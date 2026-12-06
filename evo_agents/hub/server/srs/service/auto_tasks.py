@@ -1,51 +1,4 @@
-"""The tasks of an approved use case, and of an approved version (criterion a8 of plan srs-conflicts-and-tasks).
-
-Each use case is approved on its own: a review that makes it approved releases its revision into the document's
-approved baseline (``revisions``) and emits ``srs.use_case.approved`` with the release. ``released`` takes that release
-when the hub delivers the event and, when the project enables the plugin tasks, does to the project's tasks what the
-release did to the use case, as below for a version: a frame task when the use case is new to the baseline (or a
-comment on the open frame task it has already, made by an earlier approval), comments on the open tasks of a use case
-that changed, with the comparison of the version of the release before and this one, and cancellations of those of a
-use case removed. The releases one review made form a batch: the last of them handled hands one run of @ba that splits
-every frame task the batch made. It is idempotent by release: its ``tasks`` column is claimed first. A version's approval comes after the approval of every use case it needs reviewed, so
-``approved`` no longer touches use cases: it keeps its row of srs_approval_tasks and nothing more.
-
-What follows is what the approval of a version did before use cases were approved one by one. When a version of a
-document is approved and the project enables the plugin tasks, ``approved`` compared it with the
-version approved before it (none the first time) and kept the project's tasks in step with its use cases:
-
-- a use case new in the version gets one frame task, titled with its code and title and linked to it: of type story
-  when the project has that type (its first type otherwise), in the first status, carrying the document's label, made
-  by the approver. Its external_key (``tables.areas.srs.frame_task_key``: the document, the version, the use case's code) is
-  how a second call finds it, so a call again or a replay makes no second one;
-- a use case that changed, itself or a business rule under it (added, changed, moved or dropped), gets a comment of
-  the approver on each open task linked to it (one whose status is not of group done or cancelled), with the link of
-  the comparison of the two versions;
-- a use case the version dropped moves each open task linked to it to the first status of group cancelled; the
-  task's history names the hub, with the reason. A project whose statuses have no such group keeps the task, which
-  gets a comment saying so.
-
-A frame task made and a task cancelled each emit ``tasks.status`` (cause ``srs_approval``, the document and version
-its source; ``evo_agents.hub.tasks.status``), in the same transaction.
-
-Then the hub hands @ba a task run (``task_dispatch.hand_own_task``) that splits each open frame task of the document
-with no child task yet into child tasks (``split_task``, the skill srs-tasks of @ba's pack), which it makes with
-``tasks__create``, the frame task their parent, linked to the use case: that tool acts, for this run alone, for the
-approver, whom srs_approval_tasks keeps for the run (``approved_by``, ``split_run_id``). When the agent type ba is not
-on, is past its cap, or no frame task waits, there is no run and the outcome says why.
-
-Everything goes through ``approved``, which takes (the document, the version approved, the version approved before,
-the approver): the data the event ``srs.version.approved`` carries (plan loop-engine, criterion a3). The approval
-emits that event (``events.version_approved``) and no longer calls ``approved``: the plugin's events contribution
-``approvals`` (``handlers.on_version_approved``) calls it with the event's payload when the hub delivers it, in the
-delivery's transaction, in every project that enables the plugin tasks, whether its Loop is on or off. It is
-idempotent by (document, version approved): srs_approval_tasks holds one row a version, claimed first, so a second
-call, an event delivered twice included, makes no task, comment or run.
-
-The plugin srs imports no other core plugin: it reads the config of the plugin tasks with the hub's config layers and
-writes the rows of its tasks through the hub's tables (``tables.tasks``, in ``repository.tasks``), as the plugin tasks
-reads srs's items.
-"""
+"""The tasks of an approved use case, and of an approved version, kept in step by the plugin tasks."""
 
 from __future__ import annotations
 
@@ -71,28 +24,26 @@ from evo_agents.plugins import config as plugin_config
 
 log = logging.getLogger(__name__)
 
-TASKS = "tasks"  # the plugin whose tasks an approval keeps (evo_agents.hub.server.tasks)
+TASKS = "tasks"
 USE_CASE, BUSINESS_RULE = "use_case", "business_rule"
-CANCELLED = "cancelled"  # the group of the status a task of a dropped use case moves to
-FINISHED_GROUPS = ("done", CANCELLED)  # evo_agents.hub.server.tasks.FINISHED: a task nobody works on any more
-FRAME_TYPE = "story"  # a frame task's type, when the project has it
-MAX_FRAMES = 50  # the frame tasks one split run names
-APPROVED_STATES = ("approved", "superseded")  # of a version that was approved, now or before a newer one
-BY_USE_CASE = (  # the outcome of a version's approval: its use cases were each approved, and handled, before it
+CANCELLED = "cancelled"
+FINISHED_GROUPS = ("done", CANCELLED)
+FRAME_TYPE = "story"
+MAX_FRAMES = 50
+APPROVED_STATES = ("approved", "superseded")
+BY_USE_CASE = (
     "every use case of the version was approved on its own before it, and its tasks kept then (srs.use_case.approved)"
 )
 
 
 @dataclass(frozen=True)
 class TasksConfig:
-    """What an approval reads of the config of the plugin tasks in the project."""
-
     prefix: str
-    first: str  # the status a new task takes
-    cancelled: str | None  # the first status of group cancelled
-    finished: tuple[str, ...]  # the statuses of groups done and cancelled
-    type: str  # a frame task's
-    groups: tuple[tuple[str, str], ...] = ()  # (status, its group) of each status
+    first: str
+    cancelled: str | None
+    finished: tuple[str, ...]
+    type: str
+    groups: tuple[tuple[str, str], ...] = ()
 
     def ref(self, number: int) -> str:
         return f"{self.prefix}-{number}"
@@ -103,8 +54,6 @@ class TasksConfig:
 
 @dataclass(frozen=True)
 class UseCases:
-    """What became of the use cases from one approved version to the next."""
-
     added: list[Item]
     changed: list[Item]
     dropped: list[Item]
@@ -112,10 +61,6 @@ class UseCases:
 
 @dataclass
 class Outcome:
-    """What one approval did: the numbers of the frame tasks made, of the tasks commented on and of the tasks
-    cancelled, the split run handed or why there is none; ``again`` when the version was handled before, by a call
-    whose outcome this is, and this call did nothing."""
-
     created: list[int] = field(default_factory=list)
     commented: list[int] = field(default_factory=list)
     cancelled: list[int] = field(default_factory=list)
@@ -134,9 +79,6 @@ class Outcome:
 
 @dataclass(frozen=True)
 class _Approval:
-    """The work of one approval: the document and its project's name, the versions compared, the approver, the
-    config of tasks."""
-
     doc: DocumentRow
     project_id: int
     project: str
@@ -145,7 +87,7 @@ class _Approval:
     approver_id: int
     approver: str
     config: TasksConfig
-    release: tuple[str, int] | None = None  # (code, rev) of the use case a release approved
+    release: tuple[str, int] | None = None
 
     @property
     def number(self) -> int:
@@ -158,8 +100,6 @@ class _Approval:
         return f"{what} in version {self.number} of {self.doc.slug}, which {self.approver} approved"
 
     async def announce(self, conn: AsyncConnection, task_id: int, old: str | None, new: str) -> None:
-        """Emit ``tasks.status`` of task ``task_id``, which this approval made (``old`` None) or cancelled: the hub
-        changed it, the document and the version its source."""
         source = {"document": self.doc.slug, "document_id": self.doc.id, "version": self.number}
         if self.release is not None:
             source |= {"use_case": self.release[0], "rev": self.release[1]}
@@ -170,12 +110,7 @@ class _Approval:
         await task_status.emit(conn, self.project_id, change)
 
 
-# The config of tasks
-
-
 async def tasks_config(conn: AsyncConnection, plugin, project_id: int) -> TasksConfig | None:
-    """The config of the plugin tasks (its row of ``plugin_calls.enabled_query``) in project ``project_id``, read as
-    the plugin reads it; None when it names no status or no type."""
     stacks = await stored_stacks(conn, [plugin.id], project_id, None)
     merged = plugin_config.merge(plugin.manifest.get("config"), stacks.get(plugin.id, []))
     values = {name: item.value for name, item in merged.fields.items() if not item.secret}
@@ -190,18 +125,11 @@ async def tasks_config(conn: AsyncConnection, plugin, project_id: int) -> TasksC
     return TasksConfig(values.get("prefix") or "T", statuses[0]["key"], cancelled, finished, kind, groups)
 
 
-# What changed
-
-
 def _use_case_above(doc: Document, at: int) -> str | None:
-    """The key of the use case item ``at`` of ``doc`` sits under, or None."""
     return next((doc.items[up].key for up in doc.ancestors(at) if doc.items[up].kind == USE_CASE), None)
 
 
 def use_case_changes(old: Document | None, new: Document) -> UseCases:
-    """The use cases of ``new`` that ``old`` lacks (every one when ``old`` is None), those both hold that changed,
-    themselves or by a business rule under them added, changed, moved or dropped, and those of ``old`` that ``new``
-    dropped; items matched by key."""
     before = {item.key: at for at, item in enumerate(old.items)} if old is not None else {}
     now = {item.key: at for at, item in enumerate(new.items)}
     added = [item for item in new.items if item.kind == USE_CASE and item.key not in before]
@@ -221,9 +149,6 @@ def use_case_changes(old: Document | None, new: Document) -> UseCases:
     return UseCases(added, changed, dropped)
 
 
-# Writing tasks
-
-
 def _frame_text(work: _Approval, item: Item, code: str) -> str:
     page = store.item_path(work.project, work.doc.slug, code)
     if work.release is not None:
@@ -237,7 +162,6 @@ def _frame_text(work: _Approval, item: Item, code: str) -> str:
 
 
 async def _frame(conn: AsyncConnection, work: _Approval, item: Item, outcome: Outcome) -> None:
-    """The frame task of use case ``item``, new in the version, unless a call made it before."""
     project_id, code = work.project_id, item.code or item.key
     key = frame_task_key(work.doc.slug, work.number, code)
     if await rows.task_by_key(conn, project_id, key) is not None:
@@ -266,7 +190,6 @@ async def _frame(conn: AsyncConnection, work: _Approval, item: Item, outcome: Ou
 
 
 async def _open_tasks(conn: AsyncConnection, work: _Approval, item_id: int) -> list:
-    """The open tasks of the project linked to SRS item ``item_id``, by number."""
     return await rows.open_tasks(conn, work.project_id, item_id, work.config.finished)
 
 
@@ -278,8 +201,6 @@ async def _comment(conn: AsyncConnection, work: _Approval, task_id: int, body: s
 async def _changed(
     conn: AsyncConnection, work: _Approval, item_id: int, code: str, low: int, outcome: Outcome, what: str = "changed"
 ) -> None:
-    """A comment of the approver on each open task linked to use case ``item_id`` (``code``), which changed since
-    version ``low``."""
     compare = store.compare_path(work.project, work.doc.slug, low, work.number)
     body = (
         f"{work.because(f'Use case {code} {what}')}: see what changed since version {low} at {compare}, and "
@@ -291,8 +212,6 @@ async def _changed(
 
 
 async def _dropped(conn: AsyncConnection, work: _Approval, item_id: int, code: str, outcome: Outcome) -> None:
-    """Each open task linked to use case ``item_id`` (``code``), which was dropped, to the first status of group
-    cancelled, its history naming the hub and why; a comment when the project has no such status."""
     cause = work.because(f"use case {code} was dropped")
     for task in await _open_tasks(conn, work, item_id):
         if work.config.cancelled is None:
@@ -308,14 +227,9 @@ async def _dropped(conn: AsyncConnection, work: _Approval, item_id: int, code: s
         outcome.cancelled.append(task.number)
 
 
-# The split run
-
-
 async def _frames_to_split(
     conn: AsyncConnection, work: _Approval, only: list[int] | None = None
 ) -> dict[int, tuple[str, list[str]]]:
-    """number -> (title, the codes of the SRS items it links) of each open frame task of the document with no child
-    task, the first MAX_FRAMES by number; those numbered ``only`` alone when given."""
     found: dict[int, tuple[str, list[str]]] = {}
     for row in await rows.frames(conn, work.project_id, work.doc.slug, work.config.finished, only):
         title, codes = found.setdefault(row.number, (row.title, []))
@@ -333,9 +247,6 @@ def split_task(
     ref: Callable[[int], str],
     release: tuple[str, int] | None = None,
 ) -> str:
-    """The task of @ba's run that splits ``frames`` (number -> (title, codes)) of document ``slug`` of ``project``,
-    whose version ``number`` ``approver`` approved, or on which they approved use cases (``release``: the code and
-    revision of one, or ("", n) for n of them); ``ref`` shows a task's number."""
     listed = [
         f"- {ref(n)}: {title} (use case {', '.join(codes) or 'not linked'})" for n, (title, codes) in frames.items()
     ]
@@ -383,10 +294,7 @@ def split_task(
 async def _split(
     conn: AsyncConnection, work: _Approval, only: list[int] | None = None
 ) -> tuple[int | None, str | None]:
-    """(the task run of @ba that splits the frame tasks of the document, those numbered ``only`` when given, None) or
-    (None, why there is none)."""
-    # Imported here: task_dispatch's own imports go round a cycle (agent_packs, runs, claims) when it is the first
-    # module of the server a process loads, which a job that imports this module first would make it.
+    # imported here: task_dispatch's imports go round a cycle when it is the first server module loaded
     from evo_agents.hub.server.runs.service.task_dispatch import hand_own_task
 
     frames = await _frames_to_split(conn, work, only)
@@ -400,9 +308,6 @@ async def _split(
     else:
         title = f"@{BA} splits the tasks of {work.doc.slug} v{work.number}"
     return await hand_own_task(conn, PLUGIN, work.project_id, BA, task, title)
-
-
-# The approval
 
 
 async def _done_before(conn: AsyncConnection, version_id: int) -> Outcome:
@@ -421,11 +326,6 @@ async def _done_before(conn: AsyncConnection, version_id: int) -> Outcome:
 async def approved(
     conn: AsyncConnection, document_id: int, version: int, previous: int | None, approver_id: int
 ) -> Outcome | None:
-    """Keep the project's tasks in step with version ``version`` of document ``document_id``, which member
-    ``approver_id`` approved after version ``previous`` (None: no version was approved before), in the caller's
-    transaction (see the module). What was done; None when the project does not enable the plugin tasks or the
-    version was never approved. A second call for the same version does nothing and answers the first's outcome,
-    ``again``."""
     project_id = await store.project_of_document(conn, document_id)
     plugin = await enabled_in(conn, TASKS, project_id) if project_id is not None else None
     doc = await store.document_by_id(conn, project_id, document_id) if plugin is not None else None
@@ -444,11 +344,7 @@ async def approved(
     return outcome
 
 
-# The release of a use case
-
-
 async def _framed(conn: AsyncConnection, work: _Approval, item_id: int) -> bool:
-    """Whether use case ``item_id`` has an open frame task of the document: an earlier approval made it."""
     return await rows.framed(conn, work.project_id, item_id, work.config.finished, work.doc.slug)
 
 
@@ -459,7 +355,6 @@ async def _save(conn: AsyncConnection, release_id: int, outcome: Outcome) -> Out
 
 
 async def _batch_frames(conn: AsyncConnection, batch: list[int]) -> list[int] | None:
-    """The frame tasks the releases ``batch`` made, once every one of them was handled; None while one was not."""
     found = await rows.release_tasks(conn, batch)
     if len(found) < len(set(batch)) or any(row.tasks is None for row in found):
         return None
@@ -467,11 +362,6 @@ async def _batch_frames(conn: AsyncConnection, batch: list[int]) -> list[int] | 
 
 
 async def released(conn: AsyncConnection, release_id: int, batch: list[int] | None = None) -> Outcome | None:
-    """Keep the project's tasks in step with release ``release_id`` of a use case, in the caller's transaction (see the
-    module); what was done. ``batch`` lists the releases of the same review: once each is handled, this call hands the
-    run that splits the frame tasks they made. None when the release was handled before or is not there; an outcome
-    that says why when the project does not enable the plugin tasks, turned them on after the release, or its config
-    names no status or no type."""
     row = await rows.claim_release(conn, release_id)
     if row is None:
         return None
@@ -514,7 +404,7 @@ async def released(conn: AsyncConnection, release_id: int, batch: list[int] | No
         work = replace(work, release=work.release if cases == 1 else ("", cases))
         outcome.split_run_id, outcome.no_split = await _split(conn, work, frames)
         split = {"split_run_id": outcome.split_run_id, "no_split": outcome.no_split}
-        for other in set(batch or []) - {release_id}:  # the batch's split run, on each release that made a frame
+        for other in set(batch or []) - {release_id}:
             await rows.add_to_release(conn, other, split)
     elif frames is None:
         outcome.no_split = PENDING_SPLIT

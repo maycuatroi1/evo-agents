@@ -38,7 +38,6 @@ T = TypeVar("T")
 
 
 def configured(store: BlobStore | None, config) -> BlobStore:
-    """The hub's blob store ``store``; 503 naming the variables of ``config`` when it is not configured."""
     if store is None:
         missing = ", ".join(config.blob_store_missing())
         raise HTTPException(503, f"the blob store is not configured on this hub: set {missing}")
@@ -51,8 +50,6 @@ def _writer(access: ProjectAccess, doing: str) -> None:
 
 
 async def holder(conn: AsyncConnection, user: Principal, project: str | None, doing: str) -> Holder:
-    """The holder ``user`` is ``doing`` something to blobs of: ``project``, where ``user`` must be a writer, or the hub
-    itself when ``project`` is None, for a hub admin. 403 (or the 404 of ``project_access``) otherwise."""
     if project is None:
         if not user.admin:
             raise HTTPException(
@@ -65,7 +62,6 @@ async def holder(conn: AsyncConnection, user: Principal, project: str | None, do
 
 
 def _distinct(items: list[UploadItem]) -> list[UploadItem]:
-    """``items`` without repeats; 422 when one hash is declared twice with another size or kind."""
     seen: dict[str, UploadItem] = {}
     for item in items:
         other = seen.setdefault(item.sha256, item)
@@ -90,8 +86,6 @@ def _over_limit(items: list[UploadItem]) -> OverLimit | None:
 async def issue_uploads(
     engine: AsyncEngine, store: BlobStore, user: Principal, project: str | None, items: list[UploadItem]
 ) -> Uploads | OverLimit:
-    """The uploads of ``items`` of ``project`` (None: of the hub itself) as ``user``, or the refusal of the items over
-    their limit. Raises the HTTPException of ``holder`` and the blob store."""
     items = _distinct(items)
     async with UnitOfWork(engine) as conn:
         access = await holder(conn, user, project, "uploading")
@@ -108,7 +102,7 @@ async def issue_uploads(
         ]
         if needed:
             await repo.add_uploads(conn, access.project_id, user.user_id, needed)
-    expires_at = datetime.now(UTC) + UPLOAD_TTL  # taken before signing, so never later than the URLs
+    expires_at = datetime.now(UTC) + UPLOAD_TTL
 
     def sign() -> list[UploadTicket]:
         return [
@@ -125,7 +119,6 @@ async def issue_uploads(
 
 
 async def _discard(store: BlobStore, upload_ids: list[str]) -> None:
-    """Delete the objects of these uploads; what a failure leaves behind, the worker removes after 24 hours."""
     try:
         await asyncio.to_thread(store.discard, upload_ids)
     except BlobStoreUnavailable:
@@ -142,14 +135,12 @@ async def commit_uploads(
     kinds: frozenset[str] | None = None,
     inspect: Callable[[list[Upload]], Awaitable[None]] | None = None,
 ) -> Committed:
-    """Verify and commit ``upload_ids`` of ``project`` (None: of the hub itself) as ``user``, as
-    ``evo_agents.hub.server.blob_store.routes.blobs.commit_uploads`` says."""
     ids = sorted(set(upload_ids))
     access, uploads = await _pending_uploads(engine, user, project, ids, kinds)
     await _sealed(store, engine, access, user, ids, uploads)
     if inspect is not None:
         await _inspected(store, engine, ids, uploads, inspect)
-    async with UnitOfWork(engine) as conn:  # the blobs the hub records already: only those are looked for first
+    async with UnitOfWork(engine) as conn:
         held = await repo.recorded_anywhere(conn, [upload.sha256 for upload in uploads])
     written = await _unavailable_as_503(asyncio.to_thread(store.publish_all, uploads, held))
     access, blobs, added = await _record_blobs(store, engine, user, project, ids, uploads)
@@ -169,7 +160,6 @@ async def commit_uploads(
 
 
 async def _unavailable_as_503(work: Awaitable[T]) -> T:
-    """``work``, with an outage of the blob store answered 503."""
     try:
         return await work
     except BlobStoreUnavailable:
@@ -179,7 +169,6 @@ async def _unavailable_as_503(work: Awaitable[T]) -> T:
 async def _pending_uploads(
     engine: AsyncEngine, user: Principal, project: str | None, ids: list[str], kinds: frozenset[str] | None
 ):
-    """The project's access and the pending uploads of ``ids``; 422 when one is not the caller's to commit."""
     async with UnitOfWork(engine) as conn:
         access = await holder(conn, user, project, "committing")
         rows = await repo.pending_uploads(conn, ids, access.project_id, user.user_id)
@@ -203,7 +192,6 @@ async def _drop_uploads(store: BlobStore, engine: AsyncEngine, ids: list[str]) -
 async def _sealed(
     store: BlobStore, engine: AsyncEngine, access, user: Principal, ids: list[str], uploads: list[Upload]
 ) -> None:
-    """Seal every upload; when one does not match what was declared, discard them all and raise Mismatch."""
     verdicts = await _unavailable_as_503(asyncio.to_thread(store.seal_all, uploads))
     problems = [
         {"upload_id": v.upload.upload_id, "sha256": v.upload.sha256, "problem": v.problem}
@@ -220,12 +208,10 @@ async def _sealed(
 
 
 async def _inspected(store: BlobStore, engine: AsyncEngine, ids: list[str], uploads: list[Upload], inspect) -> None:
-    """Await ``inspect``: whatever it raises discards every upload, except an outage of the store (503), after which
-    the same commit can be sent again."""
     try:
         await inspect(uploads)
     except BlobStoreUnavailable:
-        raise HTTPException(503, UNAVAILABLE) from None  # the uploads stay, so the same commit can be sent again
+        raise HTTPException(503, UNAVAILABLE) from None
     except Exception:
         await _drop_uploads(store, engine, ids)
         raise
@@ -234,13 +220,10 @@ async def _inspected(store: BlobStore, engine: AsyncEngine, ids: list[str], uplo
 async def _record_blobs(
     store: BlobStore, engine: AsyncEngine, user: Principal, project: str | None, ids, uploads: list[Upload]
 ):
-    """Record the blobs in the project, once a hash, and drop the uploads' rows; returns the access, the blobs and how
-    many were added."""
     async with UnitOfWork(engine) as conn:
         access = await holder(conn, user, project, "committing")  # the grant may have changed while the bytes were read
-        blobs = list({upload.sha256: upload for upload in reversed(uploads)}.values())  # the first upload of a hash
-        # A blob found held above may have lost its object to a deletion since (evo_agents.hub.blobs.gc): copy those
-        # sealed bytes again, while the lock keeps any deletion out until the rows are written.
+        blobs = list({upload.sha256: upload for upload in reversed(uploads)}.values())
+        # a held blob may have lost its object to blobs.gc since: copy it again while the lock keeps deletions out
         revived = await repo.revived(conn, [b.sha256 for b in blobs])
         if revived:
             await _unavailable_as_503(asyncio.to_thread(store.publish_all, [b for b in blobs if b.sha256 in revived]))

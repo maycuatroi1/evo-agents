@@ -1,27 +1,4 @@
-"""The night shift: the charter of a project at every revision, its schedules, and the runs a schedule queues.
-
-Revision ID: 0012
-Revises: 0011
-Create Date: 2026-10-08
-
-``evo_agents.hub.curator`` describes the design these tables hold the state of; the lists below are copies of that
-module's and of ``evo_agents.hub.credentials``'s as of this revision, never imports, so a later change to them takes a
-new revision. Every statement is an Alembic operation on SQLAlchemy Core expressions, as ``evo_agents.hub.tables``
-describes the tables.
-
-charters keeps every revision of a project's charter, numbered from 1: the body the admin wrote (a JSON object), the
-worker on duty it names, who wrote it and when. A charter goes with its project; a worker is never deleted.
-
-schedules is what a charter makes run: one row per project and kind (``night_shift``), with the member it dispatches
-as (the owner of the worker on duty) and that worker. paused_at and paused_by are set together while it is paused.
-
-runs.schedule_id names the schedule that queued a run, and schedule_night the night it belongs to, the local date the
-window opened on; the two are set together. runs.budget holds the run's caps, a JSON object. dispatched_via takes a
-third value, 'schedule', exactly for the runs a schedule queued.
-
-Going back drops the tables and the three columns, which is the schema that release 0.6.0 runs on; the runs a schedule
-queued stay, as dispatched with a machine token.
-"""
+"""The night shift: the charter of a project at every revision, its schedules, and the runs a schedule queues."""
 
 import sqlalchemy as sa
 from alembic import op
@@ -32,9 +9,9 @@ down_revision = "0011"
 branch_labels = None
 depends_on = None
 
-SCHEDULE_KINDS = ("night_shift",)  # evo_agents.hub.curator.SCHEDULE_KINDS
+SCHEDULE_KINDS = ("night_shift",)
 DISPATCHED_VIA_0011 = ("machine", "web")
-DISPATCHED_VIA = ("machine", "web", "schedule")  # evo_agents.hub.credentials.DISPATCHED_VIA
+DISPATCHED_VIA = ("machine", "web", "schedule")
 
 col = sa.column
 
@@ -44,7 +21,6 @@ def _stamp(name: str) -> sa.Column:
 
 
 def _together(first: str, second: str):
-    """Both columns set, or neither."""
     return col(first).is_(None) == col(second).is_(None)
 
 

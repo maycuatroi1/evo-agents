@@ -1,28 +1,4 @@
-"""Archives a writer uploads as sources of a project's graph (plan kg-upload-archive): ``evo-agents hub kg upload FILE
---project P [--source NAME] [--label L]`` sends a .zip, .tar, .tar.gz or .tgz of up to EVO_HUB_KG_UPLOAD_MAX_BYTES.
-
-The bytes never pass through the API: they go to the blob store as an S3 multipart upload under ``kg-archives/``
-(``evo_agents.hub.blobs.core``), one presigned URL per part of PART_SIZE, below the 100 MB a proxy such as Cloudflare lets
-through. The routes, under /v1/kg/{project}/uploads:
-
-- POST: start an upload, or resume the one in flight for the same archive (project, sender, SHA-256, source). With
-  ``new_project`` (``hub kg upload --new-project``) it first creates the project, with no harness, in the same
-  transaction (``evo_agents.hub.server.kg.service.upload_project``). The hub checks the writer role, that the project is not
-  archived, the size against the hub's limit (413) and the label against what the hub sink clears (403 or 422, as a
-  push), before the client sends any byte of the archive. It answers with the part size, the number of parts and the
-  parts the store already has, so a client cut off before sends only the others.
-- POST .../{id}/parts: presigned PUTs for some parts, at most MAX_PART_URLS a call, each working for UPLOAD_TTL.
-- POST .../{id}/complete: once the store holds every part at its size, it joins them, checks the object's size and
-  moves the upload to ``extracting``; 409 naming how many parts are missing otherwise. The hub does not read 20 GiB
-  back here: the SHA-256 is checked when the archive is read.
-- GET: the uploads of the project the caller's grant sees, newest first, with their state, size, the files read,
-  skipped and kept as assets by reason, the first such paths (to a grant that sees the upload's label only), the
-  upload that replaced it, and the build that followed. The worker fills these when it reads the archive
-  (``evo_agents.hub.kg.build.upload_extract``).
-
-Only the sender continues an upload. One still ``uploading`` and untouched for STALE_AFTER is marked failed and its
-parts dropped by the worker's cleanup job (``evo_agents.hub.kg.build.upload_prune``).
-"""
+"""Archives a writer uploads as sources of a project's graph, as S3 multipart uploads."""
 
 from __future__ import annotations
 

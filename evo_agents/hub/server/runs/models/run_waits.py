@@ -15,10 +15,10 @@ from evo_agents.hub.server.decisions.models import DecisionAsk
 from evo_agents.hub.server.runs.models import LINE
 
 MAX_REASON_CHARS = 1000
-MAX_CONTAINS_BYTES = 2048  # what a wait's event must contain, as JSON
-PAYLOAD_IN_MESSAGE = 2048  # bytes of the event's payload the message that wakes the agent repeats
+MAX_CONTAINS_BYTES = 2048
+PAYLOAD_IN_MESSAGE = 2048
 MAX_WAIT = timedelta(days=runs.MAX_WAIT_DAYS)
-TEXT_KEYS = {  # keys of the payload of a kind that hold text
+TEXT_KEYS = {
     hub_events.PLAN_STEP: ("plan", "plan_id", "step"),
     hub_events.WORKFLOW_RUN: workflow_waits.TEXT_KEYS,
     hub_events.PULL_REQUEST: workflow_waits.PULL_TEXT_KEYS,
@@ -80,4 +80,4 @@ class WaitIn(BaseModel):
 class WaitAsk(DecisionAsk):
     """The decision a wait opens: DecisionAsk, in the category the agent cannot name with `worker ask`."""
 
-    category: Literal["wait"]  # runs.WAIT_DECISION_CATEGORY
+    category: Literal["wait"]

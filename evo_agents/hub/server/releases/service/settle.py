@@ -1,37 +1,4 @@
-"""What the hub does with a release branch a refused landing left behind (``evo_agents.hub.releases.runs``), so that a
-fix run of the same red tag, which picks the same version, never finds release/<version> taken on origin: it would
-push onto it, GitHub would refuse a push that is no fast-forward, and the run would fail ``push_conflict``.
-
-``settle_releases`` is one pass, made by the job ``hub.release_schedules`` before the landing: each release run that
-the hub refused (or failed to land), that made no tag and whose cycle is open or stopped, is looked at on GitHub once
-a pass, with one token of the App for the repo alone (``pulls.with_token``, use ``merge``):
-
-- **A person merged its pull request** into the default branch, whose head is the commit the run pushed
-  (``service.land.pull_problem``): the hub adopts the merge, as ``service.land.land`` would have: the lightweight tag
-  ``<prefix><version>`` on the merge commit (or the tag found there already), the run kept ``tagged`` with its merge
-  commit, a row of release_tags for the cycle to follow, audited as ``release.tag``. A person who merges a refused pull
-  request decides what the hub would not: the test-hacking guard of the hub's own merge is not applied again. A tag
-  on another commit is left alone, and a cycle stopped stays so: its owner's ``continue`` follows the tag's CI.
-- **Nobody merged it** and the cycle is open again (its owner chose ``continue``): its open pull requests are closed
-  and its branch deleted, when the branch still holds the commit the run pushed, so the new fix run pushes its own
-  release/<version> to a free name. A stopped cycle keeps its branch and pull request for the person to read; a
-  branch that moved is never touched. The hub never forces a push, never touches the default branch and never makes a
-  tag but on a merge commit of a pull request of the run's own branch.
-
-The owner's ``continue`` queues no run while such a branch holds the cycle (``service.cycles.held_by``): a person may
-merge the refused pull request as they answer, and a fix run queued then pushes the same release/<version> and fails
-push_conflict (run #12580). Once the branch is free (cleared, or found gone), this pass makes the cycle's next move
-(``service.cycles.go_on``); a branch that a person moved stops the cycle again with what to do (``_after``).
-
-The same pass frees the branch a release run's push found taken (``conflicts``): a run whose push of
-release/<version> origin refused (push_conflict) and whose cycle retries it (``service.cycles.retry``). The branch
-gone, or holding the commit a release run of the project pushed and left there (no tag made of it, its landing refused
-or failed, or the run failed or cancelled: ``runs_repo.pushed_by``), its open pull requests closed and the branch
-deleted: the run is queued again (``service.cycles.queue_again``). A branch at any other commit is a person's: the
-cycle stops (refused) and the branch stays as it is.
-
-A pass that GitHub failed leaves the run for the next one; one run failing leaves the others their turn.
-"""
+"""What the hub does with a release branch a refused landing or a push conflict left behind (``docs/releases.md``)."""
 
 from __future__ import annotations
 
@@ -65,11 +32,12 @@ from evo_agents.hub.server.releases.service.land import (
 
 log = logging.getLogger(__name__)
 
-PUSHED_TO = re.compile(r"\bto (" + re.escape(release_runs.BRANCH_PREFIX) + r"\d+\.\d+\.\d+) failed\b")  # worker's words
+PUSHED_TO = re.compile(
+    r"\bto (" + re.escape(release_runs.BRANCH_PREFIX) + r"\d+\.\d+\.\d+) failed\b"
+)  # the worker's push error text
 
 
 async def _adopt(engine: AsyncEngine, app: GitHubApp, token: str, where: tuple[str, str], row: Landing, merged: dict):
-    """Tag the merge commit of ``merged``, the pull request a person merged, and keep it; ``tagged``."""
     merge = merged["merge_commit_sha"]
     await save_run(engine, row.run_id, pull_number=merged["number"])
     await ensure_tag(app, token, where, row.tag, merge)
@@ -78,8 +46,6 @@ async def _adopt(engine: AsyncEngine, app: GitHubApp, token: str, where: tuple[s
 
 
 async def _clear(engine: AsyncEngine, app: GitHubApp, token: str, where: tuple[str, str], row: Landing, found: list):
-    """Close the open pull requests of the run's branch and delete the branch, while it holds the commit the run
-    pushed; ``cleared`` when something was done, else ``clean``."""
     try:
         head = (await pulls.branch_head(app, token, *where, row.branch))["sha"]
     except pulls.Refused as exc:
@@ -127,8 +93,6 @@ async def _settle(engine: AsyncEngine, app: GitHubApp, token: str, where: tuple[
 
 
 async def settle(engine: AsyncEngine, app: GitHubApp | None, row: Landing) -> str:
-    """Settle the branch of release run ``row`` (see the module): adopted, cleared, clean, kept, held (the principal
-    is asked first), or skipped when the hub cannot reach GitHub for it."""
     where = github_repo(row.origin) if row.origin else None
     if app is None or where is None:
         return "skipped"
@@ -146,8 +110,6 @@ async def settle(engine: AsyncEngine, app: GitHubApp | None, row: Landing) -> st
 
 
 async def _after(engine: AsyncEngine, row: Landing, found: str) -> None:
-    """Once ``row``'s branch is settled (``found``) and still holds its open cycle's next move (``held_by``): that move
-    made when the branch is free, or the cycle stopped when a person moved the branch."""
     async with engine.begin() as conn:
         if await cycles_repo.lock_state(conn, row.cycle_id) != "open":
             return
@@ -170,8 +132,6 @@ async def _after(engine: AsyncEngine, row: Landing, found: str) -> None:
 
 
 async def _free(app: GitHubApp, token: str, where: tuple[str, str], engine: AsyncEngine, row, branch: str) -> str:
-    """Free ``branch`` for conflicted run ``row``: ``free`` once it is gone or the hub deleted it, ``moved`` when it
-    holds a commit no release run of the project left there."""
     try:
         head = (await pulls.branch_head(app, token, *where, branch))["sha"]
     except pulls.Refused as exc:
@@ -200,8 +160,6 @@ async def _free(app: GitHubApp, token: str, where: tuple[str, str], engine: Asyn
 
 
 async def unconflict(engine: AsyncEngine, app: GitHubApp | None, row) -> str:
-    """Free the branch conflicted run ``row`` (``runs_repo.conflicted``) found taken, and queue it again (see the
-    module): requeued, stopped, or skipped when the hub cannot reach GitHub for it or another release run is active."""
     branch = PUSHED_TO.search(row.error or "")
     where = github_repo(row.origin) if row.origin else None
     if app is None or where is None:
@@ -243,8 +201,6 @@ async def unconflict(engine: AsyncEngine, app: GitHubApp | None, row) -> str:
 
 
 async def settle_releases(engine: AsyncEngine, app: GitHubApp | None) -> dict:
-    """One pass of settling: each release run a landing left behind gets ``settle``, and each whose push found its
-    branch taken ``unconflict``, one failing leaving the others their turn; how many ended each way."""
     async with engine.connect() as conn:
         rows = [Landing(**row._mapping) for row in await runs_repo.left_behind(conn)]
         conflicts = await runs_repo.conflicted(conn)

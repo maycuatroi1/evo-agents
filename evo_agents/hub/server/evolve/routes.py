@@ -1,6 +1,4 @@
-"""The evolve routes of the Curator: each hands the request's parts and the app's engine to the service
-(``service.start``, ``service.views``, ``service.worker``), which opens the transaction; the package's docstring says
-what they do."""
+"""The evolve routes of the Curator; each hands the request to the service, which opens the transaction."""
 
 from __future__ import annotations
 
@@ -47,9 +45,6 @@ Sink = Annotated[str | None, Header(alias=plan_models.SINK_HEADER)]
 EvolveId = Annotated[int, Path(ge=1, le=MAX_ID)]
 
 
-# The owner
-
-
 @router.post("/{project}/curator/evolve", status_code=201, response_model=EvolveView, responses=REFUSALS)
 async def start_evolution(request: Request, project: ProjectName, body: EvolveStart, user: CurrentUser) -> EvolveView:
     """Start an evolution of a harness's files in a repo (git) or of an agent's configuration (agent_config)."""
@@ -75,9 +70,6 @@ async def show_evolution(
 ) -> EvolveView:
     """One evolution, with each candidate (its components, scores, cost and ASI of each task) and its front."""
     return await views.shown(request.app.state.engine, user, project, evolve_id, sink)
-
-
-# The worker of the run
 
 
 @worker_router.get("/runs/{run_id}/evolve", response_model=EvolveInputs, responses=REFUSALS)

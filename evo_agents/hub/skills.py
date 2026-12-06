@@ -1,24 +1,5 @@
-"""Skill bundles: a skill directory as a deterministic tar.gz, and the checks every bundle passes before the hub
-records it as a version or ``hub skills sync`` writes it into a runtime's skills directory.
-
-A bundle holds the regular files of one skill directory, by their paths relative to it, sorted, each with mtime 0,
-uid and gid 0, no owner names and mode 0644, or 0755 when any execute bit is set; directories are implied by the
-paths, so an empty one is not kept. The tar is in PAX format and compressed by gzip at level 9 with no file name and
-mtime 0 in its header, so the same directory gives the same bytes and the same SHA-256 every time (on one zlib
-release: another one may compress differently, which changes nothing here because the hub hashes what it receives).
-Left out, wherever they are: ``__pycache__`` and ``.learned``, ``*.pyc``, ``.DS_Store``, ``.skillfish.json`` and
-``.evo-hub.json``, which runtimes, continuous-learning, skillfish and ``hub skills sync`` itself write next to a
-skill. A symbolic link or any other file that is not regular stops the packing: a bundle never holds one.
-
-``read_bundle`` checks a bundle whole before anything is written: a gzip-compressed tar that decompresses to at most
-MAX_UNPACKED bytes, at most MAX_FILES entries, only regular files and directories, every path relative and made of
-parts that are neither empty, ``.`` nor ``..``, without backslashes or control characters, unique even ignoring case,
-no file where another entry needs a directory, no name packing leaves out, and SKILL.md at the top whose frontmatter
-gives the skill's name and description. ``write_tree`` then writes the files into a directory the caller just
-created, never following a link. The server runs the same checks on every version it records.
-
-Standard library and PyYAML only: the client uses it on a core install.
-"""
+"""Skill bundles: a skill directory as a deterministic tar.gz, and the checks every bundle passes before it is
+recorded or written."""
 
 from __future__ import annotations
 
@@ -38,19 +19,19 @@ import yaml
 
 from evo_agents.hub.memory.files import FRONTMATTER
 
-KIND = "skill-bundle"  # the blob kind of a bundle in the blob store
+KIND = "skill-bundle"
 MiB = 1024 * 1024
-MAX_BUNDLE = 10 * MiB  # the hub's KIND_LIMITS["skill-bundle"]: checked before any upload URL is issued
-MAX_UNPACKED = 128 * MiB  # bytes of all files of one bundle together
+MAX_BUNDLE = 10 * MiB
+MAX_UNPACKED = 128 * MiB
 MAX_FILES = 10_000
-MAX_PATH = 1024  # bytes of UTF-8 in one path
-MAX_PART = 255  # bytes in one part of a path, as file systems allow
-MAX_DESCRIPTION = 4096  # characters of the frontmatter description
+MAX_PATH = 1024
+MAX_PART = 255
+MAX_DESCRIPTION = 4096
 SKILL_FILE = "SKILL.md"
-MARKER = ".evo-hub.json"  # what `hub skills sync` writes into every skill it manages
+MARKER = ".evo-hub.json"
 SKIPPED_NAMES = frozenset({"__pycache__", ".learned", ".DS_Store", ".skillfish.json", MARKER})
 SKIPPED_SUFFIXES = (".pyc",)
-RESERVED_NAMES = frozenset({"synced", "learned"})  # directories other tools keep among a runtime's skills
+RESERVED_NAMES = frozenset({"synced", "learned"})
 NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,99}")
 FILE_MODE = 0o644
 EXEC_MODE = 0o755
@@ -61,11 +42,10 @@ _FIELD = re.compile(r"([A-Za-z0-9_-]+):(?:[ \t]+(.*))?")
 
 
 class BundleError(ValueError):
-    """A directory that cannot be packed, or bytes that are not a bundle this client or hub accepts."""
+    pass
 
 
 def name_problem(name) -> str | None:
-    """Why ``name`` cannot name a skill, or None. A name is also a directory name in every runtime."""
     if not isinstance(name, str) or not NAME.fullmatch(name):
         return (
             f"a skill name is 1 to 100 letters, digits, '.', '_' or '-', starting with a letter or digit, not {name!r}"
@@ -76,12 +56,10 @@ def name_problem(name) -> str | None:
 
 
 def skipped(name: str) -> bool:
-    """Whether packing leaves out a file or directory called ``name``."""
     return name in SKIPPED_NAMES or name.endswith(SKIPPED_SUFFIXES)
 
 
 def path_problem(path: str) -> str | None:
-    """Why ``path`` cannot be the path of a file in a bundle, or None."""
     if not isinstance(path, str) or not path:
         return "an empty path"
     try:
@@ -104,8 +82,6 @@ def path_problem(path: str) -> str | None:
 
 @dataclass(frozen=True)
 class Entry:
-    """One file of a skill: its path in the bundle, whether it is executable, its bytes."""
-
     path: str
     executable: bool
     data: bytes
@@ -117,15 +93,12 @@ class Entry:
 
 @dataclass(frozen=True)
 class Contents:
-    """What a bundle holds, checked: its files in path order, and the name and description of its SKILL.md."""
-
     name: str
     description: str
     files: tuple[Entry, ...]
 
     @property
     def tree(self) -> str:
-        """The digest ``tree_digest`` gives the directory these files are written into."""
         return _digest(
             (e.path, f"F {int(e.executable and EXEC_BITS)} {hashlib.sha256(e.data).hexdigest()}") for e in self.files
         )
@@ -133,10 +106,8 @@ class Contents:
 
 @dataclass(frozen=True)
 class Bundle:
-    """A packed skill directory."""
-
     contents: Contents
-    data: bytes  # the tar.gz
+    data: bytes
     sha256: str
 
     @property
@@ -149,7 +120,6 @@ class Bundle:
 
 
 def _digest(entries: Iterable[tuple[str, str]]) -> str:
-    """SHA-256 over (path, what is there) pairs in path order."""
     digest = hashlib.sha256()
     for path, what in sorted(entries):
         digest.update(f"{path}\0{what}\n".encode("utf-8", "surrogateescape"))
@@ -157,9 +127,6 @@ def _digest(entries: Iterable[tuple[str, str]]) -> str:
 
 
 def skill_frontmatter(text: str) -> dict:
-    """The frontmatter of a SKILL.md. YAML when it parses; otherwise, as the runtimes read it, every top-level
-    ``key: value`` line, an indented line continuing the value before it. Descriptions with an unquoted ``: `` are
-    common and no YAML. Empty when there is no frontmatter."""
     found = FRONTMATTER.match(text)
     if found is None or found.group(1) is None:
         return {}
@@ -185,7 +152,6 @@ def skill_frontmatter(text: str) -> dict:
 
 
 def _skill_metadata(data: bytes, expected: str | None) -> tuple[str, str]:
-    """The name and description of SKILL.md ``data``; BundleError when it does not name a skill (``expected``)."""
     try:
         text = data.decode("utf-8")
     except UnicodeDecodeError:
@@ -209,8 +175,6 @@ def _skill_metadata(data: bytes, expected: str | None) -> tuple[str, str]:
 
 
 def _check_paths(files: list[str], directories: Iterable[str] = ()) -> None:
-    """BundleError when two entries have the same path, even ignoring case (one file on macOS and Windows), or an
-    entry is inside a file."""
     seen: dict[str, str] = {}
     paths = [*files, *directories]
     for path in paths:
@@ -224,12 +188,7 @@ def _check_paths(files: list[str], directories: Iterable[str] = ()) -> None:
                 raise BundleError(f"{path!r} is inside {str(parent)!r}, which is a file")
 
 
-# Packing
-
-
 def _walk(root: Path, base: str = "") -> Iterable[tuple[str, os.DirEntry]]:
-    """Every entry under ``root`` that packing does not leave out, as (path in the bundle, entry), never following a
-    link; directories are walked into, not returned."""
     with os.scandir(root) as found:
         entries = sorted(found, key=lambda entry: entry.name)
     for entry in entries:
@@ -243,8 +202,6 @@ def _walk(root: Path, base: str = "") -> Iterable[tuple[str, os.DirEntry]]:
 
 
 def pack(directory: str | os.PathLike) -> Bundle:
-    """The bundle of skill directory ``directory``, whose name is the frontmatter name of its SKILL.md and must be
-    the directory's own. BundleError naming what to fix when it cannot be one."""
     root = Path(os.path.abspath(Path(directory).expanduser()))
     if not root.is_dir():
         raise BundleError(f"{root} is not a directory")
@@ -303,19 +260,14 @@ def _compress(files: Iterable[Entry]) -> bytes:
     with gzip.GzipFile(filename="", mode="wb", fileobj=buffer, compresslevel=9, mtime=0) as compressed:
         with tarfile.open(fileobj=compressed, mode="w", format=tarfile.PAX_FORMAT, encoding="utf-8") as tar:
             for entry in files:
-                info = tarfile.TarInfo(entry.path)  # mtime 0, uid and gid 0, no owner names
+                info = tarfile.TarInfo(entry.path)
                 info.size = len(entry.data)
                 info.mode = entry.mode
                 tar.addfile(info, io.BytesIO(entry.data))
     return buffer.getvalue()
 
 
-# Reading
-
-
 class _Bounded(io.RawIOBase):
-    """Reads ``source`` and raises BundleError once more than ``limit`` bytes came out of it."""
-
     def __init__(self, source, limit: int):
         self.source, self.left = source, limit
 
@@ -331,12 +283,10 @@ class _Bounded(io.RawIOBase):
         return len(data)
 
 
-TAR_OVERHEAD = 16 * MiB  # headers and padding read on top of the files themselves
+TAR_OVERHEAD = 16 * MiB
 
 
 def read_bundle(data: bytes, name: str | None = None) -> Contents:
-    """The files of bundle ``data``, checked whole (see the module docstring); with ``name``, its SKILL.md must name
-    that skill. BundleError saying what is wrong otherwise."""
     if len(data) > MAX_BUNDLE:
         raise BundleError(f"the bundle is {len(data)} bytes, over {MAX_BUNDLE // MiB} MiB")
     files: list[Entry] = []
@@ -377,13 +327,7 @@ def read_bundle(data: bytes, name: str | None = None) -> Contents:
     return Contents(skill, description, tuple(sorted(files, key=lambda entry: entry.path)))
 
 
-# Directories on disk
-
-
 def tree_digest(directory: str | os.PathLike) -> str:
-    """A digest of what a skill directory holds, as packing sees it: the path, execute bit and SHA-256 of every file,
-    and what any link or other entry is, the names packing leaves out aside. Equal to ``Contents.tree`` for the
-    directory ``write_tree`` wrote."""
     found = []
     for path, entry in _walk(Path(directory)):
         if entry.is_symlink():
@@ -401,9 +345,6 @@ def tree_digest(directory: str | os.PathLike) -> str:
 
 
 def write_tree(contents: Contents, directory: Path) -> None:
-    """Write the files of ``contents`` into ``directory``, an empty directory the caller just created. Every
-    directory on the way is made here and checked to be one; a file is created only where nothing is, and a link is
-    never followed."""
     nofollow = getattr(os, "O_NOFOLLOW", 0)
     os.chmod(directory, DIR_MODE)
     made = {directory}

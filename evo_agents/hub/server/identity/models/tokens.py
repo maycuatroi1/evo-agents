@@ -7,7 +7,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
-MAX_ID = 2**63 - 1  # bigint
+MAX_ID = 2**63 - 1
 
 
 class TokenRow(BaseModel):
@@ -21,4 +21,4 @@ class TokenRow(BaseModel):
     expires_at: datetime
     revoked_at: datetime | None
     state: Literal["active", "revoked", "expired"]
-    current: bool  # the token this request came with
+    current: bool

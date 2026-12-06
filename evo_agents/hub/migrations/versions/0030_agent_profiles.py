@@ -1,28 +1,5 @@
 """Agent profiles: who an agent of a project is and what its runs may use, a default profile for every project, and the
-profile each run and lease was made under.
-
-Revision ID: 0030
-Revises: 0029
-Create Date: 2026-10-14
-
-``evo_agents.hub.profiles`` describes the design; the patterns and bounds below are copies of its constants as of
-this revision, never imports, so a later change to them takes a new revision. Every statement is an Alembic operation
-on SQLAlchemy Core expressions, as ``evo_agents.hub.tables`` describes the tables.
-
-agent_profiles holds each profile as it is now: its project, a handle unique on the hub (a project's name for its
-default profile), name (1 to 80 characters), description (at most 1000), instructions (at most 8000), colour
-(``#rrggbb``), the SHA-256 of its avatar, whether it is the project's default (at most one per project, with every
-permission and no instructions), its permissions on the seven axes as a JSON object, its version, who created it and
-when, when it changed last and when it was soft-deleted. agent_profile_versions holds the profile as each version had
-it. runs and credential_leases get profile_id and profile_version, both NULL or both set, pointing at a version.
-
-Every project gets its default profile here, created by the member who created the project, at version 1, with its
-version row: its handle and name are the project's name, its colour slate. Runs and leases made before this revision
-keep NULL, and a run without a profile runs as before.
-
-Going back drops the index, the columns and the two tables, which is the schema that schema 0029 runs on; the
-profiles, and which profile each run had, are lost.
-"""
+profile each run and lease was made under."""
 
 import json
 
@@ -35,7 +12,7 @@ down_revision = "0029"
 branch_labels = None
 depends_on = None
 
-AXES = ("credential", "tool", "skill", "worker", "project", "model", "runtime")  # evo_agents.hub.profiles.AXES
+AXES = ("credential", "tool", "skill", "worker", "project", "model", "runtime")
 ALL_ACCESS = {axis: {"mode": "all"} for axis in AXES}
 HANDLE = "^[a-z0-9][a-z0-9-]{0,99}$"
 COLOR = "^#[0-9a-f]{6}$"
@@ -45,7 +22,7 @@ MAX_DESCRIPTION_CHARS = 1000
 MAX_INSTRUCTIONS_CHARS = 8000
 DEFAULT_COLOR = "#475569"
 DEFAULT_DESCRIPTION = "The project's default agent: every permission, no instructions."
-HELD = ("runs", "credential_leases")  # the tables that record a profile
+HELD = ("runs", "credential_leases")
 
 col = sa.column
 
@@ -92,7 +69,7 @@ def _create_tables() -> None:
             sa.func.jsonb_typeof(col("permissions")) == "object", name="agent_profiles_permissions_check"
         ),
         sa.CheckConstraint(col("version") >= 1, name="agent_profiles_version_check"),
-        sa.CheckConstraint(  # a default profile has every permission and no instructions
+        sa.CheckConstraint(
             sa.or_(~col("is_default"), sa.and_(col("instructions") == "", col("permissions") == _all_access())),
             name="agent_profiles_default_check",
         ),
@@ -156,7 +133,6 @@ def _add_profile_columns() -> None:
 
 
 def _seed_defaults() -> None:
-    """The default profile of every project, at version 1, and its version row."""
     projects = sa.table("projects", col("id"), col("name"), col("created_by"))
     profiles = sa.table(
         "agent_profiles",

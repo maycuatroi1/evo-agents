@@ -1,12 +1,4 @@
-"""Run plan on a Curator's plan: POST /v1/projects/{p}/curator/plans/{plan_id}/build (writer) queues the Builder of its
-change now, beside the night shift's other runs, instead of waiting for them to end. It is the night shift's Builder in
-every other way (``changes.queue_builder``, through ``curator.project_gate``): pinned to the worker on duty, or placed
-on a ready node of the pool on duty (a pool with none is refused, naming why each node is not ready), as the
-schedule's owner, on the change's branch alone, with the charter's runtime and the caps of the night that last opened,
-at any hour; never while the night shift is paused or its circuit breaker tripped, past ``max_runs_per_night`` or the
-night's budget, while a run of the plan is active, or before the hub checked the repo's ruleset. Each refusal is 409
-with why, and nothing is queued. The run's events and the audit (curator.build_now) name the member who asked.
-"""
+"""Run plan on a Curator's plan: queues the Builder of its change now instead of after the night shift's other runs."""
 
 from __future__ import annotations
 

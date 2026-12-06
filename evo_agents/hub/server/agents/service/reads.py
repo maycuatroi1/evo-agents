@@ -1,19 +1,4 @@
-"""The agent of a chat run reads the knowledge graph and the memories of another project (``evo-agents worker agent
-read``, ``chat_runs.READ_COMMAND``): POST /v1/worker/runs/{run}/agent/reads. ``docs/hub.md`` (Agents across projects)
-is the design.
-
-The route takes the worker token of the worker that holds a chat run (404 for a run it does not hold, 422 for a run of
-another kind or for the run's own project, which the evo-hub tools read). It reads as the person at the origin of the
-chain (``chats.service.agents.agent_run``) with that person's grant on the project read, through that project's hub sink, as
-the hub holds it; 404 when that person holds no grant there, as for a project that is not registered.
-
-Then the one check of ``cross_labels``: what the hub sink of the run's project does not let in is left out, and the
-answer says how many items were and why. kg_search and kg_context read twice: once whole within the person's
-clearance, to count what the check leaves out, then within the ceiling the check gives, which is what the agent gets,
-cut at the graph's own limit (``kg.tool_result``'s ``narrow`` and ``whole``). memory_search and memory_get read as the
-memory routes do and leave out the memories the check refuses; a memory of another project or a personal one is
-refused as not found. The audience of what is shown is noted as the run's (``runs.repository.audience``), as the evo-hub tools do.
-"""
+"""The agent of a chat run reads the knowledge graph and memories of another project."""
 
 from __future__ import annotations
 
@@ -39,7 +24,6 @@ log = logging.getLogger(__name__)
 
 
 def arguments(body: CrossReadIn) -> dict:
-    """The arguments of the kg_* tool, as kg serve takes them; 422 when the tool lacks what it needs."""
     if body.tool == "kg_search":
         if body.query is None:
             raise Unprocessable("kg_search needs a query")
@@ -51,13 +35,10 @@ def arguments(body: CrossReadIn) -> dict:
 
 
 def _graph(body: CrossReadIn) -> dict:
-    """``graph`` of a kg_* read when it names one: a named graph of the project read, which only narrows."""
     return {"graph": body.graph} if body.graph is not None else {}
 
 
 def elements(data) -> dict[str, Mapping]:
-    """The elements of a kg_* tool's data that carry an id and a label: id to label. Properties are skipped, as
-    ``kg.sessions.labels_in`` skips them: they hold what a source said."""
     found: dict[str, Mapping] = {}
     stack = [data]
     while stack:
@@ -79,7 +60,6 @@ def _text(result: dict) -> str:
 
 
 async def _kg(state, origin: Principal, gate: cross_labels.Gate, sink: str, body: CrossReadIn):
-    """(text, shown, reasons, the result shown or None) of a kg_* read across projects."""
     arguments_of, project = arguments(body), body.project
     whole = await kg.tool_result(state, origin, project, body.tool, arguments_of, sink, whole=True)
     if whole.get("isError"):
@@ -100,7 +80,6 @@ async def _kg(state, origin: Principal, gate: cross_labels.Gate, sink: str, body
 
 
 async def _memories(request: Request, origin: Principal, gate: cross_labels.Gate, sink: str, body: CrossReadIn):
-    """(text, shown, reasons, audiences shown) of a memory read across projects."""
     project = body.project
     if body.tool == "memory_search":
         if body.query is None:
@@ -129,7 +108,7 @@ async def _memories(request: Request, origin: Principal, gate: cross_labels.Gate
     if body.memory_id is None:
         raise Unprocessable("memory_get needs memory_id")
     memory = await memories.shown(request.app.state.engine, origin, body.memory_id, sink)
-    if memory.project != project:  # a personal memory, or one of another project: not this read's
+    if memory.project != project:
         raise NotFound(f"no memory {body.memory_id} of project {project} that you can see")
     why = gate.why(memory.label)
     if why is not None:
@@ -139,7 +118,6 @@ async def _memories(request: Request, origin: Principal, gate: cross_labels.Gate
 
 
 async def _accesses(conn, origin: Principal, own: str, project: str) -> tuple[ProjectAccess, ProjectAccess]:
-    """(the run's project's rules, the origin's access to ``project``); 404 when the origin holds no grant there."""
     target = await access_of(conn, None, own)
     source = await project_access(conn, origin, project)
     if target is None or source.role is None:
@@ -148,8 +126,6 @@ async def _accesses(conn, origin: Principal, own: str, project: str) -> tuple[Pr
 
 
 async def read(request: Request, user: Principal, run_id: int, body: CrossReadIn) -> CrossRead:
-    """Read the knowledge graph or the memories of another project, in chat run ``run_id`` the worker of ``user``
-    holds, within what the hub sink of the run's project lets in (see the module's docstring)."""
     state = request.app.state
     async with state.engine.begin() as conn:
         run = await agent_run(conn, user, run_id)

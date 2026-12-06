@@ -1,19 +1,5 @@
-"""Deleting the content of session transcripts, for an admin of the project (``evo_agents.hub.server.runs.routes.transcripts``)
-and for the retention (the job hub.prune_transcripts of ``evo_agents.hub.worker``).
-
-``drop`` deletes the parts of the transcripts a condition selects and marks their rows deleted, keeping the rows, so a
-backfill that asks the hub learns the transcript is gone and does not send it again (``evo_agents.hub.sessions.sync``).
-The project's blobs of kind transcript that no part of the project names any longer lose their ``blobs`` row, and
-``blob_gc.forget`` records each one nothing refers to for deletion, in the same transaction, holding the blob lock
-exclusively (``evo_agents.hub.blobs.gc``); ``blob_gc.delete_pending`` then deletes the objects, here when the store
-answers, else at the next pass of hub.prune_kg_artifacts (hourly).
-
-``prune_transcripts`` drops the transcripts that got no part for ``days`` days (EVO_HUB_TRANSCRIPT_DAYS, 365 by
-default), and the blobs of kind transcript a project has held for longer than STALE_AFTER that no part of it names: the
-upload of a part the hub then did not record (another member's transcript, one deleted meanwhile). The words indexed
-for search go with the content (``evo_agents.hub.sessions.index.drop_transcripts``); nothing else computed from
-transcripts is touched.
-"""
+"""Deleting the content of session transcripts, for an admin of the project and for the retention job
+hub.prune_transcripts; the rows stay, marked deleted, so a backfill does not send them again."""
 
 from __future__ import annotations
 
@@ -34,8 +20,6 @@ log = logging.getLogger(__name__)
 
 
 def _named(project_id):
-    """Whether a part of a transcript of ``project_id`` (a value or the blob's column) names the blob of the row
-    being deleted."""
     t, p, b = tables.session_transcripts, tables.transcript_parts, tables.blobs
     return (
         select(p.c.transcript_id)
@@ -54,9 +38,6 @@ class Dropped:
 
 
 async def drop(conn: AsyncConnection, where) -> Dropped:
-    """Delete the content of the transcripts ``where`` selects that the hub still holds, keeping their rows marked
-    deleted, and the project's blobs of their parts that no other part of the project names, recorded for deletion
-    when nothing else refers to them (``blob_gc.forget``). Holding the blob lock exclusively."""
     t, p, b = tables.session_transcripts, tables.transcript_parts, tables.blobs
     doomed = (await conn.execute(select(t.c.id, t.c.project_id).where(where, t.c.deleted_at.is_(None)))).all()
     if not doomed:
@@ -93,7 +74,6 @@ async def drop(conn: AsyncConnection, where) -> Dropped:
 
 
 async def delete_objects(engine: AsyncEngine, store: BlobStore | None) -> None:
-    """Delete the objects recorded for deletion now; a later pass (hub.prune_kg_artifacts, hourly) does it otherwise."""
     if store is None:
         return
     try:
@@ -103,8 +83,6 @@ async def delete_objects(engine: AsyncEngine, store: BlobStore | None) -> None:
 
 
 async def prune_transcripts(engine: AsyncEngine, store: BlobStore | None, days: int) -> dict:
-    """Delete the content of the transcripts that got no part for ``days`` days, and the blobs of kind transcript a
-    project has held for longer than STALE_AFTER that no part of it names (a part that was never recorded)."""
     t, b = tables.session_transcripts, tables.blobs
     async with engine.begin() as conn:
         await blob_gc.lock_exclusive(conn)

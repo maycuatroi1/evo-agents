@@ -5,9 +5,9 @@ from __future__ import annotations
 
 from evo_agents.hub import post_merge
 
-NOTICE = "merge_default_branch"  # the Inbox kind of the queue's notices (runs.NOTICE_KINDS)
-MAX_NOTE_CHARS = 2000  # of an admin's note on a sample (merge_samples.note)
-PASSED = {"passed": True, "failed": False, "none": None}  # a check's result as merge_events.passed
+NOTICE = "merge_default_branch"
+MAX_NOTE_CHARS = 2000
+PASSED = {"passed": True, "failed": False, "none": None}
 AFTER_MERGE = (*post_merge.UAT_STATES, "releasing", "done")
 
 

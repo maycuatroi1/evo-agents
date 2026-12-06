@@ -1,13 +1,4 @@
-"""``evo-agents hub admin grant|revoke|users|stats``: a hub admin's grants, the users of the hub and the rows of its
-tables (``evo_agents.hub.server.hub_admin.routes.admin``).
-
-``grant LOGIN PROJECT --role R --max-level L`` gives a login a role on a project, or changes it, and ``revoke LOGIN
-PROJECT`` takes it away. ``users`` lists every user with the admin flag, the last sign-in, the tokens and the grants,
-after ``--admin LOGIN`` makes a login a hub admin or ``--no-admin LOGIN`` takes that back (never from a login
-EVO_HUB_ADMINS lists, nor from the last hub admin);
-``stats`` counts the rows in every table. The commands are classes of ``evo_agents.clikit`` over the gateway
-``cli.admin.resources.HubAdmin``. Standard library only, like the rest of the client.
-"""
+"""``evo-agents hub admin grant|revoke|users|stats``: grants, the hub's users and its table row counts."""
 
 from __future__ import annotations
 
@@ -20,7 +11,6 @@ USER_KEYS = ("login", "admin", "signed_in", "created_at", "last_seen_at", "activ
 
 
 def grants_text(grants: list[dict]) -> str:
-    """A user's grants on one line; ``none`` when there are none."""
     return ", ".join(f"{g['project']} {g['role']} up to {g['max_level']}" for g in grants) or "none"
 
 

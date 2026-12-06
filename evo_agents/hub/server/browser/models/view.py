@@ -7,8 +7,8 @@ from __future__ import annotations
 import psycopg
 from sqlalchemy import exc as sa_exc
 
-HELLO_SECONDS = 10.0  # the viewer's first message, its CSRF value, comes within this
-IDLE_SECONDS = 15 * 60  # a view without a frame either way for this long is closed
-MAX_SECONDS = 4 * 60 * 60  # a view is closed this long after it opened, busy or not
-LOGIN_CATEGORY = "login"  # a run waiting on an open decision of this category opens in human mode
+HELLO_SECONDS = 10.0
+IDLE_SECONDS = 15 * 60
+MAX_SECONDS = 4 * 60 * 60
+LOGIN_CATEGORY = "login"
 DATABASE_ERRORS = (psycopg.OperationalError, sa_exc.OperationalError, OSError)  # PoolTimeout is an OperationalError

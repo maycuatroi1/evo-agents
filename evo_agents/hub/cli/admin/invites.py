@@ -1,17 +1,4 @@
-"""``evo-agents hub admin invite create|list|revoke``: the one-time invite links of the hub
-(``evo_agents.hub.server.identity.routes.invites``).
-
-``invite create --project P --role R --max-level L`` makes a link that gives whoever accepts it a grant on project P, as
-``hub admin grant`` does; ``invite create --register`` makes one that gives the right to register one new project.
-``--for LOGIN`` binds the link to that GitHub login alone, and ``--days`` sets how long it stays open (7 unless asked,
-30 at most). The link, and its token, are printed this once: the hub keeps only a hash of the token. ``invite list``
-prints every link with its status (open, accepted, revoked or expired), never a token; ``invite revoke ID`` revokes an
-open link, or the unused right an accepted register link gave.
-
-The commands are classes of ``evo_agents.clikit`` (docs/structure.md, section Command classes), over the gateway
-``cli.admin.resources.HubAdmin``; :data:`INVITE` is their group, which ``hub admin`` lists. Standard library only, like
-the rest of the client.
-"""
+"""``evo-agents hub admin invite create|list|revoke``: the hub's one-time invite links."""
 
 from __future__ import annotations
 
@@ -22,7 +9,6 @@ from evo_agents.hub.access import ROLES
 from evo_agents.hub.cli.admin.resources import HubAdmin
 from evo_agents.hub.cli.base import HubCommand, HubContext, when
 
-# The keys of the hub's answers these commands print with --json (the contract, `evo-agents hub contract print`).
 INVITE_KEYS = (
     "id",
     "kind",
@@ -46,13 +32,11 @@ DAYS = Arg("--days", type=int, default=DEFAULT_DAYS, help=f"days the link stays 
 
 
 def check_days(days: int) -> None:
-    """UsageError when a link would stay open for ``days`` the hub does not allow."""
     if not 1 <= days <= MAX_DAYS:
         raise UsageError(f"a link stays open 1 to {MAX_DAYS} days, not {days}")
 
 
 def gives(invite: dict) -> str:
-    """What accepting ``invite`` gives, in words."""
     if invite["kind"] == "register":
         used = f", used for {invite['project']}" if invite["project"] else ""
         return f"the right to register one new project{used}"
@@ -60,7 +44,6 @@ def gives(invite: dict) -> str:
 
 
 def invite_body(args: argparse.Namespace) -> dict:
-    """The body of POST /v1/admin/invites for ``invite create``; UsageError for options that do not go together."""
     check_days(args.days)
     join = (args.project, args.role, args.max_level)
     if args.register and any(join):
@@ -74,7 +57,6 @@ def invite_body(args: argparse.Namespace) -> dict:
 
 
 def created_lines(invite: dict) -> list[str]:
-    """What ``invite create`` prints of the link the hub made."""
     bound = f", for {invite['for_login']} alone" if invite["for_login"] else ", for anyone signed in"
     lines = [
         f"Invite link {invite['id']}: {gives(invite)}{bound}, open until {when(invite['expires_at'])} UTC.",

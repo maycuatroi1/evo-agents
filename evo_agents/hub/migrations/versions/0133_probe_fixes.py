@@ -1,20 +1,4 @@
-"""The fix proposals and the replacement probes of the weekly probe report (plan correction-recurrence, step 4).
-
-Revision ID: 0133
-Revises: 0132
-Create Date: 2026-10-24
-
-The names below are copies of ``evo_agents.hub.tables`` and ``evo_agents.hub.tables_curator`` as of this revision,
-never imports, so a later change to them takes a new revision. Every statement is an Alembic operation on SQLAlchemy
-Core expressions.
-
-proposals.fix_of names the merged change whose probe recurred on one model two weekly reports in a row and that the
-proposal fixes; proposals_fix_open_key keeps one open (or deferred) fix proposal per change. findings.fix_of names the
-change a review run was asked to fix and wrote a finding for instead, saying why. curator_probes.replaces names the
-probe, not reproduced two weeks in a row, that a review run's probe replaced.
-
-Going back drops the index and the three columns, and with them what they named.
-"""
+"""The fix proposals and the replacement probes of the weekly probe report."""
 
 import sqlalchemy as sa
 from alembic import op
@@ -24,7 +8,7 @@ down_revision = "0132"
 branch_labels = None
 depends_on = None
 
-OPEN = ("open", "deferred")  # the states of a proposal still to answer
+OPEN = ("open", "deferred")
 
 col = sa.column
 

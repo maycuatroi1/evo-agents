@@ -1,21 +1,4 @@
-"""``evo-agents hub`` subcommands: every command a class of ``evo_agents.clikit``, the whole tree one :class:`Group`.
-
-:func:`tree` builds it: the server's commands, the client's, ``hub openapi`` and ``hub contract``, then the plugins'.
-Each module of the client is imported only when the parser is built, from the class modules of this package
-(``cli.session`` attaches login, logout, whoami, token, admin, project and registry; ``cli.agent.profiles`` agent and
-account-pool; every other group the module named for its word, such as ``cli.plan``, ``cli.canvas`` or ``cli.hook``).
-The client commands need nothing beyond the core package, so they work on a core install. The commands of plugins
-(``pm``, ``crm`` and ``marketing`` of the core plugins installed with the CLI among them) come from their manifests,
-attached last by ``cli.extensions``.
-
-``hub serve``, ``hub worker``, ``hub deliver``, ``hub migrate``, ``hub plugin-host`` and ``hub storage``, written
-here, need the hub-server extra, as do ``hub openapi`` and ``hub contract print`` for the API document
-(:class:`ServerCommand`). This module imports none of it when loaded, so ``evo-agents`` keeps starting on a core
-install; each command imports the extra when it runs and names the pip command when it is missing. These commands
-log JSON lines to stderr from their first line on: a configuration error is a log line naming the variable, and an
-unexpected exception is a log line with its traceback, secrets removed, rather than a bare traceback from the
-interpreter.
-"""
+"""The ``evo-agents hub`` command tree: the server commands, the client commands and the plugins' commands."""
 
 from __future__ import annotations
 
@@ -41,16 +24,12 @@ DATA_DIR = Arg(
 
 
 class MissingExtra(Exception):
-    """A module of the hub-server extra failed to import: ``error`` is the ImportError."""
-
     def __init__(self, error: ImportError):
         super().__init__(str(error))
         self.error = error
 
 
 class Refused(Exception):
-    """A failure the command explains in one log line, and its exit status."""
-
     def __init__(self, message: str, status: int = EXIT_USAGE):
         super().__init__(message)
         self.status = status
@@ -80,17 +59,9 @@ def positive(value: str) -> int:
 
 
 class ServerCommand(Command[Context]):
-    """A command of the hub server: JSON logging configured first, and every failure a log line and an exit status.
-
-    ``run`` raises :class:`MissingExtra` when the extra is missing, a ``ConfigError`` for a variable, and
-    :class:`Refused` for anything else it explains; it writes its own lines to ``ctx.out`` as it goes. A command of a
-    long-running service names it in ``log_service``: with EVO_HUB_LOG_DIR set, its lines go to that service's log
-    files too (``evo_agents.hub.log_files``)."""
-
     log_service: str | None = None
 
     def service_of(self, args: argparse.Namespace) -> str | None:
-        """The service whose log files this run writes, before EVO_HUB_LOG_SERVICE."""
         return self.log_service
 
     def context(self, args: argparse.Namespace) -> Context:
@@ -118,7 +89,6 @@ class ServerCommand(Command[Context]):
 
 
 def server_command(func):
-    """``func(args)`` as a :class:`ServerCommand` runs it (for ``hub openapi`` and ``hub contract print``)."""
 
     class Wrapped(ServerCommand):
         name = help = ""
@@ -130,7 +100,6 @@ def server_command(func):
 
 
 def config(args: argparse.Namespace, **options):
-    """The hub's configuration from ``--dsn`` and ``--data-dir`` and the environment."""
     from evo_agents.hub.config.core import load_config
 
     return load_config(dsn=args.dsn, data_dir=args.data_dir, **options)
@@ -303,14 +272,13 @@ class Migrate(ServerCommand):
         except MigrationError as exc:
             log.error(f"migration refused: {exc}", extra={"db": redact_dsn(dsn)})
             return Result(None, status=EXIT_FAILED)
-        except (DBAPIError, psycopg.Error) as exc:  # unreachable, refused, or a revision failed: nothing committed
+        except (DBAPIError, psycopg.Error) as exc:
             log.error(f"migration failed: {type(exc).__name__}: {exc}", extra={"db": redact_dsn(dsn)})
             return Result(None, status=EXIT_FAILED)
         return Result(None)
 
     @staticmethod
     def print_status(ctx: Context, chains) -> int:
-        """Each chain's recorded revision against its head, one line each: 0 when every chain is at its head."""
         behind = 0
         for chain in chains:
             at = ",".join(chain.recorded) or "-"
@@ -355,23 +323,17 @@ class PluginHost(ServerCommand):
         return Result(None, status=run_service(settings))
 
 
-# hub storage
-
 ENV_HELP = "an environment file of EVO_HUB_S3_* variables describing the store (default: this process's)"
 
 
 class StorageCommand(ServerCommand):
-    """A command over blob stores, each described by an environment file of EVO_HUB_S3_* variables."""
-
     @staticmethod
     def env(path: str | None) -> dict[str, str]:
-        """The variables a store is read from: those of the environment file at ``path``, else the process's."""
         from evo_agents.hub.blobs.migrate import read_env_file
 
         return dict(os.environ) if path is None else read_env_file(Path(path).expanduser())
 
     def stores(self, args: argparse.Namespace, *paths: str | None) -> list:
-        """The stores the environment files at ``paths`` describe (None: the process environment)."""
         try:
             from evo_agents.hub.blobs.migrate import store_from_env
         except ImportError as exc:
@@ -380,7 +342,7 @@ class StorageCommand(ServerCommand):
         try:
             for path in paths:
                 stores.append(store_from_env(self.env(path), concurrency=getattr(args, "parallel", 8)))
-        except (OSError, ValueError) as exc:  # the file is missing or malformed; the error names no value
+        except (OSError, ValueError) as exc:
             raise Refused(f"hub {args.hub_command}: {exc}") from exc
         finally:
             if len(stores) < len(paths):
@@ -449,7 +411,7 @@ class StorageMigrate(StorageCommand):
             )
         except ValueError as exc:
             raise Refused(f"hub storage migrate: {exc}") from exc
-        except BlobStoreUnavailable as exc:  # the source's listing failed: nothing after it was tried
+        except BlobStoreUnavailable as exc:
             raise Refused(f"hub storage migrate stopped: {exc}", EXIT_FAILED) from exc
         finally:
             source.close()
@@ -468,20 +430,16 @@ STORAGE = Group(
 )
 SERVER = (SERVE, WORKER, DELIVER, MIGRATE, PLUGIN_HOST, STORAGE)
 
-OWN_COMMANDS: set[str] = set()  # the hub commands of the CLI itself, the plugins' left out (cli_plugin_commands)
+OWN_COMMANDS: set[str] = set()
 
 
 class OwnCommands:
-    """A node of the tree that attaches nothing: it records the command words attached before it, the CLI's own, so
-    the plugins' commands attached after it (``cli.extensions``) leave out an id the CLI already takes."""
-
     def attach(self, subparsers: argparse._SubParsersAction) -> None:
         OWN_COMMANDS.clear()
         OWN_COMMANDS.update(subparsers.choices)
 
 
 def _workspace() -> tuple:
-    """The client's groups from hub login to hub kg."""
     from evo_agents.hub.cli.account import ACCOUNT
     from evo_agents.hub.cli.curator import CURATOR
     from evo_agents.hub.cli.decision import DECISION
@@ -497,7 +455,7 @@ def _workspace() -> tuple:
     from evo_agents.hub.cli.skills import SKILLS
 
     return (
-        SESSION,  # login, logout, whoami, token, admin, project, registry
+        SESSION,
         PLAN,
         RUN,
         DECISION,
@@ -507,14 +465,13 @@ def _workspace() -> tuple:
         SKILLS,
         SECRET,
         ACCOUNT,
-        MODEL_CATALOG,  # the providers an account is added for
+        MODEL_CATALOG,
         PROVIDER_ACCOUNT,
         KG,
     )
 
 
 def _team() -> tuple:
-    """The client's groups from hub mcp to hub email."""
     from evo_agents.hub.cli.agent.profiles import AGENT
     from evo_agents.hub.cli.canvas import CANVAS
     from evo_agents.hub.cli.chat import CHAT
@@ -535,9 +492,9 @@ def _team() -> tuple:
 
     return (
         MCP,
-        HOOK,  # the commands of the evo-hub plugin: its hooks, and `hub send`, which the hooks start in the background
+        HOOK,
         SEND,
-        AGENT,  # agent, then account-pool
+        AGENT,
         SYSTEM,
         CRON,
         CHAT,
@@ -555,7 +512,6 @@ def _team() -> tuple:
 
 
 def _steering() -> tuple:
-    """The client's groups from hub release to hub inbox."""
     from evo_agents.hub.cli.autonomy import AUTONOMY
     from evo_agents.hub.cli.browser import BROWSER
     from evo_agents.hub.cli.curator.release import RELEASE
@@ -592,8 +548,6 @@ def _steering() -> tuple:
 
 
 def tree() -> Group:
-    """The whole ``hub`` command: the server's commands, the client's, then the plugins'. Each module of a group is
-    imported here, when the parser is built, so ``evo-agents`` imports none of them to start."""
     from evo_agents.hub.cli.contract import CONTRACT
     from evo_agents.hub.cli.extensions import EXTENSIONS
     from evo_agents.hub.cli.openapi import OPENAPI

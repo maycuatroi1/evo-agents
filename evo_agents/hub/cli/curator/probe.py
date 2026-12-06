@@ -1,31 +1,4 @@
-"""``evo-agents hub curator probe list|show|add|edit|retire|requeue|report``: the probes of the Curator's proposals and
-changes (``evo_agents.hub.curator.probes``; GET, POST .../curator/probes, PATCH .../curator/probes/{id}, POST
-.../curator/probes/{id}/retire, POST .../curator/probes/{id}/requeue and GET .../curator/probe-report).
-
-``probe list`` lists the probes the caller may read, newest first, by ``--change``, ``--proposal`` and ``--state``,
-a core plugin's probe with its plugin and rule key (RULE, ``plugin:ref``);
-``probe show`` prints one. Their verify is the answer key: the hub sends it to the project's admins alone, and prints
-``(hidden)`` for the others. ``probe add`` (admins) adds one to ``--change`` or ``--proposal``: the ``--repo``, the base
-``--commit`` (none: the tip of the default branch), the task (``--task``, or ``--task-file``, ``-`` for stdin) and the
-one-line ``--verify``. ``probe edit`` (admins) changes the ``--repo``, ``--commit``, task or ``--verify`` of an active
-one, at least one of them. ``probe retire`` (admins) retires one, with ``--note``. ``probe requeue`` (admins) puts the
-rows of the ISO week in progress of an active probe that are stale, failed or unmeasured back to queued with no attempt,
-so that the next night measures them again, and prints the rows it requeued and those it kept. ``probe report`` prints the weekly report
-of ``--weeks`` ISO weeks, the newest first (the week of ``--week``, default the one in progress): each week's cost
-against ``probes.budget_usd``, each probe on each runtime and model, arm on and arm off (failed of sessions), its
-status and the week before's, and where its arms ran (ARMS AT: ``tip``, the tip of the default branch, or ``change``,
-the change's own commits when its diff no longer comes off the tip; ``--json`` adds each arm's 1 - pass^k,
-``recurrence``); then the merged changes with no active probe
-whose proposal changes a file a probe arm places, or born of a correction, with why, the fix proposals of recurring probes with their state, and the probes
-written in place of probes not reproduced or stale.
-
-The project is ``--project``, or ``hub.project`` in the harness.yaml around the current directory. ``--json`` prints
-what the hub answered, with the keys declared next to the flag. Standard library only, like the client.
-
-The commands are classes of ``evo_agents.clikit`` (docs/structure.md, section Command classes): :class:`Probes` is
-the gateway to the routes, :func:`probe_body` and :func:`probe_edits` turn the options of ``add`` and ``edit`` into
-their bodies.
-"""
+"""``evo-agents hub curator probe``: the probes of the Curator's proposals and changes, and their report."""
 
 from __future__ import annotations
 
@@ -63,7 +36,7 @@ PROBE_OUTPUT = returns_object(*PROBE_KEYS, schema="Probe")
 
 
 REQUEUE = returns_object("probe_id", "week", "requeued", "kept", schema="ProbeRequeue")
-EDITED = ("repo", "commit", "verify")  # with the task, what ``probe edit`` may change
+EDITED = ("repo", "commit", "verify")
 
 
 REPORT_KEYS = ("project", "k", "budget_usd", "weeks", "unprobed", "fixes", "replacements")
@@ -77,8 +50,6 @@ REPORT_COLUMNS = ("PROBE", "CHANGE", "RULE", "MODEL", "ON FAILED", "OFF FAILED",
 
 
 class Probes(ProjectResource):
-    """The probes of a project: .../curator/probes and the routes below it, and GET .../curator/probe-report."""
-
     collection = "curator"
 
     def list(self, **query) -> dict:
@@ -94,7 +65,6 @@ class Probes(ProjectResource):
         return self.call("PATCH", "probes", probe, body=body)
 
     def act(self, probe: int, action: str, body: dict) -> dict:
-        """POST ``action`` (retire or requeue) of one probe."""
         return self.call("POST", "probes", probe, action, body=body)
 
     def report(self, weeks: int, week: str | None) -> dict:
@@ -102,8 +72,6 @@ class Probes(ProjectResource):
 
 
 def task_of(args: argparse.Namespace) -> str:
-    """The task of ``add`` or ``edit``: ``--task``, else the text of ``--task-file`` (``-``: stdin), at most
-    MAX_TASK_BYTES; HubError when it cannot be read or is too long."""
     if args.task is not None:
         return args.task
     source = args.task_file
@@ -117,7 +85,6 @@ def task_of(args: argparse.Namespace) -> str:
 
 
 def probe_body(args: argparse.Namespace) -> dict:
-    """The body of ``probe add``."""
     body = {"repo": args.repo, "task": task_of(args), "verify": args.verify}
     if args.commit:
         body["commit"] = args.commit
@@ -126,7 +93,6 @@ def probe_body(args: argparse.Namespace) -> dict:
 
 
 def probe_edits(args: argparse.Namespace) -> dict:
-    """The body of ``probe edit``: the options given; HubError when none is."""
     body = {key: getattr(args, key) for key in EDITED if getattr(args, key) is not None}
     if args.task is not None or args.task_file is not None:
         body["task"] = task_of(args)
@@ -136,12 +102,10 @@ def probe_edits(args: argparse.Namespace) -> dict:
 
 
 def rule_of(item: dict) -> str:
-    """The plugin and rule key of a plugin's probe (source plugin), else ``-``."""
     return f"{item.get('plugin') or 'removed'}:{item['ref']}" if item.get("ref") else "-"
 
 
 def probe_lines(probe: dict) -> list[str]:
-    """One probe for a person: what it probes, its repo and verify, then its task."""
     target = f"change #{probe['change_id']}" if probe["change_id"] else f"proposal #{probe['proposal_id']}"
     if probe.get("ref"):
         target = f"plugin {probe.get('plugin') or 'removed'} rule {probe['ref']}"
@@ -293,7 +257,6 @@ def report_row(item: dict) -> tuple:
 
 
 def week_view(week: dict) -> Views:
-    """One ISO week of the report: its totals and cost, then its probes."""
     totals = week["totals"]
     state = "" if week["complete"] else " (in progress)"
     head = (
@@ -310,7 +273,6 @@ def week_view(week: dict) -> Views:
 
 
 def report_tail(found: dict) -> list[str]:
-    """Under the weeks: the changes no probe measures, the fix proposals, the probes written in place of others."""
     lines = []
     if found["unprobed"]:
         lines += [
@@ -359,8 +321,6 @@ class ProbeReport(HubCommand):
 
 
 class ProbeGroup(Group):
-    """``curator probe``, whose commands its usage names COMMAND."""
-
     def attach(self, subparsers: argparse._SubParsersAction) -> None:
         parser = subparsers.add_parser(self.name, help=self.help, **self.options)
         below = parser.add_subparsers(dest=self.dest, required=True, metavar="COMMAND")

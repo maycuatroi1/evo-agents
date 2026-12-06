@@ -1,25 +1,4 @@
-"""A pool of each agent, and the placement of each agent.
-
-Revision ID: 0189
-Revises: 0188
-Create Date: 2026-11-01
-
-worker_pools.agent_id is new (plan agent-dedicated-pools, criterion a1): the agent (``agent_profiles.id``) whose pool
-it is, NULL for a pool a member made. At most one pool names an agent (``worker_pools_agent_key``). The pool of an
-agent is named ``agent-<handle>``, so the name check takes up to 106 characters for it (a handle has up to 100), and
-the member's keep 40; it is owned by the member who created the agent and serves the agent's project. This revision
-gives every agent that is not deleted its pool, and renames a member's pool whose name starts with ``agent-`` to
-``pool-`` and the rest (cut to 40 characters), since ``agent-`` is the prefix of the agents' pools from now on.
-
-agent_profiles.placement is new: ``legacy`` (a run of the agent is placed as before) or ``pool`` (it goes to a node
-of the agent's own pool). The agents that exist stay ``legacy``; the hub makes an agent it creates from now on
-``pool``. The column is a bridge, which the step that moves every agent to ``pool`` removes. Only columns and
-indexes are added, and the rows above.
-
-Going back drops the pools of agents (their join tokens and project rows go with them, their nodes become workers
-without a pool), then the column and the constraint of ``agent_id``, and restores the name check of 40. The members'
-pools renamed above keep their new names.
-"""
+"""A pool of each agent, and the placement of each agent."""
 
 import sqlalchemy as sa
 from alembic import op

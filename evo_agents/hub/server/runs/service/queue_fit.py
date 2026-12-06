@@ -1,19 +1,5 @@
-"""Why a queued run waits (GET /v1/projects/{p}/runs/{id}/rerun-candidates of a queued run, the inbox's diagnosis of
-it, and the warning a dispatch answers with): each worker that could take it, with whether it can now and why not, the
-agent pools of the project, and, when no worker can, one line that says why with the command that fixes it.
-
-The hub reads each worker as its claim does (``claim_rules.read_claimer``) and checks the run against each condition of
-that claim on its own (``Claimer.stops`` and ``Claimer.conditions``, the parts of ``_dispatcher_clause`` for whose
-runs it takes), so what it says is what the claim does, with no second set of rules to drift from it. The workers it
-reads are those of the run's owner and those shared in the run's project, the worker the run is pinned to, or, for a
-run of an agent in pool mode, the nodes of the agent's pool (``agent_placement``), whoever owns them.
-
-A worker fits when nothing but a wait keeps it from the run: no free slot, a run of another member on a shared worker,
-a lost attempt of the run while it is not steady yet, another run of the plan editing the same files, too little
-free disk on its worktrees' drive (its daemon frees room), no free browser, or Chromium the hub asked it to install
-less than ``browser_install.UNFINISHED_AFTER`` ago. Anything else,
-an offline worker included, keeps it from the run until someone acts; a worker of the run's owner that lacks only
-Chromium gets the hub's request to install it on the reaper's next pass (``browser_install.ask_for_queued``)."""
+"""Why a queued run waits: each worker that could take it, whether it can now and why not, and one line with the
+command that fixes it when none can."""
 
 from __future__ import annotations
 
@@ -43,9 +29,6 @@ from evo_agents.hub.tables import core as tables
 
 @dataclass
 class Verdict:
-    """One worker for a queued run: what keeps it from the run until someone acts (``blocking``, with the key of each
-    in ``blocked_by``), and what it waits for (``waiting``)."""
-
     row: object
     claimer: claim_rules.Claimer
     blocking: list[str] = field(default_factory=list)
@@ -59,9 +42,6 @@ class Verdict:
 
 @dataclass(frozen=True)
 class QueueFit:
-    """Who can take a queued run: the run's row, a ``Verdict`` for each worker read, the run's agent pool when its agent
-    is in pool mode, and why no worker can (None when one can)."""
-
     run: Row
     verdicts: list[Verdict]
     home: Home | None
@@ -96,16 +76,13 @@ async def _run(conn: AsyncConnection, run_id: int):
 
 
 def _workers(run, home: Home | None):
-    """The workers that could take ``run``, not revoked: the nodes of the agent's pool ``home`` when its agent is in pool
-    mode (and of the shared KG pool for a run of its kinds), else the owner's and those shared in its project; and the
-    one it is pinned to. The owner's first."""
     w, wp, r, u = tables.workers, tables.worker_projects, tables.runs, tables.users
     serves = exists().where(wp.c.worker_id == w.c.id, wp.c.project_id == run.project_id)
     held = select(func.count()).where(r.c.worker_id == w.c.id, r.c.state.in_(runs.HELD_STATES)).scalar_subquery()
     owner = select(u.c.login).where(u.c.id == w.c.owner_id).scalar_subquery()
     if home is not None:
         kg_pool = tables.worker_pools
-        shared = select(kg_pool.c.id).where(kg_pool.c.kg_shared)  # its KG runs may go there (``kg_shared_pool``)
+        shared = select(kg_pool.c.id).where(kg_pool.c.kg_shared)
         who = or_(w.c.pool_id == home.pool_id, and_(literal(run.kind in kg_shared_pool.KINDS), w.c.pool_id.in_(shared)))
     else:
         who = or_(w.c.owner_id == run.dispatched_by, and_(w.c.shared, serves))
@@ -129,7 +106,6 @@ def _workers(run, home: Home | None):
 
 
 async def _failed(conn: AsyncConnection, run_id: int, conditions: list[claim_rules.Condition]) -> list[str]:
-    """The keys of ``conditions`` that run ``run_id`` does not meet, read on ``conn`` with no lock."""
     if not conditions:
         return []
     r = tables.runs
@@ -146,12 +122,10 @@ def _ago(at: datetime | None) -> str:
 
 
 def _owners_command(row, run, command: str) -> str:
-    """``command`` to run, as the run's owner when the worker is theirs, else as the worker's owner."""
     return f"`{command}`" if row.owner_id == run.dispatched_by else f"its owner {row.owner} runs `{command}`"
 
 
 def _stop_reasons(key: str, row, run, claimer: claim_rules.Claimer) -> tuple[str, bool]:
-    """(why, whether it waits) for the stop ``key`` of ``Claimer.stops``."""
     version = _version(row)
     if key == "unready":
         return f"is not ready: {claimer.node.unready}", False
@@ -190,7 +164,6 @@ def _stop_reasons(key: str, row, run, claimer: claim_rules.Claimer) -> tuple[str
 
 
 async def _dispatcher_reasons(conn: AsyncConnection, row, run) -> list[tuple[str, bool]]:
-    """Why the worker takes none of the runs of the run's owner: the parts of ``_dispatcher_clause`` the run fails."""
     if not row.shared:
         return [(f"takes only the runs of its owner {row.owner}, and is shared with nobody", False)]
     parts = claim_rules.dispatcher_parts(row.id, row.owner_id, row.shared)
@@ -325,7 +298,7 @@ def _version(row) -> str:
     return row.agent_version or "of an unknown version"
 
 
-_FIXED_REASONS = {  # the conditions whose reason reads nothing of the worker or the run
+_FIXED_REASONS = {
     "draining": (
         "is draining, and takes only the runs that resume one it parked: on its machine, "
         "`evo-agents worker drain --resume`",
@@ -336,7 +309,7 @@ _FIXED_REASONS = {  # the conditions whose reason reads nothing of the worker or
     "lost_here": ("lost an earlier attempt of the run and is not steady yet: it takes the run once it is", True),
     "lost_twice_here": ("lost the two attempts of the run before this one, and takes no third", False),
 }
-_DAEMON_REASONS = {  # the conditions a newer daemon passes: {version} is the worker's, {kind} the run's
+_DAEMON_REASONS = {
     "plan_runs": f"runs evo-agents {{version}}, and a plan run needs {runs.version_text(runs.PLAN_RUN_AGENT)} or "
     "later: update its daemon",
     "step_sessions": "its daemon (evo-agents {version}) runs no plan run with a session per step: update it",
@@ -364,7 +337,6 @@ _REASONS = {
 
 
 def _condition_reason(key: str, row, run, profile, home) -> tuple[str, bool]:
-    """(why, whether it waits) for the condition ``key`` of ``Claimer.conditions`` the run fails on worker ``row``."""
     if key in _FIXED_REASONS:
         return _FIXED_REASONS[key]
     if key in _DAEMON_REASONS:
@@ -379,7 +351,6 @@ def _condition_reason(key: str, row, run, profile, home) -> tuple[str, bool]:
 
 
 async def _verdict(conn: AsyncConnection, run, row, profile, home) -> Verdict:
-    """What keeps worker ``row`` from the queued ``run`` now, as its claim counts it."""
     claimer = await claim_rules.read_claimer(conn, row, worker_placement.Placement.of(row))
     verdict = Verdict(row=row, claimer=claimer)
 
@@ -395,7 +366,7 @@ async def _verdict(conn: AsyncConnection, run, row, profile, home) -> Verdict:
             "offline",
             (f"is offline: {_ago(row.last_heartbeat_at)}; start its daemon (`evo-agents worker service`)", False),
         )
-    elsewhere = run.project_id not in claimer.served  # the project it takes no run of says why: no checkout follows
+    elsewhere = run.project_id not in claimer.served
     for key in claimer.stops():
         if not (key == "checkout" and elsewhere):
             add(key, _stop_reasons(key, row, run, claimer))
@@ -407,7 +378,7 @@ async def _verdict(conn: AsyncConnection, run, row, profile, home) -> Verdict:
             for reason in await _dispatcher_reasons(conn, row, run):
                 add(key, reason)
             continue
-        if key == "remote_outage":  # waits: the first probe that reaches the remote ends the outage
+        if key == "remote_outage":
             for line in await remote_outages.held_reasons(conn, run.id):
                 add(key, (line, True))
             continue
@@ -418,20 +389,15 @@ async def _verdict(conn: AsyncConnection, run, row, profile, home) -> Verdict:
 
 
 def _distance(verdict: Verdict) -> tuple:
-    """How far a worker is from taking the run: serving its project, online, the fewest reasons it cannot, then the
-    most free slots and the smallest id; the nearest names the command a diagnosis gives."""
     row = verdict.row
     return (not row.serves, not row.online, len(verdict.blocking), verdict.claimer.holding - row.slots, row.id)
 
 
 def nearest(verdicts: list[Verdict]) -> Verdict:
-    """The worker of ``verdicts`` nearest to taking the run (``_distance``)."""
     return min(verdicts, key=_distance)
 
 
 def _diagnosis(run, verdicts: list[Verdict], home, networks: dict[str, list[str]] | None = None) -> str | None:
-    """Why no worker can take ``run``, with the command that fixes it; None when one can. A run that asks networks
-    no ready node of its pool reaches says that first, with the nodes that reach each (``run_networks.reaching``)."""
     if any(verdict.fit for verdict in verdicts):
         return None
     unreached = {name: nodes for name, nodes in (networks or {}).items() if not nodes}
@@ -467,7 +433,6 @@ async def _profile(conn: AsyncConnection, run):
 
 
 async def queue_fit(conn: AsyncConnection, run_id: int) -> QueueFit:
-    """Who can take the queued run ``run_id`` now, read on ``conn`` (the dispatch's own transaction, too)."""
     run = await _run(conn, run_id)
     home = await agent_placement.home_of(conn, run.profile_id)
     profile = await _profile(conn, run)
@@ -478,7 +443,6 @@ async def queue_fit(conn: AsyncConnection, run_id: int) -> QueueFit:
 
 
 async def warning(conn: AsyncConnection, run_id: int) -> str | None:
-    """What a dispatch says of the run ``run_id`` it just queued: why no worker can take it, None when one can."""
     found = await queue_fit(conn, run_id)
     if found.diagnosis is None:
         return None
@@ -486,7 +450,6 @@ async def warning(conn: AsyncConnection, run_id: int) -> str | None:
 
 
 async def _pools(conn: AsyncConnection, project_id: int, home, verdicts: list[Verdict]) -> list[PoolCandidate]:
-    """The pools of the agents of the project, each with its nodes, whether the run goes there and why."""
     wp, ap, w = tables.worker_pools, tables.agent_profiles, tables.workers
     nodes = select(func.count()).where(w.c.pool_id == wp.c.id, w.c.revoked_at.is_(None)).scalar_subquery()
     query = (
@@ -559,9 +522,6 @@ def _candidate(verdict: Verdict, run, rank: int | None) -> WorkerCandidate:
 
 
 async def queued_candidates(conn: AsyncConnection, run_id: int, project: str, kind: str) -> RerunCandidates:
-    """The answer of GET .../rerun-candidates for the queued run ``run_id``: each worker that could take it, the fit
-    ones first (those that wait for nothing first, then by free slots), the agent pools of the project and the
-    diagnosis."""
     found = await queue_fit(conn, run_id)
     run = found.run
     fit = sorted(

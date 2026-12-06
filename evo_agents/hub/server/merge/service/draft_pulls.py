@@ -1,33 +1,4 @@
-"""The draft pull requests the hub opens for the branch of a chat run (``chats.routes.agents.pushed``) or a task run
-(``task_dispatch.pushed``), from the push that opens one to the end that closes it. Nothing here merges.
-
-Opening (``open_for``, with one token of the workers' App, ``pulls.SERVER_PERMISSIONS["open"]``). The base is the one
-the run's task names, else the one the worker names (the branch of origin the run's branch was made from,
-``worker.runner.pull_base``), else, from a worker that names none, whichever of the project's default branch and the
-repo's default branch on GitHub the head has fewer commits beyond (``pick_base``). Before it opens one, the hub
-compares base...head on GitHub (``pulls.compare_paths``): a branch with no commit the base lacks, or whose changes are
-only paths a run makes beside the work (``runs.WORKER_MADE``: a ``.venv``), gets no pull request (``Made.nothing`` says
-why), and the one open of it already is closed with a comment that says so. One open of the branch into another base
-than the one the worker or the task names is moved to it. The run keeps each pull request it pushed to (runs.pulls,
-``kept``): repo, number, url, branch, base, head and state ``open``.
-
-Settling (``settle_pass``, in each pass of the reaper). The drafts kept open on runs queued in the last WATCH_DAYS, the
-newest run's copy of each, are read at most every CHECK_MINUTES, SETTLE_BATCH a pass, the one read longest ago first,
-GitHub outside any transaction:
-
-1. GitHub says it is merged or closed: it is kept so (state merged or closed), nothing else.
-2. Its head is in its base (GitHub compares base...head as behind or identical): closed, with a comment naming the
-   merged pull request that holds its head (GET .../commits/{sha}/pulls), else saying its commits are in the base.
-3. It changes no file, or only paths a run makes beside the work: closed, with a comment saying so.
-4. Once the trace of its run ended (``settled``: no run of the trace, or of the run's session for a run of no trace,
-   still to end, the last of them ended SETTLE_MINUTES ago), a merged pull request of the same repo into the same base
-   that a message of those runs links (``linked``) and that changes a path the draft changes replaced it: closed, with a
-   comment naming it. Else the hub cannot tell whether the work still stands, and opens the thread of rule draft to the
-   Orchestrator of the run's agent (``orchestrator.on_draft``), once; the draft keeps ``asked_at`` and is read again
-   for 1 to 3 only. An agent no Orchestrator orchestrates gets no thread, its draft left as it is.
-
-A close GitHub refuses leaves the draft open, read again later, its comment not written twice (``commented``).
-"""
+"""The draft pull requests the hub opens for run branches, from opening to close (docs/hub.md)."""
 
 from __future__ import annotations
 
@@ -47,21 +18,14 @@ from evo_agents.hub.server.merge.service import pulls
 
 log = logging.getLogger(__name__)
 
-SHOWN_PATHS = 5  # paths a reason names
-DRAFT_TITLE = "[Draft]"  # chat_runs.DRAFT_TITLE: the title of a pull request on a repo that takes no draft
+SHOWN_PATHS = 5
+DRAFT_TITLE = "[Draft]"
 PULL_URL = re.compile(r"^https://github\.com/(?P<owner>[^/\s]+)/(?P<repo>[^/\s]+)/pull/(?P<number>\d+)$")
-IN_BASE = ("behind", "identical")  # how GitHub compares base...head when every commit of head is in base
-# (connection, the draft's run, the lines of the thread, its key): opens the thread of rule draft (``orchestrator.on_draft``)
+IN_BASE = ("behind", "identical")
 Ask = Callable[[AsyncConnection, int, list[str], str], Awaitable[object]]
 
 
-# Opening
-
-
 def nothing_to_open(compared: dict | None, branch: str, base: str) -> str | None:
-    """Why the branch, as GitHub compared it with ``base`` (``pulls.compare_paths``), needs no pull request: it has no
-    commit the base lacks, changes no file, or changes only paths of runs.WORKER_MADE; None when it does, or GitHub
-    could not say."""
     if compared is None:
         return None
     if compared.get("ahead_by") == 0 or compared.get("status") in IN_BASE:
@@ -80,7 +44,6 @@ def nothing_to_open(compared: dict | None, branch: str, base: str) -> str | None
 
 
 async def compared(app, token: str, owner: str, name: str, base: str, head: str) -> dict | None:
-    """``pulls.compare_paths`` of base...head, None when GitHub refuses it: a comparison never stops a pull request."""
     try:
         return await pulls.compare_paths(app, token, owner, name, base, head)
     except GitHubRefused as exc:
@@ -89,9 +52,6 @@ async def compared(app, token: str, owner: str, name: str, base: str, head: str)
 
 
 async def pick_base(app, token: str, owner: str, name: str, head: str, defaults: tuple[str | None, ...]) -> str:
-    """The base of a push whose worker names none: of ``defaults`` (the project's default branch) and the repo's
-    default branch on GitHub, the one ``head`` has fewer commits beyond, ``defaults`` first on a tie; the repo's default
-    branch when GitHub compares none."""
     default = (await pulls.repository(app, token, owner, name)).get("default_branch")
     found = list(dict.fromkeys(item for item in (*defaults, default) if isinstance(item, str) and item))
     if not found:
@@ -108,7 +68,6 @@ async def pick_base(app, token: str, owner: str, name: str, head: str, defaults:
 
 
 async def _opened(app, token: str, owner: str, name: str, pull: dict) -> dict:
-    """``pull`` (branch, base, title, body) opened as a draft, or titled DRAFT_TITLE on a repo that takes none."""
     title = pull.pop("title")
     try:
         return await pulls.open_pull(app, token, owner, name, title=title, draft=True, **pull)
@@ -120,7 +79,6 @@ async def _opened(app, token: str, owner: str, name: str, pull: dict) -> dict:
 
 
 async def close_pull(app, token: str, owner: str, name: str, number: int, comment: str | None) -> None:
-    """Comment ``comment`` on pull request ``number`` (unless None), then close it."""
     if comment:
         await pulls.comment_pull(app, token, owner, name, number, comment)
     await pulls.update_pull(app, token, owner, name, number, state="closed")
@@ -137,9 +95,6 @@ async def open_for(
     base: str | None = None,
     defaults: tuple[str | None, ...] = (),
 ) -> Made:
-    """The draft pull request of ``branch`` at ``head`` on ``target`` (owner, name) into ``base``, else a base
-    ``pick_base`` picks from ``defaults``: found or opened, or none when the branch has nothing for one, the one open of
-    it then closed; see the module's docstring."""
     owner, name = target
 
     async def made(token: str) -> Made:
@@ -165,7 +120,6 @@ async def open_for(
 
 
 def kept(repo: str, branch: str, head: str, made: Made) -> dict | None:
-    """What the run keeps of the pull request ``made`` found or opened (runs.pulls); None when there is none."""
     pull = made.pull
     if pull is None or type(pull.get("number")) is not int:
         return None
@@ -179,9 +133,6 @@ def kept(repo: str, branch: str, head: str, made: Made) -> dict | None:
         "head": head,
         "state": "open",
     }
-
-
-# Settling
 
 
 def _when(value) -> datetime | None:
@@ -204,8 +155,6 @@ def _draft(row, item) -> Draft | None:
 
 
 async def watched(conn: AsyncConnection, batch: int = SETTLE_BATCH, now: datetime | None = None) -> list[Draft]:
-    """The drafts a pass reads: the newest run's copy of each draft kept open, not read in CHECK_MINUTES, on a run of
-    KINDS queued in WATCH_DAYS; the one read longest ago first, ``batch`` of them."""
     now = now or datetime.now(UTC)
     seen: set[tuple[int, str, int]] = set()
     found: list[tuple[datetime, Draft]] = []
@@ -222,7 +171,6 @@ async def watched(conn: AsyncConnection, batch: int = SETTLE_BATCH, now: datetim
 
 
 async def _holder(app, token: str, draft: Draft, head: str) -> int | None:
-    """The merged pull request other than the draft that holds ``head``, which GitHub lists of the commit."""
     for item in await pulls.commit_pulls(app, token, draft.owner, draft.name, head):
         if item.get("number") != draft.number and item.get("merged_at"):
             number = item.get("number")
@@ -231,7 +179,6 @@ async def _holder(app, token: str, draft: Draft, head: str) -> int | None:
 
 
 async def read_draft(app, token: str, draft: Draft) -> Verdict:
-    """What GitHub says of ``draft`` now (steps 1 to 3 of the module's docstring)."""
     pull = await pulls.pull(app, token, draft.owner, draft.name, draft.number)
     if pull.get("merged") is True:
         return Verdict("merged")
@@ -254,8 +201,6 @@ async def read_draft(app, token: str, draft: Draft) -> Verdict:
 
 
 async def linked(conn: AsyncConnection, draft: Draft) -> list[int]:
-    """The pull requests of the draft's repo, other than it, that the messages and evidence of its trace's runs link
-    (a URL on github.com, or ``<repo>#<n>``), first seen first, MAX_LINKED at most."""
     texts = await repository.trace_texts(conn, draft)
     owner, name = re.escape(draft.owner), re.escape(draft.name)
     pattern = re.compile(rf"github\.com/{owner}/{name}/pull/(\d+)|(?<![\w-]){name}#(\d+)", re.IGNORECASE)
@@ -269,8 +214,6 @@ async def linked(conn: AsyncConnection, draft: Draft) -> list[int]:
 
 
 async def replacement(app, token: str, draft: Draft, verdict: Verdict, numbers: list[int]) -> dict | None:
-    """Of the pull requests ``numbers`` the trace links, the first merged into the draft's base that changes a path the
-    draft changes."""
     if not verdict.paths:
         return None
     ours = set(verdict.paths)
@@ -300,8 +243,6 @@ def _lines(draft: Draft, verdict: Verdict, numbers: list[int]) -> list[str]:
 
 
 async def _closing(app, token: str, draft: Draft, comment: str, replaced_by: int | None, outcome: str):
-    """Close the draft with ``comment``, written once (``commented``): (``outcome``, what to note) when GitHub closed
-    it, else (open, what to note)."""
     try:
         if not draft.noted.get("commented"):
             await pulls.comment_pull(app, token, draft.owner, draft.name, draft.number, comment)
@@ -317,7 +258,6 @@ async def _closing(app, token: str, draft: Draft, comment: str, replaced_by: int
 
 
 async def _decide(engine: AsyncEngine, app, token: str, draft: Draft, ask: Ask | None, stamp: str):
-    """(what happened, what to note) of ``draft``, with a token of the workers' App on its repo."""
     verdict = await read_draft(app, token, draft)
     if verdict.state in ("merged", "closed"):
         return verdict.state, {"state": verdict.state}
@@ -346,9 +286,6 @@ async def _decide(engine: AsyncEngine, app, token: str, draft: Draft, ask: Ask |
 
 
 async def settle_one(engine: AsyncEngine, app, draft: Draft, ask: Ask | None = None) -> str:
-    """Read ``draft`` and act on it as the module's docstring says, ``ask`` opening the thread of rule draft
-    (``orchestrator.on_draft``); what happened: merged, closed, replaced, asked, open (GitHub refused the close),
-    waiting (its trace has not ended, or its Orchestrator was asked) or unread."""
     stamp = datetime.now(UTC).isoformat()
 
     async def act(token: str):
@@ -365,8 +302,6 @@ async def settle_one(engine: AsyncEngine, app, draft: Draft, ask: Ask | None = N
 
 
 async def settle_pass(engine: AsyncEngine, app, ask: Ask | None = None, batch: int = SETTLE_BATCH) -> Counter[str]:
-    """One pass, of the reaper: each draft ``watched`` gives, read and acted on (``settle_one``); how many of each
-    outcome. Nothing without the workers' App."""
     done: Counter[str] = Counter()
     if app is None:
         return done
@@ -375,7 +310,7 @@ async def settle_pass(engine: AsyncEngine, app, ask: Ask | None = None, batch: i
     for draft in drafts:
         try:
             done[await settle_one(engine, app, draft, ask)] += 1
-        except Exception as exc:  # one draft never stops the reaper's pass
+        except Exception as exc:
             error = f"{type(exc).__name__}: {exc}"
             log.warning("draft pull request not settled", extra={"pull": draft.url, "error": error})
             done["error"] += 1

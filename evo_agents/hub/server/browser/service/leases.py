@@ -1,9 +1,4 @@
-"""What a run's worker may do with the profiles of the run's browser identities: lease one with its profile opened,
-save it back as the next version, and say it needs a new login (see ``routes.leases``).
-
-Every answer is in the dispatcher's name, with the worker's token, in the audit log: these rows are written with
-``audit.record`` itself, since their actor is not the caller's principal.
-"""
+"""Leasing a run's browser identity profiles to its worker and saving them back."""
 
 from __future__ import annotations
 
@@ -52,8 +47,6 @@ def lease_sealer(request: Request) -> Sealer:
 
 
 async def usable_identity(conn: AsyncConnection, user: Principal, run_id: int, identity_id: int) -> Found:
-    """Identity ``identity_id`` of run ``run_id``, which the worker of ``user`` holds and the run holds the identity
-    on it, its row locked; a refusal otherwise (see ``routes.leases``)."""
     worker_id = (await worker_of(conn, user))[0]
     run = await repository.run_of(conn, run_id)
     if run is None or run.worker_id != worker_id or run.state not in runs.HELD_STATES:
@@ -66,7 +59,7 @@ async def usable_identity(conn: AsyncConnection, user: Principal, run_id: int, i
     identity = await identities_repository.row(conn, identity_id, lock=True)
     if identity is None or identity_id not in (run.browser_identities or ()) or identity.deleted_at is not None:
         raise NotFound(f"run {run_id} has no browser identity {identity_id}, or it was deleted")
-    login = run.kind == browser_login.KIND  # a login session may take the identity to its worker
+    login = run.kind == browser_login.KIND
     if identity.held_by_run != run_id or (identity.worker_id != worker_id and not login):
         raise Conflict(
             f"run {run_id} does not hold browser identity {identity_id} on this worker: another run holds it"
@@ -79,7 +72,6 @@ async def usable_identity(conn: AsyncConnection, user: Principal, run_id: int, i
 
 
 async def _record(conn: AsyncConnection, user: Principal, found: Found, action: str, extra: str = "") -> None:
-    # in the name of the run's dispatcher with the worker's token: no Principal's, so not an Auditor
     await audit.record(
         conn,
         actor_id=found.dispatched_by,
@@ -91,7 +83,6 @@ async def _record(conn: AsyncConnection, user: Principal, found: Found, action: 
 
 
 async def set_needs_login(conn: AsyncConnection, user: Principal, found: Found, cause: str) -> str:
-    """Set the identity needs_login, unless it is disabled; the status it has now."""
     if found.identity.status == "disabled":
         return "disabled"
     await identities_repository.set_status(conn, found.identity.id, "needs_login")
@@ -105,8 +96,6 @@ async def set_needs_login(conn: AsyncConnection, user: Principal, found: Found, 
 
 
 async def opened_profile(engine: AsyncEngine, store: BlobStore, sealer: Sealer, identity_id: int):
-    """(version, archive in base64) of the identity's current profile; None when it has none, or it does not open
-    (logged as a warning)."""
     try:
         opened = await open_profile(engine, store, sealer, identity_id)
     except (Unsealable, ProfileConflict) as exc:
@@ -119,7 +108,6 @@ async def opened_profile(engine: AsyncEngine, store: BlobStore, sealer: Sealer, 
 
 
 async def lease(request: Request, user: Principal, run_id: int, identity_id: int) -> BrowserProfileLease:
-    """One of the run's browser identities with its profile; a profile that does not open sets it needs_login."""
     engine = request.app.state.engine
     async with engine.begin() as conn:
         found = await usable_identity(conn, user, run_id, identity_id)
@@ -148,8 +136,6 @@ async def lease(request: Request, user: Principal, run_id: int, identity_id: int
 
 
 async def save_archive(engine: AsyncEngine, store: BlobStore, sealer: Sealer, archive: bytes, **save) -> int:
-    """Check ``archive`` is a profile and seal it as the identity's next version (``save_profile`` with ``save``); the
-    version. 422 for no archive, 413 past MAX_ARCHIVE_BYTES, 409 for a save that lost."""
     try:
         await asyncio.to_thread(browser_archive.check, archive)
     except browser_archive.ProfileArchiveError as exc:
@@ -170,7 +156,6 @@ async def save(
     base_version: int,
     chromium_version: str | None,
 ) -> BrowserProfileSaved:
-    """Seal the profile the run's Chromium leaves as the identity's next version, while the run holds it."""
     state = request.app.state
     archive = await request.body()
     async with state.engine.begin() as conn:
@@ -195,7 +180,6 @@ async def save(
 async def needs_login(
     engine: AsyncEngine, user: Principal, run_id: int, identity_id: int, cause: str
 ) -> BrowserIdentityState:
-    """The run's Chromium could not use the identity's profile: it waits for a new login."""
     async with UnitOfWork(engine) as conn:
         found = await usable_identity(conn, user, run_id, identity_id)
         status = await set_needs_login(conn, user, found, cause)

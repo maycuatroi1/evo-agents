@@ -1,57 +1,5 @@
-"""The autonomy policy of a project (plan gitlab-merge-queue, criterion a2): what the hub may do on its own in the
-project's repos, first of all whether it merges their merge requests on GitLab, as keys an admin of the project
-writes and the hub keeps as revisions (``evo_agents.hub.server.autonomy.service.policies``, table autonomy_policies).
-
-A body is an object of sections. ``merge``, ``judge``, ``breaker``, ``audit``, ``loop``, ``context`` and ``routing``
-hold the keys of KEYS; ``repos`` maps a repo of the project to the keys of REPO_KEYS. A body holds only the keys its
-writer set. A key it leaves out reads as its default (``effective``), so a key a later release adds reads its default
-in every revision written before it, and a value an older release took that this one refuses reads as the default too.
-A project with no revision has every repo off: the hub merges nothing on its own, as before the policy (criterion a9).
-
-Outside a body a key is named by its dotted path: ``merge.hold_until``, ``repos.<repo>.mode``,
-``repos.<repo>.jobs.uat_check``. A repo's name may hold a dot, so ``key_path`` reads a repo key from its known end.
-The policy has no key that caps a diff or the merges of a day (the member's answers 4 and 8 of 2026-10-21).
-
-``repos.<repo>.release_branch`` (plan delivered-means-verified, criterion a2) is the branch a deliver's change must
-reach before the Loop counts its use cases delivered; null reads as the target branch, then the default branch.
-
-``repos.<repo>.merge_check`` (plan super-board-parity-2) is off by default: on, for a repo on github.com alone, the hub
-judges a pull request a run opened at its head before the run merges it (``evo_agents.hub.server.merge.service.check``).
-
-``loop`` (plan loop-engine, criterion a4) holds the keys of a project's Loop (``evo_agents.hub.server.loop``): whether
-it runs, the time zone of its schedule, how many work items of each cycle run
-at once and how many runs of a repo, how many runs it hands out an hour and how many work items it may make an hour
-before its breaker trips, how long a baseline stays approved before a work item comes of it, the weekday and time of
-its weekly look at each goal, whether a frame task must be in an active sprint, the turns and minutes of the author
-and plan runs it hands out, and whether a solution goes through use cases of SRS documents (``loop.use_cases``, plan
-problem-oriented-hub: always, never, or auto, which does when the plugin srs is on and the project has an SRS
-document not archived) and who signs the acceptance criteria of a use case off before the Loop counts it delivered
-(``loop.delivery.qa``, plan delivered-means-verified: agent, or person). It has no estimate and no budget (the member's answer 1 of 2026-10-21, checkpoint of step 1).
-``loop.enabled`` is false by default, so a revision written before these keys reads with the Loop off.
-
-``context.answers`` (plan active-context-answers) is false by default: true adds to the prompt of every run of the project
-the confirmed answers that match its work (``evo_agents.hub.server.context_answers``). The revision that sets it true is
-the first week of the trial that compares the 28 days after with the 28 before.
-
-``context.rules`` (plan corrections-reach-every-run) is true by default: the prompt of every run of the project but a
-command, chat runs too, carries the active rules of its scope, with a budget of their own and whatever
-``context.answers`` says (``evo_agents.hub.server.context_rules``). An admin sets it false to leave them out.
-
-``routing`` (plans super-board-parity-2, criterion a6, and token-and-quota-economy) is off by default:
-``routing.enabled`` true has the hub rate a run that names no model easy, medium or hard by rules that cost no token
-(a free prompt they cannot rate gets one short turn of ``routing.scorer`` on the worker, unless it is ``off``), and
-give it the model of ``routing.ladder`` or of ``routing.overflow`` for that difficulty by ``routing.strategy`` and the
-quota its subscription has left (``evo_agents.hub.model.router``).
-
-``decisions`` (plan decisions-without-owner-waits) holds how the hub answers decisions nobody answers: with
-``decisions.autopilot.after_minutes`` set (null by default, which is off), an open decision of a category of
-``decisions.autopilot.categories`` that recommends an option, can be undone and says how, unanswered that long, is
-answered by the hub with its recommended option (``evo_agents.hub.server.decisions.service.autopilot``); a category of
-a class of autonomy (AUTOPILOT_NEVER) or a wait never is. A decision open ``decisions.escalate_after_hours`` is
-reminded to the person asked and asked of ``decisions.backup_answerers`` too, whose first answer wins.
-
-Standard library only: the server checks bodies with it, and the client may import it.
-"""
+"""The autonomy policy of a project (docs/autonomy.md): what the hub may do on its own in the project's repos, as
+keys an admin writes and the hub keeps as revisions. A key a body leaves out reads as its default."""
 
 from __future__ import annotations
 
@@ -66,26 +14,24 @@ from urllib.parse import urlsplit
 
 from evo_agents.hub.credentials.core import GITHUB_HOST, normalize_origin
 
-OFF, AUTO = MODES = ("off", "auto")  # repos.<repo>.mode
-ON = "on"  # repos.<repo>.merge_check, with OFF
-RELEASES = ("immediate", "after_uat", "manual")  # repos.<repo>.prod_release
-HOLDS = ("merged", "uat_check", "prod_check")  # merge.hold_until
-JOBS = ("uat_check", "prod_deploy", "prod_check", "rollback")  # repos.<repo>.jobs.*
+OFF, AUTO = MODES = ("off", "auto")
+ON = "on"
+RELEASES = ("immediate", "after_uat", "manual")
+HOLDS = ("merged", "uat_check", "prod_check")
+JOBS = ("uat_check", "prod_deploy", "prod_check", "rollback")
 REPOS = "repos"
-MAX_BODY_BYTES = 64 * 1024  # of a body as JSON
-MAX_REPOS = 1000  # as many as a project lists
+MAX_BODY_BYTES = 64 * 1024
+MAX_REPOS = 1000
 MAX_RISK_PATHS = 100
 MAX_GLOB_CHARS = 500
 MAX_NOTE_CHARS = 1000
-WEEKDAYS = ("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday")  # loop.brainstorm.weekday
-TIME_OF_DAY = re.compile(r"([01][0-9]|2[0-3]):[0-5][0-9]")  # loop.brainstorm.time, HH:MM on a 24-hour clock
-TIME_ZONE = re.compile(r"[A-Za-z][A-Za-z0-9_+\-]*(/[A-Za-z0-9_+\-]+){0,2}")  # loop.timezone, as an IANA name
-USE_CASE_MODES = ("always", "never", "auto")  # loop.use_cases (loop.model.USE_CASE_MODES)
-QA_AGENT, QA_PERSON = QA_MODES = ("agent", "person")  # loop.delivery.qa
+WEEKDAYS = ("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday")
+TIME_OF_DAY = re.compile(r"([01][0-9]|2[0-3]):[0-5][0-9]")
+TIME_ZONE = re.compile(r"[A-Za-z][A-Za-z0-9_+\-]*(/[A-Za-z0-9_+\-]+){0,2}")
+USE_CASE_MODES = ("always", "never", "auto")
+QA_AGENT, QA_PERSON = QA_MODES = ("agent", "person")
 MAX_TIME_ZONE_CHARS = 64
-ROUTING_STRATEGIES = ("surplus-first", "cost-first", "quota-burn")  # routing.strategy (model_router.STRATEGIES)
-# decisions.autopilot.categories: the categories the hub may answer in the person's place, and those it never does: a
-# class of autonomy (``autonomy.card.CLASS_CATEGORIES``), deploy and access among them, and a wait, which wakes alone.
+ROUTING_STRATEGIES = ("surplus-first", "cost-first", "quota-burn")
 AUTOPILOT_CATEGORIES = ("architecture", "scope", "triage", "loop", "release", "question")
 AUTOPILOT_DEFAULT = ["architecture", "scope", "triage", "loop", "release"]
 AUTOPILOT_NEVER = (
@@ -99,19 +45,15 @@ AUTOPILOT_NEVER = (
     "spend_money",
     "wait",
 )
-LOGIN = re.compile(r"[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})")  # decisions.backup_answerers, a GitHub-like login
+LOGIN = re.compile(r"[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})")
 MAX_BACKUP_ANSWERERS = 10
-GATEWAY_MODEL = re.compile(r"[a-z0-9][a-z0-9_-]{0,31}/[^/\s][^\s]*")  # routing.*: <prefix>/<model>
+GATEWAY_MODEL = re.compile(r"[a-z0-9][a-z0-9_-]{0,31}/[^/\s][^\s]*")
 
-# Why a value is wrong, or None when it is right.
 Check = Callable[[Any], str | None]
 
 
 @dataclass(frozen=True)
 class Key:
-    """One key of the policy: its dotted name within its section (or within a repo), its default, its check, and
-    what it means."""
-
     name: str
     default: Any
     check: Check
@@ -120,17 +62,12 @@ class Key:
 
 @dataclass(frozen=True)
 class RepoFacts:
-    """What the hub knows of a repo of the project: where it lives and its default branch."""
-
     origin: str | None = None
     default_branch: str | None = None
 
     @property
     def on_github(self) -> bool:
         return self.origin is not None and urlsplit(normalize_origin(self.origin)).hostname == GITHUB_HOST
-
-
-# Checks
 
 
 def _one_of(*options: str) -> Check:
@@ -200,7 +137,6 @@ def _globs(value) -> str | None:
 
 
 def _model(value) -> str | None:
-    """A runtime's own model (``haiku``) or a gateway model, ``<prefix>/<model>``."""
     why = _line(200)(value)
     if why is None and "/" in value and not GATEWAY_MODEL.fullmatch(value):
         return "a runtime's model such as sonnet, or a gateway model as <prefix>/<model>"
@@ -226,9 +162,7 @@ def _logins(value) -> str | None:
     return None if right else f"a list of at most {MAX_BACKUP_ANSWERERS} distinct logins"
 
 
-# The keys
-
-LOOP_KEYS = (  # plan loop-engine: the Loop of the project, off by default; no estimate and no budget
+LOOP_KEYS = (
     Key("loop.enabled", False, _flag, "true: the project's Loop makes work items and hands out their runs"),
     Key(
         "loop.timezone",
@@ -264,7 +198,7 @@ LOOP_KEYS = (  # plan loop-engine: the Loop of the project, off by default; no e
         "project has an SRS document not archived",
     ),
 )
-CONTEXT_KEYS = (  # plans active-context-answers (answers, off by default) and corrections-reach-every-run (rules, on)
+CONTEXT_KEYS = (
     Key(
         "context.answers",
         False,
@@ -279,7 +213,7 @@ CONTEXT_KEYS = (  # plans active-context-answers (answers, off by default) and c
         "true: a run's prompt carries the active rules of its scope (the project's, its repo's, its principal's)",
     ),
 )
-ROUTING_KEYS = (  # plans super-board-parity-2 (a6) and token-and-quota-economy: off by default
+ROUTING_KEYS = (
     Key(
         "routing.enabled",
         False,
@@ -318,7 +252,7 @@ ROUTING_KEYS = (  # plans super-board-parity-2 (a6) and token-and-quota-economy:
     Key("routing.overflow.medium", None, _optional(_model), "the model of a medium run past the reserve"),
     Key("routing.overflow.hard", None, _optional(_model), "the model of a hard run once the subscription is used up"),
 )
-DECISION_KEYS = (  # plan decisions-without-owner-waits: the autopilot is off by default
+DECISION_KEYS = (
     Key(
         "decisions.autopilot.after_minutes",
         None,
@@ -406,7 +340,6 @@ MERGE_CHECK = "merge_check"
 
 
 def _tree(keys) -> dict:
-    """The keys as nested objects of their dotted names, a Key at each leaf."""
     tree: dict = {}
     for key in keys:
         *groups, last = key.name.split(".")
@@ -422,11 +355,7 @@ REPO_TREE = _tree(REPO_KEYS)
 SECTIONS = (REPOS, *TREE)
 
 
-# Checking a body
-
-
 def shown(value) -> str:
-    """``value`` as JSON writes it: a problem names ``false`` where YAML read ``off`` as a boolean."""
     try:
         text = json.dumps(value, ensure_ascii=False)
     except (TypeError, ValueError):
@@ -481,7 +410,6 @@ def _repo_problems(value, repos: Mapping[str, RepoFacts]) -> list[str]:
 
 
 def problems(body, repos: Mapping[str, RepoFacts]) -> list[str]:
-    """Each thing wrong with ``body`` as a policy of a project whose repos are ``repos``; empty when it is right."""
     if not isinstance(body, dict):
         return [f"the policy is an object of sections ({', '.join(SECTIONS)}), not {shown(body)}"]
     try:
@@ -493,9 +421,6 @@ def problems(body, repos: Mapping[str, RepoFacts]) -> list[str]:
     found = _repo_problems(body[REPOS], repos) if REPOS in body else []
     rest = {name: value for name, value in body.items() if name != REPOS}
     return found + _walk("", rest, TREE, SECTIONS)
-
-
-# Reading a body: every key at its value or its default
 
 
 def _read(tree, dotted: str, key: Key):
@@ -515,8 +440,6 @@ def _put(tree: dict, dotted: str, value) -> None:
 
 
 def repo_policy(body: Mapping | None, name: str, facts: RepoFacts | None = None) -> dict:
-    """Every key of repo ``name`` as ``body`` sets it, else at its default; the target branch defaults to the repo's
-    default branch on the hub (``facts``)."""
     named = (body or {}).get(REPOS)
     own = named.get(name) if isinstance(named, dict) else None
     own = own if isinstance(own, dict) else {}
@@ -530,8 +453,6 @@ def repo_policy(body: Mapping | None, name: str, facts: RepoFacts | None = None)
 
 
 def effective(body: Mapping | None, repos: Mapping[str, RepoFacts]) -> dict:
-    """The policy ``body`` makes, every key at its value or its default: each repo of the project, and each repo the
-    body names that the project no longer lists."""
     body = body or {}
     named = body.get(REPOS) if isinstance(body.get(REPOS), dict) else {}
     result: dict = {REPOS: {name: repo_policy(body, name, repos.get(name)) for name in sorted(set(repos) | set(named))}}
@@ -540,11 +461,7 @@ def effective(body: Mapping | None, repos: Mapping[str, RepoFacts]) -> dict:
     return result
 
 
-# Naming keys outside a body
-
-
 def flat(tree: Mapping, prefix: str = "") -> dict[str, Any]:
-    """The leaves of ``tree`` by dotted path, in the order the tree holds them."""
     leaves: dict[str, Any] = {}
     for name, value in tree.items():
         path = f"{prefix}.{name}" if prefix else str(name)
@@ -556,14 +473,12 @@ def flat(tree: Mapping, prefix: str = "") -> dict[str, Any]:
 
 
 def changes(before: Mapping, after: Mapping) -> list[tuple[str, Any, Any]]:
-    """(key, value before, value after) of each key whose value differs between two effective policies."""
     old, new = flat(before), flat(after)
     names = list(new) + [name for name in old if name not in new]
     return [(name, old.get(name), new.get(name)) for name in names if old.get(name) != new.get(name)]
 
 
 def key_path(name: str) -> tuple[str, ...] | None:
-    """The path within a body of the key dotted ``name`` names; None when the policy has no such key."""
     if any(key.name == name for key in KEYS):
         return tuple(name.split("."))
     rest = name.removeprefix(f"{REPOS}.")
@@ -577,7 +492,6 @@ def key_path(name: str) -> tuple[str, ...] | None:
 
 
 def _pruned(tree: dict) -> dict:
-    """``tree`` without the objects left empty."""
     kept = {}
     for name, value in tree.items():
         if isinstance(value, dict):
@@ -589,8 +503,6 @@ def _pruned(tree: dict) -> dict:
 
 
 def with_changes(body: Mapping, sets: Mapping[str, Any], unset) -> tuple[dict, list[str]]:
-    """``body`` with the keys of ``sets`` (dotted name -> value) set and those of ``unset`` cleared, objects left
-    empty dropped, and each dotted name the policy does not have; the body is unchanged when there is one."""
     unknown = [name for name in (*sets, *unset) if key_path(name) is None]
     if unknown:
         return dict(body), [f"{name}: the policy has no such key" for name in unknown]

@@ -1,38 +1,5 @@
-"""The runtime and the harness of a project's sessions and runs, as the night's figures count them, and the metrics of
-the Curator's ledger that read them. Pure functions over JSON values, standard library only:
-``evo_agents.hub.server.runtime_figures`` reads the facets, the runs and the plans the reader may read and calls
-``runtime`` and ``harness``; ``evo_agents.hub.curator.ledger`` reads METRICS.
-
-``runtime`` holds, over the sessions and the runs of the span (each counted once, as ``facet_figures`` counts them):
-
-- ``sessions`` and ``runs``: how many report their tokens (``counted``), their tokens (input, output, cache write,
-  cache read and the total) and the shares of the cache in what the model read (``cache_read_share`` and
-  ``cache_write_share``, of input + cache write + cache read); their cost (over those that name one, ``priced``), in
-  all and per session or per run; their context (the largest peak, the median and the 95th percentile of the peaks,
-  the median of the first request's); their compactions (how many had one, how many in all, by trigger, the largest
-  context compacted); and the heaviest HEAVIEST (sessions by cache reads, runs by cost) with their evidence. A session
-  or a run whose tokens are all 0 is left out of the sums of tokens: its source said none (a digest of an older client,
-  a run of an older daemon), and 0 would read as a count. ``runs`` adds ``by_kind`` and ``first_request``: what the
-  first request of each run read from the cache and wrote to it, the keys its worker reports in its usage
-  (``first_request_cache_read_input_tokens``, ``first_request_cache_creation_input_tokens``).
-- ``merged_prs`` (``merged_prs``): the pull requests that merged in the span, each (plan, repo) once, the cost of the
-  runs of their plans, and that cost per pull request.
-- ``hooks`` and ``tools``: per hook (its name and its command) and per tool, the calls timed, the mean, the median and
-  the 95th percentile, read from the buckets of ``facets.BUCKETS_MS``: the bound of the bucket each falls in, at most the
-  longest call when the facet knows it (in the last, open bucket, the longest, else the last bound); the slowest first,
-  by p95, at most TOP_TIMINGS. ``hook_ms`` is the time of every hook, in all.
-
-``harness`` holds what the harness puts into the main thread's context of the sessions of Claude Code whose transcripts
-the hub read (``facets.CONTEXT_SOURCES``, the text of the skills loaded, and the output of tools, MCP tools apart): per
-source, the characters, the tokens they come to (CHARS_PER_TOKEN: an estimate, no tokenizer runs), its share and the
-sessions it came in; the tokens of the fixed sources (``facets.CONTEXT_SOURCES``) in all and per session; the skill
-list (``skill_list``): its tokens and the part of them that came as a whole list into a context that already held one
-(``again_tokens``, with its share and the sessions it came in); the skills whose text filled the most (``skill_bodies``,
-TOP_SKILLS); the always-loaded files, each file once with its largest size, grouped by repo (the last directory of its
-path that names a repo of the project, else its directory); the tools whose output was largest; the heaviest HEAVIEST
-sessions by their fixed sources; and the spool of the sessions' digests (the hook that cuts a long output:
-``spool_results``, ``spool_original_chars``, ``spool_reads``).
-"""
+"""The runtime and harness figures of a project sessions and runs, and the Curator ledger metrics that read them.
+Pure functions over JSON values, standard library only."""
 
 from __future__ import annotations
 
@@ -46,7 +13,7 @@ from evo_agents.hub.sessions.digest import TOOL_NAME
 from evo_agents.hub.sessions.facets.core import BUCKETS_MS, CONTEXT_SOURCES, SKILL_BODIES, SKILLS_AGAIN, count
 from evo_agents.hub.sessions.facets.readers import FIRST_REQUEST, PEAK_CONTEXT, run_usage
 
-CHARS_PER_TOKEN = 4  # an estimate of the tokens of a text: no tokenizer runs on the hub
+CHARS_PER_TOKEN = 4
 HEAVIEST = 5
 TOP_TIMINGS = 15
 TOP_OUTPUT = 10
@@ -60,14 +27,13 @@ TOKEN_KEYS = {
     "cache_write": "cache_creation_input_tokens",
     "cache_read": "cache_read_input_tokens",
 }
-OUTPUT_SOURCES = ("mcp_output", "tool_output")  # the output of MCP tools (a name mcp__<server>__<tool>), of the others
-LOADED_SOURCES = (*CONTEXT_SOURCES, SKILL_BODIES)  # what a facet's sources count, ``skills_again`` (a part) apart
+OUTPUT_SOURCES = ("mcp_output", "tool_output")
+LOADED_SOURCES = (*CONTEXT_SOURCES, SKILL_BODIES)
 SOURCES = (*LOADED_SOURCES, *OUTPUT_SOURCES)
-SPOOL_KEYS = ("spool_results", "spool_original_chars", "spool_reads")  # of a session's digest
+SPOOL_KEYS = ("spool_results", "spool_original_chars", "spool_reads")
 
 
 def tokens(chars: int) -> int:
-    """The tokens ``chars`` characters come to, by CHARS_PER_TOKEN."""
     return round(chars / CHARS_PER_TOKEN)
 
 
@@ -90,7 +56,6 @@ def _list(value) -> list:
 
 
 def quantile(values: list[int], q: float) -> int | None:
-    """The ``q`` quantile of ``values`` by nearest rank; None for none."""
     if not values:
         return None
     ordered = sorted(values)
@@ -98,8 +63,6 @@ def quantile(values: list[int], q: float) -> int | None:
 
 
 def bucket_quantile(buckets, q: float, longest: int | None = None) -> int | None:
-    """The ``q`` quantile of the times counted in ``buckets`` (``facets.BUCKETS_MS``, the last one open): the bound of
-    the bucket it falls in, at most ``longest`` when it is known; None when nothing was timed."""
     found = [count(n) or 0 for n in _list(buckets)]
     total = sum(found)
     if not total:
@@ -117,12 +80,8 @@ def bucket_quantile(buckets, q: float, longest: int | None = None) -> int | None
 
 @dataclass(frozen=True)
 class Item:
-    """One session or run the figures count: its evidence and name, and the parts of its facet they read (``usage``,
-    ``cost_usd``, ``context``, ``compactions``, ``compaction``, ``tools``, ``hooks``, ``sources``, ``loaded``); a run
-    also has its kind, its plan and its own usage, as its worker reported it."""
-
-    evidence: str  # session:ID, or run:ID:1
-    name: str  # a session's id, or run:ID
+    evidence: str
+    name: str
     body: Mapping
     messages: int = 0
     model: str | None = None
@@ -132,18 +91,12 @@ class Item:
 
 
 def run_cost(usage) -> float | None:
-    """What a run's usage says it cost; None when it names no cost (Codex reports tokens only)."""
     if not isinstance(usage, Mapping) or not any(key in usage for key in ("total_cost_usd", "cost")):
         return None
     return curator.run_cost(usage)
 
 
-# The runtime
-
-
 class _Spend:
-    """What the sessions or the runs add up to, one at a time."""
-
     def __init__(self):
         self.counted = 0
         self.sums: Counter = Counter()
@@ -265,7 +218,7 @@ def _runs(runs: list[Item]) -> dict:
             "cache_read_p50": quantile(reads, 0.5),
             "cache_write_p50": quantile(writes, 0.5),
             "cache_write_tokens": sum(writes),
-            "cold": cold,  # its first request wrote to the cache and read nothing from it
+            "cold": cold,
         },
         "heaviest": [
             {
@@ -355,8 +308,6 @@ def _timings(sessions: list[Item], runs: list[Item]) -> tuple[list[dict], list[d
 
 
 def merged_prs(merged: Iterable[Mapping], plan_costs: Mapping[str, Mapping]) -> dict:
-    """The pull requests that merged in the span (each ``{plan_id, repo, pr, merged_at}``) and the cost of the runs of
-    their plans (``plan_costs``: a plan's ``runs``, ``priced`` and ``cost_usd``): in all, and per pull request."""
     per_plan: dict[str, list] = defaultdict(list)
     for entry in merged:
         per_plan[str(entry["plan_id"])].append({key: entry.get(key) for key in ("repo", "pr", "merged_at")})
@@ -387,7 +338,6 @@ def merged_prs(merged: Iterable[Mapping], plan_costs: Mapping[str, Mapping]) -> 
 
 
 def runtime(sessions: list[Item], runs: list[Item], merged: Mapping) -> dict:
-    """The night's ``runtime`` (see the module): ``merged`` is what ``merged_prs`` says."""
     hooks, tools, hook_ms = _timings(sessions, runs)
     return {
         "sessions": _sessions(sessions),
@@ -399,15 +349,11 @@ def runtime(sessions: list[Item], runs: list[Item], merged: Mapping) -> dict:
     }
 
 
-# The harness
-
-
 def is_mcp(tool: str) -> bool:
     return tool.startswith("mcp__")
 
 
 def _repo_of(path: str, repos: set[str]) -> tuple[str | None, str]:
-    """(the repo of the project the path's last directory naming one is, the file's directory)."""
     folder = path.rsplit("/", 1)[0] if "/" in path else ""
     named = [part for part in folder.split("/") if part in repos]
     return (named[-1] if named else None), folder
@@ -449,8 +395,6 @@ def _output(item: Item) -> tuple[Counter, Counter]:
 
 
 def harness(sessions: list[Item], repos: Iterable[str], spool: Mapping | None) -> dict:
-    """The night's ``harness`` (see the module): ``repos`` are the names of the project's repos, ``spool`` the sums of
-    the digests' SPOOL_KEYS with how many digests said them (``digests``)."""
     known = [item for item in sessions if isinstance(item.body.get("sources"), Mapping)]
     chars, came, outputs, bodies, heavy = Counter(), Counter(), defaultdict(Counter), defaultdict(Counter), []
     for item in known:
@@ -523,9 +467,6 @@ def harness(sessions: list[Item], repos: Iterable[str], spool: Mapping | None) -
     }
 
 
-# The metrics of the ledger
-
-
 def _at(figures: Mapping | None, *path: str):
     found = figures
     for key in path:
@@ -550,7 +491,6 @@ def _source_tokens(figures: Mapping | None, names: tuple[str, ...]) -> float:
     )
 
 
-# metric: (what it counts, in words for the owner; its value in a night's figures)
 METRICS = {
     "session_cost_usd": (
         "the cost of the sessions that name one, in USD",
@@ -603,14 +543,11 @@ LENS_METRICS = {
         "skill_body_tokens",
     ),
 }
-# The levels a span's sessions are at rather than counts of its activity: compared as they are, not per session or run.
 LEVELS = frozenset({"context_peak_p95", "always_loaded_tokens"})
 USD = frozenset({"session_cost_usd"})
 
 
 def evidence(figures: Mapping | None, worse: set[str]) -> list[str]:
-    """The evidence ``figures`` hold for the metrics of ``worse`` among METRICS: the heaviest sessions and runs of the
-    runtime, and the sessions whose fixed sources weighed most for the harness."""
     found: list[str] = []
     paths = []
     if worse & set(LENS_METRICS["runtime"]):

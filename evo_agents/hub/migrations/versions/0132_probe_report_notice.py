@@ -1,17 +1,4 @@
-"""The notice curator_probe_report: the weekly report of a project's probes (plan correction-recurrence, step 3).
-
-Revision ID: 0132
-Revises: 0131
-Create Date: 2026-10-24
-
-The names below are copies of ``evo_agents.hub.runs`` as of this revision, never imports, so a later change to them
-takes a new revision. Every statement is an Alembic operation on SQLAlchemy Core expressions.
-
-notifications.notice_kind takes ``curator_probe_report``, which the hub sends on Monday at the charter's brief_at to the
-owner of the night shift's schedule of a project whose charter runs probes.
-
-Going back deletes the notices of the kind and puts the check of 0120 back.
-"""
+"""The notice curator_probe_report: the weekly report of a project's probes."""
 
 import sqlalchemy as sa
 from alembic import op
@@ -21,8 +8,8 @@ down_revision = "0131"
 branch_labels = None
 depends_on = None
 
-NOTICE = "curator_probe_report"  # evo_agents.hub.runs.PROBE_REPORT_NOTICE
-NOTICE_KINDS_0120 = (  # notifications_notice_kind_check as 0120 set it, and no migration since changed it
+NOTICE = "curator_probe_report"
+NOTICE_KINDS_0120 = (
     "push_default_branch",
     "merge_default_branch",
     "plan_finished",

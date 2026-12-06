@@ -35,7 +35,6 @@ async def _set(request: Request, chat_id: int, user: Principal, image, data: byt
 @router.put("/{chat_id}/image", response_model=Chat, responses=SET_REFUSALS)
 async def put_image(request: Request, chat_id: ChatId, body: AvatarUpload, user: CurrentUser) -> Chat:
     """Set the group chat's image, a PNG, JPEG or WebP image: its members see it in their list and its header."""
-    # the refusals of the caller before the bytes are stored
     await images.check_group(request.app.state.engine, user, chat_id)
     data, sha256 = images.image(body)
     await images.store_image(blob_store(request), sha256, data)

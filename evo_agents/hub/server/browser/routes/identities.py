@@ -1,15 +1,4 @@
-"""The browser identities of a project: /v1/projects/{project}/browser-identities (plan agent-browser, criterion a2).
-
-A browser identity is a Chromium profile kept logged in to some sites, which runs of the project use on the one worker
-that holds it (``evo_agents.hub.tables.areas.browser``). A member's identity is theirs: they create it with the writer role
-and only they see, use and delete it. A project's identity is the admins' to create and delete, and every writer may
-attach it to a run. Its worker is the caller's own worker, not revoked, or a shared one, serves the project, and has
-the feature browser: its daemon starts Chromium (``evo_agents.worker.browser``).
-
-These routes deal in metadata alone: no answer, log line or audit row holds a cookie, a profile, a key or a hash of
-one. The profiles themselves are sealed and kept by ``evo_agents.hub.server.browser.service.profiles``; deleting an identity
-takes its keys from the row and records its blobs for deletion. Every write is an audit row (``audit.BROWSER_*``).
-"""
+"""The browser identities of a project."""
 
 from __future__ import annotations
 

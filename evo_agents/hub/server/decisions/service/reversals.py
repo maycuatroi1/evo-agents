@@ -1,8 +1,4 @@
-"""The reversal of an answer the hub gave in a person's place (``answered_via`` autopilot or rule): the person asked,
-or anyone who may answer the decision (``answers.asked_of``), gives another answer once. The decision keeps the new
-answer with ``reversed_at``; the run that goes on from the one that took the hub's answer gets the reversal with the
-decision's ``undo``: in its inbox while it is alive, through the run that resumes it when it is parked, or through a
-follow-up when it ended done or failed. The audit row decision.reverse names both answers."""
+"""Reversing an answer the hub gave in a person's place."""
 
 from __future__ import annotations
 
@@ -26,12 +22,10 @@ from evo_agents.hub.server.runs.service.dispatch import check_dispatcher
 
 log = logging.getLogger("evo_agents.hub.server.decisions")
 
-REVERSIBLE_VIAS = ("autopilot", "rule")  # the answers the hub gives in a person's place, which a person may reverse
+REVERSIBLE_VIAS = ("autopilot", "rule")
 
 
 def reversal_message(decision_id: int, row, chosen: dict | None, text: str | None, login: str) -> str:
-    """The inbox message that hands the reversal to the agent: the hub's answer it replaces, how to undo what the
-    agent did on it, and the new answer, within MAX_MESSAGE_BYTES."""
     lines = [
         f"Reversal of decision #{decision_id} ({row.category}): {NOTIFIER.one_line(row.question, 500)}",
         f"{login} reverses the answer the hub gave in their place ({row.answered_via}: option "
@@ -46,7 +40,6 @@ def reversal_message(decision_id: int, row, chosen: dict | None, text: str | Non
 
 
 def _checked(decision_id: int, row, body: ReverseIn) -> dict | None:
-    """The option ``body`` chooses, once the decision takes a reversal; 409 or 422 when it does not."""
     if row.state != "answered" or row.answered_via not in REVERSIBLE_VIAS:
         raise Conflict(
             f"decision {decision_id} was not answered by the hub in a person's place: only an answer of the autopilot "
@@ -71,10 +64,6 @@ def _checked(decision_id: int, row, body: ReverseIn) -> dict | None:
 async def _deliver(
     conn: AsyncConnection, scope: Scope, decision_id: int, text: str, chosen: dict | None
 ) -> tuple[int, str]:
-    """Hand the reversal ``text`` to the run that goes on from the one that took the hub's answer; (its inbox run, how:
-    inbox, resumed or follow_up). 409 when that run ended in a way nothing goes on from. A reversal to an option that
-    ends the run ends it instead (``resume.end_by_answer``: how ``ended`` or ``finish``), and none follows up a run
-    that ended."""
     going = await repository.run_going_on(conn, await repository.answer_inbox_run(conn, decision_id))
     state, kind = await repository.lock_run(conn, going)
     if chosen is not None and resume.ends_run(chosen):
@@ -101,8 +90,6 @@ async def _deliver(
 
 
 async def reverse(scope: Scope, decision_id: int, body: ReverseIn) -> Decision:
-    """Reverse the hub's answer to decision ``decision_id`` of the scope's project, in the scope's transaction under
-    the locks an answer takes, as ``reversals`` says; the decision as it is now."""
     conn, user, access = scope.conn, scope.user, scope.access
     await visible(conn, user, access, decision_id, None)
     plan_id, key, behalf = await answers.asked_of(conn, user, access, decision_id)

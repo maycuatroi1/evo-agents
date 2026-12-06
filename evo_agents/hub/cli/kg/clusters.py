@@ -1,13 +1,4 @@
-"""``evo-agents hub kg clusters``: the clusters of a project's graph you can see on the hub.
-
-``clusters --project P`` lists the level-1 clusters, largest first (GET /v1/kg/{project}/clusters without the
-members), and with ``--json`` prints them as an array of the hub's ClusterSummary (id, label, size, kinds, ...).
-``clusters show ID --project P`` prints one cluster of either level: its subclusters, its neighbouring clusters and
-its members (GET /v1/kg/{project}/cluster), and with ``--json`` the hub's ClusterDetail. Sizes, links and labels are
-the hub's, counted over what you can see (``evo_agents.kg.views.map``). Standard library only.
-
-:data:`CLUSTERS` is a class command of ``evo_agents.clikit``; :class:`KgClusters` is the gateway to its routes.
-"""
+"""``evo-agents hub kg clusters``: the clusters of a project's graph you can see on the hub."""
 
 from __future__ import annotations
 
@@ -17,17 +8,14 @@ from evo_agents.clikit import Arg, JsonOutput, Result, Table, Text, UsageError, 
 from evo_agents.hub.cli.base import HubCommand, HubContext
 from evo_agents.hub.cli.kg.resources import KG_PROJECT, KgResource
 
-MEMBERS_SHOWN = 30  # members a text `show` lists; --json lists them all
+MEMBERS_SHOWN = 30
 CLUSTER_SUMMARY = ("id", "level", "parent", "label", "size", "kinds", "subclusters")
 CLUSTER_DETAIL = ("graph", "cluster", "subclusters", "members", "edges", "neighbours")
 SUMMARY_COLUMNS = ("CLUSTER", "SIZE", "SUBS", "LABEL", "KINDS")
 
 
 class KgClusters(KgResource):
-    """The cluster map of a project's graph: GET /v1/kg/{p}/clusters and GET /v1/kg/{p}/cluster?id=ID."""
-
     def summaries(self) -> dict:
-        """The clusters and the links between them, without their members."""
         return self.call("GET", "clusters", nodes="false")
 
     def get(self, cluster_id: str) -> dict:

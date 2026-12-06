@@ -1,15 +1,4 @@
-"""``evo-agents hub notifications``: what the hub tells you, and the decisions that wait for your answer.
-
-It lists your notifications, open decisions first, then newest first (GET /v1/me/notifications), with how many are
-unread and how many decisions wait for your answer (GET /v1/me/notifications/count). ``--read all`` or ``--read
-12,14`` marks them read instead (POST /v1/me/notifications/read) and lists nothing, so it takes none of the filters;
-``--mark-unread 12,14`` turns read ones back to unread (POST /v1/me/notifications/unread) the same way.
-Notifications are a member's own, so ``--project`` only filters them and never comes from a harness. ``--json``
-prints what the hub answered. The decisions themselves are ``evo-agents hub decision`` (``evo_agents.hub.cli.decision``).
-
-The command is a class of ``evo_agents.clikit`` (docs/structure.md, section Command classes): :class:`MyNotifications`
-is the gateway to the routes, :func:`read_body` turns ``--read`` into the body of the route that marks them read.
-"""
+"""``evo-agents hub notifications``: what the hub tells you, and the decisions that wait for your answer."""
 
 from __future__ import annotations
 
@@ -22,11 +11,11 @@ from evo_agents.hub.cli.base import HubCommand, HubContext, HubRoutes, call_obje
 from evo_agents.hub.cli.decision import MAX_LIST, one_line
 from evo_agents.hub.runs.core import NOTIFICATION_KINDS
 
-TITLE_CHARS = 60  # of a notification's title in the notification table
+TITLE_CHARS = 60
 NOTIFICATION_LIST_KEYS = ("notifications", "total", "limit", "offset")
 READ_KEYS = ("read", "unread")
 UNREAD_KEYS = ("marked", "unread")
-QUERY_KEYS = {  # each option that filters the list, with the key of the query it sets
+QUERY_KEYS = {
     "--unread": "unread",
     "--kind": "kind",
     "--project": "project",
@@ -38,8 +27,6 @@ QUERY_KEYS = {  # each option that filters the list, with the key of the query i
 
 
 class MyNotifications(HubRoutes):
-    """The signed-in member's notifications: GET /v1/me/notifications, .../count and POST .../read (Gateway)."""
-
     base = "me/notifications"
 
     def list(self, query: list[tuple[str, object]]) -> dict:
@@ -56,7 +43,6 @@ class MyNotifications(HubRoutes):
 
 
 def given_filters(args: argparse.Namespace) -> list[tuple[str, object]]:
-    """The filters given, as (flag, value): ``--unread`` when set, the others when not None."""
     given = (
         ("--unread", args.unread or None),
         ("--kind", args.kind),
@@ -70,12 +56,10 @@ def given_filters(args: argparse.Namespace) -> list[tuple[str, object]]:
 
 
 def list_query(args: argparse.Namespace) -> list[tuple[str, object]]:
-    """The query of GET /v1/me/notifications for the filters given."""
     return [(QUERY_KEYS[flag], "true" if flag == "--unread" else value) for flag, value in given_filters(args)]
 
 
 def read_body(which: str) -> dict | None:
-    """``--read all`` or ``--read 12,14`` as the body of POST /v1/me/notifications/read; None when it is neither."""
     if which.strip() == "all":
         return {"all": True}
     parts = [part.strip() for part in which.split(",")]
@@ -85,7 +69,6 @@ def read_body(which: str) -> dict | None:
 
 
 def unread_body(which: str) -> dict | None:
-    """``--mark-unread 12,14`` as the body of POST /v1/me/notifications/unread; None when it is not notification ids."""
     body = read_body(which)
     return body if body is not None and "ids" in body else None
 

@@ -10,12 +10,10 @@ from evo_agents.hub.tables import core as tables
 
 
 async def run_project(conn: AsyncConnection, run_id: int) -> int | None:
-    """The project of run ``run_id``; None for no such run."""
     return (await conn.execute(select(tables.runs.c.project_id).where(tables.runs.c.id == run_id))).scalar()
 
 
 async def logins(conn: AsyncConnection, ids: set[int]) -> dict[int, str]:
-    """{user id: login} of ``ids``."""
     if not ids:
         return {}
     rows = await conn.execute(select(tables.users.c.id, tables.users.c.login).where(tables.users.c.id.in_(ids)))

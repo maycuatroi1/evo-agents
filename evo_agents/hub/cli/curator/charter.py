@@ -1,10 +1,4 @@
-"""``evo-agents hub curator charter show|set|history``: the charter of a project's night shift.
-
-``show`` prints the charter at its newest revision, or ``--revision N``; ``set FILE`` writes a new revision from a YAML or
-JSON file (``-`` reads stdin), the keys ``show --json`` adds left out (:class:`CharterFile`); ``history`` lists every
-revision. The words that say what a charter sets (:func:`charter_lines`, :func:`period_of`, :func:`hours_of`) are
-shared with ``curator status`` (``evo_agents.hub.cli.curator.schedules``).
-"""
+"""``evo-agents hub curator charter show|set|history``: the charter of a project's night shift."""
 
 from __future__ import annotations
 
@@ -22,17 +16,14 @@ from evo_agents.hub.curator.core import CHARTER_META, money, period_budget
 from evo_agents.hub.curator.history import budget_usd as history_budget
 from evo_agents.hub.curator.replay import DEFAULT_TASKS
 
-ON_DUTY = "the pool of the default agent"  # where the night shift's runs go: the hub places them
+ON_DUTY = "the pool of the default agent"
 
 
 @dataclass(frozen=True)
 class CharterFile:
-    """The YAML or JSON file a charter is written from; ``-`` is stdin."""
-
     source: str
 
     def body(self) -> dict:
-        """The charter in the file, without the keys ``show --json`` adds; HubError when it holds no charter."""
         source = self.source
         try:
             text = sys.stdin.read() if source == "-" else Path(source).read_text(encoding="utf-8")
@@ -48,19 +39,17 @@ class CharterFile:
 
 
 def period_of(charter: dict | None) -> str:
-    """What the charter's Curator counts in: a night, or with pacing its period (a day or a week)."""
     pacing = (charter or {}).get("pacing")
     return pacing["period"] if pacing else "night"
 
 
 def hours_of(charter: dict) -> tuple[str, str]:
-    """(label, value) of when the Curator runs: its window, or its pacing."""
     pacing = charter.get("pacing")
     if pacing:
         quiet = pacing.get("quiet_hours")
         hours = f"quiet {quiet['start']} to {quiet['end']}" if quiet else "no quiet hours"
         return "pacing", f"{money(pacing['budget_usd'])} a {pacing['period']}, {hours}, {pacing['timezone']}"
-    window = charter["window"]  # a charter without pacing has a window
+    window = charter["window"]
     return "window", f"{window['start']} to {window['end']}, {window['timezone']}"
 
 
@@ -97,7 +86,6 @@ def _history(charter: dict) -> str:
 
 
 def _settings(charter: dict) -> list[tuple[str, str]]:
-    """(label, value) of each thing the charter sets, in the order ``charter show`` prints them."""
     paced = bool(charter.get("pacing"))
     run_cap = (
         money(charter["run_budget_usd"])
@@ -138,13 +126,11 @@ def _settings(charter: dict) -> list[tuple[str, str]]:
 
 
 def labelled(lines: list[tuple[str, str]]) -> list[str]:
-    """(label, value) pairs as lines, the values aligned two spaces after the longest label."""
     width = max(len(label) for label, _ in lines)
     return [f"  {label:<{width}}  {text}" for label, text in lines]
 
 
 def charter_lines(charter: dict) -> list[str]:
-    """The charter as ``charter show`` prints it."""
     head = (
         f"Charter of {charter['project']}, revision {charter['revision']}, by {charter['updated_by']} at "
         f"{when(charter['updated_at'])} UTC"
@@ -154,7 +140,6 @@ def charter_lines(charter: dict) -> list[str]:
 
 
 def written_lines(charter: dict) -> list[str]:
-    """What ``charter set`` says of the revision it wrote."""
     lines = [f"Charter of {charter['project']} is at revision {charter['revision']}."]
     plans = ", ".join(charter["night_plans"]) or "no plan"
     label, hours = hours_of(charter)

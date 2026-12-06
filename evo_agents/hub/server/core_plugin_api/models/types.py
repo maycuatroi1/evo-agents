@@ -81,19 +81,19 @@ class Member:
     plugin: str
     kind: str
     channel_id: int
-    config: Mapping[str, Any]  # the channel's config as stored, its "state" included
+    config: Mapping[str, Any]
 
 
 @dataclass(frozen=True)
 class PluginConfig:
-    values: Mapping[str, Any]  # the effective config, x-secret fields unsealed
-    missing_secrets: tuple[str, ...]  # secret fields this process cannot open
+    values: Mapping[str, Any]
+    missing_secrets: tuple[str, ...]
 
 
 @dataclass(frozen=True)
 class DirectChat:
     chat_id: int
-    made: bool  # made now, rather than the one there was
+    made: bool
 
 
 @dataclass(frozen=True)
@@ -110,9 +110,9 @@ class ChatMessage:
     seq: int
     thread_root_id: int | None
     author_kind: Literal["person", "agent", "hub", "guest"]
-    author: str | None  # a person's login, an agent's handle, a guest's name (1.8); None for the hub
+    author: str | None
     body: str
-    run_id: int | None  # the run of the agent that wrote it
+    run_id: int | None
     created_at: datetime
 
 
@@ -122,7 +122,7 @@ class DecisionAnswer:
     option: str | None
     option_label: str | None
     run_id: int
-    inbox_run: int  # the run whose inbox took the answer: the decision's, or the one that resumed it
+    inbox_run: int
 
 
 @dataclass(frozen=True)
@@ -152,23 +152,23 @@ class AgentRef:
 class LinkedChannel:
     """A member's channel of a kind as the hub keeps it (API 1.1)."""
 
-    config: Mapping[str, Any]  # as stored, its "state" and the hub's "disabled_reason" included
+    config: Mapping[str, Any]
     linked_at: datetime
-    enabled: bool  # the hub sends to it: it is on, and the web session that linked it lives
-    disabled_reason: str | None  # why the hub does not: what turned it off, or SESSION_ENDED
+    enabled: bool
+    disabled_reason: str | None
 
 
 @dataclass(frozen=True)
 class Unlinked:
     """What a hub admin's unlink of a member's channel did (API 1.1)."""
 
-    login: str  # the member's login as the hub keeps it
-    unlinked: bool  # a channel was linked, and is not any more
+    login: str
+    unlinked: bool
 
 
 @dataclass(frozen=True)
 class LinkCode:
-    code: str  # one time, for ten minutes
+    code: str
     expires_at: datetime
 
 
@@ -179,9 +179,9 @@ class Bridge:
     id: int
     chat_id: int
     kind: str
-    external_id: str  # the group's id on the channel
-    config: Mapping[str, Any]  # what the plugin linked it with
-    state: Mapping[str, Any]  # what the plugin keeps of it, ``bridge_set_state``
+    external_id: str
+    config: Mapping[str, Any]
+    state: Mapping[str, Any]
 
 
 @dataclass(frozen=True)
@@ -192,7 +192,7 @@ class BridgeFile:
     id: int
     name: str
     media_type: str
-    size: int  # in bytes
+    size: int
 
 
 @dataclass(frozen=True)
@@ -205,14 +205,14 @@ class BridgeMessage:
     bridge_id: int
     thread_root_id: int | None
     author_kind: Literal["person", "agent", "hub", "guest"]
-    author: str | None  # a person's login, an agent's handle, a guest's name (1.8); None for the hub
+    author: str | None
     body: str
     run_id: int | None
-    via: str | None  # the kind of channel it came in by, plugin from an isolated plugin, None when sent on the hub
-    reply_to: str | None  # the group's message its thread started from, when the bridge carried it
-    link: str  # the message's page on the hub, a path: ``web_url`` makes it absolute, for what the group does not carry
+    via: str | None
+    reply_to: str | None
+    link: str
     created_at: datetime
-    files: tuple[BridgeFile, ...] = ()  # what its author attached, in the order uploaded; ``bridge_file`` reads each
+    files: tuple[BridgeFile, ...] = ()
 
 
 class _KgSourceItems(TypedDict):
@@ -224,9 +224,6 @@ class KgSourceAnswer(_KgSourceItems, total=False):
     """What a source of the knowledge graph answers a build (``evo_agents.hub.kg.sources.plugins``)."""
 
     cursor: dict
-
-
-# API 1.3: access, the hub's data, the plugin's writes, agents, notices, configs and invites
 
 
 @dataclass(frozen=True)
@@ -257,7 +254,7 @@ class RunRef:
     title: str | None
     plan_id: str | None
     step_key: str | None
-    dispatched_by: str | None  # the member's login
+    dispatched_by: str | None
     queued_at: datetime
     finished_at: datetime | None
 
@@ -276,7 +273,7 @@ class PlanRef:
     plan_id: str
     area: str | None
     revision: int
-    status: str | None  # the plan body's status, when it has one
+    status: str | None
     title: str | None
     label: Mapping[str, Any]
     updated_at: datetime
@@ -285,12 +282,12 @@ class PlanRef:
 @dataclass(frozen=True)
 class StepRef:
     plan_id: str
-    key: str  # step_key: its id, else its order, else its position
+    key: str
     index: int
     title: str | None
     status: str | None
     depends_on: tuple[str, ...]
-    data: Mapping[str, Any]  # the step as the plan holds it
+    data: Mapping[str, Any]
 
 
 @dataclass(frozen=True)
@@ -322,13 +319,13 @@ class SignalValue:
 @dataclass(frozen=True)
 class GoalRef:
     id: int
-    code: str  # G-<number>
+    code: str
     alias: str | None
     revision: int
     statement: str
     metric: Mapping[str, Any] | None
-    metric_text: str  # how the metric reads
-    deadline: Any  # a date, or None
+    metric_text: str
+    deadline: Any
     status: str
     owner: str | None
 
@@ -350,12 +347,12 @@ class ClaimRef:
 @dataclass(frozen=True)
 class TaskRef:
     id: int
-    number: int  # its code is the project's task prefix, -, then this
+    number: int
     type: str
     title: str
     status: str
     priority: str | None
-    due_on: Any  # a date, or None
+    due_on: Any
     sprint_id: int | None
     parent_id: int | None
     label: Mapping[str, Any]
@@ -386,7 +383,7 @@ class TaskLinkRef:
 @dataclass(frozen=True)
 class SrsItemRef:
     id: int
-    document: str  # its document's slug
+    document: str
     key: str
     kind: str
     code: str | None
@@ -411,7 +408,7 @@ class AgentTypeRef:
     name: str
     handle: str
     profile_id: int
-    enabled: bool  # on, and its profile not deleted
+    enabled: bool
 
 
 @dataclass(frozen=True)
@@ -424,7 +421,7 @@ class ChatRunRef:
     root_id: int
     profile_id: int
     dispatcher_id: int
-    dispatcher: str  # their login
+    dispatcher: str
 
 
 @dataclass(frozen=True)
@@ -447,8 +444,8 @@ class SignalPushed:
 @dataclass(frozen=True)
 class Invite:
     id: int
-    token: str  # shown this once: the hub keeps its hash
-    url: str | None  # the web's page of it, when the hub knows its public URL
+    token: str
+    url: str | None
     expires_at: datetime
 
 
@@ -457,6 +454,6 @@ class ProjectConfig:
     """The plugin's effective config in one project that enables it."""
 
     project: str
-    values: Mapping[str, Any]  # x-secret fields unsealed
-    version: int | None  # the version of the project's layer, None without one
+    values: Mapping[str, Any]
+    version: int | None
     missing_secrets: tuple[str, ...] = ()

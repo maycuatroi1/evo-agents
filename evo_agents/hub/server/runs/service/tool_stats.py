@@ -29,7 +29,6 @@ from evo_agents.hub.sessions.digest import MAX_NAME, SKILL_TOOL
 
 
 def tool_name(runtime: str, title: str | None, kind: str | None) -> str:
-    """The name the figures of a call go under: see ``evo_agents.hub.server.runs.routes.tool_stats``."""
     title, kind = (title or "").strip(), (kind or "").strip()
     if runtime == NAMED_BY_TITLE and title:
         name = title
@@ -41,33 +40,29 @@ def tool_name(runtime: str, title: str | None, kind: str | None) -> str:
 
 
 def _skills(loaded: dict[str, str], failed: set[str]) -> list[dict]:
-    """Per skill of ``loaded`` (call id: skill), its calls and the calls that failed, the most called first."""
     calls, errors = Counter(loaded.values()), Counter(name for call, name in loaded.items() if call in failed)
     ranked = sorted(calls.items(), key=lambda kv: (-kv[1], kv[0]))
     return [{"skill": name, "calls": n, "errors": errors[name]} for name, n in ranked]
 
 
 def summarize(runtime: str, events: Iterable) -> list[ToolFigures]:
-    """The figures per tool of a run of ``runtime`` whose tool events, in seq order, are ``events``: each with ``at``,
-    ``kind``, ``call_id``, ``title``, ``tool_kind``, ``status`` and, for a call of the Skill tool, ``skill``. The most
-    called first."""
-    started: dict[str, tuple[str, datetime]] = {}  # call id: (tool, when it started)
+    started: dict[str, tuple[str, datetime]] = {}
     ended: dict[str, datetime] = {}
     failed: set[str] = set()
-    loaded: dict[str, str] = {}  # call id of the Skill tool: the skill
+    loaded: dict[str, str] = {}
     for event in events:
         call = event.call_id
         if not call:
             continue
         if event.kind == "tool_call":
             if call in started:
-                continue  # a call is counted once
+                continue
             started[call] = (tool_name(runtime, event.title, event.tool_kind), event.at)
             skill = getattr(event, "skill", None)
             if started[call][0] == SKILL_TOOL and runtime == NAMED_BY_TITLE and isinstance(skill, str) and skill:
                 loaded[call] = skill[:MAX_NAME]
         elif call not in started:
-            continue  # an update of a call whose start is not in the log
+            continue
         if event.status == "failed":
             failed.add(call)
         if event.status in ENDED and call not in ended:
@@ -85,7 +80,6 @@ def summarize(runtime: str, events: Iterable) -> list[ToolFigures]:
 
 
 async def record(conn: AsyncConnection, run_id: int) -> list[ToolFigures]:
-    """Write the figures of run ``run_id`` from its events, in place of the ones it had; what was written."""
     runtime = await repository.runtime_of(conn, run_id)
     figures = summarize(runtime, await repository.tool_events(conn, run_id))
     rows = [
@@ -104,7 +98,6 @@ async def record(conn: AsyncConnection, run_id: int) -> list[ToolFigures]:
 
 
 def skill_runs(rows) -> list[RuntimeSkillStat]:
-    """Per skill, the calls, failed calls and runs of ``rows`` (each with a run's ``skills``), the most called first."""
     found: dict[str, Counter] = {}
     for row in rows:
         for item in row.skills or []:
@@ -115,7 +108,6 @@ def skill_runs(rows) -> list[RuntimeSkillStat]:
 
 
 async def run_tool_stats(engine: AsyncEngine, user, project: str, run_id: int, sink: str | None) -> RunToolStats:
-    """What the tool calls of run ``run_id`` came to, per tool, for whoever may read the run."""
     async with UnitOfWork(engine) as conn:
         await readable_run(conn, user, project, run_id, sink)
         run = await repository.run_row(conn, run_id)
@@ -138,8 +130,6 @@ async def run_tool_stats(engine: AsyncEngine, user, project: str, run_id: int, s
 async def project_tool_stats(
     engine: AsyncEngine, user, project: str, days: int, plan_id: str | None, runtime: str | None, sink: str | None
 ) -> ProjectToolStats:
-    """The tool figures of the runs of the plans the caller may read that ended in the last ``days`` days in UTC,
-    today included, per tool and runtime."""
     async with UnitOfWork(engine) as conn:
         access = await project_access(conn, user, project)
         plans = await visible_plans(conn, access, sink)

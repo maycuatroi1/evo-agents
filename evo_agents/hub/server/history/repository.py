@@ -20,12 +20,10 @@ HEADLINE = "MaxWords=35, MinWords=12, MaxFragments=2, FragmentDelimiter= ... , S
 
 
 async def now(conn: AsyncConnection) -> datetime:
-    """The database's time of the transaction."""
     return (await conn.execute(select(func.now()))).scalar_one()
 
 
 async def member_and_project(conn: AsyncConnection, user_id: int, project_id: int) -> tuple[str, str]:
-    """(the login of member ``user_id``, the name of project ``project_id``)."""
     u, p = tables.users, tables.projects
     login = (await conn.execute(select(u.c.login).where(u.c.id == user_id))).scalar_one()
     name = (await conn.execute(select(p.c.name).where(p.c.id == project_id))).scalar_one()
@@ -38,17 +36,12 @@ async def newest_charter_body(conn: AsyncConnection, project_id: int) -> dict | 
     return (await conn.execute(query)).scalar_one_or_none()
 
 
-# The facets the model reads
-
-
 def _current(f):
-    """A facet of the model of LLM_VERSION written from the content as it is now; never NULL."""
     fresh = f.c.llm_fingerprint.is_not_distinct_from(f.c.fingerprint)
     return and_(f.c.llm.is_not(None), f.c.llm_version == history.LLM_VERSION, fresh)
 
 
 def _eligible(f, r):
-    """A facet the model reads: of a session whose own transcript the hub holds, or of a run that is not local."""
     t = tables.session_transcripts
     live = exists().where(
         t.c.project_id == f.c.project_id,
@@ -75,13 +68,10 @@ def _facets(project_id: int, *where):
 
 
 async def eligible_facets(conn: AsyncConnection, project_id: int) -> list:
-    """The project's facets the model reads, each with whether the model's facet of it is current."""
     return list((await conn.execute(_facets(project_id))).all())
 
 
 async def waiting_facets(conn: AsyncConnection, project_id: int, now: datetime, scanned: int) -> list:
-    """At most ``scanned`` of the project's facets that wait for one of the model now (no current one, and no retry
-    to wait for), the latest first."""
     f = tables.session_facets
     due = or_(f.c.llm_retry_at.is_(None), f.c.llm_retry_at <= now)
     query = _facets(project_id, ~_current(f), due).order_by(f.c.at.desc().nulls_last(), f.c.id.desc())
@@ -89,7 +79,6 @@ async def waiting_facets(conn: AsyncConnection, project_id: int, now: datetime, 
 
 
 async def session_parts(conn: AsyncConnection, project_id: int, session_id: str) -> list:
-    """The parts of the main transcript file of session ``session_id``, in order."""
     t, p = tables.session_transcripts, tables.transcript_parts
     query = (
         select(p.c.first_line, p.c.sha256.label("blob"), p.c.size)
@@ -112,18 +101,13 @@ async def set_facet(conn: AsyncConnection, facet_id: int, values: dict) -> None:
 
 
 async def facet_of_item(conn: AsyncConnection, project_id: int, kind: str, ident):
-    """The id and fingerprint of the facet of session or run ``ident``, locked; None without one."""
     f = tables.session_facets
     key = f.c.run_id == ident if kind == "run" else f.c.session_id == ident
     query = select(f.c.id, f.c.fingerprint).where(f.c.project_id == project_id, f.c.kind == kind, key)
     return (await conn.execute(query.with_for_update())).one_or_none()
 
 
-# The groups of facets
-
-
 async def llm_facets(conn: AsyncConnection, project_id: int) -> list:
-    """The project's facets whose facet of the model is current, the latest first."""
     f, r = tables.session_facets, tables.runs
     columns = (f.c.kind, f.c.session_id, f.c.run_id, f.c.label, f.c.user_id, f.c.at, f.c.llm)
     query = (
@@ -136,7 +120,6 @@ async def llm_facets(conn: AsyncConnection, project_id: int) -> list:
 
 
 async def store_counts(conn: AsyncConnection, project_id: int, counted: dict[str, dict], now: datetime) -> None:
-    """Write the counts of each group of ``counted`` (by key) into facet_clusters; a group not in it counts nothing."""
     c = tables.facet_clusters
     for key, values in sorted(counted.items()):
         values = {**values, "counted_at": now}
@@ -159,14 +142,12 @@ async def cluster_rows(conn: AsyncConnection, project_id: int) -> list:
 
 
 async def has_unnamed(conn: AsyncConnection, project_id: int) -> bool:
-    """Whether a group of the project's facets that holds sessions has no name yet."""
     c = tables.facet_clusters
     unnamed = exists().where(c.c.project_id == project_id, c.c.name.is_(None), c.c.sessions > 0)
     return bool((await conn.execute(select(unnamed))).scalar())
 
 
 async def name_group(conn: AsyncConnection, project_id: int, key: str, values: dict) -> bool:
-    """Give group ``key`` of the project its name while it has none; whether it got it."""
     c = tables.facet_clusters
     named = await conn.execute(
         update(c)
@@ -177,11 +158,7 @@ async def name_group(conn: AsyncConnection, project_id: int, key: str, values: d
     return named.first() is not None
 
 
-# The history runs
-
-
 async def reviewed(conn: AsyncConnection, project_id: int, night: date) -> bool:
-    """Whether the night's figures of the project were counted."""
     cf = tables.curator_figures
     query = select(cf.c.run_id).where(cf.c.project_id == project_id, cf.c.night == night)
     return (await conn.execute(query)).scalar_one_or_none() is not None
@@ -198,7 +175,6 @@ async def add_history_run(conn: AsyncConnection, run_id: int, project_id: int) -
 
 
 async def keep_key(conn: AsyncConnection, run_id: int, digest: str) -> None:
-    """Keep ``digest``, the SHA-256 of the run's new key, as history run ``run_id``'s."""
     r, h = tables.runs, tables.history_runs
     project_id = (await conn.execute(select(r.c.project_id).where(r.c.id == run_id))).scalar_one()
     statement = pg_insert(h).values(run_id=run_id, project_id=project_id, key_digest=digest)
@@ -210,7 +186,6 @@ async def keep_key(conn: AsyncConnection, run_id: int, digest: str) -> None:
 
 
 async def run_locked(conn: AsyncConnection, run_id: int):
-    """The state, worker, kind, project and dispatcher of run ``run_id``, locked; None without one."""
     r = tables.runs
     columns = (r.c.state, r.c.worker_id, r.c.kind, r.c.project_id, r.c.dispatched_by)
     return (await conn.execute(select(*columns).where(r.c.id == run_id).with_for_update())).one_or_none()
@@ -222,7 +197,6 @@ async def history_run_locked(conn: AsyncConnection, run_id: int):
 
 
 async def add_counts(conn: AsyncConnection, run_id: int, counts: dict[str, int]) -> None:
-    """Add what one report kept, left and named to history run ``run_id``'s sums."""
     h = tables.history_runs
     sums = {"analyzed": h.c.analyzed + counts["stored"], "failed": h.c.failed + counts["failed"]}
     sums |= {"stale": h.c.stale + counts["stale"], "named": h.c.named + counts["named"]}
@@ -230,7 +204,6 @@ async def add_counts(conn: AsyncConnection, run_id: int, counts: dict[str, int])
 
 
 async def history_runs(conn: AsyncConnection, project_id: int) -> list:
-    """The project's latest history runs, newest first, with what each wrote."""
     r, h = tables.runs, tables.history_runs
     columns = (r.c.id, r.c.schedule_night.label("night"), r.c.state, r.c.model, r.c.usage, r.c.queued_at)
     query = (
@@ -243,12 +216,7 @@ async def history_runs(conn: AsyncConnection, project_id: int) -> list:
     return list((await conn.execute(query)).all())
 
 
-# The sessions and runs, and a search
-
-
 def runs_clause(user_id: int, mine: bool, unplanned: bool, plans: frozenset, replays: bool):
-    """The runs a caller reads, on the runs table: their own local runs when ``mine``, the runs on no plan when
-    ``unplanned``, the runs of ``plans``, and the replay, probe and evolve runs only with ``replays``."""
     r = tables.runs
     local_run = and_(r.c.kind == "local", r.c.dispatched_by == user_id, true() if mine else false())
     no_plan = and_(r.c.kind != "local", r.c.plan_id.is_(None), true() if unplanned else false())
@@ -258,9 +226,6 @@ def runs_clause(user_id: int, mine: bool, unplanned: bool, plans: frozenset, rep
 
 
 async def facet_rows(conn: AsyncConnection, project_id: int, kind, since, until, login, runtime) -> list:
-    """At most SCAN_ROWS of the project's facets of ``kind`` between ``since`` and ``until``, of member ``login`` and
-    ``runtime`` (each when given), the latest first, with their run, their member and whether the hub holds a
-    transcript of the session."""
     f, r, u, t = tables.session_facets, tables.runs, tables.users, tables.session_transcripts
     held = (
         select(t.c.id)
@@ -320,8 +285,6 @@ def _between(column, since, until):
 
 
 async def transcript_hits(conn: AsyncConnection, project_id: int, query, since, until, login, runtime) -> list:
-    """The best SCAN_HITS lines of the project's transcripts that match ``query``, each with its words around the
-    match (``snippet``), its rank, its transcript's label and runtime and its member."""
     lines, t, u = tables.history_lines, tables.session_transcripts, tables.users
     rank = func.ts_rank(lines.c.search, query)
     where = [
@@ -358,8 +321,6 @@ async def transcript_hits(conn: AsyncConnection, project_id: int, query, since, 
 
 
 async def run_hits(conn: AsyncConnection, project_id: int, readable, query, since, until, login, runtime) -> list:
-    """The best SCAN_HITS lines of the logs of the project's runs that match ``query`` among the runs ``readable``
-    (a clause of ``runs_clause``) keeps, each with its words around the match, its rank, its run and its member."""
     lines, r, u = tables.history_lines, tables.runs, tables.users
     rank = func.ts_rank(lines.c.search, query)
     where = [
@@ -397,8 +358,6 @@ async def run_hits(conn: AsyncConnection, project_id: int, readable, query, sinc
 
 
 async def chat_hits(conn: AsyncConnection, user_id: int, project: str, query, since, until, login) -> list:
-    """The best SCAN_HITS messages that match ``query`` of the chats member ``user_id`` is in, whose label names
-    project ``project``, each with its words around the match, its rank, its chat's title and its author."""
     m, cm, c, u, ap = (tables.chat_messages, tables.chat_members, tables.chats, tables.users, tables.agent_profiles)
     vector = history_index.vector(m.c.body)
     rank = func.ts_rank(vector, query)
@@ -434,11 +393,7 @@ async def chat_hits(conn: AsyncConnection, user_id: int, project: str, query, si
     return list((await conn.execute(statement)).all())
 
 
-# The lines of a transcript
-
-
 async def transcript_of(conn: AsyncConnection, project_id: int, session_id: str, file: str):
-    """Transcript file ``file`` of session ``session_id`` of the project with its member's login; None without one."""
     t, u = tables.session_transcripts, tables.users
     query = (
         select(t.c.id, t.c.label, t.c.lines, t.c.runtime, t.c.deleted_at, u.c.login)
@@ -449,7 +404,6 @@ async def transcript_of(conn: AsyncConnection, project_id: int, session_id: str,
 
 
 async def parts_between(conn: AsyncConnection, transcript_id: int, start: int, end: int) -> list:
-    """The parts of transcript ``transcript_id`` that hold a line from ``start`` to ``end``, in order."""
     p = tables.transcript_parts
     query = (
         select(p.c.first_line, p.c.sha256.label("blob"), p.c.size)
@@ -460,7 +414,6 @@ async def parts_between(conn: AsyncConnection, transcript_id: int, start: int, e
 
 
 async def transcript_head(conn: AsyncConnection, project_id: int, session_id: str, file: str):
-    """The label, lines and deletion of transcript file ``file`` of session ``session_id``; None without one."""
     t = tables.session_transcripts
     query = select(t.c.label, t.c.lines, t.c.deleted_at).where(
         t.c.project_id == project_id, t.c.session_id == session_id, t.c.file == file

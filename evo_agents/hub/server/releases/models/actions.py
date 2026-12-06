@@ -8,20 +8,18 @@ from dataclasses import dataclass
 from evo_agents.hub.releases import ci as release_ci
 from evo_agents.hub.server.forge.models.github import GitHubRefused
 
-RUNS_PAGE = 20  # runs of the workflow for one commit the hub lists
+RUNS_PAGE = 20
 JOBS_PAGE = 100
 MAX_JOB_PAGES = 3
 INSTALLATIONS_PAGE = "https://github.com/settings/installations"
 
 
 class NoActions(GitHubRefused):
-    """The App's installation does not grant actions at the level a call needs."""
+    pass
 
 
 @dataclass(frozen=True)
 class WorkflowRun:
-    """The run of a tag's workflow, as the hub keeps it."""
-
     id: int
     status: str | None
     conclusion: str | None

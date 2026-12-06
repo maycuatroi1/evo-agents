@@ -15,7 +15,6 @@ def usd(value) -> float:
 
 
 async def record(conn: AsyncConnection, user: Principal | None, action: str, target: str) -> None:
-    """The audit row of ``action`` on ``target`` by ``user``, or by the hub itself when None."""
     await audit.record(
         conn,
         actor_id=None if user is None else user.user_id,

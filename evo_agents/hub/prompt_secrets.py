@@ -1,12 +1,4 @@
-"""The secret-shaped values the person typed into a prompt of a local session, kept on this machine and never sent.
-
-The user-prompt hook (``evo_agents.hub.local.sync``) records what ``evo_agents.hub.redact`` would mask in a prompt, the
-value alone: a password written in a sentence, the value of ``NAME=``, a provider key. The file is
-``~/.evo/hub/prompt-secrets.json`` (mode 0600) and each value expires KEEP_DAYS days after it was last typed. Everything
-that leaves the machine from the session (transcript parts, digest, the log of the local run, files and captions sent
-to the hub) passes ``held`` among the values it redacts, so a value typed once with a label is masked wherever it
-shows again without one, such as in ``sshpass -p ...``. Standard library only: the hooks run on a core install.
-"""
+"""The secret-shaped values the person typed into a prompt of a local session, kept on this machine and never sent."""
 
 from __future__ import annotations
 
@@ -22,8 +14,8 @@ from evo_agents.infra.files import JsonFile, write_atomic
 FILE = "prompt-secrets.json"
 VERSION = 1
 KEEP_DAYS = 7
-MIN_LENGTH = 6  # the shortest password a sentence gives (evo_agents.secret_patterns.sentence_password)
-MIN_LINE_LENGTH = 16  # a line of a value that spans lines is held on its own from this many characters
+MIN_LENGTH = 6
+MIN_LINE_LENGTH = 16
 MAX_PROMPT_CHARS = 100_000
 MAX_VALUES = 200
 _EDGE = " \t\r\n\"'`,;"
@@ -42,8 +34,6 @@ def _load(now: float) -> dict[str, float]:
 
 
 def held(*values: str | None) -> list[str]:
-    """``values`` followed by the unexpired values of the file: what a path that leaves this machine redacts. Never
-    raises: a file that cannot be read holds nothing."""
     try:
         return [*values, *_load(time.time())]  # type: ignore[list-item]
     except Exception:
@@ -51,8 +41,6 @@ def held(*values: str | None) -> list[str]:
 
 
 def found_in(prompt: str) -> list[str]:
-    """The values ``redact`` masks in ``prompt``: the part of the prompt that became ``***``, each line of one that
-    spans lines too."""
     from evo_agents.hub.log import MASK
     from evo_agents.hub.redact import redact
 
@@ -83,8 +71,6 @@ def found_in(prompt: str) -> list[str]:
 
 
 def remember(prompt: str, now: float | None = None) -> int:
-    """Hold what ``found_in`` finds in ``prompt`` for KEEP_DAYS days; the number of values held. Writes nothing when the
-    prompt has none."""
     now = time.time() if now is None else now
     values = found_in(prompt)
     if not values:

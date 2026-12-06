@@ -14,21 +14,17 @@ from evo_agents.hub.tables import core as tables
 
 
 def _live_session(codes):
-    """The web session a code of ``codes`` is bound to is live: of the code's maker, neither revoked nor expired. As
-    ``member_channels.live_session`` writes it, which this layer may not import: it reaches the chats' service."""
     t = tables.tokens
     return exists().where(
         t.c.id == codes.c.token_id,
         t.c.user_id == codes.c.user_id,
-        t.c.kind == "web",  # security.WEB
+        t.c.kind == "web",
         t.c.revoked_at.is_(None),
         t.c.expires_at > func.now(),
     )
 
 
 async def replace_codes(conn: AsyncConnection, user_id: int, chat_id: int, kind: str) -> None:
-    """Delete the codes person ``user_id`` made for chat ``chat_id`` and ``kind`` that were not used, and the codes
-    that expired or were used over a day ago."""
     codes = tables.chat_bridge_codes
     day_ago = func.now() - timedelta(days=1)
     mine = and_(codes.c.user_id == user_id, codes.c.chat_id == chat_id, codes.c.kind == kind)
@@ -42,8 +38,6 @@ async def replace_codes(conn: AsyncConnection, user_id: int, chat_id: int, kind:
 async def insert_code(
     conn: AsyncConnection, chat_id: int, user_id: int, token_id: int | None, kind: str, code_hash: str, seconds: int
 ) -> datetime:
-    """Keep the code of SHA-256 ``code_hash`` that bridges chat ``chat_id`` to a group of ``kind``, made by the session
-    ``token_id`` of ``user_id``, for ``seconds``: when it expires."""
     codes = tables.chat_bridge_codes
     made = (
         insert(codes)
@@ -61,8 +55,6 @@ async def insert_code(
 
 
 async def live_code(conn: AsyncConnection, kind: str, code_hash: str):
-    """The code of ``kind`` of SHA-256 ``code_hash`` that was not used, has not expired and whose session lives, locked,
-    with its maker's login: a row (id, chat_id, user_id, token_id, login), or None."""
     codes, users = tables.chat_bridge_codes, tables.users
     query = (
         select(codes.c.id, codes.c.chat_id, codes.c.user_id, codes.c.token_id, users.c.login)
@@ -80,7 +72,6 @@ async def live_code(conn: AsyncConnection, kind: str, code_hash: str):
 
 
 async def use_code(conn: AsyncConnection, code_id: int) -> None:
-    """Mark code ``code_id`` used."""
     codes = tables.chat_bridge_codes
     await conn.execute(update(codes).values(used_at=func.now()).where(codes.c.id == code_id))
 
@@ -103,8 +94,6 @@ def _columns():
 async def insert_bridge(
     conn: AsyncConnection, chat_id: int, plugin: str, kind: str, group: str, config: dict, linked_by: int
 ):
-    """Bridge chat ``chat_id`` to group ``group`` of ``kind``: the bridge's row, None when the group is bridged
-    already."""
     b = tables.chat_bridges
     made = (
         pg_insert(b)
@@ -116,14 +105,12 @@ async def insert_bridge(
 
 
 async def chat_bridged(conn: AsyncConnection, chat_id: int) -> bool:
-    """Whether chat ``chat_id`` is bridged to a group now (a linked bridge of any kind)."""
     b = tables.chat_bridges
     found = select(b.c.id).where(b.c.chat_id == chat_id, b.c.unlinked_at.is_(None)).limit(1)
     return (await conn.execute(found)).first() is not None
 
 
 async def linked(conn: AsyncConnection, kind: str, *, bridge_id: int | None = None, group: str | None = None):
-    """The linked bridge of ``kind`` with id ``bridge_id`` or of group ``group``, or None."""
     b = tables.chat_bridges
     query = select(*_columns()).where(b.c.kind == kind, b.c.unlinked_at.is_(None))
     if bridge_id is not None:
@@ -134,8 +121,6 @@ async def linked(conn: AsyncConnection, kind: str, *, bridge_id: int | None = No
 
 
 async def unlink_bridge(conn: AsyncConnection, bridge_id: int, via: str, actor_id: int | None):
-    """Mark bridge ``bridge_id`` unlinked from ``via`` by ``actor_id``: a row (chat_id, kind), None when it was not
-    linked."""
     b = tables.chat_bridges
     return (
         await conn.execute(
@@ -148,7 +133,6 @@ async def unlink_bridge(conn: AsyncConnection, bridge_id: int, via: str, actor_i
 
 
 async def group_taken(conn: AsyncConnection, bridge_id: int, kind: str, group: str) -> bool:
-    """Whether a linked bridge of ``kind`` other than ``bridge_id`` has group ``group``."""
     b = tables.chat_bridges
     taken = await conn.execute(
         select(b.c.id)
@@ -159,7 +143,6 @@ async def group_taken(conn: AsyncConnection, bridge_id: int, kind: str, group: s
 
 
 async def move_bridge(conn: AsyncConnection, bridge_id: int, group: str) -> bool:
-    """Linked bridge ``bridge_id`` now has group ``group``; whether it moved."""
     b = tables.chat_bridges
     query = update(b).values(external_id=group).where(b.c.id == bridge_id, b.c.unlinked_at.is_(None))
     return (await conn.execute(query)).rowcount == 1
@@ -172,8 +155,6 @@ async def set_state(conn: AsyncConnection, bridge_id: int, state: dict) -> bool:
 
 
 async def carry(conn: AsyncConnection, bridge_id: int, message_id: int, direction: str, group_message: str) -> None:
-    """Map hub message ``message_id`` to the group's message ``group_message``, which it came ``in`` from or went
-    ``out`` as; a mapping there is already stays."""
     bm = tables.chat_bridge_messages
     await conn.execute(
         pg_insert(bm)
@@ -183,14 +164,12 @@ async def carry(conn: AsyncConnection, bridge_id: int, message_id: int, directio
 
 
 async def hub_message(conn: AsyncConnection, bridge_id: int, group_message: str) -> int | None:
-    """The hub message the group's message ``group_message`` came in as or went out from, on bridge ``bridge_id``."""
     bm = tables.chat_bridge_messages
     query = select(bm.c.message_id).where(bm.c.bridge_id == bridge_id, bm.c.external_id == group_message)
     return (await conn.execute(query)).scalar_one_or_none()
 
 
 async def group_message(conn: AsyncConnection, bridge_id: int, message_id: int) -> str | None:
-    """The group's message hub message ``message_id`` came in from or went out as on bridge ``bridge_id``."""
     bm = tables.chat_bridge_messages
     query = (
         select(bm.c.external_id)
@@ -202,14 +181,12 @@ async def group_message(conn: AsyncConnection, bridge_id: int, message_id: int) 
 
 
 async def has_bridge(conn: AsyncConnection, chat_id: int, bridge_id: int) -> bool:
-    """Whether bridge ``bridge_id`` of chat ``chat_id`` is linked."""
     b = tables.chat_bridges
     query = select(b.c.id).where(b.c.id == bridge_id, b.c.chat_id == chat_id, b.c.unlinked_at.is_(None))
     return (await conn.execute(query)).first() is not None
 
 
 async def locked_bridge(conn: AsyncConnection, chat_id: int, bridge_id: int):
-    """The linked bridge ``bridge_id`` of chat ``chat_id`` (id, kind, state, paused_at), its row locked; None for none."""
     b = tables.chat_bridges
     query = (
         select(b.c.id, b.c.kind, b.c.state, b.c.paused_at)
@@ -220,7 +197,6 @@ async def locked_bridge(conn: AsyncConnection, chat_id: int, bridge_id: int):
 
 
 async def set_paused(conn: AsyncConnection, bridge_id: int, paused: bool, actor_id: int | None) -> None:
-    """Pause linked bridge ``bridge_id`` now, by ``actor_id``, or make it active again."""
     b = tables.chat_bridges
     values = {"paused_at": func.now(), "paused_by": actor_id} if paused else {"paused_at": None, "paused_by": None}
     await conn.execute(update(b).values(**values).where(b.c.id == bridge_id, b.c.unlinked_at.is_(None)))

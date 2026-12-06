@@ -17,7 +17,6 @@ from evo_agents.hub.tables import core as tables
 
 
 async def blobs_held(conn: AsyncConnection, project_id: int, hashes: list[str]) -> dict[str, int]:
-    """{sha256: size} of the blobs of kind transcript among ``hashes`` that the project holds."""
     b = tables.blobs
     query = select(b.c.sha256, b.c.size).where(
         b.c.project_id == project_id, b.c.kind == local.KIND, blob_gc.hashes_in(b.c.sha256, sorted(set(hashes)))
@@ -26,7 +25,6 @@ async def blobs_held(conn: AsyncConnection, project_id: int, hashes: list[str]) 
 
 
 async def locked(conn: AsyncConnection, project_id: int, part: PartIn):
-    """The transcript of ``part`` locked for update; None for none."""
     t = tables.session_transcripts
     query = (
         select(t)
@@ -37,13 +35,11 @@ async def locked(conn: AsyncConnection, project_id: int, part: PartIn):
 
 
 async def add_transcript(conn: AsyncConnection, values: dict) -> None:
-    """A new transcript of ``values``, unless one of its file came first."""
     t = tables.session_transcripts
     await conn.execute(pg_insert(t).values(**values).on_conflict_do_nothing(constraint="session_transcripts_file_key"))
 
 
 async def same_part(conn: AsyncConnection, transcript_id: int, part: PartIn) -> bool:
-    """Whether transcript ``transcript_id`` holds ``part`` already."""
     p = tables.transcript_parts
     query = select(p.c.seq).where(
         p.c.transcript_id == transcript_id,
@@ -55,7 +51,6 @@ async def same_part(conn: AsyncConnection, transcript_id: int, part: PartIn) -> 
 
 
 async def append(conn: AsyncConnection, row, part: PartIn, totals: dict) -> None:
-    """``part`` as the next part of transcript ``row``, whose columns become ``totals``."""
     t, p = tables.session_transcripts, tables.transcript_parts
     await conn.execute(
         p.insert().values(
@@ -74,7 +69,6 @@ async def append(conn: AsyncConnection, row, part: PartIn, totals: dict) -> None
 
 
 async def held(conn: AsyncConnection, project_id: int, user_id: int, session_ids: list[str]) -> list:
-    """How far the hub holds each transcript of ``user_id`` of ``session_ids``, by session and file."""
     t = tables.session_transcripts
     query = select(t.c.session_id, t.c.file, t.c.runtime, t.c.source_bytes, t.c.lines, t.c.parts, t.c.deleted_at).where(
         t.c.project_id == project_id, t.c.user_id == user_id, t.c.session_id.in_(sorted(set(session_ids)))
@@ -116,7 +110,6 @@ async def summaries(
     runtime: str | None,
     since: datetime | None,
 ) -> list:
-    """The SCAN_ROWS latest updated transcripts of the project that match the filters given, with their member."""
     t, u = tables.session_transcripts, tables.users
     query = select(*_summary_columns()).join_from(t, u, u.c.id == t.c.user_id)
     query = query.where(t.c.project_id == project_id)
@@ -132,7 +125,6 @@ async def summaries(
 
 
 async def usage_totals(conn: AsyncConnection, project_id: int):
-    """The sums over the project's transcripts the usage shows (``TranscriptUsage``)."""
     t = tables.session_transcripts
     live = t.c.deleted_at.is_(None)
     totals = select(
@@ -150,14 +142,12 @@ async def usage_totals(conn: AsyncConnection, project_id: int):
 
 
 async def blob_bytes(conn: AsyncConnection, project_id: int) -> int:
-    """Bytes of the blobs of kind transcript the project holds."""
     b = tables.blobs
     stored = select(func.coalesce(func.sum(b.c.size), 0)).where(b.c.project_id == project_id, b.c.kind == local.KIND)
     return (await conn.execute(stored)).scalar_one()
 
 
 async def per_member(conn: AsyncConnection, project_id: int) -> list:
-    """Per member who uploaded, the sessions, transcripts and bytes of their transcripts still held."""
     t, u = tables.session_transcripts, tables.users
     query = (
         select(
@@ -174,7 +164,6 @@ async def per_member(conn: AsyncConnection, project_id: int) -> list:
 
 
 async def session_rows(conn: AsyncConnection, project_id: int, session_id: str) -> list:
-    """The transcripts of session ``session_id`` (``id`` and the summary's columns)."""
     t, u = tables.session_transcripts, tables.users
     query = (
         select(t.c.id, *_summary_columns())
@@ -185,14 +174,12 @@ async def session_rows(conn: AsyncConnection, project_id: int, session_id: str) 
 
 
 async def parts_of(conn: AsyncConnection, transcript_ids: list[int]) -> list:
-    """The parts of transcripts ``transcript_ids``, by transcript and in order."""
     p = tables.transcript_parts
     query = select(p).where(p.c.transcript_id.in_(transcript_ids)).order_by(p.c.transcript_id, p.c.seq)
     return list((await conn.execute(query)).all())
 
 
 def scope(project_id: int, session_id: str | None):
-    """The condition on the project's transcripts, of session ``session_id`` when given."""
     t = tables.session_transcripts
     where = t.c.project_id == project_id
     return where if session_id is None else and_(where, t.c.session_id == session_id)

@@ -16,7 +16,6 @@ WINDOW = func.make_interval(0, 0, 0, 0, task_runs.BUDGET_HOURS)
 
 
 def rows(project_id: int):
-    """The agent types project ``project_id`` enabled, with their profile's handle and their members' logins."""
     t, ap = tables.project_agent_types, tables.agent_profiles
     runner, enabler = tables.users.alias("runner"), tables.users.alias("enabler")
     return (
@@ -43,33 +42,27 @@ def rows(project_id: int):
 
 
 async def project_types(conn: AsyncConnection, project_id: int) -> list:
-    """The rows of ``rows`` of the project."""
     return list(await conn.execute(rows(project_id)))
 
 
 async def enabled_type(conn: AsyncConnection, project_id: int, plugin_id: int, name: str, *, lock: bool = False):
-    """The row of ``rows`` of agent type ``name`` of plugin ``plugin_id`` in project ``project_id``, or None."""
     t = tables.project_agent_types
     query = rows(project_id).where(t.c.plugin_id == plugin_id, t.c.name == name)
     return (await conn.execute(query.with_for_update(of=t) if lock else query)).one_or_none()
 
 
 async def recent_usages(conn: AsyncConnection, agent_type_id: int) -> list:
-    """The usage of each run of agent type ``agent_type_id`` queued in the last BUDGET_HOURS."""
     r = tables.runs
     query = select(r.c.usage).where(r.c.agent_type_id == agent_type_id, r.c.queued_at > func.now() - WINDOW)
     return list((await conn.execute(query)).scalars())
 
 
 async def set_floor(conn: AsyncConnection, agent_type_id: int) -> float | None:
-    """The least cap of one run agent type ``agent_type_id`` sets; None for none."""
     t = tables.project_agent_types
     return (await conn.execute(select(t.c.min_run_usd).where(t.c.id == agent_type_id))).scalar_one_or_none()
 
 
 async def held_runs(conn: AsyncConnection, agent_type_id: int) -> list:
-    """(usage, budget, ended) of each run of agent type ``agent_type_id`` not ended, or queued in the last
-    BUDGET_HOURS."""
     r = tables.runs
     ended = r.c.state.in_(TERMINAL_STATES)
     query = select(r.c.usage, r.c.budget, ended.label("ended")).where(
@@ -79,7 +72,6 @@ async def held_runs(conn: AsyncConnection, agent_type_id: int) -> list:
 
 
 async def member_role(conn: AsyncConnection, project_id: int, login: str):
-    """(id, role in the project) of the member ``login``, any case; None when the hub has none."""
     u, g = tables.users, tables.grants
     query = (
         select(u.c.id, g.c.role)
@@ -91,7 +83,6 @@ async def member_role(conn: AsyncConnection, project_id: int, login: str):
 
 
 async def taken_handles(conn: AsyncConnection, candidates: list[str]) -> set[str]:
-    """Those of ``candidates`` an agent of the hub (deleted ones included) or a project holds."""
     ap, p = tables.agent_profiles, tables.projects
     held = set((await conn.execute(select(ap.c.handle).where(ap.c.handle.in_(candidates)))).scalars())
     held |= set((await conn.execute(select(p.c.name).where(p.c.name.in_(candidates)))).scalars())
@@ -99,8 +90,6 @@ async def taken_handles(conn: AsyncConnection, candidates: list[str]) -> set[str
 
 
 async def put_type(conn: AsyncConnection, project_id: int, plugin_id: int, name: str, values: dict) -> None:
-    """Write agent type ``name`` of plugin ``plugin_id`` in the project with ``values``, as enabled now, made when it
-    has no row."""
     t = tables.project_agent_types
     values = {**values, "enabled_at": func.now()}
     statement = pg_insert(t).values(project_id=project_id, plugin_id=plugin_id, name=name, **values)
@@ -108,6 +97,5 @@ async def put_type(conn: AsyncConnection, project_id: int, plugin_id: int, name:
 
 
 async def turn_off(conn: AsyncConnection, agent_type_id: int) -> None:
-    """Mark agent type ``agent_type_id`` turned off now."""
     t = tables.project_agent_types
     await conn.execute(update(t).where(t.c.id == agent_type_id).values(disabled_at=func.now()))

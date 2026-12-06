@@ -1,23 +1,4 @@
-"""The conflicts @ba finds in a BA document, and the task run of @ba's review of each round of a version.
-
-Revision ID: 0069
-Revises: 0068
-Create Date: 2026-10-21
-
-srs_findings holds each conflict the agent of a run of @ba wrote with the tool srs__finding
-(``evo_agents.core_plugins.srs.findings``): the document, the version it was found on, the item it is about (null for
-the whole document), its kind and level, the sources that show it (a JSON array of at least one), a summary, and its
-status. A finding still open has no resolution, settler or moment of settling; a resolved or waived one has a
-resolution and the moment, and who settled it when a member did (null when it was settled from the graph). Every row
-carries the label of its document. srs_versions.review_run_id names the task run of @ba's review of the version's
-current round, which approval waits for while it is queued or running.
-
-The names below are copies of ``evo_agents.hub.tables_srs`` as of this revision, never imports, so a later change to
-them takes a new revision. Every statement is an Alembic operation on SQLAlchemy Core expressions.
-
-Going back drops srs_findings and its rows and the column review_run_id: schema 0068 keeps no finding and approval
-waits for no run.
-"""
+"""The conflicts @ba finds in a BA document, and the task run of @ba's review of each round of a version."""
 
 import sqlalchemy as sa
 from alembic import op
@@ -45,7 +26,6 @@ def _key(table: str, column: str, target: str, *, ondelete: str):
 
 
 def _array(name: str, low: int):
-    """``name`` is a JSON array of ``low`` to MAX_SOURCES elements."""
     found = col(name)
     return sa.and_(
         sa.func.jsonb_typeof(found) == "array",
@@ -54,7 +34,6 @@ def _array(name: str, low: int):
 
 
 def _settled():
-    """An open finding carries nothing of a settling; a resolved or waived one its resolution and moment."""
     open_ = col("status") == "open"
     unsettled = sa.and_(col("resolution").is_(None), col("settled_by").is_(None), col("settled_at").is_(None))
     settled = sa.and_(col("resolution").is_not(None), col("settled_at").is_not(None))

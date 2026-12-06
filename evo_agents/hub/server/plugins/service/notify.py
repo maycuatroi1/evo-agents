@@ -35,8 +35,6 @@ def check_body(body: PluginNoticeIn) -> None:
 
 
 async def _enabled(conn: AsyncConnection, plugin_id: int, project: str):
-    """The row of ``plugin_calls.enabled_query`` of plugin ``plugin_id`` in ``project``, granted notifications:send;
-    403 otherwise, the same for a project that does not exist."""
     enabled = await enabled_in(conn, plugin_id, project)
     if enabled is None or PERMISSION not in plugin_calls.effective_grant(enabled):
         raise HTTPException(
@@ -48,7 +46,6 @@ async def _enabled(conn: AsyncConnection, plugin_id: int, project: str):
 
 
 def _link(body: PluginNoticeIn, enabled) -> str:
-    """The link of the notice: ``body.link`` when it stays in the plugin's pages or the project's page; else 422."""
     home = f"/p/{enabled.project}"
     page = f"{home}/x/{enabled.name}/"
     if body.link is None:
@@ -62,7 +59,6 @@ def _link(body: PluginNoticeIn, enabled) -> str:
 
 
 async def _recipients(conn: AsyncConnection, project_id: int, to: list[str]) -> tuple[list, list[str]]:
-    """(the members of ``to`` with a grant on the project, the logins of ``to`` without one)."""
     held = await repository.members(conn, project_id)
     wanted = {item.lower() for item in to if item not in ROLE_WORDS}
     words = [ROLE_WORDS[item] for item in to if item in ROLE_WORDS]
@@ -74,8 +70,6 @@ async def _recipients(conn: AsyncConnection, project_id: int, to: list[str]) -> 
 
 
 async def send(conn: AsyncConnection, plugin_id: int, project: str, body: PluginNoticeIn) -> PluginNoticeSent:
-    """Send the notice ``body`` to members of ``project`` as plugin ``plugin_id``; for a key sent already, the first
-    answer, ``duplicate`` true."""
     enabled = await _enabled(conn, plugin_id, project)
     link = _link(body, enabled)
     if body.key is not None:
@@ -115,6 +109,5 @@ async def send(conn: AsyncConnection, plugin_id: int, project: str, body: Plugin
 async def send_as(
     engine: AsyncEngine, plugin_of: Callable[[AsyncConnection], Awaitable[int]], project: str, body: PluginNoticeIn
 ) -> PluginNoticeSent:
-    """``send`` as the plugin ``plugin_of`` finds (401 for none), in a transaction of its own."""
     async with UnitOfWork(engine) as conn:
         return await send(conn, await plugin_of(conn), project, body)

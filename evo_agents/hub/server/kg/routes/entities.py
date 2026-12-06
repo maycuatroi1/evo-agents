@@ -1,13 +1,4 @@
-"""The entities step's requests and answers on the hub (``evo_agents.hub.kg.build.entity_relay``).
-
-- GET /v1/kg/{project}/entities/requests: the items the latest succeeded build deferred to a run that has Claude Code,
-  each with its key, item, text, node kinds, relations and model. The writer role: the text is the text of the
-  project's items that the mapping's llm-backend sink cleared.
-- POST /v1/kg/{project}/entities/answers {answers: {key: {nodes, edges, usage}}}: the agent of a run of this project
-  (a run's token, ``Principal.acts_for_run``) with the writer role posts answers to those requests; the hub keeps those
-  whose key the requests name as a kg-entity-answers blob and queues a build, which reads them. A member's own
-  credential is refused: the answers come from the login of the project's agent pool, never from a personal key.
-"""
+"""The entities step's requests and the answers runs post to them."""
 
 from __future__ import annotations
 

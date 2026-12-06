@@ -1,20 +1,5 @@
-"""The contacts of the core plugin crm: crm_contacts, crm_touchpoints, crm_stage_history, crm_cursors and crm_deletions.
-
-Revision ID: 0124
-Revises: 0123
-Create Date: 2026-10-23
-
-The names below are copies of ``evo_agents.hub.tables_crm`` as of this revision, never imports, so a later change to
-them takes a new revision. Every statement is an Alembic operation on SQLAlchemy Core expressions.
-
-A contact is a GitHub login that found the project itself (plan autonomous-oss-growth, criteria a13, a21 and a22): its
-public profile link, the source it was first seen from, its stage (lead, invited, activated, retained), the label of the
-row and the times. Its touchpoints and the stages it reached go with it when it is deleted, which the CASCADE keys
-do. crm_cursors keeps how far each source was read; crm_deletions keeps the number of a deleted contact and how many
-touchpoints went, and no login. No email address is stored anywhere.
-
-Going back drops the five tables; the contacts and their history are lost.
-"""
+"""The contacts of the core plugin crm: crm_contacts, crm_touchpoints, crm_stage_history, crm_cursors and
+crm_deletions."""
 
 import sqlalchemy as sa
 from alembic import op
@@ -25,7 +10,7 @@ down_revision = "0123"
 branch_labels = None
 depends_on = None
 
-STAGES = ("lead", "invited", "activated", "retained")  # evo_agents.hub.tables_crm.STAGES
+STAGES = ("lead", "invited", "activated", "retained")
 SOURCES = ("invite_request", "invite_link", "grant", "issue", "pull_request", "discussion")
 KINDS = (*SOURCES, "note")
 MAX_NOTE_CHARS = 1000

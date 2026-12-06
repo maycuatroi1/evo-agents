@@ -1,18 +1,4 @@
-"""A Curator change left open with no plan may be closed by hand.
-
-Revision ID: 0161
-Revises: 0160
-Create Date: 2026-10-26
-
-The names below are copies of ``evo_agents.hub.judge`` as of this revision, never imports, so a later change to them
-takes a new revision. Every statement is an Alembic operation on SQLAlchemy Core expressions.
-
-curator_changes_planned_check (0017) let a change lack its plan, repo, branch or forge only while it is ``open``. An
-admin of the project now closes such a change, one whose proposal named no repo say, with POST
-.../curator/changes/{id}/close: a change that is ``closed`` may lack them too.
-
-Going back puts the check of 0017 back, a change closed with no plan open again first, its reason kept.
-"""
+"""A Curator change left open with no plan may be closed by hand."""
 
 import sqlalchemy as sa
 from alembic import op
@@ -23,13 +9,12 @@ branch_labels = None
 depends_on = None
 
 PLANNED_CHECK = "curator_changes_planned_check"
-PLANLESS = ("open", "closed")  # the states of a change that may have no plan, repo, branch or forge
+PLANLESS = ("open", "closed")
 
 col = sa.column
 
 
 def _planned_check(planless) -> None:
-    """The check of curator_changes as 0017 wrote it, a change where ``planless`` holds free of a plan."""
     op.drop_constraint(PLANNED_CHECK, "curator_changes", type_="check")
     op.create_check_constraint(
         PLANNED_CHECK,

@@ -1,10 +1,4 @@
-"""The tasks of a project an isolated plugin keeps (``routes.tasks``), granted ``tasks:write`` in a project that has
-the feature tasks on. Each call runs the code of a member's request (``evo_agents.hub.server.tasks``) in the name of the
-admin who granted the plugin its permissions (``service.access.acting``), who is the author of the task, of each
-change in its history and of each comment. A task the plugin makes carries the project's label, and its external key
-is ``<plugin>:<key>`` (tasks_items.external_key, unique in the project), so a plugin finds and changes only the tasks
-it made, and never a task an import or a member made; its ``external_ref`` names the plugin and the key. Creating or
-changing a task queues a build of the project's knowledge graph, as a member's request does."""
+"""The tasks of a project an isolated plugin keeps, under external keys ``<plugin>:<key>``."""
 
 from __future__ import annotations
 
@@ -38,9 +32,6 @@ from evo_agents.hub.server.tasks.service.project import writer as writer_role
 log = logging.getLogger(__name__)
 
 
-# Who acts, and on which task
-
-
 async def _acting(conn: AsyncConnection, plugin_id: int, project: str) -> tuple[Acting, Settings]:
     enabled = await granted(conn, plugin_id, project, PERMISSION)
     await feature_on(conn, FEATURE, enabled)
@@ -58,7 +49,6 @@ def _writer(who: Acting, config: Settings) -> Writer:
 
 
 async def _own(conn: AsyncConnection, who: Acting, ref: str) -> tuple[int, str]:
-    """(number, key) of task ``ref`` when the plugin made it; 404 for any other task of the project, or none."""
     number = number_of(ref)
     stored = await store.external_key(conn, who.access.project_id, number)
     prefix = _stored(who, "")
@@ -76,11 +66,7 @@ async def _graph_changed(jobs, conn: AsyncConnection, who: Acting) -> None:
     await queue_if_configured(jobs, conn, who.access.project_id, who.access.name)
 
 
-# What each route does
-
-
 async def create(engine: AsyncEngine, request: Request, jobs, project: str, body: PluginTaskIn) -> PluginTask:
-    """A new task of the plugin under ``body.key``; ``TasksError`` 409 when the plugin made one under it already."""
     async with UnitOfWork(engine) as conn:
         plugin_id = await plugin_of_request(request, conn)
         who, config = await _acting(conn, plugin_id, project)
@@ -108,7 +94,6 @@ async def create(engine: AsyncEngine, request: Request, jobs, project: str, body
 
 
 async def find(engine: AsyncEngine, request: Request, project: str, key: str) -> list[PluginTask]:
-    """The task the plugin made under ``key``: a list of one, or empty."""
     async with UnitOfWork(engine) as conn:
         plugin_id = await plugin_of_request(request, conn)
         who, config = await _acting(conn, plugin_id, project)
@@ -117,7 +102,6 @@ async def find(engine: AsyncEngine, request: Request, project: str, key: str) ->
 
 
 async def edit(engine: AsyncEngine, request: Request, jobs, project: str, ref: str, body: TasksItemEdit) -> PluginTask:
-    """Change a task the plugin made: its fields, its status, its people, its links."""
     async with UnitOfWork(engine) as conn:
         plugin_id = await plugin_of_request(request, conn)
         who, config = await _acting(conn, plugin_id, project)
@@ -137,7 +121,6 @@ async def edit(engine: AsyncEngine, request: Request, jobs, project: str, ref: s
 
 
 async def comment(engine: AsyncEngine, request: Request, project: str, ref: str, body: TasksCommentIn) -> TasksComment:
-    """Comment on a task the plugin made."""
     async with UnitOfWork(engine) as conn:
         plugin_id = await plugin_of_request(request, conn)
         who, config = await _acting(conn, plugin_id, project)

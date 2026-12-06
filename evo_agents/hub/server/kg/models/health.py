@@ -1,4 +1,4 @@
-"""The limits of the health of a project's knowledge graph (``evo_agents.hub.server.kg.routes.health`` says what it measures),
+"""The limits of the health of a project's knowledge graph,
 the signals its eval pushes, and the shape GET /v1/projects/{p}/curator/kg-health answers with."""
 
 from __future__ import annotations
@@ -10,12 +10,12 @@ from pydantic import BaseModel, Field
 from evo_agents.hub.kg.eval import health as kg_health_eval
 
 NIGHT_SHIFT = "night_shift"
-HEALTH_EVERY = timedelta(hours=6)  # a project's graph is measured again this long after its last measure
-RETRY_AFTER = timedelta(hours=1)  # and this long after a measure that failed
+HEALTH_EVERY = timedelta(hours=6)
+RETRY_AFTER = timedelta(hours=1)
 ERROR_CHARS = 2000
-GRAPHS_TRIED = 3  # kept graphs the evaluation may find its snapshot among
-MAX_SERIES = 10  # builds of the span the figures list
-HISTORY = (1, 200, 30)  # the fewest, most and default measures and builds the route lists
+GRAPHS_TRIED = 3
+MAX_SERIES = 10
+HISTORY = (1, 200, 30)
 NO_APP = "the hub has no GitHub App to read default branches with (EVO_HUB_GITHUB_APP_*)"
 OFF_GITHUB = "the hub reads the default branches of repos on GitHub only"
 NO_REPO = "the source reads a path, not a repo of the project with an origin"

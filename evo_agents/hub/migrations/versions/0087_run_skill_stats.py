@@ -1,19 +1,4 @@
-"""The skills a run's Skill tool loaded, next to the tool's figures.
-
-Revision ID: 0087
-Revises: 0086
-Create Date: 2026-10-21
-
-run_tool_stats.skills holds, on the row of Claude Code's Skill tool, what its calls loaded: a JSON array of
-``{"skill": NAME, "calls": N, "errors": N}``, the most called first (``evo_agents.hub.server.tool_stats.summarize``,
-the name from the call's ``rawInput.skill``). NULL on every other row, and on the rows written before this revision:
-runs that ended before it have no skills recorded, and the hub does not count them again. A check keeps it an array.
-The statements are Alembic operations on SQLAlchemy Core expressions, as ``evo_agents.hub.tables`` describes the
-table.
-
-Going back drops the column and its check, which is the schema that schema 0086 runs on: its figures do not name
-skills.
-"""
+"""The skills a run's Skill tool loaded, next to the tool's figures."""
 
 import sqlalchemy as sa
 from alembic import op

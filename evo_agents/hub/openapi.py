@@ -1,10 +1,5 @@
-"""``evo-agents hub openapi``: print the hub API's OpenAPI document, the contract the web client is generated from.
-
-The document comes from the same FastAPI app ``hub serve`` runs, built over a placeholder configuration: nothing
-connects to Postgres or GitHub, no ``EVO_HUB_*`` variable is read, and the output is the same on every machine for
-one checkout. ``web/`` runs it through ``pnpm gen:api`` to regenerate ``src/lib/api/schema.d.ts``, and CI fails when
-the committed file differs from what this prints. The command is ``evo_agents.hub.cli.openapi`` (OPENAPI).
-"""
+"""``evo-agents hub openapi``: print the hub API's OpenAPI document, the contract web/ generates its client from.
+Built over a placeholder configuration, so the output is the same on every machine for one checkout."""
 
 from __future__ import annotations
 
@@ -15,10 +10,8 @@ from pathlib import Path
 
 log = logging.getLogger("evo_agents.hub")
 
-# Never connected to: the app's lifespan does not run while the document is built.
 PLACEHOLDER_DSN = "postgresql://openapi.invalid/evo_hub"
-# Python 3.13 renamed two HTTP status phrases FastAPI copies into the document: back to the names of 3.11 and 3.12, so
-# a schema.d.ts generated on any supported Python is the one CI generates (PRs #418 and #420 had flipped them by hand).
+# Python 3.13 renamed two HTTP status phrases; keep 3.12's so schema.d.ts is the same on every supported Python.
 PHRASES = {"Unprocessable Content": "Unprocessable Entity", "Content Too Large": "Request Entity Too Large"}
 
 
@@ -31,7 +24,6 @@ def _old_phrases(node):
 
 
 def document() -> dict:
-    """The OpenAPI document of the hub API as a dict, the same on every supported Python."""
     from evo_agents.hub.config.core import HubConfig
     from evo_agents.hub.server.app import create_app
 

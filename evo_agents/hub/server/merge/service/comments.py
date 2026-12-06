@@ -1,19 +1,4 @@
-"""The hub's comment on a pull request once its merge check settled, so the people who read the pull request on
-github.com see what the Judges found without opening the hub.
-
-``post`` runs on each pass of the job hub.merge_queue, after ``check.advance``, from ``ancestry.settle``. Each check that passed or failed
-within WINDOW_DAYS (and after FIRST, when the comments came in) and whose verdict names no comment for its head (``verdict.commented``) gets one comment on its pull
-request, written with the workers' GitHub App and a token of pull_requests write alone
-(``pulls.SERVER_PERMISSIONS["comment"]``); the check's verdict then records it (``commented``: the head, the state,
-the comment's id and URL, when). A check judged again at a new head comments again once that settles. GitHub failing
-leaves the check for the next pass; GitHub refusing is recorded with why, and not asked again for that head.
-
-The comment (``comment_body``) says the state and the reason, and for each Judge: its run on the hub, its model, its
-verdict and reasons, the verdict of each dimension, the hidden checks by number with exit code and time (never what
-they run), the plan's verify commands with exit code and time, the signs of score hacking it weighed, and the open
-findings. The reasons of the safety, auth and security dimensions, and the findings of the security pass, stay on the hub:
-the comment names their verdict and count alone, since a pull request may be public.
-"""
+"""The hub's comment on a pull request once its merge check settled."""
 
 from __future__ import annotations
 
@@ -36,9 +21,9 @@ from evo_agents.hub.server.merge.service import pulls
 
 log = logging.getLogger(__name__)
 
-WINDOW_DAYS = 2  # a check settled earlier than this gets no comment
-FIRST = datetime(2026, 11, 5, 7, 30, tzinfo=UTC)  # nor one settled before the hub commented at all
-MARK = "<!-- evo-agents:merge-check -->"  # the first line of the hub's comments
+WINDOW_DAYS = 2
+FIRST = datetime(2026, 11, 5, 7, 30, tzinfo=UTC)
+MARK = "<!-- evo-agents:merge-check -->"
 PRIVATE_DIMENSIONS = frozenset({"safety", "auth", merge_gate.SECURITY})  # their reasons stay on the hub
 MAX_REASON_CHARS = 1500
 MAX_COMMAND_CHARS = 120
@@ -120,7 +105,6 @@ def _judge(entry: Mapping, which: str, public_url: str | None, project: str) -> 
 
 
 def comment_body(row, project: str, public_url: str | None) -> str:
-    """The comment on the pull request of merge check ``row`` once it settled (the module's docstring)."""
     verdict = row.verdict if isinstance(row.verdict, Mapping) else {}
     state = "passed" if row.state == PASSED else "failed"
     lines = [MARK, f"## evo-agents merge check: {state}", ""]
@@ -157,8 +141,6 @@ def comment_body(row, project: str, public_url: str | None) -> str:
 
 
 async def post(engine: AsyncEngine, app: GitHubApp | None, public_url: str | None) -> dict:
-    """Comment on the pull request of each check settled since WINDOW_DAYS with no comment for its head; how many were
-    posted (``commented``) and refused (``comment_refused``). Nothing without the workers' App."""
     if app is None:
         return {}
     since = max(datetime.now(UTC) - timedelta(days=WINDOW_DAYS), FIRST)
@@ -189,14 +171,11 @@ async def post(engine: AsyncEngine, app: GitHubApp | None, public_url: str | Non
 
 
 def _due(row) -> bool:
-    """Whether settled check ``row`` has no comment, or refusal, recorded for its head yet."""
     told = (row.verdict or {}).get("commented") if isinstance(row.verdict, Mapping) else None
     return not (isinstance(told, Mapping) and told.get("head") == row.head_sha and told.get("state") == row.state)
 
 
 async def _write(app: GitHubApp, target, row, body: str) -> dict | None:
-    """The record of the comment written on the pull request of ``row``, or of GitHub's refusal; None when GitHub did
-    not answer, for the next pass."""
     where = {"check_id": row.id, "repo": row.repo, "pr": row.number}
     record = {"head": row.head_sha, "state": row.state, "at": datetime.now(UTC).isoformat()}
 

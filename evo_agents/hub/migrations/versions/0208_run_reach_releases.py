@@ -1,16 +1,4 @@
-"""Run reach: releases joins the groups a member's runs that run as them may reach.
-
-Revision ID: 0208
-Revises: 0207
-Create Date: 2026-11-05
-
-The check of users.run_reach takes releases besides agents, workers and curator: a run's token (``evr_...``) of a
-member who opened it reaches a project's release schedule, resume and the check now (``run_access_rules.RELEASES``),
-which ``releases`` moved out of the group runs every run's token is refused. No row changes: everyone keeps what they
-chose, and nobody reaches releases until they open it with PUT /v1/autonomy/run-reach.
-
-Going back takes releases out of every member's reach and restores the check of 0193.
-"""
+"""Run reach: releases joins the groups a member's runs that run as them may reach."""
 
 import sqlalchemy as sa
 from alembic import op
@@ -22,8 +10,8 @@ branch_labels = None
 depends_on = None
 
 CHECK = "users_run_reach_check"
-BEFORE = ["agents", "workers", "curator"]  # the groups of 0193
-GROUPS = [*BEFORE, "releases"]  # run_access_rules.REACH_GROUPS when this revision was written
+BEFORE = ["agents", "workers", "curator"]
+GROUPS = [*BEFORE, "releases"]
 col = sa.column
 
 

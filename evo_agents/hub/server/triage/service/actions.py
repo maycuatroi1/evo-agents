@@ -1,33 +1,4 @@
-"""What the agent of a triage thread does on its own, behind ``evo-agents worker triage rerun|plan``
-(``evo_agents.hub.triage_rules`` is the frame; ``docs/workers.md``, Failure triage, is the protocol).
-
-The routes (``triage.routes``) take the worker token of the worker that holds a chat run (404 for another), whose thread is one of a
-failed run's triage (``run_triage``; 404 for any other chat run) and whose dispatcher is that run's owner (403 for
-another member, who may talk to the agent but not rerun the owner's run). They act as the owner, as the chain of the
-chat run does, and the hub checks the frame again on each call, so an agent that ignored its instructions is refused:
-
-- POST /v1/worker/runs/{id}/triage/rerun: run the failed step again (``controls.rerun_in``), on its agent's pool, with a
-  runtime or account the owner names, for the causes of ``triage_rules.RERUN_CAUSES``, within the chain cap; a plan run
-  only for a program it lacked or a 5xx of the hub, ``triage_rules.PLAN_RERUN`` (``controls.rerun_plan_in``). Nobody picks the machine. The rerun never runs as its owner (``runs.service.access``), whatever the failed run did: only the owner lets a
-  run act as them.
-- POST /v1/worker/runs/{id}/triage/invite: invite the agent of another project, one the failed run's error names, into
-  the thread's chat, so a mention can hand it work (a chat's mention limits, the hop of 3, stay). It is the group chat's
-  own rule that decides (``chats.service.members.put_agent``): the owner needs the writer role there, and a label of the chat that
-  someone in it does not clear is the 409 of the hub. A refusal is said in the thread, in the agent's name, and invites
-  no one; the call answers 409 with the same reason.
-- POST /v1/worker/runs/{id}/triage/cancel: in the thread of a stale run (cause ``triage.models.threads.STALE_CAUSE``, opened
-  by ``triage.service.threads.open_stale``), ask the run's worker to stop it, as the owner's cancel of a held run does; ``rerun`` then
-  runs it again once it has ended, for the cause ``stale``. A stale run's thread is the one whose run may be held or
-  cancelled; every other thread's run is failed.
-- POST /v1/worker/runs/{id}/triage/plan: change the ``verify`` or narrow the ``what`` of a pending step of the failed
-  run's plan, or of several at once (``steps``), as one new revision under the owner's name (``plans.write_plan``) and
-  one ``Decision:`` line, only as ``triage_rules.edit_problems`` allows; with ``rerun`` the rerun follows in the same
-  transaction, so a refused rerun leaves the plan as it was.
-
-Each success posts a line that starts with ``Decision:`` in the thread, in the agent's name, and writes an audit row
-(``run.triage_rerun``, ``run.triage_plan_edit``, ``run.triage_cancel``) that names the failed run, the agent and the chat run. Nothing here
-writes ``acceptance``, ``goal``, ``non_goals`` or a step that is not pending: ``edit_problems`` compares the whole plan.
-"""
+"""What the agent of a triage thread does on its own: rerun, invite, cancel, edit the plan."""
 
 from __future__ import annotations
 
@@ -84,8 +55,6 @@ from evo_agents.hub.server.triage.service.facts import chain_of
 
 @dataclass(frozen=True)
 class Frame:
-    """What a triage call acts on: the chat run, the thread, the failed run, its owner and the owner's access."""
-
     agent: AgentRun
     chat_run_id: int
     chat_id: int
@@ -93,17 +62,16 @@ class Frame:
     triage_id: int
     inferred: bool
     auto_reruns: int
-    failed: Any  # the row of the failed run
+    failed: Any
     project: str
     owner: Principal
     access: ProjectAccess
-    cause: str | None = None  # the failed run's cause; ``stale`` for a stale run's thread until the run failed
-    stale: bool = False  # the thread was opened for a stale run (``triage.service.threads.open_stale``)
-    on_worker: int | None = None  # the worker the chat run is on: where the agent installed what the run lacks
+    cause: str | None = None
+    stale: bool = False
+    on_worker: int | None = None
 
 
 async def frame_of(conn: AsyncConnection, user: Principal, run_id: int) -> Frame:
-    """The frame of chat run ``run_id`` of the worker of ``user``, checked as the module's docstring says."""
     agent = await chat_agents.agent_run(conn, user, run_id)
     found = await chat_run(conn, run_id) if agent.kind == "chat" else None
     if found is None:
@@ -114,7 +82,7 @@ async def frame_of(conn: AsyncConnection, user: Principal, run_id: int) -> Frame
     failed = await store.failed_row(conn, thread.run_id)
     if failed.project_id != agent.project_id:
         raise Conflict(f"run {failed.id} is in another project than the agent of chat run {run_id}")
-    led = await orchestrator.thread_at(conn, found.chat_id, found.root_id) is not None  # its system's Orchestrator's
+    led = await orchestrator.thread_at(conn, found.chat_id, found.root_id) is not None
     if not failed.triage_enabled and not led:
         raise Conflict(f"triage is off for project {failed.project}: ask the owner in the thread")
     stale = thread.cause == STALE_CAUSE
@@ -147,7 +115,6 @@ async def frame_of(conn: AsyncConnection, user: Principal, run_id: int) -> Frame
 
 
 async def said(conn: AsyncConnection, frame: Frame, text: str) -> int:
-    """The line of the thread, in the agent's name; it opens with ``Decision:``."""
     chat = await agent_access(conn, frame.chat_id, frame.agent.profile, frame.owner.user_id)
     if chat is None:
         raise Conflict(f"@{frame.agent.profile.handle} is not in chat {frame.chat_id} any more")
@@ -158,7 +125,6 @@ async def said(conn: AsyncConnection, frame: Frame, text: str) -> int:
 
 
 async def audited(conn: AsyncConnection, frame: Frame, action: str, tail: str) -> None:
-    """Audit ``action`` of the agent in ``frame`` as its owner, naming the failed run, the agent and the chat run."""
     failed = frame.failed
     where = f"{frame.project}/{failed.plan_id}" if failed.plan_id else f"{frame.project}/author"
     where += f"#{failed.step_key}" if failed.step_key else ""
@@ -167,7 +133,6 @@ async def audited(conn: AsyncConnection, frame: Frame, action: str, tail: str) -
 
 
 async def rerun_failed(conn: AsyncConnection, frame: Frame, options: RerunOptions, *, edited: bool) -> int:
-    """Run the failed run again as ``options`` say, once the frame allows it; the id of the new run."""
     failed = frame.failed
     plan_run = failed.kind == "plan" and frame.cause in triage_rules.PLAN_RERUN
     if failed.kind != "step" and not plan_run:
@@ -191,8 +156,7 @@ async def rerun_failed(conn: AsyncConnection, frame: Frame, options: RerunOption
     refusal = triage_rules.chain_problem(depth, causes, frame.cause)
     if refusal:
         raise Conflict(refusal)
-    # the agent of the triage reruns the step as a run of the owner's that does not run as them: only the owner lets
-    # a run act as them (``runs.service.access``), never an agent on their behalf
+    # the rerun never runs as the owner: only the owner lets a run act as them (``runs.service.access``)
     if plan_run:
         if options.account is not None or options.runtime is not None:
             raise Unprocessable(f"plan run {failed.id} goes on with the account and the runtime it asked for")
@@ -206,8 +170,6 @@ async def rerun_failed(conn: AsyncConnection, frame: Frame, options: RerunOption
 
 
 async def rerun(engine: AsyncEngine, user: Principal, run_id: int, body: TriageRerunIn) -> tuple[int, TriageActed]:
-    """Run the failed run of the thread of chat run ``run_id`` again for its owner, inside the frame: (the failed run's
-    id, the answer)."""
     async with UnitOfWork(engine) as conn:
         frame = await frame_of(conn, user, run_id)
         new_id = await rerun_failed(conn, frame, body, edited=False)
@@ -221,7 +183,6 @@ async def rerun(engine: AsyncEngine, user: Principal, run_id: int, body: TriageR
 
 
 async def cancel(engine: AsyncEngine, user: Principal, run_id: int, body: TriageCancelIn) -> TriageCancelled:
-    """Ask the worker of the stale run of the thread of chat run ``run_id`` to stop it, for its owner."""
     async with UnitOfWork(engine) as conn:
         frame = await frame_of(conn, user, run_id)
         failed = frame.failed
@@ -241,7 +202,6 @@ async def cancel(engine: AsyncEngine, user: Principal, run_id: int, body: Triage
 
 
 def with_edits(held_body: dict, edits: list[StepEdit]) -> dict:
-    """The plan with the ``verify`` or ``what`` of each step of ``edits`` set as the call says; nothing else differs."""
     new = copy.deepcopy(held_body)
     for edit in edits:
         try:
@@ -256,8 +216,6 @@ def with_edits(held_body: dict, edits: list[StepEdit]) -> dict:
 
 
 async def write_edits(conn: AsyncConnection, frame: Frame, body: TriagePlanIn) -> tuple[int, int, list[str]]:
-    """Write the edits as one revision under the owner's name: (the old revision, the new one, what each step edited
-    said before, in the order of the edits)."""
     failed = frame.failed
     if failed.plan_id is None:
         raise Unprocessable(f"run {failed.id} has no plan to edit: it is a run that writes one; ask the owner")
@@ -280,9 +238,6 @@ async def write_edits(conn: AsyncConnection, frame: Frame, body: TriagePlanIn) -
 
 
 async def edit_plan(engine: AsyncEngine, user: Principal, run_id: int, body: TriagePlanIn) -> tuple[int, TriageActed]:
-    """Edit pending steps of the failed run's plan of the thread of chat run ``run_id`` for its owner, and with
-    ``rerun`` run the failed step again: (the failed run's id, the answer). A refused rerun raises, so its transaction
-    leaves the plan as it was."""
     async with UnitOfWork(engine) as conn:
         frame = await frame_of(conn, user, run_id)
         was, now, old = await write_edits(conn, frame, body)
@@ -299,9 +254,6 @@ async def edit_plan(engine: AsyncEngine, user: Principal, run_id: int, body: Tri
 async def invite(
     engine: AsyncEngine, user: Principal, run_id: int, body: TriageInviteIn
 ) -> tuple[int, TriageInvited | str]:
-    """Invite the agent ``body.handle`` of another project, one the failed run's error names, into the chat of the
-    thread of chat run ``run_id`` for the run's owner: (the failed run's id, the answer, or the refusal it said in the
-    thread when the agent did not join)."""
     async with UnitOfWork(engine) as conn:
         frame = await frame_of(conn, user, run_id)
         failed = frame.failed
@@ -315,7 +267,7 @@ async def invite(
             state="failed",
             run_id=failed.id,
         )
-        pointed = {o.project for o in found.other_projects if o.role is not None}  # a project with no grant: unseen
+        pointed = {o.project for o in found.other_projects if o.role is not None}
         profile = await by_handle(conn, body.handle)
         if profile is None or profile.project not in pointed or profile.deleted_at is not None:
             names = ", ".join(sorted(pointed)) or "none"

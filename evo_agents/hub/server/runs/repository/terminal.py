@@ -11,13 +11,11 @@ from evo_agents.hub.tables import core as tables
 
 
 def fresh_session(token_id: int):
-    """Whether the web session of token ``token_id`` was created within SESSION_MAX_AGE; no row without the token."""
     tokens = tables.tokens
     return select(tokens.c.created_at > func.now() - SESSION_MAX_AGE).where(tokens.c.id == token_id)
 
 
 def _terminal_run(run_id: int, project_id: int):
-    """Run ``run_id`` of the project, locked, with its owner and the worker that holds it."""
     runs_, users, workers = tables.runs, tables.users, tables.workers
     return (
         select(
@@ -40,32 +38,26 @@ def _terminal_run(run_id: int, project_id: int):
 
 
 def holding_worker(token_id: int):
-    """The worker of token ``token_id``, revoked or not."""
     workers = tables.workers
     return select(workers.c.id, workers.c.name, workers.c.revoked_at).where(workers.c.token_id == token_id)
 
 
 def _held_run(run_id: int):
-    """The worker that holds run ``run_id``, and its state."""
     runs_ = tables.runs
     return select(runs_.c.worker_id, runs_.c.state).where(runs_.c.id == run_id)
 
 
 async def is_fresh(conn: AsyncConnection, token_id: int) -> bool | None:
-    """``fresh_session`` of token ``token_id``: None without the token."""
     return (await conn.execute(fresh_session(token_id))).scalar_one_or_none()
 
 
 async def terminal_run(conn: AsyncConnection, run_id: int, project_id: int) -> Row:
-    """Run ``run_id`` of the project, locked, with its owner and the worker that holds it."""
     return (await conn.execute(_terminal_run(run_id, project_id))).one()
 
 
 async def worker_of_token(conn: AsyncConnection, token_id: int) -> Row | None:
-    """The worker of token ``token_id`` (id, name, revoked_at), revoked or not."""
     return (await conn.execute(holding_worker(token_id))).one_or_none()
 
 
 async def held_run(conn: AsyncConnection, run_id: int) -> Row | None:
-    """The worker that holds run ``run_id`` and its state (worker_id, state)."""
     return (await conn.execute(_held_run(run_id))).one_or_none()

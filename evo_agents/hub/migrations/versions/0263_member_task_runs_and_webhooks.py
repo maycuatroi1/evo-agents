@@ -1,19 +1,4 @@
-"""Member task runs and outbound webhooks: a task run with no agent type, its input, and a project's webhooks.
-
-Revision ID: 0263
-Revises: 0262
-Create Date: 2026-11-21
-
-Plan evo-creative-workspace, step 2, criterion a2. A member who writes to a project hands a task run of their own at
-POST /v1/projects/{p}/task-runs (``evo_agents.hub.server.member_tasks``): a run of kind ``task`` that names no agent
-type, so runs_task_check lets a task run name one or not, and still makes every other kind of TYPED name one exactly
-when it is of TYPED. member_tasks keeps the run's JSON input and its assets' URIs. project_webhooks holds the outbound
-webhooks a project's admin sets, and webhook_deliveries is their outbox (``evo_agents.hub.webhook_events``). The kinds
-below are copies, never imports, so a later change takes a new revision.
-
-The tables start empty. Going back deletes the task runs with no agent type, retries first, drops the three tables
-and puts runs_task_check back as 0100 left it.
-"""
+"""Member task runs and outbound webhooks: a task run with no agent type, its input, and a project's webhooks."""
 
 import sqlalchemy as sa
 from alembic import op
@@ -24,12 +9,12 @@ down_revision = "0262"
 branch_labels = None
 depends_on = None
 
-TYPED_0100 = ("task", "question")  # the kinds that name an agent type, as of 0100
-MAX_ASSETS = 20  # evo_agents.hub.server.member_tasks.MAX_ASSETS
-EVENTS = ("run.state", "task.result", "chat.message", "curator.proposal")  # evo_agents.hub.webhook_events.EVENTS
-STATES = ("pending", "delivered", "failed")  # evo_agents.hub.webhook_events.STATES
-MAX_URL_CHARS = 2048  # evo_agents.hub.webhook_events.MAX_URL_CHARS
-MAX_ERROR_CHARS = 2000  # evo_agents.hub.webhook_events.MAX_ERROR_CHARS
+TYPED_0100 = ("task", "question")
+MAX_ASSETS = 20
+EVENTS = ("run.state", "task.result", "chat.message", "curator.proposal")
+STATES = ("pending", "delivered", "failed")
+MAX_URL_CHARS = 2048
+MAX_ERROR_CHARS = 2000
 MAX_ATTEMPTS_RUN = 10  # more attempts than any run has: retries are deleted before the run they retry
 
 col = sa.column

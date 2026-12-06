@@ -1,7 +1,4 @@
-"""One pass of the job hub.merge_queue over one repo of the hub's merge queue on GitLab, with its GitLab project open
-(``service.gate`` runs it for each repo the queue takes): it opens the merge requests of the runs whose work is done,
-takes those labeled, finds those of the Curator's changes, moves each merge request of the queue through its gates,
-then what follows its merges (``service.post_merge``) and the turn of its target branch (``service.turn``)."""
+"""One pass of the job hub.merge_queue over one repo of the merge queue."""
 
 from __future__ import annotations
 
@@ -32,16 +29,14 @@ log = logging.getLogger(__name__)
 
 
 class RepoPass:
-    """One pass over one repo of the queue, with its GitLab project open."""
-
     def __init__(self, engine, project: Project, repo: str, settings: dict, path: str, gl: GitLab, reader, outcomes):
         self.engine, self.project, self.repo, self.settings = engine, project, repo, settings
         self.path, self.gl, self.reader, self.outcomes = path, gl, reader, outcomes
         self.target: str = settings[autonomy.TARGET_BRANCH]
         self.label: str = project.policy["merge"]["opt_in_label"]
         self._checked: list[str] | None = None
-        self._project_id: int | None = None  # the GitLab project's id
-        self.tripped = False  # the repo's breaker tripped (service.breaker): a revert alone moves on
+        self._project_id: int | None = None
+        self.tripped = False
 
     async def run(self) -> None:
         self.tripped = await breaker.tripped(self.engine, self.project.id, self.repo)
@@ -60,7 +55,6 @@ class RepoPass:
         await turn.take_turns(self)
 
     async def refused(self, row_id: int, exc: GitLabRefused) -> None:
-        """GitLab refused a call for merge request ``row_id``: gone (404), it leaves the queue; else it waits."""
         log.warning("a merge request of the queue was refused", extra={"row": row_id, "why": str(exc)})
         async with self.engine.begin() as conn:
             row = await row_of(conn, row_id, lock=True)
@@ -69,8 +63,6 @@ class RepoPass:
             elif row is not None:
                 await wait(conn, row, f"GitLab refused the hub: {exc}")
         self.outcomes["refused"] += 1
-
-    # Taking merge requests
 
     async def _insert(self, conn: AsyncConnection, values: dict, why: str, kind: str):
         place = {"project_id": self.project.id, "repo": self.repo, "target_branch": self.target}
@@ -83,7 +75,7 @@ class RepoPass:
         found = []
         for plan_id, run_id in await queries.done_plans(conn, self.project.id, since):
             if judge.is_curator_plan_id(plan_id):
-                continue  # the Curator's merge request opens with its push, and comes through curator_judged
+                continue
             body = await plan_body(conn, self.project.id, plan_id)
             if body is None or not merge_gate.plan_ready(body, self.repo, self.target):
                 continue
@@ -131,7 +123,6 @@ class RepoPass:
         return found
 
     async def open_runs(self, listed: dict[int, MergeRequest]) -> None:
-        """Open the merge request of each plan and task run whose work in the repo is done (see the docstring)."""
         since = merge_gate.auto_since(self.project.revisions, self.repo)
         if since is None:
             return
@@ -187,7 +178,7 @@ class RepoPass:
                     await set_row(conn, candidate.row_id, **mr_values)
                     row = await row_of(conn, candidate.row_id)
                     await record(conn, row, "opened" if opened else "queued", reason=why)
-            except IntegrityError:  # the merge request is in the queue already, under another source
+            except IntegrityError:
                 return
             if opened:
                 target = f"{self.project.name}/{self.repo} !{mr.iid} source={candidate.source}"
@@ -203,7 +194,6 @@ class RepoPass:
         self.outcomes["opened" if opened else "taken"] += 1
 
     async def take_labeled(self, listed: dict[int, MergeRequest]) -> None:
-        """Take each merge request labeled ``merge.opt_in_label`` by a Developer or above, or take it back."""
         async with self.engine.begin() as conn:
             known = await queries.rows_by_iid(conn, self.project.id, self.repo, list(listed))
         for iid, mr in listed.items():
@@ -227,7 +217,6 @@ class RepoPass:
             self.outcomes["taken"] += 1
 
     async def find_builders(self, listed: dict[int, MergeRequest]) -> None:
-        """Give each Curator's change handed to the queue its merge request, found by its branch."""
         async with self.engine.begin() as conn:
             waiting = await queries.waiting_builders(conn, self.project.id, self.repo)
             by_branch = {mr.source_branch: mr for mr in listed.values()}
@@ -241,10 +230,7 @@ class RepoPass:
                 except IntegrityError:
                     continue
 
-    # Moving a merge request on
-
     def scope_of(self, row, mr: MergeRequest) -> tuple[str, str | None]:
-        """Whether merge request ``mr`` of ``row`` is still the queue's (``merge_gate.scope``)."""
         facts = merge_gate.Scope(
             mode=autonomy.AUTO,
             forge=True,
@@ -254,8 +240,8 @@ class RepoPass:
             fork=mr.source_project_id is not None and mr.source_project_id != mr.target_project_id,
             draft=mr.draft,
             source=row.source if row.source != "label" or self.label in mr.labels else None,
-            labeler_ok=True,  # checked when the queue took it (take_labeled)
-            paused=self.tripped and row.source != "revert",  # the revert of a failure goes on (merge_breaker)
+            labeler_ok=True,
+            paused=self.tripped and row.source != "revert",
         )
         return merge_gate.scope(facts)
 
@@ -279,7 +265,7 @@ class RepoPass:
                 await wait(conn, row, why)  # pyright: ignore[reportArgumentType]
                 return
             if row.state == "ready" and (row.reason or "").startswith(merge_gate.WAITS):  # pyright: ignore[reportOptionalMemberAccess]
-                await set_row(conn, row.id, reason=None)  # pyright: ignore[reportOptionalMemberAccess]  # what it waited for on GitLab is over: its turn may come
+                await set_row(conn, row.id, reason=None)  # pyright: ignore[reportOptionalMemberAccess]
         if row.state == "gating":  # pyright: ignore[reportOptionalMemberAccess]
             await self.gate(row_id, mr)
         elif row.state == "judging":  # pyright: ignore[reportOptionalMemberAccess]
@@ -287,8 +273,6 @@ class RepoPass:
         await self.comment(row_id)
 
     async def new_head(self, conn: AsyncConnection, row, mr: MergeRequest) -> None:
-        """A head the gates have not read, pushed by someone other than the queue: they start again, a judge run of
-        the head before no longer counts, and the merge request waits for a turn after those queued before it."""
         await set_row(
             conn,
             row.id,
@@ -310,7 +294,6 @@ class RepoPass:
             await record(conn, row, "head", reason=f"a new head {mr.sha[:12]}: the gates start again", sha=mr.sha)  # pyright: ignore[reportOptionalSubscript]
 
     async def repo_check(self) -> list[str]:
-        """Gate 0, once a pass: what the GitLab project lacks for the queue."""
         if self._checked is None:
             settings = await self.gl.project(self.path)
             branch = await self.gl.protected_branch(self.path, self.target)
@@ -331,7 +314,6 @@ class RepoPass:
         return (found.message or found.title) if found is not None else None
 
     async def expected_branch(self, conn: AsyncConnection, row) -> tuple[str | None, dict | None]:
-        """(the branch the work of ``row`` is on, its plan's body)."""
         if row.source == "plan":
             body = await plan_body(conn, self.project.id, row.plan_id)
             return (merge_gate.plan_branch(body, self.repo) if body else None), body
@@ -340,7 +322,6 @@ class RepoPass:
         return row.source_branch, None
 
     async def gate(self, row_id: int, mr: MergeRequest) -> None:
-        """Gates 0 to 3 at the head of the merge request, then the risk; a judge run when they pass."""
         missing = await self.repo_check()
         if missing:
             async with self.engine.begin() as conn:
@@ -376,14 +357,13 @@ class RepoPass:
                 await hold(conn, row, 2, problem, blocked=True)
                 return
         files = merge_gate.files_of(await self.gl.merge_request_diffs(self.path, mr.iid))
-        # its diff must undo the one merged, in the place of gate 3 and the Judges
         if row.source == "revert":  # pyright: ignore[reportOptionalMemberAccess]
             await post_merge.revert_gated(self, row_id, mr, files)
             return
         hacked = self.hacked(files, body)
         passed_by = None
         if hacked is not None:
-            passed_by = await passes.passes(self.engine, row_id, hacked, sha=mr.sha)  # an admin's pass of this head
+            passed_by = await passes.passes(self.engine, row_id, hacked, sha=mr.sha)
             if passed_by is None:
                 async with self.engine.begin() as conn:
                     row = await row_of(conn, row_id, lock=True)
@@ -393,8 +373,6 @@ class RepoPass:
         await self.passed(row_id, mr, merge_gate.patch_fingerprint(files), risk, passed_by)
 
     def hacked(self, files: list[diff_signs.FileDiff], body: dict | None) -> str | None:
-        """Gate 3: why the diff ``files`` of a merge request on plan ``body`` shows signs of score hacking; None when
-        it shows none."""
         signs = diff_signs.hack_signs(
             files,
             repo=self.repo,
@@ -408,7 +386,6 @@ class RepoPass:
         return f"the diff shows signs of score hacking ({kinds}), first at {where}"
 
     async def risk(self, paths: list[str]) -> dict:
-        """Gate 6: the risk of the diff's ``paths``, with what the project's graph says they reach."""
         named = change_tiers.named_paths(self.repo, paths)
         targets = [f"{repo}:{path}" for repo, path in named]
         graph = await change_tiers.impact_as_owner(
@@ -426,8 +403,6 @@ class RepoPass:
         )
 
     async def passed(self, row_id: int, mr: MergeRequest, fingerprint: str, risk: dict, passed_by=None) -> None:
-        """Gates 0 to 3 passed at the head (gate 3 by an admin's pass, ``passed_by``: the line's reason and detail):
-        the Judges next, unless their verdicts hold for this patch."""
         async with self.engine.begin() as conn:
             row = await row_of(conn, row_id, lock=True)
             if row.state != "gating" or row.head_sha != mr.sha:  # pyright: ignore[reportOptionalMemberAccess]
@@ -436,7 +411,7 @@ class RepoPass:
                 why, detail = passed_by if gate == 3 and passed_by is not None else (None, None)
                 await record(conn, row, "gate", gate=gate, passed=True, reason=why, sha=mr.sha, detail=detail)
             same = (row.verdict or {}).get("fingerprint") == fingerprint  # pyright: ignore[reportOptionalMemberAccess]
-            verdict = row.verdict if same else findings.carried(row.verdict)  # pyright: ignore[reportOptionalMemberAccess]  # a new patch: its findings stay
+            verdict = row.verdict if same else findings.carried(row.verdict)  # pyright: ignore[reportOptionalMemberAccess]
             await set_row(
                 conn,
                 row.id,  # pyright: ignore[reportOptionalMemberAccess]
@@ -445,7 +420,7 @@ class RepoPass:
                 fingerprint=fingerprint,
                 risk=risk,
                 verdict=verdict,
-                title=mr.title,  # the Judge reads them as they are now
+                title=mr.title,
                 description=merge_gate.kept_description(mr.description),
             )
             row = await row_of(conn, row_id)
@@ -459,7 +434,6 @@ class RepoPass:
         await self.judging(row_id)
 
     async def judging(self, row_id: int) -> None:
-        """Queue the next judge run of ``row_id``, or block it once JUDGE_ATTEMPTS runs ended without a verdict."""
         from evo_agents.hub.server.merge.service.judge import queue_judge
 
         async with self.engine.begin() as conn:
@@ -497,7 +471,6 @@ class RepoPass:
                 self.outcomes["judging"] += 1
 
     async def comment(self, row_id: int) -> None:
-        """Say once on GitLab why the queue blocks the merge request, or which setting the project misses."""
         async with self.engine.begin() as conn:
             row = await row_of(conn, row_id)
         if row is None or not row.reason:
@@ -505,7 +478,7 @@ class RepoPass:
         if row.state != "blocked" and not (row.state == "gating" and row.reason.startswith("gate 0 ")):
             return
         new, still = [], []
-        if row.state == "blocked" and merge_gate.held_at(row.reason) in (5, 7):  # held by a Judge: its findings
+        if row.state == "blocked" and merge_gate.held_at(row.reason) in (5, 7):
             new, still = findings.unposted(findings.ledger_of(row.verdict))
         if row.reason == row.commented and not new:
             return

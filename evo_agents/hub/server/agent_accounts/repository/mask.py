@@ -9,7 +9,6 @@ from evo_agents.hub.tables import core as tables
 
 
 async def profile_secrets(conn: AsyncConnection, profile_id: int) -> list:
-    """(name, sealed, nonce, key_id) of each live env account of the profile that keeps a value."""
     s = tables.secrets
     rows = await conn.execute(
         select(s.c.name, s.c.sealed, s.c.nonce, s.c.key_id).where(
@@ -20,7 +19,6 @@ async def profile_secrets(conn: AsyncConnection, profile_id: int) -> list:
 
 
 async def run_leases(conn: AsyncConnection, run_id: int) -> list:
-    """Each lease of the run with its sealed value, and the secret it leased with its own."""
     cl, s = tables.credential_leases, tables.secrets
     query = (
         select(

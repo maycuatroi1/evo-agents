@@ -1,28 +1,4 @@
-"""The problems of a project in its knowledge graph (plan problem-oriented-hub, criterion a5): a source the hub reads
-beside the sources of the core plugins (``evo_agents.hub.kg.sources.plugins``), for a project that has at least one problem.
-
-Its id is SOURCE, in the ``plugin.`` namespace that is the hub's, so a build keeps its items as it keeps a plugin's and
-removes them once it gives none; an underscore, which no plugin id holds (``evo_agents.plugins.manifest.PLUGIN_ID``),
-keeps it apart from any plugin's. It answers two items, each a Document of the graph with the project's default label:
-
-- ``plugin.hub_problems:doc:problems``, titled Problems: a fragment per problem keyed by its code (``P-3``), titled
-  with its number and never its code, whose text is its statement, who is hurt, when it happens, how they cope today,
-  its status (with the reason of a closed one), its rank and its metric, so search finds a problem by what it says.
-  The fragment ``defines`` the Problem node ``problem:P-3``, which holds the code alone, as a claim's node does
-  (``evo_agents.hub.server.canvas.kg``).
-- ``plugin.hub_problems:doc:goals``, titled Goals: a fragment per goal whose newest revision answers a problem, keyed by
-  its code (``G-1``), with its statement and status. The fragment ``defines`` the Goal node ``goal:G-1``, which
-  ``addresses`` the problem.
-
-- ``plugin.hub_problems:doc:evidence``, titled Evidence (plan problem-intake, criterion a1), for a project whose
-  problems have evidence: a fragment per line keyed ``P-3/E-2``, whose text is its excerpt with the signal, the source
-  and who spoke. The fragment ``evidences`` the Problem node of its problem, so the line is an edge of that node. Like
-  the other items it carries the project's default label.
-
-A plan whose body names a problem ``addresses`` it (``evo_agents.kg.pipeline.stages``), and so does a claim that links
-one (``evo_agents.hub.server.canvas.kg``). The identifier PROBLEM_PATTERN links a mention of a problem's code in any
-source of the project to its node. A project without a problem gets no item, so its graph builds as before.
-"""
+"""The problems, goals and evidence of a project as a source of its knowledge graph that the hub keeps."""
 
 from __future__ import annotations
 
@@ -36,21 +12,19 @@ from evo_agents.hub.tables import core as tables
 from evo_agents.kg.ids import utc_text
 
 SOURCE = "plugin.hub_problems"
-DOC = "doc"  # the kind in an item's id: plugin.hub_problems:doc:problems
+DOC = "doc"
 PROBLEM = "Problem"
 GOAL = "Goal"
-ADDRESSES = "addresses"  # a plan, a claim or a goal to the problem it answers
-EVIDENCES = "evidences"  # a line of evidence to the problem it shows hurts
-PROBLEM_PATTERN = r"(?<![\w-])P-[1-9][0-9]{0,8}(?![\w-])"  # a problem's code inside text (problems.code)
+ADDRESSES = "addresses"
+EVIDENCES = "evidences"
+PROBLEM_PATTERN = r"(?<![\w-])P-[1-9][0-9]{0,8}(?![\w-])"
 
 
 def problem_node_id(code: str) -> str:
-    """The id of a problem's node, the one the link stage gives a mention of its code: ``problem:P-3``."""
     return f"{PROBLEM.lower()}:{code}"
 
 
 def goal_node_id(code: str) -> str:
-    """The id of a goal's node: ``goal:G-1``."""
     return f"{GOAL.lower()}:{code}"
 
 
@@ -101,7 +75,6 @@ async def _problems(conn: AsyncConnection, project_id: int) -> list:
 
 
 async def _goals(conn: AsyncConnection, project_id: int) -> list:
-    """The goals of the project whose newest revision answers a problem, with that problem's number."""
     g, r, p = tables.goals, tables.goal_revisions, tables.problems
     query = (
         select(g.c.number, r.c.statement, r.c.status, r.c.close_reason, r.c.created_at, p.c.number.label("problem"))
@@ -114,7 +87,6 @@ async def _goals(conn: AsyncConnection, project_id: int) -> list:
 
 
 async def _evidence(conn: AsyncConnection, project_id: int) -> list:
-    """The lines of evidence of the project's problems, with their problem's number."""
     e, p = tables.problem_evidence, tables.problems
     query = (
         select(
@@ -209,8 +181,6 @@ def _goals_item(rows: list, label: dict, page: dict) -> dict:
 
 
 async def read(conn: AsyncConnection, project_id: int, project: str, base_url: str | None = None) -> dict:
-    """The answer of the source, as a plugin's source answers (``kg_sources.checked``): no item for a project without
-    a problem; each item links its page on the hub's web when the hub knows its public URL (``base_url``)."""
     found = await _problems(conn, project_id)
     if not found:
         return {"items": [], "identifiers": []}

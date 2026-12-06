@@ -29,8 +29,6 @@ from evo_agents.plugins.bundle import read_bundle
 
 
 class _Files:
-    """The ``pages/`` files of bundles by SHA-256, the most recently used kept within MAX_CACHED_BYTES."""
-
     def __init__(self, limit: int = MAX_CACHED_BYTES):
         self.limit = limit
         self.held: OrderedDict[str, dict[str, bytes]] = OrderedDict()
@@ -61,8 +59,6 @@ def _pages_files(data: bytes) -> dict[str, bytes]:
 
 
 async def bundle_pages(blobs: Callable[[], BlobStore], sha256: str, size: int) -> dict[str, bytes]:
-    """path below pages/ -> bytes, for the bundle ``sha256`` the hub holds; ``blobs`` gives the blob store, asked only
-    when the cache lacks the bundle."""
     files = FILES.get(sha256)
     if files is None:
         data = await fetch_bundle(blobs(), sha256, size)
@@ -72,22 +68,20 @@ async def bundle_pages(blobs: Callable[[], BlobStore], sha256: str, size: int) -
 
 
 def suffix_of(path: str) -> str:
-    """The lowercased suffix of the file ``path`` names, or ''."""
     return path[path.rfind(".") :].lower() if "." in path.rsplit("/", 1)[-1] else ""
 
 
 async def page_file(state, blobs: Callable[[], BlobStore], plugin: str, project: str, ticket: str, path: str):
-    """(bytes, suffix) of the file ``path`` of the pages of plugin ``plugin`` in ``project``; 404 for anything else."""
     secret = state.config.session_secret
     suffix = suffix_of(path)
-    if not secret or not ticket_live(ticket) or suffix not in UI_TYPES:  # before the database is asked
+    if not secret or not ticket_live(ticket) or suffix not in UI_TYPES:
         raise HTTPException(404, NO_PAGE)
     async with state.engine.begin() as conn:
         row = await enabled_version(conn, plugin, project)
     core = row is not None and row.tier == "core" and bool((row.manifest or {}).get("ui"))
     if row is None or not (core or (row.tier == "isolated" and row.signature_kind != IMAGE)):
         raise HTTPException(404, NO_PAGE)
-    if not ticket_ok(secret, plugin, project, row.sha256, ticket):  # made for the bundle installed now
+    if not ticket_ok(secret, plugin, project, row.sha256, ticket):
         raise HTTPException(404, NO_PAGE)
     if core:
         data = await asyncio.to_thread(core_page_file, plugin, path)
@@ -99,8 +93,6 @@ async def page_file(state, blobs: Callable[[], BlobStore], plugin: str, project:
 
 
 def core_page_file(plugin: str, path: str) -> bytes | None:
-    """The bytes of ``path`` below ``pages/`` of the ``ui`` directory of core plugin ``plugin`` as this process has
-    it installed, or None: a path with a part that is empty, hidden or .. names no file."""
     parts = path.split("/")
     if not all(SAFE_PART.fullmatch(part) and part not in (".", "..") for part in parts):
         return None
@@ -117,7 +109,6 @@ def core_page_file(plugin: str, path: str) -> bytes | None:
 
 
 def kit_file(version: str, name: str) -> tuple[bytes, str]:
-    """(bytes, suffix) of the file ``name`` of version ``version`` of the hub's UI kit; 404 for anything else."""
     found = KIT_FILE.fullmatch(name)
     if version not in KIT_VERSIONS or found is None:
         raise HTTPException(404, NO_PAGE)

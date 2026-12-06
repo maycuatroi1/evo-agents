@@ -16,7 +16,6 @@ from evo_agents.hub.tables import core as tables
 
 
 async def listing(conn: AsyncConnection, plugin: str, *, lock: bool = False):
-    """The listing of plugin ``plugin``, or None."""
     m = tables.market_listings
     query = select(m).where(m.c.plugin == plugin)
     if lock:
@@ -27,8 +26,6 @@ async def listing(conn: AsyncConnection, plugin: str, *, lock: bool = False):
 async def listings(
     conn: AsyncConnection, today: date, plugin: str | None = None
 ) -> tuple[Sequence[Any], dict[int, list]]:
-    """The listings (``plugin``'s alone, when given) with their owner and the licences of each that cover ``today``,
-    and the bundles of each by listing id, the newest first, with their uploader."""
     m, b, o, users = tables.market_listings, tables.market_bundles, tables.market_orders, tables.users
     uploader = users.alias("uploader")
     covering = (
@@ -52,7 +49,6 @@ async def listings(
 
 
 async def add_listing(conn: AsyncConnection, **values) -> bool:
-    """Whether the listing was added: False when its plugin is listed already."""
     m = tables.market_listings
     made = await conn.execute(pg_insert(m).values(**values).on_conflict_do_nothing().returning(m.c.id))
     return made.first() is not None
@@ -69,14 +65,12 @@ async def bundle_count(conn: AsyncConnection, listing_id: int) -> int:
 
 
 async def bundle_sha256(conn: AsyncConnection, listing_id: int, version: str) -> str | None:
-    """The SHA-256 of version ``version`` of the listing, when it is uploaded."""
     b = tables.market_bundles
     same = (await conn.execute(select(b.c.sha256).where(b.c.listing_id == listing_id, b.c.version == version))).first()
     return None if same is None else same.sha256
 
 
 async def add_bundle(conn: AsyncConnection, sha256: str, size: int, user_id: int, **values) -> None:
-    """The blob row of a plugin bundle of the hub's, kept once, and the listing's bundle of it."""
     b, blobs = tables.market_bundles, tables.blobs
     await conn.execute(
         pg_insert(blobs)

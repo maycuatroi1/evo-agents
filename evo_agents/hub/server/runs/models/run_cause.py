@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from pydantic import BaseModel, Field
 
-CAUSE_KEY = "cause_classification"  # the key of a run event that a plugin's classification, or its undoing, writes
+CAUSE_KEY = "cause_classification"
 CLASSIFIED = "classified"
 RESTORED = "restored"
 

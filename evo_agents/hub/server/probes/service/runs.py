@@ -1,26 +1,4 @@
-"""The probe runs of the Curator on the hub: each active probe of a merged change measured once an ISO week on each
-runtime and model of the charter (``evo_agents.hub.curator.probes`` holds their shape, ``service.probes`` the probes
-themselves, ``repository.runs`` the queries on curator_probe_runs).
-
-The night shift (``curator_shift._fire``) queues a probe run last, inside its window, once the night has no plan to run
-(``queue_probe``): for a charter with ``probes.budget_usd``, the pairs of an active probe of a merged change (with its
-plan), or of a core plugin's rule (no change and no plan: ``source`` plugin), and a model of ``probes.models`` that this week (the ISO week of the night, its Monday in the charter's time zone)
-has not measured yet, the one measured longest ago first (never measured before all), on a pair whose repos and runtime
-the worker on duty takes. A run of kind probe on the change's plan, pinned to that worker, as the schedule's owner, on
-the pair's runtime and model, with the night's caps of the next run cut to what the week's probes have left; the
-schedule's caps (max_runs_per_night, the night's budget, the per-run cap) hold it as every run of the night. Once the
-week's probes spent ``budget_usd`` (less than curator.MIN_RUN_USD left), each pair the week has not measured is recorded
-``unmeasured`` with why. A probe run that ends without every session is queued again, PROBE_ATTEMPTS runs in all, then
-fails with why (``probe_ended``).
-
-The claim of a probe run tells its worker the probe (its repo, base commit, task and verify), the change (its repo,
-merge commit, head and default branch), k, and hands it the run's own key (``probe_claim``), which the hub keeps as a
-SHA-256: the worker posts each session's result, with where the arms ran (``arms_at``: tip, else change, which the row
-keeps), or why neither the tip of the default branch less the change's diff nor the change's commits make the arms
-(stale), with POST /v1/worker/runs/{id}/probe (``routes.runs``, ``report``) and that key alone
-(``probes.PROBE_KEY_HEADER``). The run's events never hold the verify, the answer key, and the agent of a run reads no
-probe run (``views.agent_reads``).
-"""
+"""The probe runs of the Curator: queueing, the claim and the worker's results."""
 
 from __future__ import annotations
 
@@ -59,15 +37,11 @@ from evo_agents.hub.server.security import Principal
 log = logging.getLogger(__name__)
 
 
-# Queueing
-
-
 def _key_digest(key: str) -> str:
     return hashlib.sha256(key.encode()).hexdigest()
 
 
 def probe_models(body: dict) -> list[tuple[str, str | None]]:
-    """The runtimes and models of the charter's probes: ``probes.models``, else the builder's."""
     found = [
         (item.get("runtime") or curator.DEFAULT_RUNTIME, item.get("model"))
         for item in (body.get("probes") or {}).get("models") or []
@@ -78,8 +52,6 @@ def probe_models(body: dict) -> list[tuple[str, str | None]]:
 
 
 async def _pairs(conn: AsyncConnection, project_id: int, week: date, models: list[tuple[str, str | None]]) -> list:
-    """(probe, change, runtime, model, row of the week or None) of each pair the week has yet to measure, the one
-    measured longest ago first, then by probe and by the charter's order of models."""
     probes_found = await repository.measurable(conn, project_id)
     if not probes_found:
         return []
@@ -96,7 +68,7 @@ async def _pairs(conn: AsyncConnection, project_id: int, week: date, models: lis
             key = (probe.id, runtime, model)
             row = this_week.get(key)
             if row is not None and row.state != "queued":
-                continue  # measured, held, stale, failed or unmeasured this week
+                continue
             pairs.append((measured.get(key, date.min), probe.id, order, probe, runtime, model, row))
     pairs.sort(key=lambda item: item[:3])
     return [(probe, runtime, model, row) for *_, probe, runtime, model, row in pairs]
@@ -119,7 +91,6 @@ def _repos(probe) -> list[dict]:
 
 
 def probe_words(probe) -> str:
-    """What a probe of ``probe`` measures, after "probe #<id> of": the Curator's change, or a plugin's rule."""
     if probe.change_id is None and probe.ref is not None:
         return f"plugin {probe.plugin or 'removed'} rule {probe.ref}"
     return f"the Curator's change #{probe.change_id}"
@@ -130,7 +101,7 @@ def _values(due, gate, probe, held, runtime: str, model: str | None, budget: dic
     return {
         "kind": "probe",
         "project_id": due.project_id,
-        "plan_id": probe.plan_id,  # None: a plugin's probe, which has no plan
+        "plan_id": probe.plan_id,
         "title": f"Probe #{probe.id} of {probe_words(probe)} on {words}"[:200],
         "plan_revision": None if held is None else held.revision,
         "dispatched_by": due.owner_id,
@@ -142,7 +113,7 @@ def _values(due, gate, probe, held, runtime: str, model: str | None, budget: dic
         "mode": "headless",
         "approval": "auto",
         "timeout_s": budget["max_seconds"] + curator.BUDGET_GRACE_SECONDS,
-        "max_attempts": 1,  # a probe run that ends short is queued again by its row, not the reaper
+        "max_attempts": 1,
         "repos": _repos(probe),
         "schedule_id": due.id,
         "schedule_night": gate.night,
@@ -184,8 +155,6 @@ async def _queued(conn: AsyncConnection, due, gate, week: date, k: int, found, r
 
 
 async def queue_probe(conn: AsyncConnection, due, gate) -> int | None:
-    """Queue the next probe run of the project (see the module's docstring); its id, or None. Called under the
-    schedule's row lock."""
     settings = due.body.get("probes") or {}
     cap = settings.get("budget_usd")
     if cap is None:
@@ -207,27 +176,21 @@ async def queue_probe(conn: AsyncConnection, due, gate) -> int | None:
         if gate.duty.unfit(due.project, "probe", [item["repo"] for item in _repos(probe)], runtime):
             continue
         held = None
-        if probe.plan_id is not None:  # a plugin's probe has no plan
+        if probe.plan_id is not None:
             held = await plan_service.held(conn, gate.access, probe.plan_id)
             if held is None:
                 continue
         budget = {**gate.budget, "max_usd": round(left, 4)}
         try:
             run_id = await insert_run(conn, _values(due, gate, probe, held, runtime, model, budget))
-        except IntegrityError:  # another probe run of the project is active
+        except IntegrityError:
             return None
         await _queued(conn, due, gate, week, k, found, run_id, budget)
         return run_id
     return None
 
 
-# An admin's requeue
-
-
 async def requeue(conn: AsyncConnection, probe_id: int, week: date) -> ProbeRequeue:
-    """Put the rows of probe ``probe_id`` of the ISO week of Monday ``week`` that are stale, failed or unmeasured back
-    to queued, their attempts at 0 and no reason, so that the next night measures them again (``_pairs`` takes a queued
-    row); the sessions a row holds stay until its next run starts. Any other row is kept as it is."""
     rows = await repository.week_rows(conn, probe_id, week)
     again = [row.id for row in rows if row.state in REQUEUED]
     if again:
@@ -241,14 +204,7 @@ async def requeue(conn: AsyncConnection, probe_id: int, week: date) -> ProbeRequ
     )
 
 
-# The claim of a probe run
-
-
 async def probe_claim(conn: AsyncConnection, change, run_id: int) -> dict:
-    """What the claim of probe run ``run_id`` of ``change`` adds for its worker: the probe, the change's commits, k and
-    a new key of the run (``probe_key``), whose SHA-256 alone the hub keeps; nothing when the run probes nothing now.
-    A plugin's probe has no change (``change`` None): its spec names the plugin, the rule's ``ref`` and the files of
-    each arm (``arms``), which go in the probe's own repo."""
     row = await repository.row_of_run(conn, run_id, running=True)
     if row is None:
         return {}
@@ -272,24 +228,18 @@ async def probe_claim(conn: AsyncConnection, change, run_id: int) -> dict:
         plugin = await repository.plugin_name(conn, probe.plugin_id)
         spec |= {"plugin": plugin, "ref": probe.ref, "arms": probe.arms}
     elif change is None:
-        return {}  # a probe of a change, on a run that names none: it probes nothing now
+        return {}
     return {"probe": spec, "probe_key": key}
 
 
 async def run_prompt(conn: AsyncConnection, view) -> str:
-    """The prompt of probe run ``view``, as its worker builds it for each session (``probes.probe_prompt``)."""
     probe = await repository.task_of_run(conn, view.id)
     if probe is None:
         return "This probe run probes nothing: end it."
     return probes.probe_prompt(probe.task, folder=probe.repo)
 
 
-# The probe run's side
-
-
 async def _held_probe(conn: AsyncConnection, user: Principal, run_id: int, key: str | None):
-    """The row of curator_probe_runs of probe run ``run_id``, which the worker of ``user`` holds, locked; 404 for any
-    other run, 409 for a probe that waits for nothing of it, 403 without the run's own key."""
     worker_id = (await worker_of(conn, user))[0]
     run = await repository.held_run(conn, run_id)
     if run is None or run.worker_id != worker_id or run.state not in runs.HELD_STATES:
@@ -322,7 +272,7 @@ async def _session(conn: AsyncConnection, row, body: ProbeReport, session: Probe
     sessions = [*(row.sessions or []), session.model_dump()]
     values = {"sessions": sessions, "base_sha": row.base_sha or body.base_sha}
     values |= {"harness_sha": row.harness_sha or body.harness_sha}
-    if row.change_id is not None:  # a worker that names no arms_at ran the arms at the tip
+    if row.change_id is not None:
         values["arms_at"] = row.arms_at or body.arms_at or probes.ARMS_AT_TIP
     if len(sessions) >= 2 * row.k:
         values |= {"state": "done", "reason": None}
@@ -335,8 +285,6 @@ async def _session(conn: AsyncConnection, row, body: ProbeReport, session: Probe
 
 
 async def report(engine: AsyncEngine, user: Principal, run_id: int, body: ProbeReport, key: str | None) -> ProbeRun:
-    """One session's result of the probe run the worker of ``user`` holds, or why the probe is stale; with the run's
-    own ``key``, in a transaction of its own. The row as it is then, logged once that commits."""
     async with UnitOfWork(engine) as conn:
         row = await _held_probe(conn, user, run_id, key)
         if body.session is None:
@@ -349,8 +297,6 @@ async def report(engine: AsyncEngine, user: Principal, run_id: int, body: ProbeR
 
 
 async def probe_ended(conn: AsyncConnection, found: RunStep, old: str, new: str, *, reason: str) -> None:
-    """What the end of probe run ``found`` does to its row: one that ended without every session is queued again,
-    PROBE_ATTEMPTS runs in all, then fails with why; a failure sends the owner the notice run_failed."""
     if new not in runs.TERMINAL_STATES or found.project_id is None:
         return
     from evo_agents.hub.server.notifications.service.notifier import NOTIFIER

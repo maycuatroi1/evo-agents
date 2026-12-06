@@ -1,24 +1,4 @@
-"""Credential sharing: credential_shares and credential_share_projects.
-
-Revision ID: 0105
-Revises: 0104
-Create Date: 2026-10-22
-
-The names below are copies of ``evo_agents.hub.credential_shares`` and ``evo_agents.hub.tables_accounts`` as of this
-revision, never imports, so a later change to them takes a new revision. Every statement is an Alembic operation on
-SQLAlchemy Core expressions.
-
-credential_shares holds each share a secret's owner gave of it (plan credential-sharing, criterion a1): the secret,
-to whom (grantee_kind user with grantee_user_id, unit with grantee_unit_id, or all with neither), the autonomy level
-a run using it is held to (A0 to A5, none for no ceiling of its own), a monthly budget in USD, a usage ceiling in
-percent (1 to 100), the most runs that may hold it at once, when it ends, when its owner acknowledged the warning of
-the terms of a personal subscription token, who created it, and when and by whom it was revoked. A share is never
-deleted: revoking it sets revoked_at. credential_share_projects holds the projects a share is for, at least one, each
-a project the secret is bound to when the share is made; that and who may write are the service's
-(``evo_agents.hub.server.credential_shares``).
-
-Going back drops the two tables; the shares are lost.
-"""
+"""Credential sharing: credential_shares and credential_share_projects."""
 
 import sqlalchemy as sa
 from alembic import op

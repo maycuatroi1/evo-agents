@@ -14,9 +14,9 @@ from evo_agents.hub.server.base.models import StrictModel
 from evo_agents.hub.server.errors import ErrorBody
 from evo_agents.hub.server.runs.models import OBJECT_NAME
 
-REPLAY = "curator.replay"  # the night shift queued a replay run: "<project>/<plan> run:<id> change:<id> task:<id>"
+REPLAY = "curator.replay"
 MAX_TASKS_LISTED = 200
-HARNESS_KINDS = ("skill",)  # the kinds of proposal replayed whatever the paths they name
+HARNESS_KINDS = ("skill",)
 AGENT_NO_CHANGE = (
     "the agent of a run reads no change's replays: they are of the holdout split, which changes are measured on; a "
     "member reads them with `evo-agents hub curator replay show CHANGE`"
@@ -93,7 +93,7 @@ class ReplayTask(BaseModel):
     created_at: datetime
 
 
-# its OpenAPI name, shared with the ReplayTask of a run's spec, is by module: the one it had before the package
+# its OpenAPI name, shared with the ReplayTask of a run's spec, depends on this module
 ReplayTask.__module__ = "evo_agents.hub.server.replays"
 ReplayTask.model_rebuild(force=True)
 

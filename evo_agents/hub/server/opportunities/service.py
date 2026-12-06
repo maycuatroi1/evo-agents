@@ -32,7 +32,7 @@ from evo_agents.hub.server.security import Principal
 
 log = logging.getLogger(__name__)
 
-OF = "an opportunity's"  # how the checks shared with the goals name what they check
+OF = "an opportunity's"
 NOUN = Noun("an opportunity", "the opportunities")
 READERS = ProjectScope("reader", NOUN)
 WRITERS = ProjectScope("writer", NOUN)
@@ -41,16 +41,11 @@ found = STORE.found
 lock = STORE.lock
 next_code = STORE.next_code
 refusal = WRITERS.refusal
-reader = READERS.check  # 404 without a grant (``project_access``), 403 for a hub admin without one
+reader = READERS.check
 writer = WRITERS.check
 
 
-# Reading
-
-
 class Sight:
-    """Which projects ``user`` holds a grant on, asked once each, for the answers of one read."""
-
     def __init__(self, conn: AsyncConnection, user: Principal, access: ProjectAccess):
         self.conn, self.user, self.access = conn, user, access
         self.seen: dict[str, bool] = {}
@@ -68,7 +63,6 @@ class Sight:
 
 
 async def view(conn: AsyncConnection, sight: Sight, row) -> ProjectOpportunity:
-    """Opportunity ``row`` (from ``found``) as the reader of ``sight`` sees it."""
     shown = [answer.text(sight.access.project_id) for answer in row.answers if await sight.sees(answer)]
     return ProjectOpportunity(
         project=sight.access.name,
@@ -94,7 +88,6 @@ async def view(conn: AsyncConnection, sight: Sight, row) -> ProjectOpportunity:
 
 
 def fields_of(row, own: int) -> dict:
-    """The fields of opportunity ``row`` (from ``found``) as a write names them (``ProjectOpportunityWrite``)."""
     return {
         "statement": row.statement,
         "beneficiary": row.beneficiary,
@@ -111,13 +104,11 @@ def fields_of(row, own: int) -> dict:
 
 
 async def evidence_counts(conn: AsyncConnection, opportunity_id: int) -> tuple[int, int]:
-    """(lines of evidence of the opportunity, the independent sources they come from)."""
     rows = await repository.evidence_sources(conn, opportunity_id)
     return len(rows), problems.sources_of([row._mapping for row in rows])
 
 
 async def one(conn: AsyncConnection, access: ProjectAccess, ref: str, revision: int | None = None):
-    """Opportunity ``ref`` of the project at ``revision`` (its newest when None); 404 when there is no such one."""
     row = await found(conn, access.project_id, ref, revision)
     if row is None:
         at = "" if revision is None else f" revision {revision}"
@@ -132,8 +123,6 @@ async def listed(
     status: str | None = None,
     closing_within: int | None = None,
 ) -> list[ProjectOpportunity]:
-    """The project's opportunities as they are now, by rank, then by code; those of ``status`` alone when given;
-    with ``closing_within`` the open ones whose window ends within that many days, nearest end first."""
     rows = await STORE.listed(conn, access.project_id, status, closing_within)
     sight = Sight(conn, user, access)
     return [await view(conn, sight, row) for row in rows]
@@ -142,7 +131,6 @@ async def listed(
 async def shown(
     conn: AsyncConnection, user: Principal, access: ProjectAccess, ref: str, revision: int | None = None
 ) -> ProjectOpportunityShown:
-    """Opportunity ``ref`` at ``revision`` (its newest when None), with its evidence counted."""
     row = await one(conn, access, ref, revision)
     lines, sources = await evidence_counts(conn, row.id)
     seen = await view(conn, Sight(conn, user, access), row)
@@ -150,7 +138,6 @@ async def shown(
 
 
 async def revisions(scope: Scope, ref: str) -> list[OpportunityRevision]:
-    """Every revision of opportunity ``ref``, the newest first, each with the fields whose value it changed."""
     held = await one(scope.conn, scope.access, ref)
     listed_revisions, before = [], {}
     for row in await STORE.revisions_of(scope.conn, held.id):
@@ -169,15 +156,9 @@ async def revisions(scope: Scope, ref: str) -> list[OpportunityRevision]:
     return listed_revisions[::-1]
 
 
-# Writing
-
-
 async def _resolved(
     conn: AsyncConnection, user: Principal | None, access: ProjectAccess, refs: list[str], held: list[Answer]
 ) -> tuple[list[int], list[str]]:
-    """The ids of the problems ``refs`` name, in order and once each, and each code that cannot be an answer: a
-    problem of another project needs a grant of ``user`` on it (not asked when ``user`` is None), and every problem
-    must exist and not be dropped, unless the opportunity holds it already."""
     kept = {answer.text(access.project_id): answer.problem_id for answer in held}
     ids: list[int] = []
     wrong: list[str] = []
@@ -195,7 +176,7 @@ async def _resolved(
         if project is None:
             project_id = access.project_id
         elif user is None:
-            continue  # nobody to ask for a grant: the writer who approves is asked then
+            continue
         else:
             project_id = await _granted(conn, user, project)
         row = await repository.problem_of(conn, project_id, number) if project_id is not None else None
@@ -210,7 +191,6 @@ async def _resolved(
 
 
 async def _granted(conn: AsyncConnection, user: Principal, project: str) -> int | None:
-    """The id of ``project`` when ``user`` holds a grant on it; None otherwise."""
     try:
         other = await project_access(conn, user, project)
     except HTTPException:
@@ -221,8 +201,6 @@ async def _granted(conn: AsyncConnection, user: Principal, project: str) -> int 
 async def _with_hidden(
     conn: AsyncConnection, user: Principal | None, access: ProjectAccess, ids: list[int], held: list[Answer]
 ) -> list[int]:
-    """``ids`` once more with the problems of other projects the opportunity holds and ``user`` holds no grant on: the
-    writer cannot see them, so cannot have left them out. The held order stays when nothing else changed."""
     if user is None:
         return ids
     sight = Sight(conn, user, access)
@@ -236,8 +214,6 @@ async def _with_hidden(
 async def values(
     conn: AsyncConnection, user: Principal | None, access: ProjectAccess, body: ProjectOpportunityWrite, held
 ) -> tuple[dict, list[str]]:
-    """What the next revision of opportunity ``held`` (None for a new one) holds once ``body`` is written by ``user``,
-    and each thing wrong with it. Without a ``user`` the answers of other projects are not resolved."""
     wrong: list[str] = []
     owner_id = held.owner_id if held is not None else (user.user_id if user is not None else 0)
     if body.owner is not None and (held is None or body.owner.lower() != held.owner.lower()):
@@ -267,9 +243,6 @@ async def values(
 
 
 async def check(conn: AsyncConnection, access: ProjectAccess, ref: str, body: ProjectOpportunityWrite) -> list[str]:
-    """Each thing wrong with ``body`` as the next revision of opportunity ``ref``, as ``write`` would find it (an
-    HTTPException for a new opportunity whose code is not the next one); nothing written. The answers of other
-    projects are not checked: whoever approves the write is."""
     held = await found(conn, access.project_id, ref)
     if held is None:
         await STORE.number_of_new(conn, access, ref)
@@ -285,10 +258,6 @@ async def write(
     *,
     via: str = "",
 ) -> tuple[ProjectOpportunity, bool]:
-    """Write ``body`` as the next revision of opportunity ``ref`` of the project, once it is right (422 naming each
-    thing wrong otherwise) and while the opportunity is at ``body.if_revision`` (409 otherwise); (the opportunity now,
-    whether a revision was written). ``via`` ends the audit target (`` proposal=<id>``). The caller checked
-    ``refusal``."""
 
     async def values_of(held) -> dict:
         written, wrong = await values(conn, user, access, body, held)
@@ -312,7 +281,6 @@ async def write(
 def closing(
     row, own: int, status: str, reason: str, note: str | None, if_revision: int | None
 ) -> ProjectOpportunityWrite:
-    """Opportunity ``row`` closed as ``status`` for ``reason``, as a write of its next revision."""
     fields = {**fields_of(row, own), "status": status, "close_reason": reason}
     return ProjectOpportunityWrite(
         **fields, note=note, if_revision=row.revision if if_revision is None else if_revision
@@ -320,22 +288,17 @@ def closing(
 
 
 async def _graph_changed(scope: Scope, changed: bool) -> None:
-    """Queue a build of the project's knowledge graph, which holds its opportunities (``evo_agents.hub.kg.sources.opportunities``),
-    once a write changed one."""
     if changed:
         await queue_if_configured(scope.jobs, scope.conn, scope.access.project_id, scope.access.name)
 
 
 async def put(scope: Scope, ref: str, body: ProjectOpportunityWrite) -> tuple[ProjectOpportunity, bool]:
-    """Write an opportunity whole as its next revision, as the route does."""
     written, changed = await write(scope.conn, scope.user, scope.access, ref, body)
     await _graph_changed(scope, changed)
     return written, changed
 
 
 async def close(scope: Scope, ref: str, body: ProjectOpportunityClose) -> tuple[ProjectOpportunity, bool]:
-    """Close opportunity ``ref`` as captured, missed or dropped, for a reason, as its next revision; 409 when it is
-    closed already."""
     held = await one(scope.conn, scope.access, ref)
     if held.status != opportunities.OPEN:
         raise Conflict(

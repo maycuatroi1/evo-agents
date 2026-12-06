@@ -106,7 +106,7 @@ class Approve(HubCommand):
             body["role"] = args.role
         number = args.number if args.number is not None else latest_number(documents, args.slug)
         found = {} if args.item else documents.review(args.slug, number, body)
-        for ref in args.item or ():  # one by one, in order; the first the hub refuses stops the rest
+        for ref in args.item or ():
             found = documents.review_item(args.slug, number, ref, body)
         return answer(ctx, found, lambda done: self.view(args.slug, done, bool(args.item), Web(ctx)))
 

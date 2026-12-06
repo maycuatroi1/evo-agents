@@ -11,7 +11,6 @@ from evo_agents.hub.tables import core as tables
 
 
 async def counts(conn: AsyncConnection, project_id: int) -> dict[str, int]:
-    """The batches of the project's queue by state, each state of ``ops_queue.BATCH_STATES`` named."""
     b = tables.ops_batches
     query = select(b.c.state, func.count()).where(b.c.project_id == project_id).group_by(b.c.state)
     found = {state: 0 for state in ops_queue.BATCH_STATES}
@@ -20,8 +19,6 @@ async def counts(conn: AsyncConnection, project_id: int) -> dict[str, int]:
 
 
 async def batches(conn: AsyncConnection, project_id: int, state: str | None, limit: int) -> list[dict]:
-    """The batches of the project's queue, the newest first, in ``state`` when given: each row of ops_batches with
-    ``items``, ``pending`` and the ``chat_id`` and ``root_message_id`` of its thread."""
     b, i, t = tables.ops_batches, tables.ops_items, tables.orchestrator_threads
     items = select(func.count()).where(i.c.batch_id == b.c.id).scalar_subquery()
     pending = select(func.count()).where(i.c.batch_id == b.c.id, i.c.state == "pending").scalar_subquery()

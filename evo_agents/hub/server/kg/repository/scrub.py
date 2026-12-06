@@ -1,48 +1,4 @@
-"""Copies of secrets on the hub, for a hub admin: the graph a project's builds keep in the hub's tables, and the graph
-files older builds uploaded and the source blobs the project holds in the blob store, read with the patterns of the
-git connector (``evo_agents.kg.scrub``); the objects are deleted on request.
-
-POST /v1/admin/kg/scrub reads one page of a project's objects of kind kg-graph and kg-blob, by SHA-256 after
-``after``, at most ``limit`` of them and PAGE_BYTES of their bytes, and answers those holding a secret: hash, kind,
-size, the secrets by kind (never a value), and their state. Pass ``next`` as ``after`` for the next page; it is null
-after the last. The first page (no ``after``) also reads the graph of the project's main branch in the hub's tables
-(``kg_graph_rows``: the names and properties of its nodes, the properties of its edges and its full-text rows) and
-answers, as ``graph``, how many of those rows hold a secret and the secrets by kind. A graph file is read from the
-bucket. A source blob is read
-as the file the items of the project's run logs say it is (``props.path``), as the git connector reads it on a
-machine: the path decides whether a bare value after ``=`` is an expression (code) or a literal (config files,
-documents). A blob no item names with a path is read as a document. The paths come from every run log of the project,
-ingested or pending, read once when a page first finds a source blob that may hold a secret and remembered until new
-runs come; a run's log never changes, so only the new ones are read then. Run logs hold no file text, only
-references, and are not themselves scanned.
-
-The state says what a deletion would break, and nothing that is in use is deleted:
-
-- the graph in the hub's tables is in use: the kg_* tools read it, and a purge never deletes it. A build from a clean
-  corpus rewrites its rows, and the next scrub finds none holding a secret.
-- a graph file is ``old``: the tools no longer read one, so none is in use.
-- a source blob is ``live`` when a run still in use refers to it: a run pending its commit, or, for each source of the
-  project, its newest full run (a complete listing and an ok end) or a run after that. The build merges every run, and
-  for a source whose connector lists everything each time, the items of its newest full run are its live items. Push
-  a run with the secret redacted (``kg sync``, then ``hub kg push``), and the blob becomes old.
-- everything else is ``old``.
-
-A run log the bucket does not hold as the hub recorded it stops a page that found a source blob, and a purge, with 503:
-without it no blob can be called old, nor read as its file.
-
-POST /v1/admin/kg/scrub/purge takes the hashes a scan found. It reads each one again and keeps those that hold no
-secret, are live, or are not the project's, then, in one transaction holding the blob lock exclusively
-(``evo_agents.hub.blobs.gc``): the builds pointing at a graph it deletes lose ``artifact_sha256`` and get
-``artifact_pruned_at``, as the retention does; the project's ``blobs`` rows of the deleted objects go; ``forget``
-records the objects no other row refers to; and an audit row ``kg.scrub`` counts what went. Then the objects are
-deleted from the bucket. Another project holding the same bytes keeps
-its row and the object.
-
-Liveness comes from the runs, not from the merged state, which only the worker computes: when the merge kept an
-older record than the newest full run holds (a removal the deletion guard held back, a machine pushing an older
-checkout after a newer one), a blob in use counts as old. Deleting it makes the project's next build fail, naming the
-blob; pushing a newer run of that source mends it.
-"""
+"""Finds and purges copies of secrets in a project's graph rows and blobs, for a hub admin (docs/hub.md)."""
 
 from __future__ import annotations
 
@@ -76,10 +32,10 @@ SOURCE_KIND = "kg-blob"
 KINDS = (ARTIFACT_KIND, SOURCE_KIND)
 DEFAULT_LIMIT = 200
 MAX_LIMIT = 1000
-PAGE_BYTES = 256 * 1024 * 1024  # bytes of objects one page reads at most, beyond its first object
+PAGE_BYTES = 256 * 1024 * 1024
 MAX_PURGE = 1000
-GRAPH_BATCH = 5000  # rows of the graph tables a scan reads, then checks in a thread, at a time
-LIVE_CACHE = 8  # projects whose live blobs and blob paths the api remembers, until their runs change
+GRAPH_BATCH = 5000
+LIVE_CACHE = 8
 
 
 class ScrubFound(BaseModel):
@@ -129,13 +85,7 @@ class ScrubPurged(BaseModel):
     pending: int = Field(description="objects that still wait to be deleted; the next prune or purge tries again")
 
 
-# Reading objects
-
-
 def _read(store: BlobStore, row, scratch: Path) -> dict[str, int] | str | None:
-    """The secrets of the object of ``row`` (sha256, kind, size); None when the bucket lacks it or holds other
-    bytes. A source blob that may hold a secret comes back as its text,
-    for ``_read_rows`` to read as the files its run logs name."""
     if row.kind == ARTIFACT_KIND:
         with tempfile.TemporaryDirectory(dir=scratch) as tmp:
             path = Path(tmp) / "graph.sqlite"
@@ -159,16 +109,12 @@ def _read_all(store: BlobStore, rows: list, scratch: Path) -> list:
 
 
 def _within(rows: list, budget: int) -> tuple[list, bool]:
-    """The first rows whose sizes stay within ``budget`` (always the first one), and whether rows were cut."""
     total = 0
     for index, row in enumerate(rows):
         total += row.size
         if index and total > budget:
             return rows[:index], True
     return rows, False
-
-
-# What is in use
 
 
 def _held(project_id: int, hashes: list[str] | None = None, after: str | None = None, limit: int | None = None):
@@ -192,7 +138,6 @@ async def _project_id(conn: AsyncConnection, name: str) -> int:
 
 
 async def _graphs(conn: AsyncConnection, project_id: int) -> dict[str, list[int]]:
-    """The builds pointing at each artifact of the project."""
     builds = tables.kg_builds
     rows = await conn.execute(
         select(builds.c.id, builds.c.artifact_sha256)
@@ -206,9 +151,6 @@ async def _graphs(conn: AsyncConnection, project_id: int) -> dict[str, list[int]
 
 
 def _graph_rows(project_id: int):
-    """The rows of the project's main graph in the hub's tables that hold text, as pairs (text, JSON text), as
-    ``evo_agents.sqlite_legacy.GRAPH_QUERIES`` reads them from a graph file, and the guards of the elements that have
-    some, whose props a reader of a branch is given."""
     nodes, edges, text = tables.kg_nodes, tables.kg_edges, tables.kg_text_rows
     scope = lambda t: (t.c.project_id == project_id, t.c.branch_id == MAIN)  # noqa: E731
     return (
@@ -223,8 +165,6 @@ def _graph_rows(project_id: int):
 
 
 def _batch_secrets(batch: list) -> tuple[int, Counter]:
-    """The rows of ``batch`` holding a secret and their secrets by kind. Blocking: the patterns take seconds on the
-    rows of a large graph."""
     holding, kinds = 0, Counter()
     for first, second in batch:
         counts = row_secrets(first, second)
@@ -235,9 +175,6 @@ def _batch_secrets(batch: list) -> tuple[int, Counter]:
 
 
 def graph_secrets(path: Path) -> tuple[int, dict[str, int]]:
-    """The rows of the graph file at ``path``, one an older build uploaded, holding a secret, and the secrets by kind:
-    the full-text index of the nodes (name and text), and the name and properties of every node and edge, current or
-    not."""
     rows, kinds = 0, Counter()
     for first, second in graph_text_rows(path, immutable=True):
         counts = row_secrets(first, second)
@@ -248,9 +185,6 @@ def graph_secrets(path: Path) -> tuple[int, dict[str, int]]:
 
 
 async def graph_secrets_in_tables(conn: AsyncConnection, project_id: int) -> ScrubGraph:
-    """The secrets of the graph the hub's tables hold for the project: what the kg tools read. The rows come
-    GRAPH_BATCH at a time and each batch is read in a thread, so the api's other requests do not wait on the
-    patterns."""
     rows, holding, kinds = 0, 0, Counter()
     for query in _graph_rows(project_id):
         result = await conn.stream(query.execution_options(yield_per=GRAPH_BATCH))
@@ -265,12 +199,10 @@ _live_cache: dict[int, tuple[tuple, frozenset[str]]] = {}
 
 
 class RunLogMissing(LookupError):
-    """A run log that tells which blobs are live is not in the blob store: no blob of the project can be called old."""
+    pass
 
 
 async def _runs(conn: AsyncConnection, project_id: int) -> tuple[tuple, list, set[str]]:
-    """The fingerprint of the project's runs, its ingested runs by source and newest first, and the blobs of its
-    pending runs."""
     ingests, pending = tables.kg_ingests, tables.kg_pending_runs
     rows = (
         await conn.execute(
@@ -290,7 +222,6 @@ async def _runs(conn: AsyncConnection, project_id: int) -> tuple[tuple, list, se
 
 
 def _newest_runs(store: BlobStore, rows: list, scratch: Path) -> set[str]:
-    """The blobs of each source's newest full run and of the runs after it (``rows``: by source, newest first)."""
     live: set[str] = set()
     done: set[str] = set()
     scratch.mkdir(parents=True, exist_ok=True)
@@ -311,8 +242,6 @@ def _newest_runs(store: BlobStore, rows: list, scratch: Path) -> set[str]:
 
 
 async def live_blobs(conn: AsyncConnection, store: BlobStore, project_id: int, scratch: Path) -> frozenset[str]:
-    """The source blobs of the project that a run in use refers to (see the module), remembered until its runs
-    change."""
     fingerprint, rows, waiting = await _runs(conn, project_id)
     cached = _live_cache.get(project_id)
     if cached is not None and cached[0] == fingerprint:
@@ -333,7 +262,6 @@ _path_cache: dict[int, tuple[frozenset[str], dict[str, frozenset[str]]]] = {}
 
 
 async def _logs(engine, project_id: int) -> list:
-    """The run id and log (sha256, size) of every run of the project, ingested or pending."""
     ingests, pending = tables.kg_ingests, tables.kg_pending_runs
     rows = []
     async with engine.begin() as conn:
@@ -344,7 +272,6 @@ async def _logs(engine, project_id: int) -> list:
 
 
 def _log_paths(store: BlobStore, rows: list, scratch: Path, known: dict[str, frozenset[str]]) -> dict:
-    """``known`` with the paths the items of the logs of ``rows`` give each blob, read from the bucket."""
 
     def read(row) -> dict[str, set[str]]:
         with tempfile.TemporaryDirectory(dir=scratch) as tmp:
@@ -365,11 +292,9 @@ def _log_paths(store: BlobStore, rows: list, scratch: Path, known: dict[str, fro
 
 
 async def blob_paths(state, project_id: int) -> dict[str, frozenset[str]]:
-    """The paths the items of the project's run logs give each source blob, remembered until its runs change: only
-    the logs not read yet are read."""
     rows = await _logs(state.engine, project_id)
     read, known = _path_cache.get(project_id, (frozenset(), {}))
-    if not read <= {row.log_sha256 for row in rows}:  # not the runs it was read from: another database
+    if not read <= {row.log_sha256 for row in rows}:
         read, known = frozenset(), {}
     todo = [row for row in rows if row.log_sha256 not in read]
     if not todo:
@@ -393,7 +318,6 @@ def _state(row, live: frozenset[str]) -> str:
 
 
 async def _found(conn: AsyncConnection, state, project_id: int, rows: list, read: list) -> list[ScrubFound]:
-    """The rows whose object holds a secret, with their state."""
     holding = [(row, secrets) for row, secrets in zip(rows, read, strict=True) if secrets]
     pointing = await _graphs(conn, project_id)
     live: frozenset[str] = frozenset()
@@ -424,7 +348,6 @@ def _scratch(state) -> Path:
 
 
 async def _read_rows(state, project: str, project_id: int, rows: list) -> list:
-    """The secrets of the objects of ``rows`` (``_read``), a source blob read as the files its run logs name."""
     try:
         read = await asyncio.to_thread(_read_all, state.blobs, rows, _scratch(state))
     except BlobStoreUnavailable:
@@ -443,7 +366,6 @@ async def _read_rows(state, project: str, project_id: int, rows: list) -> list:
 
 
 async def scan(state, project: str, after: str | None, limit: int) -> ScrubPage:
-    """Read one page of the project's graphs and source blobs, and say which hold a secret; changes nothing."""
     _store(state)
     async with state.engine.begin() as conn:
         project_id = await _project_id(conn, project)
@@ -469,8 +391,6 @@ async def scan(state, project: str, after: str | None, limit: int) -> ScrubPage:
 
 
 async def _drop(conn: AsyncConnection, project: str, project_id: int, doomed: list[ScrubFound], user: Principal) -> int:
-    """Drop the project's references to ``doomed``, record the objects left unreferenced and the audit row, in
-    ``conn``'s transaction, which holds the blob lock exclusively; the builds whose graph went."""
     builds, blobs = tables.kg_builds, tables.blobs
     graphs = sorted(f.sha256 for f in doomed if f.kind == ARTIFACT_KIND)
     dropped = 0
@@ -500,7 +420,6 @@ async def _drop(conn: AsyncConnection, project: str, project_id: int, doomed: li
 
 
 async def purge(state, project: str, hashes: list[str], user: Principal) -> ScrubPurged:
-    """Delete the old graphs and source blobs of ``hashes`` that hold a secret; keep the others and say why."""
     store = _store(state)
     requested = sorted(set(hashes))
     async with state.engine.begin() as conn:
@@ -540,7 +459,6 @@ async def purge(state, project: str, hashes: list[str], user: Principal) -> Scru
 
 
 def _report(project: str, doomed: list[ScrubFound], builds: int, deleted: blob_gc.Deleted) -> None:
-    """A log line counting what a purge deleted, never a hash."""
     if not doomed:
         return
     kinds = Counter(f.kind for f in doomed)

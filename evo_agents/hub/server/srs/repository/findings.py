@@ -18,8 +18,6 @@ OPEN = "open"
 
 @dataclass(frozen=True)
 class FindingRow:
-    """A finding with the number of the version it was found on, its item's key and code, and its settler's login."""
-
     id: int
     version: int
     item: str | None
@@ -72,7 +70,6 @@ def _query(document_id: int):
 
 
 async def findings(conn: AsyncConnection, doc: DocumentRow, status: str | None = None) -> list[FindingRow]:
-    """The findings of ``doc``, oldest first; those in ``status`` only when given."""
     f = tables.srs.findings
     query = _query(doc.id)
     if status is not None:
@@ -81,7 +78,6 @@ async def findings(conn: AsyncConnection, doc: DocumentRow, status: str | None =
 
 
 async def finding(conn: AsyncConnection, doc: DocumentRow, finding_id: int) -> FindingRow:
-    """Finding ``finding_id`` of ``doc``; 404 when the document has none such."""
     row = (await conn.execute(_query(doc.id).where(tables.srs.findings.c.id == finding_id))).first()
     if row is None:
         raise SrsError(404, f"document {doc.slug} has no finding {finding_id}")
@@ -89,7 +85,6 @@ async def finding(conn: AsyncConnection, doc: DocumentRow, finding_id: int) -> F
 
 
 async def code_holders(conn: AsyncConnection, project_id: int, keys: list[str]) -> list[tuple[str, str, dict]]:
-    """(code key, slug, label) of the document whose item holds each code of ``keys`` in the project."""
     s = tables.srs
     c, i, d = s.codes, s.items, s.documents
     query = (
@@ -102,26 +97,22 @@ async def code_holders(conn: AsyncConnection, project_id: int, keys: list[str]) 
 
 
 async def held_code_keys(conn: AsyncConnection, project_id: int, keys: list[str]) -> set[str]:
-    """The keys of ``keys`` some item of the project holds as a code or an alias."""
     c = tables.srs.codes
     query = select(c.c.code_key).where(c.c.project_id == project_id, c.c.code_key.in_(keys))
     return set((await conn.execute(query)).scalars())
 
 
 async def insert_finding(conn: AsyncConnection, values: dict) -> int:
-    """Write a finding with ``values``; its id."""
     f = tables.srs.findings
     return (await conn.execute(insert(f).values(values).returning(f.c.id))).scalar_one()
 
 
 async def settle(conn: AsyncConnection, finding_id: int, values: dict) -> None:
-    """Keep how finding ``finding_id`` was settled (``values``), settled now."""
     f = tables.srs.findings
     await conn.execute(update(f).where(f.c.id == finding_id).values({**values, "settled_at": func.now()}))
 
 
 async def reopen(conn: AsyncConnection, finding_id: int, hours: int) -> bool:
-    """Open finding ``finding_id`` again when it was settled at most ``hours`` ago; whether it was."""
     f = tables.srs.findings
     recent = and_(f.c.id == finding_id, f.c.settled_at > func.now() - timedelta(hours=hours))
     values = {"status": OPEN, "resolution": None, "resolution_sources": [], "settled_by": None, "settled_at": None}
@@ -130,14 +121,12 @@ async def reopen(conn: AsyncConnection, finding_id: int, hours: int) -> bool:
 
 
 async def version_review_run(conn: AsyncConnection, version_id: int):
-    """@ba's review of the round of version ``version_id`` (its id and state), or None when the hub handed none."""
     v, r = tables.srs.versions, tables.runs
     query = select(r.c.id, r.c.state).join_from(v, r, r.c.id == v.c.review_run_id).where(v.c.id == version_id)
     return (await conn.execute(query)).first()
 
 
 async def run(conn: AsyncConnection, run_id: int | None):
-    """Run ``run_id`` (its id and state), or None."""
     if run_id is None:
         return None
     r = tables.runs

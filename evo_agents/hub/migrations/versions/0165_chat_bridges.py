@@ -1,26 +1,5 @@
 """Bridges of group chats to groups of a core plugin's channel: chat_bridges, their one-time codes and the ids of the
-messages they carry, the column chat_messages.via, and the event chat.bridge.
-
-Revision ID: 0165
-Revises: 0164
-Create Date: 2026-10-27
-
-chat_bridges holds each link of a hub group chat to a group of a kind of channel (``external_id``, the group's id
-there), of the core plugin that contributes the kind (``plugin``, its id), with the config and the state that plugin
-keeps, who linked it and when, and who unlinked it, when and from where (``unlinked_via``: web, cli, bot or admin).
-A group bridges one chat at a time: chat_bridges_external_key is unique on (kind, external_id) while it is linked.
-chat_bridge_codes holds the one-time codes a chat admin makes from a web session, which the plugin redeems from the
-group: their SHA-256 alone, ten minutes, bound to that session. chat_bridge_messages maps a hub message to the group's
-message it came from (``in``) or went out as (``out``), so replies thread both ways; a group's message id maps once per
-bridge. chat_messages.via names the kind of channel a message came in by. plugin_deliveries takes the kind
-``chat.bridge``, the event a bridge's plugin gets of a new message, a run's progress or a reaction
-(``evo_agents.hub.chat_bridge_events``). ``evo_agents.hub.tables_chats`` describes the tables and the column; the
-CHECKs of plugin_deliveries are this file's alone. Every statement is an Alembic operation on SQLAlchemy Core
-expressions.
-
-Going back deletes the deliveries of chat.bridge and drops the three tables and the column: the messages that came in
-from a group stay, as messages of their senders.
-"""
+messages they carry, the column chat_messages.via, and the event chat.bridge."""
 
 import sqlalchemy as sa
 from alembic import op
@@ -31,7 +10,7 @@ down_revision = "0164"
 branch_labels = None
 depends_on = None
 
-DELIVERY_KINDS_0164 = (  # plugin_deliveries.kind as 0100 set it
+DELIVERY_KINDS_0164 = (
     "run.state",
     "chat.message",
     "plan.step",
@@ -44,12 +23,12 @@ DELIVERY_KINDS_0164 = (  # plugin_deliveries.kind as 0100 set it
     "tasks.status",
     "agent.answer",
 )
-BRIDGE_EVENT = "chat.bridge"  # evo_agents.hub.chat_bridge_events.EVENT
-DELIVERY_KINDS = (*DELIVERY_KINDS_0164, BRIDGE_EVENT)  # evo_agents.hub.plugin_events.KINDS
+BRIDGE_EVENT = "chat.bridge"
+DELIVERY_KINDS = (*DELIVERY_KINDS_0164, BRIDGE_EVENT)
 DELIVERY_STATES = ("pending", "delivered", "failed")
-NAME_PATTERN = "^[a-z][a-z0-9_-]{0,62}$"  # a kind of channel, as a manifest names it
+NAME_PATTERN = "^[a-z][a-z0-9_-]{0,62}$"
 MAX_ERROR_CHARS = 2000
-MAX_EXTERNAL_CHARS = 200  # chats.models.bridges.MAX_EXTERNAL_CHARS
+MAX_EXTERNAL_CHARS = 200
 UNLINKED_VIA = ("web", "cli", "bot", "admin")
 DIRECTIONS = ("in", "out")
 

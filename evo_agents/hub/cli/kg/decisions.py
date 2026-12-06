@@ -1,15 +1,4 @@
-"""``evo-agents hub kg decisions``: the decisions on a project's graph you can see on the hub, and a writer's own.
-
-``decisions --project P`` lists them, newest first (GET /v1/kg/{project}/decisions); ``--state`` (proposed, active,
-rejected, undone, orphan) narrows the list, and with ``--json`` it prints the array of the hub's decisions, each with
-its ``state`` and history. A writer takes one with ``deprecate ID [--rel REL --to ID2]``, ``merge ID --to ID2`` or
-``link ID --rel REL --to ID2``, and steps one with ``accept N``, ``reject N`` or ``undo N``; each needs ``--reason``
-and names the decision revision it read: ``--base-rev``, else the revision the list gives just before
-(``evo_agents.hub.server.kg_decisions``). A stale revision is refused and nothing changes. Standard library only.
-
-:data:`DECISIONS` is a class command of ``evo_agents.clikit``: :class:`KgDecisions` is the gateway to its routes,
-:class:`DecisionWrite` the value object that checks the options of a write and turns them into its body.
-"""
+"""``evo-agents hub kg decisions``: the decisions on a project's graph, and a writer's own."""
 
 from __future__ import annotations
 
@@ -27,8 +16,6 @@ DECISION = ("number", "kind", "state", "src", "rel", "dst", "history")
 
 
 class KgDecisions(KgResource):
-    """The decisions on a project's graph: GET and POST /v1/kg/{p}/decisions, POST .../decisions/{n}/{step}."""
-
     collection = "decisions"
 
     def list(self, state: str | None = None) -> dict:
@@ -42,7 +29,6 @@ class KgDecisions(KgResource):
 
 
 def what(d: dict) -> str:
-    """The node, edge or merge a decision is about."""
     if d["kind"] == "merge":
         return f"{d['src']} = {d['dst']}"
     if d["rel"] is not None:
@@ -51,7 +37,6 @@ def what(d: dict) -> str:
 
 
 def problem(args: argparse.Namespace) -> str | None:
-    """Why the options of ``decisions`` name no list and no write the hub takes; None when they do."""
     if args.action is None:
         return (
             "give an action before a target: decisions deprecate|merge|link ID, accept|reject|undo N"
@@ -73,8 +58,6 @@ def problem(args: argparse.Namespace) -> str | None:
 
 @dataclass(frozen=True)
 class DecisionWrite:
-    """A decision taken (deprecate, merge, link) or stepped (accept, reject, undo), against the revision read."""
-
     action: str
     target: str
     rel: str | None

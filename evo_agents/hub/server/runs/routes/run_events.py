@@ -1,48 +1,5 @@
-"""A run's log, its live stream, the owner's messages to its agent, and the log and diff its worker uploads.
-``docs/workers.md`` is the protocol; ``runs`` holds the queue and ``runs.service.state`` the moves, which write ``state``
-events of their own.
-
-POST /v1/worker/runs/{id}/events takes a batch of at most MAX_BATCH_EVENTS events and MAX_BATCH_BYTES of request
-from the worker that claimed the run, while it holds the run and after (its spool may be sent once the run ended).
-Each event carries the worker's own ``seq``, 1 for the run's first and one more for each next. ``runs.events_acked``
-is the highest of those stored with none missing below, answered as ``ack_seq``: an event at or below it is a resend
-and is skipped, and one after a gap is not stored, so the daemon sends again from ``ack_seq + 1``. Events stored after
-the run ended write its tool figures again (``tool_stats.record``). The hub numbers what it stores itself
-(``run_events.seq``, which ``runs.event_seq`` counts): the worker's events and its own (``state`` on each move,
-``user_message`` for each message), under the run's row lock, so a reader never sees a number before the ones below
-it. A NUL character in a body is stored as U+FFFD (``runs.without_nul``), since jsonb holds none. A body whose JSON
-is over MAX_EVENT_BODY_BYTES is cut (``runs.fit_event_body``) and the event marked truncated. A run keeps at most
-MAX_RUN_EVENTS events of the worker and the owner, and past them RESERVED_RUN_EVENTS more of the kinds that carry its
-spend and state (``runs.RESERVED_EVENT_KINDS``): the other events of a batch past the cap are dropped and
-acknowledged, and a run with no room left at all gets 413 with the ack in its detail; the hub's state events are
-written past it. A note that names a step of a chat run's setup (``chat_runs.SETUP_FIELD``) wakes its chat's streams,
-as the worker taking the run's inbox does, since the thread shows that step (``chats.service.progress``).
-
-Readers of the project read a run's events (GET .../runs/{id}/events?after=SEQ) and stream them (GET
-.../runs/{id}/stream), for the runs of plans they may read (``runs.readable_run``). The stream is server-sent events
-through FastAPI's EventSourceResponse: each event has the hub's seq as its id, a reconnecting client's Last-Event-ID
-(or ``after`` on the first connection) says where to go on, FastAPI sends a ``: ping`` comment after 15 idle seconds,
-and an ``end`` event closes the stream once the run is final and every event of it was sent. The answer carries
-``Cache-Control: no-cache, no-transform``, so a proxy between the hub and the browser neither caches nor compresses
-it: a compressing one holds the events back until its buffer fills. A stream holds no database connection while it
-waits: ``RunStreams`` wakes it when EVENTS_CHANNEL is notified with its run's id, on the api process's one LISTEN
-connection (``listen``), and it looks again every STREAM_POLL_SECONDS besides.
-
-The owner sends the run's agent a message (POST .../runs/{id}/messages, at most MAX_MESSAGE_BYTES of UTF-8) while the
-run is queued or held (an author run also while parked: the message is its owner's reply in the chat, and the hub
-queues the run that resumes it on the same worker, whose inbox takes it, as an answer to a parked plan run's decision
-does; and not once the owner ended its chat), from a web session when the run is on a worker set to take runs
-dispatched from the web only (``runs.web_only_steering``: a token gets 403 then): it waits in run_inbox, the log gets
-a ``user_message`` event, and the heartbeat counts it until the worker takes it with POST
-/v1/worker/runs/{id}/inbox, which also acknowledges the ones handed to the agent.
-The owner's answer to a decision of the run comes the same way (``decisions``), as a message that names the decision
-(``decision_id``); acknowledging it records when the answer reached the agent (``decisions.delivered_at``).
-
-When the run ends, its worker uploads the whole log (blob kind run-log) and the diff of its commits (run-diff)
-through the blob store's uploads and commit (POST /v1/worker/runs/{id}/uploads and /blobs, as the worker's owner,
-who must still hold writer); the run records each blob, and readers get a presigned URL of the diff from GET
-.../runs/{id}/diff.
-"""
+"""A run's log, its live stream, the owner's messages to its agent, and the log and diff its worker uploads
+(docs/workers.md)."""
 
 from __future__ import annotations
 
@@ -97,14 +54,11 @@ from evo_agents.hub.server.security import CurrentUser
 
 log = logging.getLogger(__name__)
 
-STREAM_POLL_SECONDS = 5.0  # a stream looks again this often, notification or not
+STREAM_POLL_SECONDS = 5.0
 EVENT_REFUSALS = {code: {"model": ErrorBody} for code in (403, 404, 413, 422)}
 
 
 class BatchRoute(APIRoute):
-    """Reads at most MAX_BATCH_BYTES of a request before FastAPI parses it: a larger one gets 413, whether it says its
-    length or not, and is never held in memory whole."""
-
     def get_route_handler(self):
         handler = super().get_route_handler()
 
@@ -119,7 +73,7 @@ class BatchRoute(APIRoute):
                 if size > runs.MAX_BATCH_BYTES:
                     return refusal
                 chunks.append(chunk)
-            request._body = b"".join(chunks)  # what Request.body() returns from now on
+            request._body = b"".join(chunks)
             return await handler(request)
 
         return bounded
@@ -136,8 +90,6 @@ worker_router = APIRouter(
     prefix="/v1/worker", tags=["worker protocol"], route_class=BatchRoute, responses={401: {"model": ErrorBody}}
 )
 
-# Models of the uploads (the others are in runs.models.run_events; these extend the blob store's UploadItem)
-
 
 class RunBlobItem(UploadItem):
     kind: Literal[RUN_BLOB_KINDS]
@@ -147,12 +99,7 @@ class RunUploadRequest(BaseModel):
     items: list[RunBlobItem] = Field(min_length=1, max_length=len(RUN_BLOB_KINDS), description="one blob per kind")
 
 
-# The worker's side
-
-
 def refused(request: Request, answer):
-    """``answer`` of the service, the 413 answer of a run past its limit (``RunFull``), or the 409 answer of a
-    follow-up refused (``FollowUpRefused``)."""
     if isinstance(answer, RunFull):
         return error_response(request, 413, answer.message, detail=answer.detail)
     if isinstance(answer, FollowUpRefused):
@@ -163,10 +110,6 @@ def refused(request: Request, answer):
 async def store_events(
     request: Request, conn: AsyncConnection, run_id: int, state: str, last_seq: int, acked: int, events: list[EventIn]
 ):
-    """Store the events of a batch that follow the ``acked`` ones of run ``run_id`` (in ``state``, its row locked by
-    the caller, ``last_seq`` the hub's last number), in the caller's transaction: an ``EventsAck``, or the 413 answer
-    for a run that would pass its limit. The worker's route and the local run's route (``runs.routes.local``) both store
-    through it."""
     sealer = request.app.state.sealer
     stored = await service.store_events(conn, sealer, run_id, state, last_seq, acked, events, tool_stats.record)
     return refused(request, stored)
@@ -221,9 +164,6 @@ async def commit_run_blobs(request: Request, run_id: RunId, body: RunBlobCommit,
     return await service.record_blobs(request.app.state.engine, user, run_id, committed.blobs)
 
 
-# The readers' side
-
-
 @router.get(
     "/{project}/runs/{run_id}/events",
     response_model=RunEvents,
@@ -251,7 +191,6 @@ async def _streamed_run(
     user: CurrentUser,
     sink: Annotated[str | None, Header(alias=plan_models.SINK_HEADER)] = None,
 ) -> int:
-    """The run a stream follows, checked before the stream starts so a refusal is an ordinary error answer."""
     await service.check_readable(request.app.state.engine, user, project, run_id, sink)
     return run_id
 
@@ -281,9 +220,6 @@ async def stream(
         yield event
 
 
-# The owner's messages
-
-
 @router.post(
     "/{project}/runs/{run_id}/messages",
     status_code=201,
@@ -294,9 +230,6 @@ async def send_message(request: Request, project: ProjectName, run_id: RunId, bo
     """Leave a message for the run's agent in its inbox, which the worker hands to the agent; a reply to a parked
     author run queues the run that resumes it, whose inbox takes the message."""
     return refused(request, await service.send_message(request.app.state.engine, user, project, run_id, body))
-
-
-# The diff
 
 
 @router.get(

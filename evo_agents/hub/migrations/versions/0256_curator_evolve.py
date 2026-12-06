@@ -1,17 +1,4 @@
-"""The Curator's evolutions of a harness, its changes in several repos, and its playbook's own retires.
-
-Revision ID: 0256
-Revises: 0255
-Create Date: 2026-11-16
-
-Plan pareto-curator-evolution, step 1. curator_evolve_runs holds each evolution of a harness (the files of a repo, or
-an agent of an agent system), curator_evolve_candidates each candidate it measured with its whole text, and
-curator_evolve_arm_cache the result of a baseline arm of one task, read again rather than run again
-(``evo_agents.hub.evolve``). curator_change_repos holds each repo of a Curator's change that works in several, with its
-own pull request and Judge. curator_playbook gains the proposal an entry holds until (until_proposal_id) and the count
-of review runs that showed it (prompt_exposures), and curator_playbook_deltas the actor of a delta (``curator`` for the
-hub's maintenance). The tables start empty and the columns null or 0. Going back drops them.
-"""
+"""The Curator's evolutions of a harness, its changes in several repos, and its playbook's own retires."""
 
 import sqlalchemy as sa
 from alembic import op

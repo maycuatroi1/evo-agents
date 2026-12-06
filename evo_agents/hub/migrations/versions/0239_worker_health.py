@@ -1,16 +1,4 @@
-"""Worker health: the free disk of a worker's worktrees and the login of each of its runtimes.
-
-Revision ID: 0239
-Revises: 0238
-Create Date: 2026-11-11
-
-workers takes health, what the worker's last heartbeat said of its machine (plan hub-steward, criterion a3):
-{"disk": {"free_gb", "free_pct"}, "logins": {<runtime>: ok | unauthorized | missing | unknown}}. NULL: its heartbeat
-said nothing of it, as an older daemon's. The column allows NULL and has no default, so the code before it runs on the
-schema after it.
-
-Going back drops the column.
-"""
+"""Worker health: the free disk of a worker's worktrees and the login of each of its runtimes."""
 
 import sqlalchemy as sa
 from alembic import op

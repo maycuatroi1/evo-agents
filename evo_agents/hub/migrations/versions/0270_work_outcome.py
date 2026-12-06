@@ -1,20 +1,4 @@
-"""The outcome of a trace's work, the person who marked it handled, and the hub's lines that repeat a message.
-
-Revision ID: 0270
-Revises: 0269
-Create Date: 2026-11-26
-
-system_traces takes outcome, what the system's entry agent recorded of its work against its done-when with
-``evo-agents worker work set --outcome`` (``evo_agents.hub.server.work_cards``): met or not_met, NULL when it recorded
-none; outcome_left, what it named as still to do (``--left``), NULL for nothing; handled_by and handled_at, the member
-of the work chat who marked the work handled and when (POST /v1/chats/{id}/work/handled), NULL until one does, and the
-person set to NULL when they are deleted. chat_messages takes repeats_id, the message of the same work chat that a line
-of the hub repeats ("asked ... (run #N)", "answered (run #N)"; ``work_chats.say``), set to NULL when that message is
-deleted. Every column allows NULL and has no default, nothing is backfilled, and the code before it runs on the schema
-after it.
-
-Going back drops the five columns, with what they recorded.
-"""
+"""The outcome of a trace's work, the person who marked it handled, and the hub's lines that repeat a message."""
 
 import sqlalchemy as sa
 from alembic import op
@@ -24,7 +8,7 @@ down_revision = "0269"
 branch_labels = None
 depends_on = None
 
-OUTCOMES = ("met", "not_met")  # evo_agents.hub.server.work_status.OUTCOMES, a copy
+OUTCOMES = ("met", "not_met")
 OUTCOME_CHECK = "system_traces_outcome_check"
 
 

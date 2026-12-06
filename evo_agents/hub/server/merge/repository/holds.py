@@ -11,7 +11,6 @@ from evo_agents.hub.tables import core as tables
 
 
 async def owner(conn: AsyncConnection, row):
-    """(the id and login of the owner of the plan run that asked for check ``row``, its project's name), or None."""
     r, p, u = tables.runs, tables.projects, tables.users
     query = (
         select(r.c.dispatched_by, u.c.login, p.c.name)
@@ -23,7 +22,6 @@ async def owner(conn: AsyncConnection, row):
 
 
 async def thread_check(conn: AsyncConnection, chat_id: int, root_id: int):
-    """The merge check whose triage is the thread ``root_id`` of chat ``chat_id``, locked, or None."""
     m = tables.merge_checks
     query = (
         select(m)
@@ -37,6 +35,5 @@ async def thread_check(conn: AsyncConnection, chat_id: int, root_id: int):
 
 
 async def dispatcher(conn: AsyncConnection, run_id: int) -> int | None:
-    """Who dispatched run ``run_id``, or None."""
     r = tables.runs
     return (await conn.execute(select(r.c.dispatched_by).where(r.c.id == run_id))).scalar_one_or_none()

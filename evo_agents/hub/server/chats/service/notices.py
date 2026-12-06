@@ -1,9 +1,4 @@
-"""The notices of group chats (``evo_agents.hub.chats``): to a person someone mentioned in a chat (chat_mention) or
-added to one (chat_added), never to the one who did it, through the outbox of ``notifications``. In a restricted chat
-(``chats.service.access``) a notice names the chat and links to it, nothing more: no sender, no text. A notice is kept
-in the project of one of the chat's agents, a restricted one first (``ChatAccess.notice_project``), so a member who
-loses the grant on it stops getting it; one of a chat without agents is kept in no project.
-"""
+"""The notices of group chats: mentions and new chats."""
 
 from __future__ import annotations
 
@@ -14,13 +9,10 @@ from evo_agents.hub.server.chats.models.access import ChatAccess
 from evo_agents.hub.server.chats.repository import bridges
 from evo_agents.hub.server.notifications.service.notifier import NOTIFIER
 
-EXCERPT_CHARS = 1000  # of a message in the notice of a mention
+EXCERPT_CHARS = 1000
 
 
 async def notice_mention(conn: AsyncConnection, chat: ChatAccess, user_id: int, message_id: int, body: str) -> int:
-    """Tell person ``user_id`` that ``chat``'s reader mentioned them in message ``message_id``. A chat bridged to a
-    group (Telegram, a chat service) sends it as chat_mention_bridge: the group's members read the message there, so a
-    chat channel's default for it is off (the Inbox keeps it)."""
     if chat.restricted:
         title, text = f"You were mentioned in chat {chat.title}", None
     else:
@@ -42,7 +34,6 @@ async def notice_mention(conn: AsyncConnection, chat: ChatAccess, user_id: int, 
 
 
 async def notice_added(conn: AsyncConnection, chat: ChatAccess, user_id: int) -> int:
-    """Tell person ``user_id`` that ``chat``'s reader added them to it."""
     title = f"You were added to chat {chat.title}" if chat.restricted else f"{chat.login} added you to {chat.title}"
     return await NOTIFIER.notify(
         conn,

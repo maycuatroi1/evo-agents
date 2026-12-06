@@ -1,38 +1,5 @@
-"""The web terminal: two websockets the api joins in its own memory, the browser's and the worker's.
-``docs/workers.md`` is the protocol and ``evo_agents.hub.terminal`` the wire format and close codes.
-
-``Authenticate`` reads no credential of a websocket and lets only these two through
-(``security.SELF_CHECKED_WEBSOCKETS``), so each end checks its own. Both accept the socket before checking, so the
-client sees the close code: a websocket refused during its handshake shows a page nothing but 1006.
-
-WS /v1/projects/{p}/runs/{id}/terminal is the browser's end. It closes at the first check that fails, in this order:
-an Origin equal to EVO_HUB_PUBLIC_URL's (CLOSE_FORBIDDEN, before anything about the session is looked at, so a page
-of another site learns nothing), the session cookie (CLOSE_UNAUTHENTICATED without one), the hello within
-HELLO_SECONDS (CLOSE_TIMEOUT) carrying the session's X-Evo-CSRF value (CLOSE_FORBIDDEN), a live web session
-(CLOSE_UNAUTHENTICATED) created within SESSION_MAX_AGE (CLOSE_FORBIDDEN), a run the caller may read, which it
-dispatched, held by a worker it owns that allows the web terminal, in a state of OPEN_STATES (CLOSE_FORBIDDEN), and no
-other browser on the run's terminal (CLOSE_BUSY). A run that is leased or running is asked for a takeover then, as
-POST .../takeover asks, since a person drives the agent only in an interactive run; the session is audited
-(terminal.open) in the same transaction.
-
-The heartbeat's terminal_open is true for a run while a browser waits for the worker's end (``Terminals.waiting``).
-WS /v1/worker/runs/{id}/terminal is that end: the worker protocol header (CLOSE_UPGRADE), the worker's evw_ token as
-``Authorization: Bearer`` (CLOSE_UNAUTHENTICATED without one or for one that is not live, CLOSE_FORBIDDEN for another
-kind of credential), the live worker of that token holding the run, which is interactive (CLOSE_FORBIDDEN), and a
-browser waiting on the run (CLOSE_FORBIDDEN), whose worker's end is not connected yet (CLOSE_BUSY).
-
-Once both ends are there, the worker gets the browser's size first (a RESIZE frame, when the hello or a resize since
-gave one), then every frame as it comes: INPUT and RESIZE from the browser, OUTPUT from the worker. Input that comes
-before the worker's end does is dropped, and a resize then only sets the size the worker gets first. A text message
-after the hello, an empty frame or a type the end may not send closes the session with CLOSE_UNSUPPORTED, a frame over
-MAX_FRAME_BYTES with CLOSE_TOO_BIG. The session ends when either end leaves (the other gets CLOSE_NORMAL), after
-IDLE_SECONDS without a frame either way, and after MAX_SECONDS in all (both get CLOSE_TIMEOUT); it is audited
-(terminal.close) with the bytes relayed each way and how it ended.
-
-Everything lives in this process (``Terminals``), as the hub runs one api process: another process would not know a
-browser waits. The checks and audits that read the database are in ``runs.service.terminal``, each in one
-``UnitOfWork``, and their queries in ``runs.repository.terminal``.
-"""
+"""The web terminal: two websockets the api joins in its own memory, the browser's and the worker's. Each end checks
+its own credential after accepting the socket, so the client sees the close code (docs/workers.md)."""
 
 from __future__ import annotations
 
@@ -67,34 +34,32 @@ from evo_agents.hub.server.security import (
 
 log = logging.getLogger(__name__)
 
-HELLO_SECONDS = 10.0  # the browser's first message, its CSRF value, comes within this
-IDLE_SECONDS = 15 * 60  # a session without a frame either way for this long is closed
-MAX_SECONDS = 4 * 60 * 60  # a session is closed this long after it opened, busy or not
+HELLO_SECONDS = 10.0
+IDLE_SECONDS = 15 * 60
+MAX_SECONDS = 4 * 60 * 60
 
 router = APIRouter(prefix="/v1/projects", tags=["runs"])
 worker_router = APIRouter(prefix="/v1/worker", tags=["worker protocol"])
 
 
 class Session:
-    """One browser on one run's terminal, and the worker's end once it connects."""
-
     def __init__(self, terminals: Terminals, *, run_id: int, browser: WebSocket, user: Principal):
         self.terminals = terminals
         self.run_id = run_id
-        self.worker_id: int | None = None  # the worker that held the run when the browser opened it
+        self.worker_id: int | None = None
         self.browser = browser
         self.worker: WebSocket | None = None
         self.user = user
-        self.size: tuple[int, int] | None = None  # the browser's columns and rows, sent to the worker first
-        self.relaying = False  # both ends are there and frames pass
-        self.ended = asyncio.Event()  # set once, by the first end()
-        self.closed = asyncio.Event()  # set when that end() has audited the session and closed both ends
-        self.how = ""  # one word for the audit: browser, worker, idle, timeout, protocol, ...
-        self.to_worker = 0  # bytes of the frames the hub sent the worker
+        self.size: tuple[int, int] | None = None
+        self.relaying = False
+        self.ended = asyncio.Event()
+        self.closed = asyncio.Event()
+        self.how = ""
+        self.to_worker = 0
         self.to_browser = 0
-        self.dropped = 0  # bytes of input that came before the worker's end
+        self.dropped = 0
         self.project_id: int | None = None
-        self.target = ""  # the run as audit names it
+        self.target = ""
         self._locks = {id(browser): asyncio.Lock()}
         loop = asyncio.get_running_loop()
         self.opened = self.active = loop.time()
@@ -103,7 +68,6 @@ class Session:
         self.active = asyncio.get_running_loop().time()
 
     async def send(self, websocket: WebSocket, data: bytes) -> bool:
-        """Send a frame to one end; False when that end is gone."""
         async with self._locks.setdefault(id(websocket), asyncio.Lock()):
             try:
                 await websocket.send_bytes(data)
@@ -116,7 +80,6 @@ class Session:
         return True
 
     async def attach(self, websocket: WebSocket) -> None:
-        """The worker's end connected: send it the browser's size, then let frames pass."""
         self.worker = websocket
         sent = None
         while self.size is not None and self.size != sent and not self.ended.is_set():
@@ -128,15 +91,13 @@ class Session:
         self.touch()
 
     async def end(self, reason: str, how: str, *, browser_code: int = 1000, worker_code: int = 1000) -> None:
-        """End the session once: audit it, then close both ends. A later call waits until the first is done, so no
-        handler returns while its socket is still being closed."""
         if self.ended.is_set():
             await self.closed.wait()
             return
         self.ended.set()
         self.how = how
         self.terminals.drop(self)
-        with anyio.CancelScope(shield=True):  # recorded even when the browser's task is being cancelled
+        with anyio.CancelScope(shield=True):
             try:
                 await self._record_close()
                 await self._close(self.browser, browser_code, reason)
@@ -170,7 +131,7 @@ class Session:
             psycopg.Error,
             sa_exc.DBAPIError,
             OSError,
-        ) as exc:  # the session is over either way; the log keeps what was lost
+        ) as exc:
             log.warning(
                 "terminal close not audited",
                 extra={"run_id": self.run_id, "target": target, "error": type(exc).__name__},
@@ -178,13 +139,10 @@ class Session:
 
 
 class Terminals:
-    """The terminal sessions of this api process, at most one per run."""
-
     def __init__(self):
         self._sessions: dict[int, Session] = {}
 
     def waiting(self, run_id: int) -> bool:
-        """Whether a browser waits for the worker's end of run ``run_id``: the heartbeat's terminal_open."""
         session = self._sessions.get(run_id)
         return session is not None and session.worker is None and not session.ended.is_set()
 
@@ -207,11 +165,7 @@ class Terminals:
             await session.end("the hub is shutting down", "shutdown", browser_code=1001, worker_code=1001)
 
 
-# The browser's end
-
-
 async def _hello(websocket: WebSocket) -> dict | None:
-    """The browser's first message as a dict, or None when the browser left first."""
     try:
         message = await asyncio.wait_for(websocket.receive(), HELLO_SECONDS)
     except TimeoutError:
@@ -232,7 +186,6 @@ async def _hello(websocket: WebSocket) -> dict | None:
 
 
 async def _open(websocket: WebSocket, project: str, run_id: int) -> Session | None:
-    """Check the browser's request and open its session; Refusal when it may not, None when it left first."""
     app = websocket.app
     config = app.state.config
     if config.web_login_missing():
@@ -264,7 +217,7 @@ async def _open(websocket: WebSocket, project: str, run_id: int) -> Session | No
         session = Session(terminals, run_id=run_id, browser=websocket, user=user)
         session.size = size
         try:
-            await service.open_session(engine, session, project)  # the reservation stands once it committed
+            await service.open_session(engine, session, project)
         except BaseException:
             terminals.drop(session)
             raise
@@ -279,12 +232,11 @@ async def _open(websocket: WebSocket, project: str, run_id: int) -> Session | No
 
 
 async def _from_browser(session: Session) -> None:
-    """Relay the browser's frames to the worker until the session ends."""
     websocket = session.browser
     while not session.ended.is_set():
         try:
             message = await websocket.receive()
-        except RuntimeError:  # the browser is gone already
+        except RuntimeError:
             message = {"type": "websocket.disconnect"}
         if message["type"] == "websocket.disconnect":
             await session.end("the browser closed the terminal", "browser")
@@ -305,7 +257,7 @@ async def _from_browser(session: Session) -> None:
         session.touch()
         if size is not None:
             session.size = size
-        if not session.relaying:  # the worker gets the size when it connects; input before that is lost
+        if not session.relaying:
             if kind == frames.INPUT:
                 session.dropped += len(data)
             continue
@@ -315,7 +267,6 @@ async def _from_browser(session: Session) -> None:
 
 
 async def _watch(session: Session) -> None:
-    """End the session once it was idle for IDLE_SECONDS, or open for MAX_SECONDS."""
     loop = asyncio.get_running_loop()
     while not session.ended.is_set():
         now = loop.time()
@@ -345,7 +296,7 @@ async def browser_terminal(websocket: WebSocket, project: ProjectName, run_id: R
         log.info("terminal refused", extra={"run_id": run_id, "end": "browser", "code": refusal.code})
         await close(websocket, refusal.code, refusal.reason)
         return
-    if session is None:  # the browser left before its hello
+    if session is None:
         return
     log.info("terminal opened", extra={"run_id": run_id, "login": session.user.login})
     watcher = asyncio.create_task(_watch(session))
@@ -356,11 +307,7 @@ async def browser_terminal(websocket: WebSocket, project: ProjectName, run_id: R
         await session.end("the browser closed the terminal", "browser")
 
 
-# The worker's end
-
-
 async def _attach(websocket: WebSocket, run_id: int) -> Session:
-    """Check the worker's request and join it to the browser waiting on the run; Refusal when it may not."""
     given = websocket.headers.get(PROTOCOL_HEADER)
     if given is None or given.strip() != PROTOCOL_VERSION:
         raise Refusal(
@@ -395,7 +342,6 @@ async def _attach(websocket: WebSocket, run_id: int) -> Session:
 
 
 async def _from_worker(session: Session, websocket: WebSocket) -> None:
-    """Relay the worker's frames to the browser until the session ends."""
     while not session.ended.is_set():
         try:
             message = await websocket.receive()

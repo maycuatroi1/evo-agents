@@ -1,17 +1,4 @@
-"""What the chat API answers (``evo_agents.hub.server.chats.service.chats``): a chat with its people and agents, its
-messages with their authors, mentions, reactions and replies, and the events its stream sends. ``chats.service.views``
-puts them together from the tables of ``tables.areas.chats``, and ``chats.service.summaries`` the list of chats
-(``ChatSummary``).
-
-An agent shows with its name, colour and avatar as its profile has them now, deleted or not: a soft-deleted profile
-takes no new work and keeps its name and avatar on what it wrote, flagged ``deleted``. A person shows with the avatar
-of their GitHub account as the hub knows it now (``chats.github_avatar``), none for a login that never signed in, on
-a message, a reaction, a member's change and in a chat's people alike. A guest, the sender of a bridged group's message
-who linked no account of the hub, shows with the name its bridge gave it and no avatar. A message's reactions are
-counted by emoji, in the order each emoji was first put, with who put it and whether the reader did. A message read
-by a person carries the progress of the agents' runs it handed work to (``ChatProgress``, read by
-``chats.service.progress``).
-"""
+"""What the chat API answers: chats, messages with their authors, mentions and reactions, and stream events."""
 
 from __future__ import annotations
 
@@ -421,8 +408,6 @@ def agent_member(profile: Profile, added_by: str | None, added_at: datetime) -> 
 
 
 def message_author(row, profiles: dict[int, Profile]) -> ChatAuthor:
-    """The author of message ``row`` (``chats.repository.views.message_select``), its agent's profile among
-    ``profiles``."""
     if row.author_profile_id is not None:
         return agent_author(profiles[row.author_profile_id])
     if row.author_login is not None:

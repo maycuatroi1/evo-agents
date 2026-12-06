@@ -1,19 +1,4 @@
-"""The values of an agent's accounts kept out of what its runs post to the hub (``docs/credentials.md``, section
-"Accounts of an agent").
-
-The daemon replaces each lease value its runs hold by ``***`` in every event before it reaches the spool
-(``evo_agents.worker.credentials.core.scrub``). A message an agent posts to a chat goes to the hub's route straight from
-the agent's process, so the hub does the same there: ``mask_values`` opens each live account of the profile with its
-own associated data (``sealing.agent_secret_aad``), whichever worker it is bound to, and replaces every occurrence of
-its value in the text by ``***``, longest value first. A value that does not open with the hub's key is left out: it
-could not have been leased either. Nothing here logs or keeps a value.
-
-The floor S3 on the hub (plan autonomy-levels, criterion a10): what a run posts, its events (``run_events.store_events``,
-the worker's and a local run's) and its agent's chat messages and mentions, has every value the hub leased that run
-replaced by ``***`` too, whatever the daemon did first (``mask_run``): each secret of its leases, opened with its own
-associated data, and each GitHub token whose sealed value the hub still keeps (until it is revoked at GitHub). A value
-shorter than MIN_SECRET_LENGTH is left alone, as the daemon leaves it, so that masking does not eat ordinary words.
-"""
+"""Masking the values of the secrets a run or an agent was leased in what it posts to the hub."""
 
 from __future__ import annotations
 
@@ -30,18 +15,16 @@ from evo_agents.hub.server.credentials.models.sealing import (
     secret_aad,
 )
 
-MASK = "***"  # what the daemon writes for a lease value
+MASK = "***"
 
 
 async def mask_values(conn: AsyncConnection, sealer: Sealer | None, profile_id: int, text: str) -> str:
-    """``text`` with the value of each live account of profile ``profile_id`` replaced by MASK."""
     for value in await profile_values(conn, sealer, profile_id):
         text = text.replace(value, MASK)
     return text
 
 
 async def profile_values(conn: AsyncConnection, sealer: Sealer | None, profile_id: int) -> list[str]:
-    """The value of each live account of profile ``profile_id`` the hub can open, longest first."""
     if sealer is None:
         return []
     rows = await repository.profile_secrets(conn, profile_id)
@@ -58,7 +41,7 @@ async def profile_values(conn: AsyncConnection, sealer: Sealer | None, profile_i
 
 def _open(sealer: Sealer, row) -> str | None:
     try:
-        if row.sealed_value is not None:  # a GitHub token, sealed under its lease
+        if row.sealed_value is not None:
             return sealer.open(Sealed(row.sealed_value, row.nonce, row.key_id), lease_aad(row.id))
         if row.sealed is None:
             return None
@@ -73,7 +56,6 @@ def _open(sealer: Sealer, row) -> str | None:
 
 
 async def run_values(conn: AsyncConnection, sealer: Sealer | None, run_id: int) -> list[str]:
-    """Every value the hub leased run ``run_id`` that it can still open, longest first."""
     if sealer is None:
         return []
     values = {_open(sealer, row) for row in await repository.run_leases(conn, run_id)}
@@ -81,7 +63,6 @@ async def run_values(conn: AsyncConnection, sealer: Sealer | None, run_id: int) 
 
 
 def masked(value, values: list[str]):
-    """``value`` with each of ``values`` replaced by MASK, in each string at any depth."""
     if not values:
         return value
     if isinstance(value, str):
@@ -96,5 +77,4 @@ def masked(value, values: list[str]):
 
 
 async def mask_run(conn: AsyncConnection, sealer: Sealer | None, run_id: int, text: str) -> str:
-    """``text`` with every value the hub leased run ``run_id`` replaced by MASK."""
     return masked(text, await run_values(conn, sealer, run_id))

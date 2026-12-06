@@ -17,7 +17,6 @@ from evo_agents.hub.tables import core as tables
 
 
 async def week_cost(conn: AsyncConnection, project_id: int, week: date) -> float:
-    """What the project's probe runs of the nights of the ISO week of Monday ``week`` cost."""
     r = tables.runs
     found = await conn.execute(
         select(func.coalesce(func.sum(usage_cost(r.c.usage)), 0)).where(
@@ -30,12 +29,10 @@ async def week_cost(conn: AsyncConnection, project_id: int, week: date) -> float
 
 
 async def local_now(conn: AsyncConnection, zone: str) -> datetime:
-    """The database's now in time zone ``zone``."""
     return await conn.scalar(select(func.timezone(zone, func.now())))  # pyright: ignore[reportReturnType]
 
 
 async def week_rows(conn: AsyncConnection, project_id: int, weeks: list[date]) -> list:
-    """The project's rows of curator_probe_runs of ``weeks``, each with its probe's label, plugin and rule."""
     pw, pr, pl = tables.curator_probe_runs, tables.curator_probes, tables.plugins
     query = (
         select(pw, pr.c.label.label("probe_label"), pl.c.name.label("plugin"), pr.c.ref)
@@ -48,7 +45,6 @@ async def week_rows(conn: AsyncConnection, project_id: int, weeks: list[date]) -
 
 
 async def active_probes(conn: AsyncConnection, project_id: int) -> list:
-    """The project's active probes of a merged change or of a plugin's rule, by id."""
     pr, c, pl = tables.curator_probes, tables.curator_changes, tables.plugins
     query = (
         select(pr.c.id, pr.c.change_id, pr.c.label, pr.c.created_at, pl.c.name.label("plugin"), pr.c.ref)
@@ -65,7 +61,6 @@ async def active_probes(conn: AsyncConnection, project_id: int) -> list:
 
 
 async def unprobed(conn: AsyncConnection, project_id: int) -> list:
-    """The project's merged changes with no active probe, the newest first, with their proposal's evidence and paths."""
     c, p, pr = tables.curator_changes, tables.proposals, tables.curator_probes
     has_active = exists().where(pr.c.change_id == c.c.id, pr.c.state == "active")
     query = (
@@ -88,7 +83,6 @@ async def unprobed(conn: AsyncConnection, project_id: int) -> list:
 
 
 async def last_retired(conn: AsyncConnection, change_id: int):
-    """(id, retired_note) of the change's newest retired probe, or None."""
     pr = tables.curator_probes
     return (
         await conn.execute(
@@ -101,7 +95,6 @@ async def last_retired(conn: AsyncConnection, change_id: int):
 
 
 async def fixes(conn: AsyncConnection, project_id: int, since: date) -> list:
-    """The project's fix proposals still open, or made since ``since``, the newest first."""
     p = tables.proposals
     query = (
         select(p.c.id, p.c.fix_of, p.c.title, p.c.state, p.c.label)
@@ -117,7 +110,6 @@ async def fixes(conn: AsyncConnection, project_id: int, since: date) -> list:
 
 
 async def replacements(conn: AsyncConnection, project_id: int, since: date) -> list:
-    """The project's probes made since ``since`` in place of others, the newest first."""
     pr = tables.curator_probes
     query = (
         select(pr.c.id, pr.c.replaces, pr.c.change_id, pr.c.state, pr.c.created_at, pr.c.label)
@@ -138,7 +130,6 @@ async def lock_schedule(conn: AsyncConnection, schedule_id: int) -> None:
 
 
 async def told(conn: AsyncConnection, project_id: int, week: date) -> bool:
-    """Whether the project's notice of the report of the week of Monday ``week`` was told."""
     n = tables.notifications
     found = await conn.scalar(
         select(n.c.id)

@@ -13,8 +13,6 @@ from evo_agents.hub.tables import core as tables
 
 
 async def use_cases(conn: AsyncConnection, project_id: int, keys: list[str]) -> dict[str, Any]:
-    """By code key (``tables.areas.srs.code_key``), the item of the SRS of project ``project_id`` each of ``keys`` names:
-    its kind, code, the version it was dropped in and its document's label."""
     c, i, d = tables.srs.codes, tables.srs.items, tables.srs.documents
     query = (
         select(c.c.code_key, i.c.kind, i.c.code, i.c.retired_in, d.c.label)
@@ -25,14 +23,12 @@ async def use_cases(conn: AsyncConnection, project_id: int, keys: list[str]) -> 
 
 
 async def signal_keys(conn: AsyncConnection, project_id: int, names: list[str]) -> dict[str, Any]:
-    """By name, each key of ``names`` the registry of project ``project_id`` holds, with when it was archived."""
     k = tables.signal_keys
     query = select(k.c.name, k.c.archived_at).where(k.c.project_id == project_id, k.c.name.in_(names))
     return {row.name: row for row in await conn.execute(query)}
 
 
 async def problem_statuses(conn: AsyncConnection, project_id: int, numbers: list[int | None]) -> dict[int, str]:
-    """The status of each problem of ``numbers`` project ``project_id`` has, by number."""
     p, r = tables.problems, tables.problem_revisions
     query = (
         select(p.c.number, r.c.status)
@@ -43,7 +39,6 @@ async def problem_statuses(conn: AsyncConnection, project_id: int, numbers: list
 
 
 async def opportunity_statuses(conn: AsyncConnection, project_id: int, numbers: list[int | None]) -> dict[int, str]:
-    """The status of each opportunity of ``numbers`` project ``project_id`` has, by number."""
     o, r = tables.opportunities, tables.opportunity_revisions
     query = (
         select(o.c.number, r.c.status)

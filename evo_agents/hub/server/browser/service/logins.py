@@ -40,8 +40,6 @@ log = logging.getLogger(__name__)
 
 
 async def _visible(conn: AsyncConnection, user: Principal, access: ProjectAccess, identity_id: int):
-    """The identity, locked, when ``user`` may use it: a live one of the project, the member's own or the project's;
-    404 otherwise."""
     row = await locked(conn, identity_id)
     if (
         row is None
@@ -62,7 +60,6 @@ def _manager(row, user: Principal, access: ProjectAccess, what: str) -> None:
 
 
 async def _loggable(conn: AsyncConnection, user: Principal, access: ProjectAccess, identity_id: int, move: bool):
-    """The identity, locked, when ``user`` may queue its login session now; 409 while a run or a session holds it."""
     row = await _visible(conn, user, access, identity_id)
     if move or row.owner_kind == "agent":
         _manager(row, user, access, "moving" if move else "logging in")
@@ -77,8 +74,6 @@ async def _loggable(conn: AsyncConnection, user: Principal, access: ProjectAcces
 
 
 async def _pinned(conn: AsyncConnection, user: Principal, access: ProjectAccess, row, worker_id: int, project: str):
-    """The worker the session is pinned to and the agent's home; 409 when it is no node of the home's pool, or
-    cannot take the session."""
     pinned = await dispatch.pinnable(conn, user, access, worker_id)
     home = await (
         agent_placement.home_of(conn, row.profile_id)
@@ -100,7 +95,6 @@ async def _pinned(conn: AsyncConnection, user: Principal, access: ProjectAccess,
 
 
 async def queue_login(engine: AsyncEngine, user: Principal, project: str, identity_id: int, body: BrowserLogin) -> Run:
-    """Queue a login session of the identity, pinned to its worker or, for a Move, to ``body.worker``."""
     async with UnitOfWork(engine) as conn:
         access = await project_access(conn, user, project)
         dispatch.check_dispatcher(access)
@@ -154,7 +148,6 @@ async def queue_login(engine: AsyncEngine, user: Principal, project: str, identi
 async def set_status(
     engine: AsyncEngine, user: Principal, project: str, identity_id: int, *, disable: bool
 ) -> BrowserIdentity:
-    """Disable the identity, or enable a disabled one: active when it has a saved profile, else needs_login."""
     async with UnitOfWork(engine) as conn:
         access = await project_access(conn, user, project)
         row = await _visible(conn, user, access, identity_id)
@@ -174,8 +167,6 @@ async def set_status(
 
 
 async def notify_needs_login(conn: AsyncConnection, identity, project: str) -> None:
-    """Tell the owner of ``identity`` (a row of browser_identities; the creator for a project's) it needs a new login,
-    in the Inbox and on Telegram, with a link to the page that logs it in."""
     user_id = identity.owner_id or identity.created_by
     if user_id is None:
         return

@@ -1,14 +1,4 @@
-"""The routes of the plugin tasks, under /v1/x/tasks/<project>/ for a member with a grant on a project that enabled
-it (the hub checks both first, ``evo_agents.hub.server.plugins.service.extension``; a project that did not enable it answers 404).
-
-Readers read: the config as tasks are written against it, the tasks (by status, sprint, the caller's own or an
-assignee's), a task whole with its links as they are now, its history and comments, the sprints, the members a task
-may name. Writers create and change tasks, link and unlink them, set their people, block and unblock them, comment, keep sprints and import
-``evo-tasks/1`` JSON once.
-Reads go through the sink X-Evo-Sink names, else the project's hub sink. A refusal is the hub's error body, with an
-import's problems in ``detail``. Creating, changing or importing tasks queues a build of the project's knowledge graph,
-whose tickets they are. Each route runs what ``service.requests`` does in one transaction.
-"""
+"""The routes of the plugin tasks, under /v1/x/tasks/<project>/."""
 
 from __future__ import annotations
 
@@ -53,7 +43,6 @@ router = APIRouter(tags=["plugins"], responses={401: {"model": ErrorBody}, **REF
 
 
 async def _answer(request: Request, work):
-    """``work(conn)`` in one transaction; a refusal as the hub's error body, nothing written."""
     try:
         async with UnitOfWork(request.app.state.engine) as conn:
             return await work(conn)
@@ -65,9 +54,6 @@ async def _answer(request: Request, work):
 
 def _jobs(request: Request):
     return request.app.state.jobs
-
-
-# Reading
 
 
 @router.get("/{project}/settings", response_model=TasksSettings)
@@ -112,9 +98,6 @@ async def list_sprints(request: Request, project: ProjectName, user: CurrentUser
 async def list_people(request: Request, project: ProjectName, user: CurrentUser):
     """The members of the project, whom a task may name as an assignee, a BA, a QA or a Dev, by login."""
     return await _answer(request, lambda conn: requests.list_people(conn, user, project))
-
-
-# Writing
 
 
 @router.post("/{project}/tasks", response_model=TasksItemDetail, status_code=201)

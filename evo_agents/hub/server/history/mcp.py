@@ -1,9 +1,4 @@
-"""The answers of the hub's MCP tools about a project's whole history (``mcp_tools.HISTORY_READ_TOOLS``), as text a model
-reads, the numbers before the words, and as data: history_sessions, history_search and transcript_lines
-(``service.search``), history_clusters (``service.runs``), curator_findings (``earlier``) and curator_playbook
-(``playbook``). ``evo_agents.hub.server.mcp.core`` hands each call here once the caller may read the project, and puts the
-text through the envelope of ``kg serve``. What the routes refuse comes back as their HTTPException.
-"""
+"""The answers of the hub's MCP tools that read a project's whole history, as text and as data."""
 
 from __future__ import annotations
 
@@ -53,7 +48,6 @@ def _numbers(numbers: dict) -> str:
 
 
 def item_line(item) -> str:
-    """One session or run as history_sessions shows it: where, the numbers, then what the model wrote."""
     what = item.runtime or "-"
     if item.kind == "run":
         what = f"{item.run_kind} run, {item.state}, {what}"
@@ -167,7 +161,7 @@ async def _clusters(request: Request, project: str, user: Principal, arguments: 
             head = f"{len(found.items)} of {found.total} sessions and runs of cluster {arguments['key']}, the latest first:"
             data = {**found.model_dump(mode="json"), "summary": f"cluster {arguments['key']}"}
             return "\n".join([head, *(item_line(item) for item in found.items)]), data
-        access = await readers.history_access(conn, user, project, sink)  # as GET .../curator/history/clusters reads
+        access = await readers.history_access(conn, user, project, sink)
         kept, hidden, counted = await runs.clusters_of(conn, access.project_id)
     lines = [
         f"{len(kept)} clusters of {history_model.MIN_CLUSTER_SESSIONS} sessions or more in project {project}, the "
@@ -246,5 +240,4 @@ ANSWERS = {
 async def answer(
     name: str, request: Request, project: str, user: Principal, arguments: dict, *, sink: str | None = None
 ) -> tuple[str, dict]:
-    """The text and data of history tool ``name`` for ``user`` in ``project``."""
     return await ANSWERS[name](request, project, user, arguments, sink)

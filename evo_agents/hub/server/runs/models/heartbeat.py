@@ -185,7 +185,7 @@ class HealthReport(BaseModel):
 
 
 MACHINE_KEY = machines.KEY_PATTERN
-KG_PROJECT = r"^[a-z0-9][a-z0-9-]{0,99}$"  # a project's name, as evo_agents.hub.server.base.models.PROJECT_NAME
+KG_PROJECT = r"^[a-z0-9][a-z0-9-]{0,99}$"
 KgSyncError = Annotated[str, Field(min_length=1, max_length=runs.KG_SYNC_ERROR_CHARS)]
 
 
@@ -378,7 +378,6 @@ class HeartbeatRequest(BaseModel):
     )
 
     def stored(self) -> tuple[dict, dict]:
-        """runtimes and checkouts as workers keeps them and GET /v1/workers/{id} shows them: every key present."""
         return (
             {name: report.model_dump() for name, report in self.runtimes.items()},
             {key: report.model_dump() for key, report in self.checkouts.items()},
@@ -393,8 +392,6 @@ class HeartbeatRequest(BaseModel):
 
 
 def available(report) -> bool:
-    """Whether a stored runtime may take runs: an object with available true (or without the key, as a version
-    alone), true, or a version string."""
     if isinstance(report, dict):
         return report.get("available", True) is True
     return report is True or (isinstance(report, str) and bool(report))

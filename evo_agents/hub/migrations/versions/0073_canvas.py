@@ -1,20 +1,4 @@
-"""The tables of the core plugin canvas: Lean Canvases with their claims, every rev of each claim, and evidence.
-
-Revision ID: 0073
-Revises: 0072
-Create Date: 2026-10-21
-
-The names below are copies of ``evo_agents.hub.tables_canvas`` as of this revision, never imports, so a later change
-to them takes a new revision. Every statement is an Alembic operation on SQLAlchemy Core expressions.
-
-The plugin is ``evo_agents.core_plugins.canvas``; every table carries its prefix. canvas_canvases holds the canvas of
-each product of a project, by a slug unique in the project, with the label every row of it carries; canvas_claims each
-claim as it is now, numbered within the project (``CL-<n>``), in one of the nine cells, with its status, confidence,
-test card and rev; canvas_claim_revs every rev of a claim with its whole content and its provenance, an undo naming
-the rev it took back; canvas_evidence the evidence of a claim, kept when withdrawn, a simulation always synthetic.
-
-Going back drops the four tables.
-"""
+"""The tables of the core plugin canvas: Lean Canvases with their claims, every rev of each claim, and evidence."""
 
 import sqlalchemy as sa
 from alembic import op
@@ -51,8 +35,8 @@ MAX_SUMMARY_CHARS = 4_000
 MAX_URL_CHARS = 2_000
 
 col = sa.column
-TABLES = ("canvas_evidence", "canvas_claim_revs", "canvas_claims", "canvas_canvases")  # in the order going back drops
-INDEXES = (  # (index, table), dropped before the tables
+TABLES = ("canvas_evidence", "canvas_claim_revs", "canvas_claims", "canvas_canvases")
+INDEXES = (
     ("canvas_evidence_claim_idx", "canvas_evidence"),
     ("canvas_claims_canvas_idx", "canvas_claims"),
 )
@@ -75,8 +59,6 @@ def _object(name: str):
 
 
 def _provenance() -> list:
-    """The columns of who wrote a rev or evidence: a person, an agent or the hub; the member it was for, the run with
-    its runtime and model, and the chat message that asked for it."""
     return [
         sa.Column("actor", sa.Text(), nullable=False),
         sa.Column("user_id", sa.BigInteger(), nullable=True),

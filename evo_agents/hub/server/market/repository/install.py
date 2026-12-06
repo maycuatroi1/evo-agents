@@ -11,7 +11,6 @@ from evo_agents.hub.tables import core as tables
 
 
 async def add_bundle_blob(conn: AsyncConnection, sha256: str, size: int, user_id: int) -> None:
-    """The blob row of a plugin bundle of the hub's, kept once."""
     blobs = tables.blobs
     await conn.execute(
         pg_insert(blobs)
@@ -26,7 +25,6 @@ async def set_plugin_project(conn: AsyncConnection, name: str, project_id: int) 
 
 
 async def close_requests(conn: AsyncConnection, user_id: int, name: str) -> None:
-    """Mark the open install requests of plugin ``name`` installed, by ``user_id``."""
     r = tables.market_install_requests
     await conn.execute(
         update(r)
@@ -36,7 +34,6 @@ async def close_requests(conn: AsyncConnection, user_id: int, name: str) -> None
 
 
 async def add_request(conn: AsyncConnection, project_id: int, source: int, plugin: str, user_id: int):
-    """The (id, state) of the request added; None when the project has one open already."""
     r = tables.market_install_requests
     added = await conn.execute(
         pg_insert(r)

@@ -1,17 +1,4 @@
-"""The breaker of a project's Loop (plan loop-engine, criterion a7; the report's section Triage).
-
-``check``, a step of each tick: when the work items the Loop made in the last hour (counted from its last reset when
-that is later) are more than the policy's ``loop.max_items_per_hour``, the breaker trips (loop_states.breaker
-``tripped``, why and when): the tick reads no event past its cursor, so none is lost, and hands out no run; the runs in
-flight go on. Each admin of the project gets the notice ``loop_paused`` in the Inbox and on the channels they linked
-(Telegram among them, as any notice), and the trip is audited as ``loop.breaker``, with no actor.
-
-``resume``: an admin of the project alone resets it (POST /v1/projects/{p}/loop/resume, ``evo-agents hub loop
-resume``), audited as ``loop.resume``; the notices of the trip are read then and a tick is queued. Turning
-``loop.enabled`` off is something else: it cancels every work item not finished.
-
-``status`` is what GET /v1/projects/{p}/loop shows of it.
-"""
+"""The breaker of a project's Loop: trips on too many work items an hour, reset by an admin."""
 
 from __future__ import annotations
 
@@ -30,15 +17,14 @@ from evo_agents.hub.tables import core as tables
 
 log = logging.getLogger(__name__)
 
-BREAKER_STATES = ARMED, TRIPPED = ("armed", "tripped")  # loop_states.breaker
-NOTICE = "loop_paused"  # runs.NOTICE_KINDS
-BREAKER = "loop.breaker"  # the breaker of a project's Loop tripped: "<project> items=<n> max=<cap>"
-RESUME = "loop.resume"  # an admin reset it: "<project>"
+BREAKER_STATES = ARMED, TRIPPED = ("armed", "tripped")
+NOTICE = "loop_paused"
+BREAKER = "loop.breaker"
+RESUME = "loop.resume"
 WINDOW = timedelta(hours=1)
 
 
 def loop_link(project: str) -> str:
-    """The web page of a project's Loop, as its notices link to it."""
     return f"/p/{project}/loop"
 
 
@@ -49,7 +35,6 @@ async def _admins(conn: AsyncConnection, project_id: int) -> list[int]:
 
 
 async def made_lately(conn: AsyncConnection, project_id: int, view: View, resumed_at) -> int:
-    """The work items of the project made in the last hour, since ``resumed_at`` when that is later."""
     since = view.now - WINDOW
     if resumed_at is not None and resumed_at > since:
         since = resumed_at
@@ -85,8 +70,6 @@ async def _tell(conn: AsyncConnection, project_id: int, project: str, made: int,
 
 
 async def check(conn: AsyncConnection, project_id: int, view: View) -> bool:
-    """Trip the breaker of the project's Loop when it made too many work items (see the module), in the tick's
-    transaction, which holds its loop_states row; whether it tripped now."""
     s, p = tables.loop_states, tables.projects
     row = (await conn.execute(select(s.c.breaker, s.c.resumed_at).where(s.c.project_id == project_id))).first()
     if row is None or row.breaker != ARMED:
@@ -107,7 +90,6 @@ async def check(conn: AsyncConnection, project_id: int, view: View) -> bool:
 
 
 async def resume(conn: AsyncConnection, user, access) -> None:
-    """An admin of the project resets the breaker of its Loop; 403 for anyone else, 409 when it has not tripped."""
     if user.acts_for_run is not None or not holds(access.role, "admin"):
         raise HTTPException(403, f"resetting the breaker of the Loop needs the admin role on project {access.name}")
     s, n = tables.loop_states, tables.notifications
@@ -132,8 +114,6 @@ async def resume(conn: AsyncConnection, user, access) -> None:
 
 
 async def status(conn: AsyncConnection, project_id: int) -> dict:
-    """The project's Loop as GET .../loop shows it: on or off, its breaker, cursor and last tick, and its work items
-    by state."""
     s, u, i = tables.loop_states, tables.users, tables.loop_items
     query = (
         select(s, u.c.login.label("resumed_login"))

@@ -22,24 +22,20 @@ from evo_agents.kg.eval.core import ALL_TYPES, HOLDOUT, QuestionError, QuestionS
 
 
 def parsed(name: str, entries: list[dict]) -> QuestionSet:
-    """The set ``name`` of ``entries`` as ``kg eval`` reads it; 422 naming the bad question."""
     lines = [json.dumps({"set": name})] + [json.dumps(entry, ensure_ascii=False) for entry in entries]
     try:
         return parse_set(lines)
-    except QuestionError as exc:  # line 1 is the header: line n + 1 is question n
+    except QuestionError as exc:
         raise HTTPException(422, f"{exc} (line n + 1 is question n)") from None
 
 
 def shown(entry: dict, answers: bool) -> dict:
-    """A question as a machine reads it: with its split, and without its answers in holdout or on asking."""
     split = split_of(str(entry["id"]))
     keep = QUESTION_KEYS + (ANSWER_KEYS if answers and split != HOLDOUT else ())
     return {**{key: entry[key] for key in keep if key in entry}, "split": split}
 
 
 async def latest_set(conn: AsyncConnection, project_id: int) -> tuple[QuestionSet, str] | None:
-    """The latest version of the project's set, holdout answers included, and its digest; None without one. For the
-    hub's evaluation only: what a machine reads goes through GET, which strips the holdout answers."""
     row = await repository.latest_row(conn, project_id)
     if row is None:
         return None
@@ -47,15 +43,11 @@ async def latest_set(conn: AsyncConnection, project_id: int) -> tuple[QuestionSe
 
 
 async def holdout_questions(conn: AsyncConnection, project_id: int) -> list[dict]:
-    """The holdout questions of the project's latest set, without their answers (for building their labels)."""
     row = await repository.latest_row(conn, project_id)
     return [shown(e, False) for e in row.questions if split_of(str(e["id"])) == HOLDOUT] if row else []
 
 
 def carry_holdout_answers(entries: list[dict], stored: list[dict]) -> list[dict]:
-    """``entries``, where a holdout question sent without answers (no files and no nodes) takes the files and nodes of
-    the question of the same id in ``stored``, the latest version: a pull strips the holdout answers, so a set built
-    from a pull would otherwise erase them."""
     kept = {str(e.get("id")): e for e in stored}
     out = []
     for entry in entries:
@@ -72,7 +64,6 @@ def carry_holdout_answers(entries: list[dict], stored: list[dict]) -> list[dict]
 
 
 async def put_set(engine: AsyncEngine, user, project: str, body: EvalSetBody) -> EvalSetPut:
-    """Keep ``body`` as the next version of the project's set, or say the latest is it already, for a writer."""
     missing = [str(n) for n, entry in enumerate(body.questions, 1) if entry.get("id") is None]
     if missing:
         raise HTTPException(
@@ -118,7 +109,6 @@ async def put_set(engine: AsyncEngine, user, project: str, body: EvalSetBody) ->
 async def read_set(
     engine: AsyncEngine, user, project: str, version: int | None, split: str, answers: bool, sink: str | None
 ) -> EvalSetView:
-    """The project's set, or its ``split`` part, for a reader whose grant reaches its default label through ``sink``."""
     async with UnitOfWork(engine) as conn:
         access = await project_access(conn, user, project)
         if access.role is None:

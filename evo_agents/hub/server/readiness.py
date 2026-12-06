@@ -1,15 +1,4 @@
-"""Whether a process of the hub takes traffic: ``GET /v1/health/ready`` of the api, without sign-in, which the compose
-file's healthchecks probe (plan hub-deploy-zero-downtime, criterion a3).
-
-A process is ``starting`` until its lifespan opened (migrated, pools open) and the warm of its knowledge graphs ended
-(``SnapshotCoordinator.warm``: the project searched most), or until WARM_DEADLINE passed, past which it is ready all
-the same and logs ``ready before the kg warm finished`` with the projects not held yet.
-Once ready it stays ready: the route reads no database, blob store or gateway, so an outage of Postgres or R2 does not
-turn a container unhealthy while it still answers from what it holds. It answers 503 again only once ``drain`` ran:
-on DRAIN_SIGNAL, which reaches the process from the host alone (``docker kill --signal USR1 <container>``), or as its
-lifespan closes. Draining changes nothing else: the process goes on answering every request until it is stopped, while
-the proxy, which routes only to a healthy container, stops sending it new ones.
-"""
+"""Whether a hub process takes traffic: ``GET /v1/health/ready``, and its drain."""
 
 from __future__ import annotations
 
@@ -30,23 +19,18 @@ State = Literal["starting", "ready", "draining"]
 
 class Ready(BaseModel):
     status: State
-    kg_warmed: int  # projects the warm loaded that are held
-    kg_pending: int  # projects the warm has yet to load (or gave up on past WARM_DEADLINE)
+    kg_warmed: int
+    kg_pending: int
 
 
 class Readiness:
-    """The readiness of one process (``app.state.readiness``): ``open`` once its lifespan opened, ``drain`` to turn it
-    away from traffic, ``close`` as the lifespan ends."""
-
     def __init__(self) -> None:
         self.state: State = "starting"
-        self._coordinator = None  # the SnapshotCoordinator whose warm it waits on; None: no warm
+        self._coordinator = None
         self._follow: asyncio.Task | None = None
         self._signal = False
 
     def open(self, coordinator=None, warm: asyncio.Task | None = None, deadline: float = 240.0) -> None:
-        """Ready now without ``warm``; else once ``warm`` (``coordinator.warm()``) ends, or ``deadline`` seconds
-        passed, whichever comes first. Listens for DRAIN_SIGNAL where the loop can (the main thread)."""
         self._coordinator = coordinator
         self._listen()
         if warm is None:
@@ -69,7 +53,6 @@ class Readiness:
             log.info("ready", extra=self.body().model_dump())
 
     def drain(self) -> None:
-        """Answer 503 from now on, for good: the proxy stops routing new requests here."""
         if self.state != "draining":
             self.state = "draining"
             log.info("draining: /v1/health/ready answers 503")

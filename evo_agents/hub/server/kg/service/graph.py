@@ -26,8 +26,6 @@ from evo_agents.schema.policy import Label
 
 log = logging.getLogger("evo_agents.hub.server.kg")
 
-# Access
-
 
 def member(access: ProjectAccess) -> None:
     if access.role is None:
@@ -40,19 +38,16 @@ def writer(access: ProjectAccess, doing: str) -> None:
 
 
 def hub_ceiling(access: ProjectAccess) -> Label:
-    """The writer role and a usable hub sink, as for any push; the label the hub sink clears."""
     rules = access.rules
     try:
         rules.check_push({"level": rules.levels[0]}, access.role)
     except Refused as exc:
         raise HTTPException(exc.status, str(exc)) from None
-    assert rules.hub_sink is not None  # check_push refuses a project without one
-    return rules.clearance_label(rules.hub_sink)  # the highest audience: an item with one may be pushed
+    assert rules.hub_sink is not None
+    return rules.clearance_label(rules.hub_sink)
 
 
 async def writer_access(engine: AsyncEngine, user, project: str, doing: str) -> ProjectAccess:
-    """The caller's access to ``project``, which must hold the writer role (``writer``), in a transaction of its
-    own."""
     async with UnitOfWork(engine) as conn:
         access = await project_access(conn, user, project)
         writer(access, doing)
@@ -69,9 +64,6 @@ async def config(conn: AsyncConnection, access: ProjectAccess) -> dict:
     return knowledge
 
 
-# Runs
-
-
 async def list_runs(engine: AsyncEngine, user, project: str) -> Runs:
     async with UnitOfWork(engine) as conn:
         access = await project_access(conn, user, project)
@@ -84,7 +76,6 @@ async def list_runs(engine: AsyncEngine, user, project: str) -> Runs:
 async def read_source_state(
     engine: AsyncEngine, user, project: str, source: str, scope: str | None, *, items: bool
 ) -> SourceState:
-    """What the hub holds of one source (``kg_source_state``): the writer role, as for a push."""
     async with UnitOfWork(engine) as conn:
         access = await project_access(conn, user, project)
         writer(access, "syncing a source of")
@@ -92,7 +83,6 @@ async def read_source_state(
 
 
 async def check_blobs(engine: AsyncEngine, user, project: str, hashes: list[str]) -> MissingBlobs:
-    """The hashes of ``hashes`` the project does not hold."""
     async with UnitOfWork(engine) as conn:
         access = await project_access(conn, user, project)
         writer(access, "pushing to")
@@ -100,14 +90,11 @@ async def check_blobs(engine: AsyncEngine, user, project: str, hashes: list[str]
 
 
 async def missing_blobs(engine: AsyncEngine, project_id: int, hashes) -> list[str]:
-    """``repository.missing`` in a transaction of its own."""
     async with UnitOfWork(engine) as conn:
         return await repository.missing(conn, project_id, hashes)
 
 
 async def push_access(engine: AsyncEngine, user, project: str, run_id: uuid.UUID):
-    """(the access, the hub sink's label, the knowledge config, the run's ingested and pending logs) of a push of run
-    ``run_id``: the checks of ``hub_ceiling`` on a project that is not archived and has a config."""
     async with UnitOfWork(engine) as conn:
         access = await project_access(conn, user, project)
         await project_archive.refuse_archived(conn, access.project_id, "it takes no kg push")
@@ -118,19 +105,16 @@ async def push_access(engine: AsyncEngine, user, project: str, run_id: uuid.UUID
 
 
 async def drop_upload(engine: AsyncEngine, user, project_id: int, upload_id: uuid.UUID) -> str | None:
-    """Delete the row of an upload the caller asked for and no longer needs; its declared SHA-256."""
     async with UnitOfWork(engine) as conn:
         return await repository.delete_upload(conn, project_id, upload_id, user.user_id)
 
 
 async def log_size(engine: AsyncEngine, project_id: int, sha256: str) -> int | None:
-    """The size of the project's blob ``sha256``, the log a push names instead of an upload; None when it holds none."""
     async with UnitOfWork(engine) as conn:
         return await repository.blob_size(conn, project_id, sha256)
 
 
 async def keep_pending(engine: AsyncEngine, user, project: str, project_id: int, run_id: uuid.UUID, found: dict):
-    """Keep the checked log in ``found`` as a pending run; its state, with the blobs the project still lacks."""
     run: RunLog = found["run"]
     blobs = sorted(run.blobs)
     async with UnitOfWork(engine) as conn:
@@ -159,11 +143,7 @@ async def keep_pending(engine: AsyncEngine, user, project: str, project_id: int,
     return RunState(run_id=str(run_id), status="pending", log_sha256=found["sha256"], blobs=len(blobs), missing=missing)
 
 
-# Builds
-
-
 async def queue(jobs, conn: AsyncConnection, project_id: int, project: str, requested_by: int | None):
-    """(the build queued or waiting, whether one was queued) through the app's ``jobs``; 503 when the queue is busy."""
     try:
         return await queue_build(jobs, conn, project_id, project, requested_by)
     except QueueBusy as exc:
@@ -171,8 +151,6 @@ async def queue(jobs, conn: AsyncConnection, project_id: int, project: str, requ
 
 
 async def commit_run(engine: AsyncEngine, jobs, user, project: str, run_id: uuid.UUID) -> RunCommitted | list[str]:
-    """Make a pushed run part of the project's corpus, once every blob it refers to is there, and queue a build; the
-    blobs it refers to that the project lacks instead, when there are any, and then nothing is written."""
     run = str(run_id)
     async with UnitOfWork(engine) as conn:
         access = await project_access(conn, user, project)
@@ -215,8 +193,6 @@ async def _build(conn: AsyncConnection, project_id: int, build_id: int | None) -
 
 
 async def list_builds(engine: AsyncEngine, user, project: str, *, status: str | None, limit: int) -> Builds:
-    """The project's builds, newest first (only those with ``status`` when given), and its build jobs still in the
-    queue."""
     async with UnitOfWork(engine) as conn:
         access = await project_access(conn, user, project)
         member(access)
@@ -236,7 +212,6 @@ async def show_build(engine: AsyncEngine, user, project: str, build_id: int) -> 
 
 
 async def request_build(engine: AsyncEngine, jobs, user, project: str) -> Queued:
-    """Queue a build of the project's graph from the runs the hub holds."""
     async with UnitOfWork(engine) as conn:
         access = await project_access(conn, user, project)
         writer(access, "building")

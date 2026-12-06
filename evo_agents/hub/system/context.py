@@ -1,30 +1,5 @@
-"""What an agent of an agent system knows of it, the brief of an ask, and the numbers of a trace (``docs/hub.md``,
-Agent systems; ``evo_agents.hub.system.spec``). Pure functions over a checked spec and JSON values, standard library
-only but the spec module, so the hub, the worker's commands and the tests share them.
-
-- ``system_lines``: the System section of the prompt of a run of an agent in a system: the system's purpose, the
-  agents it hands work to and those that hand it work (the interacts edges out and in, with @handle and description),
-  the knowledge graphs it uses (its uses_kg edges, which the kg tools read when no ``graph`` is named), the
-  Orchestrator it escalates to (with ESCALATE_COMMAND), and the rules of asking: a brief (goal, output, done-when), a reason for an agent off
-  its edges, forwarding an answer verbatim, the budget of a trace; for the entry agent, the work chat a hand-off opens,
-  naming the work with WORK_COMMAND, its outcome recorded before the final answer, and the final answer in the root
-  thread. It has a byte budget of its own,
-  SYSTEM_BYTES.
-- ``brief_lines``: the brief an ask gave (``evo-agents worker agent ask --goal ... --done-when``), at the head of the
-  prompt of the run it made, within BRIEF_BYTES.
-- ``off_edge_refusal``: why an ask from an agent of a system to an agent off its interacts edges, with no reason, is
-  refused, naming the agents it may ask and how to give a reason.
-- ``budget_problem``: why a trace takes no new ask or mention, past ``limits.trace_usd`` or ``limits.trace_runs``.
-- ``metrics``: the numbers of each node and edge of a system over the spans of its traces: count, errors, off-design,
-  p50 and last duration, tokens and cost.
-- ``trace_row`` and ``distribution``: the numbers of each trace (its final cost, runs, deepest hop, budget refusals,
-  overrun of ``limits.trace_usd``, Orchestrator threads, off-design ratio per edge) and their spread over a window,
-  p50 and p95 included. They read; nothing in them changes the budget, the hops, the loop rule or off_design.
-
-A trace is named and shaped as OpenTelemetry GenAI names agent spans: ``invoke_agent`` for a run of an agent,
-``execute_tool`` for what it does through the hub (an ask, a mention, a forward, a query of a knowledge graph), with
-the attributes of ATTRIBUTES. Content is not copied into a span: a span names the message or the run that holds it.
-"""
+"""What an agent of an agent system knows of it, the brief of an ask, and the numbers of a trace (docs/hub.md, Agent
+systems). Pure functions shared by the hub, the worker's commands and the tests."""
 
 from __future__ import annotations
 
@@ -33,25 +8,25 @@ from dataclasses import dataclass
 
 from evo_agents.hub.system import spec as system_spec
 
-SYSTEM_BYTES = 4 * 1024  # the System section of a prompt
-BRIEF_BYTES = 3 * 1024  # the brief at the head of the prompt of a run an ask made
-BRIEF_FIELDS = ("goal", "output", "bounds", "done_when")  # the text fields of a brief, in the order the prompt shows
+SYSTEM_BYTES = 4 * 1024
+BRIEF_BYTES = 3 * 1024
+BRIEF_FIELDS = ("goal", "output", "bounds", "done_when")
 BRIEF_LABELS = {"goal": "Goal", "output": "Output", "bounds": "Bounds", "done_when": "Done when"}
-BRIEF_FIELD_CHARS = 2000  # one text field of a brief
-MAX_REFS = 10  # the refs of a brief (--ref, repeatable)
+BRIEF_FIELD_CHARS = 2000
+MAX_REFS = 10
 REF_CHARS = 300
-REASON_CHARS = 500  # the reason of an ask off the agent's interacts edges
+REASON_CHARS = 500
 
-SPAN_NAMES = ("invoke_agent", "execute_tool")  # tables.areas.traces.SPAN_NAMES
-SPAN_STATUSES = ("running", "ok", "error", "refused")  # tables.areas.traces.SPAN_STATUSES
+SPAN_NAMES = ("invoke_agent", "execute_tool")
+SPAN_STATUSES = ("running", "ok", "error", "refused")
 INVOKE, TOOL = SPAN_NAMES
 TOOL_ASK = "agent_ask"
 TOOL_MENTION = "chat_mention"
 TOOL_FORWARD = "agent_forward"
-TOOL_ESCALATE = "agent_escalate"  # an escalation to the Orchestrator (``orchestrator.escalate``)
-TOOL_REASSIGN = "orchestrator_reassign"  # the Orchestrator gives the work of a thread to another agent
-TOOLS = (TOOL_ASK, TOOL_MENTION, TOOL_FORWARD)  # and kg_search, kg_context ... for a query of a knowledge graph
-ATTRIBUTES = (  # the OpenTelemetry GenAI attributes a span carries
+TOOL_ESCALATE = "agent_escalate"
+TOOL_REASSIGN = "orchestrator_reassign"
+TOOLS = (TOOL_ASK, TOOL_MENTION, TOOL_FORWARD)
+ATTRIBUTES = (
     "gen_ai.operation.name",
     "gen_ai.agent.name",
     "gen_ai.conversation.id",
@@ -60,12 +35,12 @@ ATTRIBUTES = (  # the OpenTelemetry GenAI attributes a span carries
     "gen_ai.usage.input_tokens",
     "gen_ai.usage.output_tokens",
 )
-ENTRY = "entry"  # the kind of node a person's message comes from
+ENTRY = "entry"
 ASK_COMMAND = "evo-agents worker agent ask"
 FORWARD_COMMAND = "evo-agents worker agent forward"
-ESCALATE_COMMAND = "evo-agents worker escalate"  # docs/workers.md, Escalation
-WORK_COMMAND = "evo-agents worker work set"  # docs/workers.md, Work chats: the entry agent names a trace's work
-ANSWER_COMMAND = "evo-agents worker agent answer"  # docs/workers.md: the agent handed work records its outcome
+ESCALATE_COMMAND = "evo-agents worker escalate"
+WORK_COMMAND = "evo-agents worker work set"
+ANSWER_COMMAND = "evo-agents worker agent answer"
 CUT = "\n[... the rest of the system is left out]"
 
 
@@ -82,7 +57,6 @@ def _nodes(spec: dict) -> dict[str, dict]:
 
 
 def node_of(spec: dict, handle: str) -> str | None:
-    """The id of the node of agent ``handle`` in a checked spec (an agent or the orchestrator); None for none."""
     for node in spec.get("nodes") or ():
         if node["kind"] in system_spec.PINNED_KINDS and node.get("profile") == handle:
             return node["id"]
@@ -94,7 +68,6 @@ def entry_node(spec: dict) -> str | None:
 
 
 def external_node(handle: str) -> str:
-    """The node a trace shows for agent ``handle``, which the spec lacks."""
     return f"@{handle}"
 
 
@@ -107,7 +80,6 @@ def _edges(spec: dict, kind: str, *, start: str | None = None, end: str | None =
 
 
 def edge_targets(spec: dict, handle: str) -> list[str]:
-    """The handles of the agents agent ``handle`` hands work to (its interacts edges out), in the spec's order."""
     nodes, node = _nodes(spec), node_of(spec, handle)
     if node is None:
         return []
@@ -116,9 +88,6 @@ def edge_targets(spec: dict, handle: str) -> list[str]:
 
 
 def on_design(spec: dict, from_node: str | None, to_node: str | None) -> bool:
-    """Whether the spec has an interacts edge from node ``from_node`` to node ``to_node``, or an edge of the
-    Orchestrator between them: an escalates edge from the agent, or its orchestrates edge in either direction (the
-    Orchestrator gives work to an agent it orchestrates, and is called for that agent)."""
     if from_node is None or to_node is None:
         return False
     return bool(
@@ -130,7 +99,6 @@ def on_design(spec: dict, from_node: str | None, to_node: str | None) -> bool:
 
 
 def kg_graphs(spec: dict, handle: str) -> list[str]:
-    """The named graphs agent ``handle`` uses (its uses_kg edges), ``default`` for every source, in the spec's order."""
     nodes, node = _nodes(spec), node_of(spec, handle)
     if node is None:
         return []
@@ -139,7 +107,6 @@ def kg_graphs(spec: dict, handle: str) -> list[str]:
 
 
 def orchestrator_of(spec: dict, handle: str) -> tuple[str, str] | None:
-    """(the handle of the Orchestrator agent ``handle`` escalates to, the edge's description); None for none."""
     nodes, node = _nodes(spec), node_of(spec, handle)
     for edge in _edges(spec, "escalates", start=node) if node else ():
         target = nodes.get(edge["to"], {}).get("profile")
@@ -149,8 +116,6 @@ def orchestrator_of(spec: dict, handle: str) -> tuple[str, str] | None:
 
 
 def lead_of(spec: dict, handle: str) -> str | None:
-    """The handle of the Orchestrator that orchestrates agent ``handle`` (an orchestrates edge to its node); None for
-    an agent no Orchestrator orchestrates, which keeps the triage of its project."""
     nodes, node = _nodes(spec), node_of(spec, handle)
     for edge in _edges(spec, "orchestrates", end=node) if node else ():
         lead = nodes.get(edge["from"], {})
@@ -160,8 +125,6 @@ def lead_of(spec: dict, handle: str) -> str | None:
 
 
 def escalation_target(spec: dict, handle: str) -> str | None:
-    """The Orchestrator agent ``handle`` escalates to: the one that orchestrates it, else the one of its escalates
-    edge; None for none."""
     lead = lead_of(spec, handle)
     if lead is not None:
         return lead
@@ -170,14 +133,11 @@ def escalation_target(spec: dict, handle: str) -> str | None:
 
 
 def node_kind(spec: dict, handle: str) -> str | None:
-    """The kind of the node of agent ``handle`` (agent or orchestrator); None when the spec lacks it."""
     node = node_of(spec, handle)
     return None if node is None else _nodes(spec)[node]["kind"]
 
 
 def limits_of(spec: dict) -> tuple[float, int]:
-    """(trace_usd, trace_runs) of a spec, the defaults of ``system_spec.LIMITS`` for what it does not set; trace_runs
-    ``system_spec.UNLIMITED_RUNS`` (0) sets no limit on the runs."""
     limits = spec.get("limits") or {}
     usd = limits.get("trace_usd", system_spec.LIMITS["trace_usd"][0])
     count = limits.get("trace_runs", system_spec.LIMITS["trace_runs"][0])
@@ -185,8 +145,6 @@ def limits_of(spec: dict) -> tuple[float, int]:
 
 
 def _budget_line(count: int, usd: float) -> str | None:
-    """The budget of a trace as the System section says it, naming only the limits the spec sets; None when it sets
-    neither (``system_spec.UNLIMITED_RUNS``, ``system_spec.UNLIMITED_USD``)."""
     limits = []
     if count != system_spec.UNLIMITED_RUNS:
         limits.append(f"{count} runs")
@@ -202,9 +160,6 @@ def _budget_line(count: int, usd: float) -> str | None:
 
 @dataclass(frozen=True)
 class Place:
-    """Where an agent stands in a system: the system's ``slug`` and checked ``spec``, the agent's ``handle`` and its
-    ``node``."""
-
     slug: str
     spec: dict
     handle: str
@@ -226,7 +181,6 @@ def _who(nodes: dict, node_id: str) -> str:
 
 
 def system_lines(place: Place) -> list[str]:
-    """The System section of the prompt of a run of agent ``place.handle``, at most SYSTEM_BYTES."""
     spec, nodes = place.spec, _nodes(place.spec)
     usd, count = limits_of(spec)
     lines = [
@@ -236,7 +190,7 @@ def system_lines(place: Place) -> list[str]:
     ]
     if spec.get("purpose"):
         lines.append(f"Its purpose: {spec['purpose']}")
-    if system_spec.entry_agent(spec) == place.handle:  # before the edges, so the clip leaves it
+    if system_spec.entry_agent(spec) == place.handle:
         lines += _entry_lines()
     out = _edges(spec, "interacts", start=place.node)
     if out:
@@ -279,7 +233,6 @@ def system_lines(place: Place) -> list[str]:
 
 
 def _entry_lines() -> list[str]:
-    """What the entry agent, which coordinates each trace, knows of the work chat (``docs/hub.md``, Work chats)."""
     return [
         "",
         "You are the system's entry agent: you coordinate the work a person's message starts.",
@@ -295,7 +248,6 @@ def _entry_lines() -> list[str]:
 
 
 def clean_brief(brief: dict | None) -> dict:
-    """The fields of ``brief`` that hold something, stripped and bounded; {} for no brief."""
     if not brief:
         return {}
     found = {}
@@ -310,14 +262,11 @@ def clean_brief(brief: dict | None) -> dict:
 
 
 def brief_present(brief: dict | None) -> list[str]:
-    """The fields of a brief that were given, for its span: of BRIEF_FIELDS and refs."""
     found = clean_brief(brief)
     return [field for field in (*BRIEF_FIELDS, "refs") if field in found]
 
 
 def brief_lines(brief: dict | None, asker: str | None = None, run_id: int | None = None) -> list[str]:
-    """The brief block at the head of the prompt of a run an ask made, at most BRIEF_BYTES, closed by how to record the
-    outcome of the work before the final answer (ANSWER_COMMAND); [] for no brief."""
     found = clean_brief(brief)
     if not any(field in found for field in (*BRIEF_FIELDS, "refs")):
         return []
@@ -337,7 +286,6 @@ def brief_lines(brief: dict | None, asker: str | None = None, run_id: int | None
 
 
 def brief_text(brief: dict | None) -> str:
-    """The brief as the question message shows it under the question; '' for none."""
     found = clean_brief(brief)
     lines = [f"{BRIEF_LABELS[field]}: {found[field]}" for field in BRIEF_FIELDS if field in found]
     if found.get("refs"):
@@ -346,7 +294,6 @@ def brief_text(brief: dict | None) -> str:
 
 
 def off_edge_refusal(handle: str, target: str, targets: list[str]) -> str:
-    """Why agent ``handle`` may not ask ``target``, off its interacts edges ``targets``, without a reason."""
     named = ", ".join(f"@{name}" for name in targets) or "no agent"
     return (
         f"@{target} is off the interacts edges of @{handle} in its agent system, which lead to {named}. Ask one of "
@@ -354,12 +301,10 @@ def off_edge_refusal(handle: str, target: str, targets: list[str]) -> str:
     )
 
 
-BUDGET_REFUSAL = "the trace reached its budget"  # how each refusal of ``budget_problem`` starts
+BUDGET_REFUSAL = "the trace reached its budget"
 
 
 def budget_problem(spec: dict, runs: int, usd: float) -> str | None:
-    """Why a trace of ``runs`` runs that cost ``usd`` takes no new ask or mention under the limits of ``spec``; None
-    while it does."""
     limit_usd, limit_runs = limits_of(spec)
     if limit_runs != system_spec.UNLIMITED_RUNS and runs >= limit_runs:
         return (
@@ -379,16 +324,11 @@ def _p50(values: list[float]) -> float | None:
 
 
 def metrics(spans: list[dict]) -> dict:
-    """The numbers of each node and edge over ``spans``, the invoke_agent spans of a system's traces, each a dict of
-    node, from_node, status, off_design, resume (a turn that goes on in a session, counted on its node alone), seconds
-    (None while running), started_at, input_tokens, output_tokens and usd: ``{"nodes": [...], "edges": [...]}``,
-    each item with count, errors, off_design, p50_seconds, last_seconds, last_at, input_tokens, output_tokens and
-    usd."""
     nodes: dict[str, list[dict]] = {}
     edges: dict[tuple[str, str], list[dict]] = {}
     for span in spans:
         nodes.setdefault(span["node"], []).append(span)
-        if span.get("from_node") and not span.get("resume"):  # a turn that goes on in a session crosses no edge
+        if span.get("from_node") and not span.get("resume"):
             edges.setdefault((span["from_node"], span["node"]), []).append(span)
 
     def numbers(found: list[dict]) -> dict:
@@ -414,12 +354,10 @@ def metrics(spans: list[dict]) -> dict:
     }
 
 
-THREAD_RULES = ("loop", "idle", "rounds")  # triage_rules.LOOP, IDLE, ROUNDS: the threads a trace row counts
+THREAD_RULES = ("loop", "idle", "rounds")
 
 
 def percentile(values: list[float], share: float) -> float | None:
-    """The ``share`` (0 to 1) percentile of ``values``, interpolated between the two nearest ranks as numpy's default
-    does; None for no values."""
     if not values:
         return None
     found = sorted(float(value) for value in values)
@@ -455,10 +393,6 @@ def trace_row(
     threads: dict[str, int],
     crossings: list[tuple[str | None, str | None, bool]],
 ) -> dict:
-    """The numbers of one trace under the limits of ``spec`` (the revision it ran under): its final ``usd`` and
-    ``runs`` (``system_traces.usage``), its deepest hop, the asks and mentions the budget refused, the overrun of
-    ``limits.trace_usd`` (None unless the cost passed it), the Orchestrator threads opened on it by rule, and per edge
-    the attempts to cross it (``crossings``: from, to, off design) with the share off design."""
     limit_usd, limit_runs = limits_of(spec)
     over = round(usd - limit_usd, 6) if limit_usd != system_spec.UNLIMITED_USD and usd > limit_usd else None
     return {
@@ -479,9 +413,6 @@ def _spread(values: list[float]) -> dict:
 
 
 def distribution(rows: list[dict]) -> dict:
-    """The spread of the trace rows ``rows`` (``trace_row``) of one system: how many, p50, p95 and max of the cost, the
-    runs and the deepest hop, how many passed ``limits.trace_usd`` and by how much at most, the budget refusals and
-    threads in all, and per edge the attempts and the share off design over every trace."""
     crossings = [
         (edge["from_node"], edge["to_node"], index < edge["off_design"])
         for row in rows

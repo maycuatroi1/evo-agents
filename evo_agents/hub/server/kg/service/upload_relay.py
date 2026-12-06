@@ -18,8 +18,6 @@ from evo_agents.hub.server.project_registry.service.access import project_access
 
 
 async def claim(engine: AsyncEngine, user, project: str, upload_id: int, number: int) -> tuple:
-    """The upload ``upload_id`` of the project, which ``user`` sends and which is still uploading, touched, and the
-    size of its part ``number``."""
     async with UnitOfWork(engine) as conn:
         access = await project_access(conn, user, project)
         row = await repository.find(conn, access.project_id, upload_id)
@@ -35,8 +33,6 @@ async def claim(engine: AsyncEngine, user, project: str, upload_id: int, number:
 
 
 async def relay(store: BlobStore, row, number: int, body: BinaryIO, size: int) -> None:
-    """Send ``body`` to the store as part ``number`` of the upload ``row``; 503 when the store does not answer, 409
-    when it lost the upload's parts."""
     try:
         sent = await asyncio.to_thread(store.upload_part, row.object_key, row.multipart_id, number, body, size)
     except BlobStoreUnavailable:

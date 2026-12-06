@@ -1,8 +1,4 @@
-"""The notices of the worker: POST /v1/worker/runs/{id}/notices takes a notice (``runs.NOTICE_KINDS``) from the
-worker holding a plan run: a title, a body, and the repo, branch and commits of a push or merge. It notifies the run's
-owner, links to the run's page and leaves a ``system`` event in the run's log. A run of one step sends no notice (404,
-as any run the worker does not hold). The hub sends ``plan_finished`` and ``run_failed`` itself when a plan run ends
-(``run_notices``)."""
+"""The notices a worker posts for the plan run it holds."""
 
 from __future__ import annotations
 
@@ -21,8 +17,6 @@ log = logging.getLogger(__name__)
 
 
 async def send_notice(engine, user: Principal, run_id: int, body: NoticeIn) -> Notification:
-    """Notify the owner of plan run ``run_id``, which the worker of ``user`` holds, of ``body``; the notification as
-    its owner reads it. 422 for a repo the run does not work in."""
     async with engine.begin() as conn:
         _, row = await held_plan_run(conn, user, run_id, lock=True)
         _, _, _, project_id, project, plan_id, dispatcher_id, _, repos = row

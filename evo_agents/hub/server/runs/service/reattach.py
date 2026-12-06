@@ -1,25 +1,5 @@
-"""A lost run whose worker comes back for it.
-
-A worker whose host stalls past the lease (every daemon of the machine silent at once: a host short of CPU or memory)
-loses its runs to the reaper (``runs.service.reaper``) while their agents go on working, and the hub queues their next attempts.
-When the worker's heartbeat named such a run again, the hub answered cancel: the worker stopped a live agent, and the
-next attempt began the work again (runs #1620 and #1629 came back 57 s and 11 s after the reaper took them).
-``reattach_lost`` re-attaches the run instead, in the heartbeat's transaction, when
-
-- the worker's daemon says it re-attaches (``runs.REATTACH``) and does not name the run among the orphans a previous
-  daemon left (``orphans`` of the heartbeat), whose agent it stops whatever the answer;
-- the run is this worker's, lost less than ``runs.REATTACH_SECONDS`` ago, its cancel not asked, and of a kind whose loss
-  moved nothing on but its next attempt (REATTACH_KINDS: the loss of a run of the Curator moved its night, its change,
-  its replay or its probe on already);
-- its next attempt still waits in the queue, which no worker claimed.
-
-The reaper cancels the next attempt without writing the plan (a lost run left its step as it was), and moves the run back
-to the held state it was lost in (``runs.service.state.move_run`` with ``reattach``), its lease running from now and the stall not
-counted in its agent time. The decisions its loss cancelled are open again (those its agent asked; a gate's that was
-cancelled earlier stays so), and the browser identities it was dispatched with that are still free are its own again.
-Its loss gave back its leases and the hub revoked the GitHub tokens among them at GitHub, so the heartbeat's answer says
-``renew``, and the worker takes the run's leases again.
-"""
+"""A lost run whose worker comes back for it: re-attached in the heartbeat's transaction while its next attempt still
+waits unclaimed, instead of stopping a live agent (docs/workers.md, Re-attach)."""
 
 from __future__ import annotations
 
@@ -34,13 +14,10 @@ from evo_agents.hub.server.runs.service.state import move_run
 from evo_agents.hub.tables import core as tables
 
 REATTACH = timedelta(seconds=runs.REATTACH_SECONDS)
-# the kinds whose loss did nothing but queue the next attempt (``runs.service.state.record_move``)
 REATTACH_KINDS = ("step", "plan", "author", "chat", "task", "release", "history")
 
 
 def _lost_here(worker_id: int, run_ids: list[int]):
-    """The runs of ``run_ids`` worker ``worker_id`` lost within REATTACH, of REATTACH_KINDS and with no cancel asked,
-    each with the id of its next attempt still queued, both rows locked; one a claim holds is left out."""
     r, n = tables.runs, tables.runs.alias("n")
     return (
         select(r.c.id, n.c.id.label("next_id"))
@@ -60,7 +37,6 @@ def _lost_here(worker_id: int, run_ids: list[int]):
 
 
 def _lost_from(run_id: int):
-    """The state run ``run_id`` was in when it was lost, as the event of that move says."""
     e = tables.run_events
     return (
         select(e.c.body["from"].astext)
@@ -73,9 +49,6 @@ def _lost_from(run_id: int):
 async def reattach_lost(
     conn: AsyncConnection, worker_id: int, worker: str, run_ids: list[int], lease: timedelta
 ) -> set[int]:
-    """Re-attach to worker ``worker_id``, named ``worker``, each run of ``run_ids`` it lost a short while ago whose next
-    attempt waits unclaimed (see the module's docstring), its lease ``lease`` from now, in the caller's transaction;
-    the ids of the runs re-attached."""
     back: set[int] = set()
     if not run_ids:
         return back

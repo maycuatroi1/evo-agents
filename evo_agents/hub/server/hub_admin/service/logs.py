@@ -1,8 +1,4 @@
-"""The log files of the hub's services for a hub admin (``evo_agents.hub.server.hub_admin.routes.admin``, GET
-/v1/admin/logs): each read adds a ``logs.read`` audit row naming the service, the window and the text searched for,
-then reads the files (``evo_agents.hub.log_files.read``) off the event loop. Every line goes through the hub's
-masking again (``evo_agents.hub.log.scrub``), which knows the secrets registered since the line was written, and the
-text searched for is matched against the masked line, so a search never tells whether a secret is there."""
+"""The hub services' log files for a hub admin: audited, masked again, and searched in the masked text only."""
 
 from __future__ import annotations
 
@@ -23,7 +19,6 @@ UNITS = {"s": "seconds", "m": "minutes", "h": "hours", "d": "days"}
 
 
 def duration(since: str) -> timedelta:
-    """``72h`` as a timedelta; 422 past MAX_SINCE_DAYS."""
     window = timedelta(**{UNITS[since[-1]]: int(since[:-1])})
     if window > timedelta(days=MAX_SINCE_DAYS):
         raise HTTPException(422, f"since must be at most {MAX_SINCE_DAYS}d: the hub keeps no older log files")
@@ -31,12 +26,9 @@ def duration(since: str) -> timedelta:
 
 
 def matcher(grep: str | None):
-    """The masked text of a line that holds ``grep``, any case, or None; every line, masked, without ``grep``."""
     needle = (grep or "").casefold()
 
     def keep(text: str) -> str | None:
-        # masking only replaces text with the mask, so a line without the needle stays without it, unless the needle
-        # holds a character of the mask
         if needle and MASK[0] not in needle and needle not in text.casefold():
             return None
         masked = scrub(text)
@@ -46,8 +38,6 @@ def matcher(grep: str | None):
 
 
 async def read(engine: AsyncEngine, user, service: str, since: str, grep: str | None, limit: int) -> LogLines:
-    """The newest ``limit`` lines of ``service`` within ``since`` that hold ``grep``, with the audit row of the read;
-    503 when the hub keeps no log files."""
     window = duration(since)
     root = log_files.directory()
     if root is None:

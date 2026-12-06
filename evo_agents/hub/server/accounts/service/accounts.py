@@ -1,32 +1,4 @@
-"""A member's accounts and their policies: GET and PATCH under /v1/accounts, GET, PUT and DELETE under
-/v1/account-policies (``docs/credentials.md``, section "Accounts"; ``evo_agents.hub.accounts`` holds the rules).
-
-An account is one of the caller's env secrets (``evo_agents.hub.server.credentials.service.secrets``) seen as one a run may take among
-several for the same variable. GET /v1/accounts lists the caller's own, live: name, variable, bindings, weight,
-priority, when it was paused, until when it cools down and why, when a run last took it, its end, its state
-(``accounts.ACCOUNT_STATES``) and its figures (``views``: its last usage, its runs and their cost over 24
-hours and 7 days, the runs holding it, the same by principal) and its shares not revoked (``share_views``); never a
-value. A provider account (``provider_accounts``) is listed too, its variable read ``gateway:<prefix>``, with
-``gateway``: its catalog provider, the prefix of its models, the host of its base URL, its API format, how many models
-it serves and what the model gateway last said of it (cooling while a rate limit lasts, failing when its last test
-failed, with the gateway's error code alone as the reason, never its text). GET /v1/accounts/{name} gives one of them; with ``?owner=<login>``, one another member shared with the caller,
-whose figures are those of the caller's own runs alone and whose shares are those that lend it to the caller (a share
-not revoked covers them, or a run of theirs took it). GET /v1/shared-accounts lists the env accounts other members
-share with the caller for every run, with the projects their shares lend them on, as the account picker of a dispatch
-offers them by ``<login>/<name>`` (``runs.service.accounts``). PATCH /v1/accounts/{name} changes its weight or
-priority, pauses (``paused: true``) or resumes it, or gives it a weekly budget (``weekly_budget_usd``, null drops it,
-with ``weekly_reset_at``, the instant its weeks start from), which the hub turns into its ``seven_day`` usage window
-(``budgets``); a name that is not one of the caller's live env secrets is 404, whoever's it is.
-
-A policy is the caller's for one project: GET /v1/account-policies lists the caller's own; GET
-/v1/account-policies/{project} gives the caller's policy for a project they can see, the defaults
-(``accounts.DEFAULT_POLICY``, ``updated_at`` null) when they set none; PUT sets it whole, and needs the writer role on
-the project, as binding a secret to it does; DELETE drops it, the defaults holding again.
-
-Every member sees and changes their own accounts and policies alone, a hub admin too: the routes take the caller's
-id, never a login. Each write adds one audit row (``audit.ACCOUNT_SET``, ``ACCOUNT_POLICY_PUT``,
-``ACCOUNT_POLICY_DELETE``) naming the secret by its id (``secret:<id>``) and a policy by its project, never a value.
-"""
+"""A member's accounts and their policies, under /v1/accounts and /v1/account-policies."""
 
 from __future__ import annotations
 
@@ -69,12 +41,8 @@ from evo_agents.hub.server.project_registry.service.access import project_access
 from evo_agents.hub.server.security import Principal, holds
 from evo_agents.infra.times import instant
 
-# Accounts
-
 
 def _gateway(row, seen: dict | None) -> GatewayAccount:
-    """The gateway part of provider account ``row``, with ``seen``, the gateway's connections by secret id
-    (``gateway.service.sync.GatewaySync.status``): cooling while its rate limit lasts, failing when its last test failed."""
     found = (seen or {}).get(row.id)
     status, reason = ("unknown", None) if found is None else ("ok", None)
     if found is not None:
@@ -95,7 +63,6 @@ def _gateway(row, seen: dict | None) -> GatewayAccount:
 
 
 def _until(when: str | None) -> datetime | None:
-    """The moment a connection rests until (ISO 8601, UTC when it names no zone); None when there is none."""
     return instant(when, UTC) if isinstance(when, str) else None
 
 
@@ -134,7 +101,6 @@ def _account(
 
 
 async def list_own(engine: AsyncEngine, user: Principal, seen: dict | None) -> list[Account]:
-    """The caller's own env secrets as accounts, by variable and name, with their figures."""
     async with UnitOfWork(engine) as conn:
         rows = await repository.accounts(conn, user.user_id)
         figures = await account_figures(conn, user.user_id)
@@ -143,8 +109,6 @@ async def list_own(engine: AsyncEngine, user: Principal, seen: dict | None) -> l
 
 
 async def read(engine: AsyncEngine, user: Principal, name: str, owner: str | None, seen: dict | None) -> Account:
-    """The caller's account ``name``, or with ``owner`` the one that member shared with the caller; 404 for a name
-    that is neither."""
     async with UnitOfWork(engine) as conn:
         if owner is None:
             return await _own_account(conn, user, name, seen)
@@ -152,7 +116,6 @@ async def read(engine: AsyncEngine, user: Principal, name: str, owner: str | Non
 
 
 async def _shared_with(conn: AsyncConnection, principal_id: int) -> tuple:
-    """The clauses on credential_shares of a share that lends to ``principal_id`` now: live, with them as grantee."""
     return live_share(), await grantee_clause(conn, principal_id)
 
 
@@ -167,8 +130,6 @@ async def _own_account(conn: AsyncConnection, user: Principal, name: str, seen: 
 async def _shared_account(
     conn: AsyncConnection, user: Principal, owner: str, name: str, seen: dict | None = None
 ) -> Account:
-    """Account ``name`` of ``owner`` as the caller, whom it was shared with, sees it: their runs alone, and the shares
-    that lend it to them; 404 when no share not revoked covers them and no run of theirs took it."""
     member = await org_store.user_by_login(conn, owner)
     if member is not None and member.id == user.user_id:
         return await _own_account(conn, user, name, seen)
@@ -186,8 +147,6 @@ async def _shared_account(
 
 
 async def list_shared(engine: AsyncEngine, user: Principal, seen: dict | None) -> list[SharedAccount]:
-    """The env accounts other members share with the caller through a live share for every run, by variable, owner
-    and name, as ``_shared_account`` gives each one, with the projects of those shares its owner binds it to."""
     async with UnitOfWork(engine) as conn:
         lent: dict[int, dict] = {}
         for row in await repository.lent(conn, user.user_id, await _shared_with(conn, user.user_id)):
@@ -213,9 +172,6 @@ async def list_shared(engine: AsyncEngine, user: Principal, seen: dict | None) -
 
 
 async def change(engine: AsyncEngine, user: Principal, name: str, body: AccountChange, seen: dict | None) -> Account:
-    """The caller's account ``name`` renamed, with its weight, priority or weekly budget changed, or paused or resumed;
-    a resume also ends its cooldown, save one that needs a new sign-in (``end_cooldown``). A new name another secret of
-    the caller has is 409; the audit row says it was renamed, never the names, which are the owner's to see."""
     async with UnitOfWork(engine) as conn:
         row = await repository.account(conn, user.user_id, name)
         if row is None:
@@ -246,11 +202,7 @@ async def change(engine: AsyncEngine, user: Principal, name: str, body: AccountC
         return found
 
 
-# Policies
-
-
 async def list_policies(engine: AsyncEngine, user: Principal) -> list[AccountPolicy]:
-    """The caller's own policies, by project."""
     async with UnitOfWork(engine) as conn:
         return [AccountPolicy(**row._mapping) for row in await repository.policies(conn, user.user_id)]
 
@@ -263,7 +215,6 @@ async def _policy(conn: AsyncConnection, user: Principal, project: str) -> Accou
 
 
 async def read_policy(engine: AsyncEngine, user: Principal, project: str) -> AccountPolicy:
-    """The caller's policy for ``project``, the defaults when they set none."""
     async with UnitOfWork(engine) as conn:
         await project_access(conn, user, project)
         return await _policy(conn, user, project)
@@ -281,7 +232,6 @@ def _policy_target(project: str, body: AccountPolicyWrite) -> str:
 
 
 async def put_policy(engine: AsyncEngine, user: Principal, project: str, body: AccountPolicyWrite) -> AccountPolicy:
-    """The caller's policy for ``project`` set whole; the writer role on it."""
     async with UnitOfWork(engine) as conn:
         access = await project_access(conn, user, project)
         if not holds(access.role, "writer"):
@@ -300,7 +250,6 @@ async def put_policy(engine: AsyncEngine, user: Principal, project: str, body: A
 
 
 async def drop_policy(engine: AsyncEngine, user: Principal, project: str) -> None:
-    """The caller's policy for ``project`` dropped: the defaults hold again. 404 when they set none."""
     async with UnitOfWork(engine) as conn:
         access = await project_access(conn, user, project)
         if not await repository.drop_policy(conn, user.user_id, access.project_id):

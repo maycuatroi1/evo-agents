@@ -1,10 +1,4 @@
-"""Dispatching: the runs of a plan's steps (POST /v1/projects/{p}/runs), a plan run (POST .../plan-runs) and an author
-run (POST .../author-runs), and what each refuses: a caller without writer, a worker not the caller's or one that could
-never claim the run, a repo without an origin, a step not ready, a plan the Curator made, and what the agent profile
-the dispatch names (the project's default without one) does not allow (``service.profiles``), and a caller whose
-primary seat in the org chart ended (``check_seat``). The night shift queues
-its runs through ``insert_run`` and ``unfit`` too (``evo_agents.hub.server.curator``, ``collect``, ``changes``):
-``insert_run`` gives a run whose values name no profile the project's default."""
+"""Dispatching the runs of a plan's steps, a plan run and an author run, and what each refuses."""
 
 from __future__ import annotations
 
@@ -59,7 +53,7 @@ from evo_agents.hub.server.workers.repository import placement as worker_placeme
 from evo_agents.hub.tables import core as tables
 from evo_agents.plugins.runtimes import is_plugin_runtime
 
-log = logging.getLogger("evo_agents.hub.server.runs")  # the package's one logger, as before it was split
+log = logging.getLogger("evo_agents.hub.server.runs")
 
 
 def check_dispatcher(access: ProjectAccess) -> None:
@@ -71,7 +65,6 @@ def check_dispatcher(access: ProjectAccess) -> None:
 
 
 async def check_seat(conn: AsyncConnection, user: Principal, what: str = "dispatching a run") -> None:
-    """403 when the caller's primary seat in the org chart ended, naming its unit and the day (plan org-chart, a5)."""
     reason = await ended_refusal(conn, user.user_id, user.login, what=what)
     if reason is not None:
         raise HTTPException(403, reason)
@@ -79,24 +72,19 @@ async def check_seat(conn: AsyncConnection, user: Principal, what: str = "dispat
 
 @dataclass(frozen=True)
 class Pinned:
-    """The worker a dispatch pins its runs to, as its last heartbeat reported it."""
-
     id: int
     name: str
     runtimes: dict
     checkouts: dict
     agent_version: str | None
-    run_kinds: tuple[str, ...] = ()  # the kinds of run its daemon said it runs
-    features: tuple[str, ...] = ()  # what its daemon said it does besides them (runs.HUB_FEATURES)
-    labels: tuple[str, ...] = ()  # its owner's labels, which an agent profile's worker axis may name
-    plugins: tuple[str, ...] = ()  # the plugins whose runtimes and environments its owner lets it take
-    pool: str | None = None  # the pool it is a node of, which an agent profile's worker axis may name
+    run_kinds: tuple[str, ...] = ()
+    features: tuple[str, ...] = ()
+    labels: tuple[str, ...] = ()
+    plugins: tuple[str, ...] = ()
+    pool: str | None = None
 
 
 async def pinnable(conn: AsyncConnection, user: Principal, access: ProjectAccess, worker_id: int) -> Pinned:
-    """403 unless worker ``worker_id`` is ``user``'s own, or one its owner shares and that serves the project while the
-    owner holds writer on it (``docs/workers.md``, Shared workers), and unless ``user`` dispatches from a web session
-    when the worker takes runs dispatched from the web only; 409 when it is revoked or does not serve the project."""
     w, wp = tables.workers, tables.worker_projects
     serves = exists().where(wp.c.worker_id == w.c.id, wp.c.project_id == access.project_id)
     query = select(
@@ -116,7 +104,7 @@ async def pinnable(conn: AsyncConnection, user: Principal, access: ProjectAccess
         worker_placement.pool_name(w).label("pool"),
     ).where(w.c.id == worker_id)
     row = (await conn.execute(query)).one_or_none()
-    if row is None or (row.owner_id != user.user_id and not row.shared_here):  # one answer for both, and for none
+    if row is None or (row.owner_id != user.user_id and not row.shared_here):
         raise HTTPException(
             403,
             f"a run goes only to a worker of the member who dispatches it or to one shared in project {access.name}, "
@@ -141,10 +129,6 @@ async def pinnable(conn: AsyncConnection, user: Principal, access: ProjectAccess
 async def identity_pin(
     conn: AsyncConnection, user: Principal, access: ProjectAccess, chosen: Chosen, names
 ) -> tuple[list[int], Pinned | None]:
-    """The ids of the browser identities a run under the agent profile ``chosen`` takes, those the dispatch ``names``
-    (``browsers.resolve``), else the one the profile hands every run (``browsers.profile_default``), and the node that
-    holds them, which the run is pinned to. 422 when that worker is no node of the agent's pool: nothing else takes
-    the run. ``([], None)`` for a run with no identity."""
     ids, worker_id = await browsers.resolve(conn, user, access, names)
     if not ids:
         ids, worker_id = await browsers.profile_default(conn, chosen.profile.id)
@@ -163,8 +147,6 @@ async def identity_pin(
 
 
 async def worker_as_pinned(conn: AsyncConnection, worker_id: int) -> Pinned | None:
-    """Worker ``worker_id`` as its last heartbeat reported it, for a run the hub hands out itself in its owner's name
-    (the Loop's, ``evo_agents.hub.server.loop.dispatch``): no check of who dispatches; None for no such worker."""
     w = tables.workers
     query = select(
         w.c.name,
@@ -205,11 +187,6 @@ def unfit(
     browser: bool = False,
     context: bool = False,
 ) -> list[str]:
-    """What keeps ``worker`` from ever claiming a run of ``kind`` over ``repos`` asking for ``runtime`` (a plan run
-    with a session per step when ``session_per_step``, a run with a Chromium of its own when ``browser``, a plan run
-    with repos it only reads when ``context``), as its last heartbeat reported it and the claim checks it; empty when
-    nothing does. A repo it has no checkout of keeps only an older daemon from it: one that says it clones them
-    (runs.CLONES_CHECKOUTS) clones it before the run starts."""
     problems = []
     if kind == "plan" and not runs.takes_plan_runs(worker.agent_version):
         problems.append(
@@ -240,7 +217,7 @@ def unfit(
             "runs: upgrade it and restart its daemon"
         )
     usable = [name for name in runs.RUNTIMES if available(worker.runtimes.get(name))]
-    if kind == "command":  # the machine's shell runs it, with no runtime
+    if kind == "command":
         pass
     elif runtime == "any" and not usable:
         problems.append("it reports no runtime available")
@@ -268,8 +245,6 @@ def unfit(
 def _fits(
     worker: Pinned | None, access: ProjectAccess, kind: str, repos: list[str], runtime: str, **wanted: bool
 ) -> None:
-    """409 when the run is pinned to a worker that cannot claim it, rather than a run that stays queued for good;
-    ``wanted`` names what else the run asks of it (``unfit``)."""
     if worker is None:
         return
     problems = unfit(worker, access.name, kind, repos, runtime, **wanted)
@@ -288,9 +263,6 @@ def _short(value) -> str | None:
 async def _refuse_without_origin(
     conn: AsyncConnection, access: ProjectAccess, user: Principal, repos: list[str], what: str
 ) -> None:
-    """409 when no origin is known for one of ``repos``, neither in the project nor in another one ``user`` holds a
-    grant on (``repo_origins``): no credential is leased for such a repo, a worker without a checkout of it has
-    nothing to clone, and the worker's preflight would fail the run before its agent starts."""
     origins = await repo_origins(conn, access.project_id, user.user_id, repos)
     unlisted = [name for name in dict.fromkeys(repos) if name not in origins]
     if unlisted:
@@ -306,10 +278,7 @@ async def _refuse_without_origin(
 async def _refuse_without_git_secret(
     conn: AsyncConnection, access: ProjectAccess, user: Principal, repos: list[str], what: str
 ) -> None:
-    """409 when the project's runs read one of ``repos`` with a git secret the hub holds and none a run of ``user``
-    would be leased (``credentials.service.coverage``): the run would queue, then fail its preflight on the worker
-    with "no git secret ... covers"."""
-    from evo_agents.hub.server.credentials.service import coverage  # its share rules read the runs' routes
+    from evo_agents.hub.server.credentials.service import coverage
 
     origins = await repo_origins(conn, access.project_id, user.user_id, repos)
     found = await coverage.uncovered(
@@ -328,11 +297,6 @@ async def _refuse_without_git_secret(
 
 
 class ActivePlanRun(IntegrityError):
-    """The plan run ``insert_run`` did not insert: its plan has a plan run active or parked already (``run_id``), which
-    ``runs_active_plan_key`` would refuse. An IntegrityError whose ``orig`` is a ``UniqueViolation``, as the refusal of
-    the index would be, so a dispatcher that caught that goes on as before; but no INSERT reached Postgres, whose log
-    named each refused one."""
-
     def __init__(self, plan_id: str, run_id: int):
         why = f"plan {plan_id} has plan run #{run_id} active already"
         super().__init__(str(insert(tables.runs)), None, psycopg.errors.UniqueViolation(why))
@@ -340,7 +304,6 @@ class ActivePlanRun(IntegrityError):
 
 
 async def active_plan_run(conn: AsyncConnection, project_id: int, plan_id: str) -> int | None:
-    """The plan run of the plan that ``runs_active_plan_key`` counts (queued, held, in review or parked), or None."""
     r = tables.runs
     query = select(r.c.id).where(
         r.c.project_id == project_id, r.c.plan_id == plan_id, r.c.kind == "plan", r.c.state.in_(tables.RUN_ACTIVE)
@@ -349,9 +312,6 @@ async def active_plan_run(conn: AsyncConnection, project_id: int, plan_id: str) 
 
 
 async def _refuse_active_plan_run(conn: AsyncConnection, values: dict) -> None:
-    """For a new plan run (not one that resumes a parked run, which ends first), take the plan's dispatch lock and
-    raise ActivePlanRun when the plan has a plan run active: every dispatcher of plan runs (a member, a cron job, the
-    night shift, the Curator's Builder, the Loop) passes over such a plan before its INSERT."""
     if values.get("kind") != "plan" or values.get("resume_of_run_id") is not None:
         return
     await lock_plan(conn, values["project_id"], values["plan_id"])
@@ -361,15 +321,6 @@ async def _refuse_active_plan_run(conn: AsyncConnection, values: dict) -> None:
 
 
 async def insert_run(conn: AsyncConnection, values: dict, who: run_autonomy.For | None = None) -> int:
-    """Insert a run with the column ``values`` in a savepoint and return its id; values that name no agent profile
-    take the project's default, a run of an agent in pool mode the selector and tolerations of the agent's pool
-    (``agent_placement.stamp``) with the labels net=<name> of the networks it needs (``run_networks.asked``), and every run its principal and autonomy snapshot (``run_autonomy.stamp``, ``who``
-    the principal when its kind does not say it). When the database refuses the row, the savepoint is rolled back and the IntegrityError,
-    with the psycopg error that says why in ``orig``, goes on to the caller, whose transaction stays usable. A stop of
-    autonomy that holds the run's principal refuses it, ``autonomy_hold.Stopped``, a 403, before anything is written,
-    and so does a request that carries a run's token, which starts no run (``runs.service.access_rules.refuse_new_run``), and an
-    archived project, ``project_archive.Archived``, a 409 that is a Stopped too. A plan run of a plan that has one
-    active is refused before the INSERT, with ActivePlanRun, an IntegrityError too."""
     run_access_rules.refuse_new_run()
     await project_archive.refuse_archived(conn, values["project_id"])
     await _refuse_active_plan_run(conn, values)
@@ -377,21 +328,19 @@ async def insert_run(conn: AsyncConnection, values: dict, who: run_autonomy.For 
     if "profile_id" not in values:
         default = await ensure_default(conn, values["project_id"])
         values = {**values, "profile_id": default.id, "profile_version": default.version}
-    values = await run_networks.asked(conn, values)  # net=<name> of each network it needs, the plan's worker_labels
-    values = await agent_placement.stamp(conn, values)  # an agent in pool mode: its pool's nodes take the run
+    values = await run_networks.asked(conn, values)
+    values = await agent_placement.stamp(conn, values)
     await run_networks.watch(conn, values)
     values = await run_autonomy.stamp(conn, values, who)
     if values.get("as_owner"):
-        values = {**values, "as_owner_since": func.now()}  # let at dispatch (run_access)
+        values = {**values, "as_owner_since": func.now()}
     await autonomy_hold.hold(conn, values.get("principal_id"))
     async with conn.begin_nested():
         return (await conn.execute(insert(r).values(**values).returning(r.c.id))).scalar_one()
 
 
 async def warned(conn: AsyncConnection, view: Run) -> Run:
-    """``view`` of a run the dispatch just queued, with the warning ``queue_fit`` gives when no worker can take it now.
-    It is read in a savepoint: a warning the hub cannot read leaves the dispatch as it was."""
-    from evo_agents.hub.server.runs.service import queue_fit  # it reads the candidates, whose controls import this
+    from evo_agents.hub.server.runs.service import queue_fit
 
     try:
         async with conn.begin_nested():
@@ -405,8 +354,6 @@ async def warned(conn: AsyncConnection, view: Run) -> Run:
 async def refuse_default_branch(
     conn: AsyncConnection, project_id: int, repo: str, branch: str | None, what: str
 ) -> None:
-    """422 when ``branch`` is the default branch of ``repo`` as the project's repo records it: the worker never pushes
-    a step run's branch to a default branch, so the run would only fail on its worker."""
     if branch is None:
         return
     pr = tables.project_repos
@@ -442,12 +389,6 @@ async def queue_run(
     placed: dict | None = None,
     as_owner: bool = False,
 ) -> int:
-    """Queue a run of step ``key`` of the plan ``held``, in the caller's transaction, taking the accounts ``picked``
-    by hand, under the agent profile ``chosen`` (the project's default without one), with its own layer of plugin
-    config ``plugin_config`` (checked already), with a Chromium of its own when ``browser`` or browser
-    ``identities`` (resolved already, the run ``pinned`` to their worker), the selector and tolerations
-    ``placed`` (the selector and tolerations a rerun keeps), and running as its owner when ``as_owner`` (``runs.service.access``, checked already);
-    HTTPException when the step may not run now."""
     body = held.body
     browser = browser or bool(identities)
     try:
@@ -491,13 +432,13 @@ async def queue_run(
         "browser_identities": list(identities),
         "as_owner": as_owner,
         **_listed(placed),
-        **({} if plugin_config is None else {"plugin_config": plugin_config}),  # a JSON null is no layer
+        **({} if plugin_config is None else {"plugin_config": plugin_config}),
         **({} if chosen is None else chosen.columns()),
     }
     try:
         run_id = await insert_run(conn, values)
     except IntegrityError as exc:
-        if isinstance(exc.orig, psycopg.errors.UniqueViolation):  # another dispatch of the step got in first
+        if isinstance(exc.orig, psycopg.errors.UniqueViolation):
             raise HTTPException(409, f"step {key} of plan {held.plan_id} has an active run already") from None
         if isinstance(exc.orig, psycopg.errors.CheckViolation):
             raise HTTPException(422, f"step {key}: its repo or branch name is not one a run can hold") from None
@@ -510,17 +451,14 @@ async def queue_run(
 
 
 async def refuse_curator_plan(conn: AsyncConnection, access: ProjectAccess, plan_id: str) -> None:
-    """409 for a plan the Curator made: the night shift alone runs it (``changes.refuse_manual_dispatch``)."""
     from evo_agents.hub.server.changes.service.policy import (
-        refuse_manual_dispatch,  # it queues runs through this package
+        refuse_manual_dispatch,
     )
 
     await refuse_manual_dispatch(conn, access.project_id, plan_id)
 
 
 def no_plan_run(activity: Activity, plan_id: str) -> None:
-    """409 while the plan has an active plan run, or a trace of a system that runs it has an active run: its steps
-    are that run's, or that trace's, until it ends."""
     if activity.plan_run is not None:
         raise HTTPException(
             409,
@@ -536,7 +474,6 @@ def no_plan_run(activity: Activity, plan_id: str) -> None:
 
 
 async def _picked(conn: AsyncConnection, user: Principal, access: ProjectAccess, body) -> Picked | None:
-    """The account ``body`` picks by hand for the run, checked (``service.accounts``); None when none is named."""
     if body.account is None:
         return None
     return await pick_account(conn, user, access, body.account, None)
@@ -551,13 +488,10 @@ def _picks(picked: Picked | None) -> tuple[Picked, ...]:
 
 
 def _listed(placed: dict | None) -> dict:
-    """The run columns of ``placed``: the selector and tolerations a rerun keeps (``controls._rerun_placement``)."""
     return {name: list(values) for name, values in (placed or {}).items()}
 
 
 async def dispatch_steps(engine, user: Principal, project: str, body: Dispatch) -> list[Run]:
-    """Queue a run of each step named, all of them or none; each one goes to a worker of the caller, and takes the
-    account named by hand, if one is."""
     keys = list(dict.fromkeys(str(step) for step in body.steps))
     run_access.refuse_onward(user, body.as_me)
     async with engine.begin() as conn:
@@ -618,18 +552,13 @@ async def dispatch_steps(engine, user: Principal, project: str, body: Dispatch) 
 
 
 def _pending(step) -> bool:
-    """Whether a step counts as pending: a status of pending or none, or a bare string, which has none."""
     return not isinstance(step, dict) or step.get("status") in (None, "pending")
 
 
-NO_PENDING = "has no pending step"  # in the refusal of a plan run of a plan with nothing to do (a cron job pauses)
+NO_PENDING = "has no pending step"
 
 
 def plan_run_repos(held) -> list[dict]:
-    """The repos of a plan run of the plan ``held``: the repo of each step not done, in plan order, each once with the
-    branch the plan's repos name for it, then each of the plan's ``context_repos`` it does not work in, which the run
-    only reads (``runs.READ_ONLY``, no branch). 409 when no step is pending, or a step not done names no repo and the
-    plan does not list exactly one."""
     body = held.body
     steps = body.get("steps") if isinstance(body.get("steps"), list) else []
     open_steps = [
@@ -658,9 +587,6 @@ def plan_run_repos(held) -> list[dict]:
 
 
 async def dispatch_plan_run(engine, user: Principal, project: str, body: PlanRunDispatch) -> Run:
-    """Queue a plan run: one run, on a worker of the caller's, that does every step of the plan not done yet, in one
-    agent session or, with ``session_per_step``, in a new session for each step; pinned to a worker whose daemon does
-    not say it runs that, 409."""
     run_access.refuse_onward(user, body.as_me)
     async with engine.begin() as conn:
         queued = await queue_plan_runs(conn, user, project, body)
@@ -685,18 +611,12 @@ async def dispatch_plan_run(engine, user: Principal, project: str, body: PlanRun
 
 
 async def queue_plan_run(conn: AsyncConnection, user: Principal, project: str, body: PlanRunDispatch, **columns) -> int:
-    """The checks and the insert of ``dispatch_plan_run`` in the caller's transaction, ``columns`` added to the run's
-    row (a cron job's ``cron_job_id``); the run's id, the first step run's when the hub split it
-    (``queue_plan_runs``). The refusals are its HTTPExceptions."""
     return (await queue_plan_runs(conn, user, project, body, **columns))[0]
 
 
 async def queue_plan_runs(
     conn: AsyncConnection, user: Principal, project: str, body: PlanRunDispatch, **columns
 ) -> list[int]:
-    """``queue_plan_run``, with the ids of every run it queued: the plan run's alone, or, when no ready node of the
-    agent's pool reaches at once every network the steps not done need (``run_networks.uncovered``), a step run of each
-    step ready, each asking its step's networks (plan workers-know-their-networks, criterion a4)."""
     access = await project_access(conn, user, project)
     check_dispatcher(access)
     await check_seat(conn, user)
@@ -708,7 +628,7 @@ async def queue_plan_runs(
     if activity.plan_run is not None:
         busy_now = plan_busy(body.plan_id, activity.plan_run)
         raise HTTPException(409, f"{busy_now}; nothing was dispatched: {cancel_first(activity.plan_run)}")
-    no_plan_run(activity, body.plan_id)  # a system's trace that runs the plan
+    no_plan_run(activity, body.plan_id)
     if activity.steps:
         key, active = min(activity.steps.items(), key=lambda item: item[1].id)
         busy = f"has run #{active.id}, {active.state}, dispatched by {active.dispatched_by}"
@@ -778,7 +698,7 @@ async def queue_plan_runs(
     try:
         run_id = await insert_run(conn, values)
     except IntegrityError as exc:
-        if isinstance(exc.orig, psycopg.errors.UniqueViolation):  # another plan run of the plan got in first
+        if isinstance(exc.orig, psycopg.errors.UniqueViolation):
             busy = f"plan {held.plan_id} has an active plan run already; nothing was dispatched"
             raise HTTPException(409, busy) from None
         if isinstance(exc.orig, psycopg.errors.CheckViolation):
@@ -798,8 +718,6 @@ async def queue_plan_runs(
 
 
 async def _split_steps(conn: AsyncConnection, access: ProjectAccess, held, chosen: Chosen) -> list[str]:
-    """The keys of the steps ready to run of the plan ``held``, when the hub splits its plan run into step runs
-    (``run_networks.uncovered``); [] when it does not."""
     also = await run_networks.defaults(conn, access.project_id)
     if not await run_networks.uncovered(conn, chosen.profile.id, held.body, also):
         return []
@@ -808,7 +726,6 @@ async def _split_steps(conn: AsyncConnection, access: ProjectAccess, held, chose
 
 
 async def _split_run(conn, access: ProjectAccess, user: Principal, project: str, held, key: str, activity, step_runs):
-    """A step run of step ``key`` in place of the plan run of ``held``, with the audit row and the event that say so."""
     from evo_agents.hub.server.runs.service.state import write_event
 
     run_id = await queue_run(conn, access, user, held, key, activity.steps, **step_runs)
@@ -828,10 +745,6 @@ async def _split_run(conn, access: ProjectAccess, user: Principal, project: str,
 async def author_repos(
     conn: AsyncConnection, project_id: int, project: str, checkouts: dict | None
 ) -> list[dict] | None:
-    """The repos of an author run of ``project`` on a worker with ``checkouts``: the project's harness first, where
-    plans live, then each repo of the project the worker has a checkout of (every one for ``checkouts`` None, a run
-    pinned to no worker, whose worker leaves out those it has no checkout of), in name order, each with no branch,
-    since an author run's worktrees are detached. None when the project was registered without its harness."""
     p, pr = tables.projects, tables.project_repos
     path = (await conn.execute(select(p.c.harness_path).where(p.c.id == project_id))).scalar_one_or_none()
     harness = author.harness_repo(path)
@@ -846,7 +759,6 @@ async def author_repos(
 
 
 async def _author_repos(conn: AsyncConnection, access: ProjectAccess) -> list[dict]:
-    """``author_repos`` on any worker; 409 when the project was registered without its harness."""
     repos = await author_repos(conn, access.project_id, access.name, None)
     if repos is None:
         raise HTTPException(
@@ -859,8 +771,6 @@ async def _author_repos(conn: AsyncConnection, access: ProjectAccess) -> list[di
 
 
 async def dispatch_author_run(engine, user: Principal, project: str, body: AuthorRunDispatch) -> Run:
-    """Queue an author run: a plan written from the caller's request, with create-exec-plan, on the worker of the
-    caller's it names, or on any that its selector and tolerations let claim it (``evo_agents.hub.author``)."""
     async with engine.begin() as conn:
         access = await project_access(conn, user, project)
         check_dispatcher(access)
@@ -877,7 +787,7 @@ async def dispatch_author_run(engine, user: Principal, project: str, body: Autho
         if body.plan_id is not None:
             held = await plan_service.visible(conn, access, body.plan_id, None)
             from evo_agents.hub.server.changes.service.policy import (
-                refuse_manual_dispatch,  # it queues runs through this package
+                refuse_manual_dispatch,
             )
 
             await refuse_manual_dispatch(conn, access.project_id, body.plan_id)

@@ -1,32 +1,5 @@
-"""The agent profile of a run (``evo_agents.hub.profiles``) where runs are dispatched, rerun, claimed and handed out.
-
-A dispatch names a profile by handle or none, which means the project's default (``profile_store.ensure_default``).
-``choose`` first refuses a runtime the project does not register (``plugin_runtimes.check``), then resolves the
-profile and checks what the dispatch asks against its allowlists, each refusal a 422 that says which allowlist leaves
-what out: the run's project (a profile of another project needs the dispatcher to be a
-writer there too, and its project axis to name this one), the runtime (a plugin's runtime as one of the core's; any,
-which takes a runtime of the core, needs the axis to allow one), the model (none named on a profile that limits
-models takes the first it allows), the worker it is pinned to or, unpinned, at least one worker of the dispatcher's
-the profile allows, the account picked by hand (and one for a variable the agent has accounts of its own for), the environment (at least one of the axis's allowlist registered in
-the project, ``plugin_environments.check``), and for an author run the skill create-exec-plan. A deleted profile takes
-no new run (422). A worker pinned to the run whose daemon does not apply profiles, for a profile that needs one
-(``profiles.needs_worker``), that could never take an environment the profile allows, or that could never build the
-agent packs it attaches (``profiles.packs_unfit``), is 409, as for any worker that could never claim the run.
-
-A run records the profile and the version it was dispatched under; the claim applies that version's rules
-(``claim_clause``): a worker takes the run only when the worker axis names it or one of its labels, the runtime axis
-one of its runtimes, the environment axis host or an environment of a plugin the worker takes, and, for a profile
-that needs it, when its daemon says it applies profiles, and for one that attaches agent packs, when its daemon says it
-builds them (``runs.AGENT_PACKS``) and its owner accepted each pack's plugin. A run asking for any runtime gets the first of the worker's
-runtimes of the core that the profile allows (``pick_runtime``); a run of a plugin's runtime keeps the one it asked
-for. Its environment is the first of the axis's allowlist the worker takes (``plugin_environments.pick``), the host
-for an axis that allows all. A run under a profile that is not its project's default that would run on Claude Code
-there goes only to a daemon that gives its agent a config dir of its own (``runs.AGENT_HOME``), and its claim says so
-(``own_home``). The claimed run carries the
-profile at its version (``run_profile``) for its worker, and the person who dispatched it (``run_origin``), whom the
-worker names as co-author of the commits its agent authors. A run without a profile, one from before schema 0030, is
-claimed as before.
-"""
+"""The agent profile of a run where runs are dispatched, rerun, claimed and handed out; each refusal of an allowlist is
+a 422 that says which allowlist leaves what out."""
 
 from __future__ import annotations
 
@@ -59,11 +32,9 @@ NOTHING = "nothing was dispatched"
 
 @dataclass(frozen=True)
 class Chosen:
-    """The profile a run goes under, and the model it takes."""
-
     profile: Profile
     model: str | None
-    gateway: str | None = None  # the prefix of a model the run takes through the gateway (``gateway.service.accounts``)
+    gateway: str | None = None
 
     def columns(self) -> dict:
         return {
@@ -73,22 +44,17 @@ class Chosen:
         }
 
     def audit_text(self) -> str:
-        """How the audit row of the dispatch names the profile: not at all for the project's default, so the row of a
-        dispatch that names none reads as before profiles; `` profile=@<handle>:v<version>`` for any other."""
         return "" if self.profile.is_default else f" profile={self.profile.tag}"
 
 
 @dataclass(frozen=True)
 class Asked:
-    """What a dispatch asks of the profile it names: the kind of run, the runtime and model, the worker it is pinned
-    to (``dispatch.Pinned``), when it is, and the accounts picked by hand (``accounts.Picked``)."""
-
     kind: str
     runtime: str
     model: str | None
     pinned: object | None = None
     picked: tuple = ()
-    selector: tuple = ()  # the labels the run asks of its worker, and the taints it tolerates (worker_placement)
+    selector: tuple = ()
     tolerations: tuple = ()
 
 
@@ -97,9 +63,6 @@ def _refuse(profile: Profile, why: str) -> HTTPException:
 
 
 async def profile_named(conn: AsyncConnection, user: Principal, access: ProjectAccess, handle: str) -> Profile:
-    """The profile ``handle`` for a run of ``access``'s project: 404 when the caller sees none of that handle, 403
-    when it belongs to another project the caller does not write to, 422 when it was deleted or its project axis
-    leaves this project out."""
     profile = await by_handle(conn, handle)
     missing = HTTPException(
         404, f"no agent @{handle} that you can see: see `evo-agents hub agent list --project {access.name}`"
@@ -157,8 +120,6 @@ def _runtime(profile: Profile, asked: Asked) -> None:
 
 
 def _rest(profile: Profile, asked: Asked) -> None:
-    """The account picked by hand, the skill of an author run, and a pinned worker that does not apply profiles or
-    cannot build the profile's agent packs."""
     for picked in asked.picked:
         if not profiles.allows(profile.permissions, "credential", picked.name):
             raise _refuse(profile, f"does not allow the credential {picked.name} picked as the run's account")
@@ -178,8 +139,6 @@ def _rest(profile: Profile, asked: Asked) -> None:
 
 
 async def _own_account(conn: AsyncConnection, profile: Profile, asked: Asked) -> None:
-    """422 when an account is picked by hand for a variable the agent has accounts of its own for
-    (``agent_accounts``): its runs take those, whoever dispatches them, and never the dispatcher's."""
     if not asked.picked:
         return
     s = tables.secrets
@@ -205,7 +164,6 @@ async def _own_account(conn: AsyncConnection, profile: Profile, asked: Asked) ->
 
 
 def _pinned_packs(profile: Profile, pinned) -> None:
-    """409 when the run is pinned to a worker that could never build the agent packs the profile attaches."""
     if pinned is None:
         return
     why = profiles.packs_unfit(
@@ -224,8 +182,6 @@ def _pinned_packs(profile: Profile, pinned) -> None:
 
 
 async def _environment(conn: AsyncConnection, access: ProjectAccess, profile: Profile, asked: Asked) -> None:
-    """422 when the profile allows no environment the project registers; 409 when the run is pinned to a worker that
-    could never take one of those it allows."""
     usable = await plugin_environments.check(conn, access.project_id, access.name, profile.handle, profile.permissions)
     pinned = asked.pinned
     if pinned is None:
@@ -248,15 +204,12 @@ async def _environment(conn: AsyncConnection, access: ProjectAccess, profile: Pr
 async def choose(
     conn: AsyncConnection, user: Principal, access: ProjectAccess, handle: str | None, asked: Asked
 ) -> Chosen:
-    """The profile a run of ``access``'s project goes under: the one ``handle`` names, or the project's default; with
-    the model it takes. HTTPException when the project does not register the runtime asked for, or the profile refuses
-    what the dispatch asks."""
     await plugin_runtimes.check(conn, access.project_id, access.name, asked.runtime)
     profile = await ensure_default(conn, access.project_id) if handle is None else None
     if profile is None:
         profile = await profile_named(conn, user, access, handle)  # pyright: ignore[reportArgumentType]  # no default: 404
     if (why := pool_accounts.needs_pool(profile, access.name)) is not None:
-        raise HTTPException(422, why)  # a run of it would wait for an account no one can give it
+        raise HTTPException(422, why)
     _runtime(profile, asked)
     await _environment(conn, access, profile, asked)
     model = _model(profile, asked.model)
@@ -266,7 +219,6 @@ async def choose(
 
 
 async def _gateway(conn, user: Principal, access: ProjectAccess, profile: Profile, asked: Asked, model) -> str | None:
-    """The prefix of the run's model when it goes through the gateway, checked (``gateway.service.accounts.check_dispatch``)."""
     asker = Asker(
         0,
         user.user_id,
@@ -283,31 +235,22 @@ async def _gateway(conn, user: Principal, access: ProjectAccess, profile: Profil
 async def rerun_choice(
     conn: AsyncConnection, user: Principal, access: ProjectAccess, run_id: int, asked: Asked
 ) -> Chosen:
-    """The profile a rerun of run ``run_id`` goes under: that run's profile at its version now, checked again; the
-    project's default for a run from before schema 0030."""
     r = tables.runs
     profile_id = (await conn.execute(select(r.c.profile_id).where(r.c.id == run_id))).scalar_one_or_none()
     profile = None if profile_id is None else await by_id(conn, profile_id)
     return await choose(conn, user, access, None if profile is None else profile.handle, asked)
 
 
-# Claiming
-
-
 def profile_rules():
-    """The permissions of the profile version of the run being claimed, and the version's row (correlated)."""
     v = tables.agent_profile_versions
     return v, v.c.body["permissions"]
 
 
 def allows_all(permissions, axis: str):
-    """Whether ``axis`` of the version's permissions allows all; an axis the version does not name does."""
     return func.coalesce(permissions[axis]["mode"].astext, profiles.ALL) == profiles.ALL
 
 
 def _packs_fit(version, features, plugins):
-    """Whether a worker whose daemon says ``features`` and whose owner accepted ``plugins`` builds every agent pack of
-    the profile ``version`` (correlated): one that attaches none (or a version from before packs) always."""
     packs = version.c.body["packs"]
     if runs.AGENT_PACKS not in (features or ()):
         return func.coalesce(func.jsonb_array_length(packs), 0) == 0
@@ -324,11 +267,6 @@ def claim_clause(
     environments: list[str] = (),
     plugins: list[str] = (),
 ) -> object:
-    """Whether the profile of a queued run (``runs``, correlated) lets this worker take it: one of its ``runtimes`` of the
-    core on the runtime axis, or for a run of a plugin's runtime one of its ``plugin_runtimes``, host or one of the plugins' ``environments`` it takes on the environment axis, a
-    daemon that applies profiles (``features``) when the profile needs one, and one that builds agent packs when it
-    attaches some, each of a plugin of ``plugins``, those its owner accepted. Always for a run without a profile. And,
-    for a run with an autonomy snapshot, the workers, environments and daemon it allows (``run_autonomy.claim_clause``)."""
     r = tables.runs
     v, permissions = profile_rules()
     allow = permissions["runtime"]["allow"]
@@ -359,9 +297,6 @@ CLAUDE = "claude-code"
 
 
 def _default_or_not_claude(permissions, runtimes: list[str]):
-    """Whether a worker whose daemon gives no agent a config dir of its own (``runs.AGENT_HOME``) may take the run
-    being claimed (correlated): one under its project's default profile, or one that does not run on Claude Code here,
-    neither asking for it nor, asking for any, getting it from ``pick_runtime`` among the worker's ``runtimes``."""
     r, ap = tables.runs, tables.agent_profiles
     default = select(ap.c.is_default).where(ap.c.id == r.c.profile_id).correlate(r).scalar_subquery()
     allow = permissions["runtime"]["allow"]
@@ -386,8 +321,6 @@ def _default_or_not_claude(permissions, runtimes: list[str]):
 
 
 def runtime_rule(axis: str = "runtime"):
-    """``axis`` (the runtime axis unless named) of the profile version of the run being claimed (correlated); NULL
-    without a profile, or for an axis the version does not name."""
     r = tables.runs
     v, permissions = profile_rules()
     return (
@@ -398,8 +331,6 @@ def runtime_rule(axis: str = "runtime"):
 
 
 def run_packs():
-    """The agent packs of the profile version of the run being claimed (correlated), as the version stores them; NULL
-    without a profile, or for a version from before packs."""
     r, v = tables.runs, tables.agent_profile_versions
     return (
         select(v.c.body["packs"])
@@ -409,8 +340,6 @@ def run_packs():
 
 
 def pick_runtime(asked: str, runtimes: list[str], rule: dict | None) -> str:
-    """The runtime of a claimed run: the one it asked for, or for ``any`` the first of ``runtimes``, the worker's of the
-    core, the profile's runtime axis ``rule`` allows (``claim_clause`` made sure there is one)."""
     if asked != "any":
         return asked
     allow = profiles.allowed({"runtime": rule}, "runtime") if rule else None
@@ -418,8 +347,6 @@ def pick_runtime(asked: str, runtimes: list[str], rule: dict | None) -> str:
 
 
 async def own_home(conn: AsyncConnection, run_id: int) -> bool:
-    """Whether run ``run_id`` went under a profile that is not its project's default, whose claude-code agent gets a
-    config dir of its own (``runs.AGENT_HOME``); False for a run without a profile."""
     r, ap = tables.runs, tables.agent_profiles
     query = select(ap.c.is_default).join_from(r, ap, ap.c.id == r.c.profile_id).where(r.c.id == run_id)
     default = (await conn.execute(query)).scalar_one_or_none()
@@ -427,8 +354,6 @@ async def own_home(conn: AsyncConnection, run_id: int) -> bool:
 
 
 async def owner_setup(conn: AsyncConnection, run_id: int) -> bool:
-    """Whether run ``run_id`` is one of its project's default agent in pool mode, whose claude-code agent keeps the
-    owner's Claude Code setup in its config dir of its own, all but the login (``RunSpec.owner_setup``)."""
     r, ap = tables.runs, tables.agent_profiles
     query = select(ap.c.is_default).join_from(r, ap, ap.c.id == r.c.profile_id).where(r.c.id == run_id)
     default = (await conn.execute(query)).scalar_one_or_none()
@@ -436,8 +361,6 @@ async def owner_setup(conn: AsyncConnection, run_id: int) -> bool:
 
 
 async def run_origin(conn: AsyncConnection, run_id: int) -> RunOrigin:
-    """The person who dispatched run ``run_id``, with their GitHub login and id, whom its worker names as co-author of
-    the commits its agent authors."""
     r, u = tables.runs, tables.users
     query = select(u.c.login, u.c.github_id).join_from(r, u, u.c.id == r.c.dispatched_by).where(r.c.id == run_id)
     row = (await conn.execute(query)).one()
@@ -445,7 +368,6 @@ async def run_origin(conn: AsyncConnection, run_id: int) -> RunOrigin:
 
 
 async def run_profile(conn: AsyncConnection, run_id: int) -> RunProfile | None:
-    """The profile of run ``run_id`` at the version the run went under; None for a run without one."""
     r, v = tables.runs, tables.agent_profile_versions
     query = (
         select(v.c.version, v.c.body)

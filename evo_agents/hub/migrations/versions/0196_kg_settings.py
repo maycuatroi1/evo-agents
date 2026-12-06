@@ -1,20 +1,4 @@
-"""The KG settings of a project and the history of their changes.
-
-Revision ID: 0196
-Revises: 0195
-Create Date: 2026-11-04
-
-kg_settings is new (plan kg-data-profile-curator, criterion a4): one row a project holding the settings that differ
-from the defaults (``evo_agents.kg.settings``: the weight of the ranking by meaning, the BM25 column weights, the
-length from which a body is cut into passages and the passage length, the characters embedded, the strategy). A
-project without a row is tuned by the defaults, and the table starts empty, so every project ranks as before. The
-semantic mode and model stay in kg_semantic.
-
-kg_settings_changes is the history: each change with who made it (a member, or the run of a Curator agent), when, why,
-the figures it cites, the values before and after, and for an undo the change it undid.
-
-Only tables are added. Going back drops both.
-"""
+"""The KG settings of a project and the history of their changes."""
 
 import sqlalchemy as sa
 from alembic import op
@@ -26,7 +10,7 @@ depends_on = None
 
 SETTINGS = "kg_settings"
 CHANGES = "kg_settings_changes"
-KINDS = ("set", "undo")  # a copy of evo_agents.hub.tables_kg.SETTINGS_KINDS, never an import
+KINDS = ("set", "undo")
 
 
 def upgrade() -> None:

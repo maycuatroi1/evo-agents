@@ -36,7 +36,6 @@ def duplicates(names: list[str]) -> list[str]:
 
 
 def checked(name: str, body: Registration) -> ProjectRules:
-    """The project's rules from ``body``; 422 naming every reference the ladder does not resolve."""
     problems = []
     for key, names in (("levels", body.levels), ("locations", body.locations)):
         if duplicates(names):
@@ -69,7 +68,6 @@ def checked(name: str, body: Registration) -> ProjectRules:
 
 
 def desired_of(body: Registration, rules: ProjectRules) -> dict:
-    """What the hub should hold for the project, in the form ``repository.held`` reads it back."""
     return {
         "levels": body.levels,
         "locations": body.locations,
@@ -81,7 +79,6 @@ def desired_of(body: Registration, rules: ProjectRules) -> dict:
 
 
 async def check_grants(conn: AsyncConnection, name: str, project_id: int, levels: list[str]) -> None:
-    """409 when a grant reaches a level the new ladder drops."""
     stranded = await repository.stranded_grants(conn, project_id, levels)
     if stranded:
         held = ", ".join(f"{login} ({level})" for login, level in stranded)
@@ -119,7 +116,6 @@ def _project(row, user: Principal, sinks: dict[int, list[Sink]], repos: dict[int
 async def projects_of(
     conn: AsyncConnection, user: Principal, name: str | None = None, page: Page = WHOLE, *, archived: bool = True
 ) -> list[Project]:
-    """The projects ``user`` sees (only ``name`` when given) on ``page``, with their sinks and repos."""
     rows = await repository.visible_rows(
         conn, user.user_id, user.admin, user.run_project, name, page=page, archived=archived
     )
@@ -142,7 +138,6 @@ async def list_projects(engine: AsyncEngine, user: Principal, page: Page, archiv
 
 
 async def project_view(conn: AsyncConnection, user: Principal, project: str) -> Project:
-    """Project ``project`` as ``user`` sees it, archived or not; 404 when they do not see it."""
     found = await projects_of(conn, user, project)
     if not found:
         raise HTTPException(404, not_found(project))
@@ -155,7 +150,6 @@ async def show(engine: AsyncEngine, user: Principal, project: str) -> Project:
 
 
 async def refuse_agent_handle(conn: AsyncConnection, name: str) -> None:
-    """409 when ``name`` is the handle of an agent of another project: a project's default agent is @<its name>."""
     owner = await handle_owner(conn, name)
     if owner is not None:
         raise HTTPException(
@@ -166,9 +160,6 @@ async def refuse_agent_handle(conn: AsyncConnection, name: str) -> None:
 
 
 async def create_project(conn: AsyncConnection, user: Principal, project: str, fields: dict, top: str) -> int | None:
-    """Insert the new project ``project`` as a hub admin, or as a member spending a right to register one, who becomes
-    its admin at level ``top``; None when another request registered it a moment ago, and the right stays unused.
-    ``register`` and a project made from an upload (``evo_agents.hub.server.kg.service.upload_project``) call it."""
     right = None if user.admin else await invites.register_right(conn, user)
     if not user.admin and right is None:
         raise HTTPException(403, refusal(project))
@@ -182,7 +173,6 @@ async def create_project(conn: AsyncConnection, user: Principal, project: str, f
 
 
 async def register(engine: AsyncEngine, user: Principal, project: str, body: Registration) -> Registered:
-    """Register ``project`` from its harness, or bring the hub's copy up to date with it."""
     rules = checked(project, body)
     desired = desired_of(body, rules)
     cluster, workspace, harness_path = desired["harness"]
@@ -200,13 +190,13 @@ async def register(engine: AsyncEngine, user: Principal, project: str, body: Reg
         if project_id is None:
             project_id = await create_project(conn, user, project, fields, desired["levels"][-1])
             created = project_id is not None
-            if not created:  # registered by another request a moment ago: this one updates it
+            if not created:
                 project_id = await repository.locked_id(conn, project, one=True)
         assert project_id is not None
         changed = created
         if not created:
             role = await repository.grant_role(conn, user.user_id, project_id)
-            role = scoped_grant(user, body.levels, role, None)[0] if role else None  # a run's agent: writer
+            role = scoped_grant(user, body.levels, role, None)[0] if role else None
             if not user.admin and role != "admin":
                 raise HTTPException(403, refusal(project))
             changed = await repository.held(conn, project_id) != desired
@@ -219,5 +209,5 @@ async def register(engine: AsyncEngine, user: Principal, project: str, body: Reg
             await repository.write_children(conn, project_id, desired)
             action = audit.PROJECT_REGISTER if created else audit.PROJECT_UPDATE
             await audit.record(conn, actor_id=user.user_id, token_id=user.token_id, action=action, target=project)
-        (info,) = await projects_of(conn, user, project)  # a hub admin or a project admin sees it
+        (info,) = await projects_of(conn, user, project)
     return Registered(**info.model_dump(), created=created, changed=changed)

@@ -1,26 +1,4 @@
-"""The worker's reading of each uploaded archive (``hub kg upload``) into the items of its source: the job
-``hub.extract_uploads``, every minute, one pass at a time.
-
-An upload the hub took in full waits in state ``extracting`` (``evo_agents.hub.server.kg.routes.uploads``). The pass takes
-each, oldest first:
-
-1. it reads the archive from the blob store into a temporary file under the hub's data directory, its SHA-256
-   counted on the way; an archive gone, or not the size and SHA-256 sent, fails the upload;
-2. it walks the archive entry by entry (``evo_agents.kg.archive``), never unpacking it, and turns each file into
-   items (``evo_agents.kg.extract.office``), written as gzipped JSON lines next to the archive (``blobs.items_key``);
-3. in one transaction, the upload becomes ``extracted`` with its report, and the uploads of the same source read
-   before it are released: their report says which upload replaced them and loses its items, so the source holds the
-   new snapshot only, and a file the new archive lacks leaves the graph with the next build. A build is queued when
-   the project has a knowledge config (``kg_build.queue_build``);
-4. once that commits, the released archives and their items leave the blob store.
-
-The report: ``files`` read, ``skipped`` entries by reason, ``assets`` (files kept by path and size only) by reason,
-``items`` (their count and the size of the stored file) and ``paths``, the first ``archive.MAX_NOTED`` entries
-skipped or kept as assets with their reason. The paths are shown only to members whose grant sees the upload's label
-(``server.kg.routes.uploads``); the log holds upload ids, counts and reasons only, never a path or a file's text.
-
-The blob store not answering leaves an upload in ``extracting`` for the next pass; any other error fails it.
-"""
+"""The worker's reading of each uploaded archive into the items of its source (job ``hub.extract_uploads``)."""
 
 from __future__ import annotations
 
@@ -58,15 +36,11 @@ READ_ERRORS = (OSError, zipfile.BadZipFile, tarfile.TarError, EOFError, RuntimeE
 
 @dataclass(frozen=True)
 class Extracted:
-    """What reading one archive gave: its report, or why it failed."""
-
     report: dict | None = None
     error: str | None = None
 
 
 def read_archive(path: Path, source: str, out: Path, spool: Path) -> dict:
-    """Write the items of the archive at ``path`` as source ``source`` gives them into ``out`` (gzipped JSON lines,
-    one item each, an id once); the report of the read, without the stored size. Blocking."""
     skipped: Counter = Counter()
     assets: Counter = Counter()
     noted: list[dict] = []
@@ -104,8 +78,6 @@ def _note(noted: list[dict], path: str, reason: str) -> None:
 
 
 def extract(store: BlobStore, row, work: Path) -> Extracted:
-    """Read upload ``row``'s archive from the blob store, check it, and store its items next to it. Blocking; raises
-    BlobStoreUnavailable when the store does not answer."""
     work.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=work, prefix="upload-") as tmp:
         folder = Path(tmp)
@@ -136,7 +108,6 @@ async def _fail(engine: AsyncEngine, upload_id: int, error: str) -> None:
 
 
 async def _queue(manager: JobManager, conn: AsyncConnection, project_id: int, upload_id: int) -> int | None:
-    """The build queued for the project, when it has a knowledge config on the hub."""
     configs, projects = tables.kg_configs, tables.projects
     found = await conn.execute(
         select(projects.c.name)
@@ -155,14 +126,11 @@ async def _queue(manager: JobManager, conn: AsyncConnection, project_id: int, up
 
 
 def _released(report: dict | None, object_key: str, by: int) -> tuple[dict, list[str]]:
-    """A released upload's report, without its items, naming the upload that replaced it; its keys to delete."""
     kept = {key: value for key, value in (report or {}).items() if key != "items"}
     return {**kept, "replaced_by": by}, [object_key, items_key(object_key)]
 
 
 async def finish(engine: AsyncEngine, manager: JobManager, upload_id: int, object_key: str, report: dict) -> list[str]:
-    """Record upload ``upload_id`` as read with ``report``, release the uploads of its source it replaces, and queue a
-    build, in one transaction; the keys to delete from the blob store once it commits."""
     u = tables.kg_uploads
     async with engine.begin() as conn:
         row = (
@@ -184,7 +152,7 @@ async def finish(engine: AsyncEngine, manager: JobManager, upload_id: int, objec
         same = [other for other in others if graph_source(other.source) == source and "items" in (other.report or {})]
         newer = [other.id for other in same if other.id > upload_id]
         keys: list[str] = []
-        if newer:  # a later upload of the source was read first: this one is released at once
+        if newer:
             report, keys = _released(report, object_key, max(newer))
         for other in same:
             if other.id < upload_id:
@@ -208,8 +176,6 @@ async def finish(engine: AsyncEngine, manager: JobManager, upload_id: int, objec
 
 
 async def extract_one(context, manager: JobManager, upload_id: int) -> str:
-    """Read one upload waiting in ``extracting`` (see the module): ``extracted``, ``failed``, ``waiting`` (the blob
-    store did not answer) or ``gone``."""
     engine, store = context.engine, context.blobs
     u = tables.kg_uploads
     async with engine.connect() as conn:
@@ -253,7 +219,6 @@ async def extract_one(context, manager: JobManager, upload_id: int) -> str:
 
 
 async def extract_pending(context, manager: JobManager) -> dict:
-    """``extract_one`` of each upload waiting in ``extracting``, oldest first; how many ended each way."""
     u = tables.kg_uploads
     async with context.engine.connect() as conn:
         ids = list((await conn.execute(select(u.c.id).where(u.c.state == "extracting").order_by(u.c.id))).scalars())

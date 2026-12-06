@@ -20,6 +20,5 @@ def enabled_version_query():
 
 
 async def enabled_version(conn: AsyncConnection, plugin: str, project: str):
-    """The installed version of plugin ``plugin``, turned on and enabled in ``project``, or None."""
     query = enabled_version_query().where(tables.plugins.c.name == plugin, tables.projects.c.name == project)
     return (await conn.execute(query)).first()

@@ -1,36 +1,5 @@
-"""``evo-agents hub kg push`` and ``kg sync --push``: send the runs of a project's corpus that the hub lacks.
-
-For a project: send its knowledge config (``evo_agents.hub.kg.protocol.knowledge_config``), ask which runs the hub has,
-then push every finished run here that it has not ingested, oldest first, in the three steps the hub takes
-(``evo_agents.hub.server.kg``): upload the log through a presigned PUT, have the hub check it, upload and commit the
-blobs it says it lacks, commit the run. A log the hub holds already from an attempt that stopped half way is named by
-its hash instead of being uploaded again. Every run the hub says it has ingested, of those whose log is here, is
-recorded in the corpus (``Corpus.record_on_hub``).
-
-The hub reads every upload back from its blob store when it is committed, a few round trips each, so a commit takes
-longer the more it carries: 0.2.0 hubs on R2 needed about 90 ms per upload, and one commit of 459 outlasted the
-30 seconds a request waited. Blobs therefore go in batches of at most COMMIT_BATCH uploads and COMMIT_BYTES bytes,
-each asked for, PUT (PARALLEL_PUTS at a time) and committed before the next, so no presigned URL waits long enough
-to expire. A commit waits ``commit_timeout`` for its answer and the log check ``log_timeout``, both grown from the
-work they carry. A commit that got no answer may still finish on the hub: the push asks which of the batch's blobs
-the project holds for as long again before it calls the batch failed.
-
-Every step is idempotent (the hub keeps blobs by hash and runs by id), so a run that fails on the way for a reason
-that may pass (no answer, a refused connection, 408, 429, 502, 503, 504) is pushed again from its start, at most
-RUN_ATTEMPTS times with RETRY_DELAYS between them; the hub answers what it has already and only the rest is sent. A
-PUT to the blob store is tried under PUT_RETRY. ``progress``, when given, receives a line per run and per batch
-(``hub kg push`` prints them on stderr).
-
-A run of a source whose own label the project's hub sink does not clear never leaves the machine: it is counted as
-kept here, not sent to be refused. A run the hub refuses (an item raised above the hub sink, a blob over the size
-limit) is reported and the next run goes on. A hub that cannot be reached or refuses the project stops that project;
-a credential it refuses stops everything. ``push_all`` pushes every project of this machine's projects.json that the
-caller may push to on the hub and says why it skipped the others. The worker on duty for a project's night shift pushes
-the same way with its own token, through ``worker_routes`` and without sending the config
-(``evo_agents.worker.kg_sync``).
-
-Standard library only, like the rest of the client.
-"""
+"""``evo-agents hub kg push`` and ``kg sync --push``: send the runs of a project's corpus that the hub lacks
+(docs/hub.md, Knowledge graphs)."""
 
 from __future__ import annotations
 
@@ -49,32 +18,32 @@ from evo_agents.infra.retry import RetryPolicy, Steps
 from evo_agents.kg.project import Project, ProjectError
 
 MiB = 1024 * 1024
-COMMIT_BATCH = 100  # uploads in one blob commit
-COMMIT_BYTES = 256 * MiB  # bytes in one blob commit; a larger blob goes alone
+COMMIT_BATCH = 100
+COMMIT_BYTES = 256 * MiB
 PARALLEL_PUTS = 8
-BASE_TIMEOUT = 30.0  # seconds any request may take, as Hub's default
-SECONDS_PER_UPLOAD = 0.5  # what a commit may take per upload; 0.2.0 hubs needed about 0.09 on R2
-READ_RATE = 8 * MiB  # bytes per second the hub reads uploads back at, at the least
-LOG_READ_RATE = 1 * MiB  # bytes of a run log per second the hub checks, reading it twice and labelling every item
-SETTLE_INTERVAL = 5.0  # seconds between asking whether a commit that got no answer finished after all
+BASE_TIMEOUT = 30.0
+SECONDS_PER_UPLOAD = 0.5
+READ_BYTES_PER_SECOND = 8 * MiB
+LOG_READ_BYTES_PER_SECOND = 1 * MiB
+SETTLE_INTERVAL_SECONDS = 5.0
 RUN_ATTEMPTS = 3
-RETRY_DELAYS = (10.0, 30.0)  # seconds before the second and the third attempt at a run
-TRANSIENT = frozenset({408, 429, 502, 503, 504})  # answers that may not come again
+RETRY_DELAYS = (10.0, 30.0)
+TRANSIENT = frozenset({408, 429, 502, 503, 504})
 CHUNK = 1024 * 1024
-STOPS_PROJECT = (403, 404)  # the project itself is refused: no run of it can go
+STOPS_PROJECT = (403, 404)
 
 
 @dataclass
 class PushReport:
     project: str
-    local_runs: int = 0  # finished runs in the corpus here
-    present: int = 0  # of those, runs the hub had already
+    local_runs: int = 0
+    present: int = 0
     pushed: list[str] = field(default_factory=list)
-    blobs: int = 0  # blobs uploaded
+    blobs: int = 0
     errors: list[str] = field(default_factory=list)
-    kept: dict[str, int] = field(default_factory=dict)  # runs not sent, by source the hub sink does not clear
-    skipped: str | None = None  # why the project was left out, with --all
-    build: dict | None = None  # the build the last pushed run queued
+    kept: dict[str, int] = field(default_factory=dict)
+    skipped: str | None = None
+    build: dict | None = None
 
     @property
     def ok(self) -> bool:
@@ -110,31 +79,25 @@ class PushReport:
 
 
 def commit_timeout(uploads: int, size: int) -> float:
-    """Seconds a commit of ``uploads`` uploads of ``size`` bytes in all may take before the push stops waiting."""
-    return BASE_TIMEOUT + uploads * SECONDS_PER_UPLOAD + size / READ_RATE
+    return BASE_TIMEOUT + uploads * SECONDS_PER_UPLOAD + size / READ_BYTES_PER_SECOND
 
 
 def log_timeout(size: int) -> float:
-    """Seconds the hub may take to check a run log of ``size`` bytes (POST .../runs)."""
-    return BASE_TIMEOUT + size / LOG_READ_RATE
+    return BASE_TIMEOUT + size / LOG_READ_BYTES_PER_SECOND
 
 
 def transient(exc: HubError) -> bool:
-    """Whether the failure may pass: sending the same request again later may succeed."""
     return isinstance(exc, Unreachable) or exc.status in TRANSIENT
 
 
-# a PUT to the blob store: three tries, again after 1 s then 5 s while it fails with ``transient``
 PUT_RETRY = RetryPolicy(Steps((1.0, 5.0)), 3, lambda exc: isinstance(exc, HubError) and transient(exc))
 
 
 def unanswered(exc: HubError) -> bool:
-    """Whether the request may have been carried out although no answer came back."""
     return (isinstance(exc, Unreachable) and not exc.refused) or exc.status in (502, 504)
 
 
 def batches(sizes: dict[str, int]) -> Iterator[list[str]]:
-    """The hashes of ``sizes`` in order, in batches of at most COMMIT_BATCH and COMMIT_BYTES (a larger blob alone)."""
     batch: list[str] = []
     total = 0
     for digest, size in sizes.items():
@@ -156,22 +119,15 @@ def _sha256(path: Path) -> str:
 
 
 def member_routes(project: str) -> tuple[str, str]:
-    """Where a member pushes the runs of ``project``: the kg routes of the project, and the hub's blob routes."""
     return route("kg", project), paths.BLOBS
 
 
 def worker_routes(project: str) -> tuple[str, str]:
-    """Where the worker on duty for ``project`` pushes with its own token (``evo_agents.hub.server.kg.routes.worker``): the
-    same steps under /v1/worker/kg/{project}, blobs included."""
     base = route("worker/kg", project)
     return base, f"{base}/blobs"
 
 
 class Pusher:
-    """The push of one project's runs. ``routes`` (``member_routes`` by default, ``worker_routes`` for a worker) names
-    where the kg steps and the blob steps go; ``send_config`` False leaves the knowledge config the hub holds as it is,
-    as a worker's push does: the config is its members' to send."""
-
     def __init__(
         self,
         hub: Hub,
@@ -197,8 +153,6 @@ class Pusher:
             self.progress(line)
 
     def _retrying(self, what: str, attempt: Callable[[bool], object]):
-        """``attempt(again)`` until it succeeds, RUN_ATTEMPTS times at most while it fails with ``transient``;
-        ``again`` is True from the second time on."""
         for number in range(1, RUN_ATTEMPTS + 1):
             try:
                 return attempt(number > 1)
@@ -211,12 +165,9 @@ class Pusher:
         raise AssertionError("unreachable")
 
     def _put(self, url: str, path: Path) -> None:
-        """PUT the file to a presigned URL, under PUT_RETRY."""
         PUT_RETRY.call(lambda: put_presigned(url, path), sleep=self.sleep)
 
     def _held_within(self, hashes: list[str], wait: float) -> bool:
-        """Whether the project holds every blob of ``hashes`` within ``wait`` seconds, asking every SETTLE_INTERVAL:
-        a commit the push stopped waiting for goes on on the hub."""
         deadline = self.clock() + wait
         while True:
             try:
@@ -225,9 +176,9 @@ class Pusher:
                 return False
             if not missing:
                 return True
-            if self.clock() + SETTLE_INTERVAL > deadline:
+            if self.clock() + SETTLE_INTERVAL_SECONDS > deadline:
                 return False
-            self.sleep(SETTLE_INTERVAL)
+            self.sleep(SETTLE_INTERVAL_SECONDS)
 
     def _commit(self, tickets: list[dict], sizes: dict[str, int]) -> None:
         hashes = [ticket["sha256"] for ticket in tickets]
@@ -240,8 +191,6 @@ class Pusher:
                 raise
 
     def _upload_blobs(self, corpus, hashes: list[str], report: PushReport, label: str) -> None:
-        """Upload and commit the blobs ``hashes`` from the corpus here, batch by batch; ``report.blobs`` counts those
-        uploaded as each batch is committed."""
         paths = {}
         for digest in dict.fromkeys(hashes):
             path = corpus.blob_path(f"sha256:{digest}")
@@ -265,8 +214,6 @@ class Pusher:
     def push_run(
         self, corpus, path: Path, run_id: str, report: PushReport, label: str = "", again: bool = False
     ) -> None:
-        """Push one run; ``again`` when an earlier attempt of this push failed on the way, so a run the hub has
-        ingested meanwhile counts as pushed."""
         label = label or f"run {run_id}"
         digest, size = _sha256(path), path.stat().st_size
         asked = self.hub.call(
@@ -278,7 +225,7 @@ class Pusher:
             (ticket,) = asked["uploads"]
             self._put(ticket["url"], path)
             body = {"run_id": run_id, "log_upload_id": ticket["upload_id"]}
-        else:  # the hub holds this log already: an earlier push stopped after sending it
+        else:
             body = {"run_id": run_id, "log_sha256": digest}
         state = self.hub.call("POST", f"{self.base}/runs", body, timeout=log_timeout(size))
         if state["status"] == "ingested":
@@ -300,22 +247,17 @@ class Pusher:
         self._say(f"{label}: ingested")
 
     def push_log(self, corpus, path: Path, run_id: str, report: PushReport) -> None:
-        """Push the run logged at ``path``, its blobs in ``corpus`` (anything with ``blob_path`` and
-        ``record_on_hub``), retrying as ``push`` does a run: ``kg sync`` pushes each run it wrote this way
-        (``evo_agents.hub.kg.client.sync``). A HubError says why the hub did not take it."""
         label = f"run {run_id}"
         self._retrying(label, partial(self.push_run, corpus, path, run_id, report, label))
 
     def put_config(self) -> None:
-        """Send the project's knowledge config, as ``push`` does first; a ProjectError when it does not load."""
         self._send_config(f"project {self.name}", knowledge_config(self.project))
 
     def _uncleared_source(self, path: Path) -> str | None:
-        """The source of the run logged at ``path`` when the project's hub sink does not clear its label."""
         header = log_header(path)
         source = header.get("source") if header else None
         if not isinstance(source, str):
-            return None  # the hub says what is wrong
+            return None
         return source if self.project.policy.hub_clears(source) is False else None
 
     def _send_config(self, where: str, config: dict) -> None:
@@ -362,7 +304,7 @@ class Pusher:
                     self._retrying(label, partial(self.push_run, corpus, path, run_id, report, label))
                 except HubError as exc:
                     if exc.status == 401:
-                        raise  # the credential: nothing can go
+                        raise
                     report.errors.append(f"run {run_id}: {exc}")
                     if exc.status is None or exc.status in STOPS_PROJECT or exc.status >= 500:
                         break
@@ -380,7 +322,6 @@ def push_project(hub: Hub, project: Project, progress: Callable[[str], None] | N
 
 
 def pushable(project: dict) -> str | None:
-    """Why a project the hub lists cannot take a push from the caller, None when it can."""
     if project.get("role") not in ("writer", "admin"):
         return "pushing needs the writer role on it"
     if not any(sink.get("kind") == "hub" for sink in project.get("sinks") or []):
@@ -391,8 +332,6 @@ def pushable(project: dict) -> str | None:
 def push_all(
     hub: Hub, projects: list[tuple[str, Project | Exception]], progress: Callable[[str], None] | None = None
 ) -> list[PushReport]:
-    """Push each of ``projects`` (name, the project or why it did not load) that is on the hub and takes a push from
-    the caller; the others come back skipped, saying why."""
     listed = {p["name"]: p for p in hub.call("GET", paths.PROJECTS)}
     reports = []
     for name, project in projects:

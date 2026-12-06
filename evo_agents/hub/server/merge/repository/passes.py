@@ -11,8 +11,6 @@ from evo_agents.hub.tables import core as tables
 
 
 async def standing(conn: AsyncConnection, row_id: int, gate: int) -> Pass | None:
-    """The newest admin's pass of the hold of merge request ``row_id`` at ``gate`` that still holds: no head came after
-    it; None without one."""
     e = tables.merge_events
     query = (
         select(e.c.id, e.c.sha, e.c.reason, e.c.detail)

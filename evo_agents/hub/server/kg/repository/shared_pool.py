@@ -1,21 +1,4 @@
-"""The shared KG pool (plan kg-zip-to-answers, criterion a1): one pool of a member that a hub admin names
-(``worker_pools.kg_shared``, schema 0205; ``evo_agents.hub.server.kg.routes.shared_pool_api``), whose ready nodes take the KG
-runs of a project fed by uploads alone when the pool of its default agent has none.
-
-A KG run is a run of a kind of ``KINDS`` with no repo: today the review runs with lens kg_questions and kg_init
-(``evo_agents.hub.server.kg.routes.init``). The pool takes one only when the project has no repo and its creator owns the pool;
-the project of any other member never goes there, and every other run keeps the rule of the agent pools
-(``agent_placement``).
-
-- ``for_project`` is the shared pool a project's KG runs may go to, None when they may not.
-- ``serve`` adds the project to the pool and to its live nodes, so a new project needs no person to do it.
-- ``placed`` keeps a KG run on the shared pool when ``agent_placement.stamp`` places a run; the admins hear no
-  ``agent_pool_empty`` for it.
-- ``takes`` is the claim's side: the run being claimed is a KG run that a node of the shared pool may take.
-- ``holding`` is the lease's side: the shared pool when the run a worker asks leases for is a KG run that worker, a
-  node of the pool, may take. Such a run whose charter gives no model login is leased the pool owner's own login bound
-  to the pool (``share_leases.kg_pool_logins``), since a project fed by uploads alone has no charter to list one.
-"""
+"""The shared KG pool whose nodes take the KG runs of projects fed by uploads alone."""
 
 from __future__ import annotations
 
@@ -32,13 +15,11 @@ from evo_agents.hub.tables import core as tables
 
 log = logging.getLogger(__name__)
 
-KINDS = ("review",)  # the kinds of a KG run: a review with no repo (lens kg_questions or kg_init)
+KINDS = ("review",)
 
 
 @dataclass(frozen=True)
 class Shared:
-    """The shared KG pool: its id and name, its owner and the taints its runs tolerate."""
-
     pool_id: int
     pool: str
     owner_id: int
@@ -55,7 +36,6 @@ def _no_repo(project_id):
 
 
 async def shared_pool(conn: AsyncConnection) -> Shared | None:
-    """The pool a hub admin named the shared KG pool; None while none is."""
     p = tables.worker_pools
     query = select(p.c.id, p.c.name, p.c.owner_id, p.c.taints).where(p.c.kg_shared)
     row = (await conn.execute(query)).one_or_none()
@@ -63,8 +43,6 @@ async def shared_pool(conn: AsyncConnection) -> Shared | None:
 
 
 async def for_project(conn: AsyncConnection, project_id: int) -> Shared | None:
-    """The shared KG pool when it may take the KG runs of project ``project_id``: the project has no repo and its
-    creator owns the pool. None otherwise."""
     shared = await shared_pool(conn)
     if shared is None:
         return None
@@ -74,8 +52,6 @@ async def for_project(conn: AsyncConnection, project_id: int) -> Shared | None:
 
 
 async def serve(conn: AsyncConnection, shared: Shared, project_id: int) -> None:
-    """Add project ``project_id`` to the projects of the shared pool and of each of its live nodes, the ones it does
-    not have yet; audited once, when the pool gains it."""
     pp, wp, w = tables.worker_pool_projects, tables.worker_projects, tables.workers
     added = await conn.execute(
         insert(pp)
@@ -101,8 +77,6 @@ def _kg_run(values: dict) -> bool:
 
 
 async def placed(conn: AsyncConnection, values: dict) -> dict | None:
-    """``values`` of a run to insert, kept on the shared KG pool when its selector names that pool and the pool may
-    take it (``for_project``); None for any other run, which goes to its agent's pool."""
     if not _kg_run(values):
         return None
     shared = await for_project(conn, values["project_id"])
@@ -113,9 +87,6 @@ async def placed(conn: AsyncConnection, values: dict) -> dict | None:
 
 
 def takes(worker_id: int):
-    """Whether the run being claimed (``tables.runs``, correlated) is a KG run that worker ``worker_id``, a node of the
-    shared KG pool, may take: of a kind of ``KINDS`` with no repo, of a project with no repo created by the pool's
-    owner, and asking pool=<the shared pool>."""
     r, w, p, pj = tables.runs, tables.workers.alias("kg_node"), tables.worker_pools.alias("kg_pool"), tables.projects
     pool_label = func.lower(literal(f"{POOL_KEY}=") + p.c.name)
     pool = (
@@ -134,13 +105,11 @@ def takes(worker_id: int):
 
 
 async def holding(conn: AsyncConnection, run_id: int, worker_id: int) -> Shared | None:
-    """The shared KG pool when run ``run_id`` is a KG run that worker ``worker_id``, a node of that pool, may take
-    (``takes``: of a project with no repo its owner created, asking that pool); None for any other run or worker."""
     shared = await shared_pool(conn)
     if shared is None:
         return None
     r, w = tables.runs, tables.workers
-    node = exists().where(w.c.id == worker_id, w.c.pool_id == shared.pool_id)  # that pool, not one named since
+    node = exists().where(w.c.id == worker_id, w.c.pool_id == shared.pool_id)
     found = await conn.scalar(select(r.c.id).where(r.c.id == run_id, takes(worker_id), node))
     return shared if found is not None else None
 

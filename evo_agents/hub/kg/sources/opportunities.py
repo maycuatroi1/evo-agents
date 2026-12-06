@@ -1,19 +1,4 @@
-"""The opportunities of a project in its knowledge graph (plan opportunity-intake, criterion a1): a source the hub reads
-beside the sources of the core plugins and the problems (``evo_agents.hub.kg.sources.plugins``), for a project that has at
-least one opportunity.
-
-Its id is SOURCE, in the ``plugin.`` namespace that is the hub's, with an underscore no plugin id holds
-(``evo_agents.plugins.manifest.PLUGIN_ID``). It answers one item, ``plugin.hub_opportunities:doc:opportunities``,
-titled Opportunities, a Document of the graph with the project's default label: a fragment per opportunity keyed by its
-code (``O-3``), titled with its number and never its code, whose text is its statement, who benefits, the leverage, the
-window, its status (with the reason of a closed one), its rank and its metric, so search finds an opportunity by what it
-says. The fragment ``defines`` the Opportunity node ``opportunity:O-3``, which holds the code alone, and the node
-``answers`` each Problem node of the same project it answers.
-
-An answer that names a problem of another project reaches neither the text nor an edge: the graph of a project holds
-what the project's members read, and a reader may hold no grant on the other project. Those references live in the
-hub's table alone (``opportunity_answers``).
-"""
+"""The opportunities of a project as a source of its knowledge graph that the hub keeps."""
 
 from __future__ import annotations
 
@@ -28,13 +13,12 @@ from evo_agents.hub.tables import core as tables
 from evo_agents.kg.ids import utc_text
 
 SOURCE = "plugin.hub_opportunities"
-DOC = "doc"  # the kind in an item's id: plugin.hub_opportunities:doc:opportunities
+DOC = "doc"
 OPPORTUNITY = "Opportunity"
-ANSWERS = "answers"  # an opportunity to a problem of its own project it answers
+ANSWERS = "answers"
 
 
 def opportunity_node_id(code: str) -> str:
-    """The id of an opportunity's node: ``opportunity:O-3``."""
     return f"{OPPORTUNITY.lower()}:{code}"
 
 
@@ -69,7 +53,6 @@ async def _opportunities(conn: AsyncConnection, project_id: int) -> list:
 
 
 async def _answers(conn: AsyncConnection, project_id: int) -> dict[int, list[int]]:
-    """The numbers of the problems of the same project each opportunity (by id) answers now, in order."""
     o, a, p = tables.opportunities, tables.opportunity_answers, tables.problems
     query = (
         select(o.c.id, p.c.number)
@@ -127,8 +110,6 @@ def _item(rows: list, answers: dict[int, list[int]], label: dict, page: dict) ->
 
 
 async def read(conn: AsyncConnection, project_id: int, project: str, base_url: str | None = None) -> dict:
-    """The answer of the source, as a plugin's source answers (``kg_sources.checked``): no item for a project without
-    an opportunity."""
     found = await _opportunities(conn, project_id)
     if not found:
         return {"items": [], "identifiers": []}

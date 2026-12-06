@@ -16,7 +16,6 @@ WAITING_TITLE = "Author run #{id} waits for your reply"
 
 
 def chat_link(project: str, run_id: int) -> str:
-    """The web page of an author run's chat, as its notice links to it."""
     return f"/p/{project}/runs/{run_id}?tab=chat"
 
 

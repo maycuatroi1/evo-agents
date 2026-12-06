@@ -1,13 +1,4 @@
-"""The turns of chat runs on a page of a chat's messages (``chats.models.views.ChatTurn``; ``docs/hub.md``, Group
-chats): what each run of an agent did, which the thread draws as one line under its messages, with no model asked
-anything.
-
-A turn shows on the last message its run wrote in the chat, where the thread puts what the run changed (its diffstat)
-next to its pull requests, and on the hub's message that says the run failed, was lost or was stopped
-(``chat_messages.turn_run_id``, ``chats.service.runs``), which the thread draws as one line in place of its bubble;
-the bridges and Telegram carry that message as they carry any other. A reader sees the turn of a run they may read, as
-they see its progress (``chats.service.progress.readable_projects``); for anyone else that message reads as text.
-"""
+"""The turns of chat runs on a page of a chat's messages."""
 
 from __future__ import annotations
 
@@ -20,11 +11,10 @@ from evo_agents.hub.server.chats.service.progress import readable_projects
 from evo_agents.hub.server.runs.models.reports import Diffstat
 from evo_agents.hub.server.security import Principal
 
-ERROR_CHARS = 160  # of the first line of a failed run's error
+ERROR_CHARS = 160
 
 
 def _error(text: str | None) -> str | None:
-    """The first line of ``text``, in at most ERROR_CHARS characters; None for none."""
     line = (text or "").strip().split("\n")[0].strip()
     if not line:
         return None
@@ -50,8 +40,6 @@ def _turn(row) -> ChatTurn:
 
 
 async def turns_of(conn: AsyncConnection, user: Principal, chat_id: int, rows) -> dict[int, ChatTurn]:
-    """The turn each message of ``rows`` (``message_select``, of chat ``chat_id``) carries as ``user`` may read it,
-    by message id (see the module's docstring)."""
     written = sorted({row.run_id for row in rows if row.run_id is not None})
     last = await store.last_messages(conn, chat_id, written)
     carriers = {row.id: row.run_id for row in rows if row.run_id is not None and last.get(row.run_id) == row.id}

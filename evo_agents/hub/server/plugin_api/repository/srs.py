@@ -10,7 +10,6 @@ from evo_agents.hub.tables import core as tables
 
 
 async def use_cases(conn: AsyncConnection, version_id: int) -> list[ApprovedUseCase]:
-    """The use cases of version ``version_id``, in the document's order: code and key of each."""
     s = tables.srs
     iv, i = s.item_versions, s.items
     query = (

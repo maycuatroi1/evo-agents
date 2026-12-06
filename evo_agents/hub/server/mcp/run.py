@@ -16,7 +16,7 @@ from evo_agents.hub.runs.core import HELD_STATES
 from evo_agents.hub.server.security import Principal, RunScope, admin_granted, admin_login, holds
 from evo_agents.hub.tables import core as tables
 
-MOUNT = "/mcp"  # where the hub mounts its MCP server (``evo_agents.hub.server.mcp.core``)
+MOUNT = "/mcp"
 NOT_HELD = (
     f"this worker does not hold run {{run}} now: it ended, or another worker holds it, and {MOUNT} opens for the "
     "agent of a run its worker holds only"
@@ -24,12 +24,6 @@ NOT_HELD = (
 
 
 def _held_run(token_id: int | None, run_id: int):
-    """The run ``run_id`` that the live worker of token ``token_id`` holds: its state, its project, the grant of its
-    owner there (role and max_level None without one), its kind, and its owner, the member who dispatched it, by id and
-    login, and the project's ladder and default label. That is the worker's owner, or another writer of the project on
-    a shared worker (``docs/workers.md``). Then what its memories need: its profile, version, the handle of a profile
-    that is not its project's default, its hop, chat and chat message. With ``token_id`` None, the run of no worker
-    the hub runtime holds."""
     workers, runs, projects, grants, users = tables.workers, tables.runs, tables.projects, tables.grants, tables.users
     profiles = tables.agent_profiles
     query = (
@@ -67,11 +61,6 @@ def _held_run(token_id: int | None, run_id: int):
 
 
 async def run_principal(conn: AsyncConnection, user: Principal, run_id: int) -> Principal:
-    """The agent of run ``run_id`` for the worker whose token ``user`` authenticated: the run's owner, the member who
-    dispatched it, never a hub admin, within the run's scope (its project, the owner's grant there with its role capped
-    at writer; a question run's reader, up to the level of the project's default label). On a shared worker the owner
-    of the run may be another member than the worker's. HTTPException 403 when that worker does not hold the run now
-    (another worker's, one that ended, none) or the run's owner holds no grant on the project any more."""
     row = (await conn.execute(_held_run(user.token_id, run_id))).first()
     if row is None or row.state not in HELD_STATES:
         raise HTTPException(403, NOT_HELD.format(run=run_id))
@@ -80,19 +69,14 @@ async def run_principal(conn: AsyncConnection, user: Principal, run_id: int) -> 
 
 
 async def hub_principal(conn: AsyncConnection, run_id: int, kind: str) -> Principal:
-    """``run_principal`` of run ``run_id``, which the hub runtime holds with no worker, acting as a credential of
-    ``kind`` without a token."""
     row = (await conn.execute(_held_run(None, run_id))).first()
     if row is None or row.state not in HELD_STATES:
         raise HTTPException(403, f"the hub runtime does not hold run {run_id} now")
     scope, owner = _scoped(row, run_id)
-    # no token (None), as the hub's other machine principals: Principal types token_id int
     return Principal(**owner, admin=False, token_id=cast(int, None), kind=kind, token_hash="", scope=scope)
 
 
 def _scoped(row, run_id: int) -> tuple[RunScope, dict]:
-    """(the scope, the owner's fields of a Principal) of the run of ``row``; 403 when its owner holds no grant on its
-    project any more."""
     project, role, max_level, kind = row.name, row.role, row.max_level, row.kind
     if role is None:
         raise HTTPException(403, f"the owner of run {run_id} holds no grant on project {project} any more")

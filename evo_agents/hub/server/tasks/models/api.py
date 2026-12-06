@@ -39,8 +39,8 @@ from evo_agents.hub.tables.areas.tasks import (
     SPRINT_STATES,
 )
 
-MAX_LINKS = 100  # of one kind, added at once
-MAX_PEOPLE = 50  # in one slot
+MAX_LINKS = 100
+MAX_PEOPLE = 50
 Login = Field(min_length=1, max_length=100)
 SprintName = Field(min_length=1, max_length=MAX_SPRINT_NAME_CHARS)
 
@@ -224,7 +224,6 @@ class TasksItemEdit(StrictModel):
     unlink: list[int] = Field(default_factory=list, max_length=MAX_LINKS, description="ids of links to drop")
 
     def values(self) -> dict:
-        """The fields set, with the null of a field that clears; a null elsewhere sets nothing."""
         clearable = {"due_on", "sprint", "parent"}
         fields = ("title", "description_md", "outcome_md", "type", "status", "priority", "due_on", "sprint", "parent")
         given = self.model_fields_set

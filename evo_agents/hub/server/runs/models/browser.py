@@ -1,9 +1,5 @@
-"""What the run API says of the browser of a run (plan agent-browser, criterion a3): what a worker's heartbeat reports
-of the Chromium its daemon starts (``BrowserReport``, kept in workers.browser), and the help of the browser field of a
-dispatch, a run and a claim. A run dispatched with browser goes only to a worker whose heartbeat lists the feature
-browser (``runs.BROWSER``), and to such a worker only while it holds fewer browser runs than its report's max. A
-dispatch may name browser identities (criterion a4), which imply browser: the run goes to their worker alone, and only
-while no other run holds one of them."""
+"""What the run API says of the browser of a run: a worker's report of its Chromium, and the browser fields of a
+dispatch, a run and a claim."""
 
 from __future__ import annotations
 
@@ -17,7 +13,7 @@ from evo_agents.hub.runs.core import BROWSER_INSTALL, MAX_BROWSER_INSTALL_ERROR,
 
 CHROMIUM_VERSION = r"^[0-9]{1,4}(\.[0-9]{1,6}){0,3}$"
 DISPLAYS = ("headless", "screen")
-MAX_RUN_IDENTITIES = 8  # browser identities one run opens with
+MAX_RUN_IDENTITIES = 8
 IdentityName = Annotated[
     str,
     Field(
@@ -81,12 +77,10 @@ INSTALL_REPORT_HELP = (
 
 
 def no_browser(value) -> bool:
-    """Whether a claim leaves its browser out: false, as for every run that did not ask for one."""
     return value is False
 
 
 def no_identities(value) -> bool:
-    """Whether a claim leaves its browser identities out: none, as for every run dispatched without them."""
     return not value
 
 
@@ -111,7 +105,6 @@ IDENTITIES_HELP = (
 
 
 def identities_field():
-    """The field ``identities`` of a dispatch: the names of the browser identities the run opens with."""
     return Field([], max_length=MAX_RUN_IDENTITIES, description=IDENTITIES_HELP)
 
 

@@ -1,34 +1,4 @@
-"""A member chooses a tier for each kind of notification on each chat channel; a project's admins choose the default.
-
-Revision ID: 0300
-Revises: 0299
-Create Date: 2026-12-04
-
-notification_preferences gains three columns, with the defaults every row before this revision keeps:
-
-- ``channel_tiers``, a JSON object whose keys are kinds of chat channel (notification_channels.kind, CHANNEL) and whose
-  values are objects of a kind of notification (KIND: decision, proposal, a kind of notice of the hub's or of a core
-  plugin's) to one of TIERS; empty by default. The kinds are not listed here, so a kind added later takes no revision.
-- ``channel_off_projects``, a JSON array of the ids of the projects whose notifications the member's chat channels
-  never get; empty by default. A project that goes leaves its id, which no notification carries any more.
-- ``watch``, one of WATCHES: ``mine`` (the default) keeps a notification sent to the member only as a watcher off their
-  chat channels and devices; ``all`` lets it through.
-
-project_notification_defaults holds the channel tiers a project's admins chose, shaped as a member's, which hold for the
-project's notifications until the member chooses a tier themselves; who set them last and when. It goes with the
-project.
-
-notification_deliveries.state takes ``digest``: a delivery kept for the digest of a chat channel, which the job of
-deliveries never takes as it takes only ``pending``; such a delivery has a channel.
-
-The names below are copies of ``evo_agents.hub.tables.areas.push`` and ``evo_agents.plugins.manifest`` as of this
-revision, never imports, so a later change to them takes a new revision. Every statement is an Alembic operation on
-SQLAlchemy Core expressions. Each change only adds: an api of 0299 never reads the new columns and never writes the new
-state.
-
-Going back deletes the deliveries kept for a digest, puts the state check of 0010 back, and drops the table and the
-three columns.
-"""
+"""A member chooses a tier for each kind of notification on each chat channel; a project's admins choose the default."""
 
 import sqlalchemy as sa
 from alembic import op
@@ -48,16 +18,14 @@ PREFERENCES_CHECK = "notification_preferences_channels_check"
 DEFAULTS_CHECK = f"{DEFAULTS}_check"
 STATE_CHECK = "notification_deliveries_state_check"
 DIGEST_CHECK = "notification_deliveries_digest_check"
-TIERS = ("now", "digest", "off")  # evo_agents.hub.tables.areas.push.CHANNEL_TIERS
-WATCHES = ("mine", "all")  # evo_agents.hub.tables.areas.push.WATCHES
+TIERS = ("now", "digest", "off")
+WATCHES = ("mine", "all")
 STATES_0010 = ("pending", "delivered", "failed")
 STATES = (*STATES_0010, "digest")
-CHANNEL = "^[a-z][a-z0-9_-]{0,31}$"  # evo_agents.plugins.manifest.CHANNEL_KIND
-KIND = "^[a-z][a-z0-9_]{0,63}$"  # a kind of notification, as a key of notification_preferences.tiers (0157)
-# a key that is no kind of channel, or a value that is not an object
+CHANNEL = "^[a-z][a-z0-9_-]{0,31}$"
+KIND = "^[a-z][a-z0-9_]{0,63}$"
 NOT_A_CHANNEL = f'$.keyvalue() ? (!(@.key like_regex "{CHANNEL}") || @.value.type() != "object")'
 IS_A_TIER = " || ".join(f'@.value == "{tier}"' for tier in TIERS)
-# a key of a channel's object that is no kind of notification, or a value that is not one of TIERS
 NOT_A_TIER = f'$.*.keyvalue() ? (!(@.key like_regex "{KIND}") || @.value.type() != "string" || !({IS_A_TIER}))'
 NOT_AN_ID = '$[*] ? (@.type() != "number")'
 
@@ -69,8 +37,6 @@ def _jsonpath(text: str):
 
 
 def _channel_tiers():
-    """channel_tiers is an object of objects of tiers. jsonb_path_exists of keyvalue() fails on a value that is not an
-    object: each CASE reads the next path only once the one before held."""
     tiers = col("channel_tiers")
     return sa.case(
         (

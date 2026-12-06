@@ -1,10 +1,4 @@
-"""The use cases of an SRS document an isolated plugin lists with its token (``docs/plugins.md``, section
-Permissions), granted ``srs:read`` in a project that has the feature srs on (``service.srs``):
-
-GET /v1/plugin-api/projects/{p}/srs/{slug}/use-cases: the use cases of the version of document ``slug`` approved last,
-in the document's order, identifiers only: each use case's code and key (srs_items.key, which stays across versions
-while its code may change), with the document's slug and that version's number.
-"""
+"""The use cases of an SRS document an isolated plugin lists with its token, granted ``srs:read``."""
 
 from __future__ import annotations
 

@@ -1,7 +1,4 @@
-"""The shapes of a proposal that carry a probe or a system change: what a review run proposes (``ProposalIn``, and
-``SessionProposalIn`` for a member's session) and the proposal as members read it (``Proposal``). They hold the models
-of ``evo_agents.hub.server.probes`` and ``evo_agents.hub.server.systems``, which reach this service through
-the rest of the hub, so they sit in the service layer, not in ``evo_agents.hub.server.proposals.models``."""
+"""The proposal shapes that carry a probe or a system change, kept in the service layer for their imports."""
 
 from __future__ import annotations
 

@@ -1,4 +1,4 @@
-"""The shapes and limits of a project's kg_init runs (``evo_agents.hub.server.kg.routes.init`` says what they do), and the
+"""The shapes and limits of a project's kg_init runs (docs/kg.md, The kg_init run), and the
 callables the job is handed for what it reads of the graph."""
 
 from __future__ import annotations
@@ -11,14 +11,14 @@ from typing import Literal
 from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncEngine
 
-MAX_TUNE = 300  # starter questions asked
-QUEUE_WAIT = timedelta(hours=24)  # a run that no node could take in this long fails
+MAX_TUNE = 300
+QUEUE_WAIT = timedelta(hours=24)
 MAX_LISTED = 10
-KG_INIT = "kg.init"  # the audit action of an asked-for run
+KG_INIT = "kg.init"
 WITHHELD = "(text withheld)"
 
 Measure = Callable[[AsyncEngine, object, object, "Path | None"], Awaitable[dict]]
-Phase = Callable[..., Awaitable[tuple]]  # kg_questions.phase: (whether the run waits for its questions run, its body)
+Phase = Callable[..., Awaitable[tuple]]
 
 
 class InitFailed(Exception):

@@ -1,14 +1,4 @@
-"""Turning on the entities step of a project's graph from the web: the one click of the Entities view's empty state.
-
-- GET /v1/kg/{project}/entities/setup: whether the strategy the project's builds follow has the entities step, the
-  sink its mapping sends text through and why that sink would take no item, the build queued or running, and whether
-  the reader may change it (the writer role).
-- POST /v1/kg/{project}/entities/setup {reason}: a writer turns the step on and queues a build. A strategy without the
-  step is replaced by ENTITY_STRATEGY with the settings it carries, as ``evo-agents hub kg settings --strategy`` does;
-  a strategy that has it is kept, and the click only queues a build. A sink the project's knowledge config does not
-  declare as an llm-backend is a 409 and nothing changes: that config is the harness's knowledge.yaml, which only
-  ``evo-agents hub kg push`` replaces, so the hub cannot add the sink itself.
-"""
+"""Turning on the entities step of a project's graph from the web."""
 
 from __future__ import annotations
 

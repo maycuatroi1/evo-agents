@@ -38,8 +38,6 @@ log = logging.getLogger("evo_agents.hub.server.runs.routes.run_waits")
 
 
 def wake_time(body: WaitIn, now: datetime) -> datetime:
-    """When a wait asked at ``now`` wakes at the latest: ``until``, or MAX_WAIT from now; 422 for a time past or past
-    MAX_WAIT."""
     if body.until is None:
         return now + MAX_WAIT
     until = body.until.astimezone(UTC)
@@ -56,7 +54,6 @@ def wake_time(body: WaitIn, now: datetime) -> datetime:
 
 
 def _context(project: str, wake_at: datetime, body: WaitIn) -> str:
-    """The context of a wait: what the run waits for, and what an answer of the person asked does."""
     lines = ["## What the run waits for", ""]
     if body.network is not None:
         hours = runs.NETWORK_HANDOVER_SECONDS // 3600
@@ -90,16 +87,14 @@ def _ask(project: str, wake_at: datetime, body: WaitIn) -> WaitAsk:
     )
 
 
-WAIT_KINDS = ("plan", "chat")  # the kinds of run whose agent waits (``runner.traits.Kind.waits`` of the worker)
-CHECKS = {  # the event kinds the hub reads from GitHub, and what checks a wait on one in the route
+WAIT_KINDS = ("plan", "chat")
+CHECKS = {
     hub_events.WORKFLOW_RUN: workflow_waits.checked,
     hub_events.PULL_REQUEST: workflow_waits.checked_pull,
 }
 
 
 async def _within_limits(conn: AsyncConnection, run_id: int, row) -> None:
-    """409 when one more wait of chat run ``run_id`` would pass the open waits of its thread
-    (``chat_runs.MAX_THREAD_WAITS``) or of the person who dispatched it (``chat_runs.MAX_PERSON_WAITS``)."""
     thread, own = await repository.open_chat_waits(conn, run_id, row.dispatched_by)
     if thread >= chat_runs.MAX_THREAD_WAITS:
         raise HTTPException(
@@ -116,12 +111,9 @@ async def _within_limits(conn: AsyncConnection, run_id: int, row) -> None:
 
 
 async def wait(engine: AsyncEngine, github_app, user: Principal, run_id: int, body: WaitIn) -> Decision:
-    """Wait, in a plan or chat run the worker of ``user`` holds, for a time or an event of the hub: a decision of
-    category wait the hub answers when either comes. ``github_app`` reads a workflow run or a pull request a wait
-    names. A chat run waits within the limits of its thread and its person (``_within_limits``)."""
     wake_at = wake_time(body, datetime.now(UTC))
     check = CHECKS.get(body.on or "")
-    if check is not None:  # a run or a pull request the hub can read, on a GitHub repo of the project
+    if check is not None:
         async with UnitOfWork(engine) as conn:
             _, row = await held_plan_run(conn, user, run_id, kinds=WAIT_KINDS)
             repos = await workflow_waits.github_repos(conn, row.project_id)
@@ -142,8 +134,6 @@ async def wait(engine: AsyncEngine, github_app, user: Principal, run_id: int, bo
 
 
 async def _network_wake(conn: AsyncConnection, row, name: str) -> dict:
-    """The wake_on of a wait of run ``row`` (``held_row``) for network ``name``: the network and the run's worker; 422
-    for a network the project lacks, 409 for a run of no worker (the hub runtime's)."""
     if name not in await run_networks.known(conn, row.project_id):
         raise HTTPException(
             422,
@@ -155,10 +145,6 @@ async def _network_wake(conn: AsyncConnection, row, name: str) -> dict:
 
 
 async def hub_wait(conn: AsyncConnection, run_id: int, row, reason: str, wake_at: datetime) -> Decision:
-    """A wait the hub opens itself for run ``run_id``, whose row (``held_row``) the caller holds locked: one that wakes
-    at ``wake_at``, on no event, with ``reason`` as its question, as the agent's own wait would be
-    (``rate_limits``: a run whose account hit its usage limit waits for an account). A chat run's wait counts toward
-    the limits of its thread and its person (409 past them, as ``store_decision`` is past MAX_OPEN_DECISIONS)."""
     if row.kind == "chat":
         await _within_limits(conn, run_id, row)
     body = WaitIn(reason=runs.clip(reason, MAX_REASON_CHARS), until=wake_at, on=None, step_key=None)
@@ -169,12 +155,7 @@ async def hub_wait(conn: AsyncConnection, run_id: int, row, reason: str, wake_at
     return view
 
 
-# Waking
-
-
 def woke_message(decision_id: int, reason: str, *, time: datetime | None = None, event=None) -> str:
-    """The inbox message that wakes the agent of a wait, which is the wait's answer_text too: the time or the event
-    that came, with the event's payload, and what it waited for, within MAX_ANSWER_BYTES."""
     if event is not None:
         payload = runs.clip(json.dumps(event.payload, ensure_ascii=False, sort_keys=True), PAYLOAD_IN_MESSAGE)
         came = (
@@ -195,10 +176,6 @@ def woke_message(decision_id: int, reason: str, *, time: datetime | None = None,
 
 
 async def wake(conn: AsyncConnection, decision_id: int, project_id: int, plan_id: str | None, text: str) -> int | None:
-    """Answer wait ``decision_id`` as the hub with ``text``, in the caller's transaction, under the locks an answer
-    takes: the message goes to its run's inbox, or to the inbox of the run that resumes it when it is parked; that
-    run's id, or None when the wait is no longer open or its run takes no answer. The inbox takes ``text`` whole, up to
-    MAX_INBOX_BYTES (an asked agent's answer); the decision keeps it within MAX_ANSWER_BYTES."""
     run_id, run_state, _ = await lock_run_of(conn, project_id, plan_id, decision_id)
     state = await repository.locked_state(conn, decision_id)
     if state != "open" or (run_state != "parked" and run_state not in runs.MESSAGE_STATES):
@@ -214,8 +191,6 @@ async def wake(conn: AsyncConnection, decision_id: int, project_id: int, plan_id
 
 
 async def wake_waits(engine: AsyncEngine, batch: int) -> int:
-    """Answer every open wait, at most ``batch``, whose event or time came, each in a transaction of its own; how many
-    woke."""
     async with UnitOfWork(engine) as conn:
         waits = await repository.open_waits(conn, batch)
     woken = 0
@@ -233,11 +208,7 @@ async def wake_waits(engine: AsyncEngine, batch: int) -> int:
     return woken
 
 
-# A wait for a network
-
-
 def network_woke_message(decision_id: int, reason: str, name: str, worker: str) -> str:
-    """The inbox message that wakes the agent of a wait for network ``name``, which worker ``worker`` reaches again."""
     lines = [
         f"Decision #{decision_id} (wait) woke: worker {worker} reaches network {name} again (its daemon's latest probe "
         "of every target of it is green).",
@@ -257,9 +228,6 @@ def _handover_text(decision_id: int, name: str, worker: str, nodes: list[str]) -
 
 
 async def _hand_over(conn: AsyncConnection, row, name: str, nodes: list[str]) -> int | None:
-    """End the parked run of network wait ``row`` (``repository.open_network_waits``) cancelled, as
-    network_unreachable, and queue the next attempt of it, unpinned and with its selector, which a node of ``nodes``
-    reaching ``name`` takes; the new run's id, or None when the wait or its run moved meanwhile."""
     run_id, run_state, _ = await lock_run_of(conn, row.project_id, row.plan_id, row.id)
     if await repository.locked_state(conn, row.id) != "open" or run_state != "parked":
         return None
@@ -282,8 +250,6 @@ async def _hand_over(conn: AsyncConnection, row, name: str, nodes: list[str]) ->
 
 
 async def _tell_unreached(conn: AsyncConnection, row, name: str) -> None:
-    """Tell the dispatcher of the run of network wait ``row`` once that no ready node of its pool reaches ``name``,
-    so the run keeps waiting."""
     if not await repository.mark_notified(conn, row.id):
         return
     label = run_networks.label(name)
@@ -305,10 +271,6 @@ async def _tell_unreached(conn: AsyncConnection, row, name: str) -> None:
 
 
 async def wake_network_waits(engine: AsyncEngine, batch: int, now: datetime | None = None) -> int:
-    """Each open wait for a network, at most ``batch``, each in a transaction of its own: woken when its worker
-    reaches the network again in a probe made after the wait was asked; past NETWORK_HANDOVER_SECONDS with its run
-    parked, handed over to another ready node of the run's pool that reaches it (``_hand_over``), or, with none, its
-    dispatcher told once (``_tell_unreached``). How many woke or were handed over."""
     now = now or datetime.now(UTC)
     async with UnitOfWork(engine) as conn:
         waits = await repository.open_network_waits(conn, batch)
@@ -335,8 +297,6 @@ async def wake_network_waits(engine: AsyncEngine, batch: int, now: datetime | No
 
 
 async def resume_answered(engine: AsyncEngine, batch: int) -> int:
-    """Resume every parked run, at most ``batch``, with no open decision and a message of its inbox no worker took
-    (``run_waits`` says why), each in a transaction of its own under the locks an answer takes; how many resumed."""
     async with UnitOfWork(engine) as conn:
         parked = await repository.stranded_runs(conn, batch)
     resumed = 0
@@ -344,7 +304,7 @@ async def resume_answered(engine: AsyncEngine, batch: int) -> int:
         async with UnitOfWork(engine) as conn:
             if row.plan_id is not None:
                 await lock_plan(conn, row.project_id, row.plan_id)
-            if not await repository.lock_stranded(conn, row.id):  # answered, resumed or ended meanwhile
+            if not await repository.lock_stranded(conn, row.id):
                 continue
             new_id = await resume_parked(conn, None, row.id, "as an answer it had not taken was in its inbox")
             await repository.move_untaken(conn, row.id, new_id)

@@ -1,7 +1,4 @@
-"""The routes of the bridges of group chats: POST /v1/chats/{id}/bridges/code and DELETE
-/v1/chats/{id}/bridges/{bridge_id}, and PATCH of the same, which pauses a bridge or sets the bound on the turns of its
-bots (``chats.service.bridges``).
-"""
+"""The routes of group chat bridges: create, delete and pause a bridge."""
 
 from __future__ import annotations
 

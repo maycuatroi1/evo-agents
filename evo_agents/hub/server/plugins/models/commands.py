@@ -2,5 +2,5 @@
 
 from __future__ import annotations
 
-VERSION = 1  # of the answer's shape
+VERSION = 1
 PATH = "/v1/cli/plugins"

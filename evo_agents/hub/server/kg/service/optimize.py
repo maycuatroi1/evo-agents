@@ -1,4 +1,4 @@
-"""The KG optimize loop of a project (``evo_agents.hub.server.kg.routes.optimize`` says what it does): the measure of the
+"""The KG optimize loop of a project (docs/kg.md, The optimize loop): the measure of the
 graph, the phases ``advance`` moves a run through, the morning brief's facts, and starting and listing the runs. Each
 phase and each request opens its own transactions with UnitOfWork; the queries are ``kg.repository.optimize``'s."""
 
@@ -58,9 +58,6 @@ from evo_agents.kg.rank import semantic
 log = logging.getLogger(__name__)
 
 
-# Measuring
-
-
 def _measure_graph(
     project: str,
     access,
@@ -72,10 +69,6 @@ def _measure_graph(
     audience: frozenset[str] = frozenset(),
     loaded=None,
 ):
-    """The holdout of ``found_set`` asked of the latest graph by words and by meaning, and with ``tune`` the tune split
-    at each weight of model.WEIGHTS, read with ``audience`` (the owner's, as their agents' kg_search reads the graph).
-    Of ``loaded``, the snapshot of the hub's tables, when it is of one of ``graphs``, else of the graph file.
-    Blocking: run it in a thread."""
     question_set = found_set[0] if found_set else None
     holdout = kg_health_eval.holdout_questions(question_set, project)
     if question_set is None or not holdout:
@@ -97,7 +90,7 @@ def _measure_graph(
                 kept[f"{at:g}"] = (found.get("series") or {}).get("kg_search")
             return model.figures((found.get("methods") or {}).get("kg_search"))
 
-        held: dict = {}  # the holdout's per-question series at each weight, for the Pareto choice
+        held: dict = {}
         words = asked(holdout, meaning=False, at=weight, kept=held if tune else None)
         meaning, why = None, None
         info = store.vector_info()
@@ -130,8 +123,6 @@ def _measure_graph(
 
 
 async def measure_graph(engine: AsyncEngine, row, blobs, data_dir: Path | None, weight: float, tune: bool) -> dict:
-    """The measure of ``row``'s project (project_id, project, owner_id, owner) as its owner's agents read it, through
-    the agents' sink with the owner's audience: ``_measure_graph``'s, with ``review`` (kg.service.health.measure_review); {"why": ...} when it cannot."""
     async with UnitOfWork(engine) as conn:
         graphs = await built_graphs(conn, row.project_id, GRAPHS_TRIED)
         access, sink, why = await owner_reads(conn, row, graphs, agent=True)
@@ -155,17 +146,15 @@ async def measure_graph(engine: AsyncEngine, row, blobs, data_dir: Path | None, 
         )
     except GraphUnavailable as exc:
         return {"why": str(exc)}
-    review = await measure_review(engine, row, blobs, data_dir, graphs, loaded)  # the same snapshot
+    review = await measure_review(engine, row, blobs, data_dir, graphs, loaded)
     return {**found, "review": review}
 
 
 Measure = Callable[[AsyncEngine, object, object, "Path | None", float, bool], Awaitable[dict]]
-Apply = Callable[..., Awaitable[None]]  # (engine, ctx, blobs, data_dir, body): kg_optimize._apply
+Apply = Callable[..., Awaitable[None]]
 
 
 async def _sessions(conn: AsyncConnection, project_id: int, since: datetime) -> dict:
-    """What real sessions and runs got from kg_search since ``since`` (kg_query_labels): searches, the share an agent
-    opened a result of (click_rate), the share a grep followed, and the labels made since."""
     row = await repo.search_counts(conn, project_id, since)
     new = await repo.new_labels(conn, project_id, since)
     logged = await repo.explored_searches(conn, project_id, since)
@@ -195,7 +184,6 @@ async def _coverage(conn: AsyncConnection, build_id: int | None) -> dict:
 
 
 def _in_effect(graph: dict, mode: str) -> dict | None:
-    """The holdout's figures by the mode kg_search answers in."""
     return graph.get("meaning") if mode == "on" and graph.get("meaning") else graph.get("words")
 
 
@@ -204,16 +192,11 @@ def _review_open(graph: dict) -> int | None:
     return sum(v for v in counts.values() if isinstance(v, int)) if isinstance(counts, dict) else None
 
 
-# The rows
-
-
 active_of = repo.active_of
 of_agent_run = repo.of_agent_run
 
 
 async def night_run(conn: AsyncConnection, due, night: date):
-    """The KG optimize run of ``due``'s project and ``night``, started when the project has a knowledge config and no
-    other run is in flight: what ``collect.queue_review`` asks before it queues the night's review run."""
     found = await repo.night_row(conn, due.project_id, night)
     if found is not None:
         return found
@@ -223,20 +206,17 @@ async def night_run(conn: AsyncConnection, due, night: date):
         async with conn.begin_nested():
             values = {"project_id": due.project_id, "via": "night", "night": night, "state": "measuring", "body": {}}
             await repo.insert_run(conn, **values)
-    except IntegrityError:  # another pass started it, or a run was asked for in between
+    except IntegrityError:
         return None
     log.info("kg optimize run of the night started", extra={"project": due.project, "night": night.isoformat()})
     return await repo.night_row(conn, due.project_id, night)
 
 
 def holds_review(found, now: datetime) -> bool:
-    """Whether the night's review run waits for the first measure of KG optimize run ``found``."""
     return found is not None and found.state == "measuring" and found.created_at + HOLD_REVIEW > now
 
 
 def with_lens(lenses: list[str], found) -> list[str]:
-    """The night's lenses with kg_health when its KG optimize run is in flight: the lens no longer comes from the
-    rotation alone."""
     if found is None or found.state not in OPTIMIZE_ACTIVE or "kg_health" in lenses:
         return list(lenses)
     return [*lenses, "kg_health"]
@@ -246,12 +226,7 @@ async def link_agent_run(conn: AsyncConnection, found, run_id: int) -> None:
     await repo.set_run(conn, found.id, agent_run_id=run_id)
 
 
-# The phases
-
-
 async def _gate(conn: AsyncConnection, ctx):
-    """(due, word, gate) of the night shift of ``ctx``'s project for a run asked for now: at any hour, beside the
-    schedule's other runs."""
     from evo_agents.hub.server.curator.service.shift import gate_of  # it imports collect, which imports this
 
     due = await repo.due_schedule(conn, ctx.project_id)
@@ -262,7 +237,6 @@ async def _gate(conn: AsyncConnection, ctx):
 
 
 async def _queue_agent(conn: AsyncConnection, ctx, body: dict) -> int | None:
-    """Queue the review run of an asked-for KG optimize run; its id, or None with why in ``body["notes"]``."""
     from evo_agents.hub.server.collect import queue_optimize_review
     from evo_agents.hub.server.runs.service.build_now import GATE_REFUSALS
 
@@ -290,7 +264,7 @@ async def _measuring(engine: AsyncEngine, ctx, blobs, data_dir, measure: Measure
         settings = await kg_semantic.read(conn, ctx.project_id)
         gate = model.semantic_gate(graph.get("words"), graph.get("meaning"), settings.mode, graph.get("why_meaning"))
         gate["previous"] = settings.mode
-        gate["applied"] = False  # the gate advises; the Curator's kg_init run decides the mode
+        gate["applied"] = False
         asked = model.best_weight(graph.get("tuned") or {}, weight, sessions["new_labels"])
         asked = model.gate_weight(asked, graph.get("holdout_series"), weight)
         asked["previous"] = weight
@@ -356,7 +330,6 @@ async def _running(engine: AsyncEngine, ctx, blobs, data_dir, now: datetime, app
 
 
 async def _pulls(conn: AsyncConnection, agent_run_id: int | None) -> list[dict]:
-    """The changes of the review run's proposals: repo, branch, pull request, state, merged or not."""
     if agent_run_id is None:
         return []
     return [
@@ -390,7 +363,7 @@ async def _after(engine: AsyncEngine, ctx, blobs, data_dir, now: datetime, measu
     if graph.get("why"):
         raise MeasureFailed(graph["why"])
     gate = body.get("semantic") or {}
-    mode = gate.get("previous") or "off"  # the mode in effect: the loop never changes it
+    mode = gate.get("previous") or "off"
     body["after"] = {
         "build_id": graph.get("build_id"),
         "holdout": _in_effect(graph, mode),
@@ -402,7 +375,7 @@ async def _after(engine: AsyncEngine, ctx, blobs, data_dir, now: datetime, measu
     body["regressions"] = regressed
     async with UnitOfWork(engine) as conn:
         body["pulls"] = await _pulls(conn, ctx.agent_run_id)
-        body["handover"] = model.handover(body)  # the numbers the next kg_init run decides keep or revert from
+        body["handover"] = model.handover(body)
         await repo.set_run(
             conn, ctx.id, state="done", body=body, after_build_id=graph.get("build_id"), ended_at=func.now()
         )
@@ -411,12 +384,10 @@ async def _after(engine: AsyncEngine, ctx, blobs, data_dir, now: datetime, measu
 
 
 class MeasureFailed(Exception):
-    """The graph could not be measured: why."""
+    pass
 
 
 async def _report(conn: AsyncConnection, ctx, body: dict, state: str) -> int | None:
-    """Send the run's report to the owner of the night shift, and to whoever asked for it; the owner's notification's
-    id, kept on the row with the report."""
     text = model.report_text(ctx.project, ctx.id, body, state)
     title = model.summary(ctx.project, body, state)
     to = [user for user in dict.fromkeys([ctx.owner_id, ctx.requested_by]) if user is not None]
@@ -467,8 +438,6 @@ async def advance(
     now: datetime | None = None,
     measure: Measure | None = None,
 ) -> dict:
-    """Move each KG optimize run in flight one phase on, each on its own; how many did what. ``apply`` applies the
-    fixes of the review queue (``kg_optimize._apply``)."""
     measure = measure or measure_graph
     async with UnitOfWork(engine) as conn:
         moment = now or await repo.now(conn)
@@ -485,7 +454,7 @@ async def advance(
         except MeasureFailed as exc:
             await _fail(engine, ctx, str(exc))
             word = "failed"
-        except Exception as exc:  # one run failing leaves the others their turn
+        except Exception as exc:
             log.exception("a kg optimize run failed", extra={"project": ctx.project, "optimize_run_id": ctx.id})
             await _fail(engine, ctx, f"{type(exc).__name__}: {exc}")
             word = "failed"
@@ -493,12 +462,7 @@ async def advance(
     return dict(sorted(outcomes.items()))
 
 
-# The brief
-
-
 async def brief_facts(conn: AsyncConnection, project_id: int, since: datetime | None = None) -> dict | None:
-    """The newest KG optimize run of the project that ended since ``since`` (a day ago when None), for the morning
-    brief: id, state, summary, report; None without one."""
     floor = since or (await repo.now(conn)) - timedelta(days=1)
     row = await repo.ended_since(conn, project_id, floor)
     if row is None or row.report is None:
@@ -508,12 +472,7 @@ async def brief_facts(conn: AsyncConnection, project_id: int, since: datetime | 
     return {"id": row.id, "state": row.state, "summary": summary, "report": row.report}
 
 
-# Starting and listing
-
-
 async def start(conn: AsyncConnection, user: Principal, project: str) -> tuple[OptimizeRun, bool]:
-    """Start a KG optimize run of ``project`` for ``user`` (a writer): (the run, True), or (the run in flight, False).
-    HTTPException 409 for a project without a knowledge config or a night shift."""
     access = await project_access(conn, user, project)
     if not holds(access.role, "writer"):
         raise HTTPException(403, f"optimizing the knowledge graph of project {access.name} needs the writer role on it")
@@ -529,7 +488,7 @@ async def start(conn: AsyncConnection, user: Principal, project: str) -> tuple[O
     try:
         async with conn.begin_nested():
             row = await repo.insert_run(conn, **values, body={})
-    except IntegrityError:  # another call started one in between
+    except IntegrityError:
         found = await repo.active_of(conn, access.project_id)
         if found is None:
             raise
@@ -556,12 +515,10 @@ async def listing(conn: AsyncConnection, user: Principal, project: str, limit: i
 
 
 async def start_run(engine: AsyncEngine, user: Principal, project: str) -> tuple[OptimizeRun, bool]:
-    """``start`` in a transaction of its own."""
     async with UnitOfWork(engine) as conn:
         return await start(conn, user, project)
 
 
 async def list_runs(engine: AsyncEngine, user: Principal, project: str, limit: int = MAX_LISTED) -> OptimizeRuns:
-    """``listing`` in a transaction of its own."""
     async with UnitOfWork(engine) as conn:
         return await listing(conn, user, project, limit)

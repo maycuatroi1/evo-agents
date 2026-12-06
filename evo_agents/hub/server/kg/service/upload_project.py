@@ -1,22 +1,4 @@
-"""A project made from an upload (plan kg-upload-archive): ``evo-agents hub kg upload FILE --new-project P [--label
-L]``, and the web's "New project from data", create project P with no harness and start the upload into it, in the
-transaction of POST /v1/kg/{project}/uploads with ``new_project`` true (``evo_agents.hub.server.kg.routes.uploads``).
-
-The project gets what ``evo-agents harness init`` writes for a new harness, without its sources: the default ladder
-(``evo_agents.schema.policy``), one hub sink HUB_SINK that clears L, one Claude Code sink AGENT_SINK that clears only
-AGENT_CLEARANCE, so an agent reads what is labelled above it only once an admin raised that clearance on purpose,
-one llm-backend sink LLM_SINK with that same clearance, through which the entities step of a strategy such as
-multi-hop-api sends prose to a model's endpoint (an item labelled above it is not sent, ``evo_agents.kg.entities.core``),
-the default label L for its memories, plans and uploads, and a minimal knowledge config naming that ladder and those
-sinks with no source of its own, so the build the upload's extraction queues runs, and its first success queues a
-kg_init run (``first_build``) as for any project with a config. L is DEFAULT_LEVEL without ``--label``.
-
-Creating it takes what registering a project takes
-(``evo_agents.hub.server.project_registry.service.projects.create_project``): a hub admin, or a member who spends an
-unused right to register one. The creator becomes its admin at the top level. A name the hub
-holds already is refused with 409 and nothing is changed: the upload goes into an existing project with ``--project``.
-If anything later in the call fails, the transaction undoes the project and the right stays unused.
-"""
+"""Creates a project with no harness from an upload, in the upload's transaction."""
 
 from __future__ import annotations
 
@@ -35,15 +17,14 @@ from evo_agents.hub.server.security import Principal
 from evo_agents.hub.tables import core as tables
 from evo_agents.schema.policy import DEFAULT_LEVELS, DEFAULT_LOCATIONS
 
-DEFAULT_LEVEL = "internal"  # the label of the data without --label, as `harness init` labels a new harness's sources
+DEFAULT_LEVEL = "internal"
 HUB_SINK = "evo-hub"
 AGENT_SINK = "claude-code@anthropic"
 AGENT_CLEARANCE = "internal"
-LLM_SINK = "llm"  # the sink the entities mapping of the built-in prose strategies names
+LLM_SINK = "llm"
 
 
 def sinks(level: str) -> list[dict]:
-    """The sinks of a project made from an upload labelled ``level``."""
     return [
         {"id": AGENT_SINK, "kind": "agent-session", "clearance": {"level": AGENT_CLEARANCE}},
         {"id": LLM_SINK, "kind": "llm-backend", "clearance": {"level": AGENT_CLEARANCE}},
@@ -52,7 +33,6 @@ def sinks(level: str) -> list[dict]:
 
 
 def knowledge_config(project: str, level: str) -> dict:
-    """The minimal knowledge config: the default ladder and the sinks, with no source; uploads add theirs."""
     policy = {"levels": list(DEFAULT_LEVELS), "locations": list(DEFAULT_LOCATIONS), "sinks": sinks(level)}
     return {"knowledge": {"version": 1, "project": project, "policy": policy, "sources": []}, "ontology": None}
 
@@ -67,8 +47,6 @@ def _level(project: str, label: str | None) -> str:
 
 
 async def create(conn: AsyncConnection, user: Principal, project: str, label: str | None) -> int:
-    """Create project ``project`` for data labelled ``label`` (a level name, DEFAULT_LEVEL without one) with
-    ``user`` as its admin; its id. 403 without the right to register a project, 409 when the name is taken."""
     level = _level(project, label)
     if not user.admin and await invites.register_right(conn, user) is None:  # before the name: it tells nothing
         raise HTTPException(
@@ -89,7 +67,7 @@ async def create(conn: AsyncConnection, user: Principal, project: str, label: st
     project_id = await create_project(conn, user, project, fields, top)
     if project_id is None:  # another request created it a moment ago
         raise HTTPException(409, f"project {project} was created a moment ago by another request; nothing was created")
-    if user.admin:  # a member spending a right got the admin grant with it
+    if user.admin:
         await conn.execute(upsert_grant(user.user_id, project_id, "admin", top, user.user_id))
     await ensure_default(conn, project_id)
     rows = [

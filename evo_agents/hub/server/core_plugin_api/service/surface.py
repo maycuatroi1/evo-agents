@@ -1,16 +1,4 @@
-"""The surface of the API of core plugins as JSON, and the rule that says which version a change of it takes.
-
-``surface`` describes each name of ``__all__`` but API_VERSION: a function by its signature (each parameter's name,
-kind, annotation as written and default), a dataclass by its fields, a pydantic model by its fields, a TypedDict by
-its keys, an error by its bases, a class by its attributes and methods, an ``Annotated`` alias by what it annotates, a
-constant by its value.
-``tests/plugins/golden/core-plugin-api.json`` holds the surface of the version the hub serves, and
-``tests/plugins/test_core_plugin_api_surface.py`` compares the two with ``required_version``: a surface that only adds
-(a name, a keyword with a default, a field with a default, a key that is not required, a value of a Literal) takes the
-next minor version; one that removes or changes anything the next major version, minor 0.
-
-Private to ``core_plugin_api``: ``python -m evo_agents.hub.server.core_plugin_api surface`` prints it.
-"""
+"""The surface of the API of core plugins as JSON, and the rule that says which version a change of it takes."""
 
 from __future__ import annotations
 
@@ -22,7 +10,7 @@ import typing
 from typing import Annotated
 
 API = "evo_agents.hub.server.core_plugin_api"
-LEFT_OUT = ("API_VERSION",)  # the version is the surface's own key, not one of its names
+LEFT_OUT = ("API_VERSION",)
 
 
 def _default(value) -> str | None:
@@ -54,7 +42,6 @@ def _signature(function) -> dict:
 
 
 def _metadata(item) -> str:
-    """A metadata object of an ``Annotated`` as its kind and its settings: Depends(web_session), Path(pattern=...)."""
     if hasattr(item, "dependency"):
         return f"Depends({getattr(item.dependency, '__name__', '?')})"
     settings = [
@@ -94,7 +81,7 @@ def describe(value) -> dict:
             "keys": {name: _annotation(hint) for name, hint in sorted(hints.items())},
             "required": sorted(value.__required_keys__),
         }
-    if isinstance(value, type) and hasattr(value, "model_fields"):  # a pydantic model, such as ErrorBody
+    if isinstance(value, type) and hasattr(value, "model_fields"):
         fields = {
             name: {"annotation": _annotation(item.annotation), "required": item.is_required()}
             for name, item in value.model_fields.items()
@@ -126,11 +113,7 @@ def surface() -> dict:
     return {"api_version": list(api.API_VERSION), "names": names}
 
 
-# The rule of versions
-
-
 def _widens(old: str, new: str) -> bool:
-    """Whether annotation ``new`` is ``old``, or ``old`` with more values in its Literals."""
     if old == new:
         return True
     try:
@@ -178,8 +161,6 @@ def _same_or_wider(old: dict, new: dict) -> bool:
 
 
 def _adds(old: list[dict], new: list[dict]) -> bool:
-    """Whether the list ``new`` (of parameters or fields) is ``old``, each the same or wider, then items with a
-    default."""
     if len(new) < len(old) or [item["name"] for item in old] != [item["name"] for item in new[: len(old)]]:
         return False
     if not all(_same_or_wider(a, b) for a, b in zip(old, new, strict=False)):

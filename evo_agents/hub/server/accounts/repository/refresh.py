@@ -14,8 +14,6 @@ from evo_agents.hub.tables import core as tables
 
 
 async def lock_secret(conn: AsyncConnection, owner_id: int, secret_id: int):
-    """(name, kind) of ``owner_id``'s live secret ``secret_id``, its row locked until the transaction ends; None when
-    there is none."""
     s = tables.secrets
     return (
         await conn.execute(
@@ -27,8 +25,6 @@ async def lock_secret(conn: AsyncConnection, owner_id: int, secret_id: int):
 
 
 async def sealed_set(conn: AsyncConnection, secret_id: int) -> Sealed | None:
-    """The sealed OAuth set of account ``secret_id``, read as a statement of its own: once the lock is won it sees what
-    the refresh before it stored. None when the account holds none."""
     a = tables.accounts
     sets = select(a.c.oauth_sealed, a.c.oauth_nonce, a.c.oauth_key_id).where(a.c.secret_id == secret_id)
     row = (await conn.execute(sets)).first()
@@ -38,7 +34,6 @@ async def sealed_set(conn: AsyncConnection, secret_id: int) -> Sealed | None:
 
 
 async def store_value(conn: AsyncConnection, secret_id: int, value: Sealed, expires_at: datetime) -> None:
-    """Secret ``secret_id``'s value, sealed, and when it ends."""
     s = tables.secrets
     await conn.execute(
         update(s)

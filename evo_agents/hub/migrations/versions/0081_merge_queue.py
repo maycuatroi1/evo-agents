@@ -1,28 +1,4 @@
-"""The hub's merge queue on GitLab: one row for each merge request it takes, and its ledger.
-
-Revision ID: 0081
-Revises: 0080
-Create Date: 2026-10-21
-
-The names below are copies of ``evo_agents.hub.tables_merge`` and ``evo_agents.hub.merge_gate`` as of this revision,
-never imports, so a later change to them takes a new revision. Every statement is an Alembic operation on SQLAlchemy
-Core expressions.
-
-merge_queue holds each merge request the queue took, or that the hub opened for a run of a project whose autonomy
-policy has its repo in mode auto (plan gitlab-merge-queue, criterion a4): its repo and iid (null until the hub opened
-it), where it came from (SOURCES) and where it stands (STATES), why, what the gates read and decided, and the judge run
-in flight with the SHA-256 of its own key. A plan has one merge request in each repo (merge_queue_plan_key).
-merge_events is its ledger, only ever added to: each gate with whether it passed and why, each verdict, and what the
-queue does later (EVENT_KINDS). Both go with their project.
-
-A judge run of the queue runs on no plan and no schedule: the merge request it judges names it (merge_queue.
-judge_run_id), and the policy's admin dispatches it, not a night shift. runs_kind_plan_check lets a judge run name no
-plan, and runs_judge_schedule_check, which held every judge run to a schedule, now holds a judge run to one exactly
-when it is on a plan, the Curator's. No column of runs changes.
-
-Going back drops both tables, deletes the judge runs on no plan and puts back the checks of 0067 and 0017: the hub of
-0080 has no queue, and its projects' merge requests stay open for a person.
-"""
+"""The hub's merge queue on GitLab: one row for each merge request it takes, and its ledger."""
 
 import sqlalchemy as sa
 from alembic import op
@@ -33,8 +9,8 @@ down_revision = "0080"
 branch_labels = None
 depends_on = None
 
-SOURCES = ("plan", "task", "builder", "label")  # evo_agents.hub.merge_gate.SOURCES
-STATES = (  # evo_agents.hub.merge_gate.STATES
+SOURCES = ("plan", "task", "builder", "label")
+STATES = (
     "gating",
     "judging",
     "ready",
@@ -52,7 +28,7 @@ STATES = (  # evo_agents.hub.merge_gate.STATES
     "paused",
     "closed",
 )
-EVENT_KINDS = (  # evo_agents.hub.merge_gate.EVENT_KINDS
+EVENT_KINDS = (
     "opened",
     "queued",
     "head",
@@ -73,11 +49,11 @@ EVENT_KINDS = (  # evo_agents.hub.merge_gate.EVENT_KINDS
     "paused",
     "closed",
 )
-LAST_GATE = 7  # gates 0 to 7, evo_agents.hub.merge_gate.GATES
-MAX_REASON_CHARS = 2000  # evo_agents.hub.merge_gate.MAX_REASON_CHARS
-MAX_DESCRIPTION_BYTES = 64 * 1024  # evo_agents.hub.merge_gate.MAX_KEPT_DESCRIPTION_BYTES
-NO_PLAN = ("review", "chat", "task", "history", "release")  # the kinds of run on no plan, as of 0067
-ANY_PLAN_0067 = ("author", "local")  # the kinds that may name a plan or none, as of 0067
+LAST_GATE = 7
+MAX_REASON_CHARS = 2000
+MAX_DESCRIPTION_BYTES = 64 * 1024
+NO_PLAN = ("review", "chat", "task", "history", "release")
+ANY_PLAN_0067 = ("author", "local")
 ANY_PLAN = (*ANY_PLAN_0067, "judge")
 
 col = sa.column

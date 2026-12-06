@@ -9,7 +9,7 @@ from pydantic import BaseModel, Field
 
 from evo_agents.hub import attachments
 
-MAX_ATTACHMENT_ID = 2**63 - 1  # bigint, as runs.models.MAX_ID
+MAX_ATTACHMENT_ID = 2**63 - 1
 AttachmentIds = Annotated[
     list[Annotated[int, Field(ge=1, le=MAX_ATTACHMENT_ID)]],
     Field(
@@ -38,11 +38,8 @@ class LinkedAttachment(Attachment):
 
 
 def linked(files: list[Attachment], base: str) -> list[LinkedAttachment]:
-    """``files``, each with the URL of its bytes under ``base``: ``/v1/chats/{id}``, or
-    ``/v1/projects/{p}/runs/{id}``."""
     return [LinkedAttachment(**f.model_dump(), url=f"{base}/attachments/{f.id}/content") for f in files]
 
 
 def as_event(files: list[Attachment]) -> list[dict]:
-    """``files`` as a ``user_message`` event carries them: id, name, media type and size."""
     return [{"id": f.id, "name": f.name, "media_type": f.media_type, "size": f.size} for f in files]

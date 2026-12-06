@@ -28,9 +28,6 @@ log = logging.getLogger(__name__)
 router = APIRouter(prefix="/v1/projects", tags=["curator"], responses={401: {"model": ErrorBody}})
 
 
-# Reading
-
-
 @router.get(
     "/{project}/curator/charter",
     response_model=Charter,
@@ -56,9 +53,6 @@ async def charter_revisions(request: Request, project: ProjectName, user: Curren
     return await charters.revisions(request.app.state.engine, user, project)
 
 
-# Writing
-
-
 @router.put(
     "/{project}/curator/charter",
     response_model=Charter,
@@ -70,9 +64,6 @@ async def write_charter(request: Request, project: ProjectName, body: CharterWri
     if revision is not None:
         log.info("charter written", extra={"project": project, "revision": revision, "login": user.login})
     return written
-
-
-# Where the night shift stands
 
 
 @router.get(
@@ -98,9 +89,6 @@ async def nights(
 ) -> NightList:
     """The latest nights of the project's night shift, each with its runs, their cost and its review run."""
     return await shift_status.nights(request.app.state.engine, user, project, limit)
-
-
-# Pausing
 
 
 @router.post(

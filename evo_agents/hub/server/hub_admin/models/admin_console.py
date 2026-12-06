@@ -9,10 +9,10 @@ from pydantic import BaseModel, Field
 
 from evo_agents.hub.server.errors import ErrorBody
 
-MAX_ID = 2**63 - 1  # bigint
+MAX_ID = 2**63 - 1
 MAX_LIMIT = 200
 DEFAULT_LIMIT = 50
-ACTION_NAME = r"^[a-z][a-z0-9_.-]{0,99}$"  # as audit's CHECK accepts it
+ACTION_NAME = r"^[a-z][a-z0-9_.-]{0,99}$"
 CURSOR_HELP = "next_cursor of the previous page, with the same filters"
 INVALID = {422: {"model": ErrorBody}}
 
@@ -33,7 +33,6 @@ class AuditPage(BaseModel):
 
 
 TokenState = Literal["active", "revoked", "expired"]
-# What ``state`` of GET /v1/admin/tokens may ask for besides a token's own state, and ``any``.
 TokenFilter = Literal["active", "revoked", "expired", "expiring", "unused", "any"]
 
 

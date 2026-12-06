@@ -1,14 +1,4 @@
-"""One work item of a project's Loop with its chain (plan loop-engine, criterion a10): GET
-/v1/projects/{p}/loop/items/{id}, which the hub's web shows at ``/p/<project>/loop/items/<id>``.
-
-The chain is every work item that came of the first one (``LoopItem.root``), in the order they came of each other; its
-path is the first one, down to this work item, then on through the one work item each came of it, while there is only
-one. The stages of the path run from the problem the chain goes from (plan problem-oriented-hub) and the goal to the
-claim, the use case, the frame task, the plan, the runs handed out, the merge requests of the plan and the release,
-each as its own route shows it (``items``): an ancestor the reader
-may not read is left out and named in ``hidden``, and so are the merge requests of a plan they may not read. The
-ledger is what happened to this work item, oldest first. Nothing here writes.
-"""
+"""One work item of a project's Loop with its chain, path stages and ledger, for its route."""
 
 from __future__ import annotations
 
@@ -30,7 +20,7 @@ from evo_agents.hub.server.loop.model import ALL_REASONS, DISPATCHED, EVENT_KIND
 from evo_agents.hub.server.loop.view import TASKS, run_chains, status_groups
 from evo_agents.hub.tables import core as tables
 
-CHAIN_STAGES = ("claim", "use_case", "task", "plan", "runs", "merges")  # what a reader may be kept from
+CHAIN_STAGES = ("claim", "use_case", "task", "plan", "runs", "merges")
 PLAN_LINE_CHARS = 160
 
 
@@ -126,7 +116,6 @@ class LoopItemChain(BaseModel):
 
 
 async def _tree(conn: AsyncConnection, project_id: int, root: int) -> list:
-    """The rows of every work item that came of ``root``, it first, then each after the one it came of."""
     i = tables.loop_items
     rows = await items.rows_of(conn, project_id, i.c.id == root)
     children: dict[int, list] = {}
@@ -155,7 +144,6 @@ async def _tree(conn: AsyncConnection, project_id: int, root: int) -> list:
 
 
 def _path(chain: Sequence[LoopItem], item_id: int) -> list[LoopItem]:
-    """The chain's first work item down to ``item_id``, then on through each only child."""
     by_id = {entry.id: entry for entry in chain}
     up, at = [], by_id[item_id]
     while at is not None:
@@ -248,8 +236,6 @@ async def _plan(conn: AsyncConnection, project_id: int, plan_id: str | None) -> 
 
 
 async def _runs(conn: AsyncConnection, reading: Reading, path: Sequence[LoopItem]) -> tuple[list[LoopChainRun], bool]:
-    """The runs handed out for the path's work items, each as the newest run that goes on from it; and whether the
-    reader is kept from one of them."""
     e = tables.loop_item_events
     ids = [entry.id for entry in path]
     query = select(e.c.item_id, e.c.run_id).where(e.c.item_id.in_(ids), e.c.kind == DISPATCHED, e.c.run_id.is_not(None))
@@ -344,8 +330,6 @@ async def _events(conn: AsyncConnection, reading: Reading, item_id: int) -> list
 
 
 async def shown(conn: AsyncConnection, reading: Reading, item_id: int) -> LoopItemChain:
-    """Work item ``item_id`` of the project with its chain, the stages of its path and its ledger; 404 when the project
-    has no such work item."""
     i = tables.loop_items
     found = await items.rows_of(conn, reading.project_id, i.c.id == item_id)
     if not found:

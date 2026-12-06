@@ -1,25 +1,4 @@
-"""The knowledge graph routes of the worker on duty for a project's night shift (feature kg_sync of its daemon,
-``evo_agents.worker.kg_sync``): the push of ``evo_agents.hub.server.kg`` and the uploads of
-``evo_agents.hub.server.blob_store.routes.blobs`` under /v1/worker/kg/{project}, with the worker's own token, and what its sync reads of
-the runs the hub holds before it reads a source itself.
-
-Every route takes only a worker on duty for the project (``kg_duties.duty_refusal``): one that serves the project and
-whose night shift names it. Any other worker gets 403, and a machine token or a web session the 403 of the guard of
-/v1/worker/*. The routes belong to feature kg, as those of /v1/kg/{project} do (``evo_agents.hub.features``). The
-worker acts as its owner, so the owner's grant decides the rest as for a member's push: the writer role, a usable hub
-sink and every label within what the hub sink clears. A worker never sends the knowledge config: its runs go into the
-config the members sent (PUT /v1/kg/{project}/config), and a project with none answers 422 as it does to anyone.
-
-- GET /v1/worker/kg/{p}/runs, ``?source=`` for one source's: the runs the hub holds, ingested and pending, as GET
-  /v1/kg/{p}/runs answers them.
-- GET /v1/worker/kg/{p}/runs/{run_id}/log: an ingested run's source, its log's SHA-256 and size, and a presigned GET
-  URL of the log, valid for an hour, for a daemon of an older release, which merged the runs other machines pushed of
-  a source before it read the source; a daemon of this release reads the source's state instead.
-- GET /v1/worker/kg/{p}/sources/{source}/state, POST /v1/worker/kg/{p}/runs, POST .../runs/{run_id}/commit, POST
-  .../blobs/check: as under /v1/kg/{p}.
-- POST /v1/worker/kg/{p}/blobs/uploads and POST .../blobs/commit: as POST /v1/blobs/uploads and /v1/blobs/commit for
-  project p, of blobs of kind kg-blob and kg-log alone; a body that names another project is 422.
-"""
+"""The graph routes of the worker on duty for a project's night shift."""
 
 from __future__ import annotations
 
@@ -38,7 +17,7 @@ from evo_agents.hub.server.kg.routes import push as kg
 from evo_agents.hub.server.kg.service import worker as service
 from evo_agents.hub.server.security import CurrentUser, Principal
 
-WORKER_KINDS = frozenset({"kg-blob", "kg-log"})  # the blobs a worker uploads: the logs of its runs and their items
+WORKER_KINDS = frozenset({"kg-blob", "kg-log"})
 SOURCE = Annotated[str | None, Query(min_length=1, max_length=200, description="only the runs of this source")]
 REFUSALS: dict[int | str, dict[str, Any]] = {code: {"model": ErrorBody} for code in (403, 404, 409, 422, 503)}
 
@@ -54,7 +33,6 @@ class RunLog(BaseModel):
 
 
 async def on_duty(request: Request, user: Principal, project: str) -> None:
-    """403 unless the worker whose token made the request is on duty for ``project``."""
     await service.on_duty(request.app.state.engine, user, project)
 
 

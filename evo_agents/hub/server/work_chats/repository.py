@@ -28,7 +28,6 @@ def _trace_query():
 
 
 async def trace_of_run(conn: AsyncConnection, run_id: int) -> Trace | None:
-    """The trace run ``run_id`` is a span of; None for a run in none."""
     s = tables.system_spans
     span = select(s.c.trace_id).where(s.c.run_id == run_id, s.c.name == "invoke_agent").scalar_subquery()
     row = (await conn.execute(_trace_query().where(tables.system_traces.c.id == span))).one_or_none()
@@ -36,7 +35,6 @@ async def trace_of_run(conn: AsyncConnection, run_id: int) -> Trace | None:
 
 
 async def trace_of_chat(conn: AsyncConnection, chat_id: int) -> Trace | None:
-    """The trace whose work chat chat ``chat_id`` is; None for any other chat."""
     query = _trace_query().where(tables.system_traces.c.work_chat_id == chat_id)
     row = (await conn.execute(query.limit(1))).one_or_none()
     return None if row is None else Trace(*row)
@@ -47,11 +45,7 @@ async def login_of(conn: AsyncConnection, user_id: int) -> str:
     return (await conn.execute(select(u.c.login).where(u.c.id == user_id))).scalar_one()
 
 
-# Opening the work chat
-
-
 async def body_of(conn: AsyncConnection, message_id: int) -> str | None:
-    """The body of chat message ``message_id``; None when it is gone."""
     m = tables.chat_messages
     return (await conn.execute(select(m.c.body).where(m.c.id == message_id))).scalar_one_or_none()
 
@@ -62,7 +56,6 @@ async def add_chat(conn: AsyncConnection, values: dict) -> int:
 
 
 async def lock_trace(conn: AsyncConnection, trace_id: int) -> None:
-    """Take the advisory lock of trace ``trace_id`` until the transaction ends, under which its work chat opens."""
     await conn.execute(select(func.pg_advisory_xact_lock(func.hashtextextended(f"work:{trace_id}", 0))))
 
 
@@ -76,12 +69,7 @@ async def set_work_chat(conn: AsyncConnection, trace_id: int, chat_id: int) -> N
     await conn.execute(update(t).values(work_chat_id=chat_id).where(t.c.id == trace_id))
 
 
-# Handing work over
-
-
 def _threads(chat_id: int, profile_id: int):
-    """(the thread root, the brief) of each run of agent ``profile_id`` in chat ``chat_id``, newest first, a thread of
-    the Orchestrator left out."""
     r, m, o, b = tables.runs, tables.chat_messages, tables.orchestrator_threads, tables.agent_ask_briefs
     root = func.coalesce(m.c.thread_root_id, m.c.id)
     return (
@@ -95,18 +83,14 @@ def _threads(chat_id: int, profile_id: int):
 
 
 async def latest_thread(conn: AsyncConnection, chat_id: int, profile_id: int) -> int | None:
-    """The thread of the latest run of agent ``profile_id`` in chat ``chat_id`` (see ``_threads``); None."""
     return (await conn.execute(_threads(chat_id, profile_id).limit(1))).scalar_one_or_none()
 
 
 async def threads(conn: AsyncConnection, chat_id: int, profile_id: int, limit: int) -> list:
-    """The ``limit`` latest (thread root, brief) of agent ``profile_id`` in chat ``chat_id`` (see ``_threads``)."""
     return list((await conn.execute(_threads(chat_id, profile_id).limit(limit))).all())
 
 
 async def mark_repeats(conn: AsyncConnection, message_id: int, chat_id: int, repeats: int) -> None:
-    """Have message ``message_id`` of chat ``chat_id`` name message ``repeats``, when that is of the same chat and the
-    chat is a work chat."""
     m, c = tables.chat_messages, tables.chats
     same = exists().where(m.c.id == repeats, m.c.chat_id == chat_id)
     work = exists().where(c.c.id == chat_id, c.c.kind == chats.WORK)
@@ -114,6 +98,5 @@ async def mark_repeats(conn: AsyncConnection, message_id: int, chat_id: int, rep
 
 
 async def copied_from(conn: AsyncConnection, message_id: int) -> int | None:
-    """The message chat message ``message_id`` copies; None for one that copies none."""
     m = tables.chat_messages
     return (await conn.execute(select(m.c.copied_from_id).where(m.c.id == message_id))).scalar_one_or_none()

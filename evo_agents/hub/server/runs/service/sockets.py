@@ -13,11 +13,10 @@ from evo_agents.hub.server.runs.models.terminal import Refusal
 from evo_agents.hub.server.security import JOIN_HINT, PREFIXES, WORKER
 
 DEFAULT_PORTS = {"http": 80, "https": 443}
-SOCKET_ERRORS = (WebSocketDisconnect, RuntimeError, OSError)  # a socket that went away while being written to
+SOCKET_ERRORS = (WebSocketDisconnect, RuntimeError, OSError)
 
 
 async def close(websocket: WebSocket, code: int, reason: str) -> None:
-    """Close ``websocket`` unless it is closed already."""
     if websocket.application_state == WebSocketState.DISCONNECTED:
         return
     try:
@@ -27,7 +26,6 @@ async def close(websocket: WebSocket, code: int, reason: str) -> None:
 
 
 def origin_of(url: str | None) -> str | None:
-    """``url`` as a browser writes its origin, scheme://host[:port] in lower case without a default port."""
     if not url:
         return None
     try:

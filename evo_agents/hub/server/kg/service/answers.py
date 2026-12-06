@@ -1,4 +1,4 @@
-"""The answer jobs of a project (``evo_agents.hub.server.kg.routes.answers`` has the routes and the plan): who may read, ask,
+"""The answer jobs of a project: who may read, ask,
 reply and stop, the counts of a job, and the pass that moves the running jobs; each route's work in one transaction.
 ``evo_agents.hub.kg.runs.answers`` holds the rules without the database."""
 
@@ -33,11 +33,8 @@ from evo_agents.hub.server.security import Principal, holds
 
 log = logging.getLogger(__name__)
 
-AskerOf = Callable[[AsyncConnection, Any], Awaitable["tuple[int, str] | None"]]  # kg_init.asker_of
-QueueRepoless = Callable[..., Awaitable["tuple[int, dict] | None"]]  # kg_init.queue_repoless
-
-
-# Reading
+AskerOf = Callable[[AsyncConnection, Any], Awaitable["tuple[int, str] | None"]]
+QueueRepoless = Callable[..., Awaitable["tuple[int, dict] | None"]]
 
 
 async def _shown(conn: AsyncConnection, project: str, rows: list) -> list[KgAnswerJob]:
@@ -93,7 +90,6 @@ async def _job(conn: AsyncConnection, access, job_id: int, *, lock: bool = False
 
 
 async def list_jobs(engine: AsyncEngine, user: Principal, project: str, limit: int) -> KgAnswerJobs:
-    """The answer jobs of the project, newest first, with their counts."""
     async with UnitOfWork(engine) as conn:
         access = await _reads(conn, user, project)
         rows = list(await repository.jobs(conn, access.project_id, limit))
@@ -101,7 +97,6 @@ async def list_jobs(engine: AsyncEngine, user: Principal, project: str, limit: i
 
 
 async def get_job(engine: AsyncEngine, user: Principal, project: str, job_id: int) -> KgAnswerJob:
-    """One answer job with its counts."""
     async with UnitOfWork(engine) as conn:
         access = await _reads(conn, user, project)
         row = await _job(conn, access, job_id)
@@ -111,7 +106,6 @@ async def get_job(engine: AsyncEngine, user: Principal, project: str, job_id: in
 async def job_lines(
     engine: AsyncEngine, user: Principal, project: str, job_id: int, offset: int, limit: int
 ) -> KgAnswerLines:
-    """The job's answers in the file's order, each with the model of its run and its share of the run's tokens."""
     async with UnitOfWork(engine) as conn:
         access = await _reads(conn, user, project)
         job = await _job(conn, access, job_id)
@@ -137,12 +131,7 @@ async def job_lines(
     return KgAnswerLines(lines=lines, total=job.questions, offset=offset)
 
 
-# Asking
-
-
 async def ask(engine: AsyncEngine, user: Principal, project: str, body: KgAnswerAsk) -> KgAnswerJob:
-    """A new job of the file's questions, or the job of the same file sent before, which asks again only its questions
-    without an agent's reply."""
     try:
         asked = model.questions(body.questions)
     except model.Refused as exc:
@@ -180,11 +169,7 @@ async def ask(engine: AsyncEngine, user: Principal, project: str, body: KgAnswer
     return out.model_copy(update={"again": found is not None})
 
 
-# Replies
-
-
 async def _batch_rows(conn: AsyncConnection, user: Principal, access, job_id: int) -> dict[str, int]:
-    """{id: position} of the questions the run of ``user`` asks in job ``job_id``; refuses anyone else."""
     run_id = user.acts_for_run
     if run_id is None:
         raise HTTPException(403, "only the agent of the run asking a batch sends its answers")
@@ -201,8 +186,6 @@ async def _batch_rows(conn: AsyncConnection, user: Principal, access, job_id: in
 async def reply(
     engine: AsyncEngine, user: Principal, project: str, job_id: int, body: KgAnswerReply
 ) -> KgAnswerReplied:
-    """Keep the answers, or errors, the agent of the run asking a batch sends for questions of its batch; the lines
-    not kept come back with why, by position."""
     async with UnitOfWork(engine) as conn:
         access = await _writes(conn, user, project, "sending answers to project {project}")
         mine = await _batch_rows(conn, user, access, job_id)
@@ -224,12 +207,7 @@ async def reply(
     return KgAnswerReplied(kept=kept, problems=problems[: model.MAX_PROBLEMS])
 
 
-# Stopping
-
-
 async def stop(engine: AsyncEngine, user: Principal, project: str, job_id: int) -> KgAnswerJob:
-    """Stop a running job: its run is cancelled (a queued one at once, a held one by its worker), its questions without
-    an answer get the error that it was stopped, and it ends failed."""
     from evo_agents.hub.server.runs.service.state import move_run
 
     async with UnitOfWork(engine) as conn:
@@ -258,11 +236,7 @@ async def stop(engine: AsyncEngine, user: Principal, project: str, job_id: int) 
     return out
 
 
-# The job that moves them
-
-
 async def _ended(conn: AsyncConnection, job) -> bool:
-    """Whether the run of ``job``'s batch ended: its questions without a reply then get an error."""
     state = await repository.run_state(conn, job.run_id)
     if state in runs.ACTIVE_STATES:
         return False
@@ -271,7 +245,6 @@ async def _ended(conn: AsyncConnection, job) -> bool:
 
 
 async def _waits(conn: AsyncConnection, job, note: str, now: datetime) -> str:
-    """No run could be queued for ``job``'s next batch: it waits, or fails after QUEUE_WAIT."""
     since = job.waiting_since or now
     if since + model.QUEUE_WAIT < now:
         await repository.end(conn, job.id, model.FAILED, f"no agent run could be queued in {model.QUEUE_WAIT}: {note}")
@@ -281,7 +254,6 @@ async def _waits(conn: AsyncConnection, job, note: str, now: datetime) -> str:
 
 
 async def _next(conn: AsyncConnection, job, now: datetime, asker_of: AskerOf, queue_repoless: QueueRepoless) -> str:
-    """Queue the run of ``job``'s next batch, or end the job when no question is left."""
     from evo_agents.hub.server.runs.service.state import notify_queued, write_event
 
     pending = await repository.pending(conn, job.id, job.batch_size)
@@ -332,16 +304,13 @@ async def _move(
 async def advance(
     engine: AsyncEngine, *, now: datetime | None = None, asker_of: AskerOf, queue_repoless: QueueRepoless
 ) -> dict:
-    """One pass over the running answer jobs, each in a transaction of its own: how many ended in each outcome
-    (asking, queued, waiting, done, failed). ``asker_of`` and ``queue_repoless`` are kg_init's, who dispatches the run
-    of a batch and how it is queued."""
     async with UnitOfWork(engine) as conn:
         ids = await repository.running_ids(conn)
     found: dict[str, int] = {}
     for job_id in ids:
         try:
             word = await _move(engine, job_id, now, asker_of, queue_repoless)
-        except Exception:  # one job failing leaves the others their turn
+        except Exception:
             log.exception("moving an answer job failed", extra={"job_id": job_id})
             word = "error"
         if word:
@@ -352,7 +321,6 @@ async def advance(
 
 
 async def prompt_of(conn: AsyncConnection, run_id: int) -> str | None:
-    """The prompt of review run ``run_id`` when it asks a batch of an answer job; None for any other run."""
     rows = await repository.run_questions(conn, run_id)
     if not rows:
         return None

@@ -1,7 +1,5 @@
-"""The owner's controls of a run: POST /v1/projects/{p}/runs/{id}/cancel, takeover, handback, approve and rerun, PUT
-/v1/projects/{p}/runs/{id}/access (``service.controls``), POST .../priority, a writer's change of the priority of a
-queued run (``service.priority``), and POST .../profile, a writer's move of a queued run to another agent profile
-(``service.run_profile``)."""
+"""The owner's controls of a run: cancel, takeover, handback, approve, rerun, access, and a writer's change of a queued
+run's priority or agent profile."""
 
 from __future__ import annotations
 

@@ -1,22 +1,4 @@
-"""The invite links of the hub: invites.
-
-Revision ID: 0110
-Revises: 0109
-Create Date: 2026-10-22
-
-Plan autonomous-oss-growth, criterion a1 (``evo_agents.hub.server.invites`` describes the design). A hub admin makes a
-one-time link; a signed-in member accepts it. Kind join names a project, a role and a max level, and accepting it gives
-that grant; kind register names none, and accepting it gives the right to register one new project, which the
-registration that uses it marks with used_at and the project it made. for_login, when set, is the one login that may
-accept the link. The hub keeps the hex SHA-256 of the link's token, never the token.
-
-The names below are copies of ``evo_agents.hub.tables_invites`` and ``evo_agents.hub.access.ROLES`` as of this
-revision, never imports, so a later change to them takes a new revision. Every statement is an Alembic operation on
-SQLAlchemy Core expressions. No table that exists changes.
-
-Going back drops the table: open links stop working, and the rights to register a project that were not used are lost;
-the grants and projects they gave stay.
-"""
+"""The invite links of the hub: invites."""
 
 import sqlalchemy as sa
 from alembic import op

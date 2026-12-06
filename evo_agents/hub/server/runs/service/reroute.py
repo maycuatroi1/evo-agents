@@ -1,16 +1,5 @@
-"""A run whose worker lacks a program goes to the next worker, before anything else is tried.
-
-The hub cannot tell which programs a worker has, so a run nobody pinned may be claimed by one that lacks a program its
-verify calls, while another worker of its owner has it. The preflight of that worker says so before the run's agent
-starts (the run is still ``leased``, ``triage_rules.lacks_program``). Then the run does not fail: it ends ``lost``, as a
-run that lost its worker does, and its next attempt (``runs.repository.retry.next_attempt``) is pinned to the best fit worker it was
-not tried on (``candidates.candidates_of``, the owner's own before a shared one). Nothing is sent to its owner and no
-triage thread opens. So the run's ``max_attempts`` bounds how many workers are tried.
-
-The run fails as it always did, and its triage thread opens, when a person pinned it to that worker (the first attempt
-says so: the pins of the later ones are the hub's), on its last attempt, or when no fit worker is left. The agent of that
-thread then installs the program on a worker the run was tried on (``triage.service.facts.install_worker``) and runs it again.
-"""
+"""A run whose worker lacks a program goes to the next worker, before anything else is tried (docs/workers.md, Failure
+triage)."""
 
 from __future__ import annotations
 
@@ -29,8 +18,6 @@ log = logging.getLogger(__name__)
 
 
 async def tried_on(conn: AsyncConnection, run_id: int) -> tuple[list[int], bool]:
-    """(the workers run ``run_id`` and the attempts this module moved it from were on, the latest first; whether a
-    person pinned the first of them). A run this module did not move is one attempt alone."""
     r = tables.runs
     workers: list[int] = []
     current = run_id
@@ -51,8 +38,6 @@ async def tried_on(conn: AsyncConnection, run_id: int) -> tuple[list[int], bool]
 async def next_worker(
     conn: AsyncConnection, run_id: int, state: str, cause: str | None, error: str | None
 ) -> WorkerCandidate | None:
-    """The worker run ``run_id``, ``state`` now, goes to instead of failing with ``cause`` and ``error``; None when it
-    fails (see the module's docstring). The caller holds the run's row locked."""
     if state != "leased" or not triage_rules.lacks_program(cause, error):
         return None
     r, p, g = tables.runs, tables.projects, tables.grants
@@ -96,7 +81,6 @@ async def move_on(
     columns: dict,
     token_id: int | None,
 ) -> int:
-    """End run ``run_id`` ``lost`` and queue its next attempt, pinned to ``worker``; the id of that attempt."""
     reason = f"{error}; the hub moved the run to worker {worker.worker}"
     await move_run(
         conn, run_id, state, "lost", "reaper", reason=reason, error=error, columns=columns, token_id=token_id

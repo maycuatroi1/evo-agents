@@ -1,14 +1,4 @@
-"""What every kg_* call of the hub reads from Postgres before it answers, kept in the api process's memory between
-calls (plan kg-hub-serve-latency, criterion a2): the caller's grant on the project, the project's kept builds, the
-reader's audience, the project's tuning and the plugins it enabled. Read anew on each call they took 50 to 100 ms of a
-call that answers in 20 on the hub; a call that finds them all here opens no transaction (``Reads``).
-
-Each value is a copy of what the database holds: a write to one of the tables it is read from (``ACCESS``,
-``kg_graph_rows.GRAPHS``, ``AUDIENCE``, ``TUNING``, ``PLUGINS``) drops it once the transaction commits, in this process at the commit and in every other api
-process through the listener's wake-up (``evo_agents.hub.cache``). While the listener does not listen nothing is kept,
-and a value lives at most ``TTL`` seconds whatever happens, so a write the drops miss (one in raw SQL, or by another
-program) counts within ``TTL`` seconds. A grant taken back, or a member taken out of a chat, thus stops at the next
-call, and in no case later than ``TTL`` seconds after it."""
+"""What every kg_* call reads from Postgres, held in the api process between calls (docs/kg.md, Audience)."""
 
 from __future__ import annotations
 
@@ -31,13 +21,10 @@ from evo_agents.hub.server.project_registry.service.access import access_from
 from evo_agents.hub.server.security import Principal
 from evo_agents.hub.tables import core as tables
 
-TTL = 10.0  # seconds a value is kept at most: the bound on a write the drops miss
+TTL_SECONDS = 10.0
 AREA_ACCESS, AREA_AUDIENCE, AREA_TUNING, AREA_PLUGINS = "kg_access", "kg_audience", "kg_tuning", "kg_plugins"
-AREA_GRAPHS = kg_graph_rows.AREA_GRAPHS  # watched where the worker writing a build imports it
+AREA_GRAPHS = kg_graph_rows.AREA_GRAPHS
 
-# the tables each read selects from (tests.hub.test_kg_audience checks the audience's, with the columns it reads of
-# each table watched by them, against the statements its read executes, tests.hub.test_rankers the plugins' against
-# their query, tests.hub.test_kg_api the access's and the graphs' against theirs)
 ACCESS = (tables.projects, tables.grants, tables.project_sinks)
 AUDIENCE = (
     tables.grants,
@@ -46,9 +33,7 @@ AUDIENCE = (
     tables.chat_label_shares,
     tables.agent_profiles,
 )
-# tables written on most requests and messages, watched by the columns the audience reads of them: the sign-in's
-# touch of users.last_seen_at, a message's chats.event_seq, a read's chat_members.last_read_seq and a run's state
-# drop nothing; a member taken out (chat_members.removed_at) and any DELETE still do
+# watched by column so routine writes drop nothing, while a member taken out and any DELETE still do
 AUDIENCE_COLUMNS = (
     tables.chats.c.id,
     tables.chats.c.label_override,
@@ -58,8 +43,6 @@ AUDIENCE_COLUMNS = (
     tables.chat_members.c.profile_id,
     tables.chat_members.c.removed_at,
 )
-# ...and those whose rows the audience reads by a key the reader holds only once the row exists (its run, the
-# message that started it, its dispatcher), so that a run or a message inserted drops nothing either
 AUDIENCE_KEYED = (
     tables.users.c.id,
     tables.users.c.login,
@@ -89,16 +72,10 @@ cache.watch(AREA_PLUGINS, *PLUGINS)
 
 
 def held(listener) -> cache.Cache:
-    """The cache of these reads of an api process whose listener is ``listener``, made before it starts: in memory
-    whatever ``state.cache`` is on, as an audience is a set and a plugin a row, not JSON."""
     return cache.Cache(None, listener=listener)
 
 
 class Reads:
-    """The transaction of a call's reads, begun by the first read these do not hold (``conn``), so that a call that
-    finds them all opens none: ``async with Reads(engine) as reads``, which commits at the end of the block when it
-    began one, and rolls it back when the block raises."""
-
     def __init__(self, engine: AsyncEngine):
         self._unit: UnitOfWork | None = UnitOfWork(engine)
         self._conn: AsyncConnection | None = None
@@ -114,7 +91,6 @@ class Reads:
         return await self._unit.__aexit__(*exc)
 
     async def conn(self) -> AsyncConnection:
-        """The transaction, begun now when it was not."""
         if self._conn is None:
             assert self._unit is not None
             self._conn = await self._unit.__aenter__()
@@ -122,8 +98,6 @@ class Reads:
 
 
 async def access(state: Any, reads: Reads, user: Principal, name: str) -> ProjectAccess:
-    """``projects.project_access(conn, user, name)``, its row kept per person and project; the run's scope that caps it
-    is applied to the row on each call."""
 
     async def load():
         return await project_rows.access_row(await reads.conn(), user.user_id, name)
@@ -134,9 +108,6 @@ async def access(state: Any, reads: Reads, user: Principal, name: str) -> Projec
 
 
 async def graphs(state: Any, reads: Reads, project_id: int, limit: int) -> list[BuiltGraph]:
-    """``built_graphs(conn, project_id, limit)``, kept per project; read anew when the app's snapshot of the project is
-    of a build newer than the newest kept, which its listener heard of before this cache did. A project with no graph
-    yet keeps nothing."""
     key = f"{AREA_GRAPHS}:{project_id}:{limit}"
 
     async def load():
@@ -149,13 +120,12 @@ async def graphs(state: Any, reads: Reads, project_id: int, limit: int) -> list[
     if found and newest is not None and newest > found[0].build_id and kept is not None:
         await kept.drop(cache.HUB, f"{AREA_GRAPHS}:")
         found = await _fetch(state, key, load)
-    if not found and kept is not None:  # none yet: its first build is served on the next call, whoever wrote it
+    if not found and kept is not None:
         await kept.drop(cache.HUB, f"{AREA_GRAPHS}:")
     return found
 
 
 async def audience(state: Any, reads: Reads, user: Principal) -> frozenset[str]:
-    """``reader_audience(conn, user)``, kept per person, run and kind of run (all it reads of ``user``)."""
     scope = user.scope
     key = f"{AREA_AUDIENCE}:{user.user_id}:{scope.run_id if scope else ''}:{scope.kind if scope else ''}"
 
@@ -166,7 +136,6 @@ async def audience(state: Any, reads: Reads, user: Principal) -> frozenset[str]:
 
 
 async def tuning(state: Any, reads: Reads, project_id: int) -> kg_settings.Tuning:
-    """``kg_settings.read(conn, project_id)``, kept per project."""
 
     async def load():
         return await kg_settings.read(await reads.conn(), project_id)
@@ -175,7 +144,6 @@ async def tuning(state: Any, reads: Reads, project_id: int) -> kg_settings.Tunin
 
 
 async def plugins(state: Any, reads: Reads, project_id: int) -> list:
-    """``plugin_calls.enabled_plugins(conn, project_id)``, kept per project."""
 
     async def load():
         return await plugin_calls.enabled_plugins(await reads.conn(), project_id)
@@ -184,7 +152,7 @@ async def plugins(state: Any, reads: Reads, project_id: int) -> list:
 
 
 async def _fetch(state: Any, key: str, load):
-    kept = getattr(state, "kg_held_reads", None)  # None in an app made without its listener (a test of a service)
+    kept = getattr(state, "kg_held_reads", None)
     if kept is None:
         return await load()
-    return await kept.fetch(cache.HUB, key, TTL, load)
+    return await kept.fetch(cache.HUB, key, TTL_SECONDS, load)

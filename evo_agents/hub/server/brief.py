@@ -1,48 +1,4 @@
-"""The Curator's morning brief: what the night shift of a project did, sent to the owner of its schedule at the
-charter's ``brief_at``, in the charter's time zone.
-
-``send_briefs`` is the job ``curator.brief``, every minute in the hub's worker. For each schedule of kind night_shift
-whose charter's brief is due (``curator.brief_due``: from brief_at until BRIEF_GRACE later, on a local day the project
-has no brief yet), in a transaction of its own, it counts the night the brief reports on (the night of
-``curator.night_of``, the one in progress when brief_at falls inside the window; with pacing, the period of the day
-before, ``curator.brief_night``) and sends a notification of kind notice
-(``curator_brief``) to the schedule's owner, who gets it on the web and on every channel they turned on, Telegram
-included, through the outbox (``NOTIFIER.notify``). The brief holds:
-
-- the runs the night shift queued that night, by how they ended, and what they cost against the night's budget;
-- the night's review run, with the findings and proposals it wrote;
-- the merges into a default branch the night's runs reported (merge_default_branch notices, the hub's merges of the
-  Curator's pull requests among them), and what waits for the owner to merge or approve it: the project's runs in
-  review, and the Curator's pull requests (or merge requests) still open, each named by its Builder's run and its link;
-- the Curator's changes still planned, each with why the night shift has not built it yet (``changes.queue_builder``
-  keeps it as the change's reason);
-- the decisions of the project that wait for the owner's answer, and the proposals that wait for an admin's, with how
-  many of them are in the owner's Inbox;
-- the pool on duty, the default agent's: its live nodes and those ready for a run now, so a pool that stopped shows up in the morning;
-- for a project whose Loop is on (plan loop-engine), the Loop's part: the runs it handed out and the work items it
-  finished in the 24 hours before the brief, and those waiting for a person by reason (``loop.notices.facts``); a
-  project whose Loop is off has none;
-- the KG optimize run of the project that ended in the 24 hours before the brief, in a line (``kg_optimize``).
-- the proposals the project's agent answered for the owner in the 24 hours before the brief, with its note and its chat
-  run (``curator.service.threads``), when it answered any; and the pull requests of the Curator's changes it merged for
-  the owner, with its chat run, when it merged any.
-
-curator_briefs keeps one row a project and local day, with what the brief said and its notification; a second pass of
-the job, or a second hub worker, finds the row and sends nothing. ``curator.last_brief`` names the newest for GET
-/v1/projects/{p}/curator (``last_brief``). A schedule whose owner lost every grant on the project gets no brief.
-
-On Monday, the same pass tells the owner of a schedule whose charter runs probes the weekly report of the ISO week that
-just ended (``probes.service.report.send``), in a transaction of its own, once a week.
-
-``send_loop_notices`` is the job ``hub.loop_notices`` (``loop.notices.send``): the month's review of the goals of each
-project whose Loop is on, and the Loop's part of the brief, at 07:00, for a project whose Curator sends none.
-
-``send_today_digests`` is the job ``hub.today_digest`` (``today_digest.send``): the summary push of Today to each
-member away from the hub, at the local time they chose, once a day.
-
-``send_channel_digests`` is the job ``hub.channel_digests`` (``channel_digests.send``): the digest of each chat channel
-that holds notifications of the digest tier, at its member's digest times.
-"""
+"""The Curator's morning brief of a project's night shift, and the other daily digests the hub worker sends."""
 
 from __future__ import annotations
 
@@ -74,14 +30,13 @@ from evo_agents.hub.tables import core as tables
 
 log = logging.getLogger(__name__)
 
-MAX_LISTED = 10  # runs, merges, runs in review, planned changes, decisions and proposals a brief names; it counts all
-QUESTION_CHARS = 160  # of a decision's question in the brief
-REASON_CHARS = 400  # of why a planned change waits, in the brief
-MAX_BRIEF_BYTES = 64 * 1024  # curator_briefs.body as JSON, as schema 0015 bounds it
+MAX_LISTED = 10
+QUESTION_CHARS = 160
+REASON_CHARS = 400
+MAX_BRIEF_BYTES = 64 * 1024
 
 
 def curator_link(project: str) -> str:
-    """The Curator's page of the project, where a brief links."""
     return f"/p/{project}/curator"
 
 
@@ -125,7 +80,6 @@ async def _review(conn: AsyncConnection, run_ids: list[int]) -> dict | None:
 
 
 async def _merged(conn: AsyncConnection, run_ids: list[int]) -> list[dict]:
-    """The merges into a default branch the night's runs reported, oldest first."""
     n = tables.notifications
     if not run_ids:
         return []
@@ -138,7 +92,7 @@ async def _merged(conn: AsyncConnection, run_ids: list[int]) -> list[dict]:
     for row in (await conn.execute(query)).all():
         details = row.details if isinstance(row.details, dict) else {}
         key = (row.run_id, details.get("repo"), details.get("branch"))
-        if key in seen:  # the owner and others each got the notice
+        if key in seen:
             continue
         seen.add(key)
         commits = details.get("commits") if isinstance(details.get("commits"), list) else []
@@ -154,8 +108,6 @@ async def _merged(conn: AsyncConnection, run_ids: list[int]) -> list[dict]:
 
 
 async def _agent_answers(conn: AsyncConnection, project_id: int) -> tuple[int, list[dict]]:
-    """The answers the project's agent gave to proposals in the 24 hours before the brief, as their ledger lines say
-    (``curator.service.threads``): how many, and the first few, oldest first."""
     cl = tables.curator_ledger
     where = (
         cl.c.project_id == project_id,
@@ -179,8 +131,6 @@ async def _agent_answers(conn: AsyncConnection, project_id: int) -> tuple[int, l
 
 
 async def _agent_merges(conn: AsyncConnection, project_id: int) -> tuple[int, list[dict]]:
-    """The pull requests of the Curator's changes the project's agent merged in the 24 hours before the brief, as their
-    ledger lines say (``curator.service.threads``): how many, and the first few, oldest first."""
     cl = tables.curator_ledger
     where = (
         cl.c.project_id == project_id,
@@ -205,14 +155,10 @@ async def _agent_merges(conn: AsyncConnection, project_id: int) -> tuple[int, li
     return total, listed
 
 
-WAITING_CHANGES = ("judge_pending", "judging", "judged", "open")  # a Curator change whose pull request is still open
+WAITING_CHANGES = ("judge_pending", "judging", "judged", "open")
 
 
 async def _awaiting(conn: AsyncConnection, project_id: int) -> tuple[int, list[dict]]:
-    """What waits for the owner: the project's runs in review, to approve, and the Curator's pull requests (merge
-    requests on GitLab) still open, to merge; how many, and the first few, runs first. A pull request is named by its
-    Builder's run, with ``pull_request`` its link (null for a merge request, whose link the hub does not know). A change
-    left open with no branch, whose draft never became a plan, has nothing to merge: ``_planned`` lists it."""
     r, c = tables.runs, tables.curator_changes
     where = (r.c.project_id == project_id, r.c.state == "review")
     total = (await conn.execute(select(func.count()).select_from(r).where(*where))).scalar_one()
@@ -239,9 +185,6 @@ async def _awaiting(conn: AsyncConnection, project_id: int) -> tuple[int, list[d
 
 
 async def _planned(conn: AsyncConnection, access: ProjectAccess) -> tuple[int, list[dict]]:
-    """The Curator's changes still planned whose proposal the owner may read: how many, and the oldest few, each with
-    why it waits (its reason; null when the night shift has not passed over it, or queued its Builder). A change left
-    open with no branch counts too: its draft never became a plan, so its owner builds it, and its reason says why."""
     c, p = tables.curator_changes, tables.proposals
     no_plan = and_(c.c.state == "open", c.c.branch.is_(None))
     query = (
@@ -268,7 +211,6 @@ async def _planned(conn: AsyncConnection, access: ProjectAccess) -> tuple[int, l
 
 
 def _waits_for(change: dict) -> str:
-    """Why a planned change of the brief waits, in words."""
     if change["reason"]:
         return change["reason"]
     if change["builder_run_id"]:
@@ -277,8 +219,6 @@ def _waits_for(change: dict) -> str:
 
 
 def _planned_blocks(planned: dict) -> list[str]:
-    """The brief's paragraphs on the Curator's changes still planned: how many, then a line for each listed; none
-    when there is none."""
     if not planned["total"]:
         return []
     lines = []
@@ -289,7 +229,6 @@ def _planned_blocks(planned: dict) -> list[str]:
 
 
 async def _decisions(conn: AsyncConnection, project_id: int, owner_id: int) -> tuple[int, list[dict]]:
-    """The project's open decisions of runs ``owner_id`` dispatched, the ones waiting for their answer."""
     d, r = tables.decisions, tables.runs
     where = (d.c.project_id == project_id, d.c.state == "open", r.c.dispatched_by == owner_id)
     joined = d.join(r, r.c.id == d.c.run_id)
@@ -314,8 +253,6 @@ async def _decisions(conn: AsyncConnection, project_id: int, owner_id: int) -> t
 
 
 async def _proposals(conn: AsyncConnection, access: ProjectAccess) -> tuple[int, int, list[dict]]:
-    """The project's open proposals the owner may read: how many, how many are in their Inbox, and those with the most
-    evidence."""
     p = tables.proposals
     query = (
         select(p.c.id, p.c.tier, p.c.title, p.c.evidence_count, p.c.inbox_at, p.c.label)
@@ -332,8 +269,6 @@ async def _proposals(conn: AsyncConnection, access: ProjectAccess) -> tuple[int,
 
 
 async def _pool(conn: AsyncConnection, due) -> dict:
-    """The pool on duty, the default agent's: its live nodes, those ready for a run now, and why none is
-    (``night_duty.on_duty``)."""
     w, p = tables.workers, tables.worker_pools
     home = await agent_placement.default_home(conn, due.project_id)
     duty, why = await on_duty(conn, due)
@@ -361,7 +296,6 @@ def _count(number: int, word: str) -> str:
 
 
 def _answer_blocks(answers: dict | None) -> list[str]:
-    """The paragraphs of the answers the project's agent gave to proposals for the owner; none when it gave none."""
     if not answers:
         return []
     listed = [
@@ -373,7 +307,6 @@ def _answer_blocks(answers: dict | None) -> list[str]:
 
 
 def _merge_blocks(merges: dict | None) -> list[str]:
-    """The paragraphs of the pull requests the project's agent merged for the owner; none when it merged none."""
     if not merges:
         return []
     listed = [
@@ -385,7 +318,6 @@ def _merge_blocks(merges: dict | None) -> list[str]:
 
 
 def _awaiting_blocks(awaiting: dict) -> list[str]:
-    """The paragraphs of the runs in review and of the Curator's pull requests waiting for a merge."""
     in_review = [item for item in awaiting["listed"] if "pull_request" not in item]
     pulls = [item for item in awaiting["listed"] if "pull_request" in item]
     blocks = []
@@ -400,8 +332,6 @@ def _awaiting_blocks(awaiting: dict) -> list[str]:
 
 
 def compose(project: str, facts: dict, zone: str) -> tuple[str, str]:
-    """(title, body in markdown) of a brief with ``facts``, its times in the charter's time zone ``zone``: a paragraph a
-    subject, each with its list."""
     counted = facts["runs"]
     pool = facts["pool"]
     cost = f"{curator.money(facts['cost_usd'])} of {curator.money(facts['budget_usd'])}"
@@ -493,7 +423,7 @@ async def _facts(conn: AsyncConnection, due, access: ProjectAccess, night, insid
         await conn.execute(select(tables.schedules.c.paused_at.is_not(None)).where(tables.schedules.c.id == due.id))
     ).scalar_one()
     moment = await conn.scalar(select(func.timezone(curator.zone_of(body), literal(due.local_now))))
-    loop = await loop_notices.facts(conn, due.project_id, moment)  # None while the project's Loop is off
+    loop = await loop_notices.facts(conn, due.project_id, moment)
     found = {
         "night": night.isoformat(),
         "in_window": inside,
@@ -520,7 +450,7 @@ async def _facts(conn: AsyncConnection, due, access: ProjectAccess, night, insid
     }
     found["pool"] = await _pool(conn, due)
     from evo_agents.hub.server.kg.service.optimize import (
-        brief_facts,  # it reads the graphs through modules that import this
+        brief_facts,
     )
 
     optimized = await brief_facts(conn, due.project_id)
@@ -536,7 +466,6 @@ async def _facts(conn: AsyncConnection, due, access: ProjectAccess, night, insid
 
 
 def _details(facts: dict) -> dict:
-    """The facts a brief's notification carries for the web, the counts without the lists."""
     pool, loop = facts["pool"], facts.get("loop")
     found = {
         "night": facts["night"],
@@ -559,7 +488,6 @@ def _details(facts: dict) -> dict:
 
 
 async def _send(conn: AsyncConnection, due) -> str:
-    """The brief of schedule ``due`` now, in the caller's transaction; a word for the job's summary."""
     body = due.body
     if not curator.brief_due(due.local_now, body["brief_at"]):
         return "not_due"
@@ -588,7 +516,7 @@ async def _send(conn: AsyncConnection, due) -> str:
             .returning(b.c.id)
         )
     ).scalar_one_or_none()
-    if inserted is None:  # another pass sent it meanwhile
+    if inserted is None:
         return "sent"
     notification_id = await NOTIFIER.notify(
         conn,
@@ -610,8 +538,6 @@ async def _send(conn: AsyncConnection, due) -> str:
 
 
 async def send_briefs(engine: AsyncEngine, *, now: datetime | None = None) -> dict:
-    """One pass of ``curator.brief`` over every night_shift schedule, each in a transaction of its own, at ``now``
-    (the database's now when None); how many schedules ended in each outcome."""
     async with engine.begin() as conn:
         found = (await conn.execute(due_schedules(now))).all()
     outcomes: Counter = Counter()
@@ -619,13 +545,13 @@ async def send_briefs(engine: AsyncEngine, *, now: datetime | None = None) -> di
         try:
             async with engine.begin() as conn:
                 outcomes[await _send(conn, due)] += 1
-        except Exception:  # one project failing leaves the others their brief
+        except Exception:
             log.exception("a morning brief failed", extra={"project": due.project, "schedule_id": due.id})
             outcomes["failed"] += 1
         try:
             async with engine.begin() as conn:
                 told = await probe_report.send(conn, due)
-        except Exception:  # the probes' report failing leaves the brief as it went
+        except Exception:
             log.exception("a probe report failed", extra={"project": due.project, "schedule_id": due.id})
             told = "probe_report_failed"
         if told is not None:
@@ -634,17 +560,12 @@ async def send_briefs(engine: AsyncEngine, *, now: datetime | None = None) -> di
 
 
 async def send_loop_notices(engine: AsyncEngine, *, now: datetime | None = None) -> dict:
-    """One pass of ``hub.loop_notices`` (``loop.notices.send``) at ``now`` (the database's now when None)."""
     return await loop_notices.send(engine, now=now)
 
 
 async def send_today_digests(engine: AsyncEngine, *, config=None, now: datetime | None = None) -> dict:
-    """One pass of ``hub.today_digest`` (``today_digest.send``) on a hub configured with ``config``, at ``now`` (the
-    database's now when None)."""
     return await today_digest.send(engine, config=config, now=now)
 
 
 async def send_channel_digests(engine: AsyncEngine, *, config=None, now: datetime | None = None) -> dict:
-    """One pass of ``hub.channel_digests`` (``channel_digests.send``) on a hub configured with ``config``, at ``now``
-    (the database's now when None)."""
     return await channel_digests.send(engine, config=config, now=now)

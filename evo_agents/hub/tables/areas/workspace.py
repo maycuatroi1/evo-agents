@@ -1,19 +1,4 @@
-"""The tables of a project's workspace for first-party apps (0263, 0264), which ``evo_agents.hub.tables.core`` adds to its
-metadata and exposes as its own attributes: queries name them there.
-
-member_tasks holds what a member handed a task run with no agent type (``evo_agents.hub.server.member_tasks``): the
-JSON input and the external assets' URIs, keyed by the task's id, the id of its first run. Its retries read the same
-row. One row a task, which goes with the run or the project.
-
-project_webhooks holds the outbound webhooks a project's admin set (``evo_agents.hub.server.webhooks``): the
-https URL, the events it takes, and its signing secret sealed under EVO_HUB_SECRETS_KEY (``sealing.webhook_aad``).
-webhook_deliveries is their outbox (``evo_agents.hub.webhook_events``): one row an event and webhook, stored in the
-transaction that made the event, delivered at least once and retried with a backoff.
-
-dlp_policies holds each project's data loss prevention policy (``evo_agents.hub.dlp``): its mode, the rule kinds it
-applies and the confidential-contract keywords it adds. dlp_counts counts what the policy redacted or blocked, by rule
-kind, surface and action: numbers only, never a matched value.
-"""
+"""Tables of a project's workspace for first-party apps: member tasks, webhooks and DLP policies."""
 
 from __future__ import annotations
 
@@ -38,7 +23,6 @@ from evo_agents.hub.tables.columns import stamp
 
 
 def member_task_tables(metadata: MetaData) -> tuple[Table, Table, Table]:
-    """(member_tasks, project_webhooks, webhook_deliveries), added to ``metadata`` (0263)."""
     tasks = Table(
         "member_tasks",
         metadata,
@@ -59,7 +43,7 @@ def member_task_tables(metadata: MetaData) -> tuple[Table, Table, Table]:
         Column("project_id", BigInteger, nullable=False),
         Column("url", Text, nullable=False),
         Column("events", ARRAY(Text), nullable=False),
-        Column("sealed_secret", JSONB, nullable=False),  # Sealer.seal_stored: {ciphertext, nonce, key_id}
+        Column("sealed_secret", JSONB, nullable=False),
         Column("active", Boolean, nullable=False, server_default="true"),
         Column("created_by", BigInteger),
         stamp("created_at"),
@@ -98,7 +82,6 @@ def member_task_tables(metadata: MetaData) -> tuple[Table, Table, Table]:
 
 
 def dlp_tables(metadata: MetaData) -> tuple[Table, Table]:
-    """(dlp_policies, dlp_counts), added to ``metadata`` (0264)."""
     policies = Table(
         "dlp_policies",
         metadata,

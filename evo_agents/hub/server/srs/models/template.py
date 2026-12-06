@@ -1,13 +1,4 @@
-"""The template of a document: which headings and table rows are which kind of item, and what a code looks like.
-
-``srs-basic`` is the only template of this release. It reads the common headings of an SRS (an Approval Page, a
-Revision History, numbered sections, use cases, business rules, screens, a table of common business rules and one of
-non-functional requirements) and holds no content of any client. A project replaces the pattern of a kind of code in
-the plugin's config (``code_patterns``); the headings stay the template's.
-
-A code is compared in its normalized form (``code_key``): runs of whitespace as one space, case folded, so ``UC ORD-1``
-and ``uc  ord-1`` are one code. It is shown as written, whitespace tidied (``tidy``).
-"""
+"""The template of a document: which headings and table rows are which kind of item, and what a code looks like."""
 
 from __future__ import annotations
 
@@ -25,10 +16,9 @@ CODE_PATTERNS = {
     "nfr": r"^NFR-[A-Z]+-\d+$",
     "cbr": r"^CBR \d+$",
 }
-ROW_KINDS = ("cbr", "nfr")  # an item that is a row of a table, not a heading
+ROW_KINDS = ("cbr", "nfr")
 SCREEN_PREFIX = "SCR-"
 
-# Headings, as their text reads once the leading #s are gone.
 USE_CASE = re.compile(r"^(?P<code>UC\s+[^\s:]+)\s*:\s*(?P<title>.+)$")
 BUSINESS_RULE = re.compile(
     r"^(?:(?P<label>Steps?\s*\((?P<steps>[^)]*)\)[^:]*?)\s*:\s*)?"
@@ -41,47 +31,39 @@ NUMBERED = re.compile(r"^\d+(?:\.\d+)*\.?\s+\S")
 NAMED_SECTION = re.compile(r"^(?:actors?\b|site\s+map\b|open\s+items?\b|pending\s+points?\b)", re.IGNORECASE)
 GLOSSARY = re.compile(r"\b(?:glossary|definitions?|terms|abbreviations|acronyms)\b", re.IGNORECASE)
 CBR_SECTION = re.compile(r"common\s+business\s+rules", re.IGNORECASE)
-ANCHOR = re.compile(r"^<!--\s*srs:\s*(?P<code>[^<>]+?)\s*-->$")  # the code of a screen, written after its heading
+ANCHOR = re.compile(r"^<!--\s*srs:\s*(?P<code>[^<>]+?)\s*-->$")
 UNNUMBERED = re.compile(r"^\d+(?:\.\d+)*\.?\s+")
 
 
 class TemplateError(ValueError):
-    """A template or a pattern of the config the hub cannot use."""
+    pass
 
 
 def tidy(code: str) -> str:
-    """A code as shown: whitespace runs as one space."""
     return " ".join(code.split())
 
 
 def screen_number(code: str) -> int | None:
-    """The number of a screen's code ``SCR-<n>``; None for any other code."""
     found = re.fullmatch(r"scr-(\d+)", code_key(code))
     return int(found[1]) if found else None
 
 
 @dataclass(frozen=True)
 class Heading:
-    """What a heading's text makes: the kind of item, its code, its title and the fields its heading holds."""
-
     kind: str
     title: str
     code: str | None = None
     fields: tuple[tuple[str, object], ...] = ()
-    known: bool = True  # False for a heading the template does not name, kept as a section
+    known: bool = True
 
 
 @dataclass(frozen=True)
 class Template:
-    """A template: its name, the pattern of each kind of code and the fields a use case fills before it is
-    submitted, its actor always."""
-
     name: str
     patterns: Mapping[str, re.Pattern]
     required: tuple[str, ...] = ("actor",)
 
     def code_problem(self, kind: str, code: str) -> str | None:
-        """Why ``code`` cannot be the code of an item of ``kind``; None when it can."""
         pattern = self.patterns.get(kind)
         if pattern is None:
             return f"an item of kind {kind} has no code"
@@ -90,8 +72,6 @@ class Template:
         return None
 
     def row_kind(self, cell: str, in_cbr_section: bool) -> str | None:
-        """The kind of item a table row is whose first cell is ``cell``: nfr anywhere, cbr under a heading of common
-        business rules; None for a row that stays text."""
         text = tidy(cell.replace("*", ""))
         if self.patterns["nfr"].fullmatch(text):
             return "nfr"
@@ -101,7 +81,6 @@ class Template:
 
 
 def heading(text: str) -> Heading:
-    """What the heading ``text`` (its #s gone) makes in srs-basic."""
     text = text.strip()
     found = USE_CASE.match(text)
     if found:
@@ -125,7 +104,6 @@ def heading(text: str) -> Heading:
 
 
 def heading_text(kind: str, title: str, code: str | None, fields: Mapping) -> str:
-    """The text of the heading of an item, the inverse of ``heading``."""
     if kind == "use_case" and code:
         return f"{code}: {title}"
     if kind == "business_rule" and code:
@@ -140,8 +118,6 @@ def heading_text(kind: str, title: str, code: str | None, fields: Mapping) -> st
 def template_of(
     name: str | None = None, patterns: Mapping[str, str] | None = None, required: Sequence[str] | None = None
 ) -> Template:
-    """The template ``name`` (srs-basic when None) with the patterns of ``patterns`` replacing its own, and the fields
-    of ``required`` a use case fills besides its actor."""
     name = name or TEMPLATES[0]
     unknown = [field for field in required or () if field not in USE_CASE_FIELDS]
     if unknown:

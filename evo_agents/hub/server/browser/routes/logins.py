@@ -1,11 +1,4 @@
-"""Logging a browser identity in (plan agent-browser, criterion a7): POST /v1/projects/{project}/browser-identities/{id}/login
-queues a login session (a run of kind browser, ``evo_agents.hub.browser.login``), and .../disable and .../enable switch
-an identity off and on. ``notify_needs_login`` tells an identity's owner it waits for a new login.
-
-A login session is pinned to the worker that holds the identity or, for a Move (``worker`` names another one), to that
-worker; the identity moves there when the session saves. The dispatcher opens it in the live view of the run and ends it
-with Save (``POST .../runs/{id}/finish``) or cancels it.
-"""
+"""Logging a browser identity in, and switching it off and on."""
 
 from __future__ import annotations
 

@@ -1,7 +1,4 @@
-"""The rows of the plugin canvas as the repository reads them: a canvas, a claim as it is now, a rev of a claim with
-its provenance, a piece of evidence, and a proposal. Frozen values, which the service decides on and the API's models
-answer.
-"""
+"""The rows of the canvas as the repository reads them: canvases, claims, revs, evidence and proposals."""
 
 from __future__ import annotations
 
@@ -27,8 +24,6 @@ class CanvasRow:
 
 @dataclass(frozen=True)
 class ClaimRow:
-    """A claim as it is now."""
-
     id: int
     canvas_id: int
     number: int
@@ -44,11 +39,11 @@ class ClaimRow:
     created_at: datetime
     updated_at: datetime
     archived_at: datetime | None
-    use_cases: list[str] = field(default_factory=list)  # the codes of the use cases it links
-    signal_keys: list[str] = field(default_factory=list)  # the signal keys it links
-    problems: list[str] = field(default_factory=list)  # the codes of the problems of the project it answers
-    opportunities: list[str] = field(default_factory=list)  # the codes of the opportunities of the project it links
-    delivery: str = "code"  # code or action (tables.areas.canvas.DELIVERIES)
+    use_cases: list[str] = field(default_factory=list)
+    signal_keys: list[str] = field(default_factory=list)
+    problems: list[str] = field(default_factory=list)
+    opportunities: list[str] = field(default_factory=list)
+    delivery: str = "code"
 
     @property
     def code(self) -> str:
@@ -73,9 +68,6 @@ class ClaimRow:
 
 @dataclass(frozen=True)
 class Provenance:
-    """Who wrote a rev or a piece of evidence: a person, an agent or the hub; the member it was written for (their
-    login), the run with its runtime and model, and the chat message that asked for it."""
-
     actor: str
     login: str | None
     run_id: int | None
@@ -93,7 +85,7 @@ class RevRow:
     provenance: Provenance
     reason: str
     created_at: datetime
-    baseline_id: int | None = None  # the baseline whose decision wrote it
+    baseline_id: int | None = None
 
 
 @dataclass(frozen=True)
@@ -114,11 +106,10 @@ class EvidenceRow:
     withdrawn_at: datetime | None
     withdrawn_by: str | None
     withdrawn_reason: str | None
-    basis: dict | None = None  # what a piece the hub wrote rests on: a check's figures, or the item judged
-    rests_on_run: bool = False  # the hub wrote it from signals the agent of a run pushed
+    basis: dict | None = None
+    rests_on_run: bool = False
 
     def facts(self) -> Evidence:
-        """What the rule of validated reads of it."""
         return Evidence(
             id=self.id,
             kind=self.kind,
@@ -136,9 +127,9 @@ class ProposalRow:
     id: int
     kind: str
     claim_id: int | None
-    claim: str | None  # the claim's code: the one it changes, or the one accepting it made
+    claim: str | None
     base_rev: int | None
-    fields: dict  # the fields of the claim it sets, checked
+    fields: dict
     reason: str
     synthetic: bool
     provenance: Provenance
@@ -148,4 +139,4 @@ class ProposalRow:
     decided_by: str | None
     decided_at: datetime | None
     decided_reason: str | None
-    evidence_id: int | None = None  # the evidence a value check proposed it on
+    evidence_id: int | None = None

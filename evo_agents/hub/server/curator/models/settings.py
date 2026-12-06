@@ -1,8 +1,4 @@
-"""The settings of the night's own runs in a charter (``evo_agents.hub.server.curator``, which writes and shows the
-charter): how the review run looks (``review``), how the Curator's changes are replayed (``replay``), and how the
-history run reads the project's sessions and runs with a cheap model (``history``), how the probes of the Curator's
-changes run (``probes``), and how the Curator evolves a harness or an agent's configuration (``evolve``). Each cost cap of a night is checked against the night's budget with the charter
-(``CharterBody``); the probes' budget is a week's."""
+"""The charter's settings for the night's own runs: review, replay, history, probes and evolve."""
 
 from __future__ import annotations
 
@@ -136,8 +132,8 @@ class ProbeSettings(StrictModel):
         return models
 
 
-EVOLVE_ITERATIONS = (6, 50)  # rounds of an evolution's loop: the default, the most
-EVOLVE_CANDIDATES = (12, 200)  # candidates it measures: the default, the most
+EVOLVE_ITERATIONS = (6, 50)
+EVOLVE_CANDIDATES = (12, 200)
 MAX_EVOLVE_PROBES = 20
 MAX_EXPOSURE_LIMIT = 1000
 PathGlob = Annotated[str, Field(min_length=1, max_length=curator.MAX_PATH_CHARS, pattern=r"^[^\x00-\x1f\x7f]+$")]

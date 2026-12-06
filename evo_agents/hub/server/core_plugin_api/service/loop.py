@@ -1,8 +1,4 @@
-"""Reads and helpers of API 1.3 added while the core plugins of evo-agents moved onto the API (plan plugin-market,
-step 5): the audit of what a job or a member did in a project, the run behind a session, notices to a project's
-admins with their details, the goals of a project measured, the test cards of its canvas claims, the plugin's own work
-items of its Loop, the agent types a project enabled, the member a run acts for and a batch of signal values. Private
-to ``core_plugin_api``, which exports each name of ``__all__``."""
+"""Reads and helpers of API 1.3: audit, runs, admin notices, goals, canvas claims, Loop work items and signals."""
 
 from __future__ import annotations
 
@@ -44,8 +40,6 @@ from evo_agents.hub.server.loop import view
 from evo_agents.hub.server.notifications.service.notifier import NOTIFIER
 from evo_agents.hub.server.security import MACHINE, Principal
 from evo_agents.hub.server.signals.models import SignalIn
-
-# The audit
 
 
 def _action(plugin: Plugin, action: str) -> str:
@@ -98,9 +92,6 @@ def session_run(session: Session) -> int | None:
     return session_principal(own_session(session)).acts_for_run
 
 
-# Notices to the admins
-
-
 async def notify_admins(
     conn: AsyncConnection,
     plugin: Plugin,
@@ -146,9 +137,6 @@ async def admins_notified(conn: AsyncConnection, plugin: Plugin, project: str, k
     if not isinstance(key, str) or not key or key in ("plugin", "project"):
         raise ValueError("a key of a notice's details is a name the plugin gave")
     return await rows_of.notice_told(conn, project_id, PLUGIN_NOTICE, plugin.id, key, str(value))
-
-
-# Goals and the canvas
 
 
 async def measure_goals(conn: AsyncConnection, plugin: Plugin, project: str, at: datetime) -> tuple[GoalMeasure, ...]:
@@ -200,9 +188,6 @@ async def read_claim_cards(
     )
 
 
-# The Loop
-
-
 async def read_work_items(
     conn: AsyncConnection,
     plugin: Plugin,
@@ -225,9 +210,6 @@ async def read_work_items(
             raise ValueError(f"a read names at most {MAX_ROWS} keys")
     rows = await rows_of.work_items(conn, project_id, own, wanted, key_prefix, since)
     return tuple(WorkItemRef(r.id, r.kind, r.key.removeprefix(own), r.state, r.created_at) for r in rows)
-
-
-# Agent types and runs
 
 
 async def read_agent_types(
@@ -263,9 +245,6 @@ async def run_member(conn: AsyncConnection, plugin: Plugin, project: str, run_id
         return None
     principal = Principal(row.dispatched_by, row.login, False, None, MACHINE, "")  # pyright: ignore[reportArgumentType]
     return issue_session(row.dispatched_by, row.login, 0, False, principal=principal)
-
-
-# Signals
 
 
 async def push_signals(

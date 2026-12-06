@@ -62,3 +62,12 @@ admins do not see them. Deleting the profile retires its identities (409 while a
 `hub run dispatch --browser` gives a Chromium with no login; `--identity NAME` (repeatable) gives one with those
 identities, and the web dispatch dialog has the same choice in its Browser field. See the browser pack in
 [workers](workers.md#the-browser-pack-and-the-login-decision).
+
+## Live view
+
+The live view joins two websockets in the api's memory, as the web terminal does: the viewer's
+(`/v1/projects/{p}/runs/{id}/browser`) and the worker's (`/v1/worker/runs/{id}/browser`). Only the run's dispatcher may
+view, one viewer a run (a newer one takes it). The worker screencasts only while someone watches, and a run waiting on
+a `login` decision opens in human mode. A view closes after 15 idle minutes or 4 hours in all. The audit records
+`browser.view` and `browser.control` start and end with counts of frames and inputs, never a key, text, URL or frame.
+The state lives in one process, since the hub runs one api process.

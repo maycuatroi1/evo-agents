@@ -1,19 +1,4 @@
-"""@builder's proposals of an agent system: builder_proposals.kind takes ``system``.
-
-Revision ID: 0222
-Revises: 0221
-Create Date: 2026-11-07
-
-The names below are copies of ``evo_agents.hub.tables_settings`` as of this revision, never imports, so a later change
-to them takes a new revision. Every statement is an Alembic operation on SQLAlchemy Core expressions.
-
-A proposal of kind ``system`` (plan multi-agent-systems, criterion a11) holds the spec ``evo-agent-system/1`` an
-agent system of the project would have, with the agents and named graphs it needs that the project does not have yet;
-an admin of the project approving it writes the system's next revision. Its base_version is the system's revision, 0
-for a new system.
-
-Going back deletes the proposals of that kind and their Inbox notices, and puts the check of 0160 back.
-"""
+"""@builder's proposals of an agent system: builder_proposals.kind takes ``system``."""
 
 import sqlalchemy as sa
 from alembic import op
@@ -38,8 +23,8 @@ KINDS_0160 = (
     "plugin_listing",
 )
 SYSTEM = "system"
-KINDS = (*KINDS_0160, SYSTEM)  # tables_settings.PROPOSAL_KINDS
-STATES = ("pending", "applied", "rejected", "failed", "rolled_back")  # tables_settings.PROPOSAL_STATES
+KINDS = (*KINDS_0160, SYSTEM)
+STATES = ("pending", "applied", "rejected", "failed", "rolled_back")
 MAX_SUMMARY_CHARS = 500
 MAX_ERROR_CHARS = 2000
 MAX_OUTCOME_CHARS = 2000
@@ -50,7 +35,6 @@ col = sa.column
 
 
 def _proposal_check(kinds) -> None:
-    """The check of builder_proposals as 0160 wrote it, its kind one of ``kinds``."""
     state = col("state")
     op.drop_constraint(PROPOSAL_CHECK, "builder_proposals", type_="check")
     op.create_check_constraint(

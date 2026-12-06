@@ -13,8 +13,8 @@ from evo_agents.hub.server.base.models import StrictModel
 
 IntakeRef = Annotated[str, Path(pattern=intakes.REF, description="I-<number>")]
 Said = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
-TASKS = "tasks"  # the plugin whose tasks a promise becomes (evo_agents.hub.server.tasks)
-MAX_SUMMARY_CHARS = 500  # of a proposal's summary (evo_agents.core_plugins.builder.MAX_SUMMARY_CHARS)
+TASKS = "tasks"
+MAX_SUMMARY_CHARS = 500
 RACE = "another write of the project's tasks or problems took the number first; put the result again"
 
 

@@ -1,9 +1,4 @@
-"""What the browser identities of a project allow: who sees, creates, deletes and sets the default one, which worker
-and agent profile an identity may name, and the audit row of every write (``audit.BROWSER_*``).
-
-These deal in metadata alone: no answer, log line or audit row holds a cookie, a profile, a key or a hash of one.
-Deleting an identity takes its keys from the row and records its blobs for deletion (``service.profiles``).
-"""
+"""What the browser identities of a project allow, and the audit row of every write."""
 
 from __future__ import annotations
 
@@ -28,9 +23,6 @@ from evo_agents.hub.server.project_registry.service.access import project_access
 from evo_agents.hub.server.security import Principal, holds
 
 log = logging.getLogger(__name__)
-
-
-# Reading
 
 
 def identity_can_manage(row, user: Principal, access: ProjectAccess) -> bool:
@@ -68,13 +60,11 @@ def identity_view(row, project: str, user: Principal, access: ProjectAccess) -> 
 async def shown(
     conn: AsyncConnection, user: Principal, access: ProjectAccess, project: str, identity_id: int
 ) -> BrowserIdentity:
-    """Identity ``identity_id`` of the project (named ``project`` as the caller wrote it) as the caller sees it."""
     row = await repository.listed_one(conn, access.project_id, identity_id)
     return identity_view(row, project, user, access)
 
 
 async def list_identities(engine: AsyncEngine, user: Principal, project: str) -> list[BrowserIdentity]:
-    """The project's identities and the caller's own in it, never another member's, and its agents' for an admin."""
     async with engine.connect() as conn:
         access = await project_access(conn, user, project)
         agents = holds(access.role, "admin")
@@ -82,13 +72,7 @@ async def list_identities(engine: AsyncEngine, user: Principal, project: str) ->
         return [identity_view(row, project, user, access) for row in rows]
 
 
-# Writing
-
-
 async def identity_worker(conn: AsyncConnection, user: Principal, access: ProjectAccess, name: str) -> int:
-    """The id of worker ``name``: the caller's own, not revoked, or a shared one of another member, serving the
-    project, whose last heartbeat listed the feature browser; the caller's own when two share the name. 422
-    otherwise."""
     rows = await repository.usable_workers(conn, user.user_id, access.project_id, name)
     own = [row for row in rows if row.owner_id == user.user_id]
     if len(own or rows) != 1:
@@ -117,8 +101,6 @@ def may_create(access: ProjectAccess, owner: str) -> None:
 
 
 async def agent_profile_id(conn: AsyncConnection, access: ProjectAccess, handle: str) -> int:
-    """The id of the live, non-default agent profile ``handle`` of the project, its row locked; 404 for none, 422 for
-    the default profile or a deleted one."""
     found = await repository.agent_profile(conn, access.project_id, handle)
     if found is None:
         raise NotFound(
@@ -133,7 +115,6 @@ async def agent_profile_id(conn: AsyncConnection, access: ProjectAccess, handle:
 async def _taken(
     conn: AsyncConnection, user: Principal, access: ProjectAccess, body: BrowserIdentityCreate, profile_id: int | None
 ) -> None:
-    """409 when the owner has a live identity of that name in the project, or the project has MAX_IDENTITIES."""
     if await repository.name_taken(
         conn, access.project_id, body.owner, body.name, user_id=user.user_id, profile_id=profile_id
     ):
@@ -151,8 +132,6 @@ async def identity_record(conn: AsyncConnection, user: Principal, access: Projec
 async def insert_identity(
     conn: AsyncConnection, user: Principal, access: ProjectAccess, body: BrowserIdentityCreate, worker_id: int
 ) -> int:
-    """Insert the identity ``body`` describes, held by worker ``worker_id``, and audit it; its id. The first identity of
-    an agent profile is the one the profile hands its runs."""
     profile_id = await agent_profile_id(conn, access, body.agent) if body.agent is not None else None
     await _taken(conn, user, access, body, profile_id)
     first = profile_id is not None and not await repository.has_default(conn, profile_id)
@@ -177,7 +156,6 @@ async def insert_identity(
 
 
 def check_create(body: BrowserIdentityCreate) -> None:
-    """422 for a login_url that is no address, or an agent that does not go with the owner."""
     if body.login_url is not None and not browser_login.valid_url(body.login_url):
         raise Unprocessable("login_url is an http or https URL with a host; nothing was created")
     if (body.owner == "agent") != (body.agent is not None):
@@ -187,7 +165,6 @@ def check_create(body: BrowserIdentityCreate) -> None:
 async def create_identity(
     engine: AsyncEngine, user: Principal, project: str, body: BrowserIdentityCreate
 ) -> BrowserIdentity:
-    """Create the identity ``body`` describes, with no profile yet (version 0); the caller ran ``check_create``."""
     async with UnitOfWork(engine) as conn:
         access = await project_access(conn, user, project)
         may_create(access, body.owner)
@@ -202,7 +179,6 @@ async def create_identity(
 
 
 async def delete_identity(engine: AsyncEngine, user: Principal, project: str, identity_id: int) -> None:
-    """Delete an identity: its member, or an admin for the project's; 409 while a run holds it."""
     async with UnitOfWork(engine) as conn:
         access = await project_access(conn, user, project)
         row = await locked(conn, identity_id)
@@ -228,7 +204,6 @@ async def delete_identity(engine: AsyncEngine, user: Principal, project: str, id
 
 
 async def make_default(engine: AsyncEngine, user: Principal, project: str, identity_id: int) -> BrowserIdentity:
-    """Make an agent's identity the one its profile hands to every run under it: an admin of the project."""
     async with UnitOfWork(engine) as conn:
         access = await project_access(conn, user, project)
         row = await locked(conn, identity_id)
@@ -250,12 +225,10 @@ async def make_default(engine: AsyncEngine, user: Principal, project: str, ident
 
 
 async def retire_profile_identities(conn: AsyncConnection, profile_id: int) -> int:
-    """Delete the browser identities of agent profile ``profile_id`` with the profile (their keys go from the hub and
-    their profiles from the blob store); how many. 409 while a run holds one."""
     ids = await repository.of_profile(conn, profile_id)
     for identity_id in ids:
         row = await locked(conn, identity_id)
-        assert row is not None  # an id of_profile just listed, its row locked
+        assert row is not None
         if row.held_by_run is not None:
             raise Conflict(
                 f"run {row.held_by_run} holds the browser identity {row.name} of the agent: delete it after the run ends",

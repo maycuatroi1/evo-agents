@@ -1,18 +1,4 @@
-"""Channels a hub admin links: notification_channels.linked_by.
-
-Revision ID: 0268
-Revises: 0267
-Create Date: 2026-11-25
-
-A member links a channel from a web session of theirs, and it speaks for them while that session lives (0016). A hub
-admin may now link a member's channel instead, for a member who does not reach the hub's web: the row keeps no
-session (token_id NULL) and names the admin in linked_by, and it lives until it is unlinked or linked again. A row
-holds one or the other, never both. An admin who leaves the hub sets linked_by to NULL, and the channel then speaks for
-nobody, as a channel whose session ended.
-
-Going back drops the column: a channel an admin linked then has neither, and speaks for nobody until its member links
-it from the web.
-"""
+"""Channels a hub admin links: notification_channels.linked_by."""
 
 import sqlalchemy as sa
 from alembic import op

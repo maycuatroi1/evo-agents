@@ -1,20 +1,4 @@
-"""``evo-agents hub curator evolve``: the evolutions of a harness or of an agent's configuration
-(``evo_agents.hub.curator.evolve``).
-
-``curator evolve run`` starts one (POST /v1/projects/{p}/curator/evolve): of a repo's harness files with ``--repo`` and
-``--path`` (target git), or of an agent of an agent system with ``--system-id`` and ``--agent`` (target agent_config);
-its run is queued at once when the night shift's gate is open, else the evolution waits, with why. ``curator evolve
-show ID`` shows one with each candidate, its scores and the Pareto front, then a line of each task a candidate did not
-pass from its ASI (the failed check's exit code and the end of its output, else the agent's error) (GET
-.../curator/evolve/{id}); ``--json`` has each candidate's whole ASI; ``curator
-evolve status`` lists them, the newest first (GET .../curator/evolve).
-
-The project is ``--project``, or ``hub.project`` in the harness.yaml around the current directory. ``--json`` prints
-what the hub answered, with the keys declared next to the flag. Standard library only, like the client.
-
-The commands are classes of ``evo_agents.clikit`` (docs/structure.md, section Command classes): :class:`Evolutions`
-is the gateway to the routes, :func:`evolution_body` turns the options of ``run`` into its body.
-"""
+"""``evo-agents hub curator evolve``: the evolutions of a harness or of an agent's configuration."""
 
 from __future__ import annotations
 
@@ -50,14 +34,12 @@ EVOLVE_KEYS = (
 )
 EVOLVE_LIST_KEYS = ("project", "evolutions")
 STATES = ("queued", "running", "done", "failed")
-ASI_LINE = 160  # characters of a task's ASI on its line of ``show``
+ASI_LINE_CHARS = 160
 EVOLUTION = returns_object(*EVOLVE_KEYS, schema="EvolveView")
 CANDIDATE_COLUMNS = ("ID", "ORIGIN", "PARENTS", "ROUND", "SCORE", "COST", "FRONT")
 
 
 class Evolutions(ProjectResource):
-    """The evolutions of a project: POST and GET /v1/projects/{p}/curator/evolve, GET .../curator/evolve/{id}."""
-
     collection = "curator"
 
     def start(self, body: dict) -> dict:
@@ -71,7 +53,6 @@ class Evolutions(ProjectResource):
 
 
 def evolution_body(args: argparse.Namespace) -> dict:
-    """The body of ``evolve run``: target git with ``--repo``, else target agent_config."""
     if args.repo:
         body = {"target": "git", "repo": args.repo, "paths": args.path or []}
     else:
@@ -82,25 +63,21 @@ def evolution_body(args: argparse.Namespace) -> dict:
 
 
 def what_of(found: dict) -> str:
-    """What an evolution rewrites: a repo's files, or an agent of a system."""
     if found["target"] == "git":
         return f"{found['repo']} {', '.join(found['paths'])}"
     return f"agent {found['agent']} of system #{found['system_id']}"
 
 
 def asi_line(asi: dict) -> str:
-    """One line of a task's ASI: the exit code and last line of output of its first failed check, else the agent's
-    error, else its last message."""
     for check in asi.get("checks") or []:
         if isinstance(check, dict) and check.get("exit_code") not in (0, None):
             lines = [line for line in str(check.get("output_tail") or "").splitlines() if line.strip()]
-            return f"exit {check['exit_code']}: {lines[-1] if lines else 'no output'}"[:ASI_LINE]
+            return f"exit {check['exit_code']}: {lines[-1] if lines else 'no output'}"[:ASI_LINE_CHARS]
     text = asi.get("agent_error") or asi.get("summary") or "no check failed"
-    return " ".join(str(text).split())[:ASI_LINE]
+    return " ".join(str(text).split())[:ASI_LINE_CHARS]
 
 
 def asi_lines(candidates: list) -> list[str]:
-    """A line of each task a candidate did not pass, from its ASI."""
     return [
         f"#{item['id']} {ref}: {asi_line(asi)}"
         for item in candidates
@@ -122,7 +99,6 @@ def candidate_row(item: dict) -> tuple:
 
 
 def evolution_view(found: dict) -> Views:
-    """An evolution for a person: its head, its candidates with the ASI of the tasks they failed, its front."""
     run = f"run #{found['run_id']}" if found.get("run_id") else "no run yet"
     head = [
         f"evolution #{found['id']} of {what_of(found)} ({found['target']}): {found['state']}",

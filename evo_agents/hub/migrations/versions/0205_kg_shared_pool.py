@@ -1,16 +1,4 @@
-"""The shared KG pool of the hub.
-
-Revision ID: 0205
-Revises: 0204
-Create Date: 2026-11-05
-
-worker_pools.kg_shared marks the one pool of a member that a hub admin named the shared KG pool (plan
-kg-zip-to-answers, step 1, ``evo_agents.hub.server.kg_shared_pool``): its ready nodes take the KG review runs of a
-project fed by uploads alone, whose default agent's pool has no ready node, when the project's creator owns the pool.
-At most one pool is marked (worker_pools_kg_shared_key), and never an agent's (worker_pools_kg_shared_check).
-
-Going back drops the column: those runs wait for a node of the default agent's pool again.
-"""
+"""The shared KG pool of the hub."""
 
 import sqlalchemy as sa
 from alembic import op

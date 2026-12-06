@@ -1,21 +1,4 @@
-"""Agent packs of plugins for agent profiles (``evo_agents.plugins.agent_packs``; ``docs/plugins.md``, section Agent
-packs): GET /v1/projects/{p}/agent-packs, the packs a profile of the project may attach; the check of the packs a
-create or an edit of a profile attaches (``pinned``); and at a claim, each pack the run's profile attaches at the
-version it pins, with a presigned GET of its plugin's bundle for the worker (``tickets``).
-
-A profile attaches a pack of a plugin its project enabled (installed and turned on, ``plugin_calls.enabled_query``),
-at a version of that plugin the hub holds as a bundle: one that runs on this release (``compat.problem``) and whose
-manifest declares the pack. A core plugin that comes with the hub's image (builder's @builder) holds its packs in its
-package: the version the image ships now backs them, its bundle built from the package at a claim
-(``plugins.core.image_bundle``) and put in the blob store when it is not there yet; a version the image no longer
-ships backs none. Each pack once, at most ``profiles.MAX_PACKS``; a pin left without a version takes the version
-installed now.
-The pin holds when the plugin moves to another version: only an edit of the profile moves it, as a new version of
-the profile. The default profile attaches none, so a run that names no agent runs as before.
-
-At a claim, a run whose pack's plugin is no longer enabled in the run's project, whose pinned version the hub no
-longer holds, or that the hub cannot hand out for want of a blob store, fails as the reaper, saying why (``claims``).
-"""
+"""Agent packs of plugins that agent profiles attach, checked on write and handed to the worker at a claim."""
 
 from __future__ import annotations
 
@@ -43,12 +26,10 @@ from evo_agents.plugins.bundle import Bundle, BundleError
 
 
 def _declared(manifest: dict, name: str) -> dict | None:
-    """The contribution of pack ``name`` in ``manifest`` (as stored), or None."""
     return next((item for item in (manifest.get("contributes") or {}).get(POINT, ()) if item["name"] == name), None)
 
 
 def _unfit(row, name: str, hub_version: str) -> str | None:
-    """Why version ``row`` (of plugin_versions) cannot back pack ``name``; None when it can."""
     if not _bundled(row) and image_plugin(row) is None:
         return "comes with the hub's image, with no bundle a worker could build the pack from"
     manifest = row.manifest
@@ -59,14 +40,10 @@ def _unfit(row, name: str, hub_version: str) -> str | None:
 
 
 def _bundled(row) -> bool:
-    """Whether version ``row`` of a plugin is a bundle in the blob store; a core plugin that comes with the hub's image
-    (``plugin_store.IMAGE``) is none."""
     return row.r2_key == BLOB_PREFIX + row.sha256
 
 
 def image_plugin(row) -> core.CorePlugin | None:
-    """The core plugin of this process that version ``row`` of a plugin of the hub's image stands for, when the
-    image ships that very version; None otherwise."""
     if not row.r2_key.startswith(IMAGE_KEY):
         return None
     value = row.r2_key[len(IMAGE_KEY) :]
@@ -94,9 +71,6 @@ async def _pin(conn: AsyncConnection, project_id: int, project: str, pin: AgentP
 async def pinned(
     conn: AsyncConnection, project_id: int, project: str, pins: Iterable[AgentPackPin] | None, hub_version: str
 ) -> list[dict] | None:
-    """The packs ``pins`` attach, as a profile of project ``project`` stores them (``{"plugin", "name", "version"}``),
-    in their order (None for None, an edit that leaves them); 422 for a pack attached twice, or one ``_pin``
-    refuses."""
     if pins is None:
         return None
     found, seen = [], set()
@@ -109,7 +83,6 @@ async def pinned(
 
 
 async def list_packs(engine: AsyncEngine, user: Principal, project: str, hub_version: str) -> list[AgentPack]:
-    """The agent packs a profile of the project may attach, by plugin, then in its manifest's order."""
     async with UnitOfWork(engine) as conn:
         access = await project_access(conn, user, project)
         if access.role is None:
@@ -134,11 +107,7 @@ async def list_packs(engine: AsyncEngine, user: Principal, project: str, hub_ver
         return found
 
 
-# Claiming
-
-
 async def _held(conn: AsyncConnection, project_id: int, project: str, pack: dict) -> tuple[object, str | None]:
-    """The version row pack ``pack`` (as a profile stores it) pins, and None; or None and why the run cannot have it."""
     plugin, name, version = pack["plugin"], pack["name"], pack["version"]
     enabled = await enabled_in(conn, plugin, project_id)
     if enabled is None:
@@ -157,7 +126,6 @@ async def _held(conn: AsyncConnection, project_id: int, project: str, pack: dict
 
 
 def _put_image(blobs, plugin: core.CorePlugin) -> Bundle:
-    """The bundle of core plugin ``plugin``'s packs, in the blob store ``blobs`` once this returns."""
     built = core.image_bundle(plugin)
     if blobs.has_blob(built.sha256):
         return built
@@ -172,7 +140,6 @@ def _put_image(blobs, plugin: core.CorePlugin) -> Bundle:
 
 
 async def _blob_of(blobs, row) -> tuple[str, int]:
-    """(SHA-256, size) of the bundle that backs version ``row``: its own, or the one built from the image's package."""
     if _bundled(row):
         return row.sha256, row.size
     built = await asyncio.to_thread(_put_image, blobs, image_plugin(row))
@@ -182,8 +149,6 @@ async def _blob_of(blobs, row) -> tuple[str, int]:
 async def tickets(
     conn: AsyncConnection, blobs, project_id: int, project: str, packs: list[dict]
 ) -> tuple[list[RunPack], str | None]:
-    """The packs ``packs`` (a profile version's) at the versions they pin, each with a presigned GET of its plugin's
-    bundle in the blob store ``blobs`` that works MAX_GET_TTL; or no pack and why the run cannot have them."""
     held = []
     for pack in packs:
         row, why = await _held(conn, project_id, project, pack)

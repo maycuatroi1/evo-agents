@@ -1,19 +1,4 @@
-"""The repos whose ruleset keeps the Curator off their default branch. A Builder of the Curator runs on a repo of GitHub
-only once the hub checked, with the Curator's App, within PROTECTION_DAYS, that an active ruleset of its default branch
-restricts updates and never lets that App by (``pulls.check_ruleset``); ``evo_agents.hub.server.changes`` holds the
-rest of the Curator's changes.
-
-curator_repo_checks keeps the last check of each repo of a project. GET /v1/projects/{p}/curator/protection (reader)
-lists the project's repos with it, and POST .../curator/protection/{repo}/check (admin) checks one now, audited as
-curator.protection (``evo_agents.hub.server.forge.routes.protection``). The job ``curator.changes`` checks rulesets
-on its own too (``check_rulesets``), with checked_by null: first each repo a planned change on GitHub waits for, at its
-next pass when the repo has no check within PROTECTION_DAYS, and every WAITING_RECHECK while its last check did not
-pass; then every check older than RECHECK_HOURS. Each asks GitHub outside any transaction of the database, and a hub
-without the Curator's App asks nothing. ``ruleset_wait`` says why a Builder still waits for a repo, which the night
-shift keeps as its change's reason. The hub never creates or changes a ruleset: the repo's owner adds one, as
-docs/curator.md says under "Two GitHub Apps and the ruleset". The SQL is in
-``evo_agents.hub.server.forge.repository.protection``, the shapes in ``evo_agents.hub.server.forge.models.protection``.
-"""
+"""The check that a repo's ruleset keeps the Curator off its default branch."""
 
 from __future__ import annotations
 
@@ -71,7 +56,6 @@ def _repo_check(name: str, origin: str | None, row) -> RepoCheck:
 
 
 async def protection(engine: AsyncEngine, user: Principal, project: str) -> Protection:
-    """The project's repos, each with the last check of its ruleset, for a reader of the project."""
     async with UnitOfWork(engine) as conn:
         access = await project_access(conn, user, project)
         need_reader(access)
@@ -83,7 +67,6 @@ async def protection(engine: AsyncEngine, user: Principal, project: str) -> Prot
 
 
 async def store_check(conn: AsyncConnection, project_id: int, repo: str, owner_repo: str, found, by: int | None):
-    """Keep ``found``, a ``pulls.RulesetCheck`` of ``repo``, as its last check, asked by user ``by`` (None: the hub)."""
     values = {
         "github_repo": owner_repo,
         "default_branch": found.default_branch,
@@ -99,8 +82,6 @@ async def store_check(conn: AsyncConnection, project_id: int, repo: str, owner_r
 async def check_now(
     engine: AsyncEngine, app: GitHubApp | None, config: HubConfig, user: Principal, project: str, repo: str
 ) -> RepoCheck:
-    """Check ``repo`` of ``project`` now with the Curator's App ``app``, for an admin of the project, keep the check
-    and audit it; GitHub is asked outside any transaction."""
     async with engine.begin() as conn:
         access = await project_access(conn, user, project)
         need_reader(access)
@@ -134,12 +115,7 @@ async def check_now(
     return _repo_check(repo, origins[repo], row)
 
 
-# Why a Builder waits, and the job's checks
-
-
 async def ruleset_wait(conn: AsyncConnection, project_id: int, repo: str, *, curator_app: bool) -> str | None:
-    """Why a Builder may not run on ``repo``, a repo of GitHub, for its ruleset yet; None once the hub checked it within
-    PROTECTION_DAYS and found it keeps the Curator's App off. ``curator_app``: whether this hub has that App."""
     check = await store.fresh_check(conn, project_id, repo)
     if check is not None and check.protected and check.fresh:
         return None
@@ -169,9 +145,6 @@ async def ruleset_wait(conn: AsyncConnection, project_id: int, repo: str, *, cur
 
 
 async def check_rulesets(engine: AsyncEngine, curator_app: GitHubApp | None, outcomes: Counter) -> None:
-    """The job's own checks of rulesets, with the Curator's App, each asked of GitHub outside any transaction: first
-    the repos a planned change waits for (``ruleset_checked``), then the checks older than RECHECK_HOURS
-    (``rechecked``). Nothing without the Curator's App; GitHub failing leaves the rest for a later pass."""
     if curator_app is None:
         return
     for word, due in (("ruleset_checked", store.waited_for), ("rechecked", store.stale)):

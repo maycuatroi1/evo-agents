@@ -1,14 +1,4 @@
-"""Where the night shift's runs go: the pool of the project's default agent.
-
-Each pass of the night shift reads the duty now (``on_duty``): the nodes of the default agent's pool that are ready to
-take a run now (live, online, serving the project, not draining, taking runs dispatched by the hub, ready by their
-doctor report, and with no taint of their own beyond the pool's). A pool with no such node waits, and says so. A run
-of the night shift goes there by the selector pool=<name>, tolerating the pool's taints: any ready node of the pool
-that fits it claims it (``Duty.columns``).
-
-A KG run of a project fed by uploads alone (``kg_duty``) goes to the same pool when it has a ready node, else to the
-shared KG pool when that may take it (``kg_shared_pool.for_project``), which then serves the project.
-"""
+"""Where the night shift's runs go: the pool of the project's default agent."""
 
 from __future__ import annotations
 
@@ -37,22 +27,15 @@ def _serves(w, project_id):
     return exists().where(wp.c.worker_id == w.c.id, wp.c.project_id == project_id)
 
 
-# The duty now
-
-
 @dataclass(frozen=True)
 class Duty:
-    """Where the night shift's runs go now: the ready nodes of ``pool``, its runs tolerating ``tolerations``, the
-    pool's taints."""
-
     nodes: tuple[Pinned, ...]
     pool: str
     tolerations: tuple[str, ...] = ()
-    shared: bool = False  # the shared KG pool's, for a KG run (``kg_duty``)
+    shared: bool = False
 
     @property
     def where(self) -> str:
-        """``pool <name>``, for the text of a run's first event and the logs."""
         return f"pool {self.pool}"
 
     @property
@@ -60,7 +43,6 @@ class Duty:
         return self.pool
 
     def unfit(self, project: str, kind: str, repos: list[str], runtime: str, **wanted: bool) -> list[str]:
-        """What keeps every node from ever claiming the run (``dispatch.unfit``); empty when one of them would."""
         found = []
         for node in self.nodes:
             problems = unfit(node, project, kind, repos, runtime, **wanted)
@@ -71,7 +53,6 @@ class Duty:
         return [f"no ready node of pool {self.pool} fits it: {node.name}: {'; '.join(problems)}"]
 
     def runtime(self, name: str) -> dict | None:
-        """What the first node reporting runtime ``name`` available says of it; None when none does."""
         for node in self.nodes:
             report = node.runtimes.get(name)
             if available(report):
@@ -79,7 +60,6 @@ class Duty:
         return None
 
     def columns(self) -> dict:
-        """The columns of tables.runs that place a run of the night shift here."""
         return {"pinned_worker_id": None, "selector": selector_of(self.pool, ()), "tolerations": list(self.tolerations)}
 
 
@@ -157,8 +137,6 @@ async def _pool_duty(conn: AsyncConnection, pool_id: int, project_id: int) -> tu
 
 
 async def idle_nodes(conn: AsyncConnection, duty: Duty) -> tuple[Pinned, ...]:
-    """The nodes of ``duty`` that hold no run a member dispatched (a run with no schedule): where a paced Curator's
-    run may go without taking a node from a member's work."""
     r = tables.runs
     ids = [node.id for node in duty.nodes]
     if not ids:
@@ -174,7 +152,6 @@ NO_POOL = "the default agent of the project has no pool: create the agent's pool
 
 
 async def on_duty(conn: AsyncConnection, due) -> tuple[Duty | None, str | None]:
-    """Where schedule ``due``'s runs go now (``Duty``), or why nothing of it takes a run now."""
     home = await agent_placement.default_home(conn, due.project_id)
     if home is None:
         return None, NO_POOL
@@ -185,9 +162,6 @@ async def on_duty(conn: AsyncConnection, due) -> tuple[Duty | None, str | None]:
 
 
 async def kg_duty(conn: AsyncConnection, due) -> tuple[Duty | None, str | None]:
-    """Where a KG run of ``due``'s project goes now (the review runs with lens kg_questions and kg_init): the ready
-    nodes of its default agent's pool, else those of the shared KG pool when it may take the project's KG runs, which
-    then serves the project. With neither, why; the admins hear the agent's pool is empty only then."""
     home = await agent_placement.default_home(conn, due.project_id)
     duty, why = (None, NO_POOL) if home is None else await _pool_duty(conn, home.pool_id, due.project_id)
     if duty is not None:
@@ -204,7 +178,6 @@ async def kg_duty(conn: AsyncConnection, due) -> tuple[Duty | None, str | None]:
 
 
 async def pool_empty(conn: AsyncConnection, project_id: int) -> None:
-    """Tell the admins of the project once that its default agent's pool has no ready node (``agent_placement.watch``)."""
     home = await agent_placement.default_home(conn, project_id)
     if home is not None:
         await agent_placement.watch(conn, home)

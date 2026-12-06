@@ -13,7 +13,7 @@ from evo_agents.hub.server.chats.models.members import LOGIN_PATTERN
 from evo_agents.hub.server.runs.models import LINE, MAX_ID
 from evo_agents.hub.server.runs.models.attachment_parts import AttachmentIds
 
-PAGE = 50  # messages one page holds without limit
+PAGE = 50
 MAX_PAGE = 200
 MessageId = Annotated[int, Path(ge=1, le=MAX_ID)]
 Login = Annotated[str, Field(pattern=LOGIN_PATTERN)]

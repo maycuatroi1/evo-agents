@@ -1,13 +1,4 @@
-"""``evo-agents hub kg semantic``: whether a project's hub graph holds vectors, as its newest build recorded.
-
-Every build with the project's mode at ``index`` or ``on`` writes what it embedded into its coverage
-(``coverage.vectors``: model, mode, rows with a body, rows with a vector, partial). The hub loads the model itself, so
-``model_available`` is whether that build could: false when it reports an error, such as a model not yet downloaded.
-Standard library only.
-
-:data:`SEMANTIC` is a class command of ``evo_agents.clikit``; it asks kg_status through
-:class:`~evo_agents.hub.cli.kg.resources.KgTools`.
-"""
+"""``evo-agents hub kg semantic``: whether a project's hub graph holds vectors, as its newest build recorded."""
 
 from __future__ import annotations
 
@@ -17,7 +8,6 @@ from evo_agents.hub.cli.kg.resources import KG_PROJECT, SINK, GraphUnread, KgToo
 
 
 def read_vectors(hub, project: str, sink: str | None = None) -> tuple[int | None, dict | None, str | None]:
-    """(build id, the vectors of its coverage or {} for a build without, why not)."""
     found, why = KgTools(hub, project).status(sink)
     if why is not None:
         return None, None, why
@@ -29,8 +19,6 @@ def read_vectors(hub, project: str, sink: str | None = None) -> tuple[int | None
 
 
 def semantic_json(project: str, build_id: int | None, vectors: dict) -> dict:
-    """What ``--json`` prints: the mode and model of the newest build, whether the hub could load the model, and how
-    many rows hold a vector."""
     rows, held = int(vectors.get("rows") or 0), int(vectors.get("vectors") or 0)
     return {
         "project": project,
@@ -47,7 +35,6 @@ def semantic_json(project: str, build_id: int | None, vectors: dict) -> dict:
 
 
 def semantic_lines(found: dict) -> list[str]:
-    """What a person reads of :func:`semantic_json`."""
     lines = [
         f"project {found['project']}, build {found['build_id']}: mode {found['mode']}, model {found['model'] or '-'}"
     ]

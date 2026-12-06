@@ -1,25 +1,4 @@
-"""The plugin market on the hub (plan plugin-market, criterion a5): the markets a hub admin adds, and what every
-signed-in member reads of them.
-
-A market source is a GitHub repo holding ``market.json`` (``evo_agents.plugins.market``); the hub reads each through
-``evo_agents.hub.market_refresh`` every six hours and on a hub admin's refresh, and keeps the last index that read.
-The operator's market (EVO_HUB_MARKET_DEFAULT_SOURCE, maycuatroi1/evo-agents-market unless set) is there from the
-first read on, and only the variable removes it.
-
-- GET /v1/market (``q``, ``industry``, ``category``, ``source``): the plugins of every market, each with its
-  publisher and signer, price, latest release and its status on this hub: not installed, installed, an upgrade
-  waiting, in the hub's image (a core plugin), not in the image, a licence needed (a paid plugin), or unavailable
-  (no release that reads); with the industries and categories to filter by and each market's state;
-- GET /v1/market/{source}/{plugin}: one plugin, with the permissions its latest release asks for and whether the hub
-  trusts its signer already;
-- GET|POST /v1/market/sources, DELETE /v1/market/sources/{id}, POST /v1/market/sources/{id}/refresh: the markets,
-  for hub admins; a private repo's token is sealed with the hub's key (``market-source:{id}``) and never shown.
-
-Installing and asking for an install are ``evo_agents.hub.server.market.service.install``. The routes under
-/v1/market belong to the feature ``market`` (``evo_agents.hub.features``): a hub admin who turns it off gets 404 for
-them. Adding and removing a source are audited as market.source.add and market.source.remove, naming
-``market:<repo>``. ``evo-agents hub market`` is the client.
-"""
+"""The markets a hub admin adds, and what members read of them."""
 
 from __future__ import annotations
 
@@ -54,8 +33,6 @@ from evo_agents.plugins.compat import plugin_version_key
 from evo_agents.plugins.manifest import PERMISSION_TEXT
 from evo_agents.plugins.market import signer_identity, trusts
 
-# Reading
-
 
 def _newer(latest: str | None, installed: str | None) -> bool:
     try:
@@ -65,7 +42,6 @@ def _newer(latest: str | None, installed: str | None) -> bool:
 
 
 def status_of(item: dict, latest: dict | None, held: dict | None) -> tuple[Status, str | None]:
-    """The status of market entry ``item`` on this hub and the version installed, by what the store holds."""
     if item["tier"] == "core":
         return ("in_image" if held and held["image"] else "not_in_image"), (held or {}).get("installed_version")
     installed = held["installed_version"] if held and held["publisher"] == item["publisher"]["id"] else None
@@ -131,7 +107,6 @@ def _matches(item: dict, q: str | None, industry: str | None, category: str | No
 
 
 def entry_of(row, plugin_id: str) -> dict:
-    """Market entry ``plugin_id`` of source ``row``; 404 when its index does not list it."""
     item = next((item for item in (row.index or {}).get("plugins", ()) if item["id"] == plugin_id), None)
     if item is None:
         raise NotFound(f"market {row.repo} lists no plugin {plugin_id}: see `evo-agents hub market list`")
@@ -146,7 +121,6 @@ async def source_row(conn: AsyncConnection, source_id: int):
 
 
 async def check_source(engine: AsyncEngine, source_id: int) -> None:
-    """404 unless the hub reads market ``source_id``, as ``source_row`` checks, in a transaction of its own."""
     async with UnitOfWork(engine) as conn:
         await source_row(conn, source_id)
 
@@ -166,7 +140,6 @@ def brief(row) -> dict:
 async def market_list(
     engine: AsyncEngine, q: str | None, industry: str | None, category: str | None, source: int | None
 ) -> MarketList:
-    """The plugins of every market, filtered, with the industries and categories of them all and each market."""
     async with UnitOfWork(engine) as conn:
         rows = await source_rows(conn)
         held = await installed_plugins(conn)
@@ -182,7 +155,6 @@ async def market_list(
 
 
 async def market_plugin(engine: AsyncEngine, config, source: int, plugin: str) -> MarketPluginDetail:
-    """Plugin ``plugin`` of market ``source``, with whether the hub trusts its signer and may trust it."""
     async with UnitOfWork(engine) as conn:
         row = await source_row(conn, source)
         item = entry_of(row, plugin)
@@ -195,9 +167,6 @@ async def market_plugin(engine: AsyncEngine, config, source: int, plugin: str) -
             trusted = False
         may = not config.plugin_publishers_locked and publisher["id"] not in config.plugin_core_publishers
         return MarketPluginDetail(**plugin_model(row, item, held.get(plugin)), trusted=trusted, may_trust=may)
-
-
-# The sources
 
 
 def source_model(row) -> MarketSource:
@@ -239,7 +208,6 @@ async def refreshed(request: Request, source_id: int) -> MarketSource:
 
 
 async def add_source(request: Request, body: MarketSourceIn, user: Principal) -> MarketSource:
-    """Add market ``body`` and read it now; 409 when the hub reads it already, 503 for a token without the key."""
     state = request.app.state
     if body.token is not None and state.sealer is None:
         raise HTTPException(503, NO_KEY)
@@ -259,7 +227,6 @@ async def add_source(request: Request, body: MarketSourceIn, user: Principal) ->
 
 
 async def remove_source(engine: AsyncEngine, source_id: int, user: Principal) -> None:
-    """Stop reading market ``source_id``; 409 for the operator's market."""
     async with UnitOfWork(engine) as conn:
         row = await source_row(conn, source_id)
         if row.builtin:

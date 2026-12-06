@@ -1,23 +1,4 @@
-"""The Curator's lens agent_system: its lens, its kind of change and the change a proposal of it carries.
-
-Revision ID: 0220
-Revises: 0219
-Create Date: 2026-11-07
-
-A review run that looks through the lens ``agent_system`` (plan multi-agent-systems, criterion a8;
-``evo_agents.hub.server.systems``) proposes a change of an agent or a named knowledge graph that the curator
-node of an agent system optimizes: an agent's instructions, skill or model, or a graph's sources or a decision on it.
-Accepting the proposal applies it through the hub, never by hand: a new version of the profile, with a new revision of
-the system's spec that pins it, or a change of the graph.
-
-findings.lens and proposals.lens take ``agent_system``, and proposals.kind takes ``agent_config``: the lists below are
-copies of ``evo_agents.hub.review.LENSES`` and ``evo_agents.hub.tiers.CHANGE_KINDS`` as of this revision, never
-imports, so a later change to them takes a new revision. proposals.system_change holds, for a proposal of that kind,
-the change in place of a draft plan (an object), and what accepting it made; NULL for any other proposal.
-
-Going back deletes the findings and the proposals of the lens and of the kind (those dropped as repeats of one first),
-drops the column and puts the checks of 0212 and 0057 back.
-"""
+"""The Curator's lens agent_system: its lens, its kind of change and the change a proposal of it carries."""
 
 import sqlalchemy as sa
 from alembic import op

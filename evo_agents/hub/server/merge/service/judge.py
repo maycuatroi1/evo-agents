@@ -1,31 +1,4 @@
-"""The judge runs of the hub's merge queue on GitLab (plan gitlab-merge-queue, criterion a4: gates 4, 5 and 7): the
-run the job queues for a merge request whose gates 0 to 3 passed, what its claim and its prompt hold, what it reads,
-and its verdict. ``evo_agents.hub.merge.gate`` holds the rules, ``evo_agents.hub.server.merge.service.gate`` the job.
-
-A judge run of the queue is a run of kind ``judge`` on no plan and no schedule (schema 0081), which the merge request
-it judges names (merge_queue.judge_run_id). The admin who wrote the policy's newest revision dispatches it, so it
-reads the repo with that admin's git secret and the project's graph as them; it goes to the nodes of the pool of the project's default agent, whose daemon must say it judges merge requests
-(``runs.MERGE_JUDGE``, the claim's gate ``claims.merge_judge_gate``); it runs on Claude Code with the model ``judges.merge_judge_model`` picks, and never reads the
-Builder's transcript. A project has one judge run active at a time, the Curator's included: another waits for it.
-
-Its claim names the merge request as a Curator's judge run names a change (``merge_claim``: the branch, the target
-branch, the head to judge, its URL, and the run's own key, kept as a SHA-256), so the worker guards it as one, and its
-prompt is ``merge_gate.build_prompt`` (``merge_prompt``). GET /v1/worker/runs/{id}/merge-judge, with the run's key,
-hands it the verify of the plan's steps in the repo and the hidden checks of the project's charter, which only it
-reads. POST /v1/worker/runs/{id}/merge-verdict, with the key, takes its verdict: the worker's own reading of the diff
-(gate 3 again, unless an admin's pass covers the head judged: the claim said ``signs_passed`` and the Judge weighed the
-signs against the plan), the checks (gate 4), and the Judge (gate 5, or 7 for the second Judge), every dimension
-passed. A verdict whose signs held the merge request at gate 3 does not hold for the patch
-(``merge_gate.held_by_signs``): after an admin's pass the Judge judges it. The first Judge passing records the risk
-(gate 6): a normal risk lets the merge request into the queue (``ready``), a high one has the job queue the second
-Judge. Each gate is a line of the ledger, the Judge's verdict another (``judged``: its run, its model, each dimension,
-the patch, the findings it raised and its marks of earlier ones); a gate not passed blocks the merge request with
-why.
-
-The findings (``evo_agents.hub.findings``) live in the verdict (merge_queue.verdict ``findings``), which a new patch
-hands on (``findings.carried``): the prompt of a later round lists those still open on its Judge's dimensions, and the
-verdict's marks of them are checked here (``merge_gate.judge_round``), not taken on the Judge's word.
-"""
+"""The judge runs of the merge queue on GitLab: claim, prompt, inputs and verdict."""
 
 from __future__ import annotations
 
@@ -51,12 +24,7 @@ from evo_agents.hub.server.security import Principal
 log = logging.getLogger(__name__)
 
 
-# Queueing a judge run
-
-
 async def queue_judge(conn: AsyncConnection, project, row, *, second: bool) -> str | None:
-    """Queue the judge run of merge request ``row`` of ``project`` (``merge_gate.Project``), its second Judge when
-    ``second``; None once queued, else why it waits."""
     run_id, model, chosen = await judging.queue_judge_run(
         conn,
         project,
@@ -91,13 +59,7 @@ async def queue_judge(conn: AsyncConnection, project, row, *, second: bool) -> s
     return None
 
 
-# The claim and the prompt
-
-
 async def merge_claim(conn: AsyncConnection, view) -> dict | None:
-    """What the claim of judge run ``view`` tells its worker when it judges a merge request of the queue, as a judge
-    run of the Curator is told of its change (``changes.run_curator``), with a new key of its own; None for any other
-    run."""
     if view.kind != "judge" or view.plan_id:
         return None
     row = await repository.judged_entry(conn, view.id, lock=True)
@@ -112,7 +74,6 @@ async def merge_claim(conn: AsyncConnection, view) -> dict | None:
         "base_branch": row.target_branch,
         "head_sha": row.head_sha,
         "pr_url": row.web_url,
-        # an admin passed gate 3 at this head: the Judge weighs the signs against the plan, not failing them unjudged
         "signs_passed": await merge_pass.covers(conn, row) is not None,
     }
     if row.state == "judging":
@@ -131,7 +92,6 @@ async def _plan_and_task(conn: AsyncConnection, row) -> tuple[dict | None, str |
 
 
 async def merge_prompt(conn: AsyncConnection, view) -> str | None:
-    """The prompt of judge run ``view`` when it judges a merge request of the queue; None for any other run."""
     if view.kind != "judge" or view.plan_id:
         return None
     row = await repository.judged_entry(conn, view.id)
@@ -161,13 +121,7 @@ async def merge_prompt(conn: AsyncConnection, view) -> str | None:
     )
 
 
-# The judge run's side
-
-
 async def _held(conn: AsyncConnection, user: Principal, run_id: int, key: str | None):
-    """(run row, queue row) of the judge run ``run_id`` of the queue the worker of ``user`` holds, whose merge request
-    waits for its verdict, asked with the run's key; 404 for any other run, 409 for a merge request that waits for no
-    verdict of it, 403 without the key."""
     run = await judging.held_judge(conn, user, run_id)
     row = await repository.judged_entry(conn, run_id, lock=True)
     if row is None or row.state != "judging":
@@ -177,10 +131,8 @@ async def _held(conn: AsyncConnection, user: Principal, run_id: int, key: str | 
 
 
 async def inputs(engine: AsyncEngine, user: Principal, run_id: int, judge_key: str | None) -> MergeJudgeInputs:
-    """What the judge run ``run_id`` of the queue or of a merge check, which the worker of ``user`` holds, reads,
-    with the run's own key ``judge_key``."""
     async with engine.begin() as conn:
-        if await check_rows.judged_check(conn, run_id) is not None:  # a pull request on github.com
+        if await check_rows.judged_check(conn, run_id) is not None:
             return await check.inputs(conn, user, run_id, judge_key)
         run, row = await _held(conn, user, run_id, judge_key)
         charter = await queue.charter_of(conn, row.project_id)
@@ -211,14 +163,12 @@ async def inputs(engine: AsyncEngine, user: Principal, run_id: int, judge_key: s
 async def verdict(
     engine: AsyncEngine, user: Principal, run_id: int, body: MergeVerdictIn, judge_key: str | None
 ) -> MergeVerdict:
-    """Take the verdict of the judge run ``run_id`` of the queue or of a merge check, which the worker of ``user``
-    holds, with the run's own key ``judge_key``: the gates it closes."""
     if body.dimensions is not None and len(body.dimensions) > MAX_DIMENSIONS:
         raise HTTPException(422, f"a verdict names at most {MAX_DIMENSIONS} dimensions")
     if body.prior is not None and len(body.prior) > findings.MAX_LEDGER:
         raise HTTPException(422, f"a verdict marks at most {findings.MAX_LEDGER} findings")
     async with engine.begin() as conn:
-        if await check_rows.judged_check(conn, run_id) is not None:  # a pull request on github.com
+        if await check_rows.judged_check(conn, run_id) is not None:
             return await check.verdict(conn, user, run_id, body, judge_key)
         run, row = await _held(conn, user, run_id, judge_key)
         second = queue.next_round(row.verdict, row.risk) == "second"
@@ -226,7 +176,7 @@ async def verdict(
         hidden_count = (row.verdict or {}).get("hidden_count")
         if not isinstance(hidden_count, int):
             hidden_count = len(judging.hidden_of(await queue.charter_of(conn, row.project_id)))
-        passed_signs = await merge_pass.covers(conn, row)  # an admin passed gate 3 at the head judged
+        passed_signs = await merge_pass.covers(conn, row)
         found = judging.Judged(
             body=body,
             second=second,
@@ -258,14 +208,11 @@ async def verdict(
 async def _close_gates(
     conn: AsyncConnection, row, found: judging.Judged, entry: dict, *, passed_signs: bool = False
 ) -> None:
-    """The ledger of the gates a verdict closes, and where the merge request goes. The worker's reading of the diff
-    holds it at gate 3 again unless an admin's pass covers the head judged and the Judge weighed the signs
-    (``passed_signs``, ``found.signs_weighed``)."""
     sha, run_id = row.head_sha, entry["run_id"]
     if found.signs and not found.signs_weighed:
         kinds = ", ".join(sorted({item["kind"] for item in found.signs}))
         why = f"the worker's reading of the diff shows signs of score hacking ({kinds})"
-        if passed_signs:  # a worker from before the hub told it of the pass fails the signs unjudged
+        if passed_signs:
             why += ", and its Judge did not weigh them against the plan although an admin passed gate 3 at this head"
         await queue.hold(conn, row, 3, why, blocked=True)
         return

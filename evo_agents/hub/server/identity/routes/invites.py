@@ -1,38 +1,4 @@
-"""Invite links: a hub admin makes a one-time link that gives a grant on a project, or the right to register one new
-project, and a signed-in member accepts it. (In a self-managed project its admin makes a join link too, up to their
-own role and max level: ``evo_agents.hub.server.project_registry.routes.project_admin``.)
-
-POST /v1/admin/invites makes a link of kind ``join``, naming a project, a role and a max level of the project's ladder
-as ``PUT /v1/admin/projects/{project}/grants/{login}`` takes them, or of kind ``register``, naming none. It lasts
-``days``, DEFAULT_DAYS unless asked, MAX_DAYS at most, and ``for_login`` binds it to the one GitHub login that may
-accept it, so a bound link can be posted where anyone reads it. Its token is ``evn_`` and 32 random bytes in base64url;
-the hub keeps the token's hex SHA-256 (``security.hash_token``) and answers the token and the link, EVO_HUB_PUBLIC_URL
-+ PAGE + the token, in that response alone. GET /v1/admin/invites lists the links, newest first, each with its status:
-open, accepted, revoked or expired. POST /v1/admin/invites/{invite_id}/revoke revokes an open link, or the right an
-accepted register link gave that no registration has used yet; any other link is 409. Those three routes are a hub
-admin's alone: anyone else gets 403.
-
-POST /v1/invites/preview is public: the web's page of a link reads, from the token alone, what the link gives, so a
-visitor who has not signed in yet sees who invites them and to what. It names the admin who made the link, its kind,
-status and expiry, and whether it is bound to a login, never which one; the project, role and max level only to a
-visitor the link is for while it is open (anyone for an unbound link, the bound login alone, signed in, for a bound
-one), and to the member who accepted it. It reads the session cookie when there is one, to say who is signed in, and
-writes nothing.
-
-POST /v1/invites/accept takes the token from a signed-in member, never from the agent of a run. The link's row is
-locked first, so of two accepts at once one gives what the link gives and the other finds it accepted. A token the hub
-does not know is 404; a link accepted, revoked or expired is 410, and one bound to another login 403, each saying why
-and giving nothing. A join link gives its grant as a hub admin's grant does, except that it never lowers one the
-member holds: the role and the max level are the higher of the held and the invited. A register link records the
-right, which the member's next registration of a new project spends (``evo_agents.hub.server.project_registry.routes.projects``): in that
-transaction the project is created, the member gets the admin role at the project's highest level
-(``spend_register_right``), and the right is marked used. The right does not expire with the link; a hub admin revokes
-it.
-
-Making, accepting and revoking a link each write one audit row naming the link, "invite:<id> kind=<kind>", with the
-project, role and max level of a join link and the login it is bound to, never the token; a join link's rows are in
-its project.
-"""
+"""Invite links that give a grant on a project or the right to register one."""
 
 from __future__ import annotations
 
@@ -93,7 +59,6 @@ async def revoke(request: Request, invite_id: InviteId, user: AdminUser) -> Invi
 
 
 async def _viewer(request: Request) -> Principal | None:
-    """Who is signed in on the web that sends ``request``: the live session of its cookie, or None."""
     session = request.cookies.get(SESSION_COOKIE)
     if not session:
         return None

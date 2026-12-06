@@ -1,9 +1,4 @@
-"""What ``evo-agents hub problem`` and ``hub opportunity`` share: a project's coded items (P-<n>, O-<n>), each with
-revisions and lines of evidence.
-
-:class:`Ledger` is the gateway to one such collection, and the command bases below hold the skeleton of each command;
-``cli.problem`` and ``cli.opportunity`` set the noun, the gateway, the arguments and the lines a person reads.
-"""
+"""What ``hub problem`` and ``hub opportunity`` share: a project's coded items with revisions and evidence."""
 
 from __future__ import annotations
 
@@ -15,15 +10,14 @@ from evo_agents.clikit import Result, Table, Text, UsageError, Views
 from evo_agents.hub.cli.base import HubCommand, HubContext, ProjectResource, when
 from evo_agents.infra.text import one_line
 
-SHOWN_STATEMENT_CHARS = 60  # of a statement in a row of list
+SHOWN_STATEMENT_CHARS = 60
 METRIC_OPTIONS = {"metric": "key", "aggregate": "aggregate", "window_days": "window_days", "tenant": "tenant"}
-NEEDED = ("metric", "aggregate")  # the options a metric cannot go without
+NEEDED = ("metric", "aggregate")
 REVISION_COLUMNS = ("REVISION", "WRITTEN (UTC)", "BY", "CHANGED")
 EVIDENCE_COLUMNS = ("CODE", "SIGNAL", "LABEL", "SOURCE", "SPEAKER", "STATE", "EXCERPT")
 
 
 def metric(args: argparse.Namespace, held: dict | None) -> dict | None:
-    """The metric the options make of ``held`` (the item's now, if any); UsageError when they make none."""
     given = {part: value for option, part in METRIC_OPTIONS.items() if (value := getattr(args, option)) is not None}
     if args.no_metric:
         return None
@@ -37,7 +31,6 @@ def metric(args: argparse.Namespace, held: dict | None) -> dict | None:
 
 
 def revisions_view(lines: list[str], revisions: list[dict]) -> Views:
-    """``lines``, then the revisions under ``Revisions:`` when there are any."""
     if not revisions:
         return Views(Text(*lines))
     rows = [
@@ -48,8 +41,6 @@ def revisions_view(lines: list[str], revisions: list[dict]) -> Views:
 
 
 class Ledger(ProjectResource):
-    """The coded items of a project: GET and PUT /v1/projects/{p}/<collection> and the routes below it."""
-
     @abstractmethod
     def code(self, number: int) -> str: ...
 
@@ -82,22 +73,15 @@ class Ledger(ProjectResource):
 
 
 class LedgerCommand(HubCommand):
-    """A command on the items of one :class:`Ledger`, named ``noun`` (``a_noun`` with its article)."""
-
     noun: ClassVar[str]
     a_noun: ClassVar[str]
     ledger: ClassVar[type[Ledger]]
 
     def of(self, ctx: HubContext) -> Ledger:
-        return self.ledger(ctx.hub, ctx.project)  # the hub first, then the project, as the commands always asked
-
-
-# Reading
+        return self.ledger(ctx.hub, ctx.project)
 
 
 class ListItems(LedgerCommand):
-    """``list``: the items by rank, those of one ``--status`` alone when given."""
-
     columns: ClassVar[tuple[str, ...]]
     plural: ClassVar[str]
 
@@ -115,8 +99,6 @@ class ListItems(LedgerCommand):
 
 
 class ShowItem(LedgerCommand):
-    """``show CODE``: an item at its newest revision or at ``--revision``, with its revisions."""
-
     def run(self, ctx: HubContext) -> Result:
         ledger = self.of(ctx)
         found = ledger.get(ctx.args.code, ctx.args.revision)
@@ -134,12 +116,7 @@ class ShowItem(LedgerCommand):
         return [f"Evidence: {item['evidence_count']} lines from {item['source_count']} independent sources"]
 
 
-# Writing
-
-
 class SetItem(LedgerCommand):
-    """``set [CODE]``: make an item, or write an item's next revision from :meth:`body`."""
-
     def run(self, ctx: HubContext) -> Result:
         args, ledger = ctx.args, self.of(ctx)
         held, revision = {}, 0
@@ -155,9 +132,7 @@ class SetItem(LedgerCommand):
         return Result(written, Text(self.said(written, ctx.project)))
 
     @abstractmethod
-    def body(self, args: argparse.Namespace, held: dict) -> dict:
-        """The item to write: ``held`` (its fields now, {} for a new one) with the options given; UsageError when
-        the options do not make one."""
+    def body(self, args: argparse.Namespace, held: dict) -> dict: ...
 
     def said(self, written: dict, project: str) -> str:
         if not written["changed"]:
@@ -170,8 +145,6 @@ class SetItem(LedgerCommand):
 
 
 class CloseItem(LedgerCommand):
-    """``close CODE --status S --reason TEXT``."""
-
     def run(self, ctx: HubContext) -> Result:
         args, ledger = ctx.args, self.of(ctx)
         body = {"status": args.status, "reason": args.reason}
@@ -187,12 +160,7 @@ class CloseItem(LedgerCommand):
         return Result(written, Text(said))
 
 
-# Evidence
-
-
 class ListEvidence(LedgerCommand):
-    """``evidence list CODE``: an item's lines of evidence."""
-
     def run(self, ctx: HubContext) -> Result:
         found = self.of(ctx).evidence(ctx.args.code)
         empty = f"{self.noun.capitalize()} {ctx.args.code} of project {ctx.project} has no evidence."
@@ -212,8 +180,6 @@ class ListEvidence(LedgerCommand):
 
 
 class AddEvidence(LedgerCommand):
-    """``evidence add CODE``: a line of evidence from a source."""
-
     def run(self, ctx: HubContext) -> Result:
         args, ledger = ctx.args, self.of(ctx)
         body = {
@@ -230,8 +196,6 @@ class AddEvidence(LedgerCommand):
 
 
 class ConfirmEvidence(LedgerCommand):
-    """``evidence confirm CODE E-<n>``."""
-
     def run(self, ctx: HubContext) -> Result:
         written = self.of(ctx).confirm_evidence(ctx.args.code, ctx.args.evidence)
         said = f"Confirmed evidence {written['code']} of {self.noun} {written[self.noun]} of project {ctx.project}."

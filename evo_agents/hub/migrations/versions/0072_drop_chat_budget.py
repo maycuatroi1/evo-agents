@@ -1,17 +1,4 @@
-"""No chat budget: the runs of a chat's agents no longer stop at a cost the chat sets.
-
-Revision ID: 0072
-Revises: 0071
-Create Date: 2026-10-21
-
-chats loses budget_usd, what its chat runs could cost in 24 hours, and chats_budget_check with it. A chat, task or
-triage run still stops at its time cap (``evo_agents.hub.chat_runs.TIME_CAP_SECONDS``).
-
-The values below are copies of revision 0032 as of this revision, never imports. Every statement is an Alembic
-operation on SQLAlchemy Core expressions.
-
-Going back puts budget_usd back on every chat at 5, its default, with chats_budget_check: more than 0, at most 1000.
-"""
+"""No chat budget: the runs of a chat's agents no longer stop at a cost the chat sets."""
 
 import sqlalchemy as sa
 from alembic import op
@@ -21,8 +8,8 @@ down_revision = "0071"
 branch_labels = None
 depends_on = None
 
-DEFAULT_BUDGET_USD = 5  # 0032
-MAX_BUDGET_USD = 1000  # 0032
+DEFAULT_BUDGET_USD = 5
+MAX_BUDGET_USD = 1000
 
 col = sa.column
 

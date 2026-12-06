@@ -1,10 +1,4 @@
-"""``evo-agents hub contract print|check``: the hub's command line as data, and a check of the hub commands written
-in markdown, as classes of ``evo_agents.clikit``.
-
-What the contract holds and how a markdown file is checked live in ``evo_agents.hub.contract``, which walks the
-parser of the whole CLI. ``print`` is a server command (``evo_agents.hub.cli.ServerCommand``), since the contract
-carries the OpenAPI document and needs the hub-server extra; ``check`` needs only the core package.
-"""
+"""``evo-agents hub contract print|check``: the hub's command line as data, and a check of markdown against it."""
 
 from __future__ import annotations
 
@@ -45,7 +39,7 @@ class ContractCheck(Command[Context]):
             known = contract.load_commands(args.contract) if args.contract else contract.commands()
             count, problems = contract.check_files(known, args.files)
         except (OSError, ValueError) as exc:
-            raise UsageError(str(exc)) from exc  # error: <text>, exit status 2
+            raise UsageError(str(exc)) from exc
         files = f"{len(args.files)} file(s)"
         if problems:
             summary = f"{len(problems)} problem(s) in the {count} hub command(s) of {files}"

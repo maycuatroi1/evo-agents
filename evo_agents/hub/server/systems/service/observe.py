@@ -1,18 +1,4 @@
-"""What the Observe of an agent system reads of its work (``docs/hub.md``, Agent systems: reading a trace), beside the
-spans of ``system_trace_views``: the timeline of a trace by agent, and the numbers of the system's work over a window.
-
-The timeline of a trace has a lane per run of it (each ``invoke_agent`` span with a run), cut into segments from the
-run's own times: ``queued`` from queued_at to when a worker took it (leased_at or started_at), ``running`` from then to
-its end, or to when it parked (``parked``, until its end: a parked chat run ends once a new run goes on in its session)
-or began to wait for an answer while its worker holds it (``waiting``, until now). A segment still going has no end.
-The marks are the decisions of the trace that ask a person (``work_status``: of its runs and of the Orchestrator's runs
-on its threads, in the system's project, not a wait), when each was asked and answered.
-
-The numbers of the work (``summary``) cover the traces that moved in the window or have a run still active: how many
-are open (running or needing a person), need a person, failed or are done, the median time from start to last move of
-those done in the window, and their cost as the budget counts it (``system_trace_stats.tree_usage``). Each reads the
-same few queries however many traces it covers.
-"""
+"""What the Observe of an agent system reads of its work: a trace's timeline and the numbers over a window."""
 
 from __future__ import annotations
 
@@ -77,7 +63,6 @@ class WorkSummary(BaseModel):
 
 
 def _segments(run, now: datetime) -> list[TimelineSegment]:
-    """The segments of run row ``run`` (see the module's docstring), ``now`` the database's time."""
     end = run.finished_at
     began = run.started_at or run.leased_at
     found: list[tuple[str, datetime, datetime | None]] = [("queued", run.queued_at, began or end)]
@@ -94,14 +79,13 @@ def _segments(run, now: datetime) -> list[TimelineSegment]:
         elif waiting is not None:
             found.append(("waiting", waiting, None))
     return [
-        TimelineSegment(kind=kind, started_at=start, ended_at=stop)  # type: ignore[arg-type]  # one of SegmentKind
+        TimelineSegment(kind=kind, started_at=start, ended_at=stop)  # type: ignore[arg-type]
         for kind, start, stop in found
         if stop is None and start <= now or stop is not None and stop > start
     ]
 
 
 async def timeline(conn: AsyncConnection, trace_id: int, spans: list) -> TraceTimeline:
-    """The timeline of trace ``trace_id`` whose spans (``SpanOut``) are ``spans``."""
     lanes = [span for span in spans if span.name == system_context.INVOKE and span.run_id is not None]
     r = tables.runs
     found = {}
@@ -160,8 +144,6 @@ async def _marks(conn: AsyncConnection, trace_id: int) -> list[TimelineMark]:
 
 
 async def summary(conn: AsyncConnection, rows: list, hours: int, since: datetime, withheld: int) -> WorkSummary:
-    """The numbers of the work of the traces ``rows`` (each with id, started_at and last_at), which the caller reads
-    of those that moved since ``since`` or have a run active, ``withheld`` the others."""
     ids = [row.id for row in rows]
     briefs = await work_status.briefs(conn, ids)
     used = await system_trace_stats.tree_usage(conn, ids) if ids else {}
@@ -186,7 +168,6 @@ async def summary(conn: AsyncConnection, rows: list, hours: int, since: datetime
 
 
 def active_traces():
-    """The traces with a run still active (``runs.ACTIVE_STATES``), as a subquery of their ids."""
     s, r = tables.system_spans, tables.runs
     return (
         select(s.c.trace_id)

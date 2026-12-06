@@ -1,28 +1,4 @@
-"""The devices members receive push notifications on, their deliveries, and the members' notification preferences.
-
-Revision ID: 0156
-Revises: 0155
-Create Date: 2026-10-25
-
-The names below are copies of ``evo_agents.hub.tables_push`` as of this revision, never imports, so a later change to
-them takes a new revision. Every statement is an Alembic operation on SQLAlchemy Core expressions.
-
-push_devices holds one row a device a member receives push notifications on (plan hub-mobile-phase-0, criterion a1):
-the member, the token that added it (it goes with that token), its kind (KINDS), its address (a Web Push
-subscription's endpoint, or an APNs or FCM device token, 1 to MAX_ADDRESS_CHARS characters), what its sender needs
-besides (``params``, a JSON object), a label (1 to MAX_LABEL_CHARS characters, or none), when it was added and when a
-push last reached it. An address of a kind is one device. A member's devices go with the member.
-
-notification_deliveries.device_id names the device a delivery goes to: such a delivery has no channel, the device's
-deliveries go with it, and a notification has at most one delivery a device. The web's delivery, the one with no
-channel, is now the one with neither a channel nor a device: notification_deliveries_web_key is made again with that
-predicate.
-
-notification_preferences holds one row a member who chose something there: ``hide_details``, push notifications with
-only the kind of thing, the project and the link (criterion a4). A member without a row has the defaults.
-
-Going back deletes the deliveries to devices, drops device_id, puts the web's key of 0010 back and drops both tables.
-"""
+"""The devices members receive push notifications on, their deliveries, and the members' notification preferences."""
 
 import sqlalchemy as sa
 from alembic import op
@@ -34,9 +10,9 @@ branch_labels = None
 depends_on = None
 
 DEVICES, PREFERENCES, DELIVERIES = "push_devices", "notification_preferences", "notification_deliveries"
-KINDS = ("webpush", "apns", "fcm")  # evo_agents.hub.tables_push.KINDS
-MAX_ADDRESS_CHARS = 2048  # evo_agents.hub.tables_push.MAX_ADDRESS_CHARS
-MAX_LABEL_CHARS = 100  # evo_agents.hub.tables_push.MAX_LABEL_CHARS
+KINDS = ("webpush", "apns", "fcm")
+MAX_ADDRESS_CHARS = 2048
+MAX_LABEL_CHARS = 100
 WEB_KEY = "notification_deliveries_web_key"
 DEVICE_KEY = "notification_deliveries_device_key"
 DEVICE_FKEY = "notification_deliveries_device_id_fkey"

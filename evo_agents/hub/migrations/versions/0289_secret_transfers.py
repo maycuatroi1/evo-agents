@@ -1,22 +1,4 @@
-"""The requests to copy a secret to this hub from another one.
-
-Revision ID: 0289
-Revises: 0288
-Create Date: 2026-12-04
-
-Plan customer-hub-ops-from-cli, step 3. The names below are copies of ``evo_agents.hub.tables.areas.credentials`` as of
-this revision, never imports, so a later change to them takes a new revision.
-
-secret_transfers holds one row a request to copy a secret to this hub (``evo-agents hub secret copy``,
-``evo_agents.hub.server.credentials.service.transfers``): ``token``, the random name of the request in URLs;
-``owner_id``, the member who asked and whose secret it writes; ``name``, the secret's; ``project_id``, the project it
-is bound to, NULL for a personal secret; ``source_url``, the hub the value comes from; ``public_key``, the X25519 key
-the other hub seals the value to; ``sealed_key``, ``nonce`` and ``key_id``, its private key sealed under the hub's key,
-NULL once the request is used or found expired; ``expires_at``, after which it is refused; ``used_at``, when it was
-used, once; ``secret_id``, the secret it wrote. The table starts empty and no column of another table changes.
-
-Going back drops the indexes, then the table.
-"""
+"""The requests to copy a secret to this hub from another one."""
 
 import sqlalchemy as sa
 from alembic import op

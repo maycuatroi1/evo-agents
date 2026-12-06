@@ -1,46 +1,4 @@
-"""Deciding versions and documents, and keeping comments.
-
-- ``submit``: a writer sends a draft to review once it has no error (``checks``); its review round goes up by one,
-  and the round has no review run of @ba until ``auto_review`` hands one.
-- ``review``: a writer approves a version in review or asks for changes. Nobody who wrote a version since the one
-  approved last (the version under review included) reviews it, admins included, unless the config's ``self_approval``
-  is on: then the author reviews it as any writer does. The agent of a run never reviews one, the switch on or off.
-  An approval goes through the gate of ``findings.approval_hold`` first: no open finding of level decide in the
-  document, and no review of @ba of the version's current round still queued or running (409 otherwise), unless the
-  config's ``wait_for_ba`` is off: then nothing of @ba holds an approval. A request for changes is never held, and
-  sends the version back to draft. When the config's ``owners`` names owners of the groups of the use cases the version
-  needs reviewed, a member who is not an admin and may decide none of them (``use_case_reviews.may_decide``) does not
-  review the version, and a version-wide approval counts for a use case only as its owner's or an admin's would. An approval counts for a role the reviewer holds in the
-  config's ``roles``; the version is approved once every role the ``approval_policy`` of the document's kind requires
-  approved it in this round, or after one approval when it requires none. Approving it supersedes every older version
-  but a withdrawn one, and emits ``srs.version.approved`` in the same transaction (``events.version_approved``), from
-  which the plugin keeps the project's tasks in step (``auto_tasks``).
-- ``review_use_case``: a writer approves or asks for changes on one use case of a version in review, or of a version
-  whose revision of it was sent to review on its own (plan srs-use-case-review, ``use_case_reviews``). The author rule
-  is the use case's: nobody who wrote a revision of it since its newest release reviews it, and writing one use case
-  bars nobody from the others. With the config's ``owners`` naming owners of its group, only those owners and the
-  project's admins review it. A later review of theirs replaces the earlier one. An approval goes through the gate
-  narrowed to the use case (``findings.Case``), unless ``wait_for_ba`` is off; a request for changes needs a note, is never held, takes a revision sent
-  on its own back out of review, and leaves the version in review, where it blocks every approval (a version-wide one is
-  still recorded). A review that makes the use case approved releases its revision into the approved baseline at once
-  (``events.use_cases_released``), whatever becomes of the version. The version is approved by the review that makes
-  every use case it adds, changes or drops since the version approved last approved or superseded, while nothing of the
-  whole document holds it (``findings.held_now``); a version with no such use case is approved by version-wide reviews
-  alone, as before.
-- ``submit_use_case``: a writer sends the revision a use case has in the latest version to review on its own, while
-  that version is not in review: a revision not approved yet, not in review already, with no error of the use case or
-  of a business rule under it.
-- ``withdraw``: the author of a version in review, or an admin of the project, takes it out of review for good: it is
-  withdrawn, and never submitted, reviewed or approved again; a reason given is a comment on it. The agent of a run
-  never withdraws one.
-- ``archive``: an admin of the project archives a document, or unarchives it. An archived document is out of the list
-  of documents (unless asked for), of @ba's search and of the knowledge graph, still read by its slug, and takes no
-  write (``store.writable``); its codes stay held and its slug taken. The agent of a run never archives one.
-- ``admin``: what only an admin of the project does, never the agent of a run: archiving, unarchiving, and retiring
-  coded items by their codes (``routes``, ``retire_items``).
-- ``comments``, ``comment``, ``resolve``: threads on a document, a version or an item; writers write them and close
-  them, readers read them.
-"""
+"""Deciding versions, use cases and documents, and keeping comments."""
 
 from __future__ import annotations
 
@@ -77,7 +35,6 @@ def writer(access: ProjectAccess, what: str) -> None:
 
 
 async def submit(conn: AsyncConnection, access: ProjectAccess, doc: DocumentRow, number: int, settings: Settings):
-    """Send draft ``number`` of ``doc`` to review; its row."""
     writer(access, "submitting a version")
     held = await store.version(conn, doc, number, lock=True)
     if held.state != "draft":
@@ -92,8 +49,6 @@ async def submit(conn: AsyncConnection, access: ProjectAccess, doc: DocumentRow,
 def role_for(
     settings: Settings, login: str, asked: str | None, kind: str, approvals: Sequence[ReviewRow | CaseReview]
 ) -> str | None:
-    """The role a review of ``login`` counts for: the one asked, which they must hold, else the first role the policy
-    requires that they hold and no approval of the round filled, else the first they hold; None when they hold none."""
     held = [role for role in ROLES if login in (settings.roles.get(role) or [])]
     if asked is not None:
         if asked not in held:
@@ -109,8 +64,6 @@ def role_for(
 async def _may_review(
     conn: AsyncConnection, access: ProjectAccess, user: Principal, doc, held: VersionRow, settings: Settings
 ) -> None:
-    """Refuse ``user`` a review of ``held``: the agent of a run always, a member without writer, a version not in
-    review, an author since the version approved last (unless ``settings.self_approval``)."""
     if user.acts_for_run is not None:
         raise SrsError(403, "the agent of a run never approves or returns a version: a member of the project does")
     writer(access, "reviewing a version")
@@ -126,7 +79,6 @@ async def _may_review(
 async def _checked_reviewer(
     conn: AsyncConnection, access: ProjectAccess, user: Principal, doc, held: VersionRow, settings: Settings
 ) -> None:
-    """``_may_review``, and refuse a second review of the version this round."""
     await _may_review(conn, access, user, doc, held, settings)
     if any(review.reviewer_id == user.user_id and review.round == held.round for review in held.reviews):
         raise SrsError(409, f"{user.login} reviewed version {held.number} in this round already")
@@ -148,8 +100,6 @@ async def review(
     request: ReviewRequest,
     settings: Settings,
 ) -> VersionRow:
-    """Approve version ``number`` of ``doc`` or ask for changes, as ``user``; its row after. The caller holds the
-    document's row lock."""
     held = await store.version(conn, doc, number, lock=True)
     await _checked_reviewer(conn, access, user, doc, held, settings)
     await _owns_some(conn, access, user, doc, held, settings)
@@ -189,8 +139,6 @@ async def _owns_some(
     held: VersionRow,
     settings: Settings,
 ) -> None:
-    """Refuse ``user``, no admin, a review of ``held`` when the config's ``owners`` leaves them none of the use cases it
-    needs reviewed to decide."""
     if not settings.owners or holds(access.role, "admin"):
         return
     content = (await store.snapshot(conn, held)).doc
@@ -212,9 +160,6 @@ async def _approves(
     settings: Settings,
     approvals: list[ReviewRow],
 ) -> tuple[bool, list[CaseState]]:
-    """Whether the version-wide ``approvals`` of the round, with the reviews of use cases that count, approve ``held``:
-    every use case to review approved, or the policy satisfied by ``approvals`` when it has none; and the use cases to
-    review as they leave them."""
     doc_now = (await store.snapshot(conn, held)).doc
     cases = await use_case_reviews.states(conn, access.project_id, doc, held, doc_now, settings, approvals)
     if cases:
@@ -225,7 +170,6 @@ async def _approves(
 async def _released(
     conn: AsyncConnection, access: ProjectAccess, doc: DocumentRow, held: VersionRow, user: Principal, cases
 ) -> list[events.Released]:
-    """Release each of ``cases`` a review of ``user`` just made approved, and tell the author of each revision."""
     done = await events.use_cases_released(conn, access.project_id, doc, held, user, cases)
     for released in done:
         await notices.tell_case_author(conn, access.project_id, doc, held, (user.user_id, user.login), released.case)
@@ -233,7 +177,6 @@ async def _released(
 
 
 def _subtree(content: Document, key: str) -> set[str]:
-    """The keys of use case ``key`` of ``content`` and of every item under it."""
     at = next((index for index, item in enumerate(content.items) if item.key == key), None)
     if at is None:
         return {key}
@@ -257,10 +200,6 @@ async def _case_of(
 
 
 def _reviewable(access: ProjectAccess, user: Principal, doc: DocumentRow, held: VersionRow, case: CaseState, settings):
-    """Refuse ``user`` a review of use case ``case`` of version ``held``: the agent of a run always, a member without
-    writer, a version not in review whose revision of the use case was not sent on its own, a revision approved
-    already or superseded, a member who wrote a revision of it since its newest release (unless ``self_approval``), and one who is neither an
-    owner of its group (the config's ``owners``) nor an admin of the project when the config names owners of it."""
     if user.acts_for_run is not None:
         raise SrsError(403, "the agent of a run never approves or returns a use case: a member of the project does")
     writer(access, "reviewing a use case")
@@ -300,8 +239,6 @@ async def review_use_case(
     request: ReviewRequest,
     settings: Settings,
 ) -> tuple[VersionRow, list[CaseState]]:
-    """Approve use case ``ref`` (code, alias or key) of version ``number`` of ``doc`` or ask for changes on it, as
-    ``user``; the version's row and its use cases to review after. The caller holds the document's row lock."""
     held = await store.version(conn, doc, number, lock=True)
     if user.acts_for_run is not None:
         raise SrsError(403, "the agent of a run never approves or returns a use case: a member of the project does")
@@ -346,9 +283,6 @@ async def review_use_case(
 async def submit_use_case(
     conn: AsyncConnection, access: ProjectAccess, user: Principal, doc: DocumentRow, ref: str, settings: Settings
 ) -> tuple[VersionRow, list[CaseState], CaseState, revisions.Revision]:
-    """Send the revision use case ``ref`` (code, alias or key) has in the latest version of ``doc`` to review on its
-    own, as ``user``; the latest version, its use cases to review, the use case and its revision. The caller holds the
-    document's row lock."""
     writer(access, "submitting a use case")
     latest = await store.version(conn, doc)
     if latest.state == "in_review":
@@ -391,9 +325,6 @@ async def withdraw(
     number: int,
     reason: str | None = None,
 ) -> VersionRow:
-    """Withdraw version ``number`` of ``doc``, in review, as ``user``, its author or an admin of the project: it is
-    withdrawn for good, and ``reason``, when given, is a comment on it. Its row after. The caller holds the document's
-    row lock."""
     if user.scope is not None:
         raise SrsError(403, "the agent of a run never withdraws a version: its author or an admin of the project does")
     writer(access, "withdrawing a version")
@@ -412,8 +343,6 @@ async def withdraw(
 
 
 def admin(access: ProjectAccess, user: Principal, what: str) -> None:
-    """Only an admin of the project does ``what`` (such as "archives a document"), and never the agent of a run, whose
-    scope refuses it before anything else is read."""
     if user.scope is not None:
         raise SrsError(403, f"the agent of a run never {what}: an admin of the project does")
     if not holds(access.role, "admin"):
@@ -421,8 +350,6 @@ def admin(access: ProjectAccess, user: Principal, what: str) -> None:
 
 
 async def archive(conn: AsyncConnection, access: ProjectAccess, user: Principal, doc: DocumentRow, archived: bool):
-    """Archive ``doc`` (``archived``) or unarchive it, as ``user``, an admin of the project; 409 when it is so already.
-    The caller holds the document's row lock and reads the document again."""
     admin(access, user, f"{'archives' if archived else 'unarchives'} a document")
     if (doc.archived_at is not None) == archived:
         state = "archived already" if archived else "not archived"
@@ -430,19 +357,12 @@ async def archive(conn: AsyncConnection, access: ProjectAccess, user: Principal,
     await rows.set_archived(conn, doc.id, archived)
 
 
-# Comments
-
-
 async def comments(conn: AsyncConnection, doc: DocumentRow) -> list[CommentRow]:
-    """The comments of ``doc``, oldest first."""
     return await rows.comments(conn, doc)
 
 
 @dataclass(frozen=True)
 class CommentRequest:
-    """A comment: on the document, a version, an item, or an answer to a thread; on an item, a passage of it
-    (``quote``, in ``field``, with the text around it and its offset)."""
-
     body: str
     version: int | None = None
     item: str | None = None
@@ -455,8 +375,6 @@ class CommentRequest:
 
 
 async def _parent_checked(conn: AsyncConnection, doc: DocumentRow, parent_id: int | None) -> int | None:
-    """The root of the thread comment ``parent_id`` is in (an answer joins its root's thread); 422 when ``doc`` has no
-    such comment."""
     if parent_id is None:
         return None
     root = await rows.thread_root(conn, doc, parent_id)
@@ -473,8 +391,6 @@ async def comment(
     request: CommentRequest,
     run_id: int | None = None,
 ) -> CommentRow:
-    """Add a comment to ``doc`` as ``user``; the comment. An answer joins the thread of the comment it answers, at its
-    root; a passage (``quote``) needs an item, and keeps the version it was read in (the latest when none is named)."""
     writer(access, "commenting on a document")
     quote = (request.quote or "").strip() or None
     if quote is not None and not request.item:
@@ -509,8 +425,6 @@ async def resolve(
     *,
     reopen: bool = False,
 ) -> CommentRow:
-    """Close the thread of comment ``comment_id`` as ``user``, or open it again (``reopen``); the comment. A member
-    does, never the agent of a run."""
     if user.acts_for_run is not None:
         raise SrsError(403, "the agent of a run never resolves or reopens a thread: a member of the project does")
     writer(access, "reopening a thread of comments" if reopen else "closing a thread of comments")

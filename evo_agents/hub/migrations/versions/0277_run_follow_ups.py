@@ -1,19 +1,4 @@
-"""A follow-up of a finished run: runs.follow_up, and a step run that goes on from an earlier one.
-
-Revision ID: 0277
-Revises: 0276
-Create Date: 2026-11-30
-
-Plan hub-ideas-from-orca, step 5: a message sent to a plan, step or author run that ended done or failed queues a run
-that goes on from it (``evo_agents.hub.server.runs.service.follow_ups``). The new run names the old one in
-resume_of_run_id, as a resumed parked run does, and says in follow_up how it goes on: 'reopened', pinned to the old
-run's worker to go on in its session and worktrees, or 'fresh', on any fitting worker with the old run's summary and
-evidence. runs_resume_check, which let a plan, author or chat run go on from another, now lets a step run do it too.
-follow_up is nullable with no default: adding it rewrites no row, and every run before reads as no follow-up.
-runs_follow_up_idx finds the follow-ups of a run, which the run's view names (follow_up_run_id), by one index probe.
-
-Going back clears resume_of_run_id of the step runs, drops the index, the column and its check, and puts the check of 0032 back.
-"""
+"""A follow-up of a finished run: runs.follow_up, and a step run that goes on from an earlier one."""
 
 import sqlalchemy as sa
 from alembic import op
@@ -25,7 +10,7 @@ depends_on = None
 
 RESUME_0032 = ("plan", "author", "chat")
 RESUME = (*RESUME_0032, "step")
-FOLLOW_UPS = ("reopened", "fresh")  # evo_agents.hub.runs.FOLLOW_UPS
+FOLLOW_UPS = ("reopened", "fresh")
 
 col = sa.column
 

@@ -10,7 +10,6 @@ from evo_agents.hub.tables import core as tables
 
 
 async def run_of(conn: AsyncConnection, run_id: int):
-    """Run ``run_id`` with the name of its project and the role its dispatcher holds on it; None for none."""
     r, p, g = tables.runs, tables.projects, tables.grants
     query = (
         select(

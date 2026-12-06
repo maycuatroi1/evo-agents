@@ -15,7 +15,7 @@ MAX_REASON_CHARS = 1000
 class LoginAsk(DecisionAsk):
     """The decision a login asks: DecisionAsk, in the category the agent cannot name with `worker ask`."""
 
-    category: Literal["login"]  # browser_login.CATEGORY
+    category: Literal["login"]
 
 
 class BrowserLoginBody(BaseModel):

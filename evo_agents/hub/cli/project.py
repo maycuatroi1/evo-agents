@@ -1,17 +1,4 @@
-"""``evo-agents hub project register|list|archive|unarchive|copy|network``: the projects on the hub, registered from their
-harness.
-
-``register`` reads the harness (its knowledge.yaml) through ``registration`` and registers its project, or brings the
-hub up to date with it; the first registration needs a hub admin. ``list`` prints the projects the login sees with its
-role and the hub sink of each (``--archived`` adds the archived ones, with when). ``archive`` stops a project taking new
-runs, kg pushes and builds, and ``unarchive`` makes it live again; :func:`archive_lines` says which it is. ``copy``
-copies a project onto another hub (``evo_agents.hub.cli.project_copy``). ``network`` holds the networks of a project
-(``evo_agents.hub.cli.network``).
-
-The commands are classes of ``evo_agents.clikit`` (docs/structure.md, section Command classes): :class:`Projects` is
-the gateway to ``/v1/projects``. Standard library only, like the rest of the client; ``register`` reads the harness
-with the harness loader (PyYAML, a core dependency).
-"""
+"""``evo-agents hub project``: the projects on the hub, registered from their harness."""
 
 from __future__ import annotations
 
@@ -41,8 +28,6 @@ COLUMNS = ("PROJECT", "ROLE", "MAX LEVEL", "HUB SINK", "REPOS", "UPDATED (UTC)")
 
 
 class Projects(HubRoutes):
-    """GET /v1/projects, PUT /v1/projects/{p}, and POST .../archive and .../unarchive (Gateway)."""
-
     base = "projects"
 
     @staticmethod
@@ -60,7 +45,6 @@ class Projects(HubRoutes):
 
 
 def hub_sink(project: dict) -> str:
-    """The clearance of the project's hub sink, as ``level`` or ``level/location``; ``none`` without one."""
     sink = next((s for s in project["sinks"] if s["kind"] == "hub"), None)
     if sink is None:
         return "none"
@@ -69,7 +53,6 @@ def hub_sink(project: dict) -> str:
 
 
 def archive_lines(project: dict) -> list[str]:
-    """What ``hub project archive`` and ``unarchive`` print of the project the hub answered."""
     name = project["name"]
     if project["archived_at"] is None:
         return [f"Project {name} is live: runs, kg pushes and builds, its night shift, Loop and plugins' jobs go on."]
@@ -141,7 +124,6 @@ STATE_OUTPUT = returns_object(*PROJECT_KEYS, schema="Project")
 
 
 def change_state(ctx: HubContext, action: str) -> Result:
-    """``archive`` or ``unarchive``: the action of the same name on the project, and what it is now."""
     project = Projects(ctx.hub).change_state(ctx.args.project, action)
     return Result(project, Text(*archive_lines(project)))
 

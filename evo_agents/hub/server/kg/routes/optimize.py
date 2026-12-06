@@ -1,32 +1,4 @@
-"""The KG optimize loop of a project with a night shift (plan kg-retrieval-quality, criterion a7): each night inside
-the charter's window, and whenever a writer asks (POST /v1/kg/{project}/optimize, ``evo-agents hub kg optimize``, the
-button of the web's KG pages, the MCP tool kg_optimize), the hub measures the project's graph, decides what it can
-decide itself, gives a review run to the worker on duty, and measures again after a new build. A run is a row of
-kg_optimize_runs, which the job curator.collect moves on each minute (``advance``):
-
-- ``measuring``: the holdout of the project's eval set asked of the latest build by words and by meaning, the tune
-  split at each weight of the asked column (``evo_agents.hub.kg.runs.optimize``), the open items of the review queue, the
-  coverage of the build and what real sessions got from kg_search (kg_query_labels: click_rate, new labels). Then
-  the gate of criterion a12 says whether search by meaning would be on (advice only: the loop no longer changes the
-  mode, the Curator's kg_init run does), the weight of the asked
-  column that ranks the tune split best is kept on the row (``kg_asked`` reads it at the next build), and an asked-for
-  run queues its review run (``collect.queue_optimize_review``): the kg_health lens alone, at any hour, under the
-  charter's review cost cap. A night's run is the night's review run, which gets the kg_health lens beside the
-  rotation's (``collect.queue_review``).
-- ``running``: until the review run ends. Its agent proposes fixes of the KG code, which the Builder makes on a branch
-  and the Judge checks before the auto-merge.
-- ``after``: the fixes of the review queue are applied as graph decisions through the path of POST
-  /v1/kg/{project}/review/apply (origin kg-optimize, the review run), a build is queued, and once one newer than the
-  first measure succeeded (or AFTER_WAIT passed) the graph is measured again. The loop undoes nothing: a holdout worse
-  than before beyond the eval's noise is listed in ``regressions``, and ``handover`` (before and after, the weight and
-  the mode in effect with the values to go back to, the decisions, the pull requests) is what the project's next
-  kg_init run reads (``evo_agents.hub.server.kg.routes.init``): the Curator decides keep or revert.
-- At the end, ``done`` or ``failed`` (``reverted`` is of runs before kg_init), the owner of the night shift (and whoever asked) gets the report as
-  a notification (notice kg_optimize), and the next morning brief has it.
-
-The loop never turns on Jev's rerank (criterion a13). One run of a project is in flight at a time: a second call
-returns the first.
-"""
+"""The KG optimize loop of a project: measure, review, apply fixes and measure again (docs/kg.md)."""
 
 from __future__ import annotations
 
@@ -50,9 +22,6 @@ from evo_agents.hub.server.kg.service.optimize import (  # noqa: F401 (collect, 
 from evo_agents.hub.server.security import CurrentUser
 
 router = APIRouter(prefix="/v1/kg", tags=["kg"], responses={401: {"model": ErrorBody}})
-
-
-# The routes
 
 
 START_REFUSALS = {code: {"model": ErrorBody} for code in (403, 404, 409)}
@@ -91,8 +60,7 @@ async def list_optimize(
 
 
 async def mcp_answer(request: Request, project: str, user, arguments: dict, *, sink: str) -> tuple[str, dict]:
-    """kg_optimize: start a KG optimize run (``action`` start, the default) or read the runs (status)."""
-    del sink  # the answer shows figures and decisions, no graph data
+    del sink
     action = arguments.get("action") or "start"
     if action not in ("start", "status"):
         raise HTTPException(422, "action is start or status")

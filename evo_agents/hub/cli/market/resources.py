@@ -1,17 +1,4 @@
-"""The routes of the hub ``evo-agents hub market`` and ``hub plugin publisher`` ask, one gateway each, and the keys of
-their answers that the commands declare for ``--json`` (the contract, ``evo-agents hub contract print``).
-
-- :class:`Market`: GET /v1/market and /v1/market/{source}/{name}, and POST .../install, .../request and .../buy.
-- :class:`MarketSources`: GET and POST /v1/market/sources, DELETE .../{id} and POST .../{id}/refresh.
-- :class:`Licenses`: GET /v1/market/licenses, POST .../licenses/check and GET /v1/market/hub.
-- :class:`GithubInstalls`: POST /v1/plugins/install-github, and :class:`ProjectPlugins` the same route of a project.
-- :class:`Seller`: GET /v1/seller, its listings, bundles, orders, revenue and payouts.
-- :class:`Publishers`: GET and POST /v1/plugin-publishers and DELETE .../{id}.
-
-These routes belong to the hub, not to a project, so the gateways take the hub alone (as
-``evo_agents.hub.cli.stop.AutonomyStops`` does). A plugin's name and a market's id go into the path as they are given.
-Standard library only, like the rest of the client.
-"""
+"""The gateways to the hub's market, seller and publisher routes, and the keys of their answers."""
 
 from __future__ import annotations
 
@@ -104,29 +91,22 @@ REVENUE_KEYS = ("month", "publishers", "gross_usd", "publisher_usd", "platform_u
 
 
 def with_query(path: str, **query: Any) -> str:
-    """``path?<query>``, a query value of None left out; ``path`` alone when none is left."""
     given = urlencode({name: value for name, value in query.items() if value is not None})
     return path + (f"?{given}" if given else "")
 
 
 class HubRoutes(Routes):
-    """A gateway to routes of the hub that belong to no project."""
-
     def answer(self, method: str, path: str, body: dict | None = None) -> dict:
-        """The hub's answer to ``method path``, a JSON object; HubError when it is not."""
         return call_object(self.hub, method, path, body)
 
 
 class Market(HubRoutes):
-    """The plugins of every market the hub reads (Gateway)."""
-
     base = "market"
 
     def plugins(self, **query: str | None) -> dict:
         return self.answer("GET", with_query(self.path, **query))
 
     def source_of(self, name: str, source: int | None) -> int:
-        """The source that lists plugin ``name``: ``source``, or the only one that does."""
         if source is not None:
             return source
         sources = sorted({item["source"] for item in self.plugins()["plugins"] if item["id"] == name})
@@ -144,13 +124,10 @@ class Market(HubRoutes):
         return self.answer("GET", self.plugin_path(source, name))
 
     def post(self, source: int, name: str, action: str, body: dict) -> dict:
-        """POST .../install, .../request or .../buy of one plugin."""
         return self.answer("POST", self.plugin_path(source, name, action), body)
 
 
 class MarketSources(HubRoutes):
-    """The markets the hub reads (Gateway)."""
-
     base = "market/sources"
 
     def list(self) -> dict:
@@ -167,8 +144,6 @@ class MarketSources(HubRoutes):
 
 
 class Licenses(HubRoutes):
-    """The hub's orders of paid plugins, their licences, and the id a licence names (Gateway)."""
-
     base = "market/licenses"
 
     def list(self) -> dict:
@@ -182,8 +157,6 @@ class Licenses(HubRoutes):
 
 
 class GithubInstalls(HubRoutes):
-    """Installing a plugin for the whole hub from a GitHub release (Gateway)."""
-
     base = "plugins/install-github"
 
     def post(self, body: dict) -> dict:
@@ -191,8 +164,6 @@ class GithubInstalls(HubRoutes):
 
 
 class ProjectPlugins(ProjectResource):
-    """Installing a plugin from a GitHub release for one self-managed project alone (Gateway)."""
-
     collection = "plugins"
 
     def install_github(self, body: dict) -> dict:
@@ -200,8 +171,6 @@ class ProjectPlugins(ProjectResource):
 
 
 class Seller(HubRoutes):
-    """What the hub sells, as the hub feature ``seller`` (Gateway)."""
-
     base = "seller"
 
     def info(self) -> dict:
@@ -223,7 +192,6 @@ class Seller(HubRoutes):
         return self.answer("GET", with_query(f"{self.path}/orders", state=state or None))
 
     def close_order(self, number: str, action: str, body: dict | None = None) -> dict:
-        """POST .../orders/{number}/paid or .../cancel."""
         return self.answer("POST", f"{self.path}/orders/{number}/{action}", body)
 
     def revenue(self, month: str | None) -> dict:
@@ -234,8 +202,6 @@ class Seller(HubRoutes):
 
 
 class Publishers(HubRoutes):
-    """The publishers whose signed plugins the hub accepts (Gateway)."""
-
     base = "plugin-publishers"
 
     def list(self) -> Any:

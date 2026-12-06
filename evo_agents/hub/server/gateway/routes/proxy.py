@@ -1,18 +1,4 @@
-"""The hub's gateway route: the model calls of a run on a provider account's model, relayed to the model gateway
-(``evo_agents.hub.gateway_runs``, ``docs/credentials.md``, section "Provider accounts").
-
-POST /v1/messages (Anthropic's format), /v1/chat/completions (OpenAI's), /v1/responses (OpenAI's Responses) and GET
-/v1/models. Each takes the run's token of its gateway lease (``service.leases``) as ``Authorization: Bearer`` or
-``x-api-key``, in place of a credential of the hub (``security.PUBLIC_PATHS``): 401 unless the token is that of a key
-row not revoked that still holds its key, of a run in a held state on the worker the lease was made for, whose
-accounts' leases are none of them revoked. A call names a model of the run's prefix, ``<prefix>/<model>``, or gets
-403; the list of models is that of the prefix alone. The request goes on with the run's key of the gateway in place
-of the token and no other credential, and the answer comes back as the gateway streams it, chunk by chunk, server-sent
-events unbuffered, with a long read timeout (``client.omniroute.RELAY_TIMEOUT``). Before it goes, the data loss
-prevention policy of the run's project reads its body (``dlp_policy.enforce``): it goes redacted, or a call the policy
-blocks gets 422 and never leaves. The routes are not in the hub's OpenAPI document: they are the gateway's, which the
-runtimes speak. No log line holds a token, a key or a body.
-"""
+"""The hub's gateway route: a run's model calls on a provider account, relayed to the model gateway."""
 
 from __future__ import annotations
 

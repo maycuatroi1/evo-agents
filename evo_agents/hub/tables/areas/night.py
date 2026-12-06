@@ -1,11 +1,4 @@
-"""The tables of the night shift (0012), which ``evo_agents.hub.tables.core`` adds to its metadata as ``tables.charters``
-and ``tables.schedules``.
-
-charters keeps each revision of a project's charter and who wrote it; schedules holds one row per project and kind of
-night job, who owns it, and when and why it was paused (by a member, or by the hub's circuit breaker:
-``pause_reason``, 0018). The night runs go to the pool of the project's default agent; the worker or pool columns of
-0012 and 0150 were dropped in 0194.
-"""
+"""Tables of the night shift: charters and schedules."""
 
 from __future__ import annotations
 
@@ -28,7 +21,6 @@ from evo_agents.hub.tables.columns import stamp
 
 
 def night_tables(metadata: MetaData) -> tuple[Table, Table]:
-    """charters and schedules (0012), added to ``metadata``."""
     charters = Table(
         "charters",
         metadata,
@@ -52,7 +44,7 @@ def night_tables(metadata: MetaData) -> tuple[Table, Table]:
         stamp("updated_at"),
         Column("paused_at", DateTime(timezone=True)),
         Column("paused_by", BigInteger),
-        Column("pause_reason", Text),  # why the hub paused it, its circuit breaker; NULL when a member did (0018)
+        Column("pause_reason", Text),
         ForeignKeyConstraint(["owner_id"], ["users.id"], ondelete="RESTRICT", name="schedules_owner_id_fkey"),
         ForeignKeyConstraint(["paused_by"], ["users.id"], ondelete="RESTRICT", name="schedules_paused_by_fkey"),
         ForeignKeyConstraint(["project_id"], ["projects.id"], ondelete="CASCADE", name="schedules_project_id_fkey"),

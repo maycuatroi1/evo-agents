@@ -1,12 +1,4 @@
-"""@strategist's brainstorm of a canvas as a task run (criterion a5 of plan living-lean-canvas).
-
-A writer asks for it (the route ``brainstorm``, later a button on the web and the Loop): the plugin hands @strategist
-the brainstorm as a task run on a worker of the type's run_as (``task_dispatch.hand_own_task``), within the type's cap
-of the last 24 hours. The run reads the canvas, its signals and the project's SRS documents, and proposes the
-assumptions the canvas lacks, each a new claim at assumption with a test card, through ``canvas__propose``: a task run
-changes no claim, and members accept or reject each proposal. When the type is not enabled, is turned off, its run_as
-no longer holds writer or its runs spent the cap, nothing is dispatched and the caller reads why.
-"""
+"""@strategist's brainstorm of a canvas as a task run that only proposes."""
 
 from __future__ import annotations
 
@@ -20,11 +12,10 @@ from evo_agents.hub.server.canvas.service.acting import PLUGIN, STRATEGIST
 from evo_agents.hub.server.project_registry.models.projects import ProjectAccess
 from evo_agents.hub.server.runs.service.task_dispatch import hand_own_task
 
-log = logging.getLogger("evo_agents.hub.server.canvas.brainstorm")  # the name it logged under before the layers
+log = logging.getLogger("evo_agents.hub.server.canvas.brainstorm")
 
 
 def brainstorm_task(project: str, canvas: CanvasRow, asked_by: str, focus: str = "", cells: tuple[str, ...] = ()):
-    """The task of @strategist's brainstorm of ``canvas`` in ``project``, which ``asked_by`` asked for."""
     slug = canvas.slug
     where = f"the cells {', '.join(cells)}" if cells else "every cell"
     lines = [
@@ -60,8 +51,6 @@ async def hand_brainstorm(
     focus: str = "",
     cells: tuple[str, ...] = (),
 ) -> tuple[int | None, str | None]:
-    """Hand @strategist the brainstorm of ``canvas`` in the caller's transaction: (the task run, None), or (None, why
-    nothing was dispatched)."""
     title = f"@{STRATEGIST} brainstorms {canvas.slug}"
     task = brainstorm_task(access.name, canvas, asked_by, focus, cells)
     run_id, why = await hand_own_task(conn, PLUGIN, access.project_id, STRATEGIST, task, title)

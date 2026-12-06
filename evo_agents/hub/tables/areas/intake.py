@@ -1,11 +1,4 @@
-"""The table of the intakes of a project (0138, plan problem-intake), which ``evo_agents.hub.tables.core`` adds to its
-metadata and exposes as its own attribute (``tables.intakes``): queries name it there.
-
-intakes holds one row per intake of a project (``evo_agents.hub.intakes``): its number (the code I-<number>, unique in
-the project), the member who asked for it, the list of sources the session read (kind, label and a short name of each,
-never raw content), its status (open, done), and once the session put its result: the result as it came
-(``evo-intake/1``), what the hub made of it (proposals, tasks), who put it and when. A project's intakes go with it.
-"""
+"""Table of a project's intakes."""
 
 from __future__ import annotations
 
@@ -28,7 +21,6 @@ from evo_agents.hub.tables.columns import fkey
 
 
 def intake_table(metadata: MetaData) -> Table:
-    """intakes (0138), added to ``metadata``."""
     name = "intakes"
     return Table(
         name,

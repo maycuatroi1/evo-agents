@@ -1,7 +1,4 @@
-"""The evidence of a record in the database: ``EvidenceStore`` reads and writes the lines of a table that numbers them
-within the record they show (``problem_evidence`` by ``problem_id``, schema 0137; ``opportunity_evidence`` by
-``opportunity_id``, schema 0143, through the store of ``evo_agents.hub.server.opportunity_evidence.repository``), each
-read with the record's number and the logins of who added and who confirmed it."""
+"""``EvidenceStore``: the lines of evidence of a problem or an opportunity."""
 
 from __future__ import annotations
 
@@ -15,9 +12,9 @@ from evo_agents.hub.tables import core as tables
 
 @dataclass(frozen=True)
 class EvidenceStore:
-    table: Table  # the lines: problem_evidence
-    head: Table  # the records they show: problems
-    noun: str  # "problem": the column ``<noun>_id`` of a line, and the label of the record's number when read
+    table: Table
+    head: Table
+    noun: str
 
     @property
     def key(self):
@@ -50,23 +47,19 @@ class EvidenceStore:
         )
 
     async def lines(self, conn: AsyncConnection, record_id: int) -> list:
-        """The lines of record ``record_id`` by number."""
         query = self._select().where(self.key == record_id).order_by(self.table.c.number)
         return list((await conn.execute(query)).all())
 
     async def line(self, conn: AsyncConnection, record_id: int, number: int):
-        """Line ``number`` of record ``record_id``; None when it has none."""
         query = self._select().where(self.key == record_id, self.table.c.number == number)
         return (await conn.execute(query)).first()
 
     async def held(self, conn: AsyncConnection, record_id: int) -> list:
-        """What tells the lines of record ``record_id`` apart (source, place, excerpt), with their numbers."""
         e = self.table
         query = select(e.c.number, e.c.source_kind, e.c.source_uri, e.c.locator, e.c.excerpt)
         return list((await conn.execute(query.where(self.key == record_id))).all())
 
     async def last_number(self, conn: AsyncConnection, record_id: int) -> int:
-        """The number of the newest line of record ``record_id``; 0 when it has none."""
         query = select(func.coalesce(func.max(self.table.c.number), 0)).where(self.key == record_id)
         return int((await conn.execute(query)).scalar_one())
 
@@ -79,13 +72,11 @@ class EvidenceStore:
         await conn.execute(update(e).where(self.key == record_id, e.c.number == number).values(stamp))
 
     async def remove_proposed(self, conn: AsyncConnection, record_id: int, proposal_id: int) -> list[int]:
-        """Delete the lines proposal ``proposal_id`` made in record ``record_id``; their numbers."""
         e = self.table
         query = delete(e).where(self.key == record_id, e.c.proposal_id == proposal_id).returning(e.c.number)
         return list((await conn.execute(query)).scalars().all())
 
     async def number_of(self, conn: AsyncConnection, record_id: int) -> int:
-        """The number of record ``record_id`` in its project."""
         return (await conn.execute(select(self.head.c.number).where(self.head.c.id == record_id))).scalar_one()
 
 

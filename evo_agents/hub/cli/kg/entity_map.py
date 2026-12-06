@@ -1,18 +1,4 @@
-"""``evo-agents hub kg entity-map``: the map of a project's entities to its code, for strategy entity-graph-agent.
-
-``entity-map --project P`` lists the project's entity map runs, newest first, with the one in flight (GET
-/v1/kg/{project}/entity-map/runs). ``--run`` asks the hub for a run now (POST .../entity-map/run, the writer role): a
-review run with lens kg_entity_map on the project's default agent pool, under the charter's review cost cap
-(``evo_agents.hub.server.kg.routes.entity_map_run``); asked again while one is in flight, the hub answers with that run.
-
-What the agent of that run calls: ``--outline`` prints the structure of the project as the run's sink reads the latest
-graph (the repos and directories with their files and symbols, the clusters that hold code, the entities, the
-documents and the plans); ``--changed`` the items new, changed or gone since the last map and what no map cites;
-``--post FILE`` sends a map of format evo-entity-map/1 (``evo_agents.kg.entities.map``), which the hub checks and keeps
-before it queues a build. ``--json`` prints the hub's answer. Standard library only.
-
-:data:`ENTITY_MAP` is a class command of ``evo_agents.clikit``; :class:`KgEntityMap` is the gateway to its routes.
-"""
+"""``evo-agents hub kg entity-map``: the map of a project's entities to its code."""
 
 from __future__ import annotations
 
@@ -46,14 +32,11 @@ RUNS = ("active", "runs")
 OUTLINE = ("project", "sink", "counts", "repos", "directories", "clusters", "entities", "documents", "plans")
 CHANGED = ("project", "sink", "since_map", "counts", "new", "changed", "gone", "uncited")
 KEPT = ("entities", "relations", "mentions", "code_links", "rejected", "sha256", "queued")
-CHANGED_LIMIT = 500  # the items of each list --changed gives by default
-RUNS_LIMIT, MAX_RUNS = 10, 50  # the runs listed by default, and at most
+CHANGED_LIMIT = 500
+RUNS_LIMIT, MAX_RUNS = 10, 50
 
 
 class KgEntityMap(KgResource):
-    """The entity map of a project: POST /v1/kg/{p}/entity-map, GET .../outline, .../changed and .../runs, POST
-    .../run. Every route but the post answers a JSON object; the command exits with a message when one did not."""
-
     collection = "entity-map"
 
     def ask(self, method: str, *parts: str, body: dict | None = None, **query) -> dict:
@@ -85,7 +68,6 @@ def run_line(run: dict) -> str:
 
 
 def map_file(path: str) -> dict:
-    """The entity map in the JSON file ``path``; the command exits with a message when it holds none."""
     try:
         found = json.loads(Path(path).read_text(encoding="utf-8"))
     except OSError as exc:

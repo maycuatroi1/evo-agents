@@ -1,12 +1,6 @@
-"""Which work item of the Loop a run was handed out for (plan loop-engine, criterion a6), for the code that treats the
-Loop's runs apart from a member's: the prompt of an author run in Loop mode (``runs.service.claims``), its end when a
-turn leaves the plan on the hub and asks nothing (``author_mode``), and the version @ba writes in a use_case task run
-(the core plugin srs's ``srs__propose``).
+"""Which work item of the Loop a run was handed out for.
 
-A run is the Loop's when a ``dispatched`` row of a work item's ledger names it, or names a run it goes on from: one it
-resumes (``resume_of_run_id``) or retries (``parent_run_id``), at most MAX_HOPS back. Only the hub's tables are read:
-nothing here imports the rest of the Loop, so a plugin and the run service may import it without a cycle.
-"""
+Only the hub's tables are read, so a plugin and the run service may import this without a cycle."""
 
 from __future__ import annotations
 
@@ -15,12 +9,11 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 
 from evo_agents.hub.tables import core as tables
 
-DISPATCHED = "dispatched"  # model.DISPATCHED: the ledger row of a run handed out
-MAX_HOPS = 20  # view.MAX_HOPS
+DISPATCHED = "dispatched"
+MAX_HOPS = 20
 
 
 async def earlier_runs(conn: AsyncConnection, run_id: int) -> list[int]:
-    """Run ``run_id`` and the runs it goes on from, newest first, at most MAX_HOPS of them."""
     r = tables.runs
     found: list[int] = []
     current: int | None = run_id
@@ -32,8 +25,6 @@ async def earlier_runs(conn: AsyncConnection, run_id: int) -> list[int]:
 
 
 async def item_of_run(conn: AsyncConnection, run_id: int):
-    """The work item run ``run_id`` was handed out for, or that a run it goes on from was (see the module): its id,
-    kind, project, goal and state; None for a run that is not the Loop's."""
     i, e = tables.loop_items, tables.loop_item_events
     chain = await earlier_runs(conn, run_id)
     query = (
@@ -47,7 +38,6 @@ async def item_of_run(conn: AsyncConnection, run_id: int):
 
 
 async def goal_owner(conn: AsyncConnection, goal_id: int | None) -> int | None:
-    """The owner of goal ``goal_id`` at its newest revision; None without one."""
     if goal_id is None:
         return None
     g, r = tables.goals, tables.goal_revisions
@@ -56,8 +46,6 @@ async def goal_owner(conn: AsyncConnection, goal_id: int | None) -> int | None:
 
 
 async def use_case_author(conn: AsyncConnection, run_id: int) -> int | None:
-    """The member a version @ba proposes in task run ``run_id`` is written as, when the Loop handed the run out for a
-    use_case work item: the owner of its goal (the checkpoint of step 1, answer 4). None for any other run."""
     found = await item_of_run(conn, run_id)
     if found is None or found.kind != "use_case":
         return None

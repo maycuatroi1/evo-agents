@@ -1,12 +1,4 @@
-"""The tables of the records an isolated plugin keeps on the hub (0169), which ``evo_agents.hub.tables.core`` adds to its
-metadata as ``tables.plugin_records`` and ``tables.plugin_record_leases``.
-
-plugin_records holds a plugin's records in Postgres, by project, plugin, collection and key, each with its revision,
-the level of the project's ladder it carries, whether its writer alone is its audience, who wrote it and when. They sit
-in the hub's pg_dump and nothing on the plugin host holds them. plugin_record_leases holds the SHA-256 of each
-delegation the hub hands a backend for one call it serves: who the call is for and the cap of what they may read, until
-the lease expires (``evo_agents.hub.server.plugins.service.delegation``).
-"""
+"""Tables of the records an isolated plugin keeps on the hub and the delegation leases of its calls."""
 
 from __future__ import annotations
 
@@ -30,7 +22,6 @@ from evo_agents.hub.tables.columns import stamp
 
 
 def plugin_record_tables(metadata: MetaData) -> tuple[Table, Table]:
-    """(plugin_records, plugin_record_leases), added to ``metadata``."""
     records = Table(
         "plugin_records",
         metadata,

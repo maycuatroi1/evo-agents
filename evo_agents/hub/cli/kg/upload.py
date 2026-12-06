@@ -1,22 +1,4 @@
-"""``evo-agents hub kg upload`` and ``hub kg uploads``: send an archive as a source of a project's graph, and list
-what was sent.
-
-``upload FILE --project P [--source NAME] [--label L]`` sends a .zip, .tar, .tar.gz or .tgz (the writer role);
-``--new-project P`` in place of ``--project P`` has the hub create P first, with no harness, as its creator's
-(``evo_agents.hub.server.kg.service.upload_project``), which takes what registering a project takes. It
-hashes the file, asks the hub to start the upload (POST /v1/kg/{project}/uploads), which checks the size, the role and
-the label against what the project's hub sink clears before any byte of the archive leaves this machine, then PUTs
-the parts the hub does not hold yet straight to the blob store, PARALLEL at a time, each through a presigned URL and
-tried again under ``push.PUT_RETRY``, and asks the hub to join them (``evo_agents.hub.kg.client.routes.send``). Run again after an
-interruption, it sends only the parts that are missing. Then it follows the flow after the upload (GET
-/v1/kg/{project}/uploads/{id}/pipeline, ``evo_agents.hub.server.kg.routes.pipeline``) every POLL_SECONDS: it prints
-"Knowledge graph build in progress" with the phase each time the phase or what it waits for changes, and "Knowledge
-graph ready" once the Curator's kg_init run after the build (and the rebuild it queued) ended, exit 0; a phase that
-failed is printed with its reason, exit 1. ``--no-wait`` returns once the parts are joined, as before. ``pipeline
---project P [--upload ID]`` prints where the flow of an upload (the newest without ``--upload``) stands, once.
-``uploads --project P`` lists the project's uploads with their state, size, the files read and skipped and the build
-that followed. ``--json`` prints the hub's answer. Standard library only.
-"""
+"""``evo-agents hub kg upload`` and ``uploads``: send an archive as a source of a project's graph."""
 
 from __future__ import annotations
 
@@ -54,7 +36,7 @@ UPLOAD = (
     "error",
     "replaced_by",
 )
-SENT = ("sent", "kept")  # the parts this run sent, and those the hub already held
+SENT = ("sent", "kept")
 PIPELINE = (
     "upload_id",
     "project",
@@ -67,7 +49,7 @@ PIPELINE = (
     "rebuild_id",
     "told_at",
 )
-POLL_SECONDS = 15.0  # between two reads of the flow while ``upload`` waits
+POLL_SECONDS = 15.0
 ENDED = ("ready", "failed", "replaced")
 HUB_PROJECT = "project name on the hub"
 
@@ -88,7 +70,6 @@ def _current(found: dict) -> dict | None:
 
 
 def progress_line(found: dict) -> str:
-    """The line printed for ``found``, the flow as the hub answers it."""
     current = _current(found)
     detail = f": {current['detail']}" if current and current.get("detail") else ""
     if found["state"] == "running":
@@ -108,8 +89,6 @@ def follow(
     poll: float | None = None,
     sleep: Callable[[float], Any] | None = None,
 ) -> dict:
-    """Read the flow after upload ``upload_id`` until it ends, calling ``say`` with each line that changed; its end.
-    A read the hub did not answer (``client.transient``: a redeploy, a proxy's 502) is read again, not an end."""
     return kg_routes.follow(
         lambda: uploads.pipeline(upload_id),
         progress_line,
@@ -130,8 +109,6 @@ def _stderr(line: str) -> None:
 
 
 class KgUpload(HubCommand):
-    """Streams: the upload's line and the flow's lines are printed as they come."""
-
     name = "upload"
     help = "send an archive (.zip, .tar, .tar.gz, .tgz) as a source of the graph"
     arguments = (Arg("file", help="the archive"),)

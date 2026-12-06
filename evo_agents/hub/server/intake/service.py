@@ -43,11 +43,8 @@ from evo_agents.plugins import config as plugin_config
 
 log = logging.getLogger(__name__)
 
-READERS = project_problems.READERS  # 404 without a grant (``project_access``), 403 for a hub admin without one
+READERS = project_problems.READERS
 WRITERS = project_problems.WRITERS
-
-
-# Reading
 
 
 def view(project: str, row) -> Intake:
@@ -73,7 +70,6 @@ def view(project: str, row) -> Intake:
 
 
 async def one(conn: AsyncConnection, access: ProjectAccess, ref: str, *, lock: bool = False):
-    """Intake ``ref`` of the project; 404 when there is none."""
     row = await repository.found(conn, access.project_id, ref, lock=lock)
     if row is None:
         raise NotFound(f"project {access.name} has no intake {ref}")
@@ -81,23 +77,19 @@ async def one(conn: AsyncConnection, access: ProjectAccess, ref: str, *, lock: b
 
 
 async def listed(scope: Scope, status: str | None = None) -> list[Intake]:
-    """The project's intakes, newest first; those of ``status`` alone when given."""
     return await listed_in(scope.conn, scope.access, status)
 
 
 async def listed_in(conn: AsyncConnection, access: ProjectAccess, status: str | None = None) -> list[Intake]:
-    """``listed`` for a caller whose access is checked already (the MCP tool ``intake_list``)."""
     rows = await repository.listed(conn, access.project_id, status)
     return [view(access.name, row) for row in rows]
 
 
 async def shown(scope: Scope, ref: str) -> Intake:
-    """Intake ``ref`` of the project; 404 when there is none."""
     return await shown_in(scope.conn, scope.access, ref)
 
 
 async def shown_in(conn: AsyncConnection, access: ProjectAccess, ref: str) -> Intake:
-    """``shown`` for a caller whose access is checked already (the MCP tool ``intake_show``)."""
     return view(access.name, await one(conn, access, ref))
 
 
@@ -106,7 +98,6 @@ async def _audit(scope: Scope, action: str, number: int, what: str) -> None:
 
 
 async def start(scope: Scope, body: IntakeStart) -> Intake:
-    """A new intake of the project, open, with the next code I-<n>."""
     conn, access = scope.conn, scope.access
     await project_problems.lock(conn, access.project_id)
     number = await repository.next_intake(conn, access.project_id)
@@ -122,12 +113,7 @@ async def start(scope: Scope, body: IntakeStart) -> Intake:
     return view(access.name, await one(conn, access, intakes.code(number)))
 
 
-# The result
-
-
 class Wrong(Exception):
-    """What is wrong with a result, one reason each."""
-
     def __init__(self, reasons: list[str]):
         super().__init__("; ".join(reasons))
         self.reasons = reasons
@@ -159,7 +145,6 @@ def _limit_reasons(document: dict) -> list[str]:
 
 
 def schema_reasons(document: Any) -> list[str]:
-    """Each thing wrong with ``document`` as an evo-intake/1 or evo-intake/2 document, and with its limits."""
     named = document.get("schema") if isinstance(document, dict) else None
     name = intakes.SCHEMA_FILES.get(named, "intake")  # pyright: ignore[reportCallIssue, reportArgumentType]
     found = json_schema.errors(json_schema.validate(document, load_schema(name)))
@@ -168,11 +153,9 @@ def schema_reasons(document: Any) -> list[str]:
 
 
 class Candidate:
-    """One candidate, checked: how it joins the project's problems."""
-
     def __init__(self, at: int, raw: dict, lines: list[evidence.ProblemEvidenceWrite], held):
         self.at, self.raw, self.lines, self.held = at, raw, lines, held
-        self.code: str | None = None  # a new problem's, once given
+        self.code: str | None = None
 
     @property
     def new(self) -> bool:
@@ -190,7 +173,6 @@ def _lines(candidate: dict, name: str, reasons: list[str]) -> list[evidence.Prob
 
 
 def _new_reasons(candidate: dict, name: str) -> list[str]:
-    """What is wrong with ``candidate`` as a new problem."""
     reasons = []
     missing = [f for f in problems.TEXTS if not candidate.get(f)]
     if missing:
@@ -205,7 +187,6 @@ def _new_reasons(candidate: dict, name: str) -> list[str]:
 async def _sources_reasons(
     conn: AsyncConnection, candidate: dict, held, lines: list, members: dict, name: str
 ) -> list[str]:
-    """What is wrong with the lines of ``candidate`` and with how many independent sources stand for it."""
     reasons = [f"{name}: {why}" for why in await evidence.wrong_lines(conn, held.id if held else None, lines)]
     confirmed = await _confirmed(conn, candidate, held, members, reasons, name)
     known = await repository.evidence_sources(conn, held.id) if held is not None else []
@@ -219,7 +200,6 @@ async def _sources_reasons(
 
 
 async def candidates_of(conn: AsyncConnection, access: ProjectAccess, document: dict) -> list[Candidate]:
-    """The candidates of ``document`` checked; ``Wrong`` naming each thing wrong in all of them."""
     reasons: list[str] = []
     out: list[Candidate] = []
     raw = document.get("candidates") or []
@@ -255,8 +235,6 @@ async def candidates_of(conn: AsyncConnection, access: ProjectAccess, document: 
 async def _confirmed(
     conn: AsyncConnection, candidate: dict, held, members: dict, reasons: list[str], name: str
 ) -> bool:
-    """Whether someone confirmed the candidate: a member named in ``confirmed_by``, or a confirmed line of the
-    problem it matches."""
     login = candidate.get("confirmed_by")
     if login is not None:
         if login in members:
@@ -281,8 +259,6 @@ def _summary(intake: str, candidate: Candidate) -> str:
 async def propose(
     conn: AsyncConnection, user: Principal, access: ProjectAccess, intake: str, candidates: list[Candidate]
 ) -> list[IntakeProposal]:
-    """A pending proposal of @builder for each candidate, with no chat; a new problem takes the next free code, the
-    codes of one put in a row."""
     number = await repository.next_problem(conn, access.project_id)
     made: list[IntakeProposal] = []
     for candidate in candidates:
@@ -313,12 +289,7 @@ async def propose(
     return made
 
 
-# The promises
-
-
 class TasksConfig:
-    """What a promise reads of the config of the plugin tasks in the project."""
-
     def __init__(self, prefix: str, first: str, groups: dict[str, str | None], kind: str):
         self.prefix, self.first, self.groups, self.type = prefix, first, groups, kind
 
@@ -327,8 +298,6 @@ class TasksConfig:
 
 
 async def tasks_config(conn: AsyncConnection, project_id: int) -> tuple[Any, TasksConfig | None]:
-    """(the plugin's row, its config) while the project enables the plugin tasks; (None, None) otherwise, and a row
-    with None when the config names no status or no type."""
     plugin = await enabled_in(conn, TASKS, project_id)
     if plugin is None:
         return None, None
@@ -372,8 +341,6 @@ async def make_tasks(
     config: TasksConfig,
     promises: list[dict],
 ) -> list[IntakeTask]:
-    """A task for each promise: assigned to the promiser when they hold a grant on the project, else to the member
-    who put the result, which is the requester's session; due when the session inferred a date."""
     held = await repository.members(conn, access.project_id, {x["promiser"] for x in promises if x.get("promiser")})
     label = access.push_label()
     cause = f"promise read in intake {intake}"[:MAX_CAUSE_CHARS]
@@ -425,7 +392,6 @@ async def make_tasks(
 
 
 async def _promised(scope: Scope, ref: str, promises: list[dict]) -> tuple[list[IntakeTask], str | None]:
-    """The tasks the promises of a result made, and why they made none when the plugin tasks cannot take them."""
     if not promises:
         return [], None
     plugin, config = await tasks_config(scope.conn, scope.access.project_id)
@@ -435,11 +401,7 @@ async def _promised(scope: Scope, ref: str, promises: list[dict]) -> tuple[list[
     return await make_tasks(scope.conn, scope.user, scope.access, ref, config, promises), None
 
 
-# The put
-
-
 async def _checked(scope: Scope, body: dict) -> tuple[list[Candidate], list]:
-    """The candidates and candidate opportunities of ``body``, checked; ``Wrong`` naming each thing wrong."""
     conn, access = scope.conn, scope.access
     reasons = schema_reasons(body)
     if reasons:
@@ -487,8 +449,6 @@ async def _put(scope: Scope, ref: str, body: dict) -> Intake:
 
 
 async def put(scope: Scope, ref: str, body: dict) -> Intake:
-    """Put the result of intake ``ref``, once (409 when it is done): 422 naming each thing wrong with it, else a
-    proposal for each candidate and a task for each promise."""
     try:
         return await _put(scope, ref, body)
     except Wrong as exc:

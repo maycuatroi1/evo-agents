@@ -1,30 +1,4 @@
-"""``evo-agents hub secret set|list|delete|bind|share|unshare|copy|scrub``: the owner's secrets on the hub (``docs/credentials.md``).
-
-``set`` writes a secret whole, value included (PUT /v1/secrets/{name}), creating it or replacing the one of that name.
-The value never comes from the command line, where ``ps`` and the shell's history would see it: it is read from stdin
-when stdin is not a terminal, one final line break dropped, else asked for with ``getpass``, which does not echo it.
-The value is checked here for what the hub refuses anyway (empty, too long, a NUL, more than one line for kind git),
-and never printed, not even in an error. Every check of the arguments comes before the value is read, so a mistyped
-flag never costs a paste. ``--expires YYYY-MM-DD`` ends the secret at 00:00 UTC of that day, as GitLab ends an access
-token on its expiry date. Kind ``forge`` is a GitLab token the hub alone uses to drive the merge requests of the
-project's repos under ``--url-prefix``: it needs ``--expires`` and the admin role on each ``--project``, and takes no
-``--username`` and no ``--worker``, as no run ever gets it. Without ``--project`` the secret is personal: the hub keeps
-it for its owner alone and leases it to no run until it is bound to a project, by a ``set`` naming its projects or when
-a run of its owner asks for its variable; it takes no ``--worker`` or ``--pool`` then, and kind forge always needs a
-project.
-
-``list`` prints the caller's own secrets without their values (GET /v1/secrets), and ``delete`` deletes one (DELETE
-/v1/secrets/{name}): its value and bindings go, and the leases of it still out are revoked. ``bind``, in
-``cli.secret.bindings``, binds one to other workers or pools without its value, and ``share`` and ``unshare``, in
-``cli.secret.shares``, share one with other members, and ``copy``, in ``cli.secret.copy``, copies one to another hub,
-sealed from hub to hub. ``hub run credentials``, in ``evo_agents.hub.cli.run``, lists the
-leases one run got of them. ``hub account``, in ``cli.account``, sees the env secrets as accounts. ``scrub``, in
-``cli.secret.scrub``, replaces a leaked value with ``***`` in what the hub keeps of a project.
-
-The commands are classes of ``evo_agents.clikit`` (docs/structure.md, section Command classes) over the gateway
-``cli.secret.resources.Secrets``; :func:`secret_body` turns the options of ``set`` into the body to write, and
-``SECRET`` is their group. Standard library only, like the rest of the client.
-"""
+"""``evo-agents hub secret``: the owner's secrets on the hub, whose values are never printed."""
 
 from __future__ import annotations
 
@@ -51,7 +25,6 @@ from evo_agents.hub.credentials.core import FORGE_KIND, SECRET_ENVIRONMENTS, SEC
 
 
 def target(args) -> dict:
-    """The fields of the secret's kind from ``args``; Refused for a flag of the other kind or one missing."""
     environment = getattr(args, "environment", None)
     if args.kind == "env":
         if args.url_prefix is not None or args.username is not None:
@@ -85,8 +58,6 @@ def workers_text(secret: dict) -> str:
 
 
 def secret_body(args: argparse.Namespace) -> dict:
-    """The body of PUT /v1/secrets/{name} for ``secret set``, but its value; Refused for options that cannot make
-    one."""
     check_name(args.name)
     body = {"kind": args.kind, **target(args), "projects": args.project or []}
     if args.worker and args.pool:
@@ -104,7 +75,6 @@ def secret_body(args: argparse.Namespace) -> dict:
 
 
 def written_text(written: dict) -> str:
-    """What ``secret set`` prints of the secret the hub wrote."""
     verb = "Created" if written["created"] else "Replaced"
     ends = f"; it ends {when(written['expires_at'])} UTC" if written["expires_at"] else ""
     if written["projects"]:

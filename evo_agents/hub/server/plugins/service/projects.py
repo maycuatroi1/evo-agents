@@ -50,8 +50,6 @@ async def reading(conn: AsyncConnection, user, project: str) -> ProjectAccess:
 
 
 async def profile(conn: AsyncConnection, access: ProjectAccess, handle: str | None, *, live: bool = False):
-    """(id, handle) of agent profile ``handle`` of the project, the default one for None; 404 when the project has
-    none, or (``live``) only a deleted one."""
     row = await profile_row(conn, access.project_id, handle)
     if row is None or (live and row.deleted_at is not None):
         raise HTTPException(
@@ -62,7 +60,6 @@ async def profile(conn: AsyncConnection, access: ProjectAccess, handle: str | No
 
 
 async def enabled(conn: AsyncConnection, access: ProjectAccess, name: str):
-    """The row of ``plugin_calls.enabled_query`` of plugin ``name`` in the project; 409 when it is not enabled."""
     await installed_row(conn, access, name)
     found = next((row for row in await enabled_plugins(conn, access.project_id) if row.name == name), None)
     if found is None:
@@ -81,18 +78,12 @@ async def place(conn: AsyncConnection, access: ProjectAccess, plugin, handle: st
     return Place(plugin.id, plugin.name, "agent", access.project_id, access.name, profile_id, handle)
 
 
-# Enabling
-
-
 async def plugins_of(engine: AsyncEngine, user: Principal, project: str, secret: str | None) -> list[ProjectPlugin]:
-    """Every plugin installed on the hub, with whether ``project`` enabled it, for a reader of the project, in a
-    transaction of its own. ``secret`` signs the tickets of the plugins' pages (``service.pages``)."""
     async with UnitOfWork(engine) as conn:
         return await list_project_plugins(conn, await reading(conn, user, project), secret)
 
 
 async def plugin_of(engine: AsyncEngine, user: Principal, project: str, name: str, secret: str | None):
-    """Installed plugin ``name`` as ``project`` sees it, for a reader of the project, in a transaction of its own."""
     async with UnitOfWork(engine) as conn:
         return await project_plugin(conn, await reading(conn, user, project), name, secret)
 
@@ -106,7 +97,6 @@ async def enable_in(
     records_level: str | None,
     secret: str | None,
 ) -> ProjectPlugin:
-    """Enable plugin ``name`` for ``project``, for an admin of the project, in a transaction of its own."""
     async with UnitOfWork(engine) as conn:
         access = await project_access(conn, user, project)
         check_admin(access, f"enabling plugin {name}")
@@ -117,7 +107,6 @@ async def enable_in(
 async def disable_in(
     engine: AsyncEngine, user: Principal, project: str, name: str, secret: str | None
 ) -> ProjectPlugin:
-    """Disable plugin ``name`` for ``project``, for an admin of the project, in a transaction of its own."""
     async with UnitOfWork(engine) as conn:
         access = await project_access(conn, user, project)
         check_admin(access, f"disabling plugin {name}")
@@ -125,14 +114,9 @@ async def disable_in(
         return await project_plugin(conn, access, name, secret)
 
 
-# Config
-
-
 async def config_layer(
     engine: AsyncEngine, user: Principal, project: str, name: str, agent: str | None
 ) -> PluginConfigLayer:
-    """The current version of the layer of plugin ``name``'s config of ``project``, or of its agent ``agent``, for a
-    reader of the project, in a transaction of its own."""
     async with UnitOfWork(engine) as conn:
         access = await reading(conn, user, project)
         plugin = await enabled(conn, access, name)
@@ -142,7 +126,6 @@ async def config_layer(
 async def config_versions(
     engine: AsyncEngine, user: Principal, project: str, name: str, agent: str | None
 ) -> list[PluginConfigLayer]:
-    """Every version of that layer, the newest first, in a transaction of its own."""
     async with UnitOfWork(engine) as conn:
         access = await reading(conn, user, project)
         plugin = await enabled(conn, access, name)
@@ -158,7 +141,6 @@ async def write_config(
     body: PluginConfigWrite,
     sealer: Sealer | None,
 ) -> PluginConfigLayer:
-    """Write the layer's next version, for an admin of the project, in a transaction of its own."""
     async with UnitOfWork(engine) as conn:
         access = await project_access(conn, user, project)
         check_admin(access, f"changing the config of plugin {name}")
@@ -171,8 +153,6 @@ async def write_config(
 async def rollback_config(
     engine: AsyncEngine, user: Principal, project: str, name: str, agent: str | None, body: PluginConfigRollback
 ) -> PluginConfigLayer:
-    """Copy an older version of the layer as its next version, for an admin of the project, in a transaction of its
-    own."""
     async with UnitOfWork(engine) as conn:
         access = await project_access(conn, user, project)
         check_admin(access, f"rolling back the config of plugin {name}")
@@ -184,8 +164,6 @@ async def rollback_config(
 async def effective_config(
     engine: AsyncEngine, user: Principal, project: str, name: str, agent: str | None
 ) -> EffectiveConfig:
-    """The config plugin ``name`` gets in ``project`` for runs under ``agent``, for a reader of the project, in a
-    transaction of its own."""
     async with UnitOfWork(engine) as conn:
         access = await reading(conn, user, project)
         plugin = await enabled(conn, access, name)
@@ -193,13 +171,9 @@ async def effective_config(
         return await effective(conn, plugin, access.project_id, access.name, profile_id, handle)
 
 
-# Runs
-
-
 async def plugins_of_run(
     engine: AsyncEngine, user: Principal, project: str, run_id: int, sink: str | None
 ) -> list[RunPlugin]:
-    """The plugins run ``run_id`` ran with, for a caller who may read the run, in a transaction of its own."""
     async with UnitOfWork(engine) as conn:
         await readable_run(conn, user, project, run_id, sink)
         return await run_plugins(conn, run_id)

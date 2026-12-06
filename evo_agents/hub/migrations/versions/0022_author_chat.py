@@ -1,24 +1,4 @@
-"""The chat of an author run: it waits for its owner's reply, is parked and resumed, and its owner ends it.
-
-Revision ID: 0022
-Revises: 0021
-Create Date: 2026-10-09
-
-``evo_agents.hub.author`` describes the design; the lists below are copies of its constants and of
-``evo_agents.hub.runs`` as of this revision, never imports, so a later change to them takes a new revision. Every
-statement is an Alembic operation on SQLAlchemy Core expressions, as ``evo_agents.hub.tables`` describes the table.
-
-An author run that waited too long for its owner's reply is parked as a plan run is, and a reply queues the run that
-resumes it: runs_resume_check, which let only a plan run go on from another, now lets an author run go on from
-another too. runs.finish_requested_at is when the owner ended the chat of an author run that a worker holds; the next
-heartbeat tells the worker, which ends the run done. Only an author run has one.
-
-notifications.notice_kind takes a seventh value, 'author_waiting': an author run waits for its owner's reply.
-
-Going back deletes the notices author_waiting, makes each author run that resumes another one of its own (its
-resume_of_run_id NULL, which the check of 0010 takes), drops the column and puts the checks of 0021 back, which is the
-schema that schema 0021 runs on.
-"""
+"""The chat of an author run: it waits for its owner's reply, is parked and resumed, and its owner ends it."""
 
 import sqlalchemy as sa
 from alembic import op
@@ -36,8 +16,8 @@ NOTICE_KINDS_0021 = (
     "curator_brief",
     "curator_paused",
 )
-NOTICE_KINDS = (*NOTICE_KINDS_0021, "author_waiting")  # evo_agents.hub.runs.NOTICE_KINDS
-RESUME_KINDS = ("plan", "author")  # evo_agents.hub.runs.RESUME_KINDS
+NOTICE_KINDS = (*NOTICE_KINDS_0021, "author_waiting")
+RESUME_KINDS = ("plan", "author")
 
 col = sa.column
 

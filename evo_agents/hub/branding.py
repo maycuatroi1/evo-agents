@@ -1,18 +1,6 @@
-"""The branding of a hub (criterion a11 of plan hub-agent-plugins): the product's name, a logo and a favicon, and the
-colours of the tokens of web/DESIGN.md that a client may set, each for the light and the dark theme.
+"""The branding of a hub: the product's name, a logo, a favicon and the colours of web/DESIGN.md a client may set.
 
-A field left unset keeps what the web has without branding: its own name, the mark, the favicon, and the colours of
-web/DESIGN.md (DEFAULTS, copies of web/src/app/globals.css). Only the four tokens of TOKENS may change, never a raw
-colour, and only to colours that keep the contrast web/DESIGN.md asks of them (CHECKS, WCAG 2.2 AA): text at least
-4.5:1 on each ground it is drawn on, the selected nav item's icon at least 3:1. ``problems`` checks one write: the
-fields it sets, then the colours the branding would have after it, each theme whole (a token left unset counts with
-its default), so a brand colour that fails on the default soft ground is refused before it is saved.
-
-The logo and the favicon are images in the blob store (``evo_agents.hub.server.hub_admin.routes.branding``); a write of the fields
-sets neither, only the upload route does, and unsetting one goes back to the mark and the favicon of the web.
-
-Standard library only.
-"""
+``problems`` refuses a colour that breaks the contrast web/DESIGN.md asks of its token. Standard library only."""
 
 from __future__ import annotations
 
@@ -21,14 +9,13 @@ import re
 from collections.abc import Mapping
 
 FIELDS = ("name", "colors", "logo", "favicon")
-ASSETS = ("logo", "favicon")  # set by uploading an image, never by a write of the fields
+ASSETS = ("logo", "favicon")
 THEMES = ("light", "dark")
 TOKENS = ("brand", "brand-hover", "brand-soft", "on-brand")
 MAX_NAME = 60
 HEX = re.compile(r"#[0-9a-fA-F]{6}")
 _CONTROL = re.compile(r"[\x00-\x1f\x7f]")
 
-# The tokens CHECKS reads, as web/src/app/globals.css sets them (the Colour section of web/DESIGN.md).
 DEFAULTS = {
     "light": {
         "canvas": "#ffffff",
@@ -50,7 +37,6 @@ DEFAULTS = {
     },
 }
 
-# (foreground, ground, least ratio, what draws it): the pairs web/DESIGN.md measures for the tokens of TOKENS.
 CHECKS = (
     ("brand", "surface", 4.5, "links and the running pill on a card"),
     ("brand", "canvas", 4.5, "links on the page"),
@@ -67,24 +53,20 @@ def _channel(value: int) -> float:
 
 
 def luminance(color: str) -> float:
-    """The relative luminance of ``#rrggbb`` (WCAG 2.2)."""
     red, green, blue = (int(color[i : i + 2], 16) for i in (1, 3, 5))
     return 0.2126 * _channel(red) + 0.7152 * _channel(green) + 0.0722 * _channel(blue)
 
 
 def contrast(first: str, second: str) -> float:
-    """The contrast ratio of two ``#rrggbb`` colours, from 1 to 21."""
     lighter, darker = sorted((luminance(first), luminance(second)), reverse=True)
     return (lighter + 0.05) / (darker + 0.05)
 
 
 def palette(theme: str, colors: Mapping | None) -> dict[str, str]:
-    """The tokens CHECKS reads in ``theme``: the defaults, with what ``colors`` sets for that theme over them."""
     return {**DEFAULTS[theme], **((colors or {}).get(theme) or {})}
 
 
 def contrast_problems(colors: Mapping | None) -> list[str]:
-    """Each pair of CHECKS under its least ratio, in either theme, with the colours and the ratio it has."""
     found = []
     for theme in THEMES:
         tokens = palette(theme, colors)
@@ -127,7 +109,6 @@ def _name_problems(name) -> list[str]:
 
 
 def normalized(values: Mapping) -> dict:
-    """``values`` with each colour in lower case, as the hub keeps it."""
     colors = values.get("colors")
     if not isinstance(colors, Mapping) or _color_problems(colors):
         return dict(values)
@@ -136,9 +117,6 @@ def normalized(values: Mapping) -> dict:
 
 
 def problems(values: Mapping, after: Mapping) -> list[str]:
-    """What is wrong with ``values``, the fields one write sets, then with the colours of ``after``, the branding
-    once the write is made: a field that is not one of FIELDS, an image set without its upload, a name or a colour
-    that does not fit, and each pair of CHECKS under its ratio."""
     found = []
     for name, value in values.items():
         if name not in FIELDS:

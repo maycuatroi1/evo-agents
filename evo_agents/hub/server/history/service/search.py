@@ -1,7 +1,4 @@
-"""Reading a project's whole history: its sessions and runs with the numbers of their facets (``list_history``), the
-words of its transcripts, run logs and group chats (``search_history``), the lines of a transcript around one
-(``transcript_lines``) and whether a line is evidence a review run may cite (``line_missing``). See the package's
-docstring."""
+"""Reading a project's whole history: sessions and runs, search over transcripts, logs and chats, lines."""
 
 from __future__ import annotations
 
@@ -54,9 +51,6 @@ def line_evidence(session_id: str, file: str, line: int) -> str:
     return review.evidence_text({"kind": "transcript", "session_id": session_id, "file": file, "line": line})
 
 
-# The sessions and runs
-
-
 def _item(row, into: dict) -> HistorySessionItem:
     llm = row.llm if isinstance(row.llm, dict) else None
     cluster = history.root_of(history.cluster_key(llm), into) if llm else None
@@ -97,7 +91,6 @@ async def list_history(
     limit: int = 20,
     offset: int = 0,
 ) -> HistorySessions:
-    """The sessions and runs of the project ``user`` may read that match (see the package)."""
     seen_through = through(access, sink)
     runs_read = await run_reader(conn, user, access, sink)
     into = {row.key: row.merged_into for row in await repository.cluster_rows(conn, access.project_id)}
@@ -120,11 +113,7 @@ async def list_history(
     )
 
 
-# Search
-
-
 def _hit(source: str, row, **fields) -> HistoryHit:
-    """A hit of ``source`` from ``row`` of a search's query; ``fields`` hold where it is, and the rest is None."""
     where = dict.fromkeys(("evidence", "session_id", "file", "line", "run_id", "run_kind", "chat_id", "chat"))
     where |= {"login": None, "runtime": None}
     return HistoryHit(source=source, text=row.snippet, rank=float(row.rank), **{**where, **fields})
@@ -170,8 +159,6 @@ async def _run_hits(conn, access, runs_read: RunReader, query, since, until, log
 
 
 def _through_sink(access: ProjectAccess, label, seen_through: str | None) -> bool:
-    """Whether the project's part of a chat message's label (``chats.models.access.LabelProject.label``) is visible through
-    ``seen_through``, the sink the caller reads through."""
     named = [item for item in label or [] if isinstance(item, dict) and item.get("projects") == [access.name]]
     return seen_through is not None and len(named) == 1 and access.visible(named[0], seen_through)
 
@@ -201,8 +188,6 @@ def _hit_id(hit: HistoryHit) -> str:
 
 
 async def _cleared(conn, user: Principal, access, sink: str, hits: list[HistoryHit]) -> list[bool]:
-    """Which of ``hits`` ``sink`` may read, as ``rankers.clears`` decides it for a label; a run through the sink's reading
-    of the plans (``readable_run``'s rule, for the sink named); a hit without a gate is not read."""
     rules = access.rules
     reader = None
     found = []
@@ -222,7 +207,6 @@ async def _cleared(conn, user: Principal, access, sink: str, hits: list[HistoryH
 
 
 async def _reranked(conn, state, user: Principal, access, text: str, page: list[HistoryHit]) -> list[HistoryHit] | None:
-    """``page`` in the order the project's rankers give it, or None when no ranker changed anything."""
     found = await rankers.project_rankers(conn, access.name, access.project_id, access.rules)
     if not found or len(page) < 2:
         return None
@@ -251,9 +235,6 @@ async def search_history(
     offset: int = 0,
     state=None,
 ) -> HistorySearch:
-    """The hits of ``text`` in the project's history ``user`` may read, best first (see the package). With the app's
-    ``state``, the rankers of the plugins the project enabled put the page asked for in their order
-    (``evo_agents.hub.server.rankers``)."""
     chats = agent_reads_chats(user)
     if not chats and "chat" in (sources or ()):
         raise Forbidden(NO_CHAT)
@@ -267,7 +248,7 @@ async def search_history(
     if "run" in asked:
         runs_read = await run_reader(conn, user, access, sink)
         hits += await _run_hits(conn, access, runs_read, query, start, end, login, runtime)
-    if "chat" in asked and runtime is None:  # a chat has no runtime
+    if "chat" in asked and runtime is None:
         hits += await _chat_hits(conn, user, access, seen_through, query, start, end, login)
     floor = datetime.min.replace(tzinfo=UTC)
     hits.sort(key=lambda hit: (-hit.rank, -(hit.at or floor).timestamp()))
@@ -283,9 +264,6 @@ async def search_history(
         offset=offset,
         reranked=moved is not None,
     )
-
-
-# The lines of a transcript
 
 
 def _read_lines(store, parts: list, runtime: str, file: str, start: int, end: int) -> list[TranscriptLine]:
@@ -318,8 +296,6 @@ async def transcript_lines(
     after: int = 10,
     sink: str | None = None,
 ) -> TranscriptLines:
-    """The entries of lines ``line - before`` to ``line + after`` of transcript file ``file`` of ``session_id``,
-    read from ``store`` (the blob store, or None); 503 when it cannot be read now."""
     row = await repository.transcript_of(conn, access.project_id, session_id, file)
     seen_through = through(access, sink)
     if row is None or row.deleted_at is not None or seen_through is None or not access.visible(row.label, seen_through):
@@ -348,9 +324,6 @@ async def transcript_lines(
 
 
 async def line_missing(conn: AsyncConnection, access: ProjectAccess, session_id: str, file: str, line: int):
-    """Why line ``line`` of transcript ``file`` of ``session_id`` is no evidence of the project that ``access`` (a
-    review run's owner) may cite: no such transcript it reads through the project's hub sink, its content deleted,
-    or fewer lines; None when it is."""
     row = await repository.transcript_head(conn, access.project_id, session_id, file)
     hub_sink = access.rules.hub_sink.sink if access.rules.hub_sink else None
     if row is None or hub_sink is None or not access.visible(row.label, hub_sink):

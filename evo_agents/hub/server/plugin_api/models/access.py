@@ -9,8 +9,6 @@ from evo_agents.hub.server.project_registry.models.projects import ProjectAccess
 
 @dataclass(frozen=True)
 class Acting:
-    """A call of plugin ``plugin`` (its id and name) in a project, in the name of ``login`` with ``access``."""
-
     plugin_id: int
     plugin: str
     user_id: int

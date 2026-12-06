@@ -261,6 +261,14 @@ principal or holds a string of neither form cannot be read, and counts as the hi
 the item is kept and nobody sees it (fail closed). The schema marks the key as a warning, so a sync keeps such an item
 instead of refusing its run.
 
+On the hub a reader's audience is computed from the database at each read
+(`evo_agents/hub/server/kg/service/audience.py`), so a change of members or grants counts at the next read with no
+build. The api process keeps what a kg_* call reads from Postgres (the grant, the kept builds, the audience, the
+tuning, the enabled plugins) between calls (`kg/service/held_reads.py`): a commit that writes one of those tables
+drops the copy in this process and, through the listener's wake-up, in every other; nothing is kept while the listener
+does not listen, and a copy lives at most `TTL_SECONDS` seconds, so a write the drops miss, such as raw SQL, still
+counts within that bound.
+
 ### Who reads an element several items derive
 
 A node or an edge that several items derive shows to a reader who may read one of its derivations whole. Its policy

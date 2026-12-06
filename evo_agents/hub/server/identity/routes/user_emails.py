@@ -1,17 +1,4 @@
-"""A member's emails: list them, add one, remove one (``evo-agents hub email list|add|remove``).
-
-A member manages their own addresses; a hub admin manages anyone's, naming the member with ``user``, and anyone else
-naming another member gets 403. An address belongs to one member on the hub, whatever its case: adding one another
-member holds is a 409, adding one the member holds already answers that row with 200 instead of 201. A member holds
-at most ``MAX_EMAILS``. GitHub's noreply address of a login maps to that login without a row, so one naming another
-login is refused, and the member's own adds nothing but is taken. The hub never checks that the member reads an
-address: sign-in asks GitHub for ``read:user`` only. An address travels in the body, never in a path, so no access
-line holds it; removing names the row's id. Every change adds an audit row that names the row and the member, never
-the address.
-
-``logins_of_emails`` names the member of each of a few addresses for the hub's own use, through
-``evo_agents.hub.user_emails.login_of_email``.
-"""
+"""A member's emails: list them, add one, remove one."""
 
 from __future__ import annotations
 

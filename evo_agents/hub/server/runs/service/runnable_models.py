@@ -15,7 +15,6 @@ from evo_agents.hub.server.security import Principal
 
 
 async def runnable(conn: AsyncConnection, user: Principal, project_id: int) -> list[RunnableModel]:
-    """The models the caller may run in project ``project_id``, by name, as ``runnable_models`` says."""
     rows = await repository.candidates(conn, user.user_id, project_id)
     models = {row.id: [str(model) for model in row.models or []] for row in rows}
     prefixes = {row.id: gateway_runs.prefix_of(row.provider, row.id) for row in rows}
@@ -36,7 +35,6 @@ async def runnable(conn: AsyncConnection, user: Principal, project_id: int) -> l
 
 
 async def list_runnable(engine: AsyncEngine, user: Principal, project: str) -> list[RunnableModel]:
-    """The models the caller may run in ``project``, in one transaction; 404 for a project they may not read."""
     async with UnitOfWork(engine) as conn:
         access = await project_access(conn, user, project)
         return await runnable(conn, user, access.project_id)

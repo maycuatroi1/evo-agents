@@ -1,26 +1,4 @@
-"""``evo-agents hub curator history``: the night's history run, which reads the project's sessions and runs with a
-cheap model (``evo_agents.hub.curator.history``), and the project's whole history as the Curator's Reviewer reads it
-(``evo_agents.hub.server.history.service.search``).
-
-``curator history status`` says where it stands (GET /v1/projects/{p}/curator/history): its cap and the model it runs
-on, how many of the project's sessions and runs have a facet of the model and how many wait, and the latest history
-runs with what each wrote and cost. ``curator history clusters`` lists the clusters the facets fall into, those of 3
-sessions or more as the night's figures hold them (GET .../curator/history/clusters): each with its sessions, runs,
-members and its representative session, the latest.
-
-``curator history sessions`` lists the sessions and runs of the whole history, the latest first, with the numbers of
-their facets, by ``--kind``, ``--since``, ``--until``, ``--login``, ``--runtime``, ``--outcome`` and ``--cluster``
-(GET .../curator/history/sessions). ``curator history search QUERY`` finds words in the transcripts, the run logs and
-the group chats the caller may read, best first, each with the evidence that names it (GET .../curator/history/search).
-``curator history lines SESSION LINE`` prints the lines of a transcript around one (GET
-/v1/projects/{p}/transcripts/{session}/lines).
-
-The project is ``--project``, or ``hub.project`` in the harness.yaml around the current directory. ``--json`` prints
-what the hub answered, with the keys declared next to the flag. Standard library only, like the client.
-
-The commands are classes of ``evo_agents.clikit`` (docs/structure.md, section Command classes): :class:`History` and
-:class:`Transcripts` are the gateways to the routes.
-"""
+"""``evo-agents hub curator history``: the night's history run and the project's whole history."""
 
 from __future__ import annotations
 
@@ -54,15 +32,12 @@ RUNTIMES = ("claude-code", "codex")
 
 
 def query_of(**params) -> str:
-    """``?<query>`` of the values given, a list as its key repeated after the others; empty when none is."""
     pairs = [(key, value) for key, value in params.items() if value is not None and not isinstance(value, list)]
     pairs += [(key, item) for key, value in params.items() if isinstance(value, list) for item in value]
     return f"?{urlencode(pairs)}" if pairs else ""
 
 
 class History(ProjectResource):
-    """The history of a project: GET /v1/projects/{p}/curator/history and the routes below it."""
-
     collection = "curator"
 
     def status(self) -> dict:
@@ -72,13 +47,10 @@ class History(ProjectResource):
         return self.call("GET", "history", "clusters", limit=limit)
 
     def read(self, what: str, **params) -> Any:
-        """``what`` (sessions or search) of the whole history, by ``params``."""
         return self.hub.call("GET", self.path("history", what) + query_of(**params))
 
 
 class Transcripts(ProjectResource):
-    """The transcripts of a project's sessions: GET /v1/projects/{p}/transcripts/{session}/lines."""
-
     collection = "transcripts"
 
     def lines(self, session: str, **params) -> Any:
@@ -89,7 +61,7 @@ def when_of(value: str | None) -> str:
     return (value or "-")[:16].replace("T", " ")
 
 
-FILTERS = (  # the filters ``sessions`` and ``search`` share: by day, by member, by runtime
+FILTERS = (
     Arg("--since", metavar="YYYY-MM-DD", help="from this UTC day on"),
     Arg("--until", metavar="YYYY-MM-DD", help="before this UTC day"),
     Arg("--login", metavar="LOGIN", help="of this member"),
@@ -98,7 +70,6 @@ FILTERS = (  # the filters ``sessions`` and ``search`` share: by day, by member,
 
 
 def status_lines(found: dict, project: str) -> list[str]:
-    """What ``history status`` says above its table of runs: the cap and model, then the facets of the model."""
     cap = found["budget_usd"]
     if cap is None:
         lines = [f"Project {project} has no charter: no history run"]

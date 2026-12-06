@@ -1,26 +1,5 @@
-"""The deterministic facets of sessions and runs: what each transcript, digest or run log says, counted without a model.
-
-Revision ID: 0054
-Revises: 0053
-Create Date: 2026-10-19
-
-``evo_agents.hub.facet_job`` describes the design and ``evo_agents.hub.facets`` the body; the values below are copies
-of their constants as of this revision, never imports, so a later change to them takes a new revision. Every
-statement is an Alembic operation on SQLAlchemy Core expressions, as ``evo_agents.hub.tables_sessions`` describes the
-table.
-
-session_facets holds one row per session of a project (``kind`` session, keyed by its session id, made from its
-transcripts or, while the hub holds none, its digest) and one per run that ended (``kind`` run, keyed by the run,
-made from its log or its events; ``session_id`` is the run's session, a local run's Claude session). A row says what
-its facet was made from (``source``, and ``fingerprint``: the content as it was then), the version of the facet
-(``version``, 0 while none was made), the member, the runtime, the label of the session, the moment it counts at
-(``at``), its numbers (``summary``) and the facet itself (``body``, NULL while none was made). A failed attempt keeps
-the facet made before, counts ``attempts`` and sets ``error`` and ``retry_at``. A session's row has no foreign key to
-its transcripts: deleting their content leaves the facet, which the hub keeps without a limit; a run's row goes with
-its run, and every row with its project.
-
-Going back drops the table, which is the schema 0053 runs on.
-"""
+"""The deterministic facets of sessions and runs: what each transcript, digest or run log says, counted without a
+model."""
 
 import sqlalchemy as sa
 from alembic import op
@@ -31,10 +10,10 @@ down_revision = "0053"
 branch_labels = None
 depends_on = None
 
-KINDS = ("session", "run")  # evo_agents.hub.facets.KINDS
-SOURCES = ("transcript", "digest", "run_log", "events")  # evo_agents.hub.facets.SOURCES
-MAX_SESSION_ID = 100  # evo_agents.hub.digest.MAX_SESSION_ID
-MAX_ERROR = 2000  # evo_agents.hub.facet_job.ERROR_CHARS
+KINDS = ("session", "run")
+SOURCES = ("transcript", "digest", "run_log", "events")
+MAX_SESSION_ID = 100
+MAX_ERROR = 2000
 
 col = sa.column
 

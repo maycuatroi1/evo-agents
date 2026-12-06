@@ -1,19 +1,5 @@
-"""Triage of failed runs: the group chat of a plan's failures, the thread of each failed run, and a switch per project.
-
-Revision ID: 0044
-Revises: 0043
-Create Date: 2026-10-18
-
-``evo_agents.hub.tables_triage`` describes the tables. Every statement is an Alembic operation on SQLAlchemy Core
-expressions.
-
-triage_chats holds the chat the hub opened for the triage of a plan's failed runs, or of a project's when the run has no
-plan: one per (project, plan), a NULL plan counting as one value. run_triage holds the thread of one failed run, once:
-its chat, the first message, the cause and whether the hub guessed it, the chat run that message started, and the
-counters of a chain of reruns. projects.triage_enabled, true by default, switches the thread off for a project.
-
-Going back drops the two tables and the column: the threads are chat messages and stay in their chats.
-"""
+"""Triage of failed runs: the group chat of a plan's failures, the thread of each failed run, and a switch per
+project."""
 
 import sqlalchemy as sa
 from alembic import op

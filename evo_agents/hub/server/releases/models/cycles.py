@@ -3,9 +3,8 @@ decision a stop asks its owner and why closing is recommended, and the web page 
 
 from __future__ import annotations
 
-DISPATCH = "release.dispatch"  # a cycle's run queued: "<project> cycle:<id> run:<id> mode=<mode>"
+DISPATCH = "release.dispatch"
 QUESTION_REASON_CHARS = 600
-# Why the hub recommends closing a stopped cycle (``decision_asks``): it spends nothing and keeps the schedule.
 CLOSE_REASON = (
     "Closing spends nothing more and keeps the schedule: its next daily check starts a new cycle when the newest tag "
     "is red or a packaging path changed. Go on only when one more run can get past the reason above."
@@ -18,5 +17,4 @@ OPTIONS = [
 
 
 def releases_link(project: str) -> str:
-    """The web page of a project's daily release."""
     return f"/p/{project}/releases"

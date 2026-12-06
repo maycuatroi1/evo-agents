@@ -8,9 +8,9 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
-MAX_TOLD = 200  # uploads a pass of ``tell`` looks at
-MAX_REQUEUED = 20  # builds stopped and queued again one after the other that a read follows
-MAX_EARLIER_INITS = 20  # kg_init runs before the newest that a read looks through for the rebuild
+MAX_TOLD = 200
+MAX_REQUEUED = 20
+MAX_EARLIER_INITS = 20
 
 
 class KgPipelinePhase(BaseModel):

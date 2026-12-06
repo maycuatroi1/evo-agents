@@ -11,7 +11,6 @@ from evo_agents.hub.tables import core as tables
 
 
 async def locked_run(conn: AsyncConnection, run_id: int):
-    """(id, state, worker_id, kind, project_id, plan_id, plan_revision) of run ``run_id``, locked; None without it."""
     r = tables.runs
     return (
         await conn.execute(
@@ -23,14 +22,12 @@ async def locked_run(conn: AsyncConnection, run_id: int):
 
 
 async def run_row(conn: AsyncConnection, run_id: int):
-    """(worker_id, state, kind, project_id, plan_id) of run ``run_id``; None without it."""
     r = tables.runs
     query = select(r.c.worker_id, r.c.state, r.c.kind, r.c.project_id, r.c.plan_id).where(r.c.id == run_id)
     return (await conn.execute(query)).one_or_none()
 
 
 async def revision_body(conn: AsyncConnection, project_id: int, plan_id: str, revision: int):
-    """The body of revision ``revision`` of plan ``plan_id``; None without one."""
     rev = tables.plan_revisions
     return (
         await conn.execute(
@@ -42,7 +39,6 @@ async def revision_body(conn: AsyncConnection, project_id: int, plan_id: str, re
 
 
 async def judge_proposal(conn: AsyncConnection, proposal_id: int):
-    """(id, title, kind, tier, summary, paths) of proposal ``proposal_id``, as a judge run reads it."""
     pr = tables.proposals
     return (
         await conn.execute(
@@ -52,7 +48,6 @@ async def judge_proposal(conn: AsyncConnection, proposal_id: int):
 
 
 async def project_changes(conn: AsyncConnection, project_id: int, limit: int) -> list:
-    """The project's changes, newest first, at most ``limit``, each with its proposal's label."""
     c, pr = tables.curator_changes, tables.proposals
     query = (
         changes_query()
@@ -66,7 +61,6 @@ async def project_changes(conn: AsyncConnection, project_id: int, limit: int) ->
 
 
 async def locked_change(conn: AsyncConnection, change_id: int, project_id: int):
-    """The row of change ``change_id`` of the project with its proposal's label, locked; None without it."""
     c, pr = tables.curator_changes, tables.proposals
     query = (
         select(c, pr.c.label.label("proposal_label"))

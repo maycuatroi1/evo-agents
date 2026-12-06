@@ -1,11 +1,4 @@
-"""The registry of the hub's routers, listed by hand in the order ``app.create_app`` includes them.
-
-The order is part of the contract: Starlette matches the first route whose path fits, so a router placed before
-another wins the paths both could take (each such router says which one it beats), and the OpenAPI document lists the
-paths in this order (``tests/hub/test_contract.py`` holds it). Each group imports its modules when it is read, as
-``create_app`` did, so the server's modules import in the same order. The routes of plugins, which ``create_app``
-includes between ``curator`` and ``websockets``, are not here: ``plugins.routes.extension`` includes them itself.
-"""
+"""The hub's routers in the order ``app.create_app`` includes them; Starlette matches the first route that fits."""
 
 from __future__ import annotations
 
@@ -14,7 +7,7 @@ from fastapi import APIRouter
 from evo_agents.hub.server.blob_store.routes import blobs
 from evo_agents.hub.server.hub_admin.routes import admin, health
 from evo_agents.hub.server.identity.routes import app_sessions, auth, invites, tokens, user_emails, web_auth
-from evo_agents.hub.server.loop import routes as loop_routes  # GET .../loop, POST .../loop/resume
+from evo_agents.hub.server.loop import routes as loop_routes
 from evo_agents.hub.server.memories.routes import restore_router as restore_routes
 from evo_agents.hub.server.notifications import routes as notifications
 from evo_agents.hub.server.project_registry.routes import projects
@@ -32,21 +25,21 @@ def accounts() -> Routers:
         health.router,
         auth.router,
         web_auth.router,
-        app_sessions.router,  # POST /v1/auth/app-session
-        app_sessions.admin_router,  # /v1/admin/auth-apps
+        app_sessions.router,
+        app_sessions.admin_router,
         tokens.router,
         user_emails.router,
         admin.router,
-        notifications.admin_router,  # /v1/admin/users/{login}/channels/{kind}
-        invites.router,  # /v1/admin/invites
-        invites.accept_router,  # POST /v1/invites/accept
+        notifications.admin_router,
+        invites.router,
+        invites.accept_router,
         projects.router,
         blobs.router,
-        restore_routes,  # POST /v1/memories/{id}/restore
+        restore_routes,
         plans.router,
         memory_routes.router,
         skills.router,
-        skills.worker_router,  # the skill sync of worker pool nodes
+        skills.worker_router,
     )
 
 
@@ -117,7 +110,7 @@ def runs() -> Routers:
         workers.router,
         machines.router,
         worker_pools.router,
-        networks.router,  # the networks of a project, which workers probe (net=<name>)
+        networks.router,
         worker_join.worker_router,
         run_routes.router,
         run_routes.worker_router,
@@ -149,37 +142,37 @@ def run_reads() -> Routers:
     from evo_agents.hub.server.webhooks import routes as webhooks
 
     return (
-        kg_worker.worker_router,  # the graph pushes of the worker on duty for a night shift
-        decisions.router,  # reading and answering decisions
+        kg_worker.worker_router,
+        decisions.router,
         decisions.worker_router,
         local_runs.router,
         local_runs.batch_router,
-        notifications.router,  # a member reads their notifications
+        notifications.router,
         notifications.worker_router,
-        outputs.notice_router,  # the notices a member turned off
-        notifications.project_router,  # a project's tiers of chat channels
-        push.router,  # a member's push devices (evo_agents.hub.server.push)
-        push.config_router,  # what a client needs to subscribe, without a sign-in
+        outputs.notice_router,
+        notifications.project_router,
+        push.router,
+        push.config_router,
         overview.router,
-        today.router,  # what waits for a member and what changed since they last looked
+        today.router,
         curator_routes.router,
         proposals.router,
         proposals.worker_router,
-        proposal_reads.router,  # reading findings and proposals, and answering one
-        releases.router,  # the daily release of a project (evo_agents.hub.releases.core)
-        release_claims.worker_router,  # the branch a release run pushed (evo_agents.hub.releases.runs)
-        outputs.router,  # the outputs of runs (evo_agents.hub.outputs) and a project's switch of tool images
+        proposal_reads.router,
+        releases.router,
+        release_claims.worker_router,
+        outputs.router,
         outputs.worker_router,
-        outputs.content_router,  # their bytes
+        outputs.content_router,
         outputs.chat_router,
-        attachments.router,  # the files people attach to messages (evo_agents.hub.attachments)
+        attachments.router,
         attachments.chat_router,
         attachments.worker_router,
-        doc_versions.chat_router,  # the versions of a document in a chat or a run
+        doc_versions.chat_router,
         doc_versions.router,
-        member_tasks.router,  # tasks a member hands an agent with no Git (task runs with no agent type)
-        webhooks.router,  # a project's outbound webhooks (evo_agents.hub.webhook_events)
-        dlp_policy.router,  # a project's data loss prevention policy (evo_agents.hub.dlp)
+        member_tasks.router,
+        webhooks.router,
+        dlp_policy.router,
     )
 
 
@@ -208,7 +201,7 @@ def curator() -> Routers:
 
     return (
         change_routes.router,
-        build_now.router,  # Run plan on a Curator's plan: its Builder now
+        build_now.router,
         protection.router,
         proposal_plans.router,
         change_routes.worker_router,
@@ -224,24 +217,23 @@ def curator() -> Routers:
         earlier.router,
         playbook_routes.router,
         playbook_routes.worker_router,
-        probe_routes.router,  # the Curator's probes (plan correction-recurrence)
+        probe_routes.router,
         probe_routes.worker_router,
-        probe_runs.worker_router,  # the probe runs' sessions (plan correction-recurrence)
-        probe_report.router,  # and their weekly report
-        evolve.router,  # the evolutions of a harness or an agent (plan pareto-curator-evolution)
-        evolve.worker_router,  # and what their runs read and post
-        org.router,  # the org chart (plan org-chart)
-        autonomy_routes.router,  # the autonomy levels (plan autonomy-levels)
-        autonomy_stops.router,  # and their stop S4
-        autonomy_page.router,  # what the web's autonomy pages read
-        worker_shares.router,  # shared workers narrowed to units (plan credential-sharing)
-        worker_doctor.worker_router,  # the doctor reports of workers, which narrowing to units needs
-        merged_work.worker_router,  # the ended runs whose work merged, whose worktrees a worker removes at once
+        probe_runs.worker_router,
+        probe_report.router,
+        evolve.router,
+        evolve.worker_router,
+        org.router,
+        autonomy_routes.router,
+        autonomy_stops.router,
+        autonomy_page.router,
+        worker_shares.router,
+        worker_doctor.worker_router,
+        merged_work.worker_router,
     )
 
 
 def websockets() -> Routers:
-    """The two ends of a run's web terminal and of the live view of its browser."""
     from evo_agents.hub.server.browser.routes import view as browser_view
     from evo_agents.hub.server.runs.routes import terminal
 
@@ -293,7 +285,7 @@ def members() -> Routers:
     from evo_agents.hub.server.plan_systems import routes as plan_systems
     from evo_agents.hub.server.runs.routes import rate_limits, run_leases, run_waits, task_dispatch
 
-    plugin_api = _plugin_api()  # read here, so its modules import where create_app imported them
+    plugin_api = _plugin_api()
     from evo_agents.hub.server.plugins.routes import notify as plugin_notify
     from evo_agents.hub.server.systems.routes import ops as system_ops
     from evo_agents.hub.server.systems.routes import systems as agent_systems
@@ -302,9 +294,9 @@ def members() -> Routers:
 
     return (
         secret_routes.router,
-        secret_scrubs.router,  # the scrubs of a leaked value from a project
-        credential_shares.router,  # the shares of secrets and accounts
-        secret_transfers.router,  # copies of a secret between two hubs
+        secret_scrubs.router,
+        credential_shares.router,
+        secret_transfers.router,
         secret_transfers.key_router,
         run_leases.router,
         credential_leases.worker_router,
@@ -316,16 +308,16 @@ def members() -> Routers:
         worker_autonomy.worker_router,
         agent_profiles.router,
         system_trace_views.stream_router,  # before its router, whose /traces/{id} would take /traces/stream
-        system_trace_views.router,  # the traces of agent systems (0218)
-        agent_systems.router,  # the agent systems of a project (0217)
-        system_ops.router,  # the default system of a project and the ops of a system (0240)
-        cron_jobs.router,  # the cron jobs of a project (0243)
+        system_trace_views.router,
+        agent_systems.router,
+        system_ops.router,
+        cron_jobs.router,
         agent_accounts.router,
         account_pools.router,
         agent_provider_accounts.router,
         agent_account_views.router,
         agent_packs.router,
-        agent_crew.router,  # the crew of a run, read lazily by the run page
+        agent_crew.router,
         agent_types.router,
         browser_identities.router,
         browser_logins.router,
@@ -342,32 +334,31 @@ def members() -> Routers:
         chat_people.router,  # before chats.routes.chats.router, whose GET /{chat_id} would take /people
         chats.router,
         chat_direct.router,
-        plan_systems.router,  # a plan handed to a system's entry agent, in the caller's direct chat with it
-        plan_run_choice.router,  # a member's last choice in the Run plan dialog of a project
-        chat_home.router,  # the agents a member may chat with, for the chat home of the web
+        plan_systems.router,
+        plan_run_choice.router,
+        chat_home.router,
         chat_members.router,
         chat_images.router,
         chat_labels.router,
         chat_bridges.router,
-        work_cards.router,  # the work card of a work chat
-        cron_jobs.chats_router,  # a writer answers an agent's offer of a cron job in a thread (0274)
+        work_cards.router,
+        cron_jobs.chats_router,
         chat_events.router,
         chat_events.stream_router,
         chat_agents.worker_router,
-        agent_asks.worker_router,  # a chat run's agent asks an agent of another project
-        agent_reads.worker_router,  # and reads another project's knowledge graph and memories
+        agent_asks.worker_router,
+        agent_reads.worker_router,
         chat_read.worker_router,
         triage_routes.worker_router,
-        orchestrator_routes.worker_router,  # the Orchestrator of a system acts in its threads; agents escalate
-        ops_routes.worker_router,  # and the Orchestrator of a default system in its ops threads
-        work_cards.worker_router,  # the entry agent of a system sets the work of its trace
-        cron_jobs.worker_router,  # a chat run's agent makes or offers a cron job (0274)
-        curator_thread_routes.worker_router,  # the agent of a proposal's thread answers it
+        orchestrator_routes.worker_router,
+        ops_routes.worker_router,
+        work_cards.worker_router,
+        cron_jobs.worker_router,
+        curator_thread_routes.worker_router,
     )
 
 
 def _plugin_api() -> Routers:
-    """The API a plugin's backend calls with its token, in the order ``members`` includes them."""
     from evo_agents.hub.server.plugin_api.routes import chats as plugin_chats_api
     from evo_agents.hub.server.plugin_api.routes import docs as plugin_docs_api
     from evo_agents.hub.server.plugin_api.routes import records as plugin_records_api
@@ -378,17 +369,15 @@ def _plugin_api() -> Routers:
     return (
         plugin_records_api.backend,
         plugin_records_api.members,
-        plugin_tasks_api.router,  # tasks:write, under .../board/ apart from task_dispatch's .../tasks/{task}
-        plugin_docs_api.router,  # docs:write
-        plugin_runs_api.router,  # the summary and outputs of the plugin's task runs, with runs:dispatch
-        plugin_srs_api.router,  # srs:read
-        plugin_chats_api.router,  # chats:write and chats:read, in the chats of the project's agents
+        plugin_tasks_api.router,
+        plugin_docs_api.router,
+        plugin_runs_api.router,
+        plugin_srs_api.router,
+        plugin_chats_api.router,
     )
 
 
 def store() -> Routers:
-    """The plugin store, the markets and sellers, a project's admin and plugins, the hub's branding and features, the
-    model catalog and gateway, signals, goals, problems, rules, opportunities, intake and merges."""
     from evo_agents.hub.server.accounts.routes import provider_accounts
     from evo_agents.hub.server.autonomy.routes import policies as autonomy_policies
     from evo_agents.hub.server.gateway.routes import proxy as gateway_proxy
@@ -430,9 +419,9 @@ def store() -> Routers:
         market.router,
         seller.router,
         seller_api.router,
-        project_admin.admin_router,  # /v1/admin/projects/{p}: self-managed state
-        project_admin.router,  # a self-managed project's admins: grants, invites, plugins
-        project_archive.router,  # /v1/projects/{p}/archive and /unarchive
+        project_admin.admin_router,
+        project_admin.router,
+        project_archive.router,
         project_plugins.router,
         plugin_ui.router,
         plugin_command_list.router,
@@ -441,21 +430,21 @@ def store() -> Routers:
         branding.admin_router,
         features.router,
         features.admin_router,
-        kg_shared_pool_api.router,  # /v1/admin/kg-pool: the shared KG pool
+        kg_shared_pool_api.router,
         model_catalog.router,
         provider_accounts.router,
         runnable_models.router,
-        gateway_proxy.router,  # /v1/messages and the like: a run's token to the model gateway
-        signals.push_router,  # a project's signals: an ingest key's batches, and the members' routes
+        gateway_proxy.router,
+        signals.push_router,
         signals.router,
-        context_answer_reuse.router,  # GET .../context-answers: the answers loaded by week
+        context_answer_reuse.router,
         signals.keys_router,
         autonomy_policies.router,
         goals.router,
         problems.router,
         problem_evidence.router,
         rules.router,
-        rules.worker_router,  # the rules the agent of a run proposes from a correction
+        rules.worker_router,
         opportunities.router,
         opportunity_evidence.router,
         intake.router,
@@ -466,6 +455,5 @@ def store() -> Routers:
     )
 
 
-# The groups in the order create_app includes them; the routes of plugins go between EARLY and LATE.
 EARLY = (accounts, kg, runs, run_reads, curator)
 LATE = (websockets, members, store)

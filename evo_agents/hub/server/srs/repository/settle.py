@@ -18,8 +18,6 @@ from evo_agents.hub.tables.areas.srs import code_key
 
 @dataclass(frozen=True)
 class SettleVersion:
-    """The version a settle chat is for, with its document and project."""
-
     id: int
     number: int
     state: str
@@ -34,8 +32,6 @@ class SettleVersion:
 
 
 async def proposer(conn: AsyncConnection, run_id: int, document_id: int) -> int | None:
-    """The author of the version whose settle chat chat run ``run_id`` is in, when that version is of document
-    ``document_id``: who the version @ba proposes there is written as; None for a run of another chat."""
     r, sc, v = tables.runs, tables.srs.settle_chats, tables.srs.versions
     query = (
         select(v.c.author_id)
@@ -46,7 +42,6 @@ async def proposer(conn: AsyncConnection, run_id: int, document_id: int) -> int 
 
 
 async def reviewed_version(conn: AsyncConnection, project_id: int, review_run_id: int) -> SettleVersion | None:
-    """The version of the project whose current round's review is run ``review_run_id``, or None."""
     s, p = tables.srs, tables.projects
     v, d = s.versions, s.documents
     query = (
@@ -71,19 +66,16 @@ async def reviewed_version(conn: AsyncConnection, project_id: int, review_run_id
 
 
 async def settle_chat(conn: AsyncConnection, version_id: int):
-    """The settle chat of version ``version_id`` (its chat, first message and agent run), or None."""
     sc = tables.srs.settle_chats
     query = select(sc.c.chat_id, sc.c.root_message_id, sc.c.agent_run_id).where(sc.c.version_id == version_id)
     return (await conn.execute(query)).first()
 
 
 async def lock_version(conn: AsyncConnection, version_id: int) -> None:
-    """Hold the settling of version ``version_id`` for the transaction: one settle chat is opened for it."""
     await conn.execute(select(func.pg_advisory_xact_lock(func.hashtextextended(f"srs-settle:{version_id}", 0))))
 
 
 async def deciding(conn: AsyncConnection, document_id: int, level: str) -> list:
-    """The open findings of ``level`` of a document, oldest first, with their items and the authors they keep."""
     s = tables.srs
     f, v, i = s.findings, s.versions, s.items
     query = (
@@ -108,7 +100,6 @@ async def deciding(conn: AsyncConnection, document_id: int, level: str) -> list:
 
 
 async def ba_type(conn: AsyncConnection, project_id: int):
-    """@ba's agent type in the project (its profile id and run_as) while it is on, or None."""
     plugin = await enabled_in(conn, PLUGIN, project_id)
     if plugin is None:
         return None
@@ -123,7 +114,6 @@ async def ba_type(conn: AsyncConnection, project_id: int):
 
 
 async def opened_on(conn: AsyncConnection, finding_ids: list[int], link: str, values: dict) -> None:
-    """Keep the settle chat ``values`` names, and its ``link`` on each finding of ``finding_ids``."""
     f = tables.srs.findings
     await conn.execute(update(f).where(f.c.id.in_(finding_ids)).values(chat_link=link))
     await conn.execute(insert(tables.srs.settle_chats).values(values))
@@ -135,7 +125,6 @@ async def login(conn: AsyncConnection, user_id: int) -> str | None:
 
 
 async def user_by_login(conn: AsyncConnection, name: str):
-    """The user (id and login) whose login is ``name``, any case; or None."""
     u = tables.users
     return (await conn.execute(select(u.c.id, u.c.login).where(func.lower(u.c.login) == name.lower()))).first()
 
@@ -146,7 +135,6 @@ async def insert_chat(conn: AsyncConnection, values: dict) -> int:
 
 
 async def plan_author(conn: AsyncConnection, project_id: int, plan_id: str) -> str | None:
-    """The member who wrote plan ``plan_id`` of the project on the hub: the author of its first revision."""
     pr, u = tables.plan_revisions, tables.users
     query = (
         select(u.c.login)
@@ -159,7 +147,6 @@ async def plan_author(conn: AsyncConnection, project_id: int, plan_id: str) -> s
 
 
 async def holder(conn: AsyncConnection, project_id: int, code: str):
-    """The item code ``code`` names in the project, with the latest version that holds it and its author; or None."""
     s, u = tables.srs, tables.users
     c, i, iv, v, d = s.codes, s.items, s.item_versions, s.versions, s.documents
     query = (
@@ -179,7 +166,6 @@ async def holder(conn: AsyncConnection, project_id: int, code: str):
 
 
 async def use_cases_above(conn: AsyncConnection, deciding: list) -> set[int]:
-    """The use cases the business rules of ``deciding`` sit under, in the version each was found on."""
     s = tables.srs
     iv, i = s.item_versions, s.items
     found = set()
@@ -196,7 +182,6 @@ async def use_cases_above(conn: AsyncConnection, deciding: list) -> set[int]:
 
 
 async def assignees(conn: AsyncConnection, items: set[int]) -> list[tuple[str, str]]:
-    """(login, the code or key of the item) of the assignees of the tasks linked to ``items``."""
     if not items:
         return []
     t, u, i = tables.tasks, tables.users, tables.srs.items

@@ -1,21 +1,4 @@
-"""The tables of the core plugin tasks: tasks with their sprints, people, links, history and comments.
-
-Revision ID: 0047
-Revises: 0046
-Create Date: 2026-10-19
-
-The names below are copies of ``evo_agents.hub.tables_tasks`` as of this revision, never imports, so a later change
-to them takes a new revision. Every statement is an Alembic operation on SQLAlchemy Core expressions.
-
-The plugin is ``evo_agents.core_plugins.tasks``; every table carries its prefix. tasks_sprints holds a project's
-sprints, at most one of them active; tasks_items the tasks, numbered within the project, each with the label it
-carries and, when an import made it, the key of its source, unique in the project; tasks_people the assignees and the
-BA, QA and Dev of each task; tasks_links what a task links to: one item of the plugin srs, one step of a plan, one run
-or one pull request, and only the columns of its kind; tasks_events the history of each task, an event of a plugin
-delivery written once per task and field; tasks_comments the comments on a task.
-
-Going back drops the six tables.
-"""
+"""The tables of the core plugin tasks: tasks with their sprints, people, links, history and comments."""
 
 import sqlalchemy as sa
 from alembic import op
@@ -44,7 +27,7 @@ MAX_CAUSE_CHARS = 500
 MAX_COMMENT_CHARS = 20_000
 
 col = sa.column
-TABLES = (  # in the order going back drops them
+TABLES = (
     "tasks_comments",
     "tasks_events",
     "tasks_links",
@@ -52,7 +35,7 @@ TABLES = (  # in the order going back drops them
     "tasks_items",
     "tasks_sprints",
 )
-INDEXES = (  # (index, table), dropped before the tables
+INDEXES = (
     ("tasks_comments_task_idx", "tasks_comments"),
     ("tasks_events_task_idx", "tasks_events"),
     ("tasks_links_srs_item_idx", "tasks_links"),
@@ -171,7 +154,6 @@ def _people() -> None:
 
 
 def _only(kind: str, *present: str):
-    """A link of ``kind`` sets the columns ``present`` and leaves the other target columns NULL."""
     targets = ("srs_item_id", "plan_id", "step_id", "run_id", "url")
     held = [col(name).is_not(None) if name in present else col(name).is_(None) for name in targets]
     return sa.and_(col("kind") == kind, *held)

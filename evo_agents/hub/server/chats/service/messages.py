@@ -1,23 +1,4 @@
-"""A person's message in a group chat (``chats.service.chats`` has the routes it comes by): its mentions, the work
-they hand the agents, and the hub's answer to what they refuse.
-
-The hub reads a message's mentions once (``chats.mention_names``) and keeps them with it: a name resolves among the
-chat's members only, a person by login, an agent by handle, a project's name to its default agent. A person mentioned
-gets the notice chat_mention. An agent mentioned that is not in the chat, or was deleted, reaches no one: the mention
-keeps why, and the hub answers in the message's thread, naming it. An agent mentioned gets the work: a chat run for the
-sender (``chats.service.runs.hand_mentions``, at most ``chat_runs.MAX_RUNS_PER_MESSAGE`` agents a message), and the
-mention keeps the run it made or woke, or why it made none, which the hub's answer names too. In a chat of one person,
-a message in a thread without a mention goes to the one agent whose session the sender has in that thread (the mention
-``via`` thread). In a group chat, a message that mentions no one and answers a message of an agent of the chat goes to
-that agent (``via`` reply), as a reply to the bot's message in a bridged group does; the run's inbox quotes the message
-it answers when another session of the agent wrote it. In a direct chat (``chats.service.direct``) a message whose
-mentions do not reach its agent goes to it all the same: in the thread of the sender's session with it as above, else
-``via`` direct, which for a message outside a thread starts a new session. In a settle chat (``chats.SETTLE``, which
-the hub opens) every message of a person whose mentions do not reach the chat's agent goes to it ``via`` settle, in the
-sender's session of the message's thread, a member who reads the agent's project alone included
-(``chats.service.runs.hand_work``). Elsewhere a message that mentions no agent makes no run and asks no model
-anything.
-"""
+"""A person's message in a group chat: its mentions, secrets and the work it hands."""
 
 from __future__ import annotations
 
@@ -53,8 +34,6 @@ from evo_agents.hub.server.work_chats import service as work_chats
 
 
 async def visible_message(conn: AsyncConnection, chat: ChatAccess, message_id: int):
-    """The row (``message_select``) of message ``message_id`` of the chat, when the reader clears its label; 404
-    otherwise."""
     rows = await message_rows(conn, chat.chat_id, [message_id])
     reader = await label_reader(conn, chat.user_id, [row.label for row in rows])
     if not rows or not reader.sees(rows[0].label):
@@ -63,15 +42,12 @@ async def visible_message(conn: AsyncConnection, chat: ChatAccess, message_id: i
 
 
 async def _outsiders(conn: AsyncConnection, user: Principal, names: list[str]) -> dict[str, int]:
-    """The agents ``names`` names that ``user`` can see (a grant on their project) but are not in the chat: handle to
-    profile id."""
     if not names:
         return {}
     return await store.outsiders(conn, user.user_id, names)
 
 
 async def resolve_mentions(conn: AsyncConnection, chat: ChatAccess, user: Principal, names: list[str]):
-    """(the mentions to keep, the people they reach, why the agents they name reach no one) of ``names``."""
     members = await store.members_by_name(conn, chat.chat_id)
     outsiders = await _outsiders(conn, user, [name for name in names if name not in members])
     kept, people, refusals = [], [], []
@@ -95,8 +71,6 @@ async def resolve_mentions(conn: AsyncConnection, chat: ChatAccess, user: Princi
 
 
 async def _thread_agent(conn: AsyncConnection, chat: ChatAccess, user: Principal, root: int | None) -> list[dict]:
-    """The mention, ``via`` thread, of the one agent whose session ``user`` has in the thread of ``root``, when the
-    chat has no other person, or no other person wrote in that thread; none otherwise."""
     if root is None:
         return []
     if await store.people_count(conn, chat.chat_id) != 1 and await store.others_in_thread(conn, root, user.user_id):
@@ -109,8 +83,6 @@ async def _thread_agent(conn: AsyncConnection, chat: ChatAccess, user: Principal
 
 
 async def _answered(conn: AsyncConnection, answered) -> Answered | None:
-    """The agent's or the guest's message ``answered`` (a row of ``message_select``) that a message answers, as the inbox
-    of the run it wakes quotes it; None for a message of a person or of the hub, or none."""
     if answered is not None and answered.guest_name is not None:
         return Answered(answered.id, None, rules.guest(answered.guest_name), answered.body, answered.label, None)
     if answered is None or answered.author_profile_id is None:
@@ -122,8 +94,6 @@ async def _answered(conn: AsyncConnection, answered) -> Answered | None:
 
 
 async def _replied_agent(conn: AsyncConnection, chat: ChatAccess, answered: Answered | None, kept: list[dict]):
-    """The mention, ``via`` reply, of the agent that wrote ``answered``, the message a message of a group chat that
-    mentions no one (``kept`` is empty) answers; none otherwise, or when that agent left the chat or was deleted."""
     if chat.kind not in (chats.GROUP, chats.WORK) or answered is None or answered.profile_id is None or kept:
         return []
     handle = await store.member_handle(conn, chat.chat_id, answered.profile_id)
@@ -135,16 +105,12 @@ async def _replied_agent(conn: AsyncConnection, chat: ChatAccess, answered: Answ
 async def _unnamed_agent(
     conn: AsyncConnection, chat: ChatAccess, user: Principal, root: int | None, answered, kept: list[dict]
 ) -> list[dict]:
-    """The mention a message of a group chat that names no agent hands its work by: the agent it answers, else the
-    one whose session is in its thread; none on the main line of a work chat, which goes to its coordinator."""
     if chat.kind == chats.WORK and await work_chats.main_line(conn, root):
         return []
     return await _replied_agent(conn, chat, answered, kept) or await _thread_agent(conn, chat, user, root)
 
 
 async def _to_coordinator(conn: AsyncConnection, chat: ChatAccess, user: Principal, hand: Hand, kept: list[dict]):
-    """The hub's answer, when there is one, to a message of work chat ``chat`` that mentions no agent (``kept`` names
-    none): on its main line it goes to the coordinator's session (``work_chats.to_coordinator``); [] for any other."""
     root = None if hand.root_id == hand.message_id else hand.root_id
     if chat.kind != chats.WORK or any(mention["profile_id"] is not None for mention in kept):
         return []
@@ -158,8 +124,6 @@ async def _to_coordinator(conn: AsyncConnection, chat: ChatAccess, user: Princip
 async def _direct_agent(
     conn: AsyncConnection, chat: ChatAccess, user: Principal, root: int | None, kept: list[dict]
 ) -> list[dict]:
-    """In direct chat ``chat``, the mention of its agent for a message whose mentions ``kept`` do not reach it: ``via``
-    thread when the sender has a session with it in the thread of ``root``, else ``via`` direct; none when they do."""
     found = await direct_mention(conn, chat, kept)
     threaded = await _thread_agent(conn, chat, user, root) if found else []
     return threaded if threaded and threaded[0]["profile_id"] == found[0]["profile_id"] else found
@@ -176,12 +140,6 @@ async def deliver_message(
     plugin: str | None = None,
     skip: frozenset[str] = frozenset(),
 ) -> int:
-    """Store the message with its mentions, the work they hand the agents, the hub's answer to what they refuse and
-    the notices; its id. ``via`` names the kind of channel it came in by and ``via_bridge`` the bridge, which does not
-    get it back (``chat_bridge_events``). ``plugin`` names the isolated plugin that posts it in ``user``'s name
-    (``plugin_api.service.chats``): the message comes ``via`` plugin, and its audit row ends with plugin:<id>. The names
-    ``skip`` names are not read as mentions: the agents of a system a direct chat's message handed to its entry agent,
-    left out of the group the message is copied to (``direct_systems``)."""
     if plugin is not None:
         via = chats.PLUGIN_VIA
     came_by = via
@@ -191,7 +149,7 @@ async def deliver_message(
         root = replied.thread_root_id or replied.id
         answered = await _answered(conn, replied)
     answer = None
-    if body.from_answer is not None:  # a question asked from an interactive answer (``chats.service.answers``)
+    if body.from_answer is not None:
         answer = await chat_answers.answer_of(conn, chat, body.from_answer)
         root = chat_answers.thread_of(answer, root, body.reply_to)
         await chat_answers.refuse_too_many(conn, user.user_id)
@@ -208,9 +166,9 @@ async def deliver_message(
         via_bridge=via_bridge,
         from_output_id=body.from_answer,
     )
-    await attachment_store.hold_in_chat(conn, message_id, files)  # before hand_mentions, whose inboxes carry them
+    await attachment_store.hold_in_chat(conn, message_id, files)
     stored = await chat_secrets_service.keep(conn, chat, user, message_id, body.body)
-    body = body.model_copy(update={"body": stored})  # what follows reads no value: inboxes, titles, notices, copy
+    body = body.model_copy(update={"body": stored})
     if answer is not None:
         mention = await chat_answers.answer_mention(conn, chat, answer)
         if not any(found["profile_id"] == mention["profile_id"] for found in kept):
@@ -218,9 +176,9 @@ async def deliver_message(
     via = dispatch_credential(user.kind)
     message = direct_systems.Message(chat, message_id, root or message_id, body.body, via)
     to_systems = await direct_systems.to_systems(conn, message, user, kept)
-    routed = [mention for mention in kept if "run_id" in mention]  # the work went to a system's entry agent, or not
+    routed = [mention for mention in kept if "run_id" in mention]
     opened = await _open_group(conn, chat, user, root or message_id, [m for m in kept if "run_id" not in m])
-    if chat.kind == chats.DIRECT:  # once a group or a system took the agents named, the direct agent takes none
+    if chat.kind == chats.DIRECT:
         taken = opened is not None or any(mention["run_id"] is not None for mention in routed)
         kept += [] if taken else await _direct_agent(conn, chat, user, root, kept)
     elif chat.kind == chats.SETTLE:
@@ -231,7 +189,7 @@ async def deliver_message(
         chat,
         message_id,
         root or message_id,
-        None,  # pyright: ignore[reportArgumentType]  # hand_mentions sets the profile of each mention
+        None,  # pyright: ignore[reportArgumentType]
         user.user_id,
         user.login,
         via,
@@ -250,7 +208,7 @@ async def deliver_message(
     await _answered_and_noticed(conn, chat, user, (message_id, root or message_id, seq), said, people, body.body)
     target = f"chat:{chat.chat_id} message:{message_id}" + ("" if plugin is None else f" plugin:{plugin}")
     await audit.record(conn, actor_id=user.user_id, token_id=user.token_id, action=audit.CHAT_MESSAGE, target=target)
-    if opened is not None and opened.chat_id is not None:  # the person's words, where the agents they named are
+    if opened is not None and opened.chat_id is not None:
         group = await chat_access(conn, user, opened.chat_id)
         copy = ChatMessageIn(body=body.body, reply_to=None)
         handed = frozenset(mention["name"] for mention in routed)
@@ -267,9 +225,6 @@ async def _answered_and_noticed(
     people: list[int],
     text: str,
 ) -> None:
-    """After ``deliver_message`` stored message ``at`` (its id, its thread's root and the chat's event seq then): the
-    hub's answer ``said`` in its thread, which the sender has read as they read their own, the chat read up to there
-    for the sender, and a notice to each person of ``people`` it mentions but the sender."""
     message_id, root, seq = at
     if said:
         await hub_reply(conn, chat.chat_id, root, "\n".join(said))
@@ -281,9 +236,6 @@ async def _answered_and_noticed(
 
 
 async def _open_group(conn: AsyncConnection, chat: ChatAccess, user: Principal, root: int, kept: list[dict]):
-    """The group (``chats.service.groups.Opened``) a message of direct chat ``chat`` in the thread of ``root`` goes on
-    in, when its mentions ``kept`` name agents the chat does not have and one of them may go in; None otherwise. Each
-    such mention reaches the group, or keeps why it could not."""
     outside = [mention for mention in kept if mention["profile_id"] is not None and mention["via"] is None]
     if chat.kind != chats.DIRECT or not outside:
         return None
@@ -295,8 +247,6 @@ async def _open_group(conn: AsyncConnection, chat: ChatAccess, user: Principal, 
 
 
 async def message_view(conn: AsyncConnection, chat: ChatAccess, row, user: Principal) -> GroupMessage:
-    """Message ``row`` as ``user`` reads it, with the progress of the runs it handed work to
-    (``chats.service.progress``)."""
     progress = by_message(await chat_progress(conn, user, chat.chat_id))
     reader = await label_reader(conn, chat.user_id, [row.label])
     (view,) = await messages_view(conn, [row], reader, progress, user)

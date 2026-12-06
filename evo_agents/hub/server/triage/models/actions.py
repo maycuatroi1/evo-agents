@@ -14,9 +14,9 @@ from evo_agents.hub.server.runs.models import AccountName
 from evo_agents.hub.server.runs.models.placement import HubPlaced
 
 REASON_CHARS = 600
-OLD_VALUE_CHARS = 300  # how much of the old verify or what the Decision line keeps, to undo the edit by
-OLD_VALUES_CHARS = 2400  # how much of them all it keeps when one call edits many steps, shared out among them
-MAX_EDITS = 50  # steps one call may edit
+OLD_VALUE_CHARS = 300
+OLD_VALUES_CHARS = 2400
+MAX_EDITS = 50
 STEP_REASON_CHARS = 300
 Reason = Annotated[str, Field(min_length=1, max_length=REASON_CHARS, description="why, for the Decision: line")]
 
@@ -82,7 +82,6 @@ class TriagePlanIn(RerunOptions):
         return self
 
     def edits(self) -> list[StepEdit]:
-        """The steps the call edits, in its order."""
         if self.steps is not None:
             return self.steps
         return [StepEdit(step=self.step, verify=self.verify, what=self.what)]  # pyright: ignore[reportCallIssue]
@@ -117,18 +116,15 @@ class TriageActed(BaseModel):
 
 
 def repos(failed) -> set[str]:
-    """The repos failed run ``failed`` worked in: its repo and those its ``repos`` name."""
     named = {entry["repo"] for entry in failed.repos or () if isinstance(entry, dict) and entry.get("repo")}
     return named | ({failed.repo} if failed.repo else set())
 
 
 def fields(edit: StepEdit) -> str:
-    """The fields ``edit`` changes, ``verify and what`` for both."""
     return " and ".join(name for name in triage_rules.EDITABLE if getattr(edit, name) is not None)
 
 
 def old_values(step: dict, edit: StepEdit, limit: int) -> str:
-    """What the fields of ``step`` that ``edit`` changes said before, each clipped to ``limit``."""
     parts = []
     for name in triage_rules.EDITABLE:
         if getattr(edit, name) is not None:
@@ -138,8 +134,6 @@ def old_values(step: dict, edit: StepEdit, limit: int) -> str:
 
 
 def decision(plan_id: str, was: int, now: int, edits: list[StepEdit], old: list[str], reason: str, again: str) -> str:
-    """The ``Decision:`` line of a plan edit: one line for one step; for several, a line and then one item per step with
-    what it said before, last, so a line the thread clips loses old values only."""
     undo = f"Undo: `evo-agents hub plan history` has revision {was}.{again}"
     if len(edits) == 1:
         (edit,) = edits

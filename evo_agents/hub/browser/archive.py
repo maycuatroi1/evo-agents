@@ -1,17 +1,5 @@
-"""The archive of a browser identity's profile (plan agent-browser, criterion a4), as the worker packs it and unpacks
-it, and as the hub checks it before it seals it (``evo_agents.hub.server.browser.service.profiles``).
-
-An archive is a gzipped tar of a Chromium profile directory, packed once Chromium has exited (``pack``): regular
-files and directories only, with neither the caches Chromium rebuilds (CACHES, at any depth) nor what names the
-process that ran (the Singleton* files, DevToolsActivePort). Every member is owned by no one (uid and gid 0, no user
-or group name), so an archive names nothing of the machine it was packed on.
-
-``check`` is what the hub takes: a gzipped tar of at most MAX_MEMBERS members, regular files and directories only, a
-relative name without ``..`` for each, and at most MAX_UNPACKED_BYTES of them all, counted as it decompresses, so an
-archive that inflates without end is refused early. ``unpack`` checks the same as it writes into an empty directory,
-then removes any Singleton* or DevToolsActivePort file, which would make Chromium take the profile for one in use or
-read a port of another process. Standard library only: the worker and the hub both import it.
-"""
+"""The archive of a browser identity's profile, as the worker packs and unpacks it and as the hub checks it before
+it seals it (docs/browser.md)."""
 
 from __future__ import annotations
 
@@ -45,12 +33,11 @@ MAX_UNPACKED_BYTES = 512 * 1024 * 1024
 FILE_MODE = 0o600
 DIR_MODE = 0o700
 CHUNK = 1024 * 1024
-HEADER_BYTES = 2048  # a member's tar and PAX headers and padding, at most, for a name Chromium gives a file
+HEADER_BYTES = 2048
 
 
 class ProfileArchiveError(ValueError):
-    """An archive that is not a profile as ``pack`` makes one: not a gzipped tar, a member of another kind or name, or
-    more than the limits."""
+    pass
 
 
 def _skipped(name: str) -> bool:
@@ -65,8 +52,6 @@ def _owned_by_none(info: tarfile.TarInfo, mode: int) -> tarfile.TarInfo:
 
 
 def pack(directory: Path) -> bytes:
-    """The archive of the profile in ``directory``, without its caches; symbolic links and other special files are
-    left out. Run it once Chromium has exited, so no file is half written."""
     buffer = io.BytesIO()
     with tarfile.open(fileobj=buffer, mode="w:gz", format=tarfile.PAX_FORMAT) as archive:
         for root, dirs, files in os.walk(directory):
@@ -87,9 +72,6 @@ def pack(directory: Path) -> bytes:
 
 
 class _Bounded(io.RawIOBase):
-    """The decompressed bytes of an archive, refused past ``limit``: a member's header says its size, the stream says
-    what it is."""
-
     def __init__(self, data: bytes, limit: int):
         self.inner = gzip.GzipFile(fileobj=io.BytesIO(data))
         self.limit = limit
@@ -111,8 +93,7 @@ class _Bounded(io.RawIOBase):
 
 
 def _members(archive: bytes, limit: int):
-    """Each member of ``archive`` with the stream it is read from, checked as ``check`` says."""
-    headers = MAX_MEMBERS * HEADER_BYTES  # what the tar itself takes besides its members, at most
+    headers = MAX_MEMBERS * HEADER_BYTES
     stream = tarfile.open(fileobj=io.BufferedReader(_Bounded(archive, limit + headers)), mode="r|")
     try:
         total = count = 0
@@ -136,15 +117,10 @@ def _members(archive: bytes, limit: int):
 
 
 def check(archive: bytes, *, limit: int = MAX_UNPACKED_BYTES) -> int:
-    """The number of members of ``archive``; ``ProfileArchiveError`` when it is not a profile as ``pack`` makes one.
-    CPU-bound: run it in a thread."""
     return sum(1 for _ in _members(archive, limit))
 
 
 def unpack(archive: bytes, directory: Path, *, limit: int = MAX_UNPACKED_BYTES) -> None:
-    """Write the profile ``archive`` holds into ``directory``, empty or absent, checking it as it goes, then remove
-    what a process left in it. ``ProfileArchiveError`` for an archive ``check`` refuses; what was written stays for
-    the caller to remove."""
     directory.mkdir(mode=DIR_MODE, parents=True, exist_ok=True)
     for member, stream in _members(archive, limit):
         path = directory.joinpath(*PurePosixPath(member.name).parts)

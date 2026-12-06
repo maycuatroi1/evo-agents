@@ -1,21 +1,4 @@
-"""The tables of the triage of failed runs (0039), which ``evo_agents.hub.tables.core`` adds to its metadata and exposes as
-its own attributes (``tables.triage_chats``, ``tables.run_triage``, ``tables.proposal_threads``): queries name them
-there.
-
-triage_chats holds the group chats the hub opened for the triage of failed runs: the project's (``plan_id`` NULL), one
-per project, which the failed runs of all its plans and its runs with no plan open their threads in; and one per plan
-for a plan kept apart from it (``evo_agents.hub.server.triage``: a label not at or below the project's default label, or
-a run whose owner the project's chat cannot take), the rows each plan had before staying as they were. run_triage holds
-the thread of each failed run: its chat and the first message of the thread, the cause it failed of and whether the hub
-guessed it, the chat run its mention made, and how far a chain of reruns went. A run has one row at most, which is what
-makes the hub open one thread for a run however often it handles its failure. ``projects.triage_enabled`` is the switch
-of a project: off, a failed run sends its owner the notice ``run_failed`` and opens no thread.
-
-proposal_threads (0188) holds the thread of each proposal of the Curator the project's agent answers (a charter whose
-``answer_by`` is ``agent``, ``evo_agents.hub.server.curator.service.threads``): its chat and the first message of the
-thread, the chat run the latest mention made, and when the hub last asked the agent. A proposal has one row at most, so
-it has one thread however often it opens again after a defer.
-"""
+"""Tables of the triage threads of failed runs and of Curator proposals."""
 
 from __future__ import annotations
 
@@ -40,7 +23,6 @@ from evo_agents.hub.tables.columns import fkey
 
 
 def triage_tables(metadata: MetaData, projects: Table, runs: Table) -> tuple[Table, Table]:
-    """(triage_chats, run_triage), added to ``metadata``; the switch of a project added to ``projects``."""
     del runs  # its keys are named by table and column, like the other tables' of this package
     projects.append_column(Column("triage_enabled", Boolean, nullable=False, server_default=true()))
     chats = Table(
@@ -82,7 +64,6 @@ def triage_tables(metadata: MetaData, projects: Table, runs: Table) -> tuple[Tab
 
 
 def proposal_thread_table(metadata: MetaData) -> Table:
-    """proposal_threads (0188), added to ``metadata``."""
     return Table(
         "proposal_threads",
         metadata,

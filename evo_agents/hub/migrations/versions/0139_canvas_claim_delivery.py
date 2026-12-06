@@ -1,23 +1,4 @@
-"""How a claim of a canvas is delivered: by code or by an action.
-
-Revision ID: 0139
-Revises: 0138
-Create Date: 2026-10-24
-
-The names below are copies of ``evo_agents.hub.tables_canvas`` as of this revision, never imports, so a later change to
-them takes a new revision. Every statement is an Alembic operation on SQLAlchemy Core expressions.
-
-canvas_claims gains ``delivery`` (plan problem-intake, criterion a3): ``code`` or ``action``, ``code`` for every claim
-made before and for a claim that does not say. A rev's content is JSON, so it holds the field with no change of
-canvas_claim_revs; a rev written before reads as ``code``.
-
-loop_items.kind takes ``act``, of cycle business: the work item of the engine rules/2 for a solution claim whose
-delivery is ``action`` (a task of the plugin tasks). The kinds, cycles, states and reasons of 0136 stand, so every row of
-the older revision still satisfies the new check.
-
-Going back deletes the work items of kind act (their ledger rows go with them), puts the check of 0136 again, and drops
-the column, and with it every claim's delivery; the revs keep theirs.
-"""
+"""How a claim of a canvas is delivered: by code or by an action."""
 
 import sqlalchemy as sa
 from alembic import op
@@ -31,7 +12,7 @@ depends_on = None
 TABLE = "canvas_claims"
 COLUMN = "delivery"
 CHECK = "canvas_claims_delivery_check"
-DELIVERIES = ("code", "action")  # tables_canvas.DELIVERIES
+DELIVERIES = ("code", "action")
 ACT = "act"
 ITEMS = "loop_items"
 ITEMS_CHECK = "loop_items_check"

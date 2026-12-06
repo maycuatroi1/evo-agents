@@ -9,7 +9,6 @@ from evo_agents.hub.tables import core as tables
 
 
 def stale():
-    """The live pool nodes offline longer than their pool lets them be, as (id, name, owner login, token id, days)."""
     w, pools, users = tables.workers, tables.worker_pools, tables.users
     seen = func.coalesce(w.c.last_heartbeat_at, w.c.created_at)
     return (
@@ -25,11 +24,9 @@ def stale():
 
 
 async def stale_nodes(conn: AsyncConnection, batch: int) -> list:
-    """At most ``batch`` stale nodes, by id."""
     return list((await conn.execute(stale().order_by(tables.workers.c.id).limit(batch))).all())
 
 
 async def lock_stale(conn: AsyncConnection, worker_id: int):
-    """Node ``worker_id`` as ``stale`` shows it, its row locked, when it is stale still; None otherwise."""
     w = tables.workers
     return (await conn.execute(stale().where(w.c.id == worker_id).with_for_update(of=w))).one_or_none()

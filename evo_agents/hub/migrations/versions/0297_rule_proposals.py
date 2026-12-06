@@ -1,20 +1,4 @@
-"""The rules an agent proposes from a correction, and where each correction was read.
-
-Revision ID: 0297
-Revises: 0296
-Create Date: 2026-12-04
-
-Plan corrections-reach-every-run, step 3. The names below are copies of ``evo_agents.hub.rules`` as of this revision,
-never imports, so a later change to them takes a new revision.
-
-rules takes three columns, NULL on every rule before this revision: ``asked_of``, the person a proposed rule is shown
-to (the one who made the correction), NULL once that person is gone; ``evidence``, the words of the correction it was
-proposed from (1 to MAX_EVIDENCE_CHARS); and ``seen_in``, the project the correction was read in, which a personal
-rule has too, NULL once that project is gone. rule_recurrences takes ``project_id``, the project a correction that said
-an active rule again was read in, so the daily signal delivery.repeat_correction_rate counts each project's own.
-
-Going back drops the four columns.
-"""
+"""The rules an agent proposes from a correction, and where each correction was read."""
 
 import sqlalchemy as sa
 from alembic import op
@@ -24,7 +8,7 @@ down_revision = "0296"
 branch_labels = None
 depends_on = None
 
-MAX_EVIDENCE_CHARS = 1000  # evo_agents.hub.rules.MAX_EVIDENCE_CHARS
+MAX_EVIDENCE_CHARS = 1000
 EVIDENCE_CHECK = "rules_evidence_check"
 
 col = sa.column

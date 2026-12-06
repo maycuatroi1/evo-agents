@@ -1,23 +1,5 @@
 """The growth rules of the core plugins marketing and crm on the Loop: a post tied to its claim and Signal key and
-posted at a time, the replies to a project account's posts, and the invite links @community sent.
-
-Revision ID: 0127
-Revises: 0126
-Create Date: 2026-10-23
-
-The names below are copies of ``evo_agents.hub.tables_marketing`` and ``evo_agents.hub.tables_crm`` as of this
-revision, never imports, so a later change to them takes a new revision. Every statement is an Alembic operation on
-SQLAlchemy Core expressions.
-
-marketing_posts gains claim_id (the canvas claim a post of a campaign tests), signal_key (the key its numbers count
-toward), scheduled_at (the gate decides it then, not before) and released_at (when the Loop's publish work item let
-it through). marketing_replies holds what someone answered under a post of a project account: the platform's id of
-the reply, its author, link and text, once each. crm_invites_sent holds each invite link @community made for an
-invite request: the request, the login it is bound to, the link and the run, once per request; it is what the weekly
-cap counts.
-
-Going back drops the two tables and the four columns; scheduled posts that did not go out become drafts first.
-"""
+posted at a time, the replies to a project account's posts, and the invite links @community sent."""
 
 import sqlalchemy as sa
 from alembic import op

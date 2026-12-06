@@ -1,24 +1,4 @@
-"""``evo-agents hub system list|show|put|export|validate|delete|metrics|default|ops``: the agent systems of a project
-(``docs/hub.md``, Agent systems; ``evo_agents.hub.system.spec``), over /v1/projects/{p}/systems.
-
-A system is a YAML file of spec ``evo-agent-system/1``: its entry, agents, named graphs, curator and orchestrator on a
-canvas, and the typed edges between them. ``export`` writes a system as such a file, with the revision it is at in a
-``# if_revision: N`` line; ``put`` stores a file as the system's next revision, taking that line (or
-``--if-revision``) as the revision it replaces, so a change made meanwhile is a refusal rather than lost. ``validate``
-asks the hub what is wrong in a file, against the project, and writes nothing. Every member of the project reads its
-systems; ``put`` and ``delete`` need the admin role on it. ``metrics`` prints the spread of the traces of a system,
-or of every system of the project, over the last N days (cost, runs, deepest hop, budget refusals, overrun of
-limits.trace_usd, Orchestrator threads, off design per edge), and reads only. ``default`` reads the project's default
-system, or makes another one the default (admin). ``ops show|pause|resume|batches`` reads the ops of a system (its
-spec's ``ops``, its pause, the batches of the project's queue) and pauses or resumes them (admin).
-
-Every command finds its project with ``--project``, or in the harness.yaml (``hub.project``) of the harness around the
-current directory. ``--json`` prints what the hub answered. Standard library and PyYAML only.
-
-The commands are classes of ``evo_agents.clikit`` (docs/structure.md, section Command classes): :class:`Systems` is
-the gateway to the systems of a project and :class:`DefaultSystem` to its default one; :func:`system_lines`,
-:func:`distribution_lines` and :func:`ops_lines` say what the hub answered to a person.
-"""
+"""``evo-agents hub system``: the agent systems of a project."""
 
 from __future__ import annotations
 
@@ -46,7 +26,6 @@ from evo_agents.hub.cli.base import PROJECT, HubCommand, HubContext, ProjectReso
 from evo_agents.hub.client import EXIT_FAILED, HubError
 from evo_agents.hub.system import spec as system_spec
 
-# The keys of the hub's answers in --json (the contract, `evo-agents hub contract print`).
 SUMMARY_KEYS = ("slug", "name", "revision", "entry_agent", "nodes", "edges", "updated_by", "updated_at", "default")
 SYSTEM_KEYS = (
     "project",
@@ -101,12 +80,9 @@ NO_SYSTEM = "Project {project} has no agent system."
 
 
 class Systems(ProjectResource):
-    """The agent systems of a project: /v1/projects/{p}/systems and the routes below it (Gateway)."""
-
     collection = "systems"
 
     def object(self, method: str, *parts: Any, body: dict | None = None, **query: Any) -> dict:
-        """The hub's answer, for a route that answers a JSON object; HubError when it did not."""
         return call_object(self.hub, method, self.path(*parts, **query), body)
 
     def list(self) -> list[dict]:
@@ -141,8 +117,6 @@ class Systems(ProjectResource):
 
 
 class DefaultSystem(ProjectResource):
-    """The default system of a project: GET and PUT /v1/projects/{p}/default-system (Gateway)."""
-
     collection = "default-system"
 
     def get(self) -> dict:
@@ -153,7 +127,6 @@ class DefaultSystem(ProjectResource):
 
 
 def read_spec(path: str) -> tuple[dict, str]:
-    """The spec in the YAML file ``path`` (``-`` for stdin), and its text."""
     text = sys.stdin.read() if path == "-" else Path(path).read_text(encoding="utf-8")
     return system_spec.from_yaml(text), text
 
@@ -168,17 +141,14 @@ def problem_line(problem: dict) -> str:
 
 
 def runs_limit(count) -> str:
-    """limits.trace_runs as ``show`` prints it: "N runs", or "any number of runs" for UNLIMITED_RUNS."""
     return "any number of runs" if count == system_spec.UNLIMITED_RUNS else f"{count} runs"
 
 
 def usd_limit(usd) -> str:
-    """A limit in USD as ``show`` prints it: "N USD", or "no limit" for UNLIMITED_USD and a spec that sets none."""
     return "no limit" if usd in (None, system_spec.UNLIMITED_USD) else f"{usd} USD"
 
 
 def system_lines(system: dict) -> list[str]:
-    """One system as ``show`` prints it: its nodes, edges, outdated pins and problems."""
     latest = "" if system["revision"] == system["latest_revision"] else f" (latest {system['latest_revision']})"
     lines = [
         f"system {system['slug']} ({system['name']}) of project {system['project']}, revision {system['revision']}"
@@ -259,12 +229,10 @@ def slug_of(args: argparse.Namespace, spec: dict) -> str | None:
 
 
 def spec_body(spec: dict) -> dict:
-    """The spec as the hub takes it: without ``slug``, which names the route."""
     return {key: value for key, value in spec.items() if key != "slug"}
 
 
 def read_file(args: argparse.Namespace) -> tuple[dict, str]:
-    """The spec and text of ``args.file``; UsageError when it does not read."""
     try:
         return read_spec(args.file)
     except (OSError, ValueError) as exc:
@@ -272,8 +240,6 @@ def read_file(args: argparse.Namespace) -> tuple[dict, str]:
 
 
 class Refusal(Exception):
-    """The hub refused a spec with the problems it found (422 with a detail): each problem goes to stderr."""
-
     def __init__(self, error: HubError, problems: list[dict]):
         super().__init__(str(error))
         self.error, self.problems = error, problems
@@ -297,7 +263,6 @@ class SystemPut(HubCommand):
 
     @staticmethod
     def body(args: argparse.Namespace) -> tuple[str, dict]:
-        """The slug and the body of PUT, read from the file before the hub is asked; UsageError when they do not."""
         spec, text = read_file(args)
         slug = slug_of(args, spec)
         if not slug:
@@ -408,7 +373,6 @@ def trace_row(t: dict) -> tuple:
 
 
 def distribution_lines(found: dict) -> list[str]:
-    """The spread of one system's traces, as ``metrics`` prints it above the table of traces."""
     summary = found["summary"]
     usd, runs, hop = summary["usd"], summary["runs"], summary["max_hop"]
     lines = [
@@ -519,7 +483,6 @@ def ops_lines(found: dict) -> list[str]:
 
 
 def ops_result(ctx: HubContext, found: dict) -> Result:
-    """The ops of a system; with --json the answer alone, its lines not even made, as the command always did."""
     return Result(found) if ctx.args.json else Result(found, Text(*ops_lines(found)))
 
 
@@ -596,7 +559,7 @@ OPS = Group(
     "resume (admin): a paused system's queue still gathers, and a closed batch waits; batches: the batches of "
     "the project's queue, the newest first.",
 )
-SYSTEM = Group(  # hub system
+SYSTEM = Group(
     "system",
     "list, show, put, export, validate, delete or measure the agent systems of a project, and their ops",
     [

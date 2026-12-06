@@ -1,49 +1,5 @@
-"""The turn of the hub's merge queue on GitLab (plan gitlab-merge-queue, criterion a5): the merge requests whose gates
-passed (``ready``, ``evo_agents.hub.server.merge.service.gate``) are merged into their target branch one at a time, each with
-the exact head its pipeline passed on. ``take_turns`` moves the turn of one target branch on, in a pass of the job
-hub.merge_queue over its repo.
-
-Each target branch of a repo has one queue, and one merge request of it has the turn at a time (``merge_gate.
-TURN_STATES``): the one ready first (``queued_at``; a merge request its turn sends back keeps its place, so it stays
-at the head of the queue), unless it waits for something on GitLab (a draft), and once each merge request merged
-before it reached the policy's ``merge.hold_until`` (``merge_gate.holds_turn``: ``merged``, the default, holds
-nothing; ``uat_check`` and ``prod_check`` wait for that check of the merge, a line of the ledger what follows a merge
-writes). Its turn:
-
-- ``rebasing``: the hub reads the head of the target branch (``before_sha``), asks GitLab to rebase the merge request
-  onto it, and reads it until GitLab is done. GitLab failing to rebase it blocks it, and so does a rebase still running
-  after ``merge.pipeline_minutes``. A head the gates read that already holds the target branch's head
-  (``gitlab.merge_base``; a revert opened on that head does) is not rebased: GitLab would start another pipeline on
-  that same head, and merge it only once that pipeline ends, while the head pipeline it shows is still the green one
-  before it.
-- ``testing``: the target branch moving, or GitLab saying the merge request needs a rebase, sends it back to
-  ``ready`` at the head of the queue, its next turn rebasing it again; after MAX_REBASES rebases again in a row it is
-  blocked. A push of someone else sends it back to its gates (``gating``). Then the pipeline of the new head: one that
-  fails runs again once (the ledger's ``retried``) and failing again blocks it, as does one not green after
-  ``merge.pipeline_minutes``. Green, the cheap gates are read again at that head (0 the repo, 1 the pipeline, 3 score
-  hacking, whose signs an admin's pass lets through while the patch is the one the gates passed: ``service.passes``) with
-  its patch: the patch judged goes on to its merge with the Judges' verdicts; a new patch sends it to its gates and
-  Judges again, keeping its place.
-- ``merging``: GitLab merges it only while its head is still the sha its pipeline passed on (``gitlab.merge``), by
-  fast-forward, so ``after_sha`` is that head. A push in between (409) sends it back to its gates; GitLab refusing the
-  merge because the target branch moved sends it back to ``ready``, because a pipeline of its head still runs
-  (``still_running``: one GitLab started after the head pipeline the hub read) back to ``testing`` to wait for it, for
-  any other reason blocks it with GitLab's words. A merge GitLab made while the hub did not hear its answer is read
-  from GitLab at the next move.
-
-``merged`` is where what follows a merge takes it on (``evo_agents.hub.server.merge.service.post_merge``): a revert merged reverts
-its culprit, and the merge may be drawn for an audit sample. A revert the hub opened goes first in line, and no merge
-before it holds its turn back. The Curator's change of a merge request merged is ``merged`` too, with its line in the
-proposal's ledger. Each move is a line of the queue's ledger
-(merge_events: ``rebased``, ``pipeline``, ``retried``, ``gate``, ``head``, ``queued``, ``merged``), each merge a line of
-audit (``merge.merge``), and the hub comments once on a merge request its turn blocked (``gate_pass.RepoPass``).
-
-One merge request of a target branch has the turn, whatever runs the queue: the job holds the procrastinate lock of
-its name, so one pass runs at a time on all the hub's job workers, and the unique index merge_queue_turn_key (schema
-0082) refuses a second merge request of the branch in a turn state. Each move is written to Postgres before the GitLab
-call it leads to, and what GitLab did is read back at the next move, so a hub that restarts mid-turn goes on where it
-was. The forge secret's token stays in the GitLab client; no row, ledger line, audit line or log line holds it.
-"""
+"""The turn of a target branch: rebase, pipeline and merge, one merge request at a time (docs/merge-queue.md, The
+queue)."""
 
 from __future__ import annotations
 
@@ -74,7 +30,6 @@ log = logging.getLogger(__name__)
 
 
 async def take_turns(found: RepoPass) -> None:
-    """Move the turn of the target branch of ``found``, a pass over one repo, as far as it goes in this pass."""
     turn = Turn(found)
     for _ in range(MAX_MOVES):
         row_id = await turn.holder()
@@ -92,15 +47,11 @@ async def take_turns(found: RepoPass) -> None:
 
 
 def still_running(mr: MergeRequest) -> bool:
-    """Whether GitLab says a pipeline of the head of ``mr`` still runs, by its merge status or the head pipeline it
-    shows: GitLab merges it only once that pipeline ends."""
     pipeline = mr.head_pipeline
     return mr.detailed_merge_status == CI_RUNNING or (pipeline is not None and pipeline.status in merge_gate.RUNNING)
 
 
 async def curator_merged(conn: AsyncConnection, row, after: str) -> None:
-    """The Curator's change that merge request ``row`` carries is merged at ``after``, with its line in the proposal's
-    ledger (``ledger.change_moved``)."""
     old = await turns.change_state(conn, row.change_id)
     if old is None or old == "merged":
         return
@@ -110,8 +61,6 @@ async def curator_merged(conn: AsyncConnection, row, after: str) -> None:
 
 
 class Turn:
-    """The turn of one target branch of a repo, in a pass over the repo (``gate_pass.RepoPass``)."""
-
     def __init__(self, found: RepoPass):
         self.found = found
         self.engine, self.gl, self.path, self.target = found.engine, found.gl, found.path, found.target
@@ -120,19 +69,12 @@ class Turn:
     def _branch(self) -> tuple[int, str, str]:
         return self.found.project.id, self.found.repo, self.target
 
-    # Whose turn
-
     async def holder(self) -> int | None:
-        """The merge request whose turn it is; None when none has it."""
         async with self.engine.begin() as conn:
             return await turns.holder(conn, *self._branch())
 
     async def start(self) -> int | None:
-        """Give the turn to the merge request ready first, a revert before any other, unless it waits for something
-        on GitLab or one merged before holds the turn (``held``; a revert is never held), or the repo's breaker tripped
-        (a revert alone goes on); its id, or None."""
         async with self.engine.begin() as conn:
-            # the repo's breaker tripped: a revert alone takes the turn
             row = await turns.next_ready(conn, *self._branch(), revert_only=self.found.tripped)
             if row is None:
                 return None
@@ -149,8 +91,6 @@ class Turn:
         return row.id
 
     async def held(self, conn: AsyncConnection) -> str | None:
-        """Why the next turn waits for a merge request merged before it (``merge.hold_until``); None when nothing
-        holds it."""
         hold = self.found.project.policy["merge"]["hold_until"]
         if not merge_gate.holds_turn(hold, ()):
             return None
@@ -161,10 +101,7 @@ class Turn:
                 )
         return None
 
-    # Its moves
-
     async def move(self, row_id: int) -> bool:
-        """One move of the merge request whose turn it is; whether the turn may move again in this pass."""
         async with self.engine.begin() as conn:
             row = await queue.row_of(conn, row_id)
         if row is None or row.state not in merge_gate.TURN_STATES:
@@ -181,8 +118,6 @@ class Turn:
         return await self.merging(row, mr)
 
     async def still_queued(self, row_id: int, mr: MergeRequest) -> bool:
-        """Whether merge request ``mr`` keeps its turn: out of scope it leaves the queue, waiting for something on
-        GitLab it is ready again and waits, and a push of someone else sends it back to its gates."""
         async with self.engine.begin() as conn:
             row = await queue.row_of(conn, row_id, lock=True)
             if row is None or row.state not in merge_gate.TURN_STATES:
@@ -201,9 +136,6 @@ class Turn:
         return True
 
     async def rebasing(self, row, mr: MergeRequest) -> bool:
-        """Ask GitLab to rebase the merge request onto the head of the target branch, then read it until it did. A
-        head the gates read that already holds the target branch's head is not rebased: GitLab would start another
-        pipeline on that same head, which the head pipeline it shows does not name yet."""
         if row.before_sha is None:
             base = await self.gl.branch_head(self.path, self.target)
             if base is None:
@@ -222,15 +154,13 @@ class Turn:
         return await self.rebased(row.id, mr)
 
     async def rebased(self, row_id: int, mr: MergeRequest, base: str | None = None) -> bool:
-        """The merge request sits on the target branch, rebased onto the head the hub read before asking, or already
-        on top of ``base`` with no rebase asked: its turn tests its head."""
         async with self.engine.begin() as conn:
             locked = await queue.row_of(conn, row_id, lock=True)
             if locked is None or locked.state != "rebasing" or not mr.sha:
                 return False
             before = base or locked.before_sha
             new = mr.sha != locked.head_sha
-            stamp = ("head_at",) if new else ()  # its pipeline's wait counts from its new head
+            stamp = ("head_at",) if new else ()
             await queue.set_row(
                 conn, row_id, stamp=stamp, state="testing", reason=None, head_sha=mr.sha, before_sha=before
             )
@@ -244,12 +174,11 @@ class Turn:
         return True
 
     async def testing(self, row, mr: MergeRequest) -> bool:
-        """The target branch where the rebase left it, the project's settings, then the pipeline of the new head."""
         moved = await self.target_moved(row, mr)
         if moved is not None:
             return await self.again(row.id, moved)
         missing = await self.found.repo_check()
-        if missing:  # it waits at gate 0 for the settings, and gives the turn back meanwhile
+        if missing:
             async with self.engine.begin() as conn:
                 locked = await queue.row_of(conn, row.id, lock=True)
                 await hold(conn, locked, 0, "the GitLab project " + "; ".join(missing))
@@ -268,8 +197,6 @@ class Turn:
         return await self.green(row, mr)
 
     async def target_moved(self, row, mr: MergeRequest) -> str | None:
-        """Why the merge request needs a rebase again: the target branch moved since its rebase, or GitLab says so;
-        None when it sits on the target branch."""
         head = await self.gl.branch_head(self.path, self.target)
         if head != row.before_sha:
             return f"{self.target} moved to {head[:12] if head else 'nothing'} during its turn"
@@ -278,8 +205,6 @@ class Turn:
         return None
 
     async def red(self, row, mr: MergeRequest, why: str) -> bool:
-        """A pipeline that failed at the rebased head runs again once, to rule a flake out; failing again, skipped or
-        asked to skip CI, it blocks the merge request."""
         pipeline = mr.head_pipeline
         async with self.engine.begin() as conn:
             retried = await turns.retried(conn, row.id, mr.sha)
@@ -303,15 +228,13 @@ class Turn:
         return True
 
     async def green(self, row, mr: MergeRequest) -> bool:
-        """Green at the rebased head: gate 3 and the patch read again there. The patch the Judges judged goes on to
-        its merge; a new one goes to its gates and Judges again, keeping its place."""
         async with self.engine.begin() as conn:
             _, body = await self.found.expected_branch(conn, row)
         files = merge_gate.files_of(await self.gl.merge_request_diffs(self.path, mr.iid))
         hacked = self.found.hacked(files, body) if row.source != post_merge.REVERT else None
         same = merge_gate.patch_fingerprint(files) == row.fingerprint
         passed_by = None
-        if hacked is not None:  # an admin's pass of the hold lets the patch the gates passed through again
+        if hacked is not None:
             passed_by = await passes.passes(self.engine, row.id, f"at its rebased head, {hacked}", same_patch=same)
             if passed_by is None:
                 return await self.blocked(row.id, f"at its rebased head, {hacked}", gate=3)
@@ -337,15 +260,13 @@ class Turn:
         return True
 
     async def merging(self, row, mr: MergeRequest) -> bool:
-        """Merge the merge request while its head is still the one its pipeline passed on; GitLab fast-forwards the
-        target branch to it."""
         try:
             merged = await self.gl.merge(self.path, row.iid, row.head_sha)
         except ShaMismatch as exc:
             now = await self.gl.merge_request(self.path, row.iid)
             if now.sha == row.head_sha:
                 return await self.blocked(row.id, f"GitLab refused the merge: {exc}", stage="merge", kind="merged")
-            async with self.engine.begin() as conn:  # pushed since the hub read it: its gates read the new head
+            async with self.engine.begin() as conn:
                 locked = await queue.row_of(conn, row.id, lock=True)
                 if locked is not None and locked.state == "merging":
                     await self.found.new_head(conn, locked, now)
@@ -361,7 +282,6 @@ class Turn:
         return await self.merged(row.id, merged)
 
     async def merged(self, row_id: int, mr: MergeRequest) -> bool:
-        """GitLab merged the merge request: its row, its ledger, the audit, and the Curator's change it carries."""
         f = self.found
         async with self.engine.begin() as conn:
             row = await queue.row_of(conn, row_id, lock=True)
@@ -393,16 +313,11 @@ class Turn:
         log.info("merge queue merged", extra={"project": f.project.name, "queue_id": row_id, "sha": after})
         return True
 
-    # Giving the turn back
-
     async def back(self, conn: AsyncConnection, row, reason: str) -> None:
-        """Merge request ``row`` gives its turn back and is ready again, at the place it had in the queue."""
         await queue.set_row(conn, row.id, state="ready", reason=reason)
         await queue.record(conn, row, "queued", reason=reason, sha=row.head_sha, detail={"turn": "back"})
 
     async def again(self, row_id: int, why: str) -> bool:
-        """The merge request needs another rebase: it is ready again at the head of the queue, and its next turn
-        rebases it; after MAX_REBASES rebases again in a row, it is blocked."""
         async with self.engine.begin() as conn:
             row = await queue.row_of(conn, row_id, lock=True)
             if row is None or row.state not in merge_gate.TURN_STATES:
@@ -416,8 +331,6 @@ class Turn:
         return True
 
     async def retest(self, row_id: int, why: str) -> bool:
-        """GitLab would not merge the merge request while a pipeline of its head runs: it keeps its turn, back in
-        ``testing`` to wait for that pipeline, still at most ``merge.pipeline_minutes`` from its head; the pass ends."""
         async with self.engine.begin() as conn:
             row = await queue.row_of(conn, row_id, lock=True)
             if row is None or row.state != "merging":
@@ -428,7 +341,6 @@ class Turn:
         return False
 
     async def waits(self, row, stage: str, why: str) -> bool:
-        """Keep the turn while ``why`` lasts, at most ``merge.pipeline_minutes`` from its head; then block it."""
         async with self.engine.begin() as conn:
             late = row.head_at is not None and await queue.older(conn, row.head_at, timedelta(minutes=self.minutes))
             if not late:
@@ -444,8 +356,6 @@ class Turn:
     async def blocked(
         self, row_id: int, why: str, *, gate: int | None = None, stage: str = "merge", kind: str = "rebased"
     ) -> bool:
-        """Block the merge request whose turn it is, with why: at ``gate`` (a line of the gate), else at ``stage`` of
-        its turn (rebase, pipeline or merge) with a line of ``kind``; the turn goes to the next one."""
         async with self.engine.begin() as conn:
             row = await queue.row_of(conn, row_id, lock=True)
             if row is None or row.state not in merge_gate.TURN_STATES:

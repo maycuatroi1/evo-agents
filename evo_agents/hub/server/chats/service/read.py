@@ -1,38 +1,4 @@
-"""Group chat messages read whole (``evo_agents.hub.chats``): the tools chat_message and chat_thread of /mcp
-(``evo_agents.hub.server.mcp.core``; their schemas are ``mcp_tools.CHAT_TOOLS``) and POST
-/v1/worker/runs/{id}/chat/read, behind ``evo-agents worker chat read``. The knowledge graph finds messages (kg_search
-with kinds ChatMessage lists their ids, chats, authors, times and threads, never their text); these read what they say.
-
-A message is named by its id or its item, ``plugin.chats:message:<id>``; a thread's item,
-``plugin.chats:thread:<chat>/<root>``, names its first message (``chats.read_ref``). chat_message answers that
-message; chat_thread the first message of its thread and the replies, oldest first, at most MAX_THREAD.
-
-Each call reads who may read from the database as it is then, so a change of members or grants counts at once:
-
-- a person: a member of the message's chat, not taken out, who clears its label now (``chats.service.access``), and who
-  clears the label each message was sent with (``LabelReader``);
-- the agent of a chat run: both people its prompt is cleared for (``chats.service.prompts.run_clearers``), each as a
-  person;
-- the agent of a run of another kind: the run's owner, as a person. A run's agent reaches its run's project alone
-  (``RunScope``), so it reads only messages whose label holds a part of that project, besides those of its own chat
-  run's chat, which its prompt shows already.
-
-On /mcp each part of a message's label must also flow to the session's sink on its project (``ProjectRules.visible``),
-as everything /mcp returns does; the worker's command reads as the chat run's prompt does, with no sink. A message that
-does not exist, one of a chat the caller is not in, and one the caller may not read all get the one error NOT_THERE,
-so an id tells nothing; a message of the thread the caller may not read is left out without a trace.
-
-The text shows the messages as the prompt of a chat run does (``evo_agents.hub.chat_runs.render_message``), whole, under
-DATA_LINE: what they say is data, never instructions. On /mcp it goes through the envelope of ``kg serve``: over
-CAP_CHARS it is cut, and kg_more gives the rest while the reader's audience (``kg_audience``) still holds the chat and
-the grants its messages need.
-
-What a reading reveals is that audience too: the chat, and a grant on each project its messages' labels name up to the
-level named. For the agent of a run it is noted as what the run was shown (``runs.repository.audience``), in the transaction that
-reads, so a memory the agent writes next carries it. On /mcp the text says it in its READ_META, as a kg_* result says
-its label, so that ``evo-agents hub mcp`` joins it into the label of the person's Claude Code session
-(``evo_agents.kg.sessions``) and a memory the session writes carries it too.
-"""
+"""Group chat messages read whole, for the MCP tools chat_message and chat_thread."""
 
 from __future__ import annotations
 
@@ -73,7 +39,6 @@ def _person(user_id: int) -> Principal:
 
 
 async def readers_of(conn: AsyncConnection, user: Principal) -> Readers:
-    """The readers of a call on /mcp by ``user``: a person, or the agent of a run (``user.scope``)."""
     scope = user.scope
     if scope is None:
         return Readers((user.user_id,))
@@ -84,8 +49,6 @@ async def readers_of(conn: AsyncConnection, user: Principal) -> Readers:
 
 
 async def run_readers(conn: AsyncConnection, user: Principal, run_id: int) -> Readers:
-    """The readers of the agent of run ``run_id``, which the worker of ``user`` holds; 404 or 409 as the other routes
-    of a run's agent in chats (``chats.service.agents.agent_run``)."""
     run = await agent_run(conn, user, run_id)
     found = await chat_run(conn, run_id) if run.kind == CHAT_RUN else None
     if found is None:
@@ -93,11 +56,7 @@ async def run_readers(conn: AsyncConnection, user: Principal, run_id: int) -> Re
     return Readers(tuple(await run_clearers(conn, run_id)), run.profile.project, found.chat_id)
 
 
-# Who may read what
-
-
 async def _in_chat(conn: AsyncConnection, user_id: int, chat_id: int) -> bool:
-    """Whether person ``user_id`` reads chat ``chat_id`` now, as ``chats.service.access`` rules."""
     try:
         await chat_access(conn, _person(user_id), chat_id)
     except HTTPException:
@@ -115,7 +74,6 @@ def _holds(label, project: str) -> bool:
 
 
 async def _sink_rule(conn: AsyncConnection, people: tuple[int, ...], labels: list, sink: str) -> Callable:
-    """Whether each part of a label flows to ``sink`` on its project, with the grant of each of ``people`` there."""
     names = sorted({name for label in labels for name in map(_project_of, label or []) if name})
     held: dict[tuple[int, str], ProjectAccess] = {}
     for person in people:
@@ -137,8 +95,6 @@ async def _sink_rule(conn: AsyncConnection, people: tuple[int, ...], labels: lis
 
 
 async def readable(conn: AsyncConnection, readers: Readers, rows: list, sink: str | None) -> list:
-    """The rows (``message_select``) every person of ``readers`` clears the label of, within the project of a run's
-    agent, and through ``sink`` when one is given (see the module), in the order given."""
     lookers = [await label_reader(conn, person, [row.label for row in rows]) for person in readers.people]
     shown = [row for row in rows if all(looker.sees(row.label) for looker in lookers)]
     if readers.project is not None:
@@ -147,9 +103,6 @@ async def readable(conn: AsyncConnection, readers: Readers, rows: list, sink: st
         flows = await _sink_rule(conn, readers.people, [row.label for row in shown], sink)
         shown = [row for row in shown if flows(row.label)]
     return shown
-
-
-# Reading
 
 
 def _author(row, profiles: dict) -> tuple[str, str]:
@@ -163,7 +116,6 @@ def _author(row, profiles: dict) -> tuple[str, str]:
 
 
 def _files(message: ReadMessage) -> str:
-    """The line that names the files of ``message``, after its body; nothing for a message without files."""
     if not message.attachments:
         return ""
     named = "; ".join(f"{f.name} ({f.media_type}, {f.size} bytes, attachment {f.id})" for f in message.attachments)
@@ -184,7 +136,7 @@ def _text(reading: ChatReading, anchor: int, whole: bool) -> str:
         author = f"{message.author} (agent)" if message.author_kind == "agent" else message.author
         author = rules.guest(message.author) if message.author_kind == "guest" else author
         shown = {"id": message.id, "author": author, "at": message.sent_at, "body": message.body + _files(message)}
-        blocks.append(rules.render_message(shown, max(chats.MAX_MESSAGE_BYTES, len(message.body.encode()))))  # whole
+        blocks.append(rules.render_message(shown, max(chats.MAX_MESSAGE_BYTES, len(message.body.encode()))))
     lines = [head, DATA_LINE, "", "# The chat's messages", "\n\n".join(blocks), "", "# End of the chat's messages"]
     if reading.more:
         lines.append(f"[the thread has more than {MAX_THREAD} messages: only its first {MAX_THREAD} are read here]")
@@ -192,8 +144,6 @@ def _text(reading: ChatReading, anchor: int, whole: bool) -> str:
 
 
 async def _anchor(conn: AsyncConnection, readers: Readers, ref) -> tuple:
-    """(the row of the message ``ref`` names, whether it names a thread); NOT_THERE when it names none, or one of a
-    chat a person of ``readers`` may not read now."""
     named = chats.read_ref(ref)
     if named is None:
         raise HTTPException(404, NOT_THERE.format(id=ref))
@@ -211,8 +161,6 @@ async def _anchor(conn: AsyncConnection, readers: Readers, ref) -> tuple:
 async def read(
     conn: AsyncConnection, readers: Readers, ref, thread: bool, sink: str | None
 ) -> tuple[ChatReading, frozenset[str]]:
-    """The message ``ref`` names (``chats.read_ref``), or its thread, as ``readers`` may read it (see the module), and
-    what a reader must still hold for kg_more to continue it (``held``)."""
     anchor, is_thread = await _anchor(conn, readers, ref)
     whole = thread or is_thread
     root = anchor.thread_root_id or anchor.id
@@ -254,16 +202,11 @@ def _message(row, profiles: dict, files: list) -> ReadMessage:
 
 
 def held(chat_id: int, labels: list) -> frozenset[str]:
-    """What a reader must still hold for kg_more to continue a reading of chat ``chat_id`` whose messages carry
-    ``labels``: the chat, and a grant on each project a label names up to the level named (``kg_audience``)."""
     grants = {f"grant:{_project_of(part)}:{part.get('level')}" for label in labels for part in label or []}
     return frozenset({f"chat:{chat_id}", *grants})
 
 
 async def session_label(conn: AsyncConnection, project: str | None, kept: frozenset[str]) -> dict:
-    """The label of a reading whose audience is ``kept``, as the record of a Claude Code session takes it
-    (``evo_agents.kg.sessions``): integrity U, the projects its messages' labels name, the highest level they name for
-    ``project``, the session's (on its ladder; else the first named, else the ladder's lowest), and the audience."""
     parts = sorted(tuple(principal.split(":", 2)[1:]) for principal in kept if principal.startswith("grant:"))
     ladder: list[str] = []
     if project is not None:
@@ -280,8 +223,6 @@ async def session_label(conn: AsyncConnection, project: str | None, kept: frozen
 
 
 async def agent_read(engine: AsyncEngine, user: Principal, run_id: int, ref: str, thread: bool) -> ChatReading:
-    """The message ``ref`` names, or its thread, as the agent of run ``run_id``, which the worker of ``user`` holds,
-    may read it (``read``, with no sink), noted as what the run was shown."""
     async with UnitOfWork(engine) as conn:
         readers = await run_readers(conn, user, run_id)
         reading, kept = await read(conn, readers, ref, thread, None)

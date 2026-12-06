@@ -1,25 +1,4 @@
-"""A copy of the owner's secret from one hub to another, the value sealed from hub to hub (``evo-agents hub secret
-copy``, ``docs/credentials.md``, section "Copy a secret to another hub").
-
-1. On the hub the secret goes to, POST /v1/secret-transfers opens a request for the caller's secret ``name`` from the
-   hub at ``source``: a random token, an X25519 key pair drawn for it alone (``sealing.transfer_keypair``), whose
-   private half the hub keeps sealed under its own key (``transfer_aad``) and never hands out, and an end
-   TRANSFER_SECONDS later. GET /v1/secret-transfers/{token}/key answers its public half to anyone who has the token,
-   while the request is open.
-2. On the hub the secret comes from, POST /v1/secrets/{name}/seal, by the secret's owner alone, fetches that public
-   key from the hub at ``to`` itself (``fetch_key``), never from the caller, so the caller cannot put a key of their own
-   in its place; it opens the value under its own key and seals it, with the secret's kind and target, to that key
-   (``sealing.seal_to``: X25519 with a key pair drawn for the one value, HKDF-SHA256, AES-256-GCM bound to the token and
-   the name). It answers the sealed value alone and writes the audit row secret.copy_out.
-3. On the hub the secret goes to, POST /v1/secret-transfers/{token} with that sealed value, by the member who opened
-   the request: the request is marked used and its private key dropped before anything else, so it opens one value
-   once, and a request used or past its end is refused (409). The hub opens the value with the private key and writes
-   it as the caller's secret ``name``, as PUT /v1/secrets/{name} does (``service.secrets.put``, its checks and its audit
-   row secret.put), bound to the request's project, on any worker of the caller; then the audit row secret.copy_in.
-
-The CLI carries the public key's token and the sealed value, never the value: no answer of either hub holds it, nor
-does any log line or audit row. A request expired unused loses its private key at the next request this hub opens.
-"""
+"""A copy of the owner's secret from one hub to another, sealed hub to hub (`evo-agents hub secret copy`)."""
 
 from __future__ import annotations
 
@@ -70,19 +49,17 @@ from evo_agents.hub.server.security import Principal
 
 log = logging.getLogger(__name__)
 
-TRANSFER_SECONDS = 600  # how long a request stays open
-TOKEN_BYTES = 24  # 32 characters of base64url
+TRANSFER_SECONDS = 600
+TOKEN_BYTES = 24
 FETCH_TIMEOUT = 10.0
 MAX_KEY_ANSWER_BYTES = 4096
 NO_TRANSFER = "you have no request to copy a secret by this token on this hub: open one with POST /v1/secret-transfers"
 CLOSED = "this request to copy a secret is {why}: open another with POST /v1/secret-transfers"
 
-KeyFetch = Callable[[str, str], Awaitable[dict]]  # (hub URL, token) -> the answer of GET .../{token}/key
+KeyFetch = Callable[[str, str], Awaitable[dict]]
 
 
 def hub_url(text: str, field: str) -> str:
-    """``text`` as https://host[:port][/path] or http to a loopback host, without a user, query or fragment; 422
-    otherwise. It names a hub in an audit row, never anything more."""
     try:
         parts = urlsplit(text.strip())
         port = parts.port
@@ -99,11 +76,7 @@ def hub_url(text: str, field: str) -> str:
     return urlunsplit((parts.scheme, netloc, parts.path.rstrip("/"), "", ""))
 
 
-# 1. The hub the secret goes to opens a request
-
-
 async def open_transfer(engine: AsyncEngine, sealer: Sealer, user: Principal, body: TransferOpen) -> TransferKey:
-    """A request to copy the caller's secret ``body.name`` here, with the public half of its key pair."""
     source = hub_url(body.source, "source")
     private, public = transfer_keypair()
     token = secrets.token_urlsafe(TOKEN_BYTES)
@@ -136,7 +109,6 @@ async def open_transfer(engine: AsyncEngine, sealer: Sealer, user: Principal, bo
 
 
 async def transfer_key(engine: AsyncEngine, token: str) -> TransferKey:
-    """The public key of request ``token`` while it is open; 404 otherwise."""
     async with UnitOfWork(engine) as conn:
         row = await repository.open_key(conn, token)
     if row is None:
@@ -145,12 +117,7 @@ async def transfer_key(engine: AsyncEngine, token: str) -> TransferKey:
     return TransferKey(id=row.id, token=token, name=row.name, public_key=public_key, expires_at=row.expires_at)
 
 
-# 2. The hub the secret comes from seals it to that request's key
-
-
 async def fetch_key(url: str, token: str) -> dict:
-    """The answer of GET {url}/v1/secret-transfers/{token}/key, asked of the hub at ``url`` itself: https to a host
-    whose every address is public, at the address checked, no redirect followed (``public_endpoint``)."""
     target = f"{url}/v1/secret-transfers/{token}/key"
     parts = urlsplit(target)
     host = (parts.hostname or "").lower().rstrip(".")
@@ -171,12 +138,10 @@ async def fetch_key(url: str, token: str) -> dict:
 
 
 def key_fetch_of(request: Request) -> KeyFetch:
-    """How this hub asks another for a request's key: ``fetch_key``, unless the app was given another (a test's)."""
     return getattr(request.app.state, "secret_transfer_fetch", None) or fetch_key
 
 
 def _public_key(answer: dict, name: str, token: str) -> tuple[int, bytes]:
-    """(id, public key) of the request the other hub answered for ``token``; 422 unless it is open and for ``name``."""
     try:
         key = TransferKey.model_validate(answer)
         public = base64.b64decode(key.public_key, validate=True)
@@ -194,8 +159,6 @@ def _public_key(answer: dict, name: str, token: str) -> tuple[int, bytes]:
 async def seal_for(
     engine: AsyncEngine, sealer: Sealer, user: Principal, name: str, body: SecretSeal, fetch: KeyFetch
 ) -> SealedSecret:
-    """The caller's secret ``name`` sealed to the key of request ``body.transfer`` of the hub at ``body.to``; one audit
-    row secret.copy_out."""
     to = hub_url(body.to, "to")
     async with UnitOfWork(engine) as conn:
         row = await repository.sealed_secret(conn, user.user_id, name)
@@ -234,9 +197,6 @@ async def seal_for(
     return SealedSecret(to=to, transfer=body.transfer, sealed=SealedValue(**sealed))
 
 
-# 3. The hub the secret goes to opens it and keeps it
-
-
 def _write(carried: dict, project: str | None) -> SecretWrite:
     try:
         return SecretWrite(
@@ -256,8 +216,6 @@ def _write(carried: dict, project: str | None) -> SecretWrite:
 async def complete(
     engine: AsyncEngine, sealer: Sealer, user: Principal, token: str, body: TransferComplete
 ) -> SecretWritten:
-    """Open the value sealed to request ``token`` and keep it as the caller's secret; one audit row secret.copy_in
-    besides secret.put."""
     async with UnitOfWork(engine) as conn:
         row = await repository.claim(conn, token, user.user_id)
         if row is None:

@@ -1,14 +1,4 @@
-"""What an isolated plugin reads of the task runs of its own agent types, with its token (``docs/plugins.md``, section
-Agent types), granted ``runs:dispatch`` in the project (``service.runs``):
-
-- GET /v1/plugin-api/projects/{p}/runs/{run}/summary: the task run as GET .../tasks/{task} shows a task, with the
-  evidence the hub kept when it ended (``summary``: the worker, the commits, each verify, and the agent's summary)
-  and its error;
-- GET .../runs/{run}/outputs: the files its agent made that the hub keeps (``evo_agents.hub.outputs``), oldest first,
-  ``source`` and ``after`` filtering them as a member's list does, each with the URL of its bytes below;
-- GET .../runs/{run}/outputs/{output}/content: the bytes of one, as a member's GET of them is answered
-  (``outputs.service.serving.serve``: its media type, a Range, ETag and ``download=true``).
-"""
+"""What an isolated plugin reads of the task runs of its own agent types, granted ``runs:dispatch``."""
 
 from __future__ import annotations
 

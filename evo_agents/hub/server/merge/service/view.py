@@ -79,8 +79,6 @@ def sample_of(row) -> MergeSample:
 
 
 async def queue_view(engine: AsyncEngine, user, project: str, repo: str | None, limit: int) -> MergeQueueView:
-    """The merge requests of the project's queue (``repo``'s alone when given), newest first, each with its ledger,
-    its audit samples and the breaker of each repo."""
     async with UnitOfWork(engine) as conn:
         access = await reader(conn, user, project)
         rows = await views.requests(conn, access.project_id, repo, limit)
@@ -96,7 +94,6 @@ async def queue_view(engine: AsyncEngine, user, project: str, repo: str | None, 
 
 
 async def figures(engine: AsyncEngine, user, project: str, repo: str | None, days: int) -> MergeFigures:
-    """For each repo, agent and model, the merges of the last ``days`` (``post_merge.figures``)."""
     async with UnitOfWork(engine) as conn:
         access = await reader(conn, user, project)
         rows, rolled_back, found_faulty = await views.figure_rows(conn, access.project_id, repo, days)
@@ -115,7 +112,6 @@ async def answered(conn: AsyncConnection, row) -> QueuedMergeRequest:
 async def answer_sample(
     engine: AsyncEngine, user, project: str, sample_id: int, result: str, note: str | None
 ) -> MergeSample:
-    """An admin's answer to an audit sample, and the sample it leaves."""
     async with UnitOfWork(engine) as conn:
         access = await project_access(conn, user, project)
         await after_merge.answer_sample(conn, user, access, sample_id, result, note)
@@ -123,7 +119,6 @@ async def answer_sample(
 
 
 async def approve_release(engine: AsyncEngine, user, project: str, queue_id: int) -> QueuedMergeRequest:
-    """An admin approves the PROD release of a merge, under the ``prod_release`` of its repo in the policy."""
     async with UnitOfWork(engine) as conn:
         access = await project_access(conn, user, project)
         repo = await views.repo_of(conn, queue_id)
@@ -148,7 +143,6 @@ async def pass_hold(engine: AsyncEngine, user, project: str, queue_id: int, reas
 
 
 async def resume_repo(engine: AsyncEngine, user, project: str, repo: str) -> BreakerReset:
-    """An admin resets the breaker of ``repo``; the breaker it leaves and the iids ready again."""
     async with UnitOfWork(engine) as conn:
         access = await project_access(conn, user, project)
         resumed = await breaker.resume(conn, user, access, repo)

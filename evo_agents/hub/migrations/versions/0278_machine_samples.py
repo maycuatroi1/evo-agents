@@ -1,22 +1,4 @@
-"""The machines of workers: workers.machine, and machine_samples, one row a machine, owner and minute.
-
-Revision ID: 0278
-Revises: 0277
-Create Date: 2026-12-01
-
-Plan worker-machine-health, step 1. workers takes machine, the key of its machine its daemon last sent in a heartbeat
-(m- and 16 hex digits of the sha256 of its machine id), which groups the workers of one machine; NULL from a daemon
-that sends none, whose workers the hub groups by hostname (``evo_agents.hub.machines``). The column allows NULL and has
-no default, so adding it rewrites no row and the code before it runs on the schema after it.
-
-machine_samples keeps what the heartbeats of each machine and owner said in each minute
-(``evo_agents.hub.machine_samples``): the heartbeats it got, the workers that sent them, and the newest CPU, memory and
-free disk; the daily hub.prune_machine_samples deletes the rows older than EVO_HUB_WORKER_SAMPLE_DAYS, which
-machine_samples_minute_idx serves. The owner is part of the key, since two members' machines can share a hostname and
-a member can send any key: a member reads only the rows of the owners whose workers they list on the machine.
-
-Going back drops the table and the column; the samples are lost, nothing else.
-"""
+"""The machines of workers: workers.machine, and machine_samples, one row a machine, owner and minute."""
 
 import sqlalchemy as sa
 from alembic import op

@@ -10,13 +10,11 @@ from evo_agents.hub.tables import core as tables
 
 
 async def enabled(conn: AsyncConnection, plugin_id: int, project: str):
-    """The row of ``plugin_calls.enabled_query`` of plugin ``plugin_id`` in ``project``, or None."""
     query = plugin_calls.enabled_query().where(tables.plugins.c.id == plugin_id, tables.projects.c.name == project)
     return (await conn.execute(query)).first()
 
 
 async def granter(conn: AsyncConnection, enabled):
-    """(id, login) of the admin who granted the plugin of ``enabled`` its permissions in its project, or None."""
     pp, u = tables.project_plugins, tables.users
     query = (
         select(u.c.id, u.c.login)

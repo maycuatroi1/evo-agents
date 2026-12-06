@@ -1,24 +1,4 @@
-"""Installing a free plugin from a market or a GitHub release (plan plugin-market, criterion a6), and a project
-admin's request that a hub admin install one.
-
-- POST /v1/market/{source}/{plugin}/install (hub admins): install the latest release of a market's free isolated
-  plugin, or ``version``, or upgrade the installed one to it;
-- POST /v1/plugins/install-github (hub admins): the same from the release of a GitHub repo, ``OWNER/REPO`` and a tag
-  or the latest, whose signer the admin names (``sigstore:OWNER/REPO/.github/workflows/ci.yml`` by default, as the
-  plugin template signs);
-- POST /v1/market/{source}/{plugin}/request (a project's admins): ask the hub admins to install it; each gets a notice
-  ``market_install_request`` linking to the plugin's page in the market.
-
-An install downloads the release's bundle ``<id>-<version>.tar.gz`` and its signature ``<id>-<version>.tar.gz
-.sigstore.json`` (or ``.sig.json``) from GitHub, checks that the bundle is the entry's plugin at the release's version
-by the entry's publisher and that the signer the market names signed it (``evo_agents.plugins.market``). A signer the
-hub does not trust for that publisher yet is a 409 unless the admin confirms it (``trust_publisher``): the hub then
-trusts it from now on (``plugin_publishers``, audited as plugin.publisher.add), unless EVO_HUB_PLUGIN_PUBLISHERS_LOCKED
-or the publisher is a core publisher. Then it runs the store's own path: the bundle into the blob store, checked again
-against the publishers it now trusts and this release (``plugin_store.check_bundle``), recorded as a version
-(plugin.publish) and installed or upgraded (plugin.install, plugin.upgrade). A core plugin is never installed from a
-market: it ships in the hub's image. The open requests of the plugin are marked installed.
-"""
+"""Installing a free plugin from a market or a GitHub release, and asking a hub admin to."""
 
 from __future__ import annotations
 
@@ -81,8 +61,6 @@ from evo_agents.plugins.signing import SignatureError, SignatureUnavailable
 
 log = logging.getLogger(__name__)
 
-# Downloading
-
 
 def _refused(exc: Exception) -> HTTPException:
     if isinstance(exc, SignatureError):
@@ -104,13 +82,11 @@ def _release(reader: GitHubMarket, repo: str, version: str | None) -> dict:
 
 
 def download_market(reader: GitHubMarket, item: dict, version: str | None, sigstore) -> CheckedRelease:
-    """The release of market entry ``item``, downloaded and checked against what the market says."""
     assets = release_assets(item["id"], _release(reader, item["repo"], version))
     return check_release(item, assets, reader.download(assets.bundle), reader.download(assets.signature), sigstore)
 
 
 def download_github(reader: GitHubMarket, body: GitHubInstallIn, sigstore) -> tuple[dict, CheckedRelease]:
-    """The release of a GitHub repo, as a market entry the admin's signer stands for, downloaded and checked."""
     release = reader.release(body.repo, body.tag)
     if release is None:
         raise ReleaseError(f"{body.repo} has no release" + (f" tagged {body.tag}" if body.tag else ""))
@@ -132,8 +108,6 @@ def download_github(reader: GitHubMarket, body: GitHubInstallIn, sigstore) -> tu
 
 
 async def _fetched(config: HubConfig, transport, sigstore, fetch, *args):
-    """What ``fetch`` reads of GitHub through ``transport`` (the real GitHub when None); HTTPException when it is
-    refused."""
     reader = GitHubMarket(config, transport=transport)
     try:
         return await asyncio.to_thread(fetch, reader, *args, sigstore)
@@ -148,15 +122,9 @@ async def _download(request: Request, fetch, *args):
     return await _fetched(state.config, getattr(state, "market_transport", None), state.plugin_sigstore, fetch, *args)
 
 
-# Installing
-
-
 async def check_trust(
     engine: AsyncEngine, config: HubConfig, publisher: str, signer: str, confirmed: bool, *, for_one: bool = False
 ) -> tuple[tuple, bool]:
-    """The publishers the hub trusts with ``signer`` for ``publisher``, and whether that signer is new to it; 409 when
-    it is new and not ``confirmed``. For an admin of a self-managed project (``for_one``) the signer is trusted for this
-    release alone and the hub keeps no trust of it: the answer says it is not new."""
     async with engine.begin() as conn:
         trusted = await trusted_publishers(conn, config)
     if trusts(trusted, publisher, signer):
@@ -173,7 +141,6 @@ async def check_trust(
 
 
 async def _place(conn: AsyncConnection, user, name: str, version: str, project_id: int | None = None) -> bool:
-    """Install or upgrade plugin ``name`` to ``version``; whether it was an upgrade. 409 for an older version."""
     row = await find(conn, name, lock=True)
     target = next(v for v in await version_rows(conn, row.id) if v.version == version)  # pyright: ignore[reportOptionalMemberAccess]
     check_placeable(row, target)
@@ -191,10 +158,6 @@ async def _place(conn: AsyncConnection, user, name: str, version: str, project_i
 
 @dataclass(frozen=True)
 class Installing:
-    """What installing a checked release needs, without a request: the hub's engine, config, signature checker,
-    version and blob store (``evo_agents.hub.server.market.service.licenses`` installs a paid plugin from the
-    worker)."""
-
     engine: AsyncEngine
     config: HubConfig
     sigstore: object
@@ -208,7 +171,6 @@ class Installing:
 
 
 async def _scope_plugin(conn: AsyncConnection, name: str, scope: ProjectScope) -> bool:
-    """Refuse a plugin ``name`` the hub or another project holds; whether the store holds none of that name yet."""
     row = await find(conn, name, lock=True)
     if row is None:
         return True
@@ -228,9 +190,6 @@ async def install_checked(
     confirmed: bool,
     scope: ProjectScope | None = None,
 ):
-    """Trust the entry's signer when confirmed, then publish and install the checked release as the store does. For an
-    admin of a self-managed project (``scope``) the plugin is that project's alone and the signer is trusted for this
-    release only."""
     manifest = checked.manifest
     if manifest.tier != "isolated":
         raise Unprocessable(
@@ -270,22 +229,17 @@ async def install_checked(
 async def install_github(
     hub: Installing, transport, user, body: GitHubInstallIn, scope: ProjectScope | None = None
 ) -> MarketInstalled:
-    """Install the release of a GitHub repo ``body`` names, as ``install_from_github`` does, without a request: what
-    approving a proposal of @builder to install a plugin does (``evo_agents.core_plugins.builder``). ``transport``
-    reads GitHub, the real one when None."""
     item, checked = await _fetched(hub.config, transport, hub.sigstore, download_github, body)
     return await install_checked(hub, user, item, checked, body.trust_publisher, scope)
 
 
 async def install_release(request: Request, user, item: dict, checked: CheckedRelease, confirmed: bool):
-    """``install_checked`` with what the request's app holds."""
     return await install_checked(Installing.of(request), user, item, checked, confirmed)
 
 
 async def install_from_market(
     request: Request, source: int, plugin: str, body: MarketInstallIn, user: Principal
 ) -> MarketInstalled:
-    """Install free isolated plugin ``plugin`` of market ``source``, or upgrade it, from its GitHub release."""
     async with request.app.state.engine.begin() as conn:
         item = entry_of(await source_row(conn, source), plugin)
     if item["tier"] != "isolated":
@@ -297,19 +251,13 @@ async def install_from_market(
 
 
 async def install_from_github(request: Request, body: GitHubInstallIn, user: Principal) -> MarketInstalled:
-    """Install the release of the GitHub repo ``body`` names, with what the request's app holds."""
     item, checked = await _download(request, download_github, body)
     return await install_release(request, user, item, checked, body.trust_publisher)
-
-
-# Asking
 
 
 async def request_install(
     engine: AsyncEngine, config: HubConfig, source: int, plugin: str, body: MarketRequestIn, user: Principal
 ) -> MarketRequest:
-    """Ask the hub admins to install plugin ``plugin`` of market ``source`` for project ``body.project``, of which
-    ``user`` is an admin; each hub admin gets a notice, once per open request."""
     async with UnitOfWork(engine) as conn:
         access = await project_access(conn, user, body.project)
         check_admin(access, "asking for a plugin")
@@ -336,8 +284,6 @@ async def request_install(
                 title=f"{user.login} asks for {item['name']} in {body.project}",
                 body=f"{item['name']} ({plugin}) of market {row.repo}, by {item['publisher']['id']}",
                 notice_kind=NOTICE,
-                # Of no project: a hub admin need hold no grant on it to read it (the Inbox shows a project's notices
-                # to its members only); the project is in the title and the details.
                 details={"source": source, "plugin": plugin, "project": body.project},
                 link=f"/market/{source}/{plugin}",
             )

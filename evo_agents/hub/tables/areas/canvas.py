@@ -1,50 +1,4 @@
-"""The tables of the core plugin canvas (0073, 0075, 0076, 0077, 0078, 0135), which ``evo_agents.hub.tables.core`` adds to its
-metadata as ``tables.canvas``: queries name them there (``tables.canvas.claims``). The plugin's code is
-``evo_agents.hub.server.canvas``; the hub owns the tables because its one chain of migrations creates them
-(``docs/plugins.md``, Core plugins).
-
-- canvas_canvases: the Lean Canvas of one product of a project: its slug (unique in the project), the product's name,
-  a description, the label every row of it carries (the project's by default), who made it, and when an admin
-  archived it.
-- canvas_claims: each claim of a canvas as it is now: its number (1 and up within the project, shown ``CL-<n>`` and
-  never given again), its cell (one of the nine of a Lean Canvas), its place in the cell, its text, status, confidence
-  and test card, its rev (1 and up, one more on every change) and when it was archived; and what it links (0078): the
-  codes of the use cases of the plugin srs that realize it and the keys of the project's signals that measure it, and
-  the codes of the problems of the project it answers (0135) and of the opportunities it links (0145), each sorted, as its rev's content holds them.
-- canvas_claim_revs: every rev of every claim, never changed: the whole content of the claim at that rev, what kind of
-  change made it (``undo_of`` names the rev an undo took back), and its provenance: a person, an agent or the hub, the
-  member the write was made for, the run with its runtime and model, the chat message that asked for it, and why.
-- canvas_evidence: the evidence of a claim, only ever added: its kind, which way it points, a summary, a link, the day
-  it was taken, whether it is synthetic (always, for a simulation), its provenance, the writer who confirmed what an
-  agent added, and when and why it was withdrawn. Evidence is no part of a rev: adding some leaves the claim's rev.
-- canvas_proposals (0075): a change of a claim at the rev it was read at, or a new claim, that an agent or the hub
-  proposes instead of writing it (a task run of @strategist, the value check, later the Loop): the fields it sets,
-  why, whether it rests on simulated users, its provenance, the evidence a value check proposed it on (0076), and what
-  became of it: open, accepted by a writer (the claim and the rev that wrote it), rejected (by whom and why), or stale
-  once the claim changed since its rev.
-- canvas_judgings (0076): each item a judging run of @strategist puts before it for one claim: a piece of feedback of
-  the signal key the claim's test card names, or a neutral interview, experiment or market figure of the claim; what
-  the run read of it, its label, whether it is synthetic or rests on a signal a run pushed, when it was measured, the
-  run (the judging pass), and once judged the verdict (supports, contradicts, irrelevant), why, and the evidence of
-  kind feedback the hub wrote from it.
-
-The value check (0076) also writes evidence: ``basis`` says what a piece the hub wrote rests on (the figures of a check
-of the test card, or the item judged), and ``rests_on_run`` marks one that rests on signals the agent of a run pushed,
-which never validates a claim.
-
-- canvas_baselines (0077): the baselines of a canvas, numbered 1 and up within it: a weekly one the plugin's job
-  proposes (its ISO week, unique in the canvas, the moment it was due and the time zone it was due in) or one a writer
-  opens for a claim at once (``push``, by whom); proposed, approved once every item has a decision, or expired when the
-  next week's came first; and once approved its snapshot, never changed: each claim not archived with its code, its
-  rev, the status in effect and the SHA-256 of its content.
-- canvas_baseline_items (0077): one claim of a baseline and what it asks: a change of status members made since the
-  status in effect (``status``), a status the value check proposed (``value_check``, its proposal), a test card past
-  its deadline without real evidence (``overdue``, extended or retired), or a new claim at assumption, included as it is
-  (``new``); the status in effect, the status the claim was at, the one asked, its rev, its evidence, the members who
-  changed its status since and so may not decide it, and the decision: who, when, why, a new deadline, the rev it wrote.
-
-canvas_claim_revs.baseline_id (0077) names the baseline whose decision wrote a rev (change ``baseline``).
-"""
+"""Tables of the core plugin canvas (Lean Canvas claims, revisions, evidence, proposals, judgings, baselines)."""
 
 from __future__ import annotations
 
@@ -71,7 +25,7 @@ from sqlalchemy.dialects.postgresql import ARRAY, JSONB
 
 from evo_agents.hub.tables.columns import fkey
 
-CELLS = (  # canvas_claims.cell: the nine cells of a Lean Canvas, in the order a canvas shows them
+CELLS = (
     "problem",
     "customer_segments",
     "unique_value_proposition",
@@ -82,55 +36,53 @@ CELLS = (  # canvas_claims.cell: the nine cells of a Lean Canvas, in the order a
     "key_metrics",
     "unfair_advantage",
 )
-STATUSES = ("assumption", "testing", "validated", "invalidated", "retired")  # canvas_claims.status
-CONFIDENCES = ("low", "medium", "high")  # canvas_claims.confidence
-DELIVERIES = ("code", "action")  # canvas_claims.delivery (plan problem-intake): how a solution claim is delivered
+STATUSES = ("assumption", "testing", "validated", "invalidated", "retired")
+CONFIDENCES = ("low", "medium", "high")
+DELIVERIES = ("code", "action")
 DEFAULT_DELIVERY = "code"
-CHANGES = (  # canvas_claim_revs.change
+CHANGES = (
     "create",
     "edit",
     "archive",
     "unarchive",
     "undo",
     "import",
-    "proposal",  # a writer accepted a proposal (plan living-lean-canvas, step 5)
-    "baseline",  # the decision on an item of a baseline (step 6)
+    "proposal",
+    "baseline",
 )
-ACTORS = ("person", "agent", "hub")  # who wrote a rev or evidence
+ACTORS = ("person", "agent", "hub")
 EVIDENCE_KINDS = ("signal", "feedback", "interview", "experiment", "market", "doc", "simulation")
-DIRECTIONS = ("supports", "contradicts", "neutral")  # canvas_evidence.direction
-SLUG = r"^[a-z0-9][a-z0-9-]{0,99}$"  # canvas_canvases.slug
-MAX_NAME_CHARS = 200  # of a canvas's product
+DIRECTIONS = ("supports", "contradicts", "neutral")
+SLUG = r"^[a-z0-9][a-z0-9-]{0,99}$"
+MAX_NAME_CHARS = 200
 MAX_DESCRIPTION_CHARS = 10_000
-MAX_TEXT_CHARS = 2_000  # of a claim
-MAX_REASON_CHARS = 1_000  # of a rev, and of withdrawing evidence
-MAX_SUMMARY_CHARS = 4_000  # of evidence
+MAX_TEXT_CHARS = 2_000
+MAX_REASON_CHARS = 1_000
+MAX_SUMMARY_CHARS = 4_000
 MAX_URL_CHARS = 2_000
-PROPOSAL_KINDS = ("create", "change")  # canvas_proposals.kind: a new claim, or a change of one at its base_rev
-PROPOSAL_STATUSES = ("open", "accepted", "rejected", "stale")  # canvas_proposals.status
-VERDICTS = ("supports", "contradicts", "irrelevant")  # canvas_judgings.verdict
-JUDGED_SOURCES = ("signal", "evidence")  # canvas_judgings.source: a piece of feedback, or a claim's evidence
-JUDGED_EVIDENCE_KINDS = ("interview", "experiment", "market")  # the neutral evidence a judging run judges
-MAX_JUDGED_TEXT_CHARS = 4_096  # of what a judging run reads of an item: feedback is at most 4 KiB in UTF-8
-BASELINE_KINDS = ("weekly", "push")  # canvas_baselines.kind: the job's, or a writer's for one claim at once
-BASELINE_STATUSES = ("proposed", "approved", "expired")  # canvas_baselines.status
-ITEM_KINDS = ("status", "value_check", "overdue", "new")  # canvas_baseline_items.kind
-DECISIONS = (  # canvas_baseline_items.decision
-    "accepted",  # the status asked takes effect (status, value_check)
-    "rejected",  # the status in effect stays, the claim goes back to it (status, value_check)
-    "deferred",  # to the next baseline (any item a member decides)
-    "extended",  # an overdue test card gets a new deadline (overdue)
-    "retired",  # an overdue claim goes to retired (overdue)
-    "included",  # a new claim at assumption, as it is, with no member deciding (new)
+PROPOSAL_KINDS = ("create", "change")
+PROPOSAL_STATUSES = ("open", "accepted", "rejected", "stale")
+VERDICTS = ("supports", "contradicts", "irrelevant")
+JUDGED_SOURCES = ("signal", "evidence")
+JUDGED_EVIDENCE_KINDS = ("interview", "experiment", "market")
+MAX_JUDGED_TEXT_CHARS = 4_096
+BASELINE_KINDS = ("weekly", "push")
+BASELINE_STATUSES = ("proposed", "approved", "expired")
+ITEM_KINDS = ("status", "value_check", "overdue", "new")
+DECISIONS = (
+    "accepted",
+    "rejected",
+    "deferred",
+    "extended",
+    "retired",
+    "included",
 )
-WEEK = r"^[0-9]{4}-W[0-9]{2}$"  # canvas_baselines.week: an ISO week, as 2026-W43
-MAX_TIME_ZONE_CHARS = 64  # of canvas_baselines.time_zone, an IANA zone
+WEEK = r"^[0-9]{4}-W[0-9]{2}$"
+MAX_TIME_ZONE_CHARS = 64
 
 
 @dataclass(frozen=True)
 class CanvasTables:
-    """The tables of the core plugin canvas, by what each holds."""
-
     canvases: Table
     claims: Table
     revs: Table
@@ -186,11 +138,11 @@ def _claims(metadata: MetaData) -> Table:
         Column("created_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
         Column("updated_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
         Column("archived_at", DateTime(timezone=True)),
-        Column("use_cases", ARRAY(Text), nullable=False, server_default="{}"),  # 0078
-        Column("signal_keys", ARRAY(Text), nullable=False, server_default="{}"),  # 0078
-        Column("problems", ARRAY(Text), nullable=False, server_default="{}"),  # 0135
-        Column("opportunities", ARRAY(Text), nullable=False, server_default="{}"),  # 0145
-        Column("delivery", Text, nullable=False, server_default="code"),  # 0139
+        Column("use_cases", ARRAY(Text), nullable=False, server_default="{}"),
+        Column("signal_keys", ARRAY(Text), nullable=False, server_default="{}"),
+        Column("problems", ARRAY(Text), nullable=False, server_default="{}"),
+        Column("opportunities", ARRAY(Text), nullable=False, server_default="{}"),
+        Column("delivery", Text, nullable=False, server_default="code"),
         fkey(name, "project_id", "projects", ondelete="RESTRICT"),
         fkey(name, "canvas_id", "canvas_canvases", ondelete="CASCADE"),
         fkey(name, "created_by", "users", ondelete="RESTRICT"),
@@ -409,8 +361,6 @@ def _baseline_items(metadata: MetaData) -> Table:
 
 
 def canvas_tables(metadata: MetaData) -> CanvasTables:
-    """The tables of the core plugin canvas, added to ``metadata`` (which holds projects, users, runs and
-    chat_messages already; signal_keys and signals, which canvas_judgings names, are added after them)."""
     return CanvasTables(
         canvases=_canvases(metadata),
         claims=_claims(metadata),

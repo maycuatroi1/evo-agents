@@ -1,7 +1,4 @@
-"""The machines of the workers a member lists (GET /v1/machines): the workers they see, as GET /v1/workers shows them
-(``service.workers.listed``) and not revoked, grouped by their machine's key (``evo_agents.hub.machines.key``), with
-the newest figures their heartbeats gave and the states ``machines.states`` gives; and one machine with its samples
-over a range (GET /v1/machines/{key})."""
+"""The machines of the workers a member lists, grouped by machine key."""
 
 from __future__ import annotations
 
@@ -71,7 +68,6 @@ def _beat(worker: Worker) -> datetime:
 
 
 def _newest(group: list[Worker], part: str) -> dict | None:
-    """The ``part`` of health the worker that sent a heartbeat last gave, of those that gave one."""
     beating = sorted((w for w in group if (w.health or {}).get(part)), key=_beat)
     return dict(beating[-1].health[part]) if beating else None
 
@@ -119,7 +115,6 @@ async def _verdicts(conn: AsyncConnection, groups: dict[str, list[Worker]], now:
 
 
 async def listed(engine: AsyncEngine, user: Principal) -> Machines:
-    """The machines of the workers ``user`` lists, those that need a person first, and what needs one."""
     async with UnitOfWork(engine) as conn:
         groups = _grouped(await _listed(conn, user))
         now = await samples.now(conn)
@@ -151,9 +146,6 @@ def _daemons(group: list[Worker]) -> list[MachineDaemon]:
 
 
 async def shown(engine: AsyncEngine, user: Principal, key: str, span: str, worker: int | None = None) -> MachineDetail:
-    """Machine ``key`` as ``user`` sees it, with its samples over ``span`` (RANGES) and its heartbeat over the last 24
-    hours, that of its worker ``worker`` alone when given; 404 when none of the workers ``user`` lists runs on it, or
-    ``worker`` is not one of them."""
     length, minutes = RANGES[span]
     async with UnitOfWork(engine) as conn:
         group = _grouped(await _listed(conn, user)).get(key)

@@ -1,38 +1,4 @@
-"""The routes of the plugin srs, under /v1/x/srs/<project>/ for a member with a grant on a project that enabled it
-(the hub checks both first, ``evo_agents.hub.server.plugins.service.extension``; a project that did not enable it answers 404).
-
-Readers read: the documents, a document with its versions, a version whole with its problems, an item, the difference
-between two versions, a version as Markdown, the comments. Writers import Markdown, save versions, submit them (each
-submit, in every round, hands @ba its review, ``auto_review``), review them (never one they wrote a version of since
-the one approved last, unless the config's ``self_approval`` is on) and comment; dropping a coded item takes an admin.
-An admin also retires items by their codes (POST .../documents/{slug}/retire, ``dry_run`` to see what would go): the
-next version, a draft saved as any other, without those items and their subtrees. The author of a version in review,
-or an admin, withdraws it (POST .../versions/{n}/withdraw), for good. An admin archives a document (POST
-.../documents/{slug}/archive) and unarchives it (POST .../unarchive): an archived one is out of the list of documents
-unless ``all`` asks for it, still read by its slug, and refuses every write with 409 (``store.writable``). Approving a
-version, archiving a document and unarchiving it queue a build of the project's knowledge graph, which reads the
-approved versions of the documents not archived. Readers read the conflicts @ba found in a document (GET
-.../documents/{slug}/findings, ``status`` to keep one status), and an admin waives an open one (POST
-.../findings/{id}/waive) with a reason. Approving a version answers 409 while the document has an open finding of level
-decide, or @ba's review of the version's round is queued or running (``findings.approval_hold``), unless the config's
-``wait_for_ba`` is off; a request for changes is never held. With the config's ``owners``, a use case of a group named
-there is reviewed by its owners and the project's admins alone. Approving a version emits ``srs.version.approved`` in the same transaction (``events``); in a project
-that enables the plugin tasks, the plugin's handler of that event keeps its tasks in step when the hub delivers it
-(``handlers.on_version_approved``, then ``auto_tasks.approved``, with the version approved before it and the
-approver): frame tasks of its new use cases, comments and cancellations, and @ba's split run. A writer sends one
-use case to review on its own (POST
-.../documents/{slug}/use-cases/{ref}/submit): the revision it has in the latest version, which @ba reviews alone and
-reviewers approve into the approved baseline without waiting for the rest of the version. Every use case answered
-carries its revision (``rev``), the revision the baseline holds (``released``) and the link of its review. Reads go
-through the sink X-Evo-Sink names, else the project's hub sink. A refusal is the hub's error body, with the problems
-that refused it (or a conflict's two texts) in ``detail``.
-
-Each use case has acceptance criteria in a version, ac1 and up from its expectation (``service.acceptance``): readers
-read them with their results (GET .../documents/{slug}/acceptance, .../use-cases/{ref}/acceptance); a writer or the
-agent of a run records a result, passed or failed with evidence and an environment (POST
-.../use-cases/{ref}/acceptance/{criterion}), or clears it (.../clear); a writer who is no run's agent waives it with a
-reason (.../waive).
-"""
+"""The routes of the plugin srs, under /v1/x/srs/<project>/ (``docs/srs-plugin.md``, Routes)."""
 
 from __future__ import annotations
 
@@ -93,7 +59,6 @@ router = APIRouter(tags=["plugins"], responses={401: {"model": ErrorBody}, **REF
 
 
 async def _answer(request: Request, work):
-    """``work(conn)`` in one transaction; a refusal as the hub's error body, nothing written."""
     try:
         async with UnitOfWork(request.app.state.engine) as conn:
             return await work(conn)
@@ -102,9 +67,6 @@ async def _answer(request: Request, work):
         return error_response(request, exc.status, exc.message, detail=detail)
     except IntegrityError:
         return error_response(request, 409, RACE)
-
-
-# Reading
 
 
 @router.get("/{project}/documents", response_model=list[SrsDocumentSummary])
@@ -222,9 +184,6 @@ async def export_version(
         return await reading.export_version(conn, user, project, slug, version, anchors, sink)
 
     return await _answer(request, work)
-
-
-# Writing
 
 
 @router.post("/{project}/import", response_model=SrsImportResult)
@@ -377,8 +336,6 @@ async def withdraw_version(
 
 
 async def _archived(request: Request, project: str, slug: str, user: Principal, sink: str | None, archived: bool):
-    """Archive document ``slug`` of ``project`` or unarchive it, queue a build of the knowledge graph, which leaves
-    archived documents out, and answer the document."""
 
     async def work(conn):
         return await writing.archive(conn, request.app.state.jobs, user, project, slug, sink, archived)
@@ -398,9 +355,6 @@ async def archive_document(request: Request, project: ProjectName, slug: Slug, u
 async def unarchive_document(request: Request, project: ProjectName, slug: Slug, user: CurrentUser, sink: Sink = None):
     """Open an archived document again, as an admin of the project. 409 when it is not archived."""
     return await _archived(request, project, slug, user, sink, False)
-
-
-# Comments
 
 
 @router.get("/{project}/documents/{slug}/comments", response_model=list[SrsComment])
@@ -473,9 +427,6 @@ async def reopen_comment(
     return await _resolved(request, project, slug, comment_id, user, sink, reopen=True)
 
 
-# Findings
-
-
 @router.get("/{project}/documents/{slug}/findings", response_model=list[SrsFinding])
 async def list_findings(
     request: Request,
@@ -532,9 +483,6 @@ async def waive_finding(
         return await writing.waive_finding(conn, user, project, slug, finding_id, body, sink)
 
     return await _answer(request, work)
-
-
-# Acceptance criteria of use cases
 
 
 @router.get("/{project}/documents/{slug}/acceptance", response_model=list[SrsUseCaseAcceptance])

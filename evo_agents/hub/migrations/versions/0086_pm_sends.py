@@ -1,22 +1,4 @@
-"""What the plugin pm sent, and the notices pm_daily and pm_escalation: pm_sends.
-
-Revision ID: 0086
-Revises: 0085
-Create Date: 2026-10-21
-
-The names below are copies of ``evo_agents.hub.tables_pm`` and ``evo_agents.hub.runs`` as of this revision, never
-imports, so a later change to them takes a new revision. Every statement is an Alembic operation on SQLAlchemy Core
-expressions.
-
-pm_sends (plan pm-daily-tracking, criterion a6) holds one row for each thing pm sent a project on a day: the digest
-(kind ``digest``, ``key`` empty) or the escalation of one blocker (kind ``escalation``, ``key`` names the blocker:
-``blocker:<id>`` of a blocker set by hand, ``decision:<id>`` of an open decision). The unique key (project, day, kind,
-key) is what lets the job run again, or twice, and send nothing more. The notice kinds ``pm_daily`` (the digest, in
-the Inbox of the PM) and ``pm_escalation`` (a blocker to escalate, in the Inbox of the PM and of the one waited on)
-join the check of notifications.notice_kind.
-
-Going back deletes the notices of the two kinds, puts the check of 0084 back and drops the table.
-"""
+"""What the plugin pm sent, and the notices pm_daily and pm_escalation: pm_sends."""
 
 import sqlalchemy as sa
 from alembic import op
@@ -27,9 +9,9 @@ branch_labels = None
 depends_on = None
 
 TABLE = "pm_sends"
-KINDS = ("digest", "escalation")  # evo_agents.hub.tables_pm.KINDS
-NOTICES = ("pm_daily", "pm_escalation")  # evo_agents.hub.runs.NOTICE_KINDS
-NOTICE_KINDS_0084 = (  # notifications_notice_kind_check as 0084 set it
+KINDS = ("digest", "escalation")
+NOTICES = ("pm_daily", "pm_escalation")
+NOTICE_KINDS_0084 = (
     "push_default_branch",
     "merge_default_branch",
     "plan_finished",
@@ -45,7 +27,7 @@ NOTICE_KINDS_0084 = (  # notifications_notice_kind_check as 0084 set it
     "canvas_baseline",
     "merge_paused",
 )
-NOTICE_KINDS = (*NOTICE_KINDS_0084, *NOTICES)  # evo_agents.hub.runs.NOTICE_KINDS
+NOTICE_KINDS = (*NOTICE_KINDS_0084, *NOTICES)
 
 col = sa.column
 

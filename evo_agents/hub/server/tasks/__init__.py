@@ -1,40 +1,4 @@
-"""The core plugin tasks: a project's backlog on the hub, with sprints, people and links (criterion a3 of plan
-srs-tasks-plugins; ``docs/plugins.md``, Core plugins).
-
-A task has a number in the project (shown with the config's prefix, ``T-42``), a type, a title, a description, a
-status from the project's list of statuses, a priority, a due date, a sprint and a parent; its assignees and its BA,
-QA and Dev, each a member with a grant on the project; and links: to a coded item of the plugin srs while the project
-enables it (``UC ORD-3``, ``BR ORD3-2``, a screen, an NFR), to a step of a plan, to a run, and to a pull or merge
-request. A step's status is read from the plan each time a task is shown, never copied; when a step turns done, the
-hub's ``plan.step`` event (granted ``plans:read``) writes it into the history of every task linked to it, and the
-config's ``on_steps_done`` moves a task to a status once every step it links is done. Every change of a task is a row
-of its history, with who made it, or the hub and why.
-
-The routes are under /v1/x/tasks/<project>/ (``routes``) for members with a grant on a project that enabled the
-plugin; readers read, writers write. The hub's web shows them on the plugin's native pages (``PAGES``): the board of
-a sprint by status, the backlog by sprint, the caller's own tasks, a task whole with its links, history and comments,
-and the import. ``evo-agents hub task list|show|create|edit|import`` is their client; an import reads ``evo-tasks/1``
-JSON once, linking its tasks to use cases by code. The tables are the hub's
-(``evo_agents.hub.tables.areas.tasks``, migration 0047), every task carrying its label, the project's by default. Every task
-is a Ticket of the project's knowledge graph (``kg``), which implements the use cases and requirements it links to and
-is implemented by the plan steps it links to.
-
-A member put in a slot of a task by someone else is told: the notice ``tasks_assigned`` (``NOTICE_KINDS``, sent
-through the core plugin API like any core plugin's, ``service.notices``) reaches their Inbox and every channel of theirs
-that is on. An import tells each member once, whatever the number of tasks.
-
-The tool ``tasks__create`` of the hub's /mcp (``agent``) makes a task for the member an agent works for: the agent
-of a chat run, such as @ba of the plugin srs making a task of a use case, for the member who mentioned it, while that
-member holds writer; and the run of @ba that splits the frame tasks of an approved SRS version into child tasks
-(``parent``), for the member who approved it. The plugin srs makes those frame tasks itself, through the hub's tables,
-when a version is approved (``evo_agents.hub.server.srs.service.auto_tasks``).
-
-The hub imports this package for the manifest only. Its modules are in layers, each importing only those below it:
-``routes`` (the API), ``agent`` (the tool, its table ``TOOLS``), ``kg`` (the knowledge graph's tickets) and ``events``
-(the plan steps done) on top; then ``service``, which checks and decides (the config in ``service.project``, reads,
-writes, links, blockers, the import); then ``repository``, which holds every SQL statement; then ``models``, the API's
-Pydantic models, the rows and the values every layer shares. See docs/structure.md, section Package boundaries.
-"""
+"""The core plugin tasks: a project's backlog on the hub, with sprints, people and links (``docs/tasks-plugin.md``)."""
 
 from evo_agents.hub.server.base.tools import Tool, Tools
 
@@ -42,8 +6,8 @@ SERVER = "evo_agents.hub.server.tasks.routes"
 AGENT = "evo_agents.hub.server.tasks.agent"
 EVENTS = "evo_agents.hub.server.tasks.events"
 KG = "evo_agents.hub.server.tasks.kg"
-GROUPS = ("todo", "doing", "review", "done", "cancelled")  # what a status means, whatever a project names it
-FINISHED = ("done", "cancelled")  # the groups of a task nobody works on any more
+GROUPS = ("todo", "doing", "review", "done", "cancelled")
+FINISHED = ("done", "cancelled")
 DEFAULT_STATUSES = (
     {"key": "backlog", "name": "Backlog", "group": "todo"},
     {"key": "todo", "name": "To do", "group": "todo"},
@@ -54,8 +18,8 @@ DEFAULT_STATUSES = (
 )
 DEFAULT_TYPES = ("task", "bug", "story")
 PREFIX = r"^[A-Z][A-Z0-9]{0,9}$"
-KEY = r"^[a-z][a-z0-9_]{0,39}$"  # evo_agents.hub.tables.areas.tasks.KEY
-PRIORITIES = ("urgent", "high", "medium", "low")  # evo_agents.hub.tables.areas.tasks.PRIORITIES
+KEY = r"^[a-z][a-z0-9_]{0,39}$"
+PRIORITIES = ("urgent", "high", "medium", "low")
 
 _KEY = {"type": "string", "pattern": KEY}
 
@@ -145,9 +109,6 @@ TABLES = (
     ("tasks_comments", "Comments on a task"),
 )
 
-# The native pages of the hub's web (web/src/app/(app)/p/[project]/x/tasks, web/src/components/tasks): the board, with
-# a task's page and the form of a new task under it, in the Development cycle of the project's menu; the backlog, the
-# caller's own tasks and the import, reached from the board's tabs.
 PAGES = {
     "board": {
         "title": "Tasks",
@@ -160,15 +121,13 @@ PAGES = {
     "import": {"title": "Import tasks", "icon": "kanban", "menu": False},
 }
 
-# The kinds of notice the plugin sends (``service.notices``), which members' notification settings list
-# (docs/plugin-notices.md).
 ASSIGNED = "tasks_assigned"
 NOTICE_KINDS = (
     {
         "name": ASSIGNED,
         "title": "A task was assigned to you",
         "description": "Someone put you in a slot of a task (assignee, BA, QA or Dev), or an import named you in tasks.",
-        "default_tier": "now",  # it asks for an act: sent to chat channels at once until the member chooses
+        "default_tier": "now",
     },
 )
 

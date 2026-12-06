@@ -1,16 +1,4 @@
-"""Where a project's harness and repos sit relative to a workspace, so any machine can find them.
-
-Revision ID: 0002
-Revises: 0001
-Create Date: 2026-10-04
-
-``hub project register`` sends the harness.yaml name of the cluster, the workspace (``~/github`` rather than one
-machine's home directory when it is under the home), and the paths of the harness root and of every repo relative
-to that workspace. ``hub registry pull`` turns them back into absolute paths on the machine it runs on. The
-columns are NULL for a project registered without them, which ``hub registry pull`` skips.
-
-The statements go through SQLAlchemy's text(): no percent signs, and no colon directly before a word.
-"""
+"""Where a project's harness and repos sit relative to a workspace, so any machine can find them."""
 
 from alembic import op
 
@@ -19,7 +7,7 @@ down_revision = "0001"
 branch_labels = None
 depends_on = None
 
-PATH = r"text CHECK (char_length({0}) BETWEEN 1 AND 4096 AND {0} !~ '[\x01-\x1f\x7f]')"  # no control characters
+PATH = r"text CHECK (char_length({0}) BETWEEN 1 AND 4096 AND {0} !~ '[\x01-\x1f\x7f]')"
 
 UPGRADE = (
     f"""

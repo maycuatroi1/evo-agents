@@ -1,22 +1,4 @@
-"""The cron jobs of a project and their fires, and the cron job of a run.
-
-Revision ID: 0243
-Revises: 0242
-Create Date: 2026-11-12
-
-The names below are copies of ``evo_agents.hub.tables_cron`` as of this revision, never imports, so a later change to
-them takes a new revision.
-
-cron_jobs holds each cron job of a project (plan hub-cron-jobs, criterion a1): its name, unique in the project, five
-cron fields and IANA time zone, the kind of work it starts (agent, plan or command) with what that kind needs, its
-owner, its revision, and its pause (when, by whom, why). cron_fires holds each fire of a job, one per (job, scheduled
-minute), with its outcome (started, busy, missed or refused; NULL until the hub handled it), why, and the run it
-started. runs gain cron_job_id, the job whose fire queued the run. A project's jobs go with the project and a job's
-fires with the job; a run or a person deleted under them leaves them, the link cleared, and an owner deleted takes
-their jobs.
-
-Going back drops the two tables and the column of runs.
-"""
+"""The cron jobs of a project and their fires, and the cron job of a run."""
 
 import sqlalchemy as sa
 from alembic import op

@@ -7,7 +7,7 @@ from pydantic import AwareDatetime, BaseModel
 
 SIGNAL_KEY = "context.answer_reuse"
 SIGNAL_SOURCE = "context-answers"
-INGEST_KEY = "context-answers"  # the project's ingest key the signal comes through, made on first use
+INGEST_KEY = "context-answers"
 DEFAULT_WEEKS = 8
 MAX_WEEKS = 52
 

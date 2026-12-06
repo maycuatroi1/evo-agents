@@ -1,10 +1,4 @@
-"""What the routes of push do with a member's devices, bound to the token they called with: add one (a browser's Web
-Push subscription, an APNs token with its topic and environment, or an FCM token; one the caller has is refreshed, one
-another member had moves to the caller; at most ``models.MAX_DEVICES``, else 409), list those that reach them, remove
-one, and push a test notification to one now. A device its push service no longer knows is removed on a test, and a
-kind whose sender is off answers 503. Adding and removing are audited as push_device.add and push_device.remove,
-naming the device's id and kind, never its endpoint or token. ``push_config`` says what a client needs to subscribe.
-"""
+"""Adding, listing, removing and testing a member's push devices."""
 
 from __future__ import annotations
 
@@ -35,7 +29,6 @@ log = logging.getLogger(__name__)
 
 
 def _address(body) -> tuple[str, dict]:
-    """The address and the params of the device ``body`` describes, as push_devices keeps them."""
     if body.kind == WEBPUSH:
         keys = body.subscription.keys
         return body.subscription.endpoint, {"p256dh": keys.p256dh, "auth": keys.auth}
@@ -70,14 +63,12 @@ async def _record(conn, user: Principal, action: str, device_id: int, kind: str)
 
 
 def push_config(config) -> PushConfig:
-    """The public VAPID key and the senders that are on, on a hub configured with ``config``."""
     senders = senders_on(config)
     key = webpush.public_key(config.vapid_private_key) if senders[WEBPUSH] else None
     return PushConfig(vapid_public_key=key, senders=PushSenders(**senders))
 
 
 async def add_device(engine, user: Principal, body) -> PushDevice:
-    """Add the push device ``body`` describes to ``user``'s, or refresh it."""
     address, params = _address(body)
     async with engine.begin() as conn:
         added = await repository.add_device(
@@ -99,14 +90,12 @@ async def add_device(engine, user: Principal, body) -> PushDevice:
 
 
 async def list_devices(engine, user: Principal) -> PushDeviceList:
-    """``user``'s push devices that push reaches, newest first."""
     async with engine.begin() as conn:
         rows = await repository.devices_of(conn, user.user_id)
     return PushDeviceList(devices=[_device(row, user.token_id) for row in rows])
 
 
 async def remove_device(engine, user: Principal, device_id: int) -> None:
-    """Remove ``user``'s push device ``device_id``; 404 when they have none of that id."""
     async with engine.begin() as conn:
         removed = await repository.remove_device(conn, device_id, user.user_id)
         if removed is None:
@@ -116,7 +105,6 @@ async def remove_device(engine, user: Principal, device_id: int) -> None:
 
 
 def _sender(kind: str, config) -> PushSender:
-    """An instance of the sender of devices of ``kind``; 503 when the hub sends to none of them now."""
     cls = channel_class(kind)
     if cls is None or not issubclass(cls, PushSender):
         raise HTTPException(503, f"this hub does not send to {kind} devices yet")
@@ -127,7 +115,6 @@ def _sender(kind: str, config) -> PushSender:
 
 
 async def try_device(engine, config, user: Principal, device_id: int) -> PushTestResult:
-    """Push a test notification to ``user``'s device ``device_id`` now, on a hub configured with ``config``."""
     async with engine.begin() as conn:
         device = await repository.device_of(conn, user.user_id, device_id)
     if device is None:
@@ -144,7 +131,7 @@ async def try_device(engine, config, user: Principal, device_id: int) -> PushTes
                 await _record(conn, user, audit.PUSH_DEVICE_REMOVE, device.id, device.kind)
         log.info("push device gone on a test", extra={"login": user.login, "kind": device.kind})
         return PushTestResult(sent=False, removed=True, error=_said(exc))
-    except Exception as exc:  # whatever the push service or the network did is the answer, not a 500
+    except Exception as exc:
         log.info("test push not sent", extra={"login": user.login, "kind": device.kind}, exc_info=True)
         return PushTestResult(sent=False, removed=False, error=_said(exc))
     async with engine.begin() as conn:

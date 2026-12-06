@@ -14,7 +14,6 @@ from evo_agents.hub.tables import core as tables
 
 
 async def findings(conn: AsyncConnection, project_id: int, lenses: list[str] | None) -> list:
-    """The SCAN newest findings of the project, of ``lenses`` when given, with the night of their run."""
     f, r = tables.findings, tables.runs
     query = (
         select(
@@ -37,8 +36,6 @@ async def findings(conn: AsyncConnection, project_id: int, lenses: list[str] | N
 
 
 async def proposals_naming(conn: AsyncConnection, project_id: int, ids: list[int]) -> list:
-    """The proposals of the project that name any of findings ``ids``, oldest first, with their change's state, its
-    merge and the ledger's latest outcome of it."""
     p, c, lg = tables.proposals, tables.curator_changes, tables.curator_ledger
     outcome = (
         select(lg.c.outcome)
@@ -68,7 +65,6 @@ async def proposals_naming(conn: AsyncConnection, project_id: int, ids: list[int
 
 
 async def rejected_lately(conn: AsyncConnection, project_id: int) -> list:
-    """The SCAN newest proposals of the project rejected in the last REJECTED_DAYS days."""
     p = tables.proposals
     query = (
         select(p.c.id, p.c.lens, p.c.kind, p.c.title, p.c.note, p.c.answered_at, p.c.label)

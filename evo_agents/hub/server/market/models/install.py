@@ -14,7 +14,7 @@ from evo_agents.hub.server.plugins.models.publishers import SIGNER
 from evo_agents.hub.server.plugins.models.store import Plugin
 from evo_agents.plugins.market import REPO
 
-NOTICE = "market_install_request"  # evo_agents.hub.runs.core.NOTICE_KINDS
+NOTICE = "market_install_request"
 NOTHING_INSTALLED = "nothing was installed"
 VERSION = r"^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-[0-9A-Za-z.-]{1,40})?$"
 TAG = r"^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$"

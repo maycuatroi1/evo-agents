@@ -13,7 +13,7 @@ from evo_agents.hub.server.errors import ErrorBody
 
 REFUSALS: dict[int | str, dict[str, Any]] = {code: {"model": ErrorBody} for code in (403, 404, 409, 422)}
 KIND_PATTERN = r"^[a-z][a-z0-9_-]{0,62}$"
-MAX_EXTERNAL_CHARS = 200  # migration 0165
+MAX_EXTERNAL_CHARS = 200
 UNLINKED_VIA = ("web", "cli", "bot", "admin")
 READS, WRITES = "chats:read", "chats:write"
 FROM_SESSION = (
@@ -29,8 +29,6 @@ NOT_GRANTED = (
 GROUP_TAKEN = "that group is bridged to a chat already: unbridge it there first"
 NO_BRIDGE = "chat {chat} has no bridge {bridge}"
 BRIDGE_STATES = ("active", "paused")
-# The key of a bridge's state that bounds the turns of bots in one thread of its group, which a chat admin sets here and
-# the group with the channel's own command (the Telegram plugin's /botturns): 0 for no bound, at most MAX_BOT_TURNS.
 BOT_TURNS_KEY = "bot_turns"
 MAX_BOT_TURNS = 1000
 NOT_BRIDGE_ADMIN = "changing a bridge of chat {chat} needs the admin role on every project of its agents: {names}"
@@ -61,7 +59,6 @@ class ChatBridgeCode(BaseModel):
 
 
 def external_id(value) -> str:
-    """``value``, the id of a group or of a message there, as the hub keeps it: 1 to MAX_EXTERNAL_CHARS characters."""
     if isinstance(value, bool) or not isinstance(value, (str, int)):
         raise ValueError("an external id is a string or an integer")
     text = str(value)

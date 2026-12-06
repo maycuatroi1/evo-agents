@@ -204,7 +204,11 @@ from a member's secret (`evo_agents.hub.server.kg.repository.entity_key`): a liv
 `OPENROUTER_API_KEY`, or a provider account whose base URL is on `openrouter.ai`, either bound to the project for any
 worker or owned by the member who created the project, so a project made from an upload uses its creator's key. The
 key stays in the build's memory: it is never put in the worker's environment, a log line, a blob, the coverage (which
-names `key_from: secret:<id>` alone) or a prompt, and an error of the endpoint is kept with the key cut out. Without a
+names `key_from: secret:<id>` alone) or a prompt, and an error of the endpoint is kept with the key cut out. Since a
+writer of the settings names both `url` and `key_env`, a key goes only to its own host: the url must be https, an env
+secret answers only when its variable is one of `KEY_HOSTS` and the url is on that variable's host (`OPENROUTER_API_KEY`
+to `openrouter.ai`, never `GITHUB_TOKEN` anywhere), and a provider account only on its base URL's host. A bound secret
+comes before the creator's own, an env secret before a provider account, the newest first. Without a
 key the step calls nothing: `coverage["entities"]["stopped"]` says so and the items wait for a later build.
 
 **The sink.** A project made from an upload (`hub kg upload FILE --new-project P`) has the sink `llm`, kind

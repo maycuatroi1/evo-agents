@@ -1,10 +1,4 @@
-"""``evo-agents hub send FILE... | --queued``: the command over ``evo_agents.hub.local.send``, which sends the outputs
-of local sessions to their runs on the hub. The evo-hub plugin's commands attach it after its hooks
-(``evo_agents.hub.cli.hook.HOOK``).
-
-It is a class of ``evo_agents.clikit``: ``--queued`` is what the hooks start in the background, and prints nothing,
-with ``--json`` or without, so :class:`Send` runs it before the command's skeleton.
-"""
+"""``evo-agents hub send``: send the outputs of local sessions to their runs on the hub."""
 
 from __future__ import annotations
 

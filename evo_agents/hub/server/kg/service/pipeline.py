@@ -20,9 +20,6 @@ log = logging.getLogger(__name__)
 
 
 async def _build(conn: AsyncConnection, build_id: int | None, project_id: int) -> dict | None:
-    """Build ``build_id``, or the build that took its place: a build whose worker stopped, or whose job ended without
-    recording it (``kg_build.REPLACED``), gave its place to another of the project, so the flow goes on with the next
-    build of the project."""
     if build_id is None:
         return None
     found = await repository.build(conn, project_id, build_id)
@@ -37,8 +34,6 @@ async def _build(conn: AsyncConnection, build_id: int | None, project_id: int) -
 
 
 async def _init(conn: AsyncConnection, project_id: int, build_id: int) -> tuple[dict | None, dict | None]:
-    """(the newest kg_init run of the project on build ``build_id`` or later, which alone counts; else a run in flight
-    from before)."""
     found = await repository.newest_init(conn, project_id, build_id)
     if found is not None:
         return dict(found._mapping), None
@@ -47,9 +42,6 @@ async def _init(conn: AsyncConnection, project_id: int, build_id: int) -> tuple[
 
 
 async def _rebuild_id(conn: AsyncConnection, project_id: int, build_id: int, init: dict | None) -> int | None:
-    """The build the decision of kg_init run ``init`` queued, else the one the newest kg_init run of the project on
-    build ``build_id`` or later queued: a run asked for again after the first one's decision changes nothing, and the
-    rebuild of that first decision still runs the entities step."""
     found = model.rebuild_of(init)
     if found is not None or init is None:
         return found
@@ -61,7 +53,6 @@ async def _rebuild_id(conn: AsyncConnection, project_id: int, build_id: int, ini
 
 
 async def read(conn: AsyncConnection, project: str, row) -> KgPipeline:
-    """The flow of upload ``row`` (``repository.upload_columns``) of project ``project``."""
     report = row.report or {}
     upload = {
         "state": row.state,
@@ -89,7 +80,6 @@ async def read(conn: AsyncConnection, project: str, row) -> KgPipeline:
 
 
 async def pipeline(engine: AsyncEngine, user, project: str, upload_id: int) -> KgPipeline:
-    """Where the flow after upload ``upload_id`` stands, for a grant on the project that sees the upload's label."""
     async with UnitOfWork(engine) as conn:
         access = await project_access(conn, user, project)
         if access.role is None:
@@ -114,8 +104,6 @@ def _notice(project: str, upload_id: int, found: KgPipeline) -> tuple[str, str]:
 
 
 async def _tell_one(conn: AsyncConnection, row, project: str) -> str | None:
-    """Notify the sender and the admins of the end of upload ``row``'s flow and mark it told; what it ended as, None
-    while it moves."""
     from evo_agents.hub.server.notifications.service.notifier import (
         NOTIFIER,  # notifications import the claim, which imports the KG
     )
@@ -145,7 +133,6 @@ async def _tell_one(conn: AsyncConnection, row, project: str) -> str | None:
 
 
 async def tell(engine: AsyncEngine) -> dict:
-    """One pass over the uploads nobody was told of yet; how many ended in each state."""
     async with UnitOfWork(engine) as conn:
         rows = await repository.untold(conn, MAX_TOLD)
     outcomes: dict[str, int] = {}
@@ -153,7 +140,7 @@ async def tell(engine: AsyncEngine) -> dict:
         try:
             async with UnitOfWork(engine) as conn:
                 word = await _tell_one(conn, row, row.project)
-        except Exception:  # one upload failing leaves the others their turn
+        except Exception:
             log.exception("telling the end of a kg upload's flow failed", extra={"project": row.project, "id": row.id})
             word = "failed_to_tell"
         if word is not None:

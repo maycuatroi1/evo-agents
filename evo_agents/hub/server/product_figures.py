@@ -1,19 +1,4 @@
-"""The night's ``product``: what the lens ``product`` of the Curator's review reads (``review.PRODUCT``; plan loop-engine,
-criterion a9), which ``evo_agents.hub.server.collect`` adds to the figures of a span, counted without any model from
-what the reader (the owner of the night shift) may read through the project's hub sink:
-
-- ``goals``: the project's active goals by rank, each with its code, its metric as ``goals.metric_text`` reads it and
-  the signal key it names, its deadline and the canvas it drives;
-- ``signals``: each key of the project's registry of signals that is not archived, in name order, with its kind and
-  unit, how many of its values of the span the reader may read, when the newest of them was measured, and for a key of
-  kind number the smallest, the largest and the newest value;
-- ``canvases``: when the project enables the plugin canvas, each canvas not archived the reader sees, with its claims
-  not archived that the reader sees by status, those at testing whose test card's deadline passed (``overdue``), its
-  open proposals and its newest baseline; None when the project does not enable it, so the lens leaves claims out.
-
-The hub reads the plugin's tables (``tables.canvas``), never the plugin. The Loop's own numbers join these once it keeps
-work items.
-"""
+"""The night's ``product`` figures: goals, signals and canvases the lens product reads."""
 
 from __future__ import annotations
 
@@ -30,9 +15,9 @@ from evo_agents.hub.server.project_registry.models.projects import ProjectAccess
 from evo_agents.hub.server.signals.service import readable
 from evo_agents.hub.tables import core as tables
 
-CANVAS = "canvas"  # the plugin whose tables hold the canvases
-TOP = 30  # goals, signal keys and canvases a figure lists at most
-STATEMENT_CHARS = 300  # of a goal's statement in the figure; the prompt lists it whole
+CANVAS = "canvas"
+TOP = 30
+STATEMENT_CHARS = 300
 
 
 def _hub_sink(access: ProjectAccess) -> str | None:
@@ -171,7 +156,6 @@ async def _canvas_figures(conn: AsyncConnection, access: ProjectAccess, until: d
 
 
 async def figures(conn: AsyncConnection, access: ProjectAccess, since: datetime, until: datetime) -> dict:
-    """The night's ``product`` of the project of ``access`` over [since, until) (see the module)."""
     return {
         "goals": await _goal_figures(conn, access),
         "signals": await _signal_figures(conn, access, since, until),

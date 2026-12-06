@@ -1,9 +1,4 @@
-"""The routes under /v1/org that ``evo-agents hub org`` asks (``evo_agents.hub.server.orgs.routes.org`` and
-``evo_agents.hub.server.workers.service.shares``), behind one gateway: :class:`OrgChart`.
-
-They belong to the hub and not to a project, so the gateway is not a ``ProjectResource``. Standard library only, like
-the rest of the client.
-"""
+"""The gateway to the hub's /v1/org routes."""
 
 from __future__ import annotations
 
@@ -14,8 +9,6 @@ from evo_agents.hub.cli.base import HubRoutes, call_object
 
 
 class OrgChart(HubRoutes):
-    """The org chart of the hub: GET /v1/org, its units, its seats and whom shared workers are shared with (Gateway)."""
-
     base = "org"
 
     def chart(self) -> dict:
@@ -43,7 +36,7 @@ class OrgChart(HubRoutes):
         return call_object(self.hub, "POST", f"{self.path}/seats/{seat_id}/end")
 
     def workers(self) -> list[dict]:
-        return cast("list[dict]", self.hub.call("GET", f"{self.path}/workers"))  # the hub answers a JSON array
+        return cast("list[dict]", self.hub.call("GET", f"{self.path}/workers"))
 
     def share(self, worker_id: int, unit: str) -> dict:
         return call_object(self.hub, "PUT", self.worker_unit_path(worker_id, unit))

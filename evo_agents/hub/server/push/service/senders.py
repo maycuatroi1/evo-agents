@@ -1,21 +1,4 @@
-"""The senders of push devices: the classes ``notifications.service.channels.CHANNELS`` names for the kinds of
-push_devices, which the job hub.deliver_notifications hands each delivery to a device, as it hands a channel's to the
-channel's class.
-
-A sender's ``prepare`` reads what a push may carry of a notification (``push_payload``): whether its project is kept
-from Telegram by the hub sink's clearance (``notifications.service.member_channels``, with the clearance Telegram has),
-whether its member chose to hide details (``push.repository.hides_details``), and for a decision that is neither, its
-question and options. ``send`` builds the payload and hands it to ``deliver`` with the device's address and params as
-``config``; the route that sends a test push calls ``deliver`` itself. A device the push service no longer knows raises
-ChannelGone, which removes the device; a sender whose configuration is missing raises Undeliverable, so the delivery
-fails at once and the rest of the outbox goes on.
-
-WebPushChannel sends to a browser's subscription: the payload encrypted for it (RFC 8291), the hub's VAPID JWT
-(RFC 8292), a TTL of TTL_SECONDS and urgency high, to the subscription's endpoint, which must be a push service's
-(``webpush.endpoint_problem``). The push service's 404 or 410 says the subscription is gone; its 429 asks to wait;
-another 4xx fails the delivery; anything else is tried again. The senders of the hub's apps, APNs and FCM, are
-``native``'s.
-"""
+"""The Web Push sender of push devices, which the notification delivery job hands each delivery to."""
 
 from __future__ import annotations
 
@@ -43,24 +26,20 @@ from evo_agents.hub.server.notifications.service.member_channels import kept_fro
 from evo_agents.hub.server.push import repository, webpush
 from evo_agents.hub.tables.areas.push import KINDS, WEBPUSH
 
-TTL_SECONDS = 24 * 3600  # how long a push service keeps a push for a device that is offline
+TTL_SECONDS = 24 * 3600
 HTTP_TIMEOUT_SECONDS = 20.0
-MAX_REASON_CHARS = 200  # of a push service's answer, in a delivery's last_error
+MAX_REASON_CHARS = 200
 
 
 def device_config(address: str, params: dict | None) -> dict:
-    """What a sender's ``deliver`` takes of a device: its address and its params."""
     return {**(params or {}), "address": address}
 
 
 class PushSender(Channel):
-    """Sends pushes to the devices of one kind (``kind``); off while ``missing`` names a variable."""
-
     kind: ClassVar[str] = ""
 
     @classmethod
     def missing(cls, config) -> list[str]:
-        """The variables this sender still needs on a hub configured with ``config``; empty when it is on."""
         return []
 
     async def prepare(self, conn: AsyncConnection, notification: Outgoing) -> Outgoing:
@@ -85,12 +64,10 @@ class PushSender(Channel):
         return await self.deliver(push_payload.payload(notification, self.public_url()), config)
 
     async def deliver(self, payload: dict, config: dict) -> str | None:
-        """Push ``payload`` to the device ``config`` describes (``device_config``); the id the service gave it."""
         raise NotImplementedError
 
 
 def retry_after(answer: httpx.Response) -> float:
-    """The seconds a 429 asks to wait: its Retry-After in seconds or as a date, else BACKOFF_SECONDS."""
     said = answer.headers.get("retry-after", "").strip()
     if said.isdigit():
         return float(said)
@@ -106,7 +83,6 @@ def _reason(answer: httpx.Response) -> str:
 
 
 def outcome(answer: httpx.Response) -> str | None:
-    """The id a push service's answer gives a push it took (its Location), or the exception its refusal is."""
     status = answer.status_code
     if 200 <= status < 300:
         return answer.headers.get("location")
@@ -120,17 +96,14 @@ def outcome(answer: httpx.Response) -> str | None:
 
 
 class WebPushChannel(PushSender):
-    """Web Push to a browser's subscription (the module)."""
-
     kind = WEBPUSH
-    transport: ClassVar[httpx.AsyncBaseTransport | None] = None  # tests hand the push service in here
+    transport: ClassVar[httpx.AsyncBaseTransport | None] = None
 
     @classmethod
     def missing(cls, config) -> list[str]:
         return list(VAPID_VARIABLES) if config is None else config.webpush_missing()
 
     def application_server_key(self) -> str | None:
-        """The public VAPID key browsers subscribe with, or None while Web Push is off."""
         return None if self.missing(self.config) else webpush.public_key(self.config.vapid_private_key)
 
     async def deliver(self, payload: dict, config: dict) -> str | None:
@@ -160,7 +133,6 @@ class WebPushChannel(PushSender):
 
 
 def senders_on(config) -> dict[str, bool]:
-    """Each kind of push device, and whether the hub configured with ``config`` sends to it now."""
     found = {}
     for kind in KINDS:
         cls = channel_class(kind)

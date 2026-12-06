@@ -31,14 +31,11 @@ async def _clear(conn: AsyncConnection, user, keep: int | None = None) -> None:
 
 
 async def show(engine: AsyncEngine) -> KgSharedPool:
-    """The shared KG pool, its owner and the projects it serves."""
     async with UnitOfWork(engine) as conn:
         return await _view(conn)
 
 
 async def name(engine: AsyncEngine, user, owner: str, pool: str) -> KgSharedPool:
-    """Name pool ``pool`` of member ``owner`` the shared KG pool, in place of the one named before: 404 for a pool
-    the owner does not have, 422 for an agent's."""
     async with UnitOfWork(engine) as conn:
         row = await repository.member_pool(conn, owner, pool)
         if row is None:
@@ -53,7 +50,6 @@ async def name(engine: AsyncEngine, user, owner: str, pool: str) -> KgSharedPool
 
 
 async def clear(engine: AsyncEngine, user) -> KgSharedPool:
-    """Name no shared KG pool."""
     async with UnitOfWork(engine) as conn:
         await _clear(conn, user)
         return await _view(conn)

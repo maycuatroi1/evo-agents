@@ -1,4 +1,4 @@
-"""The models of the Curator's changes (``evo_agents.hub.server.changes.service.job`` describes the design): the API's
+"""The models of the Curator's changes (``docs/curator.md`` describes the design): the API's
 shapes of a change and of a judge run's inputs and verdict, the judge run's key header, and the policy of a run of the
 Curator (``CuratorPolicy``)."""
 
@@ -25,9 +25,6 @@ JudgeKey = Annotated[
         description="the judge run's own key, which its claim handed the daemon; the worker token alone is refused",
     ),
 ]
-
-
-# Models
 
 
 class ChangeRepo(BaseModel):
@@ -83,7 +80,7 @@ class ChangeClose(BaseModel):
     reason: str = Field(min_length=1, max_length=2000, description="why it is closed: its reason and ledger say it")
 
 
-MAX_DROP_NOTE = 8000  # characters of what a Builder that drops its change measured, kept in the ledger line
+MAX_DROP_NOTE = 8000
 
 
 class ChangeDrop(BaseModel):
@@ -159,14 +156,12 @@ class SecurityPass(BaseModel):
 
 
 def security_dimension(security: SecurityPass | None) -> dict:
-    """The dimension ``security`` of a verdict from the pass; a verdict without the pass fails it."""
     if security is None:
         return {"verdict": "fail", "reason": "the security pass gave no result"}
     return {"verdict": security.verdict, "reason": security.reason}
 
 
 def security_findings(security: SecurityPass | None) -> list[dict]:
-    """The findings of the pass as ``findings.read_new`` reads them."""
     found = [] if security is None else [item.model_dump() for item in security.findings]
     return findings.read_new([{**item, "dimension": security_pass.DIMENSION} for item in found])
 
@@ -189,19 +184,12 @@ class VerdictIn(BaseModel):
     )
 
 
-# What a run of the Curator gets
-
-READING_ROLES = ("reviewer", "judge")  # the Curator's runs that read their repos and push nothing
+READING_ROLES = ("reviewer", "judge")
 
 
 @dataclass(frozen=True)
 class CuratorPolicy:
-    """A run of the Curator, and what its charter lets it have: its role, the owner's git secret it uses on other
-    forges than GitHub, the more git secrets a run that only reads may read with (``read_git_secrets``), the env
-    secrets it gets, and the charter's protected paths (a Builder's without those its accepted proposal lists,
-    ``service.policy``)."""
-
-    role: str  # reviewer, builder, judge or replay
+    role: str
     git_secret: str | None
     env_secrets: tuple[str, ...]
     protected: tuple[str, ...]
@@ -210,8 +198,6 @@ class CuratorPolicy:
 
     @property
     def git_secrets(self) -> tuple[str, ...]:
-        """The names of the owner's git secrets this run may be leased: the charter's git_secret, and for a run that
-        only reads (READING_ROLES) its read_git_secrets too."""
         named = (self.git_secret,) if self.git_secret else ()
         return named + (self.read_git_secrets if self.role in READING_ROLES else ())
 

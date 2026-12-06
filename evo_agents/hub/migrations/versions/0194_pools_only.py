@@ -1,29 +1,4 @@
-"""Every agent runs on its own pool: the placement bridge and the legacy worker keys go.
-
-Revision ID: 0194
-Revises: 0193
-Create Date: 2026-11-03
-
-agent_profiles.placement (0189) is dropped with its check: every agent goes to a node of its own pool now. The worker
-or pool a charter names goes too: charters and schedules lose worker_id and pool_id, with their keys and the check that
-held exactly one of them, and the night shift runs on the pool of the project's default agent. project_agent_types
-loses ``workers`` (and its check keeps the name and the daily cap alone). The keys ``worker``, ``pool`` and ``labels``
-of ``loop`` and ``worker`` of ``judge`` leave the stored policies (autonomy_policies.body), and ``worker`` and ``pool``
-leave the stored charters (charters.body), so the hub's models, which refuse a key they do not know, read every old
-revision.
-
-The values still named are carried over first: a worker that a charter, a schedule, a policy's ``loop.worker`` or
-``judge.worker`` or an agent type's ``workers`` names, which belongs to no pool, is live and serves the project, and
-belongs to the member who owns the pool of the project's default agent, joins that pool. Nothing else moves: a worker
-in a pool stays there, and a pool named by a charter, a loop or an agent stays as it is.
-
-Going back restores the columns and keys empty (``workers`` of the agent types stays empty, their values are not
-kept), sets every agent to ``pool``, and points the charters and schedules at the first live node of the pool of the
-project's default agent, or at the pool when it has no node (going back below 0189 deletes such a row, as 0150's own
-downgrade deletes the rows of a pool).
-The check that holds one of worker or pool is added not valid, so a row the previous hub cannot place does not stop
-the downgrade. The policy and charter keys removed above are not restored.
-"""
+"""Every agent runs on its own pool: the placement bridge and the legacy worker keys go."""
 
 import sqlalchemy as sa
 from alembic import op
@@ -36,7 +11,7 @@ depends_on = None
 
 PROFILES, TYPES = "agent_profiles", "project_agent_types"
 NIGHT = ("charters", "schedules")
-NAME_PATTERN = "^[a-z][a-z0-9_-]{0,62}$"  # as 0042
+NAME_PATTERN = "^[a-z][a-z0-9_-]{0,62}$"
 MAX_DAILY_USD = 1000
 MAX_WORKERS = 16
 col = sa.column
@@ -64,12 +39,11 @@ charters = sa.table(
 schedules = sa.table("schedules", col("project_id"), col("worker_id"), col("pool_id"))
 types = sa.table(TYPES, col("project_id"), col("run_as"), col("workers"))
 NIGHT_TABLES = {"charters": charters, "schedules": schedules}
-STRIP = {"loop": ("worker", "pool", "labels"), "judge": ("worker",)}  # the keys of autonomy_policies.body that go
+STRIP = {"loop": ("worker", "pool", "labels"), "judge": ("worker",)}
 CHARTER_KEYS = ("worker", "pool")
 
 
 def _default_pools(bind) -> dict[int, tuple[int, int]]:
-    """project id -> (pool id, the member who owns it): the pool of the project's default agent."""
     query = (
         sa.select(profiles.c.project_id, pools.c.id, pools.c.owner_id)
         .select_from(pools.join(profiles, profiles.c.id == pools.c.agent_id))
@@ -79,14 +53,13 @@ def _default_pools(bind) -> dict[int, tuple[int, int]]:
 
 
 def _named(bind) -> set[tuple[int, int]]:
-    """(worker id, project id) of each worker a charter, a schedule, a policy's loop or judge, or an agent type names."""
     named: set[tuple[int, int]] = set()
     for table in (charters, schedules):
         query = sa.select(table.c.worker_id, table.c.project_id).where(table.c.worker_id.is_not(None))
         named.update((row.worker_id, row.project_id) for row in bind.execute(query))
     newest: dict[int, dict] = {}
     for row in bind.execute(sa.select(policies.c.project_id, policies.c.body).order_by(policies.c.revision)):
-        newest[row.project_id] = row.body  # the last revision of each project wins
+        newest[row.project_id] = row.body
     for project_id, body in newest.items():
         for key in ("loop", "judge"):
             name = (body.get(key) or {}).get("worker")
@@ -146,7 +119,6 @@ def _strip(bind) -> None:
 
 
 def _point_back(bind, table) -> None:
-    """The first live node of the default agent's pool, or the pool when it has no node, for each row of ``table``."""
     for project_id, (pool_id, _) in _default_pools(bind).items():
         node = bind.execute(
             sa.select(sa.func.min(workers.c.id)).where(workers.c.pool_id == pool_id, workers.c.revoked_at.is_(None))

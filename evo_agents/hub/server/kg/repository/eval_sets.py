@@ -10,8 +10,6 @@ from evo_agents.hub.tables import core as tables
 
 
 async def latest_row(conn: AsyncConnection, project_id: int, version: int | None = None):
-    """(name, version, digest, questions, created_at) of the latest version of the project's set, or of ``version``;
-    None without one."""
     s = tables.kg_eval_sets
     query = select(s.c.name, s.c.version, s.c.digest, s.c.questions, s.c.created_at).where(s.c.project_id == project_id)
     if version is not None:
@@ -20,7 +18,6 @@ async def latest_row(conn: AsyncConnection, project_id: int, version: int | None
 
 
 async def lock_project(conn: AsyncConnection, project_id: int) -> None:
-    """Lock the project's row, so that two puts of its set number their versions one after the other."""
     await conn.execute(select(tables.projects.c.id).where(tables.projects.c.id == project_id).with_for_update())
 
 

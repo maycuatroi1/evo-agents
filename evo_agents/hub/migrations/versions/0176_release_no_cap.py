@@ -1,17 +1,4 @@
-"""A release cycle has no cost cap.
-
-Revision ID: 0176
-Revises: 0175
-Create Date: 2026-10-28
-
-release_schedules loses cycle_budget_usd, the cap of one cycle in USD, and release_cycles loses budget_usd, the cap of
-the cycle, which its owner's ``continue`` raised by the schedule's cap. A cycle now stops only on its other causes;
-``budget`` stays among the stop causes, since cycles before this revision stopped on it. The checks of both tables name
-the column, so each is put back as 0067 made it without that term. The values below are copies of 0067's, never
-imports.
-
-Going back adds both columns again with DEFAULT_CYCLE_USD on every row, and the checks of 0067.
-"""
+"""A release cycle has no cost cap."""
 
 import sqlalchemy as sa
 from alembic import op

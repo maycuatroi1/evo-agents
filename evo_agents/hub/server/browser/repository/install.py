@@ -41,7 +41,6 @@ async def open_request(conn: AsyncConnection, worker_id: int) -> None:
 
 
 async def open_since(conn: AsyncConnection, worker_id: int):
-    """When the worker's open request was asked for; None when none is open."""
     w = tables.workers
     statement = select(w.c.browser_install_requested_at).where(
         w.c.id == worker_id,
@@ -52,15 +51,12 @@ async def open_since(conn: AsyncConnection, worker_id: int):
 
 
 async def state(conn: AsyncConnection, worker_id: int):
-    """The worker's features, browser and ``columns``."""
     w = tables.workers
     found = (w.c.features, w.c.browser, *columns())
     return (await conn.execute(select(*found).where(w.c.id == worker_id))).one()
 
 
 async def locked_state(conn: AsyncConnection, worker_id: int):
-    """The worker's name, owner's login, revocation, features, browser and ``columns``, its row locked; None when
-    another pass holds it."""
     w, u = tables.workers, tables.users
     owner = select(u.c.login).where(u.c.id == w.c.owner_id).scalar_subquery()
     query = (
@@ -72,7 +68,6 @@ async def locked_state(conn: AsyncConnection, worker_id: int):
 
 
 async def queued_with_browser(conn: AsyncConnection, batch: int) -> list[int]:
-    """The oldest ``batch`` queued runs dispatched with browser."""
     r = tables.runs
     query = select(r.c.id).where(r.c.state == "queued", r.c.browser).order_by(r.c.id).limit(batch)
     return list((await conn.execute(query)).scalars().all())

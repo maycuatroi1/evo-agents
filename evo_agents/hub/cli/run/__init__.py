@@ -1,44 +1,4 @@
-"""``evo-agents hub run``: dispatch plan steps to your own workers, and follow, steer and end their runs.
-
-``dispatch`` queues one run per step named (POST /v1/projects/{p}/runs), all of them or none, ``plan`` queues a plan
-run, one run that does every step of the plan not done yet (POST /v1/projects/{p}/plan-runs), in one agent session or
-with ``--session-per-step`` in a new session for each step, or with ``--system SLUG`` hands the plan to an agent system
-of the project instead (POST /v1/projects/{p}/plans/{id}/system-dispatch, ``options``), and ``author`` queues an
-author run, a plan written from your request with the create-exec-plan skill on the pool of its agent (POST
-/v1/projects/{p}/author-runs, ``evo_agents.hub.author``), or with ``--plan`` a new revision of a plan of the project.
-``list`` and ``show`` read runs of every kind, the chat runs of group chats among them. ``logs`` prints a run's events
-page by page (GET .../runs/{id}/events?after=SEQ), or with ``--follow`` reads the run's server-sent events (GET
-.../runs/{id}/stream) until the hub sends ``end``; ``watch`` waits until a run's state, an open decision or a plan's
-step changes (``watch``). ``send`` leaves a message for the run's agent, files too with ``--attach``
-(``send``), and ``cancel``, ``approve``, ``takeover``, ``handback``, ``rerun`` and ``access`` are the owner's
-controls (``access`` in ``access``), ``priority`` a writer's (``priority``); ``outputs`` lists the files
-its agent made (``outputs``). ``credentials`` lists the run's leases of its owner's secrets and the hub's GitHub
-App, the owner only, never a value. Every command after ``dispatch``, ``plan``, ``author`` and ``list`` takes the id of
-a run, as ``list`` shows it. None of them picks the machine: an agent in pool mode runs on its own pool, and the hub
-refuses a worker, pool, label or taint for it. A refusal is the hub's message on stderr, such as why a worker whose
-owner set it to take runs dispatched from the web only refuses a run dispatched with a token. ``dispatch``, ``plan``,
-``author`` and ``rerun`` take ``--account``, an account picked by hand, and all but ``rerun`` ``--agent``, an agent
-profile (``evo_agents.hub.cli.run.options``). ``docs/workers.md`` describes the protocol behind them; ``--json`` prints
-what the hub answered, with the keys declared next to the flag.
-
-``--model`` names a model as one runtime names it (opencode: provider/model), so ``dispatch`` and ``plan`` take it
-only with ``--runtime`` naming that runtime: with ``any`` the claiming worker picks the runtime, and the model might
-not be one it knows. The hub itself takes a model with any runtime; this check is the command line's.
-
-A followed stream that stops before ``end`` (a proxy closed it, the hub restarted, or nothing came for
-STREAM_TIMEOUT seconds although the hub pings every 15) is opened again with ``Last-Event-ID`` set to the last event
-read, so no event is missed or printed twice. After ``end`` it is never opened again. RECONNECTS tries in a row that
-bring nothing, not even a ping, end the command with an error.
-
-Every command finds its project with ``--project``, or in the harness.yaml (``hub.project``) of the harness around the
-current directory, as ``hub plan`` does. Standard library only, like the rest of the client.
-
-The commands are classes of ``evo_agents.clikit`` (docs/structure.md, section Commands), one per subcommand, the
-modules of this package named in parentheses above holding theirs: ``resources`` holds the gateways to the routes
-(:class:`Runs`, :class:`PlanRuns`, :class:`AuthorRuns`, :class:`SystemDispatch`), ``options`` the arguments and the
-value object :class:`RunOptions` that turns them into the body of a dispatch, a plan run, an author run or a rerun,
-and ``describe`` what ``show`` says of a run. :data:`RUN` is the group, attached by ``evo_agents.hub.cli``.
-"""
+"""``evo-agents hub run``: dispatch plan steps to workers, and follow, steer and end their runs."""
 
 from __future__ import annotations
 
@@ -94,9 +54,8 @@ from evo_agents.hub.runs.core import EVENT_KINDS, TERMINAL_STATES
 
 __all__ = ["RUN", "RUN_KEYS"]
 
-TITLE_CHARS = 40  # of a step's title in the run table
+TITLE_CHARS = 40
 
-# The keys of the hub's answers these commands print with --json (the contract, `evo-agents hub contract print`).
 RUN_LIST_KEYS = ("runs", "total", "counts", "limit", "offset")
 EVENTS_KEYS = ("run_id", "state", "last_seq", "events", "more")
 CHAT_KEYS = ("run_id", "state", "status", "owner", "plan_id", "plan_revision", "messages", "more")
@@ -114,8 +73,6 @@ RUN_ARGS = (RUN_ID, PROJECT)
 
 @dataclass(frozen=True)
 class Deferred(View):
-    """A view made only when it is written: a queued run's text reads fields ``--json`` never needs."""
-
     make: Callable[[], View]
 
     def lines(self) -> list[str]:
@@ -126,7 +83,6 @@ class Deferred(View):
 
 
 def warning(run: dict, ctx: HubContext) -> View:
-    """On stderr, the warning the hub gave with a run it queued: no worker can take it now, and why."""
     if not run.get("warning"):
         return Views()
     where = ctx.with_project()
@@ -138,7 +94,6 @@ def follow_hint(run_id: int, ctx: HubContext) -> str:
 
 
 def author_on(run: dict) -> str:
-    """Where an author run goes: its pinned worker, or any its selector fits (an agent in pool mode: its pool)."""
     if run.get("pinned_worker_id"):
         return f"on worker #{run['pinned_worker_id']}"
     asked = run.get("selector") or []
@@ -146,20 +101,15 @@ def author_on(run: dict) -> str:
 
 
 def as_you(run: dict) -> str:
-    """What a queued run says of ``as_owner``: nothing for a run that does not run as its owner."""
     return "; it runs as you, secrets, tokens and workers aside" if run.get("as_owner") else ""
 
 
 def runtime_text(run: dict) -> str:
-    """The runtime a run asked for, with its model when it named one."""
     return run["requested_runtime"] + (f" (model {run['model']})" if run.get("model") else "")
 
 
 def pinned(run: dict) -> str:
     return f", on worker #{run['pinned_worker_id']} only" if run["pinned_worker_id"] else ""
-
-
-# Queueing
 
 
 class RunDispatch(HubCommand):
@@ -229,7 +179,6 @@ class RunPlan(HubCommand):
 
     @staticmethod
     def hand(ctx: HubContext) -> Result:
-        """``hub run plan PLAN --system SLUG``: hand the plan to the system's entry agent."""
         resource = SystemDispatch.of(ctx)
         handed = resource.hand(checked_plan_id(ctx.args.plan), ctx.args.system)
         return Result(handed, Deferred(lambda: RunPlan.handed(handed, resource.hub.url, ctx)))
@@ -278,9 +227,6 @@ class RunAuthor(HubCommand):
         return Views(Text(said), warning(run, ctx), Text(f"{follow_hint(run['id'], ctx)}."))
 
 
-# Reading
-
-
 class RunList(HubCommand):
     name = "list"
     help = "the runs of a project, newest first, with how many are in each state"
@@ -302,7 +248,6 @@ class RunList(HubCommand):
 
     @staticmethod
     def query(ctx: HubContext) -> list[tuple[str, object]]:
-        """The filters and the page asked for, in the order the hub gets them."""
         args = ctx.args
         pairs: list[tuple[str, object]] = [("state", state) for state in args.state or ()]
         if args.plan is not None:
@@ -369,8 +314,6 @@ class RunShow(HubCommand):
 
 
 class RunLogs(HubCommand):
-    """With ``--follow`` it writes each event as the stream brings it, and the end of the run once it ended."""
-
     name = "logs"
     help = "a run's events: what its agent said and did, and its moves; --follow prints them as they come"
     arguments = (
@@ -440,7 +383,6 @@ class RunChat(HubCommand):
 
 
 def lease_state(lease: dict, now: datetime) -> str:
-    """``revoked YYYY-MM-DD HH:MM`` (UTC), ``expired``, or ``out`` for a lease the run still holds."""
     if lease["revoked_at"]:
         return f"revoked {when(lease['revoked_at'])}"
     try:
@@ -495,9 +437,6 @@ class RunCredentials(HubCommand):
             f"{out} still out." if out else "none still out: each was given back, taken back or ended."
         )
         return Result(leases, Views(Table(self.columns, rows), Text(said)))
-
-
-# The owner's controls: POST .../runs/{id}/<name>, each answering the run
 
 
 def control(ctx: HubContext, action: str, body: dict | None = None) -> dict:

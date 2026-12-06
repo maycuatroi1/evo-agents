@@ -1,18 +1,4 @@
-"""Draft branches of a project's graph (``docs/kg.md``, Draft branches; ``evo_agents.hub.kg.store.branches``).
-
-- GET /v1/kg/{project}/branches?status=: the project's branches, newest first.
-- POST /v1/kg/{project}/branches {name}: a writer, or the agent of a run of the project, opens one from main.
-- GET /v1/kg/{project}/branches/{name}: one branch.
-- POST /v1/kg/{project}/branches/{name}/ops {ops}: applies operations to it; main does not change.
-- GET /v1/kg/{project}/branches/{name}/diff: its structural diff from main.
-- GET /v1/kg/{project}/branches/{name}/check: the ontology rules it breaks and whether it would merge now.
-- POST /v1/kg/{project}/branches/{name}/merge: merges it into main, 409 on a conflict with main or a new violation of
-  a hard rule.
-- DELETE /v1/kg/{project}/branches/{name}: drops an open branch.
-
-The kg tools (``branch``) and the web's graph routes (``?branch=``) read a branch as main with its operations applied.
-Every write is audited as ``kg.branch``.
-"""
+"""Routes of the draft branches of a project's graph (docs/kg.md, Draft branches)."""
 
 from __future__ import annotations
 
@@ -40,7 +26,6 @@ BranchName = Annotated[str, PathParam(min_length=1, max_length=63)]
 
 
 def _refused(request: Request, exc: store.BranchError) -> JSONResponse:
-    """The error a refused branch operation answers, with what it conflicts with or the hard violations as detail."""
     detail = [item for items in exc.detail.values() for item in items] or None
     return error_response(request, exc.status, str(exc), detail=detail)
 

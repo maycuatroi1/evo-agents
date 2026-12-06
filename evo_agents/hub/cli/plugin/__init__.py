@@ -1,24 +1,4 @@
-"""``evo-agents hub plugin publish|list|show|install|upgrade|remove``: the hub's store of plugins
-(``evo_agents.hub.server.plugins.service.store``), for hub admins.
-
-``publish BUNDLE`` reads the bundle here first (``evo_agents.plugins.bundle``: a tar.gz with evo-plugin.json at its
-top), then uploads it to the blob store as the hub's own blob, commits it and asks the hub to publish it as the version
-its manifest names, with its signature: ``--signature FILE``, else ``BUNDLE.sig.json`` or ``BUNDLE.sigstore.json``
-beside it. The file is an envelope of ``evo_agents.plugins.signing`` or the Sigstore bundle ``sigstore sign`` wrote;
-without one the hub refuses the bundle as unsigned. The hub checks the bundle whole and says why it refuses it.
-
-``list`` prints every plugin with its state, installed and latest version and the upgrade waiting; ``show NAME`` one
-plugin with every version. ``install NAME`` installs the newest version that runs on the hub, or ``--version``;
-``install --github OWNER/REPO[@TAG]`` installs from a GitHub release instead (``evo_agents.hub.cli.market``);
-``upgrade NAME`` moves the installed one to the newest above it, or ``--version``; ``remove NAME`` removes it, every
-version staying in the store. ``--json`` prints what the hub answered. ``publisher list|add|remove`` are in
-``evo_agents.hub.cli.market``. ``list --project``, ``enable``, ``disable``, ``config`` and ``rollback``, for the
-members of a project, are in ``evo_agents.hub.cli.plugin.projects``, ``agent-type`` in ``cli.plugin.agent_types``.
-
-The commands are classes of ``evo_agents.clikit`` (docs/structure.md, section Command classes): :class:`PluginStore`
-is the gateway to the hub's store (/v1/plugins) and :class:`Blobs` to its blob store, and :data:`PLUGIN` the group
-``evo_agents.hub.cli`` attaches, its children listed by hand. Standard library only, like the rest of the client.
-"""
+"""``evo-agents hub plugin``: the hub's plugin store, for hub admins."""
 
 from __future__ import annotations
 
@@ -47,7 +27,6 @@ from evo_agents.hub.skill_sync import put_bundle
 from evo_agents.plugins.bundle import KIND, MAX_BUNDLE, BundleError, read_bundle
 from evo_agents.plugins.signing import SignatureError, read_signature, sha256_of
 
-# The keys of the hub's answers with --json (the contract, `evo-agents hub contract print`).
 PLUGIN_KEYS = (
     "name",
     "publisher",
@@ -71,12 +50,7 @@ SIGNATURE_SUFFIXES = (".sig.json", ".sigstore.json")
 VERSION = Arg("--version", metavar="VERSION", help="the version, such as 1.2.0")
 
 
-# The gateways
-
-
 class PluginStore:
-    """The hub's store of plugins: GET /v1/plugins and /v1/plugins/{name}, POST /v1/plugins/{name}/{action} (Gateway)."""
-
     def __init__(self, hub: Hub):
         self.hub = hub
 
@@ -91,19 +65,14 @@ class PluginStore:
         return self.hub.call("GET", self.path(name))
 
     def act(self, name: str, action: str, body: dict | None = None) -> Any:
-        """POST /v1/plugins/{name}/{action}: install, upgrade, remove, or versions to publish one."""
         return self.hub.call("POST", self.path(name, action), body)
 
 
 class Blobs:
-    """The hub's blob store: POST /v1/blobs/uploads and /v1/blobs/commit (Gateway)."""
-
     def __init__(self, hub: Hub):
         self.hub = hub
 
     def uploads(self, sha256: str, size: int) -> list[dict]:
-        """The upload tickets of one bundle: none when the hub holds it already; HubError when the hub did not answer
-        with this bundle."""
         asked = self.hub.call("POST", paths.BLOB_UPLOADS, {"items": [{"sha256": sha256, "size": size, "kind": KIND}]})
         uploads = asked.get("uploads") if isinstance(asked, dict) else None
         if not isinstance(uploads, list) or any(not isinstance(u, dict) or u.get("sha256") != sha256 for u in uploads):
@@ -114,11 +83,7 @@ class Blobs:
         self.hub.call("POST", paths.BLOB_COMMIT, {"upload_ids": [upload_id]})
 
 
-# Publishing
-
-
 def signature_for(bundle: Path, given: str | None) -> dict | None:
-    """The signature envelope of ``bundle``: from ``given``, else from a file beside it; None when there is none."""
     candidates = [Path(given)] if given else [Path(f"{bundle}{suffix}") for suffix in SIGNATURE_SUFFIXES]
     for path in candidates:
         if not path.is_file():
@@ -133,7 +98,6 @@ def signature_for(bundle: Path, given: str | None) -> dict | None:
 
 
 def read_bundle_file(path: Path) -> bytes:
-    """The bytes of the bundle at ``path``; HubError when it cannot be read or is over the size a bundle may have."""
     try:
         size = path.stat().st_size
     except OSError as exc:
@@ -144,7 +108,6 @@ def read_bundle_file(path: Path) -> bytes:
 
 
 def publish(hub: Hub, bundle_path: str, signature_path: str | None = None) -> dict:
-    """Upload, commit and publish the bundle at ``bundle_path``; the hub's answer."""
     path = Path(bundle_path).expanduser()
     data = read_bundle_file(path)
     try:
@@ -171,7 +134,6 @@ def published_lines(published: dict) -> list[str]:
 
 
 def plugin_lines(plugin: dict) -> list[str]:
-    """``hub plugin show``: the plugin, its state and every version with its signer and what it asks for."""
     installed = plugin["installed_version"]
     lines = [f"Plugin {plugin['name']} of publisher {plugin['publisher']}: {plugin['state']}"]
     if installed:
@@ -193,13 +155,9 @@ def plugin_lines(plugin: dict) -> list[str]:
 
 
 def changed(plugin: dict, verb: str) -> Result:
-    """What install, upgrade and remove print of the plugin the hub answered with."""
     if plugin["installed_version"]:
         return Result(plugin, Text(f"{verb} plugin {plugin['name']} {plugin['installed_version']}."))
     return Result(plugin, Text(f"{verb} plugin {plugin['name']}; its versions stay on the hub."))
-
-
-# The commands
 
 
 class Publish(HubCommand):
@@ -244,9 +202,6 @@ class Show(HubCommand):
 
 
 class Install(HubCommand):
-    """``install NAME`` from the hub's store; ``install --github`` runs ``install_github`` of
-    ``evo_agents.hub.cli.market`` in its place."""
-
     name = "install"
     help = "install a version: the newest that runs on the hub, or --version; or a GitHub release"
     arguments = (
@@ -311,7 +266,7 @@ class Remove(HubCommand):
 
     def run(self, ctx: HubContext) -> Result:
         args = ctx.args
-        if args.project:  # a plugin a self-managed project installed
+        if args.project:
             return changed(ProjectPlugins(ctx.hub, args.project).act(args.name, "remove"), "Removed")
         return changed(PluginStore(ctx.hub).act(args.name, "remove"), "Removed")
 

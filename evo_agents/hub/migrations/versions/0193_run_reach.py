@@ -1,17 +1,4 @@
-"""Run reach: the optional groups a member's runs that run as them may reach.
-
-Revision ID: 0193
-Revises: 0192
-Create Date: 2026-11-03
-
-users.run_reach is new: the groups of ``run_access_rules`` a run's token (``evr_...``) of the member skips, chosen
-from agents (a project's agent profiles and agent types), workers (workers, their pools and join tokens) and curator
-(the Curator's writes); a check keeps any other name out, and the hub writes each once, in that order. It is empty for
-everyone, which keeps a run's token refused there as before; the member sets it with PUT /v1/autonomy/run-reach, which
-no run's token reaches.
-
-Going back drops the column.
-"""
+"""Run reach: the optional groups a member's runs that run as them may reach."""
 
 import sqlalchemy as sa
 from alembic import op
@@ -22,7 +9,7 @@ down_revision = "0192"
 branch_labels = None
 depends_on = None
 
-GROUPS = ["agents", "workers", "curator"]  # run_access_rules.REACH_GROUPS when this revision was written
+GROUPS = ["agents", "workers", "curator"]
 col = sa.column
 
 

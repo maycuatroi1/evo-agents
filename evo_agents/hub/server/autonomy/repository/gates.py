@@ -12,20 +12,17 @@ from evo_agents.hub.tables import core as tables
 
 
 async def principal_of(conn: AsyncConnection, run_id: int):
-    """(principal_id, project_id) of the run."""
     r = tables.runs
     return (await conn.execute(select(r.c.principal_id, r.c.project_id).where(r.c.id == run_id))).one()
 
 
 async def refused_before(conn: AsyncConnection, target: str) -> bool:
-    """Whether the audit holds an ``autonomy.refused`` row of ``target``."""
     a = tables.audit
     seen = exists().where(a.c.action == audit.AUTONOMY_REFUSED, a.c.target == target)
     return (await conn.execute(select(seen))).scalar_one()
 
 
 async def last_decision(conn: AsyncConnection, run_id: int | None, key: str):
-    """(id, state, answer_option, approval) of the newest autonomy decision of the run for the act ``key``; None."""
     d = tables.decisions
     query = (
         select(d.c.id, d.c.state, d.c.answer_option, d.c.approval)
@@ -37,12 +34,10 @@ async def last_decision(conn: AsyncConnection, run_id: int | None, key: str):
 
 
 async def cancel_open(conn: AsyncConnection, decision_id: int) -> None:
-    """Cancel the decision while it is open."""
     d = tables.decisions
     await conn.execute(update(d).values(state="cancelled").where(d.c.id == decision_id, d.c.state == "open"))
 
 
 async def add_decision(conn: AsyncConnection, values: dict) -> int:
-    """Insert the decision ``values`` names; its id."""
     d = tables.decisions
     return (await conn.execute(insert(d).values(**values).returning(d.c.id))).scalar_one()

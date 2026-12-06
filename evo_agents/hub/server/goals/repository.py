@@ -15,7 +15,6 @@ from evo_agents.hub.tables import core as tables
 
 
 def _select():
-    """A goal at a revision, with its owner's and writer's logins, its canvas's slug and its problem's number."""
     g, r, c, pr = tables.goals, tables.goal_revisions, tables.canvas.canvases, tables.problems
     op, sd = tables.opportunities, tables.srs.documents
     owner, writer = tables.users.alias("owner"), tables.users.alias("writer")
@@ -82,7 +81,6 @@ class GoalStore(RevisionedStore):
         return (await conn.execute(query)).first()
 
     async def number_of_new(self, conn: AsyncConnection, access: Project, ref: str) -> int:
-        """The number a new goal named ``ref`` takes: the next one; 404 for an alias, 422 for another code."""
         if goals.number_of(ref) is None:
             following = await self.next_number(conn, access.project_id)
             raise NotFound(
@@ -107,7 +105,6 @@ class GoalStore(RevisionedStore):
         }
 
     async def next_rank(self, conn: AsyncConnection, project_id: int) -> int:
-        """After the project's goals that are not closed."""
         g, r = tables.goals, tables.goal_revisions
         query = (
             select(func.coalesce(func.max(r.c.rank), 0))
@@ -117,7 +114,6 @@ class GoalStore(RevisionedStore):
         return min(int(await conn.scalar(query) or 0) + 1, goals.MAX_RANK)
 
     async def listed(self, conn: AsyncConnection, project_id: int, status: str | None = None) -> list:
-        """The project's goals at their newest revision, by rank then code; those of ``status`` alone when given."""
         g, r = tables.goals, tables.goal_revisions
         query = _select().where(g.c.project_id == project_id, r.c.revision == g.c.revision)
         if status is not None:
@@ -125,12 +121,10 @@ class GoalStore(RevisionedStore):
         return list((await conn.execute(query.order_by(r.c.rank, g.c.number))).all())
 
     async def revisions_of(self, conn: AsyncConnection, goal_id: int) -> list:
-        """Every revision of goal ``goal_id``, the oldest first."""
         query = _select().where(tables.goals.c.id == goal_id).order_by(tables.goal_revisions.c.revision)
         return list((await conn.execute(query)).all())
 
     async def newest_charter(self, conn: AsyncConnection, project_id: int):
-        """The revision, body and writer of the project's newest charter; None without one."""
         c = tables.charters
         query = select(c.c.revision, c.c.body, c.c.created_by).where(c.c.project_id == project_id)
         return (await conn.execute(query.order_by(c.c.revision.desc()).limit(1))).first()
@@ -145,7 +139,6 @@ STORE = GoalStore()
 
 
 async def member_role(conn: AsyncConnection, project_id: int, login: str):
-    """The id of member ``login`` and the role they hold on the project (None without a grant); None for no one."""
     u, gr = tables.users, tables.grants
     query = (
         select(u.c.id, gr.c.role)
@@ -156,21 +149,18 @@ async def member_role(conn: AsyncConnection, project_id: int, login: str):
 
 
 async def canvas(conn: AsyncConnection, project_id: int, slug: str):
-    """The id of canvas ``slug`` of the project and when it was archived; None without one."""
     c = tables.canvas.canvases
     query = select(c.c.id, c.c.archived_at).where(c.c.project_id == project_id, c.c.slug == slug)
     return (await conn.execute(query)).first()
 
 
 async def signal_key(conn: AsyncConnection, project_id: int, key: str):
-    """The kind of key ``key`` of the project's registry of signals and when it was archived; None without one."""
     k = tables.signal_keys
     query = select(k.c.kind, k.c.archived_at).where(k.c.project_id == project_id, k.c.name == key)
     return (await conn.execute(query)).first()
 
 
 async def problem(conn: AsyncConnection, project_id: int, ref: str):
-    """The id of problem ``ref`` of the project and its status now; None without one."""
     p, r = tables.problems, tables.problem_revisions
     query = (
         select(p.c.id, r.c.status)
@@ -181,7 +171,6 @@ async def problem(conn: AsyncConnection, project_id: int, ref: str):
 
 
 async def opportunity(conn: AsyncConnection, project_id: int, ref: str):
-    """The id of opportunity ``ref`` of the project and its status now; None without one."""
     o, r = tables.opportunities, tables.opportunity_revisions
     query = (
         select(o.c.id, r.c.status)
@@ -192,7 +181,6 @@ async def opportunity(conn: AsyncConnection, project_id: int, ref: str):
 
 
 async def srs_document(conn: AsyncConnection, project_id: int, slug: str):
-    """The id of SRS document ``slug`` of the project and when it was archived; None without one."""
     d = tables.srs.documents
     query = select(d.c.id, d.c.archived_at).where(d.c.project_id == project_id, d.c.slug == slug)
     return (await conn.execute(query)).first()

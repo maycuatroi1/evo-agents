@@ -30,7 +30,6 @@ def _summary_columns():
 
 
 def _upsert(project_id: int, user_id: int, session_id: str, label: dict, body: SessionDigest):
-    """The insert of a session's digest, which replaces the one held when the same member pushed it."""
     d = tables.session_digests
     values = {
         "label": label,
@@ -52,7 +51,6 @@ def _upsert(project_id: int, user_id: int, session_id: str, label: dict, body: S
 async def written(
     conn: AsyncConnection, project_id: int, user_id: int, session_id: str, label: dict, body: SessionDigest
 ) -> int | None:
-    """Write the digest of session ``session_id``; its id, or None when another member pushed the session first."""
     found = (await conn.execute(_upsert(project_id, user_id, session_id, label, body))).first()
     return None if found is None else found.id
 
@@ -64,7 +62,6 @@ async def summary(conn: AsyncConnection, digest_id: int) -> DigestSummary:
 
 
 async def listed(conn: AsyncConnection, project_id: int, since: datetime | None, login: str | None) -> list:
-    """The project's digests pushed at or after ``since`` by ``login``, the latest pushed first, at most SCAN_ROWS."""
     d, u = tables.session_digests, tables.users
     query = select(*_summary_columns()).join_from(d, u, u.c.id == d.c.user_id)
     query = query.where(d.c.project_id == project_id)
@@ -77,7 +74,6 @@ async def listed(conn: AsyncConnection, project_id: int, since: datetime | None,
 
 
 async def one(conn: AsyncConnection, project_id: int, session_id: str):
-    """The project's digest of session ``session_id``, with its body; or None."""
     d, u = tables.session_digests, tables.users
     query = (
         select(*_summary_columns(), d.c.body)
@@ -88,6 +84,5 @@ async def one(conn: AsyncConnection, project_id: int, session_id: str):
 
 
 async def pruned(conn: AsyncConnection, days: int) -> int:
-    """Delete the digests not pushed again for ``days`` days; how many."""
     d = tables.session_digests
     return (await conn.execute(delete(d).where(d.c.updated_at < func.now() - timedelta(days=days)))).rowcount

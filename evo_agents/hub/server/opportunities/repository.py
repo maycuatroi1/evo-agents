@@ -16,20 +16,16 @@ from evo_agents.hub.tables import core as tables
 
 
 def today_utc():
-    """The database's date in UTC, as an expression."""
     return cast(func.timezone("UTC", func.now()), Date)
 
 
 def closing_filter(query, days: int):
-    """``query`` (an opportunity at its revision, ``_select``) narrowed to the open
-    ones whose window ends within ``days`` days of today, ordered nearest end first."""
     r = tables.opportunity_revisions
     until = today_utc() + timedelta(days=days)
     return query.where(r.c.status == opportunities.OPEN, r.c.window_until.is_not(None), r.c.window_until <= until)
 
 
 def _select():
-    """An opportunity at a revision, with its owner's and writer's logins."""
     o, r = tables.opportunities, tables.opportunity_revisions
     owner, writer = tables.users.alias("owner"), tables.users.alias("writer")
     return (
@@ -59,7 +55,6 @@ def _select():
 
 
 async def answers_of(conn: AsyncConnection, opportunity_id: int, revision: int) -> list[Answer]:
-    """The problems revision ``revision`` of the opportunity answers, in the order the writer gave them."""
     a, p, j = tables.opportunity_answers, tables.problems, tables.projects
     query = (
         select(p.c.id, j.c.id.label("project_id"), j.c.name, p.c.number)
@@ -72,7 +67,6 @@ async def answers_of(conn: AsyncConnection, opportunity_id: int, revision: int) 
 
 
 async def _with_answers(conn: AsyncConnection, rows) -> list:
-    """Each of ``rows`` (from ``_select``) with the problems its revision answers, as ``answers``."""
     return [SimpleNamespace(**row._mapping, answers=await answers_of(conn, row.id, row.revision)) for row in rows]
 
 
@@ -90,8 +84,6 @@ class OpportunityStore(RevisionedStore):
         return opportunities.number_of(ref)
 
     async def found(self, conn: AsyncConnection, project_id: int, ref: str, revision: int | None = None):
-        """Opportunity ``ref`` of the project at ``revision`` (its newest when None), its row with ``answers``; None
-        when there is no such one."""
         o = tables.opportunities
         at = o.c.revision if revision is None else revision
         number = opportunities.number_of(ref)
@@ -119,7 +111,6 @@ class OpportunityStore(RevisionedStore):
         }
 
     def revision_row(self, values: dict) -> dict:
-        """The answers live in table opportunity_answers."""
         return {k: v for k, v in values.items() if k != "answers"}
 
     async def inserted(self, conn: AsyncConnection, record_id: int, revision: int, values: dict) -> None:
@@ -129,7 +120,6 @@ class OpportunityStore(RevisionedStore):
             await conn.execute(insert(a).values(row))
 
     async def next_rank(self, conn: AsyncConnection, project_id: int) -> int:
-        """After the project's open opportunities."""
         o, r = tables.opportunities, tables.opportunity_revisions
         query = (
             select(func.coalesce(func.max(r.c.rank), 0))
@@ -141,9 +131,6 @@ class OpportunityStore(RevisionedStore):
     async def listed(
         self, conn: AsyncConnection, project_id: int, status: str | None = None, closing_within: int | None = None
     ) -> list:
-        """The project's opportunities at their newest revision, with their answers, by rank then code; those of
-        ``status`` alone when given; with ``closing_within`` the open ones whose window ends within that many days,
-        nearest end first."""
         o, r = tables.opportunities, tables.opportunity_revisions
         query = _select().where(o.c.project_id == project_id, r.c.revision == o.c.revision)
         if status is not None:
@@ -155,7 +142,6 @@ class OpportunityStore(RevisionedStore):
         return await _with_answers(conn, (await conn.execute(query)).all())
 
     async def revisions_of(self, conn: AsyncConnection, opportunity_id: int) -> list:
-        """Every revision of opportunity ``opportunity_id``, with its answers, the oldest first."""
         o, r = tables.opportunities, tables.opportunity_revisions
         rows = (await conn.execute(_select().where(o.c.id == opportunity_id).order_by(r.c.revision))).all()
         return await _with_answers(conn, rows)
@@ -165,14 +151,12 @@ STORE = OpportunityStore()
 
 
 async def evidence_sources(conn: AsyncConnection, opportunity_id: int) -> list:
-    """The kind and address of the source of each line of evidence of opportunity ``opportunity_id``."""
     e = tables.opportunity_evidence
     query = select(e.c.source_kind, e.c.source_uri).where(e.c.opportunity_id == opportunity_id)
     return list((await conn.execute(query)).all())
 
 
 async def problem_of(conn: AsyncConnection, project_id: int, number: int):
-    """The id and status of problem ``number`` of the project; None without one."""
     p, r = tables.problems, tables.problem_revisions
     query = (
         select(p.c.id, r.c.status)

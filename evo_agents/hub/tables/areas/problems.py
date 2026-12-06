@@ -1,15 +1,4 @@
-"""The tables of the problems of a project (0134, plan problem-oriented-hub), which ``evo_agents.hub.tables.core`` adds to
-its metadata and exposes as its own attributes (``tables.problems``, ``tables.problem_revisions``): queries name them
-there.
-
-problems holds one row per problem of a project (``evo_agents.hub.problems``): its number (the code P-<number>, unique
-in the project and never given again, since a problem is closed and never deleted) and its newest revision. A
-project's problems go with the project.
-
-problem_revisions holds every revision of each problem, never changed: the statement, who is hurt, when it happens,
-how they cope today, the metric (an object, or NULL), the rank, the owner, the status with the reason of a closed one,
-the writer's note, who wrote it and when. A problem is its newest revision (``problems.revision``).
-"""
+"""Tables of a project's problems and their revisions."""
 
 from __future__ import annotations
 
@@ -32,7 +21,6 @@ from evo_agents.hub.tables.columns import fkey, stamp
 
 
 def problem_tables(metadata: MetaData) -> tuple[Table, Table]:
-    """(problems, problem_revisions), added to ``metadata``."""
     problems = Table(
         "problems",
         metadata,
@@ -55,7 +43,7 @@ def problem_tables(metadata: MetaData) -> tuple[Table, Table]:
         Column("who", Text, nullable=False),
         Column("when", Text, nullable=False),
         Column("workaround", Text, nullable=False),
-        Column("metric", JSONB(none_as_null=True)),  # None is SQL NULL: no metric
+        Column("metric", JSONB(none_as_null=True)),
         Column("rank", Integer, nullable=False),
         Column("owner_id", BigInteger, nullable=False),
         Column("status", Text, nullable=False),
@@ -72,10 +60,6 @@ def problem_tables(metadata: MetaData) -> tuple[Table, Table]:
 
 
 def evidence_table(metadata: MetaData) -> Table:
-    """problem_evidence (0137, plan problem-intake), added to ``metadata``: one row per line of evidence of a problem,
-    numbered within the problem (the code E-<number>). A line names the kind and address of its source, where in it,
-    who spoke, an excerpt of at most 300 characters, the signal it shows and its label (public or internal), who added
-    it, who confirmed it and when, and the proposal of @builder that made it, if one did. A problem's lines go with it."""
     name = "problem_evidence"
     table = Table(
         name,

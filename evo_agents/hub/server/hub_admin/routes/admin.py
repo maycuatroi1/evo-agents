@@ -1,37 +1,4 @@
-"""Hub administration, for the hub admins only: users, grants, what needs an admin, row counts,
-and the retention of built graphs. (The admins of a self-managed project give grants on it through
-``evo_agents.hub.server.project_registry.routes.project_admin``.)
-
-PUT /v1/admin/users/{login}/admin makes a member a hub admin beside those EVO_HUB_ADMINS lists (users.admin_granted_at,
-revision 0288), and DELETE takes it back; neither takes the flag from a login the config lists, which wins, nor from
-the last hub admin. Each change writes the audit row ``user.admin``. A credential the api process holds
-(``security.HELD_TTL``) is read again once the change commits.
-
-GET /v1/admin/overview answers what an admin may have to act on, in one read: members and how many were seen lately,
-tokens about to expire or long unused, the grants of each project, the bytes the blob store holds and the objects
-waiting to leave it, graph builds that failed lately, offline workers, and the audit rows of the last day. Each count
-names its window, so the web says it without knowing the hub's settings, and the token counts use the same conditions
-as GET /v1/admin/tokens?state=expiring and ?state=unused, which list them. GET /v1/admin/stats counts the rows of every
-table, for diagnostics.
-
-A grant gives a login a role on a project (reader, writer or admin) and the highest level of that project's label
-ladder it may see. The ladder is the project's own, as ``evo_agents.schema.policy.Policy`` reads it from the levels
-registered with the project, so a max level outside it is refused. A login that has not signed in yet can be
-granted: its users row waits for the first sign-in, which claims it. Granting and revoking add an audit row
-naming the project, the login and the role, never anything the grant gives access to. Revoking a grant, or lowering it
-to reader, gives back the credential leases still out of every run the member dispatched in the project
-(``credentials.end_member_leases``), whose worker can no longer ask for them.
-
-POST /v1/admin/kg/prune runs the retention of built graphs now (``evo_agents.hub.kg.build.prune``), as the worker does every
-hour: for one project or every one, keeping the artifacts of the ``keep`` newest graphs of each (default
-EVO_HUB_KG_KEEP_ARTIFACTS). With ``dry_run`` it answers what it would delete and changes nothing.
-
-GET /v1/admin/logs answers the newest lines of a service's log files (``evo_agents.hub.log_files``), which outlive a
-recreated container, secrets masked, with an audit row per read (``service.logs``).
-
-POST /v1/admin/kg/scrub reads a page of a project's built graphs and source blobs and answers those holding a secret,
-never a value, and POST /v1/admin/kg/scrub/purge deletes the old ones of them (``evo_agents.hub.server.kg.repository.scrub``).
-"""
+"""Hub administration routes for hub admins: users, grants, overview, stats, graph retention, logs and scrub."""
 
 from __future__ import annotations
 
@@ -115,8 +82,6 @@ async def unmake_admin(request: Request, login: Login, user: AdminUser) -> UserA
 
 
 async def revoke_taken(request: Request, run_ids: list[int]) -> None:
-    """Revoke at GitHub the tokens of the leases a grant taken back gave back (``service.take_back_leases``); the
-    route of a self-managed project's admin gives the leases back as well."""
     await service.revoke_taken(request.app.state, run_ids)
 
 

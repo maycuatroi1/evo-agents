@@ -1,26 +1,4 @@
-"""A member chooses the tier of each kind of notification, their quiet hours, their time zone and their summary push.
-
-Revision ID: 0157
-Revises: 0156
-Create Date: 2026-10-25
-
-notification_preferences gains (plan hub-mobile-phase-0, criterion a3):
-
-- ``tiers``, the tier the member chose for kinds of notification: a JSON object whose keys are kinds (KIND: decision,
-  proposal or a kind of notice) and whose values are TIERS, empty by default. The kinds are not listed here, so a kind of
-  notice added later takes no revision; the hub checks a kind when the member sets it.
-- ``quiet_start`` and ``quiet_end``, the member's quiet hours as HH:MM, both or neither, and not the same time.
-- ``time_zone``, an IANA name of 1 to MAX_TIME_ZONE_CHARS characters, which the hub checks against Postgres's list
-  when the member sets it; NULL is the hub's web time zone.
-- ``digest_at``, the local time of the member's summary push as HH:MM; NULL is the hub's default.
-
-Every row of 0156 keeps its hide_details and gets the defaults. The names below are copies of
-``evo_agents.hub.tables_push`` and ``evo_agents.hub.curator`` as of this revision, never imports, so a later change to
-them takes a new revision. Every statement is an Alembic operation on SQLAlchemy Core expressions.
-
-Going back drops the five columns, which is the schema 0156 runs on: its hub pushes a decision asked of a member and
-nothing else, at any hour.
-"""
+"""A member chooses the tier of each kind of notification, their quiet hours, their time zone and their summary push."""
 
 import sqlalchemy as sa
 from alembic import op
@@ -33,11 +11,10 @@ depends_on = None
 
 TABLE = "notification_preferences"
 CHECK = "notification_preferences_check"
-TIERS = ("interrupt", "brief", "off")  # evo_agents.hub.tables_push.TIERS
-KIND = "^[a-z][a-z0-9_]{0,63}$"  # a kind of notification, as a key of tiers: decision, proposal or a kind of notice
-MAX_TIME_ZONE_CHARS = 64  # evo_agents.hub.curator.MAX_TIME_ZONE_CHARS
-TIME_OF_DAY = r"^([01][0-9]|2[0-3]):[0-5][0-9]$"  # evo_agents.hub.curator.TIME_OF_DAY
-# a key of tiers that is no kind, or a value that is not one of TIERS
+TIERS = ("interrupt", "brief", "off")
+KIND = "^[a-z][a-z0-9_]{0,63}$"
+MAX_TIME_ZONE_CHARS = 64
+TIME_OF_DAY = r"^([01][0-9]|2[0-3]):[0-5][0-9]$"
 IS_A_TIER = " || ".join(f'@.value == "{tier}"' for tier in TIERS)
 NOT_A_TIER = f'$.keyvalue() ? (!(@.key like_regex "{KIND}") || @.value.type() != "string" || !({IS_A_TIER}))'
 COLUMNS = ("tiers", "quiet_start", "quiet_end", "time_zone", "digest_at")

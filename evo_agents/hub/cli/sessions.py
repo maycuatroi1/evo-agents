@@ -1,26 +1,4 @@
-"""``evo-agents hub sessions``: the transcripts of Claude Code and Codex sessions on the hub (``docs/hub.md``, Session
-transcripts).
-
-``sessions backfill`` sends every transcript of this machine whose directory belongs to a hub project and that the
-hub does not hold whole yet, the subagents' with them (``evo_agents.hub.sessions.sync``); ``--project`` keeps one
-project's, ``--since YYYY-MM-DD`` those changed on that day or later, and ``--dry-run`` only counts what is missing,
-saying how many of the sessions missing a transcript ended more than an hour ago. It can run again at any time: a
-second run uploads nothing. ``sessions sync`` is what the evo-hub hooks start in the background after a turn; run by
-hand it sends what they queued and what changed lately.
-
-``sessions list`` lists the transcripts of a project the caller may read (GET /v1/projects/{p}/transcripts), filtered
-by ``--session``, ``--login``, ``--machine``, ``--runtime`` and ``--since``; ``sessions show SESSION`` shows one
-session's transcripts with their parts; ``sessions usage`` prints what the project's transcripts come to in the blob
-store, per member, with the retention (GET .../transcripts/usage). ``sessions delete SESSION`` deletes the content of
-one session's transcripts and ``sessions delete --all`` every transcript of the project, which only an admin of the
-project may (DELETE .../transcripts[/{session}]).
-
-The project is ``--project``, or ``hub.project`` in the harness.yaml around the current directory. ``--json`` prints
-what the hub answered, or the report built here, with the keys declared next to the flag. Standard library only.
-
-The commands are classes of ``evo_agents.clikit`` (docs/structure.md, section Command classes): :class:`Transcripts`
-is the gateway to the project's transcripts, and :data:`SESSIONS` their group.
-"""
+"""``evo-agents hub sessions``: the Claude Code and Codex session transcripts on the hub."""
 
 from __future__ import annotations
 
@@ -34,7 +12,6 @@ from evo_agents.hub.cli.reports import Reported, to_stderr
 from evo_agents.hub.sessions import sync as transcript_sync
 from evo_agents.hub.sessions.transcripts import RUNTIMES
 
-# The keys of the report sync and backfill print with --json (``transcript_sync.Report.as_json``).
 REPORT_KEYS = (
     "hub",
     "dry_run",
@@ -68,13 +45,10 @@ USAGE_KEYS = (
 )
 DELETED_KEYS = ("project", "session_id", "transcripts", "parts", "bytes")
 REPORT = returns_object(*REPORT_KEYS)
-# The help of --project here, as it was: it names "the directory", not "the current directory".
 PROJECT = Arg("--project", help="hub project (default: hub.project in the harness.yaml around the directory)")
 
 
 class Transcripts(ProjectResource):
-    """The transcripts of a project: GET and DELETE /v1/projects/{p}/transcripts and the routes below it (Gateway)."""
-
     collection = "transcripts"
 
     def list(self, **filters: Any) -> Any:
@@ -99,11 +73,10 @@ def size_text(count: float) -> str:
 
 
 def reported(report: transcript_sync.Report | None) -> Result:
-    """What sync and backfill show of ``report``: None when another sync held this machine, which says so on stderr."""
     if report is None:
         said = "another sync of transcripts runs on this machine; it takes what the hooks queued"
         return Reported(None, after=to_stderr(said), printed=False)
-    errors = to_stderr(*(f"error: {error}" for error in report.errors))  # with --json, the report holds them
+    errors = to_stderr(*(f"error: {error}" for error in report.errors))
     return Result(report.as_json(), Views(Text(report.summary()), errors), EXIT_FAILED if report.errors else 0)
 
 

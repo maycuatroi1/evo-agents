@@ -1,23 +1,4 @@
-"""The routes of the hub's store of plugins, for hub admins only (``service.store`` holds the design, ``models.store``
-the models and ``repository.store`` the queries).
-
-- GET /v1/plugins: every plugin the store holds, its state (available, installed, disabled), installed and latest
-  version, and the newest version above the installed one that runs on this hub;
-- GET /v1/plugins/{name}: one plugin with every version, newest first, and the manifest of the installed one (else of
-  the latest);
-- POST /v1/plugins/{name}/versions: publish the bundle committed to the blob store with its signature;
-- POST /v1/plugins/{name}/install, /upgrade and /remove: install a version (the newest that runs by default), move
-  the installed one to a newer version, remove it;
-- GET and POST /v1/plugins/{name}/config, GET .../config/versions and POST .../config/rollback: the hub's own layer
-  (instance) of the config of an installed plugin, below every project's (``service.configs``);
-
-The publishers whose signatures publishing and installing accept are the operator's and those hub admins trusted
-(``routes.publishers``, GET|POST /v1/plugin-publishers).
-
-Writes are audited as plugin.publish, plugin.install, plugin.upgrade and plugin.remove, naming
-``plugin:<name>@<version>``, and plugin.config. ``evo-agents hub plugin publish|list|show|install|upgrade|remove``
-and ``evo-agents hub plugin config|rollback --instance`` are the client.
-"""
+"""The routes of the hub's store of plugins, for hub admins only."""
 
 from __future__ import annotations
 
@@ -85,9 +66,6 @@ async def upgrade_plugin(request: Request, name: PluginName, body: PluginInstall
 async def remove_plugin(request: Request, name: PluginName, user: AdminUser) -> Plugin:
     """Remove the installed version of plugin ``name``; every version stays in the store."""
     return await actions.remove(request.app.state.engine, user, name, request.app.state.hub_version)
-
-
-# The hub's own layer of a plugin's config
 
 
 @router.get("/{name}/backend", response_model=BackendStatus, responses=READ_REFUSALS)  # pyright: ignore[reportArgumentType]

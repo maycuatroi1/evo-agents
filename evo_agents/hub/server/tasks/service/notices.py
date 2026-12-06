@@ -1,25 +1,4 @@
-"""What the plugin tasks tells members: the notice ``tasks_assigned`` (``ASSIGNED``) to a member someone else put in a
-slot of a task. It goes through the core plugin API (``core_plugin_api.notify``) like any core plugin's notice, so it
-reaches the member's Inbox and every channel of theirs that is on (docs/plugin-notices.md, which takes this module as
-its example).
-
-- **Who.** Each member a write put in a slot (assignee, BA, QA or Dev) they did not hold before, but the member who made
-  the write: nobody is told of their own act. A member who stays in a slot is not told again; one taken out and put
-  back is. ``hub.notify`` leaves out a member without a grant on the project, which a slot never names anyway.
-- **When.** In the transaction that writes the slot (``writes``), so a write the hub refuses tells nobody, and a write
-  that goes through tells each member once.
-- **What.** The task's ref, the slots, who put them there, and the task's title when the member may read the task
-  under its label through the project's hub sink, else the ref alone; ``details`` hold the ref, the slots and the
-  login, never the title, and the ref as the notice's group, so notices of one task sent close together reach a chat
-  channel as one message. The link opens the task's page. The manifest's ``default_tier`` is ``now``: the member's chat
-  channels get it at once until the member or the project's admins choose another tier.
-- **An import** (``imports.apply``) gathers its tasks in a ``Batch`` and tells each member once, whatever the number
-  of tasks that name them: the count, the first refs, and a link to the member's own tasks.
-
-A project that turned the plugin off has no task to write; a call through the API for isolated plugins when the
-feature is off is refused before it writes. Should the hub still refuse the notice (``Refused``), the write goes on and
-the refusal is logged: a missed notice never undoes a task.
-"""
+"""The notice ``tasks_assigned`` the plugin tasks sends (docs/plugin-notices.md takes this module as its example)."""
 
 from __future__ import annotations
 
@@ -36,15 +15,13 @@ from evo_agents.hub.server.tasks.repository import tasks as task_rows
 
 log = logging.getLogger(__name__)
 
-SLOT_NAMES = {"assignee": "assignee", "ba": "BA", "qa": "QA", "dev": "Dev"}  # tasks_people.role as a notice says it
-LISTED = 10  # the refs the notice of an import names; the member's own tasks list them all
-MAX_TITLE = 200  # of the task's title a notice quotes
+SLOT_NAMES = {"assignee": "assignee", "ba": "BA", "qa": "QA", "dev": "Dev"}
+LISTED = 10
+MAX_TITLE = 200
 
 
 @dataclass
 class Assigned:
-    """The slots one write gave members of one task: user id -> the slots each got, in the order written."""
-
     task_id: int
     number: int
     title: str
@@ -59,8 +36,6 @@ class Assigned:
 
 @dataclass
 class Batch:
-    """The tasks of an import that gave members slots, told once per member at the end (``tell_batch``)."""
-
     items: list[Assigned] = field(default_factory=list)
 
 
@@ -79,7 +54,6 @@ async def _actor(conn: AsyncConnection, plugin: hub.Plugin, user_id: int) -> str
 
 
 async def _send(conn: AsyncConnection, writer: Writer, plugin: hub.Plugin, users: list[int], **notice) -> int:
-    """One notice of ``ASSIGNED`` to ``users``; the number sent. A refusal of the hub is logged and sends nothing."""
     if not users:
         return 0
     try:
@@ -94,13 +68,10 @@ async def _send(conn: AsyncConnection, writer: Writer, plugin: hub.Plugin, users
 
 
 def _told(writer: Writer, user_ids: Iterable[int]) -> list[int]:
-    """``user_ids`` without the member who made the write, each once."""
     return [user_id for user_id in dict.fromkeys(user_ids) if user_id != writer.user_id]
 
 
 async def tell(conn: AsyncConnection, writer: Writer, assigned: Assigned) -> int:
-    """Tell each member ``assigned`` names, but the writer, the slots they got on its task; the notices sent. Members
-    who got the same slots and may read the title alike share one call."""
     users = _told(writer, assigned.slots)
     if not users:
         return 0
@@ -125,8 +96,6 @@ async def tell(conn: AsyncConnection, writer: Writer, assigned: Assigned) -> int
 
 
 async def tell_batch(conn: AsyncConnection, writer: Writer, batch: Batch) -> int:
-    """Tell each member the tasks of ``batch`` name, but the writer, once: how many tasks, the first refs; the notices
-    sent."""
     refs: dict[int, list[str]] = {}
     for assigned in batch.items:
         for user_id in _told(writer, assigned.slots):

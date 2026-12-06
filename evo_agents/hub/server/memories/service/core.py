@@ -1,11 +1,4 @@
-"""What the routes of the memories do: the read rule, the write rule and the fences of a run, the paging of a listing
-and the history of a memory, each request in one transaction (``UnitOfWork``) that reads and writes through the
-repository.
-
-A refusal is a domain error with the message the API has always given. A write whose ``if_revision`` is not the
-revision the hub holds raises ``Stale``, a 409 carrying the current version when the caller may see it, which the
-route answers with that version; nothing is written before it, so the transaction rolls back.
-"""
+"""The read and write rules of /v1/memories, each request in one transaction."""
 
 from __future__ import annotations
 
@@ -66,12 +59,7 @@ class Stale(Conflict):
         self.current = current
 
 
-# The read rule
-
-
 def through(user: Principal, sink: str | None) -> str | None:
-    """The sink a read goes through: the one named; else none for a web session (the member reads by their grant,
-    as on the hub itself) and Claude Code's for a machine token (a pull writes files that sessions read)."""
     if sink is not None:
         return sink
     return None if user.kind == WEB else AGENT_SINK
@@ -80,10 +68,6 @@ def through(user: Principal, sink: str | None) -> str | None:
 def visible(
     row: Row, user: Principal, accesses: dict[str, ProjectAccess], sink: str | None, audience: frozenset[str]
 ) -> bool:
-    """The read rule of memories: the audience the label names, if any, is within ``audience``, the caller's
-    (``Reader``); personal ones and user and feedback ones are their owner's, and a personal one is never the agent of
-    a run's; in a project the label must pass the rule of ``evo_agents.hub.access`` for the caller's grant and
-    ``sink``, or for the grant alone when ``sink`` is None."""
     memory = row.memory
     if not audience_below(label_audience(memory.label), audience):
         return False
@@ -102,7 +86,6 @@ def visible(
 
 
 async def _access(conn: AsyncConnection, user: Principal, project: str) -> ProjectAccess | None:
-    """``user``'s access to ``project``, None without one, or outside the scope of a run's agent."""
     try:
         return await project_access(conn, user, project)
     except HTTPException as exc:
@@ -112,9 +95,6 @@ async def _access(conn: AsyncConnection, user: Principal, project: str) -> Proje
 
 
 async def _accesses(conn: AsyncConnection, user: Principal, project: str | None) -> dict[str, ProjectAccess]:
-    """The projects whose memories ``user`` may read, by name: ``project`` alone when given (404 when the caller
-    cannot see it), else every project the caller holds a grant on, the run's alone for the agent of a run. A hub
-    admin without a grant reads nothing."""
     if project is not None:
         access = await project_access(conn, user, project)
         return {project: access} if access.role else {}
@@ -124,11 +104,9 @@ async def _accesses(conn: AsyncConnection, user: Principal, project: str | None)
 
 
 def _reached(user: Principal, accesses: dict[str, ProjectAccess], scope, project, location, reach) -> tuple[dict, dict]:
-    """The shape of ``repository.reach`` for the caller, the filters given and the namespaces ``reach`` (namespace,
-    id), and its parameters."""
     narrowed = accesses[project].project_id if project is not None and project in accesses else None
     shape = {
-        "personal": user.scope is None,  # the agent of a run reads no personal memory
+        "personal": user.scope is None,
         "scope": scope is not None,
         "project": narrowed is not None,
         "location": location is not None,
@@ -146,7 +124,7 @@ def _reached(user: Principal, accesses: dict[str, ProjectAccess], scope, project
 
 
 def _size(memory: Memory) -> int:
-    return len(memory.body)  # characters: a cheap bound of the page, which needs no exactness
+    return len(memory.body)
 
 
 def _not_found(memory_id: int) -> str:
@@ -162,7 +140,6 @@ async def readable(
     lock: bool = False,
     reader: Reader | None = None,
 ) -> tuple[Row, ProjectAccess | None]:
-    """The memory and the caller's access to its project; 404 when it does not exist or the caller cannot see it."""
     row = await repository.load(conn, memory_id, lock=lock)
     access = None
     if row is not None and row.memory.project is not None:
@@ -174,16 +151,11 @@ async def readable(
     return row, access
 
 
-# Paging
-
-
 def cursor(updated_at: datetime, memory_id: int) -> str:
-    """The cursor of a listing after the row (``updated_at``, ``memory_id``)."""
     return base64.urlsafe_b64encode(json.dumps([updated_at.isoformat(), memory_id]).encode()).decode().rstrip("=")
 
 
 def after(handed: str | None) -> tuple[str, int]:
-    """The (updated_at, id) a cursor names, the start of a listing for None; 422 for one this hub did not hand out."""
     if handed is None:
         return "-infinity", 0
     try:
@@ -194,9 +166,6 @@ def after(handed: str | None) -> tuple[str, int]:
     except (ValueError, TypeError, binascii.Error, UnicodeDecodeError):
         raise Unprocessable("cursor is not one this hub handed out: start the listing again without it") from None
     return moment, memory_id
-
-
-# Reads
 
 
 async def listed(
@@ -212,7 +181,6 @@ async def listed(
     sink: str | None,
     agent: str | None,
 ) -> Page:
-    """The memories the caller sees, oldest change first, from cursor ``handed``."""
     if project is not None and scope == "personal":
         raise Unprocessable("a personal memory has no project: leave out project or scope")
     position = after(handed)
@@ -221,7 +189,7 @@ async def listed(
         *reach, project = await agents.reach(conn, user, agent, project)
         accesses = await _accesses(conn, user, project)
         if project is not None and not accesses:
-            return Page(items=[], next_cursor=None)  # a hub admin without a grant
+            return Page(items=[], next_cursor=None)
         shape, bound = _reached(user, accesses, scope, project, location, reach)
         items: list[Memory] = []
         budget, scanned, following, reader = PAGE_BYTES, 0, None, Reader(conn, user)
@@ -254,8 +222,6 @@ async def search(
     sink: str | None,
     agent: str | None,
 ) -> Results:
-    """The memories the caller sees whose name or text matches ``q`` (full text, configuration simple), best
-    first."""
     if "\x00" in q:
         raise Unprocessable("q holds a NUL character")
     sink = through(user, sink)
@@ -263,7 +229,7 @@ async def search(
         *reach, project = await agents.reach(conn, user, agent, project)
         accesses = await _accesses(conn, user, project)
         if project is not None and not accesses:
-            return Results(items=[])  # a hub admin without a grant
+            return Results(items=[])
         shape, bound = _reached(user, accesses, scope, project, location, reach)
         found: list[Found] = []
         budget, reader = PAGE_BYTES, Reader(conn, user)
@@ -282,14 +248,11 @@ async def search(
 
 
 async def opened(conn: AsyncConnection, user: Principal, profile_id: int | None, memory_id: int) -> None:
-    """The read of memory ``memory_id``, of namespace ``profile_id``, that ``user`` opened: recorded when the agent of
-    a run opened an agent's memory."""
     if user.scope is not None and profile_id is not None:
         await repository.mark_opened(conn, memory_id)
 
 
 async def shown(engine: AsyncEngine, user: Principal, memory_id: int, sink: str | None) -> Memory:
-    """Memory ``memory_id`` as the caller sees it, through ``sink``."""
     async with UnitOfWork(engine) as conn:
         reader = Reader(conn, user)
         row, _ = await readable(conn, user, memory_id, through(user, sink), reader=reader)
@@ -298,11 +261,7 @@ async def shown(engine: AsyncEngine, user: Principal, memory_id: int, sink: str 
     return row.memory
 
 
-# Writes
-
-
 async def _written(conn: AsyncConnection, user: Principal, row_project: int | None, memory_id: int, action: str):
-    """After a change: its revision row, its audit row, and the memory as it now is."""
     await repository.add_revision(conn, memory_id, user.user_id, agents.provenance(user))
     await Auditor(conn, row_project, user).record(action, f"memory:{memory_id}")
     written = await repository.load(conn, memory_id)
@@ -316,13 +275,11 @@ def _logged(memory: Memory, user: Principal, outcome: str) -> None:
 
 
 async def _target(conn: AsyncConnection, body: MemoryIn, user: Principal) -> tuple[ProjectAccess | None, int | None]:
-    """The writer's access to the project of ``body`` (the write rule's role, a location of the project) and the
-    namespace it writes into (``agents.namespace``); (None, None) for a personal memory."""
     if body.scope != "project" or body.project is None:
         return None, None
     access = await project_access(conn, user, body.project)
     if not holds(access.role, "writer"):
-        access.push_label(None)  # raises the write rule's 403, which checks the role first
+        access.push_label(None)
     if body.location != HARNESS and not await repository.has_repo(conn, access.project_id, body.location):
         raise Unprocessable(
             f"location must be {HARNESS} or a repo of project {body.project}: see `evo-agents hub project list --json`"
@@ -337,8 +294,6 @@ def _key_kind(body: MemoryIn, profile_id: int | None) -> str:
 
 
 async def _fenced(conn: AsyncConnection, body: MemoryIn, user: Principal, key: dict, current: Row | None) -> None:
-    """The fences of a run (``agents.check_write``), and for the agent of a profile that is not its project's
-    default, no new memory at the name of a live shared one, which it would seem to change."""
     profile_id = key["profile_id"]
     project = body.project or ""
     await agents.check_write(conn, user, body.type, current and current.memory.id, profile_id, project)
@@ -352,7 +307,6 @@ async def _fenced(conn: AsyncConnection, body: MemoryIn, user: Principal, key: d
 
 
 def _revision_conflict(body: MemoryIn, held: Memory | None) -> None:
-    """The 409 of a write whose if_revision is not the revision the hub holds."""
     if body.if_revision is None and held and not held.deleted:
         message = f"{body.name} exists on the hub at revision {held.revision}: send the revision you last saw as "
         raise Stale(message + "if_revision to change it", held)
@@ -364,8 +318,6 @@ def _revision_conflict(body: MemoryIn, held: Memory | None) -> None:
 
 
 async def _label(conn: AsyncConnection, user: Principal, body: MemoryIn, access, held: Memory | None) -> dict:
-    """The label the write takes: the one named, else the current one, else the project's default, as the write rule
-    stores it, holding the audience the write raises it to."""
     if access is None:
         label = {}
     elif body.label is not None:
@@ -376,7 +328,6 @@ async def _label(conn: AsyncConnection, user: Principal, body: MemoryIn, access,
 
 
 async def _store(conn: AsyncConnection, user: Principal, body: MemoryIn, project_id, profile_id, held, label) -> int:
-    """Write the memory ``body`` names over ``held`` (its next revision), else a new one; its id."""
     if held is not None:
         await repository.change(conn, held.id, body.type, label, body.body, False, user.user_id)
         return held.id
@@ -396,7 +347,6 @@ async def _store(conn: AsyncConnection, user: Principal, body: MemoryIn, project
 
 
 async def put(engine: AsyncEngine, user: Principal, body: MemoryIn, sink: str) -> Written:
-    """Create or change the memory at the key ``body`` names, in the namespace of ``body.agent`` or the run's."""
     if body.scope == "personal" and user.scope is not None:
         raise Forbidden(
             f"the agent of run {user.scope.run_id} writes memories of project {user.scope.project} only; a personal "
@@ -427,7 +377,7 @@ async def put(engine: AsyncEngine, user: Principal, body: MemoryIn, sink: str) -
         try:
             memory_id = await _store(conn, user, body, project_id, profile_id, held, label)
             memory = await _written(conn, user, project_id, memory_id, PUT)
-        except sa_exc.IntegrityError as exc:  # the checks above match the schema's; this is a backstop
+        except sa_exc.IntegrityError as exc:
             if not isinstance(exc.orig, psycopg.errors.IntegrityError):
                 raise
             log.warning("memory write refused by the schema", extra={"constraint": exc.orig.diag.constraint_name})
@@ -438,13 +388,11 @@ async def put(engine: AsyncEngine, user: Principal, body: MemoryIn, sink: str) -
 
 
 async def delete(engine: AsyncEngine, user: Principal, memory_id: int, if_revision: int, sink: str) -> Written:
-    """Leave a tombstone of memory ``memory_id``: deleted, no body, the next revision. Deleting a tombstone changes
-    nothing."""
     async with UnitOfWork(engine) as conn:
         row, access = await readable(conn, user, memory_id, sink, lock=True)
         held = row.memory
         if access is not None:
-            access.push_label(held.label)  # the write rule
+            access.push_label(held.label)
         await agents.check_write(conn, user, held.type, held.id, row.profile_id, held.project or "")
         if held.deleted:
             return Written(**held.model_dump(), created=False, changed=False)
@@ -457,15 +405,13 @@ async def delete(engine: AsyncEngine, user: Principal, memory_id: int, if_revisi
 
 
 async def lower_audience(engine: AsyncEngine, user: Principal, memory_id: int, body: AudienceIn, sink: str) -> Written:
-    """Lower the audience of memory ``memory_id`` by hand, to a part of it: an admin of its project who reads it
-    alone, with the audit row ``memory.audience``. Any other write keeps or raises it (``put``)."""
     async with UnitOfWork(engine) as conn:
         row, access = await readable(conn, user, memory_id, sink, lock=True)
         held = row.memory
         if access is None or not holds(access.role, "admin"):
             where = f"project {held.project}" if access else "a project, and a personal memory is in none"
             raise Forbidden(f"lowering the audience of a memory needs the admin role on {where}")
-        access.push_label(held.label)  # the write rule
+        access.push_label(held.label)
         current, wanted = label_audience(held.label), frozenset(body.audience)
         if not wanted <= current:
             raise Unprocessable("the audience may only lose principals here: a write of the memory adds them")
@@ -481,11 +427,7 @@ async def lower_audience(engine: AsyncEngine, user: Principal, memory_id: int, b
     return Written(**memory.model_dump(), created=False, changed=True)
 
 
-# History: the revisions of one memory, each shown only when the caller could read the memory as it was then.
-
-
 def _as_of(row: Row, kind: str, label: dict) -> Row:
-    """``row`` as it was at a revision of type ``kind`` labelled ``label``: what the read rule judges a revision by."""
     return Row(
         row.memory.model_copy(update={"type": kind, "label": label}), row.owner_id, row.project_id, row.profile_id
     )
@@ -504,8 +446,6 @@ async def _revision_visible(
 async def revisions(
     engine: AsyncEngine, user: Principal, memory_id: int, before: int | None, limit: int, sink: str | None
 ) -> Revisions:
-    """The revisions of a memory the caller sees, the latest first. A revision whose label (or type) the caller
-    could not read is left out, so a label raised in the past never shows through its history."""
     sink = through(user, sink)
     items: list[RevisionSummary] = []
     following = None
@@ -528,14 +468,13 @@ async def revisions(
                 oldest_seen = True
                 break
         if not oldest_seen and before is not None and before > 1:
-            following = before  # the limit or the scan bound ended this page
+            following = before
     return Revisions(memory_id=memory_id, items=items, next_before=following)
 
 
 async def show_revision(
     engine: AsyncEngine, user: Principal, memory_id: int, revision: int, sink: str | None
 ) -> MemoryRevision:
-    """One revision of a memory with its body; 404 when it does not exist or the caller could not read it."""
     sink = through(user, sink)
     async with UnitOfWork(engine) as conn:
         reader = Reader(conn, user)

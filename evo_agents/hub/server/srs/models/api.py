@@ -39,9 +39,9 @@ from evo_agents.hub.tables.areas.srs import (
     VERSION_STATES,
 )
 
-MAX_MARKDOWN_BYTES = 4 * 1024 * 1024  # of a document imported
-MAX_BODY_CHARS = 200_000  # of one item
-MAX_CHANGES = 500  # in one save
+MAX_MARKDOWN_BYTES = 4 * 1024 * 1024
+MAX_BODY_CHARS = 200_000
+MAX_CHANGES = 500
 CHANGES = ("added", "removed", "changed", "moved")
 USE_CASE_CHANGES = ("added", "changed", "removed")
 USE_CASE_STATES = ("pending", "approved", "changes_requested", "superseded")
@@ -504,9 +504,6 @@ class SrsSettleIn(StrictModel):
     note: str = Field(
         "", max_length=MAX_RESOLUTION_CHARS, description="why; the resolution of a finding with no choice"
     )
-
-
-# Acceptance criteria of use cases
 
 
 class SrsEvidenceIn(StrictModel):

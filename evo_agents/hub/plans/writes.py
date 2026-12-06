@@ -1,14 +1,5 @@
-"""Plan writes against the hub, shared by ``evo-agents hub plan`` (``cli.plan``), the MCP tools of the hub
-(``evo_agents.hub.server.mcp.core``) and ``evo-agents worker plan``: ``put_file``, ``patch_item``, ``complete_plan``,
-``abandon_plan``, ``reopen_plan`` and ``import_plans``, each against one ``Hub`` (anything with its ``call`` and
-``url``), and the keys of the hub's answers they print.
-
-A write the hub refuses with a revision conflict (someone changed the plan since it was read) is retried for
-``patch``, ``step`` and ``complete`` on the new revision, at most ATTEMPTS times, and only when the retry cannot
-undo the other change (``check_retry``): a patch whose keys the other change set on the same item stops with an
-error instead, so no update is lost. ``put`` never retries. Standard library and PyYAML only, like the rest of the
-client.
-"""
+"""Plan writes against the hub, shared by evo-agents hub plan, the hub's MCP tools and evo-agents worker plan.
+A revision conflict is retried only when the retry cannot undo the other change."""
 
 from __future__ import annotations
 
@@ -21,10 +12,9 @@ from evo_agents.hub.mirror import PLAN_ID, harness_project, harness_root, plans_
 from evo_agents.hub.plans.core import AREAS, UPDATABLE, PlanProblem, step_index
 from evo_agents.infra.retry import RetryPolicy
 
-ATTEMPTS = 5  # writes sent for one patch or complete before a run of revision conflicts is reported
+ATTEMPTS = 5
 REVISION_CONFLICT = "revision_conflict"
 
-# The keys of the hub's answers these commands print with --json (the contract, `evo-agents hub contract print`).
 PLAN_KEYS = (
     "project",
     "plan_id",
@@ -47,13 +37,7 @@ def checked_plan_id(text: str) -> str:
     return text
 
 
-# Operations, each against one ``Hub`` (anything with its ``call`` and ``url``)
-
-
 def write_plan(hub, method: str, path: str, request: dict, project: str):
-    """A plan patch that names the local run of this session, when it has one (``local.sync.run_for``), so the hub
-    records the revision as the run's and sets the run's plan and step. A run the hub does not know (404) is left
-    out and the write is made as it would be without one: a session never loses a plan write to its own bookkeeping."""
     from evo_agents.hub.local import sync as local_sync
 
     run = local_sync.run_for(hub.url, project)
@@ -68,7 +52,6 @@ def write_plan(hub, method: str, path: str, request: dict, project: str):
 
 
 def put_file(hub, path: Path, project: str | None = None, if_revision: int | None = None) -> dict:
-    """Push the plan in ``path`` and rewrite ``path`` as the hub's copy; the hub's answer."""
     found = read_plan(path)
     plan_id = checked_plan_id(str(found.plan_id))
     if project is None:
@@ -99,8 +82,6 @@ def _identity(item: dict) -> dict:
 
 
 def check_retry(base: dict, latest: dict, plan_id: str, section: str, index, step, updates: dict) -> None:
-    """Raise when retrying on ``latest`` would undo what changed since ``base``: the item moved, or another write
-    set one of the keys of ``updates`` to something else."""
     where = f"step {step}" if step is not None else f"{section}[{index}]"
     before = _item(base["body"], section, index, step)
     after = _item(latest["body"], section, index, step)
@@ -134,7 +115,6 @@ def patch_item(
     if_revision: int | None = None,
     attempts: int = ATTEMPTS,
 ) -> dict:
-    """Set ``updates`` on one item; with ``if_revision``, against that revision only, else on the latest one."""
     path = plans_path(project, plan_id)
     request = {"section": section, "updates": updates}
     request.update({"step": step} if step is not None else {"index": index})
@@ -155,18 +135,14 @@ def patch_item(
 
 
 def complete_plan(hub, project: str, plan_id: str, if_revision: int | None = None, attempts: int = ATTEMPTS) -> dict:
-    """Move the plan to completed. The hub checks that every step is done in the revision it completes, so a
-    conflict is retried on the latest revision unless ``if_revision`` pins one."""
     return _post_revisioned(hub, project, plan_id, "complete", {}, if_revision, attempts)
 
 
 def conflicts(attempts: int) -> RetryPolicy:
-    """Up to ``attempts`` writes, the next one at once while the hub refuses the last with a revision conflict."""
     return RetryPolicy(tries=attempts, retry_on=lambda exc: isinstance(exc, HubError) and exc.code == REVISION_CONFLICT)
 
 
 def _post_revisioned(hub, project: str, plan_id: str, action: str, request: dict, if_revision, attempts: int) -> dict:
-    """POST ``action`` at ``if_revision``, or at the latest revision, read again after each conflict."""
     path = plans_path(project, plan_id)
 
     def post() -> dict:
@@ -185,7 +161,6 @@ def abandon_plan(
     if_revision: int | None = None,
     attempts: int = ATTEMPTS,
 ) -> dict:
-    """Move the plan to completed as abandoned (superseded with ``superseded_by``), steps untouched."""
     request = {"reason": reason}
     if superseded_by:
         request["superseded_by"] = superseded_by
@@ -193,7 +168,6 @@ def abandon_plan(
 
 
 def reopen_plan(hub, project: str, plan_id: str, if_revision: int | None = None, attempts: int = ATTEMPTS) -> dict:
-    """Put an abandoned plan back in active."""
     return _post_revisioned(hub, project, plan_id, "reopen", {}, if_revision, attempts)
 
 
@@ -201,7 +175,7 @@ def reopen_plan(hub, project: str, plan_id: str, if_revision: int | None = None,
 class ImportResult:
     root: Path
     project: str
-    plans: list[dict] = field(default_factory=list)  # {plan_id, path, status, revision, message}
+    plans: list[dict] = field(default_factory=list)
 
     @property
     def failed(self) -> list[dict]:
@@ -212,7 +186,6 @@ class ImportResult:
 
 
 def import_plans(hub, root: Path | str | None, project: str | None = None) -> ImportResult:
-    """Push every plans/<area>/*.yaml of the harness that the hub does not hold yet."""
     root = harness_root(root)
     project = harness_project(root, project)
     result = ImportResult(root, project)
@@ -248,7 +221,7 @@ def import_plans(hub, root: Path | str | None, project: str | None = None) -> Im
         try:
             answer = hub.call("PUT", plans_path(project, found.plan_id), {"body": found.body, "area": found.area})
         except HubError as exc:
-            if exc.status in (401, 403):  # the same for every other file: stop here
+            if exc.status in (401, 403):
                 raise
             entry["message"] = str(exc)
             continue

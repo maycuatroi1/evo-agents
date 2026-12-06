@@ -1,19 +1,4 @@
-"""Work cards: what a work chat's trace is for, and the hub's message that shows its card.
-
-Revision ID: 0235
-Revises: 0234
-Create Date: 2026-11-10
-
-system_traces takes title, goal and done_when, which the system's entry agent sets with ``evo-agents worker work set``
-(``evo_agents.hub.server.work_cards``); NULL: not set, and the card then shows the first line of the trace's first
-message as its title. card_message_id names the hub's message in the root thread that carries the trace's work card;
-NULL: a trace with no work chat yet, or one whose card message went. card_state holds what the card showed when the hub
-last told the chat's streams of it, so a move that changes nothing on the card wakes no stream; NULL: never told.
-Every column allows NULL and has no default, so the code before it runs on the schema after it. Two partial indexes find
-a trace by its card message (each page of messages looks for cards) and by its work chat (the list of chats).
-
-Going back drops the indexes and the five columns.
-"""
+"""Work cards: what a work chat's trace is for, and the hub's message that shows its card."""
 
 import sqlalchemy as sa
 from alembic import op

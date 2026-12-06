@@ -1,24 +1,4 @@
-"""What a member reads of their accounts at work (``docs/credentials.md``, section "Accounts"): the figures GET
-/v1/accounts adds to each account (and the agent-account routes to each account of an agent,
-``agent_account_figures``), and GET /v1/projects/{project}/runs/{run_id}/accounts, the accounts a run took.
-
-The figures of an account: the last usage a run's CLI reported for it (``accounts.last_usage``, kept by
-``rate_limits``, or read from Z.ai by ``quota``; its weekly budget's window as its ``seven_day`` one), how many runs
-took it and what they cost in the last 24 hours and 7 days, the runs that hold it now, and the same split by principal,
-the member each run was made for (``cost_by_principal``: credential_leases.principal_id, else the run's dispatcher),
-over 24 hours, 7 days and the month so far (UTC, ``month_start``). For a member another shared the account with
-(``principal_id``), the figures are those of their own runs alone. A run took an account when it got a lease of it
-(credential_leases), at its first such lease; a run on a provider account's model when its key of the model gateway
-reached the account (``gateway.service.leases``), which holds it while that lease is not revoked, and whose cost the gateway
-reports into its usage once it ends; its cost is the one its usage reports (``total_cost_usd``, else ``cost``, as
-``curator.run_cost`` reads it), so an estimate: a run that failed over counts with each account it took, and a session
-resumed by several runs counts in each.
-
-The accounts of a run, for the member who dispatched it alone, as the run's credentials are: for each variable, the
-account it has now, by name, how it came by it (``accounts.CHOICES``) and how many times it failed over, with each
-usage limit the run hit (the ``system`` events ``rate_limits`` wrote, which name accounts by id) told by name. Never a
-value: no query reads one.
-"""
+"""The figures of a member's accounts and the accounts a run took."""
 
 from __future__ import annotations
 
@@ -43,8 +23,6 @@ from evo_agents.hub.server.runs.service.views import readable_run
 from evo_agents.hub.server.security import Principal
 from evo_agents.hub.tables import core as tables
 
-# The figures of a member's accounts
-
 
 def _cost(row) -> PrincipalCost:
     return PrincipalCost(
@@ -68,7 +46,6 @@ def _usage(stored) -> AccountUsage | None:
 
 
 async def _usages(conn: AsyncConnection, owned) -> dict[int, Figures]:
-    """The last usage of each account, its weekly budget's window as its seven_day one (``budgets``)."""
     rows = {row.secret_id: row for row in await repository.last_usages(conn, owned)}
     stored = with_budgets({i: row.last_usage for i, row in rows.items()}, await budget_windows(conn, owned))
     return {
@@ -107,9 +84,6 @@ async def _principal_figures(conn: AsyncConnection, owned, principal_id: int) ->
 async def account_figures(
     conn: AsyncConnection, owner_id: int, secret_ids: list[int] | None = None, principal_id: int | None = None
 ) -> dict[int, Figures]:
-    """The figures of ``owner_id``'s accounts (``secret_ids`` alone, when given), by secret id; an account no run
-    took has none, so ``Figures()``. With ``principal_id``, a member the owner shared them with, the runs, costs and
-    holders are those of that member's runs alone."""
     owned = repository.owned(tables.secrets.c.owner_id == owner_id, secret_ids)
     if principal_id is not None:
         return await _principal_figures(conn, owned, principal_id)
@@ -119,20 +93,14 @@ async def account_figures(
 async def agent_account_figures(
     conn: AsyncConnection, profile_ids: list[int], secret_ids: list[int] | None = None
 ) -> dict[int, Figures]:
-    """The figures of the accounts the agent profiles ``profile_ids`` own, read as a member's are."""
     return await _figures(conn, repository.owned(tables.secrets.c.profile_id.in_(profile_ids), secret_ids))
 
 
 def figured(figures: Figures | None, category: str) -> dict:
-    """The figures of an account as its view gives them: no cost for a service account, whose runs' cost is one number
-    kept by their model account (``account_providers``)."""
     values = vars(figures or Figures()).copy()
     if category == "service":
         values |= {"cost_24h_usd": None, "cost_7d_usd": None}
     return values
-
-
-# The accounts of a run
 
 
 def _event(at: datetime, body: dict, names: dict[int, str]) -> RunAccountEvent | None:
@@ -152,8 +120,6 @@ def _event(at: datetime, body: dict, names: dict[int, str]) -> RunAccountEvent |
 async def accounts_of_run(
     engine: AsyncEngine, user: Principal, project: str, run_id: int, sink: str | None
 ) -> list[RunAccount]:
-    """The accounts run ``run_id`` took, by variable, and each usage limit it hit; 403 for any member but the one who
-    dispatched it."""
     async with UnitOfWork(engine) as conn:
         await readable_run(conn, user, project, run_id, sink)
         owner_id, login = await repository.run_owner(conn, run_id)

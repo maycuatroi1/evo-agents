@@ -1,8 +1,4 @@
-"""The evidence of an opportunity: what a line shows as (``view``), what is wrong with lines added to an opportunity
-(``wrong_lines``), and what the routes (``read``, ``add``, ``confirm``), @builder's kind ``opportunity`` and the intake
-(``add_lines``, ``remove_proposed``) do with them. Each opens its transaction or writes in its caller's, waits for the
-lock of the project's opportunities before a write, and records each add, confirm or removal as an audit row
-``opportunity.evidence``."""
+"""Reading, adding and confirming the evidence of an opportunity."""
 
 from __future__ import annotations
 
@@ -23,9 +19,6 @@ from evo_agents.hub.server.project_registry.models.projects import ProjectAccess
 from evo_agents.hub.server.security import Principal
 
 log = logging.getLogger(__name__)
-
-
-# Reading
 
 
 def view(project: str, row) -> OpportunityEvidence:
@@ -50,26 +43,18 @@ def view(project: str, row) -> OpportunityEvidence:
 
 
 async def listed(conn: AsyncConnection, access: ProjectAccess, ref: str) -> list[OpportunityEvidence]:
-    """The lines of opportunity ``ref``'s evidence by number; 404 when the project has no such opportunity."""
     held = await project_opportunities.one(conn, access, ref)
     return [view(access.name, row) for row in await STORE.lines(conn, held.id)]
 
 
 async def read(engine: AsyncEngine, user: Principal, project: str, ref: str) -> list[OpportunityEvidence]:
-    """The evidence of opportunity ``ref`` by number, for a member with a grant on the project, as the route reads
-    it."""
     async with UnitOfWork(engine) as conn:
         return await listed(conn, await project_opportunities.reader(conn, user, project), ref)
-
-
-# Writing
 
 
 async def wrong_lines(
     conn: AsyncConnection, opportunity_id: int | None, lines: list[OpportunityEvidenceWrite]
 ) -> list[str]:
-    """Each thing wrong with ``lines`` as additions to opportunity ``opportunity_id`` (None: a new opportunity): a line
-    twice, a line the opportunity has already, more lines than an opportunity holds."""
     wrong: list[str] = []
     held: dict[tuple, str] = {}
     count = 0
@@ -104,8 +89,6 @@ async def add_lines(
     *,
     proposal_id: int | None = None,
 ) -> list[str]:
-    """Add ``lines`` to opportunity ``opportunity_id`` as ``user`` (422 naming each thing wrong, nothing written
-    otherwise); their codes. The caller checked ``refusal`` and holds the lock of the project's opportunities."""
     refuse(await wrong_lines(conn, opportunity_id, lines))
     first = await STORE.last_number(conn, opportunity_id)
     codes = []
@@ -123,8 +106,6 @@ async def add_lines(
 async def remove_proposed(
     conn: AsyncConnection, user: Principal, access: ProjectAccess, opportunity_id: int, proposal_id: int
 ) -> int:
-    """Take away the lines proposal ``proposal_id`` of @builder made in opportunity ``opportunity_id``, as its rollback
-    does; how many."""
     gone = await STORE.remove_proposed(conn, opportunity_id, proposal_id)
     if gone:
         codes = ",".join(problems.evidence_code(n) for n in sorted(gone))
@@ -134,15 +115,12 @@ async def remove_proposed(
 
 
 async def _graph_changed(jobs, conn: AsyncConnection, access: ProjectAccess) -> None:
-    """Queue a build of the project's knowledge graph, which holds its opportunities and their lines."""
     await queue_if_configured(jobs, conn, access.project_id, access.name)
 
 
 async def add(
     engine: AsyncEngine, jobs, user: Principal, project: str, ref: str, body: OpportunityEvidenceWrite
 ) -> OpportunityEvidence:
-    """Add line ``body`` to opportunity ``ref`` as a writer of the project, as the route does: 409 for a line the
-    opportunity has already, 422 for another thing wrong."""
     async with UnitOfWork(engine) as conn:
         access = await project_opportunities.writer(conn, user, project)
         await project_opportunities.lock(conn, access.project_id)
@@ -159,8 +137,6 @@ async def add(
 
 
 async def confirm(engine: AsyncEngine, jobs, user: Principal, project: str, ref: str, code: str) -> OpportunityEvidence:
-    """Confirm line ``code`` of opportunity ``ref`` as a writer of the project, once: 404 for a line it has not, 409
-    for one confirmed already."""
     number = int(code[2:])
     async with UnitOfWork(engine) as conn:
         access = await project_opportunities.writer(conn, user, project)

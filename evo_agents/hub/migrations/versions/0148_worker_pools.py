@@ -1,23 +1,4 @@
-"""Worker pools and their join tokens.
-
-Revision ID: 0148
-Revises: 0147
-Create Date: 2026-10-25
-
-worker_pools holds each pool a member made (plan worker-pools, criterion a1): its owner, its name (unique among the
-owner's pools in any case), the slots (1 to MAX_SLOTS), labels and taints every node takes, the codes of doctor
-findings it accepts, the days a node stays offline before the hub revokes it (1 to 90, 7 by default), and when it was
-made and last changed. worker_pool_projects lists the projects its nodes serve; a pool's rows go with it, and with the
-project. worker_join_tokens holds the join tokens of a pool: the hex SHA-256 of the token alone, who made it, when it
-expires, how many machines it takes (1 to MAX_USES) and how many joined with it, never more, and when it was revoked.
-workers.pool_id names the pool a node joined, NULL for a worker paired or registered; a pool with nodes is not deleted
-under them. The bounds below are copies of ``evo_agents.hub.runs.MAX_SLOTS`` and of
-``evo_agents.hub.server.workers.models.pools`` as of this revision, never imports, so a later change takes a new
-revision. Only tables and a column are added.
-
-Going back drops the column and the three tables, which is the schema 0147 runs on: its hub has no pools, and the
-nodes that joined one stay its workers, without their pool.
-"""
+"""Worker pools and their join tokens."""
 
 import sqlalchemy as sa
 from alembic import op
@@ -29,7 +10,7 @@ branch_labels = None
 depends_on = None
 
 POOLS, PROJECTS, TOKENS = "worker_pools", "worker_pool_projects", "worker_join_tokens"
-MAX_SLOTS = 16  # evo_agents.hub.runs.MAX_SLOTS
+MAX_SLOTS = 16
 MAX_REAP_DAYS = 90
 MAX_USES = 100
 

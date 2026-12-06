@@ -1,12 +1,4 @@
-"""Decisions of category triage: the question the agent of a chat run asks its owner while it waits.
-
-Revision ID: 0045
-Revises: 0044
-Create Date: 2026-10-18
-
-The check decisions_category_check allows ``triage`` as well, so a chat run can ask a decision. Going back puts the
-earlier check back; a decision of category triage that is still there stops it, and is deleted first.
-"""
+"""Decisions of category triage: the question the agent of a chat run asks its owner while it waits."""
 
 import sqlalchemy as sa
 from alembic import op
@@ -26,7 +18,7 @@ CATEGORIES_0033 = (
     "scope",
     "question",
 )
-CATEGORIES = (*CATEGORIES_0033, "triage")  # evo_agents.hub.runs.SHOWN_DECISION_CATEGORIES
+CATEGORIES = (*CATEGORIES_0033, "triage")
 
 
 def _categories(categories) -> None:

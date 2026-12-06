@@ -1,14 +1,4 @@
-"""The state of one work item of a project's Loop set by a writer of the project (POST
-/v1/projects/{p}/loop/items/{id}/state, ``evo-agents hub loop item ITEM --state STATE``), which replaces the SQL an
-admin ran on the hub's database to unstick a work item.
-
-A person sets one of SETTABLE: ``queued`` hands the work item out again from the Loop's next tick (its run, when it
-had one that ended, is let go), ``done`` closes it as delivered and ``cancelled`` closes it with the reason
-``person``. The states the engine reads from runs, tasks and merges (running, watching, waiting_human) are its own. A
-work item done or cancelled stays so (409), and so does one whose run is still in flight (409: cancel the run, and the
-engine moves the work item). The work item's ledger gets the move with who made it, and the audit row
-(``loop.item_state``) the state before and after; setting the state it has changes nothing and is not audited.
-"""
+"""A writer sets the state of one work item of a project's Loop: queued, done or cancelled."""
 
 from __future__ import annotations
 
@@ -37,7 +27,7 @@ from evo_agents.hub.server.security import Principal, holds
 from evo_agents.hub.tables import core as tables
 
 SETTABLE = (QUEUED, DONE, CANCELLED)
-BY_PERSON = "person"  # model.REASONS of cancelled: a person cancelled the work item
+BY_PERSON = "person"
 EVENT_OF = {QUEUED: READY, DONE: DONE_EVENT, CANCELLED: CANCELLED_EVENT}
 REASON_OF = {QUEUED: None, DONE: None, CANCELLED: BY_PERSON}
 
@@ -61,9 +51,6 @@ class LoopItemState(BaseModel):
 
 
 async def set_state(engine: AsyncEngine, user: Principal, project: str, item_id: int, state: str) -> LoopItemState:
-    """Set work item ``item_id`` of ``project``'s Loop to ``state`` (one of SETTABLE), for a writer of the project:
-    404 for a work item of another project or none, 403 below writer, 409 for one finished or whose run is in
-    flight."""
     async with UnitOfWork(engine) as conn:
         access = await project_access(conn, user, project)
         i = tables.loop_items

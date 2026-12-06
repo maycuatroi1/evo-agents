@@ -1,24 +1,4 @@
-"""Account pools: ``/v1/projects/{p}/account-pools``, where an admin of the project (or of the hub) keeps a named set
-of accounts for the agents of the project, and ``PUT /v1/projects/{p}/agents/{handle}/account-pool`` (in
-``agent_profiles``) attaches one to an agent (plan agent-dedicated-pools, criterion a4; ``docs/credentials.md``).
-
-A pool lists accounts, each a secret of kind env (a Claude account is the env account of CLAUDE_CODE_OAUTH_TOKEN) or
-provider: an account of the admin's own, which ``PUT .../accounts`` names by its name, or an account of an agent of the
-project, which it names with ``agent``. A pool holds a name once. An agent has one account pool, and one pool may serve
-many agents. A run of an agent in pool mode leases the model accounts of that pool alone, chosen by weight, priority
-and cooldown as any account is (``choice``): when none is usable the run waits in the queue
-(``repository.pool_runs.claim_gate``), and nothing of its dispatcher's or of the node's login stands in
-(``credentials.survey_run``).
-
-A pool has a policy of its own: the strategy its accounts are chosen by (round-robin by default; quota-pacing among
-them, ``evo_agents.hub.accounts.pick``) and the two thresholds of quota-pacing, which ``PATCH .../account-pools/{pool}``
-sets. The rest (cooldown, failover) is DEFAULT_POLICY's. Each account shows its last usage with the window of its
-weekly budget (``budgets``), as quota-pacing weighs it.
-
-Reading and changing a pool need the admin role on the project or on the hub: a pool names the accounts of its
-members. A pool that an agent uses cannot be deleted (409). Each change adds one audit row in the project
-(``account-pool.*``), whose target names the pool by its id and an account by its id, never a name or a value.
-"""
+"""Account pools of a project and the pool an agent is attached to."""
 
 from __future__ import annotations
 
@@ -40,8 +20,6 @@ from evo_agents.hub.server.base.unit_of_work import UnitOfWork
 from evo_agents.hub.server.project_registry.models.projects import ProjectAccess
 from evo_agents.hub.server.project_registry.service.access import project_access
 from evo_agents.hub.server.security import Principal, holds
-
-# Reading
 
 
 def _admin(access: ProjectAccess, user: Principal, doing: str) -> None:
@@ -133,18 +111,13 @@ async def _record(conn: AsyncConnection, user: Principal, access: ProjectAccess,
     )
 
 
-# What the routes do
-
-
 async def list_pools(engine: AsyncEngine, user: Principal, project: str) -> list[AccountPool]:
-    """The account pools of the project, by name, each with its accounts and the agents that use it."""
     async with engine.connect() as conn:
         access = await _admitted(conn, user, project, "reading")
         return await _views(conn, access, await repository.pools(conn, access.project_id))
 
 
 async def create(engine: AsyncEngine, user: Principal, project: str, body: PoolWrite) -> tuple[AccountPool, int]:
-    """An empty account pool named ``name``, and its id; 409 when the project has one of that name."""
     async with UnitOfWork(engine) as conn:
         access = await _admitted(conn, user, project, "making")
         if await repository.name_taken(conn, access.project_id, body.name):
@@ -155,7 +128,6 @@ async def create(engine: AsyncEngine, user: Principal, project: str, body: PoolW
 
 
 async def read(engine: AsyncEngine, user: Principal, project: str, pool: str) -> AccountPool:
-    """Pool ``pool`` of the project."""
     async with engine.connect() as conn:
         access = await _admitted(conn, user, project, "reading")
         return await pool_view(conn, access, pool)
@@ -169,7 +141,6 @@ def _policy_target(pool_id: int, row) -> str:
 
 
 async def set_policy(engine: AsyncEngine, user: Principal, project: str, pool: str, body: PoolPolicy) -> AccountPool:
-    """The pool's strategy and thresholds of quota-pacing set; a field left out stays."""
     async with UnitOfWork(engine) as conn:
         access = await _admitted(conn, user, project, "changing")
         row = await _pool_row(conn, access, pool, lock=True)
@@ -181,7 +152,6 @@ async def set_policy(engine: AsyncEngine, user: Principal, project: str, pool: s
 
 
 async def delete(engine: AsyncEngine, user: Principal, project: str, pool: str) -> None:
-    """The pool and its list of accounts gone (the accounts stay); 409 while an agent uses it."""
     async with UnitOfWork(engine) as conn:
         access = await _admitted(conn, user, project, "deleting")
         row = await _pool_row(conn, access, pool, lock=True)
@@ -195,7 +165,6 @@ async def delete(engine: AsyncEngine, user: Principal, project: str, pool: str) 
 
 
 async def _secret_to_add(conn: AsyncConnection, user: Principal, access: ProjectAccess, body: AccountAdd):
-    """The secret ``body`` names: the caller's own, or an agent's of this project; 404 when there is none."""
     if body.agent is None:
         found = await repository.own_secret(conn, user.user_id, body.name)
         if found is None:
@@ -210,7 +179,6 @@ async def _secret_to_add(conn: AsyncConnection, user: Principal, access: Project
 
 
 async def add(engine: AsyncEngine, user: Principal, project: str, pool: str, body: AccountAdd) -> AccountPool:
-    """An account added to the pool; 409 when the pool holds an account of that name already."""
     async with UnitOfWork(engine) as conn:
         access = await _admitted(conn, user, project, "changing")
         row = await _pool_row(conn, access, pool, lock=True)
@@ -226,7 +194,6 @@ async def add(engine: AsyncEngine, user: Principal, project: str, pool: str, bod
 
 
 async def remove(engine: AsyncEngine, user: Principal, project: str, pool: str, secret_id: int) -> AccountPool:
-    """An account taken out of the pool; 404 when the pool does not hold it."""
     async with UnitOfWork(engine) as conn:
         access = await _admitted(conn, user, project, "changing")
         row = await _pool_row(conn, access, pool, lock=True)
@@ -239,8 +206,6 @@ async def remove(engine: AsyncEngine, user: Principal, project: str, pool: str, 
 async def attach(
     conn: AsyncConnection, user: Principal, access: ProjectAccess, profile_id: int, handle: str, name: str | None
 ) -> None:
-    """Make the account pool ``name`` of the project the pool of agent ``profile_id``, or none for ``None``; 404 for a
-    pool the project lacks. The caller has checked the role."""
     pool_id = None if name is None else (await _pool_row(conn, access, name)).id
     await repository.attach(conn, profile_id, pool_id)
     target = f"account-pool:{pool_id} agent:@{handle}" if pool_id is not None else f"account-pool:none agent:@{handle}"

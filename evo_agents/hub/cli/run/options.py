@@ -1,39 +1,4 @@
-"""Options of ``evo-agents hub run``, as the arguments (``Arg``) the commands of ``evo_agents.hub.cli.run`` take:
-where, how and how long a step run, a plan run or an author run runs, the account a run takes and the agent profile
-it goes under, and the filters of ``run list``. :class:`RunOptions` is the value object that turns them into the body
-of a dispatch, a plan run, an author run or a rerun, and refuses (``UsageError``) options that do not go together.
-
-``--account NAME`` on ``dispatch``, ``plan``, ``author`` and ``rerun`` picks one of your env secrets bound to the
-project, by name (``evo-agents hub account list``), or ``LOGIN/NAME`` one that member shares with you: the run takes it
-for its variable and keeps it, with no failover to another account; without it the rules of your policy for the project pick (``docs/credentials.md``, section
-"Accounts"). A rerun keeps the account picked by hand for the run it reruns, unless ``--account`` names another one or
-``--account-by-rule`` asks the rules.
-
-``--agent HANDLE`` on ``dispatch``, ``plan`` and ``author`` names the agent profile the run goes under (``evo-agents
-hub agent list``): the hub refuses a dispatch its allowlists leave out, and without it the run goes under the project's
-default profile, which allows everything. A rerun keeps the profile of the run it reruns.
-
-``--runtime`` on ``dispatch`` and ``plan`` takes any (the claiming worker picks a runtime of the core it has), a
-runtime of the core, or ``<plugin>/<name>``, a runtime a plugin enabled on the project declares (``docs/plugins.md``,
-section Runtimes); the hub refuses one the project does not register.
-
-``--browser`` on ``dispatch``, ``plan`` and ``rerun`` gives the run's agent a Chromium of its own on its worker, which
-the worker starts before the agent's first turn and closes when the run ends there: only a worker that ran
-``evo-agents worker browser install`` takes it. ``--identity NAME`` on ``dispatch`` and ``plan``, once for each, opens
-that Chromium with browser identities (``evo-agents hub browser identity list``), which implies ``--browser``: the run
-goes to the worker that holds them and waits while another run uses one. A rerun keeps the browser of the run it
-reruns, and its identities.
-
-``--as-me`` on ``dispatch`` and ``plan`` lets the run's agent call the hub's API as you, secrets, tokens and workers
-aside, through a token of the run's own that ends with it (``docs/credentials.md``, "A run that runs as its owner"); a
-rerun and the run that resumes a parked one keep the choice, and ``hub run access`` changes it afterwards
-(``evo_agents.hub.cli.run.access``).
-
-``--system SLUG`` on ``plan`` hands the plan to an agent system of the project rather than queueing a plan run: its
-entry agent gets the plan in your direct chat with it and shares the steps out (POST .../plans/{id}/system-dispatch).
-The system decides how its agents run, so none of the plan run's options goes with it (SYSTEM_REFUSES). Standard
-library only, like the rest of the client.
-"""
+"""The options of ``evo-agents hub run`` and :class:`RunOptions`, which turns them into a request body."""
 
 from __future__ import annotations
 
@@ -52,7 +17,7 @@ from evo_agents.hub.runs.core import (
     RUNTIMES,
     SHOWN_KINDS,
     SHOWN_STATES,
-    runtime_name,  # the type of --runtime, which the contract knows
+    runtime_name,
 )
 
 REQUESTED_RUNTIMES = ("any", *RUNTIMES)
@@ -67,7 +32,7 @@ ACCOUNT_HELP = (
 )
 
 
-KIND_TEXTS = {  # what `run show` says a run of each kind but step and plan is
+KIND_TEXTS = {
     "review": "review run: the Curator reads the project and proposes changes; it pushes nothing",
     "judge": "judge run: the Curator's Judge reads a change of its plan and says whether it passes; it pushes nothing",
     "author": "author run: a plan written from your request with create-exec-plan; it pushes nothing",
@@ -78,14 +43,12 @@ KIND_TEXTS = {  # what `run show` says a run of each kind but step and plan is
     "command": "command run: a cron job's shell command line, run by the machine's shell with no agent and no model; "
     "exit 0 ends it done, any other code failed",
 }
-QUEUE_JUDGE_TEXT = (  # a judge run on no plan
+QUEUE_JUDGE_TEXT = (
     "judge run: a Judge of the merge queue reads a merge request and says whether it may merge; it pushes nothing"
 )
 
 
 def kind_text(run: dict) -> str | None:
-    """What `run show` says ``run`` is, by its kind: a judge run on no plan is a Judge of the merge queue; None for a
-    step or plan run."""
     if run["kind"] == "judge" and not run.get("plan_id"):
         return QUEUE_JUDGE_TEXT
     return KIND_TEXTS.get(run["kind"])
@@ -113,7 +76,6 @@ SYSTEM_HELP = (
     "the plan in your direct chat with it, opens a trace and shares the steps out; no other option of a plan run goes "
     "with it"
 )
-# the options of a plan run, flag and attribute, that `hub run plan --system` refuses: the system runs its agents
 SYSTEM_REFUSES = (
     ("--runtime", "runtime"),
     ("--model", "model"),
@@ -127,7 +89,6 @@ SYSTEM_REFUSES = (
     ("--as-me", "as_me"),
 )
 
-# The arguments
 
 RUN_ID = Arg("run", metavar="RUN", type=int, help="the run's id, as `hub run list` shows it")
 PLAN_ID = Arg("plan", metavar="PLAN", help="the plan's id")
@@ -167,11 +128,8 @@ ACCOUNT = Arg("--account", metavar="NAME", help=ACCOUNT_HELP)
 AGENT = Arg("--agent", metavar="HANDLE", help=AGENT_HELP)
 SYSTEM = Arg("--system", metavar="SLUG", help=SYSTEM_HELP)
 
-# after the plan, the steps and --project of `hub run dispatch`: where, how and how long each run runs
 DISPATCH_ARGS = (RUNTIME, MODE, APPROVAL, TIMEOUT, BROWSER, IDENTITY, AS_ME, MODEL, ACCOUNT, AGENT)
-# after the plan and --project of `hub run plan`: where, how and how long the plan run runs
 PLAN_ARGS = (RUNTIME, MODEL, MODE, PLAN_TIMEOUT_H, SESSION_PER_STEP, BROWSER, IDENTITY, ACCOUNT, AGENT, AS_ME, SYSTEM)
-# after the request and --project of `hub run author`
 AUTHOR_ARGS = (
     Arg(
         "--plan",
@@ -194,7 +152,6 @@ AUTHOR_ARGS = (
     ACCOUNT,
     AGENT,
 )
-# the filters and the page of `hub run list` after its --project
 LIST_ARGS = (
     Arg(
         "--state",
@@ -232,31 +189,21 @@ ACCOUNT_BY_RULE = Arg(
 
 
 def rerun_options(parser: argparse.ArgumentParser) -> None:
-    """The options of `hub run rerun` after its run and --project: the account the rerun takes, and --browser."""
     group = parser.add_mutually_exclusive_group()
     for arg in (RERUN_ACCOUNT, ACCOUNT_BY_RULE):
         group.add_argument(*arg.flags, **arg.options)
     BROWSER.add_to(parser)
 
 
-# What the options send
-
-
 def given(values: dict) -> dict:
-    """``values`` without those left out (None)."""
     return {key: value for key, value in values.items() if value is not None}
 
 
 @dataclass(frozen=True)
 class RunOptions:
-    """The options of a command that queues a run, as the body the hub takes (Value Object). Each body sends an
-    option only when it is given, so an older hub takes the rest; a check raises UsageError for options that do not
-    go together."""
-
     args: argparse.Namespace
 
     def check_model(self) -> None:
-        """Refuse ``--model`` without the ``--runtime`` that names it, or one that is not one short line."""
         args = self.args
         if args.model is None:
             return
@@ -269,13 +216,11 @@ class RunOptions:
             raise UsageError(f"--model takes one line of 1 to {MAX_MODEL_CHARS} characters")
 
     def system_conflicts(self) -> list[str]:
-        """The options of a plan run given together with ``--system``, as flags; empty without ``--system``."""
         if getattr(self.args, "system", None) is None:
             return []
         return [flag for flag, name in SYSTEM_REFUSES if getattr(self.args, name, None) not in (None, False)]
 
     def check_system(self) -> None:
-        """Refuse an option of a plan run given with ``--system``."""
         conflicts = self.system_conflicts()
         if conflicts:
             raise UsageError(
@@ -284,18 +229,15 @@ class RunOptions:
             )
 
     def browser(self) -> dict:
-        """What a dispatch, a plan run or a rerun sends of ``--browser`` and ``--identity``."""
         body: dict = {"browser": True} if getattr(self.args, "browser", False) else {}
         if getattr(self.args, "identities", None):
             body["identities"] = list(self.args.identities)
         return body
 
     def as_me(self) -> dict:
-        """What a dispatch or a plan run sends of ``--as-me``."""
         return {"as_me": True} if getattr(self.args, "as_me", False) else {}
 
     def dispatch(self) -> dict:
-        """The body of POST .../runs: the plan, its steps, and how each run runs."""
         args = self.args
         body = {"plan_id": checked_plan_id(args.plan), "steps": args.steps, **self.browser(), **self.as_me()}
         chosen = {
@@ -310,7 +252,6 @@ class RunOptions:
         return body | given(chosen)
 
     def plan(self) -> dict:
-        """The body of POST .../plan-runs; ``session_per_step`` only when asked, as an older hub would ignore it."""
         args = self.args
         body = {"plan_id": checked_plan_id(args.plan), **self.browser(), **self.as_me()}
         chosen = {"runtime": args.runtime, "model": args.model, "mode": args.mode, "timeout_h": args.timeout_h}
@@ -318,7 +259,6 @@ class RunOptions:
         return body | given({**chosen, "session_per_step": True if args.session_per_step else None})
 
     def request(self) -> str:
-        """The request of an author run, read from stdin for ``-``; UsageError for one empty or too long."""
         text = sys.stdin.read() if self.args.request == "-" else self.args.request
         if not text.strip():
             raise UsageError("the request is empty: say what the plan should achieve")
@@ -329,14 +269,12 @@ class RunOptions:
         return text
 
     def author(self, text: str) -> dict:
-        """The body of POST .../author-runs for the request ``text``."""
         args = self.args
         chosen = {"plan_id": args.plan, "runtime": args.runtime, "model": args.model, "timeout_h": args.timeout_h}
         chosen.update(account=args.account, profile=args.agent)
         return {"request": text} | given(chosen)
 
     def rerun(self) -> dict | None:
-        """The body of a rerun: none when it keeps everything, so an older hub, which takes none, still takes it."""
         body = self.browser()
         if getattr(self.args, "account", None):
             body["account"] = self.args.account

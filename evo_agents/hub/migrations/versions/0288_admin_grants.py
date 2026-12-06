@@ -1,17 +1,4 @@
-"""A hub admin made one by another hub admin, beside those EVO_HUB_ADMINS lists.
-
-Revision ID: 0288
-Revises: 0287
-Create Date: 2026-12-04
-
-Plan customer-hub-ops-from-cli, step 5. users gains admin_granted_at, when a hub admin made the account a hub admin
-(PUT /v1/admin/users/{login}/admin, ``evo-agents hub admin users --admin LOGIN``), NULL while it is none of the hub's
-database, and admin_granted_by, who did. An account is a hub admin when the hub's config lists the login it answers
-to (``security.admin_login``) or it holds this grant (``security.is_hub_admin``). Both NULL on the rows this revision
-finds, so the hub admins stay those EVO_HUB_ADMINS lists.
-
-Going back drops both columns: the accounts made admins here are admins no more.
-"""
+"""A hub admin made one by another hub admin, beside those EVO_HUB_ADMINS lists."""
 
 import sqlalchemy as sa
 from alembic import op

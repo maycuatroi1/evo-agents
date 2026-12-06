@@ -13,8 +13,6 @@ from evo_agents.hub.tables import core as tables
 
 
 async def owned_row(conn: AsyncConnection, project_id: int, run_id: int):
-    """state, event_seq, events_acked, project_id, name (the project's), plan_id, plan_revision, step_key,
-    dispatched_by and kind of local run ``run_id`` of project ``project_id``, its row locked; None for no such run."""
     r, p = tables.runs, tables.projects
     query = (
         select(
@@ -37,7 +35,6 @@ async def owned_row(conn: AsyncConnection, project_id: int, run_id: int):
 
 
 async def writing_row(conn: AsyncConnection, project_id: int, run_id: int):
-    """(dispatched_by,) of local run ``run_id`` of project ``project_id``, its row locked, or None."""
     r = tables.runs
     query = (
         select(r.c.dispatched_by)
@@ -48,7 +45,6 @@ async def writing_row(conn: AsyncConnection, project_id: int, run_id: int):
 
 
 async def held_plan(conn: AsyncConnection, run_id: int):
-    """(plan_id, step_key) of run ``run_id``."""
     r = tables.runs
     return (await conn.execute(select(r.c.plan_id, r.c.step_key).where(r.c.id == run_id))).one()
 
@@ -63,14 +59,12 @@ async def touch(conn: AsyncConnection, run_id: int) -> None:
 
 
 async def end_run(conn: AsyncConnection, run_id: int, decisions: str) -> None:
-    """Run ``run_id`` ends, and its open decisions become ``decisions``."""
     d = tables.decisions
     await set_run(conn, run_id, {"state": "ended", "finished_at": func.now(), "waiting_since": None})
     await conn.execute(update(d).values(state=decisions).where(d.c.run_id == run_id, d.c.state == "open"))
 
 
 async def insert_local(conn: AsyncConnection, values: dict) -> int | None:
-    """The id of the local run made with ``values``, or None when its session is registered already."""
     r = tables.runs
     made = (
         pg_insert(r)
@@ -85,7 +79,6 @@ async def insert_local(conn: AsyncConnection, values: dict) -> int | None:
 
 
 async def held_session(conn: AsyncConnection, project_id: int, session_id: str):
-    """(id, state, dispatched_by) of the local run of session ``session_id``, its row locked."""
     r = tables.runs
     held = select(r.c.id, r.c.state, r.c.dispatched_by).where(
         r.c.project_id == project_id, r.c.session_id == session_id, r.c.kind == "local"
@@ -94,14 +87,12 @@ async def held_session(conn: AsyncConnection, project_id: int, session_id: str):
 
 
 async def decision_row(conn: AsyncConnection, run_id: int, decision_id: int):
-    """(state, delivered_at) of decision ``decision_id`` of run ``run_id``, or None."""
     d = tables.decisions
     found = select(d.c.state, d.c.delivered_at).where(d.c.id == decision_id, d.c.run_id == run_id)
     return (await conn.execute(found)).one_or_none()
 
 
 async def mark_taken(conn: AsyncConnection, run_id: int, decision_id: int) -> None:
-    """The machine has the answer of decision ``decision_id``: it and its inbox message are delivered."""
     d, i = tables.decisions, tables.run_inbox
     await conn.execute(
         update(d)
@@ -113,8 +104,6 @@ async def mark_taken(conn: AsyncConnection, run_id: int, decision_id: int) -> No
 
 
 async def locked_decision(conn: AsyncConnection, run_id: int, decision_id: int):
-    """(state, options, step_key, answered_by, login of who answered) of decision ``decision_id`` of run ``run_id``,
-    its row locked, or None."""
     d, u = tables.decisions, tables.users
     locked = (
         select(d.c.state, d.c.options, d.c.step_key, d.c.answered_by, u.c.login)
@@ -126,7 +115,6 @@ async def locked_decision(conn: AsyncConnection, run_id: int, decision_id: int):
 
 
 async def answer(conn: AsyncConnection, decision_id: int, user_id: int, option: str | None, text: str | None) -> None:
-    """Decision ``decision_id`` is answered by ``user_id`` and delivered, and that member's notices of it are read."""
     d, n = tables.decisions, tables.notifications
     answered = {
         "state": "answered",
@@ -148,12 +136,10 @@ async def open_decisions(conn: AsyncConnection, run_id: int) -> int:
 
 
 async def run_statement(conn: AsyncConnection, statement) -> None:
-    """Run ``statement``, one the caller built (``run_events.deliver``)."""
     await conn.execute(statement)
 
 
 async def rows_of(conn: AsyncConnection, statement) -> list:
-    """The rows of ``statement``, one the caller built (``run_events.undelivered``)."""
     return list((await conn.execute(statement)).all())
 
 
@@ -164,14 +150,12 @@ def _silent(silent_for: int):
 
 
 async def silent_runs(conn: AsyncConnection, silent_for: int, batch: int) -> list[int]:
-    """The ids of at most ``batch`` local runs, not ended, that sent nothing for ``silent_for`` seconds."""
     r = tables.runs
     query = select(r.c.id).where(*_silent(silent_for)).order_by(r.c.id).limit(batch)
     return [row.id for row in await conn.execute(query)]
 
 
 async def lock_silent(conn: AsyncConnection, run_id: int, silent_for: int):
-    """(state,) of run ``run_id`` locked while it is still silent, or None when it spoke or another holds it."""
     r = tables.runs
     locked = select(r.c.state).where(r.c.id == run_id, *_silent(silent_for)).with_for_update(skip_locked=True)
     return (await conn.execute(locked)).one_or_none()

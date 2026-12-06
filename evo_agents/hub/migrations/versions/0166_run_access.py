@@ -1,19 +1,5 @@
 """Runs that call the hub as their owner (``evo_agents.hub.server.run_access``): runs.as_owner, tokens of kind run and
-leases of provider run-access.
-
-Revision ID: 0166
-Revises: 0165
-Create Date: 2026-10-27
-
-runs.as_owner says the run's owner, the member who dispatched it, let it call the hub's API as them; false for every
-run before. tokens.kind takes ``run``: the token ``evr_...`` of one such run, the owner's, whose SHA-256 alone the hub
-keeps, as for any token. credential_leases.provider takes ``run-access``: the lease that hands that token to the run's
-worker, token_id naming it (set for that provider alone, and unique), the token sealed under the lease's id. The checks
-of 0009 and 0152 that said otherwise are replaced under the same names.
-
-Going back refuses while a token of kind run or a lease of provider run-access is recorded, as 0165's hub would not
-know them; runs.as_owner is dropped with its column.
-"""
+leases of provider run-access."""
 
 import sqlalchemy as sa
 from alembic import op
@@ -24,9 +10,9 @@ branch_labels = None
 depends_on = None
 
 LEASES = "credential_leases"
-RUN_ACCESS = "run-access"  # evo_agents.hub.credentials.RUN_ACCESS
+RUN_ACCESS = "run-access"
 TOKEN_KINDS_0009 = ("machine", "web", "worker")
-TOKEN_KINDS = (*TOKEN_KINDS_0009, "run")  # evo_agents.hub.server.security.PREFIXES
+TOKEN_KINDS = (*TOKEN_KINDS_0009, "run")
 PROVIDERS_0152 = ("secret", "github-app", "gateway")
 PROVIDERS = (*PROVIDERS_0152, RUN_ACCESS)
 SEALED_0152 = ("github-app", "gateway")

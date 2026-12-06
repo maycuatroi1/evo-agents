@@ -1,32 +1,4 @@
-"""``evo-agents hub <plugin> <command>``: the commands plugins add to the CLI (extension point ``cli``), read from the
-hub rather than shipped with the CLI, so a plugin adds one without a release of evo-agents.
-
-The hub lists them at ``GET /v1/cli/plugins`` (``evo_agents.hub.server.plugins.routes.commands``); the CLI keeps the answer in
-``cli-plugins.json`` of the login directory (``~/.evo/hub``), and builds the commands of each plugin from
-it when it builds its own parser. A ``hub`` command it does not know, or a command of a plugin it does not know, makes it ask
-the hub again before it parses: the first run of a new command fetches it. A plugin whose id is a
-command of the CLI's own is left out.
-
-A command calls one route of its plugin with the member's token: ``http.path`` below ``/v1/x/<id>/`` (below
-``/v1/x/<id>/<project>/`` when ``project`` is true, which adds ``--project``), each argument put in the path, the query
-or the JSON body as ``in`` says; a ``file`` argument sends the file's text. The answer prints as JSON with ``--json``,
-else as the table of ``output.table`` (the keys of the objects of an array answer, or of ``output.json`` the array at
-that key), else as ``output.text`` (a key of an object answer), else as JSON; with ``output.render`` text the route
-words the answer itself (query ``render=text``) and the CLI prints that text. ``when`` names other routes an argument
-switches to, ``confirm`` a switch without which the command calls nothing, and ``client`` one of the CLI's own clients
-(``CLIENTS``) that runs the command instead of one call.
-
-The core plugins installed with the CLI (entry point group ``evo_agents.plugins``) ship their commands too: ``cli.json``
-beside the package's ``__init__``, read without importing the plugin. They need no hub to be listed, and over the
-list kept they win, so the commands of the plugins the CLI ships are the same on every machine (the CLI's contract,
-``evo_agents.hub.contract``).
-
-The commands are objects of ``evo_agents.clikit`` (docs/structure.md, section Command classes) built from the list:
-:class:`Extensions` (:data:`EXTENSIONS`, which ``evo_agents.hub.cli`` attaches last) attaches a ``Group`` for each
-plugin, each child a :class:`PluginCommand` made from one entry of the list, its arguments ``Arg`` values
-(:func:`plugin_args`), which calls the plugin's route through :class:`PluginRoutes`. Standard library only, like the
-rest of the client.
-"""
+"""``evo-agents hub <plugin> <command>``: the commands plugins add to the CLI, read from the hub's list."""
 
 from __future__ import annotations
 
@@ -60,8 +32,6 @@ from evo_agents.hub.plugin.commands import (  # noqa: F401 (moved there; the cal
 
 HOLE = re.compile(r"\{([a-z][a-z0-9_]*)\}")
 TYPES = {"string": str, "integer": int, "number": float, "file": str}
-# The clients of the CLI's own a command names with ``client``: (module, function), the function taking the parsed
-# arguments and the plugin's id and giving (what --json prints, the line printed without it)
 CLIENTS = {
     "browser_post": ("evo_agents.hub.browser.post.client", "post_command"),
     "browser_login": ("evo_agents.hub.browser.post.client", "login_command"),
@@ -69,11 +39,7 @@ CLIENTS = {
 EXIT_UNCONFIRMED = 2
 
 
-# The arguments of a command, from its entry of the list
-
-
 def arg_options(arg: dict) -> dict:
-    """The options of ``add_argument`` that argument ``arg`` of a command gives whether it is positional or a flag."""
     options: dict = {"help": arg.get("help")}
     if arg["type"] == "boolean":
         options["action"] = "store_true"
@@ -89,7 +55,6 @@ def arg_options(arg: dict) -> dict:
 
 
 def arg_of(arg: dict) -> Arg:
-    """Argument ``arg`` of a command's entry as an :class:`Arg`."""
     options = arg_options(arg)
     metavar = arg.get("metavar") or arg["name"].upper()
     if arg.get("positional"):
@@ -109,8 +74,6 @@ def arg_of(arg: dict) -> Arg:
 
 
 def plugin_args(plugin: str, command: dict) -> list[tuple[str | None, Arg]]:
-    """The arguments of ``command`` of ``plugin`` in their order, each with the group of flags that exclude each
-    other it belongs to (None for none): ``--project``, those of the entry, the switch of ``confirm`` and ``--json``."""
     found: list[tuple[str | None, Arg]] = []
     if command.get("project"):
         found.append(
@@ -127,14 +90,10 @@ def plugin_args(plugin: str, command: dict) -> list[tuple[str | None, Arg]]:
 
 
 def json_output_of(command: dict) -> JsonOutput | None:
-    """What ``--json`` of ``command`` prints, when its entry declares the keys (the contract)."""
     output = command.get("output") or {}
     if output.get("keys") is None:
         return None
     return JsonOutput(output.get("json") or "object", tuple(output["keys"]), output.get("schema"))
-
-
-# Running a command
 
 
 def _given(value) -> bool:
@@ -142,7 +101,6 @@ def _given(value) -> bool:
 
 
 def route_of(command: dict, values: dict) -> dict:
-    """The ``http`` of ``command`` with argument ``values``: that of the first ``when`` whose argument is given."""
     for entry in command.get("when") or ():
         if _given(values.get(entry["arg"])):
             return entry["http"]
@@ -150,8 +108,6 @@ def route_of(command: dict, values: dict) -> dict:
 
 
 def request_of(plugin: str, command: dict, values: dict, render: str | None = None) -> tuple[str, str, dict | None]:
-    """(method, path with its query, JSON body or None) of ``command`` of ``plugin`` with argument ``values``; a
-    ``render`` asks the route for its own words in the query."""
     http = route_of(command, values)
     wanted = set(HOLE.findall(http["path"]))
     query, body, holes = [], {}, {}
@@ -183,7 +139,6 @@ def request_of(plugin: str, command: dict, values: dict, render: str | None = No
 
 
 def answer_view(found, output: dict) -> View:
-    """How a person reads the answer ``found`` of a route, as ``output`` of the command's entry says."""
     if output.get("render") == "text" and isinstance(found, dict) and isinstance(found.get("text"), str):
         return Text(found["text"]) if found["text"] else NOTHING
     rows = found
@@ -204,13 +159,10 @@ class _Words(dict):
 
 
 class Unconfirmed(Exception):
-    """A command whose entry has ``confirm`` was run without its switch: ``str`` is what to tell the person."""
+    pass
 
 
 class PluginRoutes:
-    """The routes of one plugin's command below ``/v1/x/<id>/`` (Gateway): the request its arguments make, and the
-    call of it with the member's token."""
-
     def __init__(self, plugin: str, command: dict):
         self.plugin, self.command = plugin, command
 
@@ -223,8 +175,6 @@ class PluginRoutes:
 
 
 class PluginCommand(HubCommand):
-    """One command of a plugin, built from its entry of the hub's list."""
-
     def __init__(self, plugin: str, entry: dict):
         self.plugin, self.entry = plugin, entry
 
@@ -274,10 +224,6 @@ class PluginCommand(HubCommand):
 
 
 class Extensions:
-    """The commands of the plugins under ``hub`` (a node of ``evo_agents.hub.cli``): a ``Group`` for each plugin of
-    ``plugins``, of the list kept (``known_plugins``) when none is given, its commands below it. A plugin whose id is a
-    command attached already is left out."""
-
     def __init__(self, plugins: list[dict] | None = None):
         self.plugins = plugins
 
@@ -299,8 +245,6 @@ class Extensions:
 
 
 def refreshed(argv: list[str]) -> bool:
-    """Ask the hub for its list again when ``argv`` names a hub command the CLI has no parser for (``wants_refresh``,
-    against ``OWN_COMMANDS`` of ``evo_agents.hub.cli``, which building the parser filled); whether it did."""
     from evo_agents.hub.cli import OWN_COMMANDS
 
     if not wants_refresh(argv, set(OWN_COMMANDS), known_plugins()):
@@ -309,4 +253,4 @@ def refreshed(argv: list[str]) -> bool:
     return True
 
 
-EXTENSIONS = Extensions()  # hub <plugin> <command>, from the hub's list
+EXTENSIONS = Extensions()

@@ -1,41 +1,4 @@
-"""What the plugin srs tells members in their Inbox and on their channels: a version that waits for its reviewers, and a
-review that reached the author of a version.
-
-``srs_review`` goes to the reviewers of a version in review once it may be approved, so that nobody is asked to look at
-a version @ba is still reviewing or whose findings to decide are still open:
-
-- when it enters review and the hub handed @ba no review of its round (the agent type is off or past its cap, or the
-  project has none; ``auto_review``);
-- when @ba's review of its round ends, whatever it ended as (``handlers.review_ended``), and the document has no open
-  finding of level decide;
-- when the last open finding of level decide of the document is settled or waived (``findings_settled``) while the
-  version is in review and @ba's review of its round is no longer queued or running.
-
-With the config's ``wait_for_ba`` off, nothing of @ba holds an approval, so the reviewers are told as soon as the version
-or the use case enters review, @ba's review handed or not; the body says when @ba is still reviewing.
-
-The reviewers are the members the config's ``reviewers`` names, else every writer and admin of the project; of them,
-only those who may review the version now: a grant of writer, the document's label visible through the project's hub
-sink, and no version written since the one approved last unless ``self_approval`` is on. When the config names members
-of whom none may review it now, every writer who may is told instead, so the version never waits for nobody. Each is
-told once per version and round: the details keep the version's id and round, and a later call finds them.
-
-When the config's ``owners`` names owners of the group of a use case to review, those owners are its reviewers, not the
-members ``reviewers`` names, and an owner who wrote a revision of it since its newest release is left out unless
-``self_approval`` is on; the use cases of no group named keep the rule above. When no owner may review any of them, the
-project's admins who may are told. Each member's notice then names, and links, the use cases they may decide.
-
-A use case sent to review on its own (``reviews.submit_use_case``) tells its reviewers the same way
-(``tell_case_reviewers``): when it is sent and @ba reviews nothing, or when @ba's review of its round ends, once no
-finding of level decide about it (or the whole document) is open. Its reviewers are those of a version, but the author
-rule is the use case's: whoever wrote a revision of it since its newest release is left out. Each is told once per
-revision and round. The notice of a version names each use case to review with its revision and the link of its
-review, and links that review when there is one use case, else the list of what waits.
-
-``srs_reviewed`` goes to the author of a version when a reviewer asks for changes on it, or when it is approved; to the
-author of a use case's revision when a reviewer asks for changes on that use case, or approves it into the baseline,
-with the link of its review. A reviewer who is the author (``self_approval``) is not told of their own review.
-"""
+"""What the plugin srs tells members: a version or a use case that waits for its reviewers, and a review reached."""
 
 from __future__ import annotations
 
@@ -52,11 +15,11 @@ from evo_agents.hub.server.srs.repository.store import DocumentRow, Settings, Ve
 from evo_agents.hub.server.srs.service import findings, use_case_reviews
 from evo_agents.hub.server.srs.service.use_case_reviews import CaseState, case_name
 
-REVIEW = "srs_review"  # evo_agents.hub.runs.core.NOTICE_KINDS: a version waits for its reviewers
-REVIEWED = "srs_reviewed"  # evo_agents.hub.runs.core.NOTICE_KINDS: a review reached the version's author
-READY, CHANGES, APPROVED = "ready", "changes_requested", "approved"  # the ``event`` of a notice's details
+REVIEW = "srs_review"
+REVIEWED = "srs_reviewed"
+READY, CHANGES, APPROVED = "ready", "changes_requested", "approved"
 IN_REVIEW = "in_review"
-LISTED_CASES = 10  # the use cases a notice's body names; the review page lists them all
+LISTED_CASES = 10
 
 
 def _details(doc: DocumentRow, held: VersionRow, event: str, **more) -> dict:
@@ -72,12 +35,10 @@ def _details(doc: DocumentRow, held: VersionRow, event: str, **more) -> dict:
 
 
 async def _told(conn: AsyncConnection, user_id: int, held: VersionRow) -> bool:
-    """Whether member ``user_id`` was told already that the current round of ``held`` waits for them."""
     return await people.noticed(conn, user_id, REVIEW, {"version_id": str(held.id), "round": str(held.round)})
 
 
 async def _named(conn: AsyncConnection, logins: tuple[str, ...]) -> set[int]:
-    """The ids of the members ``logins`` names (logins are case-insensitive), those with an account."""
     return await people.named(conn, logins)
 
 
@@ -89,11 +50,9 @@ async def reviewers(
     settings: Settings,
     cases: list[CaseState] | None = None,
 ) -> list[int]:
-    """The members to tell that ``held`` of ``doc`` waits for them (see the module), by id: of its use cases ``cases``
-    when given, those who may review one of them."""
     rules = await signals.project_rules(conn, project_id)
     grants = await people.grants(conn, project_id)
-    seen = {}  # the writers who read the document, by id, with their role
+    seen = {}
     for user_id, role, max_level in grants:
         if not holds(role, "writer"):
             continue
@@ -109,7 +68,7 @@ async def reviewers(
     for case in owned:
         named = {owner.lower() for owner in case.owners}
         found += [user_id for user_id in seen if logins.get(user_id) in named and user_id not in case.authors]
-    if not found:  # no owner may review them: the admins who may
+    if not found:
         found = [
             user_id
             for user_id, role in seen.items()
@@ -129,11 +88,9 @@ async def _without_owners(
     cases: list[CaseState] | None,
     seen: dict[int, str],
 ) -> list[int]:
-    """Of the writers ``seen``, those to tell of ``cases`` (the version when None), none of a group the config's
-    ``owners`` names: the members ``reviewers`` names who may review one of them, else every writer who may."""
     if settings.self_approval:
         barred = set()
-    elif cases:  # barred from every one of them
+    elif cases:
         barred = set.intersection(*(set(case.authors) for case in cases))
     else:
         barred = await use_case_reviews.authors_since(conn, doc, held.number)
@@ -153,9 +110,6 @@ async def _shares(
     waiting: list[CaseState],
     ids: list[int],
 ) -> dict[int, list[CaseState]]:
-    """With owners named for some of ``waiting``, the use cases each member ``ids`` is told of: those of the groups
-    they own, those of no group when they are among the reviewers of those, and, for an admin told because no owner
-    may, the owned ones. Empty when no use case waiting has owners: everyone is told of them all."""
     owned = [case for case in waiting if case.owners]
     if not owned:
         return {}
@@ -170,7 +124,6 @@ async def _shares(
 
 
 async def _people(conn: AsyncConnection, project_id: int, ids: set[int]) -> dict[int, tuple[str, bool]]:
-    """The login of each member ``ids`` names, and whether they are an admin of project ``project_id``."""
     found = await people.logins_and_roles(conn, project_id, ids)
     return {row.id: (row.login, holds(row.role, "admin")) for row in found}
 
@@ -189,7 +142,7 @@ def _body(project: str, doc: DocumentRow, held: VersionRow, cases: list[CaseStat
         lines.append("@ba did not review this round.")
     elif run.state == "done":
         lines.append(f"@ba reviewed it (run #{run.id}).")
-    elif run.state in ACTIVE_STATES:  # told before @ba ends: the config's wait_for_ba is off
+    elif run.state in ACTIVE_STATES:
         lines.append(f"@ba is still reviewing it (run #{run.id}): you may decide without waiting for its findings.")
     else:
         lines.append(f"@ba's review (run #{run.id}) ended {run.state}: review it without @ba's findings.")
@@ -201,8 +154,6 @@ def _body(project: str, doc: DocumentRow, held: VersionRow, cases: list[CaseStat
 async def tell_reviewers(
     conn: AsyncConnection, project_id: int, doc: DocumentRow, held: VersionRow, *, settled: bool = False
 ) -> list[int]:
-    """Tell the reviewers that version ``held`` of ``doc`` waits for them, when it is in review and nothing holds its
-    approval now; the ids of the members told this time. ``settled`` says the last finding to decide was just settled."""
     if held.state != IN_REVIEW or doc.archived_at is not None:
         return []
     rules = await signals.project_rules(conn, project_id)
@@ -220,7 +171,7 @@ async def tell_reviewers(
     cases_named = [case.code or case.key for case in cases]
     waiting = [case for case in cases if case.state not in use_case_reviews.DONE]
     links = {case.code or case.key: store.case_path(rules.name, doc.slug, held.number, case.key) for case in waiting}
-    if len(waiting) == 1:  # one use case to read: its review, else the list of what waits
+    if len(waiting) == 1:
         link = store.case_path(rules.name, doc.slug, held.number, waiting[0].key)
     else:
         link = store.queue_path(rules.name)
@@ -258,8 +209,6 @@ async def tell_reviewers(
 
 
 async def _told_case(conn: AsyncConnection, user_id: int, doc: DocumentRow, case: CaseState) -> bool:
-    """Whether member ``user_id`` was told already that the current round of the revision of ``case`` waits for
-    them."""
     details = {"document_id": str(doc.id), "case_key": case.key, "rev": str(case.rev), "case_round": str(case.round)}
     return await people.noticed(conn, user_id, REVIEW, details)
 
@@ -267,8 +216,6 @@ async def _told_case(conn: AsyncConnection, user_id: int, doc: DocumentRow, case
 async def tell_case_reviewers(
     conn: AsyncConnection, project_id: int, doc: DocumentRow, held: VersionRow, key: str
 ) -> list[int]:
-    """Tell the reviewers of use case ``key`` that its revision in version ``held`` of ``doc``, sent to review on its
-    own, waits for them, when nothing holds its approval now; the ids of the members told this time."""
     if doc.archived_at is not None:
         return []
     rules = await signals.project_rules(conn, project_id)
@@ -328,8 +275,6 @@ async def tell_case_author(
     reviewer: tuple[int, str],
     case: CaseState,
 ) -> bool:
-    """Tell the author of the revision of ``case`` that ``reviewer`` approved it into the baseline; whether a notice
-    went, never to the reviewer themselves."""
     return await _tell_case(conn, project_id, doc, held, reviewer, case, APPROVED, "")
 
 
@@ -342,7 +287,6 @@ async def tell_case_changes(
     case: CaseState,
     note: str,
 ) -> bool:
-    """Tell the author of the revision of ``case`` that ``reviewer`` asked for changes on it, with ``note``."""
     return await _tell_case(conn, project_id, doc, held, reviewer, case, CHANGES, note)
 
 
@@ -382,8 +326,6 @@ async def _tell_case(
 
 
 async def findings_settled(conn: AsyncConnection, project_id: int, doc: DocumentRow) -> list[int]:
-    """After a finding of ``doc`` was settled or waived: tell the reviewers of each version of it in review that nothing
-    holds any more; the ids of the members told."""
     told = []
     for held in await store.versions(conn, doc.id):
         if held.state == IN_REVIEW:
@@ -403,8 +345,6 @@ async def tell_author(
     case_key: str | None = None,
     note: str = "",
 ) -> bool:
-    """Tell the author of ``held`` that ``reviewer`` (id, login) asked for changes on it, or on ``use_case``
-    (``CHANGES``), or that it is approved (``APPROVED``); whether a notice went, never to the reviewer themselves."""
     reviewer_id, login = reviewer
     if held.author_id == reviewer_id:
         return False

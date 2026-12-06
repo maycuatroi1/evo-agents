@@ -1,32 +1,5 @@
 """Group chats: people and agents of projects in one conversation, their messages with threads and mentions, the
-reactions on them, and the events a chat's stream sends.
-
-Revision ID: 0031
-Revises: 0030
-Create Date: 2026-10-14
-
-``evo_agents.hub.chats`` describes the design; the bounds and lists below are copies of its constants and of
-``evo_agents.hub.runs`` as of this revision, never imports, so a later change to them takes a new revision. Every
-statement is an Alembic operation on SQLAlchemy Core expressions, as ``evo_agents.hub.tables_chats`` describes the
-tables.
-
-chats holds each chat: its title (1 to 120 characters), who created it and when, and the number of its last event.
-chat_members holds who is in it, a person or an agent (exactly one of user_id and profile_id), once each, with who
-added them (a person, or later the run of an agent), when, when they left and how far the person read. chat_messages
-holds the messages: the chat event that brought each (unique in the chat), the first message of its thread (never
-itself), its author (a person, an agent, or the hub: at most one of the two), the run of an agent that wrote it, its
-body (1 to 16384 bytes of UTF-8) and its label, a JSON array. chat_mentions holds what a message mentions, as the hub
-read it when it was sent: the name (1 to 100 characters), how it reached a member (login, handle, project or thread),
-the person or agent it reached (at most one) and the run it made, or why it reached none. chat_reactions holds one
-emoji (1 to 16 characters) of exactly one person or agent on a message, once each. chat_events holds what happened in
-a chat in order (a message, a reaction put or taken off, a member added or removed), each a JSON object.
-
-notifications.notice_kind takes two more values: 'chat_mention' (someone mentioned the member in a chat) and
-'chat_added' (someone added the member to a chat).
-
-Going back deletes the chat notices, puts the notice kinds of 0030 back and drops the six tables, which is the schema
-that schema 0030 runs on; every chat is lost.
-"""
+reactions on them, and the events a chat's stream sends."""
 
 import sqlalchemy as sa
 from alembic import op
@@ -47,14 +20,14 @@ NOTICE_KINDS_0030 = (
     "author_waiting",
 )
 CHAT_NOTICES = ("chat_mention", "chat_added")
-NOTICE_KINDS = (*NOTICE_KINDS_0030, *CHAT_NOTICES)  # evo_agents.hub.runs.NOTICE_KINDS
-MAX_TITLE_CHARS = 120  # evo_agents.hub.chats.MAX_TITLE_CHARS
-MAX_MESSAGE_BYTES = 16 * 1024  # evo_agents.hub.chats.MAX_MESSAGE_BYTES
-MAX_NAME_CHARS = 100  # evo_agents.hub.chats.MAX_NAME_CHARS
-MAX_EMOJI_CHARS = 16  # evo_agents.hub.chats.MAX_EMOJI_CHARS
-VIA = ("login", "handle", "project", "thread")  # evo_agents.hub.chats.VIA
+NOTICE_KINDS = (*NOTICE_KINDS_0030, *CHAT_NOTICES)
+MAX_TITLE_CHARS = 120
+MAX_MESSAGE_BYTES = 16 * 1024
+MAX_NAME_CHARS = 100
+MAX_EMOJI_CHARS = 16
+VIA = ("login", "handle", "project", "thread")
 EVENT_KINDS = ("message", "reaction_added", "reaction_removed", "member_added", "member_removed")
-TABLES = ("chat_events", "chat_reactions", "chat_mentions", "chat_messages", "chat_members", "chats")  # drop order
+TABLES = ("chat_events", "chat_reactions", "chat_mentions", "chat_messages", "chat_members", "chats")
 
 col = sa.column
 
@@ -72,7 +45,6 @@ def _fk(table: str, column: str, target: str, *, ondelete: str) -> sa.ForeignKey
 
 
 def _one_of(table: str, first: str, second: str, *, exactly: bool) -> sa.CheckConstraint:
-    """Exactly one of the two columns set, or at most one."""
     if exactly:
         rule = col(first).is_(None) != col(second).is_(None)
     else:

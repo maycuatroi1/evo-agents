@@ -1,37 +1,4 @@
-"""The firing of cron jobs (plan hub-cron-jobs, criteria a2 to a6; ``docs/hub.md``, Cron jobs): ``cron_pass``, which
-the hub's job worker runs each minute as ``hub.cron_jobs`` (``evo_agents.hub.worker``, handed down by
-``HubContext.cron_pass`` since the worker imports no module of ``evo_agents.hub.server``).
-
-A pass takes each job not paused of a project not archived (``cron_store.live_ids``), in a transaction of its own
-with the job's row locked (``FOR UPDATE SKIP LOCKED``: a job another worker holds is its), and:
-
-- records the minutes the job was due at since its latest fire of the schedule, its creation or its resume, whichever
-  came last, at most a day back (``cron.fires_between``). The latest one, when it is within CATCH_UP of now, fires;
-  the others are recorded ``missed``, at most MAX_MISSED of them. Each (job, minute) has one fire
-  (``cron_fires_job_id_scheduled_for_key``), so a tick that overlaps another, a second worker or a restart fires a
-  minute once: a fire that exists already is left alone;
-- handles each fire not handled yet, the "run now" presses included, the oldest first.
-
-A fire first checks the owner: still a writer of the project and on a live seat. When not, the job pauses, the owner
-gets a ``cron_paused`` notice, and the fire is ``refused``. Then a run of the job still queued or running, or, for a
-job of kind plan, an active run of the plan, makes the fire ``busy``: it queues nothing. Otherwise it starts the work
-as the owner, in a savepoint, and a refusal of the hub's checks is the fire's reason, ``refused``:
-
-- ``agent``: a hub message in a new thread of the job's chat (the owner's direct chat with the agent when it names
-  none) that names the job and the owner, holds the prompt and mentions the agent, handed on as the owner's own
-  mention is (``chats.service.runs.hand_mentions``: role, mentioned_by, seat, pool, the agent in the chat). A refusal is said in
-  the thread too. The message tells the agent to end its answer with NO_REPLY when it has nothing to report: the hub
-  then posts nothing and the fire turns ``quiet`` (``offers.quiet_reply``);
-- ``plan``: a plan run, with the checks of ``hub run plan`` (``dispatch.queue_plan_run``). A plan with no pending step
-  pauses the job;
-- ``command``: a command run (``command_dispatch.queue_command_run``), refused when no worker of the owner's serves
-  the project.
-
-The runs it queues carry ``cron_job_id`` and are dispatched ``via`` machine, as the owner's tokens dispatch. The
-breaker: when the latest BREAKER_FAILURES runs of a job that ended since its creation or resume all failed, of a cause
-of the job's (a cause of ``curator.INFRA_CAUSES`` or ``curator.UNSTARTED_CAUSES`` is not counted, as for the night
-shift), the job pauses and its owner gets a ``cron_paused`` notice.
-"""
+"""Firing due cron jobs each minute, with catch-up, busy and breaker rules (``docs/hub.md``, Cron jobs)."""
 
 from __future__ import annotations
 
@@ -67,20 +34,17 @@ from evo_agents.hub.server.security import MACHINE, Principal, holds
 
 log = logging.getLogger(__name__)
 
-CATCH_UP = timedelta(minutes=60)  # a minute missed longer ago than this is recorded missed, never fired
-LOOK_BACK = timedelta(days=1)  # how far back a pass looks for the minutes a job was due at
-MAX_MISSED = 100  # the missed minutes a pass records of a job, the latest ones
-BREAKER_FAILURES = 3  # the runs of a job that failed in a row, of its own causes, that pause it
-PAUSED_NOTICE = "cron_paused"  # runs.NOTICE_KINDS
-VIA = "machine"  # the dispatched_via of the runs a cron job queues
+CATCH_UP = timedelta(minutes=60)
+LOOK_BACK = timedelta(days=1)
+MAX_MISSED = 100
+BREAKER_FAILURES = 3
+PAUSED_NOTICE = "cron_paused"
+VIA = "machine"
 MISSED = "the hub was not firing jobs at this minute, and a later one is due or it is past the catch-up window"
 
 
 @dataclass
 class Outcome:
-    """What a fire came to: ``started`` with its run, or ``busy``, ``missed`` or ``refused`` with why; ``pause`` the
-    reason the job pauses for, when it does."""
-
     outcome: str
     reason: str | None = None
     run_id: int | None = None
@@ -88,12 +52,10 @@ class Outcome:
 
 
 def _owner(job: cron_store.Job) -> Principal:
-    """The job's owner as the principal its runs are dispatched as: a machine credential of no token."""
     return Principal(job.owner_id, job.owner, False, None, MACHINE, "")  # type: ignore[arg-type]
 
 
 async def cron_pass(engine: AsyncEngine, *, now: datetime | None = None) -> dict:
-    """Fire the cron jobs due (the module's docstring); the count of each outcome, and of jobs paused."""
     now = (now or datetime.now(UTC)).astimezone(UTC)
     async with engine.connect() as conn:
         ids = await cron_store.live_ids(conn)
@@ -145,8 +107,6 @@ async def _job_pass(conn: AsyncConnection, job_id: int, now: datetime) -> list[s
 
 
 async def _due(conn: AsyncConnection, job: cron_store.Job, now: datetime) -> int:
-    """Record the minutes ``job`` was due at since its last fire of the schedule: the latest within CATCH_UP to fire,
-    the others missed; how many it recorded missed."""
     minute = now.replace(second=0, microsecond=0)
     last = await cron_store.last_scheduled(conn, job.id)
     since = max(at for at in (last, job.created_at, job.resumed_at, minute - LOOK_BACK) if at is not None)
@@ -159,12 +119,11 @@ async def _due(conn: AsyncConnection, job: cron_store.Job, now: datetime) -> int
             await cron_store.settle_fire(conn, fire["id"], "missed", MISSED)
             missed += 1
     if latest is not None:
-        await cron_store.add_fire(conn, job.id, latest)  # None: a fire of that minute exists, handled or pending
+        await cron_store.add_fire(conn, job.id, latest)
     return missed
 
 
 async def _owner_refusal(conn: AsyncConnection, job: cron_store.Job) -> str | None:
-    """Why the job's owner may no longer have it fire: not a writer of its project, or their seat ended."""
     role = await project_role(conn, job.owner_id, job.project_id)
     if not holds(role, "writer"):
         return f"its owner {job.owner} is no longer a writer of project {job.project}"
@@ -199,7 +158,7 @@ async def _fire(conn: AsyncConnection, job: cron_store.Job, fire: dict) -> Outco
         detail = str(exc.detail)
         pause = detail if job.kind == "plan" and NO_PENDING in detail else None
         return Outcome("refused", detail, pause=pause)
-    except ValueError as exc:  # a check of runs: the command line or its time limit
+    except ValueError as exc:
         return Outcome("refused", str(exc))
 
 
@@ -259,12 +218,10 @@ START = {"agent": _agent, "plan": _plan, "command": _command}
 
 
 async def _breaker(conn: AsyncConnection, job: cron_store.Job) -> str | None:
-    """Why ``job`` pauses: its latest BREAKER_FAILURES runs ended since its creation or resume failed, each of a cause
-    of the job's; None otherwise."""
     ended = [
         row
         for row in await store.ended_runs(conn, job.id, job.resumed_at or job.created_at)
-        if not (row.state == "failed" and curator.breaks_nothing(row.failure_cause))  # not the job's failure
+        if not (row.state == "failed" and curator.breaks_nothing(row.failure_cause))
     ][:BREAKER_FAILURES]
     if len(ended) < BREAKER_FAILURES or any(row.state != "failed" for row in ended):
         return None
@@ -276,7 +233,6 @@ async def _breaker(conn: AsyncConnection, job: cron_store.Job) -> str | None:
 
 
 async def _pause(conn: AsyncConnection, job: cron_store.Job, reason: str) -> None:
-    """Pause ``job`` as the hub, for ``reason``, and tell its owner."""
     await cron_store.pause(conn, job.id, None, reason)
     await NOTIFIER.notify(
         conn,

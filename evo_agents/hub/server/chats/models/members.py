@@ -10,7 +10,7 @@ from evo_agents.hub import profiles
 from evo_agents.hub.server.errors import ErrorBody
 from evo_agents.hub.server.runs.models import MAX_ID
 
-LOGIN_PATTERN = r"^[A-Za-z0-9][A-Za-z0-9-]{0,38}$"  # a GitHub login
+LOGIN_PATTERN = r"^[A-Za-z0-9][A-Za-z0-9-]{0,38}$"
 ChatId = Annotated[int, Path(ge=1, le=MAX_ID)]
 LoginPath = Annotated[str, Path(pattern=LOGIN_PATTERN, description="a person's login")]
 HandlePath = Annotated[str, Path(pattern=profiles.HANDLE_PATTERN, description="an agent's handle, @ left out")]

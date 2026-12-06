@@ -1,16 +1,4 @@
-"""The night shift's breaker of dependencies: a run of the schedule that failed of an infra cause
-(``curator.INFRA_CAUSES``) holds off the kinds of run that use the dependency it points at, not the whole shift.
-
-``infra_of`` reads, under the schedule's row lock the gate took, the runs of the schedule that ended in the last
-``curator.INFRA_LOOKBACK`` and gives back the dependencies failing now (``curator.outages``): the hub, which every kind
-uses, or a runtime with its account, which the kinds the charter runs on it use (``curator.kind_runtimes``; the Judge's
-runtime the hub picks, and it takes another while its own is held off). While a dependency waits its backoff the job
-hub.fire_schedules queues none of those kinds; once it is over, the next run of them goes as the probe. Before the
-probe of a dependency that failed of ``account_auth`` or ``rate_limit`` (``triage_rules.NEW_ACCOUNT``), the accounts
-the failed run took cool down until the probe after it may go, so the probe's lease takes another account of the
-charter when one is ready. A dependency that used the day's ``max_probes_per_day`` tells the schedule's owner once,
-with a notice of kind run_failed, until it works again.
-"""
+"""The night shift's breaker of dependencies: an infra failure holds off only the runs that use it."""
 
 from __future__ import annotations
 
@@ -27,19 +15,16 @@ from evo_agents.hub.tables import core as tables
 
 log = logging.getLogger(__name__)
 
-INFRA_NOTICE = "run_failed"  # the notice kind of a dependency that used its probes of the day
-INFRA_REASON = "the night shift's probe of a failing dependency"  # the reason of the cooldown it gives an account
+INFRA_NOTICE = "run_failed"
+INFRA_REASON = "the night shift's probe of a failing dependency"
 
 
 @dataclass(frozen=True)
 class Infra:
-    """The dependencies of a schedule failing at ``now``."""
-
     now: datetime
     outages: dict[str, curator.Outage] = field(default_factory=dict)
 
     def waiting(self, dependency: str) -> curator.Outage | None:
-        """The outage of ``dependency`` when its kinds of run wait now, else None."""
         found = self.outages.get(dependency)
         return found if found is not None and found.held(self.now) else None
 
@@ -49,20 +34,16 @@ class Infra:
 
     @property
     def avoid(self) -> frozenset[str]:
-        """The runtimes no run is queued on now."""
         prefix = "runtime:"
         return frozenset(
             name.removeprefix(prefix) for name in self.outages if name.startswith(prefix) and self.waiting(name)
         )
 
     def holds(self, charter: dict, kind: str) -> bool:
-        """Whether the night shift queues no run of ``kind`` now: the hub, or a runtime the charter runs it on, waits."""
         return self.hub is not None or any(name in self.avoid for name in curator.kind_runtimes(charter, kind))
 
 
 async def infra_of(conn: AsyncConnection, due, now: datetime) -> Infra:
-    """The dependencies of schedule ``due`` failing at ``now``; tells the owner of each that used its probes of the
-    day, once, and cools the accounts of a failed run whose probe is due and takes another (see the module)."""
     r = tables.runs
     rows = await conn.execute(
         select(r.c.id, r.c.queued_at, r.c.finished_at, r.c.runtime, r.c.state, r.c.failure_cause).where(
@@ -86,10 +67,8 @@ async def infra_of(conn: AsyncConnection, due, now: datetime) -> Infra:
 
 
 async def _tell_owner(conn: AsyncConnection, due, outage: curator.Outage, most: int) -> None:
-    """Tell the owner of schedule ``due`` once that ``outage`` used its probes of the day: once for each run of failures
-    in a row (none since ``outage.since`` names the dependency)."""
     from evo_agents.hub.server.notifications.service.notifier import (
-        NOTIFIER,  # it reads runs through the routes that import this module
+        NOTIFIER,
     )
 
     n = tables.notifications
@@ -135,9 +114,7 @@ async def _tell_owner(conn: AsyncConnection, due, outage: curator.Outage, most: 
 
 
 async def _cool_accounts(conn: AsyncConnection, outage: curator.Outage, steps: tuple[int, ...], key: int) -> None:
-    """Cool the accounts the failed run of ``outage`` took until the probe after the next may go, so the next probe's
-    lease takes another account when the charter has one ready (``account_choice``)."""
-    from evo_agents.hub.server.accounts.repository.choice import cool  # it imports the routes that import this module
+    from evo_agents.hub.server.accounts.repository.choice import cool
 
     if outage.cause not in triage_rules.NEW_ACCOUNT:
         return

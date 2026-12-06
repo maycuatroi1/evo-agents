@@ -1,17 +1,4 @@
-"""``evo-agents hub account-pool list|show|create|policy|delete|add|remove`` and ``hub agent account-pool HANDLE POOL``: the
-account pools of a project (``evo_agents.hub.server.accounts.service.pools``), named sets of accounts that an agent in pool mode
-leases from alone. Every command needs the admin role on the project or on the hub.
-
-``add POOL NAME`` puts one of your own env or provider accounts in the pool, or with ``--agent HANDLE`` an account of
-an agent of the project; ``remove POOL NAME`` takes it out (the account itself stays). ``agent account-pool HANDLE POOL``
-attaches a pool to an agent, ``--none`` detaches it. ``create`` and ``policy POOL`` set the strategy the pool's agents
-pick its accounts by (``--strategy``, quota-pacing among them) and the thresholds of quota-pacing (``--hard-reserve-pct``,
-``--five-hour-ceiling-pct``). Nothing prints a value. Standard library only.
-
-The commands are classes of ``evo_agents.clikit`` (docs/structure.md, section Command classes): :class:`AccountPools`
-is the gateway to the pools of a project and :class:`AgentPools` to the pool of an agent; :func:`policy_body` turns
-the policy options into the body to write and :func:`pool_view` says a pool to a person.
-"""
+"""``evo-agents hub account-pool`` and ``hub agent account-pool``: the account pools of a project."""
 
 from __future__ import annotations
 
@@ -38,8 +25,6 @@ NO_POLICY = "give --strategy, --hard-reserve-pct or --five-hour-ceiling-pct"
 
 
 class AccountPools(ProjectResource):
-    """The account pools of a project: /v1/projects/{p}/account-pools and the routes below it (Gateway)."""
-
     collection = "account-pools"
 
     def list(self) -> list[dict]:
@@ -65,8 +50,6 @@ class AccountPools(ProjectResource):
 
 
 class AgentPools(ProjectResource):
-    """The account pool of an agent: PUT /v1/projects/{p}/agents/{handle}/account-pool (Gateway)."""
-
     collection = "agents"
 
     def attach(self, handle: str, pool: str | None) -> dict:
@@ -87,7 +70,6 @@ def account_state(account: dict) -> str:
 
 
 def pool_view(pool: dict) -> View:
-    """What a person reads of a pool: who uses it, its strategy and its accounts."""
     agents = ", ".join(f"@{handle}" for handle in pool["agents"]) or "none"
     head = Text(f"{pool['name']} of project {pool['project']}: used by {agents}", f"  strategy {policy_text(pool)}")
     rows = [
@@ -103,7 +85,7 @@ def pool_view(pool: dict) -> View:
     ]
     if not rows:
         return Views(head, Text("  no account yet; `hub account-pool add` puts one in."))
-    # The table is followed by a line "None", as the command has always printed it (it printed what table() returned).
+    # Kept for compatibility: the command always printed a trailing "None".
     return Views(head, Table(("ACCOUNT", "KIND", "ENV VAR", "PROVIDER", "OWNER", "STATE"), rows), Text("None"))
 
 
@@ -112,7 +94,6 @@ def pool_result(pool: dict) -> Result:
 
 
 def policy_body(args: argparse.Namespace) -> dict:
-    """The policy options given, as the body of a pool."""
     values = {
         "strategy": args.strategy,
         "hard_reserve_pct": args.hard_reserve_pct,
@@ -249,9 +230,9 @@ class AgentAccountPool(HubCommand):
         return Result(agent, Text(said))
 
 
-ACCOUNT_POOL = Group(  # hub account-pool
+ACCOUNT_POOL = Group(
     "account-pool",
     "the account pools of a project: the accounts its pool-mode agents use",
     [PoolList(), PoolShow(), PoolCreate(), PoolPolicy(), PoolDelete(), PoolAdd(), PoolRemove()],
 )
-AGENT_ACCOUNT_POOL = AgentAccountPool()  # hub agent account-pool
+AGENT_ACCOUNT_POOL = AgentAccountPool()

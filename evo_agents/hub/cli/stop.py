@@ -1,17 +1,4 @@
-"""``evo-agents hub stop``: the stop of autonomy S4 (plan autonomy-levels, criterion a11), over POST /v1/autonomy/stops
-and POST /v1/autonomy/stops/lift.
-
-``hub stop --login <login> | --unit <slug> | --all [--reason "..."]`` cancels every run of the principals it names
-that has not ended (a held run stops at its worker's next heartbeat), takes back their leases, and holds every new run
-of theirs, those the hub makes itself included, until ``hub stop ... --lift``. A person stops their own runs, a lead
-those of the units they lead and below, a hub admin anyone and the whole hub. ``--json`` prints the hub's answer: id,
-scope, target, reason, stopped_by, stopped_at, lifted_by, lifted_at, runs, leases, told. A refusal (403, 404, 409,
-422) prints the hub's reason and exits 1.
-
-The command is a class of ``evo_agents.clikit`` (docs/structure.md, section Command classes): :class:`AutonomyStops`
-is the gateway to the two routes, which belong to the hub and not to a project. Standard library only, like the rest
-of the client.
-"""
+"""``evo-agents hub stop``: stop the runs of a person, a unit or the whole hub, and lift the stop."""
 
 from __future__ import annotations
 
@@ -20,7 +7,6 @@ import argparse
 from evo_agents.clikit import Arg, Result, Text, returns_object
 from evo_agents.hub.cli.base import HubCommand, HubContext, HubRoutes, call_object
 
-# The keys of the hub's answer (``evo_agents.hub.server.autonomy.models.stops.StopView``).
 STOP_KEYS = (
     "id",
     "scope",
@@ -37,8 +23,6 @@ STOP_KEYS = (
 
 
 class AutonomyStops(HubRoutes):
-    """The stops of the hub: POST /v1/autonomy/stops and POST /v1/autonomy/stops/lift (Gateway)."""
-
     base = "autonomy/stops"
 
     def stop(self, body: dict) -> dict:
@@ -49,7 +33,6 @@ class AutonomyStops(HubRoutes):
 
 
 def stop_body(args) -> dict:
-    """The body of POST /v1/autonomy/stops or .../lift for the command line ``args``."""
     if args.login is not None:
         body: dict = {"scope": "login", "login": args.login}
     elif args.unit is not None:
@@ -62,7 +45,6 @@ def stop_body(args) -> dict:
 
 
 def stop_lines(view: dict) -> list[str]:
-    """What the terminal prints of a stop or a lift."""
     if view["lifted_at"]:
         lines = [f"Stop #{view['id']} of {view['target']} lifted by {view['lifted_by']}: runs are queued again."]
     else:
@@ -92,7 +74,7 @@ class Stop(HubCommand):
     output = returns_object(*STOP_KEYS, schema="StopView")
 
     def configure(self, parser: argparse.ArgumentParser) -> None:
-        scope = parser.add_mutually_exclusive_group(required=True)  # first, before --reason and --lift
+        scope = parser.add_mutually_exclusive_group(required=True)
         for arg in SCOPES:
             scope.add_argument(*arg.flags, **arg.options)
         super().configure(parser)

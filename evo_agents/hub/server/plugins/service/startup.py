@@ -1,18 +1,4 @@
-"""What the hub's store of plugins does as the api starts.
-
-A core plugin that comes with the hub's image (``register_core_plugins``, as the api starts) is recorded as a version
-of signature kind ``image``, published and installed by nobody, which the store neither installs, upgrades nor removes
-(409): the image does. It is recorded only when the hub's schema has every table it owns. One that projects enable
-(``Manifest.per_project``) is then enabled per project as any other, and its install is audited; one that runs hub-wide
-(Telegram) is listed here and nowhere in a project (``service.grants``), with no audit row: it ran
-before the store listed it, and nobody did anything.
-
-``disable_incompatible`` runs as the api starts: an installed plugin whose version no longer runs on this release
-(the hub was upgraded past its ``engines``) is turned off with the reason, an audit row and a notice
-``plugin_disabled`` to every hub admin who has signed in, and the hub serves on. Installing it again, or upgrading it
-to a version that runs, turns it back on. A core plugin of the image is not among them: the image loads it only on a
-release it runs on, and records it as it starts.
-"""
+"""What the hub's store of plugins does as the api starts: record core plugins, turn off incompatible ones."""
 
 from __future__ import annotations
 
@@ -32,9 +18,6 @@ from evo_agents.plugins import compat
 from evo_agents.plugins.manifest import Manifest, is_per_project
 
 log = logging.getLogger(__name__)
-
-
-# At every start
 
 
 async def turn_off(conn: AsyncConnection, row, reason: str, admin_ids: list[int], hub_version: str) -> None:
@@ -61,8 +44,6 @@ async def turn_off(conn: AsyncConnection, row, reason: str, admin_ids: list[int]
 
 
 def _image_version(manifest: Manifest, value: str) -> dict:
-    """The version row of core plugin ``manifest`` of the image, from entry point ``value``: its manifest hashed as
-    canonical JSON stands for the bundle it does not have."""
     canonical = json.dumps(manifest.data, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode()
     return {
         "version": manifest.version,
@@ -80,8 +61,6 @@ def _image_version(manifest: Manifest, value: str) -> dict:
 
 
 async def _record_image_plugin(conn: AsyncConnection, plugin) -> bool:
-    """Record core plugin ``plugin`` (a ``CorePlugin``) as installed at its version; False, logged, when the store
-    holds a plugin of that name that is not the image's, or the hub's schema lacks a table it owns."""
     manifest = plugin.manifest
     missing = await repository.missing_tables(conn, manifest.tables())
     if missing:
@@ -90,7 +69,7 @@ async def _record_image_plugin(conn: AsyncConnection, plugin) -> bool:
             extra={"plugin": manifest.id, "tables": missing},
         )
         return False
-    builtin = bool(getattr(plugin, "builtin", False))  # a feature of the hub (plugin_calls.BUILTIN)
+    builtin = bool(getattr(plugin, "builtin", False))
     await repository.add_plugin(conn, manifest.id, manifest.publisher, builtin=builtin)
     await repository.set_builtin(conn, manifest.id, builtin)
     row = await repository.find(conn, manifest.id, lock=True, builtin=True)
@@ -102,18 +81,13 @@ async def _record_image_plugin(conn: AsyncConnection, plugin) -> bool:
     await repository.put_image_version(conn, values)
     if row.installed_version != manifest.version or row.disabled_reason is not None:  # pyright: ignore[reportOptionalMemberAccess]
         await repository.set_installed(conn, row.id, manifest.version, None)  # pyright: ignore[reportOptionalMemberAccess]
-        if manifest.per_project() and not builtin:  # hub-wide, or a feature of the hub: nobody installed anything
+        if manifest.per_project() and not builtin:
             target = f"plugin:{manifest.id}@{manifest.version} via={IMAGE}"
             await audit.record(conn, actor_id=None, token_id=None, action=audit.PLUGIN_INSTALL, target=target)
     return True
 
 
 async def register_core_plugins(engine: AsyncEngine, found) -> list[str]:
-    """Record in the store each core plugin of the image (``found``, of ``evo_agents.plugins.core``), installed at its
-    version. One that projects enable (``Manifest.per_project``) they then enable, grant what it asks for and configure
-    as any other; one that runs hub-wide (Telegram) is listed in the store only, and no project enables it. A plugin of
-    the image that left it is no longer installed; its rows, its projects' grants and configs, and the data in its
-    tables stay. The names recorded."""
     recorded, kept = [], set()
     async with engine.begin() as conn:
         for plugin in found:
@@ -132,8 +106,6 @@ async def register_core_plugins(engine: AsyncEngine, found) -> list[str]:
 
 
 async def disable_incompatible(engine: AsyncEngine, admins: frozenset[str], hub_version: str) -> list[str]:
-    """Turn off every installed plugin whose version does not run on ``hub_version``, telling the hub admins; the
-    names turned off."""
     turned_off = []
     async with engine.begin() as conn:
         rows = await repository.installed_rows(conn)

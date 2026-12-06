@@ -1,14 +1,4 @@
-"""The room the caller's model accounts have left, GET /v1/me/capacity (``docs/credentials.md``, section "Accounts").
-
-A **pool** here is the accounts of one provider that the caller may lease: their own, and those another member lends
-them through a live share for every run (the clauses ``list_shared`` reads). Claude and other env accounts of a
-variable make one pool each; the provider accounts of a gateway (Z.ai among them) one pool per provider. For each
-pool the answer names the account a run would favour, the one with the most room (the lowest of its two windows'
-use), by its Session (five-hour) and Weekly (seven-day) windows, how many accounts are ready and how many cool down,
-and when that account's usage was stored. It reads what is stored (``accounts.last_usage``, an account's weekly
-budget as its seven-day window) and calls no provider. No account name is in it: a member shared with sees a pool, not
-who owns what.
-"""
+"""The room the caller's model accounts have left, GET /v1/me/capacity."""
 
 from __future__ import annotations
 
@@ -30,8 +20,6 @@ from evo_agents.hub.server.security import Principal
 
 @dataclass(frozen=True)
 class Seat:
-    """An account the caller may lease, as the pool of it weighs it."""
-
     pool: str
     provider: str
     state: str
@@ -51,8 +39,6 @@ def _peak(seat: Seat, now: datetime) -> float:
 
 
 def pools_of(seats: list[Seat], now: datetime) -> list[CapacityPool]:
-    """The pools of ``seats`` (paused and expired accounts left out), by provider then pool, each with the seat that has
-    the most room: the ready ones weighed first, the cooling ones when none is ready."""
     grouped: dict[str, list[Seat]] = {}
     for seat in seats:
         if seat.state in ("ready", "cooling"):
@@ -77,7 +63,6 @@ def pools_of(seats: list[Seat], now: datetime) -> list[CapacityPool]:
 
 
 def _seat(row, usage: dict | None, reported_at: datetime | None) -> Seat | None:
-    """The seat of account ``row`` (``accounts_repository.accounts``), None when it is no model account."""
     if row.gateway_provider is not None:
         pool, provider = f"gateway:{row.gateway_provider}", row.gateway_provider
     else:
@@ -109,6 +94,5 @@ async def _seats(conn: AsyncConnection, user: Principal) -> list[Seat]:
 
 
 async def read(engine: AsyncEngine, user: Principal) -> Capacity:
-    """The caller's pools, as the module says."""
     async with UnitOfWork(engine) as conn:
         return Capacity(pools=pools_of(await _seats(conn, user), datetime.now(UTC)))

@@ -1,12 +1,4 @@
-"""The reads of the traces of an agent system (``docs/hub.md``, Agent systems: reading a trace): who reads which trace,
-and what the routes of ``routes.traces`` give.
-
-A trace follows its chat's audience: a member of the system's project reads a trace whose chat they are in (and whose
-label they clear), or one with no chat left. A span of a run in another project shows its content (its reason, its
-message and the attributes the hub adds) only to a member with a grant on that project; the others see that it ran,
-on which node, and its numbers. Content stays where it is: a span names its message and run, which their own routes
-show.
-"""
+"""The reads of the traces of an agent system."""
 
 from __future__ import annotations
 
@@ -53,8 +45,6 @@ class TraceOut(TraceSummary):
 
 
 async def system(conn: AsyncConnection, user: Principal, project: str, slug: str) -> tuple[ProjectAccess, int | None]:
-    """The caller's access to ``project`` and the id of its system ``slug`` (None for a deleted system whose traces
-    stay); refused (403) without a grant on the project, (404) when it holds no such system and no trace of one."""
     access = await project_access(conn, user, project)
     if access.role is None:
         raise Forbidden(f"reading the traces of project {access.name} needs a grant on it")
@@ -65,7 +55,6 @@ async def system(conn: AsyncConnection, user: Principal, project: str, slug: str
 
 
 async def system_id(engine: AsyncEngine, user: Principal, project: str, slug: str) -> int | None:
-    """The id of ``system``, in a transaction of its own."""
     async with UnitOfWork(engine) as conn:
         _, found = await system(conn, user, project, slug)
     return found
@@ -85,8 +74,6 @@ async def _reads(conn: AsyncConnection, user: Principal, chat_id: int) -> bool:
 async def readable(
     conn: AsyncConnection, user: Principal, chat_id: int | None, work_chat_id: int | None = None
 ) -> bool:
-    """Whether ``user`` reads a trace opened in chat ``chat_id`` (None: anyone who reads the system does) whose work
-    chat is ``work_chat_id``: they read either chat."""
     if chat_id is None:
         return True
     if await _reads(conn, user, chat_id):
@@ -95,7 +82,6 @@ async def readable(
 
 
 async def _kept(conn: AsyncConnection, user: Principal, rows: list) -> list:
-    """Those of ``rows`` (traces with ``chat_id`` and ``work_chat_id``) that ``user`` reads, in their order."""
     reads: dict[tuple[int | None, int | None], bool] = {}
     kept = []
     for row in rows:
@@ -206,8 +192,6 @@ async def read_traces(
     trace_id: int | None = None,
     moved_after: datetime | None = None,
 ) -> list[tuple[TraceSummary, list[SpanOut]]]:
-    """The traces of system ``slug`` (older than ``before``, only ``trace_id``, or moved after ``moved_after``, when
-    given), the newest first, at most ``limit`` the caller may read, each with its spans as the caller may see them."""
     rows = []
     found_rows = await rows_of.traces(
         conn, access.project_id, slug, MAX_TRACES, before=before, trace_id=trace_id, moved_after=moved_after
@@ -233,14 +217,12 @@ async def read_traces(
 async def listed(
     engine: AsyncEngine, user: Principal, project: str, slug: str, limit: int, before: int | None
 ) -> list[TraceSummary]:
-    """The traces of the system the caller may read, the newest first."""
     async with UnitOfWork(engine) as conn:
         access, _ = await system(conn, user, project, slug)
         return [summary for summary, _ in await read_traces(conn, user, access, slug, limit, before=before)]
 
 
 async def metrics(engine: AsyncEngine, user: Principal, project: str, slug: str, limit: int) -> Metrics:
-    """The numbers of each node and edge of the system over its last ``limit`` traces the caller may read."""
     async with UnitOfWork(engine) as conn:
         access, _ = await system(conn, user, project, slug)
         found = await read_traces(conn, user, access, slug, limit)
@@ -248,8 +230,6 @@ async def metrics(engine: AsyncEngine, user: Principal, project: str, slug: str,
 
 
 async def distribution(engine: AsyncEngine, user: Principal, project: str, slug: str, days: int) -> TraceDistribution:
-    """The numbers of each trace of the system that started in the last ``days`` days and the caller may read, and
-    their spread."""
     async with UnitOfWork(engine) as conn:
         access, _ = await system(conn, user, project, slug)
         since = await rows_of.now(conn) - timedelta(days=days)
@@ -284,8 +264,6 @@ async def distribution(engine: AsyncEngine, user: Principal, project: str, slug:
 
 
 async def shown(engine: AsyncEngine, user: Principal, project: str, slug: str, trace_id: int) -> TraceOut:
-    """One trace: its spans in the order written, with their runs' numbers, the metrics of its nodes and edges, and its
-    timeline by agent."""
     async with UnitOfWork(engine) as conn:
         access, _ = await system(conn, user, project, slug)
         found = await read_traces(conn, user, access, slug, 1, trace_id=trace_id)
@@ -300,8 +278,6 @@ async def shown(engine: AsyncEngine, user: Principal, project: str, slug: str, t
 async def work_summary(
     engine: AsyncEngine, user: Principal, project: str, slug: str, hours: int
 ) -> work_observe.WorkSummary:
-    """The numbers of the system's work the caller may read that moved in the last ``hours`` hours or has a run still
-    active."""
     async with UnitOfWork(engine) as conn:
         access, _ = await system(conn, user, project, slug)
         since = await rows_of.now(conn) - timedelta(hours=hours)
@@ -312,7 +288,6 @@ async def work_summary(
 
 
 async def now(engine: AsyncEngine) -> datetime:
-    """The database's clock, from which a stream counts what moved."""
     async with UnitOfWork(engine) as conn:
         return await rows_of.now(conn)
 
@@ -320,8 +295,6 @@ async def now(engine: AsyncEngine) -> datetime:
 async def moved(
     conn: AsyncConnection, user: Principal, project: str, slug: str, seen: datetime
 ) -> list[tuple[TraceSummary, list[SpanOut]]]:
-    """The traces of the system the caller may read that moved after ``seen``; refused (401) once the token that
-    opened the stream no longer holds, and as ``system`` refuses."""
     if not await still_live(conn, user):
         raise HTTPException(401, "the token that opened this stream no longer holds")
     access, _ = await system(conn, user, project, slug)
@@ -331,8 +304,6 @@ async def moved(
 async def poll(
     engine: AsyncEngine, user: Principal, project: str, slug: str, seen: datetime
 ) -> tuple[object, list[tuple[TraceSummary, list[SpanOut]]]]:
-    """(refusal, traces): ``moved``, in a transaction of its own; the detail of its refusal and no traces when it
-    refuses."""
     refusal, found = None, []
     async with UnitOfWork(engine) as conn:
         try:

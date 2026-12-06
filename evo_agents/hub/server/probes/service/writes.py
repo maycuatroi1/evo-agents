@@ -1,7 +1,4 @@
-"""The writes of a project's probes: an admin adds, edits, retires and requeues one (each audited as curator.probe),
-and the agent of a review run adds one to a merged change that has none, or in place of the change's probe the weekly
-report found not reproduced, or stale, two weeks in a row (``service.fixes.replace_assignment``). Each write the routes
-call takes the app's engine, opens the request's transaction (``UnitOfWork``) and logs what it wrote once that commits."""
+"""The writes of a project's probes."""
 
 from __future__ import annotations
 
@@ -38,7 +35,6 @@ NOT_REPLACEABLE = (
 
 
 def need_admin(access: ProjectAccess, what: str) -> None:
-    """403 unless the caller holds the admin role on the project."""
     if not holds(access.role, "admin"):
         raise Forbidden(
             f"{what} of project {access.name} needs the admin role on it; you hold {access.role or 'no role'}"
@@ -46,7 +42,6 @@ def need_admin(access: ProjectAccess, what: str) -> None:
 
 
 async def change_target(conn: AsyncConnection, project_id: int, project: str, change_id: int):
-    """The change ``change_id`` of the project (id, state, repo, proposal_id) with its proposal's label; 404 without."""
     row = await repository.change_target(conn, project_id, change_id)
     if row is None:
         raise NotFound(f"project {project} has no change {change_id}")
@@ -58,7 +53,6 @@ async def _audited(conn: AsyncConnection, access: ProjectAccess, user: Principal
 
 
 async def _target(conn: AsyncConnection, access: ProjectAccess, body: ProbeAdd) -> tuple[dict, dict, str]:
-    """(the change and proposal, the label, the audit's words) of the change or the proposal ``body`` adds a probe to."""
     if body.change_id is not None:
         change = await change_target(conn, access.project_id, access.name, body.change_id)
         if (found := await repository.active_on_change(conn, change.id)) is not None:
@@ -74,7 +68,6 @@ async def _target(conn: AsyncConnection, access: ProjectAccess, body: ProbeAdd) 
 
 
 async def _add(conn: AsyncConnection, access: ProjectAccess, user: Principal, body: ProbeAdd) -> Probe:
-    """Add a probe to a change or a proposal of the project; its admins alone may."""
     need_admin(access, "adding a probe")
     if body.repo not in await project_repos(conn, access.project_id):
         raise Unprocessable(f"project {access.name} has no repo {body.repo}; nothing was recorded")
@@ -87,7 +80,6 @@ async def _add(conn: AsyncConnection, access: ProjectAccess, user: Principal, bo
 
 
 async def _edit(conn: AsyncConnection, access: ProjectAccess, user: Principal, probe_id: int, body: ProbeEdit) -> Probe:
-    """Change the repo, commit, task or verify of an active probe; the project's admins alone may."""
     need_admin(access, "editing a probe")
     row = await held_row(conn, access, user, probe_id, None, lock=True)
     if row.state != "active":
@@ -103,7 +95,6 @@ async def _edit(conn: AsyncConnection, access: ProjectAccess, user: Principal, p
 async def _retire(
     conn: AsyncConnection, access: ProjectAccess, user: Principal, probe_id: int, body: ProbeRetire
 ) -> Probe:
-    """Retire a probe: no probe run takes it from then on; the project's admins alone may."""
     need_admin(access, "retiring a probe")
     row = await held_row(conn, access, user, probe_id, None, lock=True)
     if row.state == "retired":
@@ -115,7 +106,6 @@ async def _retire(
 
 
 async def _requeue(conn: AsyncConnection, access: ProjectAccess, user: Principal, probe_id: int) -> ProbeRequeue:
-    """Measure an active probe again this ISO week (``service.runs.requeue``); the project's admins alone may."""
     need_admin(access, "requeueing a probe")
     row = await held_row(conn, access, user, probe_id, None, lock=True)
     if row.state != "active":
@@ -128,7 +118,6 @@ async def _requeue(conn: AsyncConnection, access: ProjectAccess, user: Principal
 
 
 async def add_probe(engine: AsyncEngine, user: Principal, project: str, body: ProbeAdd) -> Probe:
-    """Add a probe to a change or a proposal of the project (``_add``), in a transaction of its own."""
     async with UnitOfWork(engine) as conn:
         access = await project_access(conn, user, project)
         found = await _add(conn, access, user, body)
@@ -137,7 +126,6 @@ async def add_probe(engine: AsyncEngine, user: Principal, project: str, body: Pr
 
 
 async def edit_probe(engine: AsyncEngine, user: Principal, project: str, probe_id: int, body: ProbeEdit) -> Probe:
-    """Change the repo, commit, task or verify of an active probe (``_edit``), in a transaction of its own."""
     async with UnitOfWork(engine) as conn:
         access = await project_access(conn, user, project)
         found = await _edit(conn, access, user, probe_id, body)
@@ -146,7 +134,6 @@ async def edit_probe(engine: AsyncEngine, user: Principal, project: str, probe_i
 
 
 async def retire_probe(engine: AsyncEngine, user: Principal, project: str, probe_id: int, body: ProbeRetire) -> Probe:
-    """Retire a probe (``_retire``), in a transaction of its own."""
     async with UnitOfWork(engine) as conn:
         access = await project_access(conn, user, project)
         found = await _retire(conn, access, user, probe_id, body)
@@ -155,7 +142,6 @@ async def retire_probe(engine: AsyncEngine, user: Principal, project: str, probe
 
 
 async def requeue_probe(engine: AsyncEngine, user: Principal, project: str, probe_id: int) -> ProbeRequeue:
-    """Measure an active probe again this ISO week (``_requeue``), in a transaction of its own."""
     async with UnitOfWork(engine) as conn:
         access = await project_access(conn, user, project)
         found = await _requeue(conn, access, user, probe_id)
@@ -163,12 +149,7 @@ async def requeue_probe(engine: AsyncEngine, user: Principal, project: str, prob
     return found
 
 
-# A review run's probe of a merged change
-
-
 async def _replaceable(conn: AsyncConnection, run, access: ProjectAccess, change_id: int, probe_id: int) -> Assignment:
-    """The replace assignment of probe ``probe_id`` of change ``change_id`` the weekly probe report gives review run
-    ``run`` (``fixes.replace_assignment``); 422 without one."""
     night = await fixes.run_night(conn, run.id)
     found = await fixes.replace_assignment(conn, access, run.owner, night, probe_id)
     if found is None or found.change_id != change_id:
@@ -177,7 +158,6 @@ async def _replaceable(conn: AsyncConnection, run, access: ProjectAccess, change
 
 
 async def _record(conn: AsyncConnection, user: Principal, run_id: int, body: ReviewProbe) -> Probe:
-    """A probe from the agent of the review run this worker holds, for a merged change that has none."""
     run = await held_review_run(conn, user, run_id)
     access = await writer_of(conn, run)
     change = await change_target(conn, run.project_id, run.project, body.change_id)
@@ -215,7 +195,6 @@ async def _record(conn: AsyncConnection, user: Principal, run_id: int, body: Rev
 
 
 async def record_probe(engine: AsyncEngine, user: Principal, run_id: int, body: ReviewProbe) -> Probe:
-    """A review run's probe of a merged change (``_record``), in a transaction of its own."""
     async with UnitOfWork(engine) as conn:
         found = await _record(conn, user, run_id, body)
     log.info("probe recorded", extra={"run_id": run_id, "probe_id": found.id, "change_id": body.change_id})

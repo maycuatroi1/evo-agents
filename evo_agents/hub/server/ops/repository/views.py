@@ -1,10 +1,4 @@
-"""What the Inbox reads of the ops queue (plan hub-steward, criterion a12; ``docs/hub.md``, Agent systems): which of a
-member's notifications the Orchestrator of the project's default system holds, in a batch of the queue
-(``evo_agents.hub.server.ops.repository.batches``) that is gathering (``open``), waiting for its thread (``ready``), or in its thread
-(``running``), and the path of that thread. A notification no such batch holds waits on a person.
-
-A decision is held when an item of such a batch names it and is still pending; a notice when an item names its run.
-"""
+"""What the Inbox reads of the ops queue: which notifications a batch of the Orchestrator holds."""
 
 from __future__ import annotations
 
@@ -16,8 +10,6 @@ from evo_agents.hub.tables import core as tables
 
 
 def _matches(stored):
-    """An item of a batch the Orchestrator still holds that names notification ``stored``: its decision, or for a
-    notice its run."""
     i, b = tables.ops_items, tables.ops_batches
     return and_(
         i.c.state == "pending",
@@ -31,15 +23,12 @@ def _matches(stored):
 
 
 def held(stored=None):
-    """The SQL condition that a batch of the ops queue holds notification ``stored`` (tables.notifications when
-    None)."""
     stored = tables.notifications if stored is None else stored
     i, b = tables.ops_items, tables.ops_batches
     return exists(select(i.c.id).select_from(i.join(b, b.c.id == i.c.batch_id)).where(_matches(stored)))
 
 
 async def by_notification(conn: AsyncConnection, ids: list[int]) -> dict[int, OpsHolding]:
-    """The batch that holds each of notifications ``ids``, by notification id; the newest when more than one does."""
     if not ids:
         return {}
     n, i, b, t = tables.notifications, tables.ops_items, tables.ops_batches, tables.orchestrator_threads

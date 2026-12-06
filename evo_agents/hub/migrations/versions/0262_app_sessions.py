@@ -1,18 +1,4 @@
-"""App sessions: first-party apps that sign their own users in, and the identities they give them.
-
-Revision ID: 0262
-Revises: 0261
-Create Date: 2026-11-21
-
-Plan evo-creative-workspace, step 1. A hub admin registers a first-party app under a secret the hub seals
-(auth_apps); the app trades the stable identity its enterprise sign-in gives a person for an interactive session of
-that member, at POST /v1/auth/app-session (``evo_agents.hub.server.app_sessions``). app_identities ties each app and
-subject to one users row, created with no GitHub account (``github_id`` NULL). The session is a row of tokens of kind
-web whose host is ``app:<name>``: no column of tokens changes.
-
-Both tables start empty. Going back revokes every app session still live, then drops the two tables; the members they
-made keep their rows and grants, and sign in no more until an admin gives them another way.
-"""
+"""App sessions: first-party apps that sign their own users in, and the identities they give them."""
 
 import sqlalchemy as sa
 from alembic import op
@@ -23,7 +9,7 @@ down_revision = "0261"
 branch_labels = None
 depends_on = None
 
-APP_HOST_PREFIX = "app:"  # evo_agents.hub.server.app_sessions.HOST_PREFIX
+APP_HOST_PREFIX = "app:"
 
 
 def upgrade() -> None:

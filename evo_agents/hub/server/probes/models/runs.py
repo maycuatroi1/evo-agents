@@ -14,9 +14,9 @@ from evo_agents.hub.runs import core as runs
 from evo_agents.hub.server.base.models import StrictModel
 from evo_agents.hub.server.runs.models import OBJECT_NAME
 
-PROBE_RUN = "curator.probe_run"  # the night shift queued a probe run: "<project>/<plan> run:<id> probe:<id> week:<day>"
+PROBE_RUN = "curator.probe_run"
 UNMEASURED = "the week's probes spent probes.budget_usd ({spent} of {cap}) before this probe ran on this model"
-REQUEUED = ("stale", "failed", "unmeasured")  # the states of a week's row an admin puts back to queued
+REQUEUED = ("stale", "failed", "unmeasured")
 
 Reason = Annotated[str, Field(min_length=1, max_length=probes.MAX_REASON_CHARS)]
 

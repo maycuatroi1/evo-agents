@@ -13,7 +13,6 @@ from evo_agents.hub.tables import core as tables
 
 
 def summaries_query(user_id: int):
-    """The chats person ``user_id`` is in, the latest active first, with what ``ChatSummary`` shows."""
     c, m, u, cm = tables.chats, tables.chat_members, tables.users, tables.chat_messages
     mine = m.alias("mine")
     last = select(cm.c.created_at).where(cm.c.chat_id == c.c.id).order_by(cm.c.seq.desc()).limit(1).scalar_subquery()
@@ -59,8 +58,6 @@ def _members_query(chat_ids: list[int]):
 
 
 def _last_query(chat_ids: list[int]):
-    """The latest message of the main line of each chat of ``chat_ids``, one row a chat that has one, its text cut to
-    ``chats.PREVIEW_SOURCE`` characters: one query, each chat's row found through its index on (chat, seq)."""
     c, cm, u = tables.chats, tables.chat_messages, tables.users
     latest = (
         select(
@@ -91,12 +88,10 @@ def _last_query(chat_ids: list[int]):
 
 
 async def chats_of(conn: AsyncConnection, user_id: int) -> list:
-    """The chats person ``user_id`` is in, the latest active first (``summaries_query``)."""
     return list((await conn.execute(summaries_query(user_id))).all())
 
 
 async def members_of(conn: AsyncConnection, chat_ids: list[int]) -> dict[int, list]:
-    """The members of each chat of ``chat_ids``, in the order they were added, by chat id."""
     members: dict[int, list] = {chat_id: [] for chat_id in chat_ids}
     for member in await conn.execute(_members_query(chat_ids)):
         members[member.chat_id].append(member)
@@ -104,12 +99,10 @@ async def members_of(conn: AsyncConnection, chat_ids: list[int]) -> dict[int, li
 
 
 async def last_messages(conn: AsyncConnection, chat_ids: list[int]) -> dict:
-    """The latest message of the main line of each chat of ``chat_ids`` that has one (``_last_query``), by chat id."""
     return {row.chat_id: row for row in await conn.execute(_last_query(chat_ids))}
 
 
 async def work_traces(conn: AsyncConnection, chat_ids: list[int]) -> dict[int, int]:
-    """{chat id: the first trace whose work chat it is} of the work chats of ``chat_ids``."""
     t = tables.system_traces
     query = select(t.c.work_chat_id, func.min(t.c.id)).where(one_of(t.c.work_chat_id, chat_ids))
     return {key: value for key, value in await conn.execute(query.group_by(t.c.work_chat_id))}

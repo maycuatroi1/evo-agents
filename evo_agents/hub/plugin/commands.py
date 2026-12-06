@@ -1,10 +1,5 @@
-"""The commands plugins add to the CLI (extension point ``cli``), as a list: the one the hub gives at
-``GET /v1/cli/plugins`` (``evo_agents.hub.server.plugins.routes.commands``), kept in ``cli-plugins.json`` of the login directory
-(``~/.evo/hub``), and the one of the core plugins installed with the CLI, read from their ``cli.json`` without
-importing them. ``evo_agents.hub.cli.extensions`` builds the parsers of ``evo-agents hub <plugin> <command>``
-from it, and ``evo_agents.hub.contract`` builds the contract under ``BUNDLED_ONLY``, from the bundled plugins alone.
-Standard library only, like the rest of the client.
-"""
+"""The commands plugins add to the CLI (extension point cli), as the hub lists them and as the core plugins installed
+with the CLI declare them in cli.json, read without importing them."""
 
 from __future__ import annotations
 
@@ -20,11 +15,8 @@ from evo_agents.hub.client import Hub, HubError, hub_dir, load_credentials
 PATH = paths.CLI_PLUGINS
 CACHE_FILE = "cli-plugins.json"
 VERSION = 1
-ENTRY_POINT_GROUP = "evo_agents.plugins"  # evo_agents.plugins.core
+ENTRY_POINT_GROUP = "evo_agents.plugins"
 BUNDLED_FILE = "cli.json"
-
-
-# The list the hub gives
 
 
 def cache_path() -> Path:
@@ -32,7 +24,6 @@ def cache_path() -> Path:
 
 
 def cached() -> dict:
-    """The list as the hub last gave it, ``{"plugins": [...]}``; empty when none was kept or it does not read."""
     try:
         found = json.loads(cache_path().read_text(encoding="utf-8"))
     except (OSError, ValueError, HubError):
@@ -43,8 +34,6 @@ def cached() -> dict:
 
 
 def refresh() -> dict:
-    """Ask the hub for its list and keep it; the one kept when the hub cannot be asked (not signed in, unreachable,
-    an older hub without the list), so the CLI works as before."""
     held = cached()
     try:
         credentials = load_credentials()
@@ -64,8 +53,6 @@ def refresh() -> dict:
 
 
 def wants_refresh(argv: list[str], known: set[str], plugins: list[dict]) -> bool:
-    """Whether ``argv`` (of ``evo-agents``) names a ``hub`` command the CLI has no parser for: a group that is neither
-    its own nor a plugin's it knows, or a command of a plugin it knows that the list kept lacks."""
     if len(argv) < 2 or argv[0] != "hub" or argv[1].startswith("-"):
         return False
     name = argv[1]
@@ -78,9 +65,6 @@ def wants_refresh(argv: list[str], known: set[str], plugins: list[dict]) -> bool
 
 
 def bundled() -> list[dict]:
-    """The commands of the core plugins installed with the CLI, ``[{"id", "version", "commands"}]`` by id: each entry
-    point of ``evo_agents.plugins`` whose package holds ``cli.json``, found with ``find_spec`` and read as JSON, so no
-    plugin is imported. A file that does not read is left out."""
     found = []
     for point in sorted(entry_points(group=ENTRY_POINT_GROUP), key=lambda point: point.name):
         try:
@@ -101,13 +85,11 @@ def bundled() -> list[dict]:
     return found
 
 
-# True while the contract (``evo_agents.hub.contract``) builds the parser: the bundled plugins alone, so the contract
-# does not depend on the list a machine kept from its hub.
+# The contract must not depend on the plugin list a machine kept from its hub.
 BUNDLED_ONLY: contextvars.ContextVar[bool] = contextvars.ContextVar("bundled_only", default=False)
 
 
 def known_plugins() -> list[dict]:
-    """The bundled plugins, then those of the list kept that no bundled one has the id of (none under BUNDLED_ONLY)."""
     mine = bundled()
     if BUNDLED_ONLY.get():
         return mine

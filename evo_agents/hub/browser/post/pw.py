@@ -1,7 +1,5 @@
-"""Playwright behind the ``Page`` of ``evo_agents.hub.browser.post.core``: the one module that imports it, and only when a
-page is opened, so a machine without Playwright installs and runs everything else. The tests of the script use a fake page;
-nothing here is run by them (a real Chromium and a real platform are the member's to try, ``docs/marketing-plugin.md`` of evo-agents-core-plugins).
-"""
+"""Playwright behind the Page of evo_agents.hub.browser.post.core: the one module that imports it, and only when a
+page is opened, so a machine without Playwright runs everything else."""
 
 from __future__ import annotations
 
@@ -14,7 +12,7 @@ IDLE_TIMEOUT_MS = 15_000
 
 
 class BrowserUnavailable(Exception):
-    """Playwright or its Chromium is not on this machine."""
+    pass
 
 
 class PlaywrightPage:
@@ -49,7 +47,7 @@ class PlaywrightPage:
     def settle(self) -> None:
         try:
             self._page.wait_for_load_state("networkidle", timeout=IDLE_TIMEOUT_MS)
-        except Exception:  # a page that never goes idle is read as it is
+        except Exception:
             pass
 
     def screenshot(self) -> bytes:
@@ -58,7 +56,6 @@ class PlaywrightPage:
 
 @contextmanager
 def open_page(session: str | None, *, headless: bool = True) -> Iterator[tuple[PlaywrightPage, object]]:
-    """A page of a fresh Chromium that holds the login ``session`` (Playwright's storage state as JSON, None for none)."""
     try:
         from playwright.sync_api import sync_playwright
     except ImportError as exc:

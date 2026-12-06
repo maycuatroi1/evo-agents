@@ -17,14 +17,11 @@ HEADERS = {
 
 
 class ReadFailed(Exception):
-    """What the check could not read, in words safe to show."""
+    pass
 
 
 @dataclass(frozen=True)
 class Reading:
-    """What a check read: the newest tag the pattern matches and its commit, the commit of the target ref, the
-    packaging paths that changed between the two, and the range of the release when one did."""
-
     base_tag: str
     base_commit: str
     target_commit: str

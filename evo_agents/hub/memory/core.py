@@ -1,46 +1,5 @@
-"""``evo-agents hub memory push|pull|search``: Claude Code's memory files, kept on the hub.
-
-Claude Code keeps the auto-memory of a working directory in ``~/.claude/projects/<slug>/memory/`` (under
-``$CLAUDE_CONFIG_DIR`` rather than ``~/.claude`` when that is set): one markdown file per memory whose frontmatter
-holds ``name``, ``description`` and ``metadata.type``, and the index ``MEMORY.md``. The slug is the absolute path of
-the working directory with every character outside [A-Za-z0-9] turned into ``-``.
-
-Where a directory's memories live on the hub, as (scope, project, location):
-
-- a slug equal to the slug of the harness root or of a repo of a hub project the person sees, placed on this machine
-  the way ``hub registry pull`` places it, belongs to that project, at location ``harness`` or the repo's name. A
-  directory several projects claim goes to the strongest claim: the harness root of a project, then the binding of
-  ``evo-agents kg bind`` among the projects listing it as a repo, then the one project listing it; anything else is
-  refused and never guessed (``Places``);
-- any other slug is personal. Its location is the slug without the home directory's slug and the ``-`` after it
-  (``github-blog`` for ``~/github/blog``); ``~`` stands for the home directory itself, ``~`` and the rest of the slug
-  for a path whose first part under the home directory starts with a character the rule turns into ``-``
-  (``~--claude`` for ``~/.claude``), and a slug outside the home directory is kept whole. Another machine puts a
-  personal memory under its own home directory.
-
-A file goes to the hub whole, so name, description and metadata.type come back as they were; its type
-(metadata.type, else type, else ``user``, the private one) decides who sees it. MEMORY.md is never pushed: a pull
-appends the pointer lines it lacks for the files it brings, and a pull with ``--prune`` removes the line of each
-memory the hub deleted whose file is no longer here; every other line stays. Conflict copies, hidden files and
-anything that is not a regular file (a symlink among them) are never pushed either.
-
-~/.evo/hub/memory-state.json holds what the last sync left, per hub and per file (``<slug>/<name>``): the memory id,
-its revision and the sha256 of the file as synced. A file whose bytes match it is not sent again, and a sync that
-finds nothing changed writes nothing. A push names the revision it last saw. When the hub holds another one, or a
-pull finds a file changed both here and on the hub, the hub's version stays under the file's name, this machine's is
-written next to it as ``<name>.conflict-<host>.md``, and the conflict is reported. Deletions cross only with
-``--prune``: ``push --prune`` turns the files deleted here into tombstones on the hub, and ``pull --prune`` deletes
-the files the hub holds a tombstone for when they did not change here since the last sync. Without it a deletion is
-reported and nothing else happens; a pull brings back a file deleted only here. ``keep_changed`` (the SessionStart
-hook's pull, which prunes unattended) deletes only such unchanged files: a file changed here, or never synced, whose
-memory the hub deleted stays as it is and is reported rather than moved to a conflict copy. A push for a Claude Code session sends
-each file with the audience of the session's label (``evo_agents.kg.sessions``), which the hub adds to the memory's.
-
-A directory never moves a memory out of a project into the personal scope, and a personal memory is never pulled into
-a directory that belongs to a project here: either would move data across the line the hub's rules draw. Every file
-is written atomically, and one sync runs at a time per machine, under a lock next to the state. Standard library and
-PyYAML only.
-"""
+"""evo-agents hub memory push|pull|search: Claude Code's memory files, kept on the hub (docs/hub.md, Memories).
+A sync never moves a memory across a project's line, and one sync runs at a time per machine."""
 
 from __future__ import annotations
 
@@ -82,18 +41,15 @@ from evo_agents.infra.lock import FileLock
 from evo_agents.kg.project import read_bindings
 
 SCOPES = ("project", "personal")
-AGENT_SINK = "claude-code@anthropic"  # what reads the files a pull writes: Claude Code sessions
-MAX_AUDIENCE = 256  # principals one write of a memory names (chat:<id>, grant:<project>:<level>)
+AGENT_SINK = "claude-code@anthropic"
+MAX_AUDIENCE = 256
 STATE_FILE = "memory-state.json"
 LOCK_FILE = "memory.lock"
-LOCK_TIMEOUT = 60.0  # seconds to wait for another sync on this machine
-PAGE = 200  # memories per listing request
+LOCK_TIMEOUT = 60.0
+PAGE = 200
 MAX_PAGES = 10_000
 DIR_MODE = 0o700
 STATE_VERSION = 1
-
-
-# Places and types
 
 
 def _place(entry: Mapping) -> Place:
@@ -108,12 +64,7 @@ def _sha(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
-# State and lock
-
-
 class State:
-    """memory-state.json: per hub and per file (``<slug>/<name>``), what the last sync left there."""
-
     def __init__(self, path: Path, hub_url: str):
         self.path = path
         self.dirty = False
@@ -172,7 +123,6 @@ class State:
 
 @contextlib.contextmanager
 def sync_lock(directory: Path, timeout: float = LOCK_TIMEOUT):
-    """Hold the memory sync lock of this machine; HubError after ``timeout`` seconds of waiting."""
     with FileLock(directory / LOCK_FILE, mode=FILE_MODE, dir_mode=DIR_MODE).held(timeout, 0.2) as got:
         if not got:
             raise HubError(
@@ -182,17 +132,14 @@ def sync_lock(directory: Path, timeout: float = LOCK_TIMEOUT):
         yield
 
 
-# Sync
-
-
 @dataclass
 class Report:
     command: str
     hub: str
     dry_run: bool = False
     counts: Counter = field(default_factory=Counter)
-    places: Counter = field(default_factory=Counter)  # memory files per place: "project <name>" or "personal"
-    conflicts: list[dict] = field(default_factory=list)  # {file, copy, hub_revision, deleted_on_hub}
+    places: Counter = field(default_factory=Counter)
+    conflicts: list[dict] = field(default_factory=list)
     errors: list[str] = field(default_factory=list)
     notes: list[str] = field(default_factory=list)
 
@@ -226,8 +173,6 @@ def well_formed(memory) -> bool:
 
 
 class MemorySync:
-    """One push or pull of the memories of this machine with one hub, as ``login``."""
-
     def __init__(
         self,
         hub: Hub,
@@ -245,30 +190,25 @@ class MemorySync:
         audience: Iterable[str] = (),
     ):
         self.hub = hub
-        self.audience = sorted(audience)  # what the session pushing read: every file it sends carries it
+        self.audience = sorted(audience)
         self.login = login
         self.sink = sink
         self.dry_run = dry_run
         self.prune = prune
-        self.keep_changed = keep_changed  # with prune: a file changed here whose memory the hub deleted stays as it is
+        self.keep_changed = keep_changed
         self.base = base or claude_projects()
         self.home = home or Path.home()
         self.registry = registry or default_registry()
         self.host = host_tag(host)
-        self.lock_timeout = lock_timeout  # seconds to wait for another sync of this machine
+        self.lock_timeout = lock_timeout
         self.report = Report("", hub.url, dry_run)
         self.state: State
         self.places: Places
 
-    # Entry points
-
     def push(self, target: Path | None = None, *, everything: bool = False) -> Report:
-        """Send the memory files of ``target``'s directory (default: the current directory), or of every directory
-        with ``everything``, to the hub."""
         return self._run("push", target, everything)
 
     def pull(self, target: Path | None = None, *, everything: bool = False) -> Report:
-        """Bring the hub's memories of ``target``'s directory, or every memory one sees with ``everything``."""
         return self._run("pull", target, everything)
 
     def _run(self, command: str, target: Path | None, everything: bool) -> Report:
@@ -284,15 +224,11 @@ class MemorySync:
                 else:
                     self._pull(target, everything)
             finally:
-                if not self.dry_run:  # what was done is kept, even when a later request failed
+                if not self.dry_run:
                     self.state.save()
         return self.report
 
     def pending(self, target: Path | None = None) -> bool:
-        """Whether ``push(target)`` has a file to send, judged on this machine alone: a memory file of the directory
-        whose bytes differ from what the last sync with this hub left, or that no sync left. Sends no request and
-        takes no lock. A deletion does not count, since only ``--prune`` sends one; a file the push would refuse to
-        read (a symlink, one too large) does not either."""
         name = self.target(target)
         directory = self._memory_dir(name)
         if not directory.is_dir():
@@ -307,9 +243,6 @@ class MemorySync:
         return False
 
     def project_of(self, target: Path | None = None) -> str | None:
-        """The hub project directory ``target`` (default: the current one) belongs to here, as push and pull decide it
-        (``Places``); None for a personal directory. Asks the hub for the projects the person sees; HubError when the
-        claims of several projects do not settle it."""
         return self._load_places().project_of(self.target(target))
 
     def _load_places(self) -> Places:
@@ -320,8 +253,6 @@ class MemorySync:
         return Places.from_hub(projects, registry, self.hub.url, self.home, read_bindings())
 
     def target(self, target: Path | None) -> str:
-        """The directory (slug) of ``target``: a working directory, or a directory under the Claude Code projects
-        directory (``<slug>`` or ``<slug>/memory``)."""
         given = Path(os.path.abspath((target or Path.cwd()).expanduser()))
         real = Path(os.path.realpath(given))
         for path, base in ((given, Path(os.path.abspath(self.base))), (real, Path(os.path.realpath(self.base)))):
@@ -353,8 +284,6 @@ class MemorySync:
     def _note_place(self, place: Place, count: int) -> None:
         self.report.places["personal" if place.scope == "personal" else f"project {place.project}"] += count
 
-    # Push
-
     def _push(self, target: Path | None, everything: bool) -> None:
         names = self._local_dirs() if everything else [self.target(target)]
         for name in names:
@@ -369,7 +298,6 @@ class MemorySync:
             self._push_dir(name, candidates)
 
     def _files(self, directory: Path) -> tuple[dict[str, bytes], list[str]]:
-        """The memory files of ``directory`` by name, and the conflict copies waiting there."""
         files, copies = {}, []
         for entry in sorted(os.scandir(directory), key=lambda e: e.name):
             name = entry.name
@@ -407,7 +335,7 @@ class MemorySync:
             if not key.startswith(prefix) or "/" in file_name or file_name in files:
                 continue
             if self.state.get(key) is None or entry.get("sha256") is None or os.path.lexists(directory / file_name):
-                continue  # a deletion the hub holds already, or a file skipped above for another reason
+                continue
             if not self.prune:
                 kept.append(file_name)
                 continue
@@ -442,7 +370,7 @@ class MemorySync:
         entry = self.state.get(key)
         previous = _place(entry) if entry else None
         if previous is not None and previous in candidates:
-            place = previous  # a file keeps the place it was synced with while that place is still here
+            place = previous
         elif previous is not None and previous.scope == "project" and candidates[0].scope == "personal":
             self.report.errors.append(
                 f"{path}: synced with project {previous.project} before, whose directories this one no longer is "
@@ -499,7 +427,7 @@ class MemorySync:
             elif exc.status in (403, 404, 413, 422):
                 self.report.errors.append(f"{path}: not pushed: {exc}")
             else:
-                raise  # signed out, the hub or the network failing: stop here
+                raise
             return
         if not well_formed(written):
             raise HubError(f"the hub at {self.hub.url} answered a push with something that is not a memory")
@@ -511,8 +439,6 @@ class MemorySync:
             self._retire(path, entry)
 
     def _retire(self, path: Path, entry: dict) -> None:
-        """Delete the copy a file had at its previous place on the hub, now that it moved there: one only its owner
-        saw, or, with --prune, one the members of a project saw."""
         try:
             self.hub.call("DELETE", self._delete_path(entry))
         except HubError as exc:
@@ -526,14 +452,13 @@ class MemorySync:
         return Memories(self.hub).path(entry["id"], if_revision=entry["revision"], sink=self.sink)
 
     def _delete(self, key: str, path: Path, entry: dict) -> None:
-        """--prune: the tombstone of a file deleted here."""
         if self.dry_run:
             self.report.counts["deleted"] += 1
             return
         try:
             deleted = self.hub.call("DELETE", self._delete_path(entry))
         except HubError as exc:
-            if exc.status == 409:  # changed on the hub since: its version comes back here rather than going
+            if exc.status == 409:
                 current = (exc.payload or {}).get("current")
                 if well_formed(current) and not current["deleted"]:
                     self._write(path, current["body"].encode("utf-8"), None)
@@ -551,10 +476,7 @@ class MemorySync:
             self.state.set(key, deleted)
         self.report.counts["deleted"] += 1
 
-    # Pull
-
     def _list(self, filters: Mapping) -> list[dict]:
-        """Every memory of ``filters`` the caller sees through the sink, tombstones included."""
         found: dict[int, dict] = {}
         cursor = None
         for _ in range(MAX_PAGES):
@@ -565,7 +487,7 @@ class MemorySync:
             items = page.get("items") if isinstance(page, dict) else None
             if not isinstance(items, list) or not all(well_formed(item) for item in items):
                 raise HubError(f"the hub at {self.hub.url} answered a listing this client cannot read")
-            for memory in items:  # a memory changed during the listing comes again, later: keep the newest
+            for memory in items:
                 held = found.get(memory["id"])
                 if held is None or memory["revision"] > held["revision"]:
                     found[memory["id"]] = memory
@@ -602,9 +524,6 @@ class MemorySync:
         self._pull_dir(name, memories)
 
     def _choose(self, name: str, memories: list[dict]) -> dict[str, dict]:
-        """One memory per file name. When several land on one name (a shared memory and one's own of the same
-        name), the one this machine synced the file with wins, then a live one over a tombstone, then one's own,
-        then the oldest; the others are reported."""
         groups: dict[str, list[dict]] = {}
         for memory in memories:
             groups.setdefault(memory["name"], []).append(memory)
@@ -645,7 +564,7 @@ class MemorySync:
                 present[file_name] = text
             elif memory["deleted"]:
                 gone.append(file_name)
-        if self.prune and gone:  # the line of a memory the hub deleted and whose file is gone points at nothing
+        if self.prune and gone:
             self._unindex(directory, gone)
         if not present:
             return
@@ -657,7 +576,6 @@ class MemorySync:
         self.report.counts["indexed"] += len(add_pointers(directory, present))
 
     def _unindex(self, directory: Path, names: list[str]) -> None:
-        """Remove the MEMORY.md lines of ``names``, memories the hub deleted whose files are not here any more."""
         if self.dry_run:
             index = directory / INDEX
             held = index.read_text(encoding="utf-8", errors="replace") if index.is_file() else ""
@@ -666,7 +584,6 @@ class MemorySync:
         self.report.counts["unindexed"] += len(drop_pointers(directory, names))
 
     def _pull_file(self, name: str, directory: Path, file_name: str, memory: dict) -> str | None:
-        """Bring one memory; the text of the file there afterwards, None when there is none."""
         key, path = f"{name}/{file_name}", directory / file_name
         entry = self.state.get(key)
         tracked = entry is not None and entry["id"] == memory["id"]
@@ -679,7 +596,7 @@ class MemorySync:
                     self.state.drop(key)
                 return None
             if tracked and entry.get("sha256") is None:
-                return local.decode("utf-8", "replace")  # written here after the deletion: it waits for a push
+                return local.decode("utf-8", "replace")
             unchanged = tracked and local_sha == entry.get("sha256")
             if not self.prune or (self.keep_changed and not unchanged):
                 counts["kept_here"] += 1
@@ -715,17 +632,13 @@ class MemorySync:
                 self.state.set(key, memory)
             return memory["body"]
         if tracked and entry.get("sha256") is not None and entry["revision"] == memory["revision"]:
-            counts["changed_here"] += 1  # waits for a push
+            counts["changed_here"] += 1
             return local.decode("utf-8", "replace")
         self._resolve(key, path, local, memory)
         return memory["body"]
 
-    # Files on disk
-
     @staticmethod
     def _unchanged(path: Path, expected: str | None) -> None:
-        """LeftAlone unless ``path`` still holds what the sync read there: bytes of sha256 ``expected``, or nothing
-        when ``expected`` is None. Whoever wrote the file meanwhile wins."""
         held = read_regular(path)
         if (None if held is None else _sha(held)) != expected:
             raise LeftAlone("changed while the sync ran")
@@ -740,8 +653,6 @@ class MemorySync:
         path.unlink()
 
     def _resolve(self, key: str, path: Path, local: bytes, current, message: str = "") -> None:
-        """A conflict: the hub's version (``current``) stays under the file's name, this machine's goes next to it
-        as a conflict copy. Without a version of the hub to keep, the file is left as it is and reported."""
         if not well_formed(current):
             self.report.errors.append(f"{path}: not pushed: {message or 'the hub refused it'}")
             return

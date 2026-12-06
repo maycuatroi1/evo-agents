@@ -1,10 +1,4 @@
-"""The passes of the job curator.collect over the KG runs in flight: each wires a service's ``advance`` to the reads
-of the graph and the steps it takes, the kg_init runs (``evo_agents.hub.server.kg.service.init``) with their starter
-measure and the phase that waits for the starter questions (``service.questions``), the entity map runs
-(``service.entity_map_run``), the KG optimize runs (``service.optimize``), which apply the fixes of the review queue
-as decisions of the night shift's owner, and the answer jobs (``service.answers``). The routes of the starter
-questions read the graph through ``check_questions`` here.
-"""
+"""The passes of the job curator.collect over the KG runs in flight."""
 
 from __future__ import annotations
 
@@ -49,22 +43,11 @@ from evo_agents.kg.eval.core import TUNE
 log = logging.getLogger(__name__)
 
 
-# The answer jobs
-
-
 async def advance_answers(engine: AsyncEngine, *, now: datetime | None = None) -> dict:
-    """One pass over the running answer jobs, each in a transaction of its own: how many ended in each outcome
-    (asking, queued, waiting, done, failed)."""
     return await answers_service.advance(engine, now=now, asker_of=asker_of, queue_repoless=queue_repoless)
 
 
-# The kg_init runs: the starter measure
-
-
 def _starter(project: str, access, sink: str, graphs, found_set, audience, loaded=None) -> dict:
-    """The tune split of ``found_set`` asked of the latest graph by words and by meaning, read with ``audience``: of
-    ``loaded``, the snapshot of the hub's tables, when it is of one of ``graphs``, else of the graph file. Blocking:
-    run it in a thread. {"why": ...} when it cannot; the holdout is never asked."""
     question_set = found_set[0] if found_set else None
     questions = [q for q in (question_set.part(TUNE) if question_set else []) if q.project in (None, project)]
     if not questions:
@@ -85,14 +68,12 @@ def _starter(project: str, access, sink: str, graphs, found_set, audience, loade
         if store.vector_info() is not None:
             try:
                 found["meaning"] = asked(meaning=True)
-            except Exception as exc:  # no model here: the figures by words stand
+            except Exception as exc:
                 found["why_meaning"] = f"{type(exc).__name__}: {exc}"[:200]
         return found
 
 
 async def measure_starter(engine: AsyncEngine, row, blobs, data_dir: Path | None) -> dict:
-    """The starter measure of ``row``'s project (project_id, project, owner_id, owner), as its owner's agents read the
-    graph; {"why": ...} when it cannot."""
     graphs, access, sink, found_set, audience, why = await init_service.starter_view(
         engine, row, GRAPHS_TRIED, owner_reads, latest_set
     )
@@ -103,7 +84,7 @@ async def measure_starter(engine: AsyncEngine, row, blobs, data_dir: Path | None
         return await asyncio.to_thread(_starter, row.project, access, sink, graphs, found_set, audience, loaded=loaded)
     except GraphUnavailable as exc:
         return {"why": str(exc)}
-    except Exception as exc:  # a run goes on without figures
+    except Exception as exc:
         log.exception("the starter measure of a kg init run failed", extra={"project": row.project})
         return {"why": f"the measure failed: {type(exc).__name__}"}
 
@@ -117,8 +98,6 @@ async def advance_init(
     measure: Measure | None = None,
     count: Count | None = None,
 ) -> dict:
-    """Move each kg_init run in flight one phase on (see the module), each on its own; how many did what. ``measure``
-    and ``count`` stand for the reads of the graph (the starter measure, what the questions run's sink reads)."""
     return await init_service.advance(
         engine,
         measure=measure or measure_starter,
@@ -130,12 +109,7 @@ async def advance_init(
     )
 
 
-# Reading the graph as the agents' sink does
-
-
 async def _read_graph(engine: AsyncEngine, row, blobs, data_dir: Path | None, read: Callable) -> dict:
-    """``read(store, ceiling, sink)`` on the latest graph of ``row``'s project (project_id, project, owner_id, owner),
-    as its owner's agents read it, in a thread; {"why": ...} when it cannot."""
     graphs, access, sink, audience, why = await questions_service.owner_view(engine, row, GRAPHS_TRIED, owner_reads)
     if why is not None:
         return {"why": why}
@@ -159,16 +133,12 @@ async def _read_graph(engine: AsyncEngine, row, blobs, data_dir: Path | None, re
 
 
 async def count_questions(engine: AsyncEngine, row, blobs, data_dir: Path | None) -> dict:
-    """What the agents' sink reads of the project's latest graph (``kg_questions.Readable.to_json`` and the sink), or
-    {"why": ...}."""
     return await _read_graph(
         engine, row, blobs, data_dir, lambda store, ceiling: questions_model.readable(store, ceiling).to_json()
     )
 
 
 async def check_questions(engine: AsyncEngine, row, blobs, data_dir: Path | None, questions: list, found: dict) -> dict:
-    """``kg_questions.check`` of ``questions`` against the project's latest graph as the agents' sink reads it:
-    {"entries", "classes", "problems"}, or {"why": ...}."""
     readable = questions_model.Readable(int(found.get("documents") or 0), 0, dict(found.get("classes") or {}))
 
     def read(store, ceiling) -> dict:
@@ -176,9 +146,6 @@ async def check_questions(engine: AsyncEngine, row, blobs, data_dir: Path | None
         return {"entries": checked.entries, "classes": checked.classes, "problems": checked.problems}
 
     return await _read_graph(engine, row, blobs, data_dir, read)
-
-
-# The phase of the kg_init run that waits for its starter questions
 
 
 async def questions_phase(
@@ -193,19 +160,12 @@ async def questions_phase(
     count: Count | None = None,
     queue: Queue,
 ) -> tuple[bool, dict]:
-    """(whether kg_init run ``ctx`` waits for its questions run, its body). ``reader`` is the row its graph is read as
-    (project_id, project, owner_id, owner), None without one; ``queue`` queues a review run (``kg_init._queue_agent``)."""
     return await questions_service.phase(
         engine, ctx, body, reader, now, blobs=blobs, data_dir=data_dir, count=count or count_questions, queue=queue
     )
 
 
-# The entity map runs
-
-
 async def count_entity_map(engine: AsyncEngine, row, blobs, data_dir: Path | None, before: dict | None) -> dict:
-    """What the agents' sink of ``row``'s owner reads of the project's latest graph: {"sink", "readable", "revs"}, or
-    {"why": ...}."""
 
     def read(store, ceiling) -> dict:
         found, revs = entity_map_model.readable(store, ceiling, before)
@@ -217,19 +177,12 @@ async def count_entity_map(engine: AsyncEngine, row, blobs, data_dir: Path | Non
 async def advance_entity_map(
     engine: AsyncEngine, *, blobs=None, data_dir=None, now: datetime | None = None, count=None
 ) -> dict:
-    """Move each entity map run in flight one phase on (see the module), each on its own; how many did what.
-    ``count`` stands for the read of the graph (``count_entity_map``)."""
     return await entity_map_service.advance(
         engine, count=count or count_entity_map, blobs=blobs, data_dir=data_dir, now=now
     )
 
 
-# The KG optimize runs: the fixes of the review queue
-
-
 def _shim(engine: AsyncEngine, blobs, data_dir: Path) -> Any:
-    """What the routes of the review queue read of the request, ``app.state`` and an empty query (no ``branch``: the
-    main graph), for the job."""
     state = SimpleNamespace(
         engine=engine,
         blobs=blobs,
@@ -244,8 +197,6 @@ def _owner(ctx) -> Principal:
 
 
 async def _apply(engine: AsyncEngine, ctx, blobs, data_dir: Path, body: dict) -> None:
-    """Apply the fixes of the open review items as decisions through POST /v1/kg/{project}/review/apply, as the owner
-    of the night shift; what was decided in ``body["decisions"]``."""
     from evo_agents.hub.server.kg_decisions.service import apply_fixes
 
     if ctx.owner_id is None:
@@ -272,7 +223,6 @@ async def advance_optimize(
     now: datetime | None = None,
     measure: OptimizeMeasure | None = None,
 ) -> dict:
-    """Move each KG optimize run in flight one phase on (see the module), each on its own; how many did what."""
     return await optimize_service.advance(
         engine, apply=_apply, blobs=blobs, data_dir=data_dir, now=now, measure=measure
     )

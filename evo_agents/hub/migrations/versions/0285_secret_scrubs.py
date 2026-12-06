@@ -1,23 +1,4 @@
-"""The scrubs of leaked values.
-
-Revision ID: 0285
-Revises: 0284
-Create Date: 2026-12-04
-
-Plan secrets-stay-out-of-transcripts, step 5. The names below are copies of
-``evo_agents.hub.tables.areas.credentials`` as of this revision, never imports, so a later change to them takes a new
-revision.
-
-secret_scrubs holds one row each ``evo-agents hub secret scrub`` of a project: ``requested_by``, the member who asked;
-``value_sha256``, the first 8 hex digits of the SHA-256 of the value, never more of it; ``counts``, the rows masked by
-kind; ``kg_build_id``, the build of the project's graph it queued, NULL when none was; ``state``, where its transcript
-scan is (scanning, done, failed); ``sealed``, ``nonce`` and ``key_id``, the value sealed for the scan job, NULL once
-the scan ended; ``sessions``, the ids of the sessions whose transcripts hold the value, NULL until the scan is done;
-``error``, why a scan failed; ``scanned_at``, when it ended. The table starts empty and no column of another table
-changes.
-
-Going back drops the index, then the table.
-"""
+"""The scrubs of leaked values."""
 
 import sqlalchemy as sa
 from alembic import op
@@ -29,7 +10,7 @@ branch_labels = None
 depends_on = None
 
 TABLE = "secret_scrubs"
-STATES = ("scanning", "done", "failed")  # evo_agents.hub.tables.areas.credentials.SCRUB_STATES
+STATES = ("scanning", "done", "failed")
 PROJECT_INDEX = f"{TABLE}_project_idx"
 
 col = sa.column

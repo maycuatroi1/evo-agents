@@ -1,31 +1,5 @@
 """A decision's label, and the edits of the messages channels sent of a decision: decisions.label and four columns of
-notification_deliveries.
-
-Revision ID: 0265
-Revises: 0264
-Create Date: 2026-11-23
-
-decisions gains label, the level of the project's ladder the agent gave the decision when it asked (``worker ask
---label``): NULL for a decision asked without one, and for every decision asked before this revision, which then reads
-as the project's default label. It is 1 to 64 characters.
-
-notification_deliveries gains:
-
-- edit_of, the delivery whose message a delivery edits: once a decision is answered, cancelled or expired, each channel
-  that sent its message gets one more delivery of the same notification that edits it (``notifications.queue_edits``),
-  so the unique index of a notification and a channel holds for the first deliveries alone, and a delivery is edited
-  once (``notification_deliveries_edit_key``). Deleting the first delivery deletes its edit;
-- withheld, why a channel sent a message without the notification's content: label (the decision's label keeps it off
-  the channel), default_label (a decision without a label, its project's default label and hub sink keeping it off)
-  or project (a proposal or a notice its project keeps off); NULL for a message with its content;
-- settled_at, when the hub last needed nothing more of a delivery: set once the message of a decision that is no
-  longer open went out, or its edit was queued. Every row before this revision is settled now, but a delivery of a
-  decision still open, so going live queues no edit of an old message;
-- and the index of the deliveries a sweep reads: delivered on a channel with the id of the message, not yet settled.
-
-Going back deletes the edits, puts back the unique index of a notification and a channel over every row, and drops the
-columns.
-"""
+notification_deliveries."""
 
 import sqlalchemy as sa
 from alembic import op
@@ -35,8 +9,8 @@ down_revision = "0264"
 branch_labels = None
 depends_on = None
 
-MAX_LABEL_CHARS = 64  # evo_agents.hub.server.decision_models.MAX_LABEL_CHARS, a copy
-WITHHELD = ("label", "default_label", "project")  # evo_agents.hub.server.notifications.models.WITHHELD, a copy
+MAX_LABEL_CHARS = 64
+WITHHELD = ("label", "default_label", "project")
 
 col = sa.column
 

@@ -1,16 +1,4 @@
-"""A writer on a project shares its part of a chat's label with the people of the chat: chat_label_shares.
-
-Revision ID: 0229
-Revises: 0228
-Create Date: 2026-11-09
-
-A writer on project P who adds an agent of P to a group chat, or adds a person to a chat with an agent of P, shares
-P's part of the chat's label with the people there who hold no grant that clears it (``chats.service.access``): one row per
-chat, project and person, with who shared it. A person cleared that way reads what the chat holds of P while they stay
-in it and the writer who shared it still holds the writer role and clears the part.
-
-Going back drops the table: the people it cleared no longer clear the chat's label, and the hub refuses them (403).
-"""
+"""A writer on a project shares its part of a chat's label with the people of the chat: chat_label_shares."""
 
 import sqlalchemy as sa
 from alembic import op

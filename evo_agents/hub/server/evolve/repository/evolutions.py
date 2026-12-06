@@ -10,7 +10,6 @@ from evo_agents.hub.tables import core as tables
 
 
 async def listed(conn: AsyncConnection, project_id: int, state: str | None, limit: int) -> list:
-    """The project's evolutions, of ``state`` alone when it is given, the newest first."""
     e = tables.curator_evolve_runs
     query = select(e).where(e.c.project_id == project_id)
     if state is not None:
@@ -19,14 +18,12 @@ async def listed(conn: AsyncConnection, project_id: int, state: str | None, limi
 
 
 async def of_project(conn: AsyncConnection, project_id: int, evolve_id: int):
-    """Evolution ``evolve_id`` of the project, or None."""
     e = tables.curator_evolve_runs
     query = select(e).where(e.c.id == evolve_id, e.c.project_id == project_id)
     return (await conn.execute(query)).one_or_none()
 
 
 async def one(conn: AsyncConnection, evolve_id: int, *, lock: bool = False):
-    """Evolution ``evolve_id``, which is there; locked with ``lock``."""
     e = tables.curator_evolve_runs
     query = select(e).where(e.c.id == evolve_id)
     return (await conn.execute(query.with_for_update() if lock else query)).one()
@@ -53,40 +50,34 @@ async def set_frontier(conn: AsyncConnection, evolve_id: int, frontier: list[dic
 
 
 async def oldest_queued(conn: AsyncConnection, project_id: int):
-    """The oldest queued evolution of the project, locked, one another pass holds skipped; or None."""
     e = tables.curator_evolve_runs
     query = select(e).where(e.c.project_id == project_id, e.c.state == "queued").order_by(e.c.id).limit(1)
     return (await conn.execute(query.with_for_update(skip_locked=True))).one_or_none()
 
 
 async def running_of_run(conn: AsyncConnection, run_id: int):
-    """(id, target) of the running evolution of run ``run_id``, locked; or None."""
     e = tables.curator_evolve_runs
     query = select(e.c.id, e.c.target).where(e.c.run_id == run_id, e.c.state == "running").with_for_update()
     return (await conn.execute(query)).one_or_none()
 
 
 async def target_of_run(conn: AsyncConnection, run_id: int):
-    """(id, target) of the evolution of run ``run_id``, or None."""
     e = tables.curator_evolve_runs
     return (await conn.execute(select(e.c.id, e.c.target).where(e.c.run_id == run_id))).one_or_none()
 
 
 async def state_of_run(conn: AsyncConnection, run_id: int):
-    """(id, state) of the evolution of run ``run_id``, locked; or None."""
     e = tables.curator_evolve_runs
     query = select(e.c.id, e.c.state).where(e.c.run_id == run_id).with_for_update()
     return (await conn.execute(query)).one_or_none()
 
 
 async def of_run(conn: AsyncConnection, run_id: int):
-    """The evolution of run ``run_id``, locked; or None."""
     e = tables.curator_evolve_runs
     return (await conn.execute(select(e).where(e.c.run_id == run_id).with_for_update())).one_or_none()
 
 
 async def held_run(conn: AsyncConnection, run_id: int):
-    """(state, worker_id, kind) of run ``run_id``, locked; or None."""
     r = tables.runs
     query = select(r.c.state, r.c.worker_id, r.c.kind).where(r.c.id == run_id).with_for_update()
     return (await conn.execute(query)).one_or_none()
@@ -115,6 +106,4 @@ async def has_proposal(conn: AsyncConnection, project_id: int, proposal_id: int)
 
 
 async def due_schedule(conn: AsyncConnection, schedules, project_id: int):
-    """The project's row of ``schedules``, the night shift's schedules as ``curator_shift.due_schedules`` selects
-    them; or None."""
     return (await conn.execute(schedules.where(tables.schedules.c.project_id == project_id))).one_or_none()

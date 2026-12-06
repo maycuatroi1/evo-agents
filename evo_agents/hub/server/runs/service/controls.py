@@ -1,8 +1,5 @@
-"""The owner's controls of a run: cancel, takeover, handback, approve and rerun, each for the member who dispatched the
-run (403 for another member, 404 without a grant on the project), cancel, approve and rerun for an admin of its project
-too (``controlled_run``, ``admin_acts``), and the refusal of a token that would steer a run on a worker set to take runs
-dispatched from the web only (``web_only_steering``). An admin's rerun of another member's run is the admin's own run,
-on their workers with their accounts and secrets, and runs as them only when they ask (``Rerun.as_me``)."""
+"""The owner's controls of a run: cancel, takeover, handback, approve and rerun, for the member who dispatched it, and
+cancel, approve and rerun for an admin of its project too."""
 
 from __future__ import annotations
 
@@ -39,15 +36,11 @@ from evo_agents.hub.server.runs.service.worker_fit import shared_in
 from evo_agents.hub.server.security import WEB, Principal
 from evo_agents.hub.tables import core as tables
 
-log = logging.getLogger("evo_agents.hub.server.runs")  # the package's one logger, as before it was split
-# How a run of each kind that is never rerun runs again.
+log = logging.getLogger("evo_agents.hub.server.runs")
 AGAIN = {"chat": "mention its agent in the chat again", "task": "its plugin hands the task to its agent type again"}
 
 
 async def owned_run(conn: AsyncConnection, user: Principal, project: str, run_id: int, action: str):
-    """(access, row) for a run of ``project`` that ``user`` dispatched, its row locked: dispatched_by, login, state,
-    plan_id, step_key, cancel_requested_at, requested_runtime, mode, approval, timeout_s, pinned_worker_id, kind and
-    model. 404 for a run ``user`` cannot see, 403 for another member's."""
     access, row = await _locked_run(conn, user, project, run_id, action)
     if row[0] != user.user_id:
         raise HTTPException(403, f"only {row[1]}, who dispatched run {run_id}, may {action} it")
@@ -55,9 +48,6 @@ async def owned_run(conn: AsyncConnection, user: Principal, project: str, run_id
 
 
 async def controlled_run(conn: AsyncConnection, user: Principal, project: str, run_id: int, action: str):
-    """(access, row, behalf) as ``owned_run``, for the member who dispatched the run, or an admin of its project
-    (``admin_acts``), for whom ``behalf`` says whose run it is (None for its dispatcher). 403 for any other member, with
-    the refusal of ``owned_run`` and who else may."""
     access, row = await _locked_run(conn, user, project, run_id, action)
     try:
         behalf = admin_acts.on_behalf(user, access, row[0], row[1])
@@ -69,7 +59,6 @@ async def controlled_run(conn: AsyncConnection, user: Principal, project: str, r
 
 
 async def _locked_run(conn: AsyncConnection, user: Principal, project: str, run_id: int, action: str):
-    """(access, row) of ``owned_run`` for any run of ``project`` ``user`` can see; 409 for a local run."""
     access = await project_access(conn, user, project)
     plan_service.reader(access)
     r, u = tables.runs, tables.users
@@ -102,10 +91,6 @@ async def _locked_run(conn: AsyncConnection, user: Principal, project: str, run_
 
 
 def _web_only_worker(run_id: int):
-    """The worker set to take runs dispatched from the web only that run ``run_id`` is on, or may go to, with how:
-    the one holding it (or that parked it), the one it is pinned to, or, for a run queued without a pin and
-    dispatched from the web, one of its owner's workers set so, or one another member shares in its project
-    (``shared_in``), which may claim it; in that order, then by name."""
     r, w = tables.runs, tables.workers
     held, pinned = w.c.id == r.c.worker_id, w.c.id == r.c.pinned_worker_id
     claimable = and_(
@@ -132,11 +117,6 @@ def _web_only_worker(run_id: int):
 async def web_only_steering(
     conn: AsyncConnection, user: Principal, run_id: int, doing: str, instead: str, undone: str
 ) -> None:
-    """403 when ``user`` is a token, not a web session, and run ``run_id`` is on, or may go to, a worker whose owner
-    set it to take runs dispatched from the web only (``_web_only_worker``): a token that cannot hand such a worker
-    work cannot steer the work it has either, by a message to its agent or the answer to a decision, which can resume
-    a parked run on it. The refusal says ``doing`` was refused, what to do ``instead``, and that nothing was
-    ``undone``."""
     if user.kind == WEB:
         return
     row = (await conn.execute(_web_only_worker(run_id))).one_or_none()
@@ -150,8 +130,6 @@ async def web_only_steering(
 
 
 async def cancel_run(engine, user: Principal, project: str, run_id: int, body: CancelRequest | None = None) -> Run:
-    """Cancel a queued run or one in review at once; ask the worker holding a held run to stop it.
-    The run keeps the reason of ``body`` (or the one the run that supersedes it makes) and the login as who cancelled it."""
     why = cancel_reason(body)
     async with engine.begin() as conn:
         access, row, behalf = await controlled_run(conn, user, project, run_id, "cancel")
@@ -159,7 +137,7 @@ async def cancel_run(engine, user: Principal, project: str, run_id: int, body: C
         if state in runs.TERMINAL_STATES:
             raise HTTPException(409, f"run {run_id} is {state}, which is final")
         if state in runs.HELD_STATES:
-            if cancel_requested_at is not None:  # asked already: nothing changes, nothing is audited
+            if cancel_requested_at is not None:
                 return await run_view(conn, run_id)
             r = tables.runs
             await conn.execute(
@@ -190,7 +168,6 @@ async def cancel_run(engine, user: Principal, project: str, run_id: int, body: C
 
 
 def cancel_reason(body: CancelRequest | None) -> str | None:
-    """The reason a cancel gives: its ``reason``, with the run that supersedes it, or None when it gives neither."""
     if body is None:
         return None
     if body.superseded_by is None:
@@ -200,30 +177,24 @@ def cancel_reason(body: CancelRequest | None) -> str | None:
 
 
 async def ask_once(conn: AsyncConnection, run_id: int, asked_at) -> bool:
-    """Set ``asked_at``, a column of runs, to now unless it is set already: True when this set it."""
     r = tables.runs
     ask = update(r).values({asked_at: func.now()}).where(r.c.id == run_id, asked_at.is_(None)).returning(r.c.id)
     return (await conn.execute(ask)).one_or_none() is not None
 
 
 async def ask_takeover(conn: AsyncConnection, run_id: int) -> bool:
-    """Ask the worker holding run ``run_id`` for a takeover; False when one was asked already and is still open."""
     return await ask_once(conn, run_id, tables.runs.c.takeover_requested_at)
 
 
 async def ask_finish(conn: AsyncConnection, run_id: int) -> bool:
-    """Ask the worker holding run ``run_id`` to end it done once its agent's turn is over (the next heartbeat says
-    ``finish``); False when that was asked already."""
     return await ask_once(conn, run_id, tables.runs.c.finish_requested_at)
 
 
 async def ask_handback(conn: AsyncConnection, run_id: int) -> bool:
-    """Ask the worker holding run ``run_id`` for a handback; False when one was asked already and is still open."""
     return await ask_once(conn, run_id, tables.runs.c.handback_requested_at)
 
 
 async def ask_control(engine, user: Principal, project: str, run_id: int, action: str) -> Run:
-    """Ask the worker holding run ``run_id`` for a takeover or a handback, which its next heartbeat says."""
     takeover = action == audit.RUN_TAKEOVER
     allowed, verb = (runs.TAKEOVER_STATES, "take over") if takeover else (runs.HANDBACK_STATES, "hand back")
     async with engine.begin() as conn:
@@ -238,7 +209,7 @@ async def ask_control(engine, user: Principal, project: str, run_id: int, action
                 needs = "interactive"
             raise HTTPException(409, f"run {run_id} is {state}, so {why}: one may {verb} a run that is {needs}")
         asked = await (ask_takeover if takeover else ask_handback)(conn, run_id)
-        if asked:  # an ask repeated while open changes nothing and is not audited again
+        if asked:
             await audit_run(conn, user, access, action, run_target(project, plan_id, key, run_id))
         view = await run_view(conn, run_id)
     log.info("run control asked", extra={"action": action, "run_id": run_id, "state": view.state, "login": user.login})
@@ -246,7 +217,6 @@ async def ask_control(engine, user: Principal, project: str, run_id: int, action
 
 
 async def approve_run(engine, user: Principal, project: str, run_id: int) -> Run:
-    """Approve a run in review: the run is done, and so is its step."""
     async with engine.begin() as conn:
         access, row, behalf = await controlled_run(conn, user, project, run_id, "approve")
         check_dispatcher(access)
@@ -264,10 +234,6 @@ async def approve_run(engine, user: Principal, project: str, run_id: int) -> Run
 
 
 async def rerun_run(engine, user: Principal, project: str, run_id: int, body: Rerun | None = None) -> Run:
-    """Queue the step of a run that ended again, with the same runtime, model, mode, approval, timeout and worker, at
-    the plan's current revision, and the account picked by hand for it unless ``body`` picks another one or none,
-    under the agent profile of the run at the profile's version now, checked again (``profiles.rerun_choice``), with
-    the run's own layer of plugin config."""
     async with engine.begin() as conn:
         view = await rerun_in(conn, user, project, run_id, body)
     log.info("run rerun", extra={"run_id": view.id, "rerun_of": run_id, "login": user.login})
@@ -275,8 +241,6 @@ async def rerun_run(engine, user: Principal, project: str, run_id: int, body: Re
 
 
 async def _rerun_placement(conn: AsyncConnection, run_id: int) -> dict:
-    """The selector and tolerations of a rerun of run ``run_id``: the run's own, which the hub stamps again on its
-    agent's pool, but its labels net=<name>, which the hub asks again of the plan as it is now (``run_networks``)."""
     r = tables.runs
     row = (await conn.execute(select(r.c.selector, r.c.tolerations).where(r.c.id == run_id))).one()
     selector = [value for value in row.selector or () if not value.startswith(run_networks.PREFIX)]
@@ -292,8 +256,6 @@ async def rerun_in(
     *,
     runtime: str | None = None,
 ) -> Run:
-    """``rerun_run`` in the caller's transaction. ``runtime`` asks for that runtime instead of the run's, with the
-    profile's model then (the triage of a failed run, ``evo_agents.hub.server.triage.service.actions``, changes it)."""
     access, row, behalf = await controlled_run(conn, user, project, run_id, "rerun")
     check_dispatcher(access)
     await check_seat(conn, user, "running a run again")
@@ -326,7 +288,7 @@ async def rerun_in(
     activity = await plan_activity(conn, access.project_id, plan_id)
     no_plan_run(activity, plan_id)
     browser, identities, holder = await browsers.rerun_browser(conn, user, run_id, body)
-    worker = None if holder is None else await worker_as_pinned(conn, holder)  # the node that holds the identities
+    worker = None if holder is None else await worker_as_pinned(conn, holder)
     as_owner = await _rerun_as_owner(conn, run_id, body, behalf)
     run_access.refuse_onward(user, as_owner)
     new_id = await queue_run(
@@ -357,23 +319,17 @@ async def rerun_in(
     if as_owner:
         granted = f"{run_target(project, plan_id, key, new_id)} by=rerun of run:{run_id}"
         await run_access.record(conn, user, access.project_id, granted, granted=True)
-    if behalf is not None:  # the rerun is the admin's own run: their workers, accounts and secrets
+    if behalf is not None:
         did = f"ran it again as run #{new_id}, which they dispatched"
         await admin_acts.record_act(conn, user, access, run_id, behalf, "rerun", did, extra={"rerun_id": new_id})
     return await run_view(conn, new_id)
 
 
 def _for(behalf: admin_acts.OnBehalf | None) -> str:
-    """What an audit row of an admin's act on another member's run adds to its target: whose run it is."""
     return "" if behalf is None else f" for={behalf.owner} as={behalf.standing}"
 
 
 async def rerun_plan_in(conn: AsyncConnection, user: Principal, project: str, run_id: int) -> int:
-    """Queue failed plan run ``run_id`` again on its agent's pool, in the caller's transaction, for the triage of a
-    cause of ``triage_rules.PLAN_RERUN``: a program it lacked or a 5xx of the hub
-    (``evo_agents.hub.server.triage.service.actions``; a member dispatches the plan again instead): what the
-    run asked for, at the plan's revision now, a first attempt, and never as its owner. The id of the new run; 409 while
-    another run of the plan is active."""
     access, row = await owned_run(conn, user, project, run_id, "rerun")
     check_dispatcher(access)
     await check_seat(conn, user, "running a run again")
@@ -398,9 +354,6 @@ async def rerun_plan_in(conn: AsyncConnection, user: Principal, project: str, ru
 async def _rerun_as_owner(
     conn: AsyncConnection, run_id: int, body: Rerun | None, behalf: admin_acts.OnBehalf | None = None
 ) -> bool:
-    """Whether the rerun of run ``run_id`` runs as its owner: as ``body`` says, else as the run did; an admin's rerun of
-    another member's run, which runs as the admin's own, only when ``body`` says so, since the member let the run they
-    dispatched act as them, not the admin's."""
     if body is not None and body.as_me is not None:
         return body.as_me
     if behalf is not None:
@@ -410,12 +363,6 @@ async def _rerun_as_owner(
 
 
 async def change_access(engine, user: Principal, project: str, run_id: int, body: AccessChange) -> Run:
-    """Let a run of the caller's run as them, or stop it (``runs.service.access``): the run's row changes, a stop ends the
-    run's token at once, and either is audited; asking for what the run does already changes nothing and is not. Only
-    the run's owner (403 for another member), never with a run's token (``runs.service.access.refuse_onward``, as the
-    middleware's group run access refuses the route already); to let it, a run of a kind that may (409) that has not
-    ended (409), from a web session when the run is on a worker that takes runs dispatched from the web only. Letting
-    or stopping it lets or stops the runs of its chain too (``let_run_as_owner``, ``_chain_to_let``)."""
     run_access.refuse_onward(user, True)
     async with engine.begin() as conn:
         access, row = await owned_run(conn, user, project, run_id, "change the access of")
@@ -444,13 +391,6 @@ async def change_access(engine, user: Principal, project: str, run_id: int, body
 
 
 async def let_run_as_owner(conn: AsyncConnection, user: Principal, access, project: str, run_id: int, how: str) -> bool:
-    """Let run ``run_id`` of ``project``, which ``user`` dispatched and whose row the caller holds locked, run as them
-    (``runs.service.access``), in the caller's transaction, and with it every run of its chain that they dispatched,
-    may run as them and has not ended (``_chain_to_let``); whether a row changed (false when they all ran as them
-    already). Only a run of a kind that may (409) that has not ended (409) unless a run of its chain has not, from a
-    web session when the run is on a worker that takes runs dispatched from the web only. The audit row
-    run_access.grant ends its target with ``how``, such as ``by=access`` or ``by=decision:12``, and ``chain=<run_id>``
-    for a run of the chain."""
     r = tables.runs
     found = select(r.c.as_owner, r.c.state, r.c.kind, r.c.plan_id, r.c.step_key, r.c.dispatched_by).where(
         r.c.id == run_id
@@ -462,7 +402,7 @@ async def let_run_as_owner(conn: AsyncConnection, user: Principal, access, proje
     check_dispatcher(access)
     await check_seat(conn, user, "letting a run run as you")
     from evo_agents.hub.server.changes.service.policy import (
-        curator_policy,  # it reads runs through the routes of this package
+        curator_policy,
     )
 
     changed = False
@@ -485,7 +425,7 @@ async def let_run_as_owner(conn: AsyncConnection, user: Principal, access, proje
         try:
             await web_only_steering(conn, user, other.id, "let it run as you", "do it on the web", "changed")
         except HTTPException:
-            continue  # its worker takes runs dispatched from the web only: a token lets the run it named alone
+            continue
         await conn.execute(update(r).values(as_owner=True, as_owner_since=func.now()).where(r.c.id == other.id))
         done = f"{run_target(project, other.plan_id, other.step_key, other.id)} {how} chain={run_id}"
         await run_access.record(conn, user, access.project_id, done, granted=True)
@@ -494,8 +434,6 @@ async def let_run_as_owner(conn: AsyncConnection, user: Principal, access, proje
 
 
 async def _chain_to_let(conn: AsyncConnection, run_id: int, dispatched_by: int, *, as_owner: bool = False) -> list:
-    """The other runs of run ``run_id``'s chain (``runs.service.access.run_chain``) that member ``dispatched_by``
-    dispatched, of a kind that may run as them and not ended, whose as_owner is ``as_owner``, locked, by id."""
     r = tables.runs
     found = (
         select(r.c.id, r.c.kind, r.c.plan_id, r.c.step_key)

@@ -1,39 +1,4 @@
-"""The tools of the hub runtime (``hub_runtime.core``): what the agent of a chat run that runs on the hub does in place of
-the worker's commands, each through the code the worker's route runs, in a transaction of its own that holds the run's
-row. A member's task run, which has no chat, is offered TASK_NAMES alone, the tools that need no thread; ``call``
-answers a call of a tool the turn was not offered as one it does not know.
-
-- ``kg_search``: a search of the project's knowledge graph, the graph its agent system binds it to included
-  (``kg.tool_result``), through the agent sink.
-- ``chat_post``: a message of the agent in its thread or a chat it is in (``chats.service.agents.agent_message``),
-  masked.
-- ``interactive_answer``: an HTML answer the chat shows inside the message that carries it, with the semantics, the
-  size limit, the CSP and the bridge of ``--interactive`` (``outputs.service.store.record_held``, then a message).
-- ``agent_ask``: ask an agent of another project, with the brief template, the friction and the trace budget of
-  ``evo-agents worker agent ask`` (``agent_asks.ask_agent``); the run then parks until the answer wakes it.
-- ``agent_forward``: post the answer of a run it asked verbatim (``agent_asks.forward``).
-- ``agent_answer``: as the agent an ask, a mention or a reassignment handed work, record its outcome (met or not_met,
-  what is left) before the final answer (``agent_asks.record_answer``), as ``evo-agents worker agent answer``.
-- ``escalate``: ask the Orchestrator of its system (``orchestrator.escalate``): a thread in the system's ops chat at
-  the hop of the run, and a wait the Orchestrator's answer wakes; the run then parks as for ``agent_ask``.
-- ``orchestrator_answer``, ``orchestrator_reassign``, ``orchestrator_ask_owner``: the Orchestrator's actions in a
-  thread the hub opened to it (``orchestrator_actions``), as ``evo-agents worker triage answer|reassign|ask-owner``.
-- ``ops_action``: the Orchestrator's actions in an ops thread (``ops_actions``), as ``evo-agents worker ops ...``.
-- ``work_set``: as the entry agent of its system, name the work of its trace (title, goal, done-when) and record its
-  outcome (met or not_met, what is left), which the work card shows (``work_cards.set_work``), as ``evo-agents worker
-  work set``.
-- ``cron_create``: a cron job of kind agent that messages this agent in this chat, made at once when the run's
-  dispatcher lets their runs reach ``runs``, else offered in the thread for a writer to create
-  (``cron.service.offers.create``), as ``evo-agents worker cron create``.
-- ``memory_write``: a memory of the project, under the rules of ``memories.put``.
-- ``skill_read``: the SKILL.md of a skill the turn lists, or one file of it, read from its latest bundle in the blob
-  store (``skills.read_bundle``), at most MAX_SKILL_FILE bytes. The turn lists the skills the run's owner reads, the
-  global ones of an audience it is in and those of the run's project (``server.skill_bundles.routes.skills``), that the profile's skill axis
-  allows (``allowed_skills``); a project skill hides a global one of the same name. A turn with no such skill is not
-  offered the tool, and the tool refuses a skill it did not list. Chat runs and task runs both get it.
-
-A tool that is refused answers the model with why, as the worker's command prints it; nothing raises past ``call``.
-"""
+"""The tools of the hub runtime, each running the code of the matching worker route."""
 
 from __future__ import annotations
 
@@ -97,13 +62,12 @@ if TYPE_CHECKING:
 
 log = logging.getLogger(__name__)
 
-MAX_RESULT_CHARS = 12_000  # what one tool's result hands back to the model
+MAX_RESULT_CHARS = 12_000
 INTERACTIVE_NAME = "answer.html"
-MAX_SKILL_FILE = 64 * 1024  # bytes of one file skill_read hands back; a larger one is refused
-MAX_SKILL_DESCRIPTION = 500  # characters of a skill's description in the turn's prompt
-MAX_SKILLS_LISTED = 100  # skills the turn's prompt names
-MAX_FILES_LISTED = 50  # files of a skill skill_read names after its SKILL.md
-# the kg_more handles and the snapshots of each data directory, as the app holds them
+MAX_SKILL_FILE = 64 * 1024
+MAX_SKILL_DESCRIPTION = 500
+MAX_SKILLS_LISTED = 100
+MAX_FILES_LISTED = 50
 _GRAPHS: dict[Path, tuple[Handles, kg_snapshots.SnapshotCoordinator]] = {}
 
 
@@ -120,7 +84,7 @@ _BRIEF = {
     "done_when": {"type": "string", "description": "when its work is finished"},
     "refs": {"type": "array", "items": _TEXT, "description": "refs it starts from: repo:path, a run, a URL"},
 }
-OPS_ACTIONS = {  # ops_action's actions: (the body, the action of ops_actions)
+OPS_ACTIONS = {
     "rerun": (ops_models.OpsRunIn, ops_actions.rerun),
     "redeliver": (ops_models.OpsRunIn, partial(ops_actions.rerun, redeliver=True)),
     "answer_wait": (ops_models.OpsWaitIn, ops_actions.answer_wait),
@@ -277,20 +241,17 @@ SKILL_TOOL = _function(
 TOOLS.append(SKILL_TOOL)
 SKILL_READ = SKILL_TOOL["function"]["name"]
 NAMES = tuple(tool["function"]["name"] for tool in TOOLS if tool is not SKILL_TOOL)
-TASK_NAMES = ("kg_search", "memory_write")  # the tools of a task run's turn: none needs a chat thread
+TASK_NAMES = ("kg_search", "memory_write")
 
 
 def offered(names: tuple[str, ...]) -> list[dict]:
-    """The definitions of TOOLS a turn offered ``names`` sends the model."""
     return [tool for tool in TOOLS if tool["function"]["name"] in names]
 
 
 @dataclass(frozen=True)
 class AllowedSkill:
-    """A skill a turn lists: its latest version, as ``skills._skills`` reads it."""
-
     name: str
-    scope: str  # global or project
+    scope: str
     version: int
     description: str
     sha256: str
@@ -299,28 +260,25 @@ class AllowedSkill:
 
 @dataclass
 class Turn:
-    """What the tools of one turn of chat run ``run_id`` of ``project`` reach."""
-
     engine: AsyncEngine
     config: HubConfig
     blobs: BlobStore
-    sealer: Any  # a Sealer, None without EVO_HUB_SECRETS_KEY (app.state.sealer)
+    sealer: Any
     run_id: int
     project: str
-    names: tuple[str, ...] = NAMES  # the tools the turn is offered: NAMES for a chat run, TASK_NAMES for a task run
-    asked: list[int] = field(default_factory=list)  # the runs it asked or escalated to this turn
+    names: tuple[str, ...] = NAMES
+    asked: list[int] = field(default_factory=list)
     state: SimpleNamespace | None = None
-    skills: tuple[AllowedSkill, ...] = ()  # the skills it lists, which skill_read reads (``allowed_skills``)
-    bundles: dict[str, Any] = field(default_factory=dict)  # the bundles skill_read read this turn, by SHA-256
+    skills: tuple[AllowedSkill, ...] = ()
+    bundles: dict[str, Any] = field(default_factory=dict)
 
     def app_state(self) -> SimpleNamespace:
-        """What ``kg`` and ``memories`` read of the app's state, made once a turn."""
         if self.state is None:
             data_dir = Path(self.config.data_dir)
             if data_dir not in _GRAPHS:
                 _GRAPHS[data_dir] = (
                     Handles(),
-                    kg_snapshots.SnapshotCoordinator(),  # no listener: a snapshot behind the newest build reloads
+                    kg_snapshots.SnapshotCoordinator(),
                 )
             handles, snapshots = _GRAPHS[data_dir]
             snapshots.engine = self.engine
@@ -338,9 +296,6 @@ class Turn:
 async def allowed_skills(
     conn, config: HubConfig, run_id: int, project_id: int, permissions: dict | None
 ) -> tuple[AllowedSkill, ...]:
-    """The skills a turn of run ``run_id`` lists: those its owner reads, the global ones of an audience the owner is in
-    and those of project ``project_id``, that the skill axis of ``permissions`` allows; a project skill in place of a
-    global one of the same name, ignoring case. Nothing when the owner holds no grant on the project any more."""
     try:
         user = await hub_principal(conn, run_id, WORKER)
     except HTTPException:
@@ -358,7 +313,6 @@ async def allowed_skills(
 
 
 def skills_prompt(listed: tuple[AllowedSkill, ...]) -> str:
-    """The section of a turn's system prompt naming the skills it lists; empty without one."""
     if not listed:
         return ""
     lines = [
@@ -448,7 +402,7 @@ async def _ask(turn: Turn, body: AgentAskIn, tool: str) -> str:
         asked = await agent_asks.ask_agent(conn, turn.sealer, run, body, row, tool=tool)
     if asked.refusal is not None:
         return f"refused: {asked.refusal}"
-    assert asked.run_id is not None  # ask_agent made the run or gave its refusal
+    assert asked.run_id is not None
     turn.asked.append(asked.run_id)
     return (
         f"asked @{body.handle} in run #{asked.run_id}: end your turn now with a short reply that says so; its answer "
@@ -471,7 +425,7 @@ async def escalate(turn: Turn, arguments: dict) -> str:
         escalated = await orchestrator.escalate(conn, turn.sealer, run, body, row)
     if escalated.refusal is not None:
         return f"refused: {escalated.refusal}"
-    assert escalated.run_id is not None  # escalate made the run or gave its refusal
+    assert escalated.run_id is not None
     turn.asked.append(escalated.run_id)
     return (
         f"escalated to the Orchestrator in run #{escalated.run_id}: end your turn now with a short reply that says so; "
@@ -544,7 +498,6 @@ async def agent_forward(turn: Turn, arguments: dict) -> str:
 
 
 def _request(turn: Turn) -> Request:
-    """The request ``memories.put`` reads the app's state of."""
     app = SimpleNamespace(state=turn.app_state())
     return Request({"type": "http", "app": app, "state": {}, "headers": [], "method": "POST", "path": "/"})
 
@@ -572,7 +525,6 @@ async def memory_write(turn: Turn, arguments: dict) -> str:
 
 
 def _fetched(store, skill: AllowedSkill):
-    """The files of ``skill``'s bundle, read from the blob store and checked (blocking: run it in a thread)."""
     data = io.BytesIO()
     if store.fetch(blob_key(skill.sha256), data, MAX_BUNDLE) != (skill.sha256, skill.size):
         raise BundleError("the blob store does not hold its bundle as published")
@@ -651,7 +603,6 @@ HANDLERS = {
 
 
 async def call(turn: Turn, name: str, raw: str) -> str:
-    """The result of tool ``name`` with the JSON arguments ``raw``, for the model: a refusal or an error included."""
     handler = HANDLERS.get(name) if name in turn.names else None
     if handler is None:
         return f"error: no tool {name}; the tools are {', '.join(turn.names)}"

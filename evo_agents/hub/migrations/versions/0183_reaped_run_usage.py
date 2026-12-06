@@ -1,23 +1,4 @@
-"""The usage of the runs the reaper ended before this revision, from their usage_update events.
-
-Revision ID: 0183
-Revises: 0182
-Create Date: 2026-10-29
-
-The names and the function below are copies of ``evo_agents.hub.server.reaped_usage`` as of this revision, never
-imports, so a later change to them takes a new revision. Every statement is an Alembic operation on SQLAlchemy Core
-expressions.
-
-A worker reports a run's usage with the report that ends it, so a run the reaper ended (lost or failed once its lease
-ran out, failed past its timeout, cancelled once parked too long) kept none, and the figures counted it as free. The
-hub now gives such a run the usage its ``usage_update`` events add up to as it ends it; this revision does the same
-once for every run that ended ``failed``, ``lost`` or ``cancelled`` before it with a null usage and events of that
-kind still kept (the events of a run that ended more than EVO_HUB_RUN_LOG_DAYS ago are pruned). It writes only nulls,
-so a usage a worker reported stays and a second pass changes nothing. A lost run whose next attempt went on in its
-session is left out: that attempt's total holds its spend already.
-
-Going back changes nothing: a usage written here is data the hub of 0182 reads as it reads any other.
-"""
+"""The usage of the runs the reaper ended before this revision, from their usage_update events."""
 
 import re
 from itertools import pairwise
@@ -50,7 +31,6 @@ def _amount(cost) -> float | None:
 
 
 def _usage_of_events(runtime: str, bodies) -> dict | None:
-    """``reaped_usage.usage_of_events`` as of this revision."""
     tokens: dict = {}
     amounts: list[float] = []
     for body in bodies:
@@ -97,5 +77,4 @@ def upgrade() -> None:
             bind.execute(runs.update().values(usage=usage).where(runs.c.id == run_id, runs.c.usage.is_(None)))
 
 
-def downgrade() -> None:
-    """Nothing to undo: a usage written here is data the hub of 0182 reads as it reads any other."""
+def downgrade() -> None: ...

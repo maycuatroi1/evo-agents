@@ -1,13 +1,4 @@
-"""Reads and helpers of API 1.3 added while the core plugins of evo-agents moved onto the API (plan plugin-market,
-step 5). Private to ``core_plugin_api``, which exports each name of ``__all__``.
-
-The work on a project's tasks as the hub keeps it: each task with its texts, its sprint and its labels, the sprints
-with their times, the people of each task, its events, its latest comment and run, its open blockers and the open
-decisions of its runs, the SRS items it links with their current title, and the changes of the status of plan steps
-from one revision of a plan to the next. Beside them, how a reader sees labelled data (``read_visibility``), the
-config of another plugin a project enables (``enabled_plugin_config``), a message of the hub in a group chat
-(``post_in_chat``) and the member a call of one of the plugin's tools acts for (``tool_caller``). Each read names a
-project that enables the plugin (404 otherwise) and keeps to its tasks, whatever ids it is given."""
+"""Reads and helpers of API 1.3 for a project's tasks, sprints and the SRS items they link."""
 
 from __future__ import annotations
 
@@ -61,9 +52,6 @@ def _ids(task_ids: Iterable[int]) -> list[int]:
     return ids
 
 
-# Tasks and sprints
-
-
 async def read_task_details(
     conn: AsyncConnection, plugin: Plugin, project: str, *, limit: int = MAX_ROWS
 ) -> tuple[TaskDetailRef, ...]:
@@ -107,9 +95,6 @@ async def read_sprint_details(
         )
         for r in rows
     )
-
-
-# What each task shows of the work on it
 
 
 async def read_task_people(
@@ -202,11 +187,7 @@ async def read_task_srs_items(
     )
 
 
-# Plan steps across revisions
-
-
 def _statuses(body) -> dict[str, str | None]:
-    """step key -> its status, for each step of a plan's body that is a mapping (the first one of a key)."""
     steps = body.get("steps") if isinstance(body, dict) and isinstance(body.get("steps"), list) else []
     found: dict[str, str | None] = {}
     for index, item in enumerate(steps):  # pyright: ignore[reportArgumentType]
@@ -241,9 +222,6 @@ async def read_plan_step_changes(
     return tuple(changes)
 
 
-# How a reader sees labelled data
-
-
 async def read_visibility(
     conn: AsyncConnection, plugin: Plugin, project: str, *, max_level: str | None, sink: str | None = None
 ) -> Visibility:
@@ -255,9 +233,6 @@ async def read_visibility(
     made = Visibility(project, tuple(rules.levels), max_level, through)
     RULES[made] = rules
     return made
-
-
-# Another plugin's config, a message in a chat, the caller of a tool
 
 
 async def enabled_plugin_config(conn: AsyncConnection, plugin: Plugin, project: str, name: str) -> ProjectConfig | None:

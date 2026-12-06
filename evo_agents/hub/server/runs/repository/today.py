@@ -23,8 +23,6 @@ from evo_agents.hub.tables import core as tables
 
 
 def _needs_you(visible, user_id, unplanned):
-    """The first MAX_NEEDS_YOU open decisions asked of ``user_id`` that the caller reads (``decision_visible``), the
-    oldest first, with TodayDecision's columns, what its parks_at is made of, and how many there are in all."""
     d, r, projects, plans = tables.decisions, tables.runs, tables.projects, tables.plans
     return (
         select(
@@ -55,12 +53,10 @@ def _needs_you(visible, user_id, unplanned):
 
 
 def _in_window(moment):
-    """``moment`` falls in the window: after :since, and not after :now."""
     return and_(moment > bindparam("since"), moment <= bindparam("now"))
 
 
 def _releases():
-    """The release cycles of the projects :granted that were published in the window, with the tag that passed."""
     c, s, t, projects = tables.release_cycles, tables.release_schedules, tables.release_tags, tables.projects
     tag = (
         select(t.c.tag)
@@ -80,7 +76,6 @@ def _releases():
 
 
 def _runs(visible):
-    """The runs of :user_id the caller sees that failed, were lost or parked in the window, but the night shift's."""
     r, projects = tables.runs, tables.projects
     user_id = bindparam("user_id")
     at = case((r.c.state == "parked", r.c.parked_at), else_=r.c.finished_at)
@@ -110,8 +105,6 @@ def _runs(visible):
 
 
 def _costs(visible):
-    """What the runs of :user_id the caller sees that ended in the window cost, a project at a time (each agent
-    session once, at its largest total), with how many ended and when the last did; projects of no cost left out."""
     r, projects = tables.runs, tables.projects
     user_id = bindparam("user_id")
     session = func.coalesce(r.c.session_id, literal("run:") + cast(r.c.id, Text))
@@ -144,8 +137,6 @@ def _costs(visible):
 
 
 def _reports():
-    """The notices that only report which :user_id got in the window in the projects :granted, a project and kind of
-    notice at a time: how many, when the newest came, and its title, body and link."""
     n, projects = tables.notifications, tables.projects
     newest = (n.c.created_at.desc(), n.c.id.desc())
 
@@ -176,7 +167,6 @@ def _reports():
 
 
 def _changed_plans(visible):
-    """The visible plans changed in the window: their project, title and steps."""
     p, projects = tables.plans, tables.projects
     return (
         select(
@@ -193,8 +183,6 @@ def _changed_plans(visible):
 
 
 def _revisions(keys: list[tuple[int, str]]):
-    """The revisions of the plans ``keys`` ((project_id, plan_id) each) the window needs, by plan and revision: the
-    last one at or before :since, then each one after it, each with the ids of its steps that are done."""
     r = tables.plan_revisions
     earlier = r.alias("earlier")
     base = (
@@ -218,8 +206,6 @@ def _revisions(keys: list[tuple[int, str]]):
 
 
 def _owned_problems():
-    """The open problems of the projects :granted that :user_id owns and that name a metric, at their newest
-    revision."""
     p, rv, projects = tables.problems, tables.problem_revisions, tables.projects
     return (
         select(p.c.project_id, projects.c.name.label("project"), p.c.number, rv.c.statement, rv.c.metric)
@@ -236,7 +222,6 @@ def _owned_problems():
 
 
 def _last_measured(project_id: int, metric: dict, now: datetime):
-    """When the key of ``metric`` was last measured up to ``now``, of its tenant when it names one."""
     k, s = tables.signal_keys, tables.signals
     key = select(k.c.id).where(k.c.project_id == project_id, k.c.name == metric.get("key")).scalar_subquery()
     where = [s.c.key_id == key, s.c.value.is_not(None), s.c.measured_at <= now]
@@ -245,7 +230,6 @@ def _last_measured(project_id: int, metric: dict, now: datetime):
     return select(func.max(s.c.measured_at)).where(*where)
 
 
-# Built once with bind parameters, as the overview's: each takes ``overview.parameters`` and :now.
 _NEEDS_YOU = _needs_you(VISIBLE, bindparam("user_id"), UNPLANNED)
 _RELEASES = _releases()
 _RUNS = _runs(VISIBLE)
@@ -258,7 +242,6 @@ _SOURCES = {"release": _RELEASES, "run": _RUNS, "cost": _COSTS, "report": _REPOR
 
 
 async def now(conn: AsyncConnection) -> datetime:
-    """The database's now."""
     return (await conn.execute(_NOW)).scalar_one()
 
 
@@ -268,12 +251,10 @@ async def seen_mark(conn: AsyncConnection, user_id: int) -> datetime | None:
 
 
 async def needs_you(conn: AsyncConnection, bound: dict) -> list[Row]:
-    """The open decisions asked of the caller, with how many there are in all (``total``)."""
     return list((await conn.execute(_NEEDS_YOU, bound)).all())
 
 
 async def source(conn: AsyncConnection, name: str, bound: dict) -> list[Row]:
-    """The rows of one source of items read by a single statement: release, run, cost or report."""
     return list((await conn.execute(_SOURCES[name], bound)).all())
 
 
@@ -282,7 +263,6 @@ async def changed_plans(conn: AsyncConnection, bound: dict) -> list[Row]:
 
 
 async def revisions(conn: AsyncConnection, keys: list[tuple[int, str]], bound: dict) -> list[Row]:
-    """The revisions of the plans ``keys`` the window needs (``_revisions``)."""
     return list((await conn.execute(_revisions(keys), {"since": bound["since"], "now": bound["now"]})).all())
 
 
@@ -295,7 +275,6 @@ async def last_measured(conn: AsyncConnection, project_id: int, metric: dict, at
 
 
 async def proposals(conn: AsyncConnection, project_ids: list[int], bound: dict) -> list[Row]:
-    """The open proposals of the projects ``project_ids`` recorded in the window, at most MAX_PROPOSALS."""
     p = tables.proposals
     query = (
         select(p.c.id, p.c.project_id, p.c.title, p.c.tier, p.c.evidence_count, p.c.created_at, p.c.label)
@@ -307,7 +286,6 @@ async def proposals(conn: AsyncConnection, project_ids: list[int], bound: dict) 
 
 
 async def mark_seen(conn: AsyncConnection, user_id: int, seen_at: datetime | None) -> datetime:
-    """Move member ``user_id``'s seen mark forward to ``seen_at`` (now when None, never past now); the mark now."""
     t = tables.today_marks
     at = func.now() if seen_at is None else func.least(literal(seen_at, DateTime(timezone=True)), func.now())
     moved = pg_insert(t).values(user_id=user_id, seen_at=at)

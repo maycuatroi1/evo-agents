@@ -33,8 +33,6 @@ log = logging.getLogger("evo_agents.hub.server.runs.routes.overview")
 
 
 async def granted_access(conn: AsyncConnection, user) -> list[ProjectAccess]:
-    """The caller's access to each project it holds a grant on, by the check of the project's runs and decisions; a
-    grant revoked since the list was read leaves its project out."""
     accesses = []
     for name in await repository.granted_names(conn, user.user_id):
         try:
@@ -45,8 +43,6 @@ async def granted_access(conn: AsyncConnection, user) -> list[ProjectAccess]:
 
 
 async def scope(conn: AsyncConnection, user) -> tuple[list[ProjectAccess], list[tuple[int, str]], list[int], list[int]]:
-    """What the caller sees: their access to each project they hold a grant on, the visible (project_id, plan_id)
-    pairs, the projects granted and those whose runs on no plan they see; the parameters ``parameters`` takes."""
     accesses = await granted_access(conn, user)
     pairs = []
     for access in accesses:
@@ -57,9 +53,6 @@ async def scope(conn: AsyncConnection, user) -> tuple[list[ProjectAccess], list[
 
 
 async def running_by_member(conn: AsyncConnection, user) -> list[tuple[str, str, int]]:
-    """The runs whose agent works now (RUNNING_STATES) that the caller sees, as the overview counts them, over the
-    projects they hold a grant on: (login of the owner, project, runs), by login and project. The org chart's page
-    shows them on each person's seat (GET /v1/org/runs)."""
     _, pairs, granted, unplanned = await scope(conn, user)
     bound = repository.parameters(user.user_id, pairs, granted, unplanned, datetime.now(UTC))
     rows = await repository.running_rows(conn, bound)
@@ -70,7 +63,7 @@ def _run(row) -> OverviewRun:
     fields = dict(row._mapping)
     if fields["kind"] != "plan":
         fields["steps_done"] = fields["steps_total"] = None
-    fields["plan_id"] = fields["plan_id"] or ""  # a local run on no plan, as Run shows one
+    fields["plan_id"] = fields["plan_id"] or ""
     return OverviewRun(**fields)
 
 
@@ -81,12 +74,9 @@ def _parks_at(state: str, waiting_since: datetime | None, parked_at: datetime | 
 
 
 def parks_at(fields: dict, wait: timedelta) -> datetime | None:
-    """When the run of a decision parks for want of an answer, from its row's ``run_kind``, ``runs.service.state``,
-    ``waiting_since`` and ``parked_at``, which it takes out of ``fields``: ``wait`` after it started waiting, when it
-    parked, or None while its agent works and for a local run."""
     waiting_since, parked_at = fields.pop("waiting_since"), fields.pop("parked_at")
     kind = fields.pop("run_kind")
-    if kind == "local":  # no worker holds it and nothing parks it: it waits as long as it takes
+    if kind == "local":
         return None
     return _parks_at(fields["run_state"], waiting_since, parked_at, wait)
 
@@ -98,7 +88,6 @@ def _decision(row, wait: timedelta) -> OverviewDecision:
 
 
 def _counts(counted: list[Row], decision_counts: list[Row]) -> tuple[OverviewCounts, dict[date, int]]:
-    """The overview's counts, and the runs that ended done on each day."""
     by_state: dict[str, int] = {}
     done_on: dict[date, int] = {}
     for state, day, count in counted:
@@ -134,8 +123,6 @@ def _projects(accesses: list[ProjectAccess], rows: repository.OverviewRows, cura
 
 
 async def overview(engine: AsyncEngine, user, wait: timedelta) -> Overview:
-    """What waits for ``user``, what runs and what ended lately, over the projects they hold a grant on, on a hub
-    whose decisions park after ``wait``."""
     async with UnitOfWork(engine) as conn:
         today = await repository.utc_today(conn)
         accesses, pairs, granted, unplanned = await scope(conn, user)

@@ -166,6 +166,10 @@ way. Either way the proxy joins the labels of every
 `kg_*` result the hub answers into the session label of `~/.evo/kg/sessions/`, as evo-kg's PostToolUse hook does, a
 call to a tool the list hid included; when that fails, the answer still goes back and stderr gets one line naming the
 exception's type. A label record that exists but cannot be read is left as it is, never started again from one result.
+A `memory_write` goes to the hub with the session label's audience added to the one it names; when the label cannot be
+read, the proxy answers with an error and the hub gets nothing. The proxy reads the credentials again for every
+message, retries only a refused connection (a request that may have been sent is never sent twice), and never prints
+the token or what a message holds.
 
 The agent of a run on a worker reaches `/mcp` with its worker's token. Inside a run (`EVO_RUN_ID`, which the daemon
 sets, and a token in the worker's state, `$EVO_WORKER_HOME` or `~/.evo/worker`) `evo-agents hub mcp` sends that
@@ -368,6 +372,142 @@ bytes the blob store holds and the deletions still pending, graph builds that fa
 and the audit rows of the last 24 hours. The rows of every table are on its Diagnostics page. The trail keeps
 `EVO_HUB_AUDIT_DAYS` days of rows (365 by default, at least 30): the worker's daily `hub.prune_audit` deletes older ones.
 
+### The audit trail
+
+`evo_agents/hub/server/audit.py` writes one row per command that changes something: who did it (the user and the
+token they used), the action, its target, the project it happened in and when. A row is inserted in the transaction of
+the change it describes, so a change that rolls back leaves none, and rows are never updated. A target names things
+(a project, a login, a host, an id); it never holds content, a secret, a token, a URL's query, a prompt or evidence.
+When the caller names no project, the project comes from the target: its first name for `grant`, `project`, `plan`,
+`kg` and `blob` actions, the project of `skill:project/<project>/<name>`, the project of the memory a `memory` action
+names. Signing in and out, tokens, global skills, personal memories, workers, secrets and the org chart are in no
+project.
+
+A run's target is `<project>/<plan>#<step> run:<id>` (`<project>/<plan> run:<id>` for a plan run); "run target"
+below means that. The actions and their targets:
+
+- Signing in: `auth.login`, `auth.logout`, `token.revoke`; `auth_app.create`, `auth_app.revoke` for a first-party app,
+  `app:<name>` (its sign-ins are `auth.login` rows of that target); `user_email.add`, `user_email.remove`,
+  `email:<id> user=<login>`, never the address; `user.admin`, `user:<login> admin=on|off`.
+- Projects: `grant.put`, `grant.delete`, `project.register`, `project.update`, `project.archive`, `project.unarchive`
+  (the project); `project.self_managed`, `<project> self_managed=true owners=<owners>` or `self_managed=false`;
+  `project.network`, `<project> network=<name> kind=<create|update|delete> targets=<n>`; `dlp.policy`, `<project>
+  mode=<m> kinds=<n> keywords=<n>`; `webhook.create|update|delete`, `<project> webhook=<id>`.
+- Invite links: `invite.create`, `invite.accept`, `invite.revoke`, `invite:<id> kind=<kind> [project=<p> role=<r>
+  max_level=<l>] [for=<login>]`; a join link's rows are in its project.
+- Knowledge graph: `blob.commit`, `kg.config`, `kg.ingest`, `kg.build` (the project); `kg.prune`, `<project>
+  keep=<n>`; `kg.scrub`, `<project> artifacts=<n> blobs=<n>`; `kg.forget`, `<project> source=<id> runs=<n>`;
+  `kg.review`, `<project> item=<fingerprint>`; `kg.decision`, `<project> decision=<n> action=<action>`;
+  `kg.settings`, `<project> change=<id> kind=<set|undo>`; `kg.eval_set`, `<project> set=<name> version=<n>
+  questions=<n>`; `kg.upload`, `<project> source=<id> upload=<id> bytes=<n>`; `kg.graph`, `<project> graph=<name>
+  kind=<create|update|delete> sources=<n>`; `kg.branch`, `<project> branch=<name> kind=<create|apply|merge|drop>
+  ops=<n>`.
+- Hub admin: `logs.read`, `service=<service> since=<duration>[ grep=<JSON-quoted, masked text>]`;
+  `settings.branding`, `settings.features`, `branding v<n>`, `features v<n>` or `<project>/features v<n>`, then
+  ` fields=<names>` or ` rollback-to=v<n>`; `settings.outputs`, `<project>/outputs tool_images=on|off`.
+- Workers: `worker.pair`, `pairing:<id> name=<n>`; `worker.join`, `worker:<id> name=<n> pairing:<id>` or `... pool:<id>
+  join_token:<id>`; `worker.register`, `worker.drain`, `worker.undrain`, `worker.revoke`; `worker.dispatch_from`,
+  `... owner=<login> dispatch_from=<any|web>`; `worker.update`, `worker:<id> name=<n> owner=<login>` then each changed
+  field as `<field>=<was>-><is>`; `worker.update_now`, `worker.update_now_cancel`, `worker.browser_install`,
+  `worker.browser_install_cancel`, `worker:<id> name=<n> owner=<login>`; `worker.share`, `worker.unshare`, `...
+  unit=<slug> by=<owner|admin>` then ` shared=false->true` or ` shared=true->false` when sharing changed.
+- Worker pools, `pool:<id> name=<n>` first: `worker_pool.create`, `worker_pool.update` (changed fields as for
+  `worker.update`), `worker_pool.token` (` join_token:<id> hours=<h> max_uses=<n>`), `worker_pool.token_revoke`,
+  `worker_pool.delete`, `worker_pool.node_add`, `worker_pool.node_remove` (` worker:<id> name=<n>`),
+  `worker_pool.kg_shared` (` owner=<login>`, ` kg_shared=off` or ` project=<name>`).
+- Runs, on the run target: `run.cause`, `run.priority` (` priority=<was>-><new>`), `run.profile`
+  (` profile=@<was>:v<n>->@<new>:v<n>`), `run.dispatch`, `run.dispatch_plan`, `run.dispatch_system`
+  (` system:<slug> trace:<id>`), `run.dispatch_author` (`<project>/author run:<id>`), `run.dispatch_task`
+  (`<project>/task run:<id> assets=<n>`), `run.step_report` (` status=<s>`), `run.cancel`, `run.approve`,
+  `run.rerun`, `run.message` (names the message, not its text), `run.output_delete` (` output:<id>`), `run.takeover`,
+  `run.handback`, `run.finish`, `run.open_repo` (` repo=<name>`), `run.triage_rerun`, `run.triage_invite`,
+  `run.triage_plan_edit`, `run.triage_cancel`; `loop.item_state`, `<project> loop_item:<id> state=<was>-><new>`;
+  `terminal.open`, `terminal.close` (` to_worker=<n> to_browser=<n>
+  end=<idle|timeout|browser|worker|protocol|shutdown>`), never the bytes.
+- Systems and their Orchestrator: `orchestrator.answer`, `orchestrator.reassign`, `orchestrator.ask_owner`;
+  `ops.rerun`, `ops.redeliver`, `ops.answer_wait`, `ops.curator_resume`, `ops.read`, `ops.finding`, `ops.priority`,
+  `ops.plan_dispatch`; `work.set`, `work.handled`; `system.create`, `system.update`, `system.delete`,
+  `system.default`, `system.ops-pause`, `system.ops-resume`, `<project> system=<slug> revision=<n>`.
+- Decisions and notifications: `decision.answer`, `<project>/<plan>[#<step>] decision:<id> run:<id> option=<k>`;
+  `decision.remind`, `decision:<id> run:<id> backups=<n>`; `decision.reverse`, `... option=<k>
+  reverses=<via>:<option> sent=<inbox|resumed|follow_up> run:<id>`; `decision.rule`, `decision.rule_drop`, `<project>
+  rule:<id> decision:<id> category=<c> option=<k>` or `<project> rule:<id>`; `notification.read`,
+  `notification.unread`, `notifications:<id>,<id>` or `:all`; `notification.settings`, `notifications:settings
+  run_outputs=off`; `push_device.add`, `push_device.remove`, `push_device:<id> kind=<kind> user=<login>
+  by=<member|hub>`, never its endpoint or token.
+- Secrets, by id and never by name or value: `secret.put`, `secret.delete`; `secret.bind`, `secret:<id> run:<id>
+  decision:<id> by=<hub|owner>`; `secret.rebind`, `secret:<id> workers=<names>`, `pools=<names>` or `anywhere`;
+  `secret.copy_out`, `secret:<id> to=<hub url> transfer=<n>`, and `secret.copy_in`, `secret:<id> from=<hub url>
+  transfer=<n>`, one on each hub; `secret.scrub`, `<project> scrub=<id> sha256=<first 8 hex digits> <kind>=<rows> ...
+  kg_build=<id or none>`; `share.create`, `share:<id> secret:<id> credential=<class> grantee=<kind>[:<who>]
+  projects=<names> level=<level>` and each limit set, `share.terms_ack` (` warning=<the terms warning, word for
+  word>`), `share.revoke` (` by=<owner|admin>`).
+- Accounts: `account.set`, `secret:<id> weight=<n> priority=<n> paused=<yes|no>[ renamed=yes]`;
+  `account.policy-put`, `account.policy-delete`, `<project> strategy=<s> cooldown=<seconds> failover=<yes|no>
+  max_failovers=<n>`; `account.failover`, `<run target> env=<variable> from=secret:<id> to=secret:<id>`;
+  `provider-account.put|set|delete`, `[<project>/@<handle> ]secret:<id> provider=<catalog id> host=<host>[
+  fields=<names>]`, never its key or the path of its base URL; `account-pool.create|delete|add|remove|attach|policy`,
+  `<project> account-pool:<id>[ secret:<id>| agent:@<handle>| strategy=<s> ...]`; `agent-account.put|set|delete`,
+  `<project>/@<handle> secret:<id>[ fields=<names>]`; `credential.lease`, `... run:<id> secrets=<names>
+  github-app=<accounts> repos=<repos>`; `credential.revoke`, `... run:<id> leases=<n> secrets=<names>
+  github-app=<tokens> by=<worker|run-<state>|...>`.
+- Agents: `agent.create`, `agent.update`, `agent.delete`, `<project>/@<handle> v<version>[ fields=<names>]`
+  (`agent.placement` is no longer written); `agent-type.enable`, `agent-type.disable`, `<project>/plugin:<name>
+  agent-type:<type>`, then ` @<handle> run-as=<login> workers=<names> daily-usd=<cap>` or ` run:<id>`.
+- Cron jobs: `cron.create`, `cron.update`, `cron.delete`, `cron.pause`, `cron.resume`, `cron.run`, `cron.offer`,
+  `cron.dismiss`, `<project> cron=<name> revision=<n>`.
+- Guard: `guard-term.add|remove`, `<project> guard-term:<id>`; `guard-target.add|remove|set`, `<project>
+  guard-target:<id>[ language=<code>]`; never the term.
+- Browsers: `browser_identity.create|delete|save|lease|login|disable|enable|default|needs_login`, `<project>
+  browser-identity:<id>[ version=<n>][ run:<id>]`; `browser.view`, `browser.control`, the run target then `start` or
+  `end=<how>`, never a key, a text, a URL or a frame.
+- Group chats: `chat.create`, `chat.add`, `chat.remove`, `chat.message`, `chat:<id>` then `person:<login>`,
+  `agent:@<handle>` or `message:<id>`; `chat.share`, `chat:<id> shared:<login>,<login>`; `chat.image`, `chat:<id>
+  image:<first 16 of its SHA-256>|none`; `chat.label`, `chat:<id> label:<level>|default`; `chat.bridge`,
+  `chat.unbridge`, `chat:<id> bridge:<id> kind:<kind>[ via=<web|cli|bot|admin>]`; `chat.bridge_set`, `...
+  state=<active|paused> bot_turns=<n>`.
+- Plugins: `plugin.publish|install|upgrade|remove|disable`, `plugin:<name>@<version>`;
+  `plugin.publisher.add|remove`, `publisher:<id> signer:<signer>`; `market.source.add|remove`,
+  `market:<OWNER/REPO>`; `market.request`, `<project>/market:<source id>/<plugin>`; `plugin.project-enable`,
+  `plugin.grant`, `plugin.project-disable`, `<project>/plugin:<name>@<version>[ permissions=<names>]`;
+  `plugin.notify`, `task.dispatch`; `plugin.config`, `plugin:<name> config instance v<n>`, `<project>/plugin:<name>
+  config project v<n>` or `<project>/@<handle>/plugin:<name> config agent v<n>`, then ` fields=<names>` or
+  ` rollback-to=v<n>`.
+- Selling and buying plugins, never a key or a licence token: `market.listing.add|change`, `listing:<plugin>
+  usd=<price> state=<state>`; `market.bundle.upload`, `listing:<plugin>@<version>`; `market.order.create`,
+  `market.order.paid`, `market.order.cancel`, `order:<n> hub:<hub id>[ plugin=<plugin> usd=<total>][
+  invoice=<invoice>]`; `market.license.issue`, `license:<id> order:<n> hub:<hub id> plugin=<plugin> until=<date>`;
+  `market.payout`, `payout:<YYYY-MM> publisher:<id> usd=<share>`; `market.order.place`, `market:<source
+  id>/<plugin> order:<n>`; `market.license.receive`, `market.license.lapse`, `license:<id> plugin=<plugin>
+  until=<date>`.
+- Revisions, never a value: `policy.set`, `<project>/policy revision=<n> keys=<changed keys>`; `goal.set`,
+  `problem.set`, `opportunity.set`, `<project>/<goal G-n|problem P-n|opportunity O-n> revision=<n> fields=<names>`;
+  `rule.set`, `rule.accept`, `rule.retire`, `<project>/rule R-<n> ...` or `personal rule R-<n> ...`; each then
+  ` proposal=<id>` for a proposal of @builder and ` copy-of=<n>` for a rollback. `problem.evidence`,
+  `opportunity.evidence`, `<project>/problem P-<n> evidence=E-<n>[,...] added|confirmed[ proposal=<id>]`, never an
+  excerpt; `intake.start`, `intake.put`, `<project>/intake I-<n>` then ` started sources=<n>` or ` put
+  candidates=<n> promises=<n> questions=<n> proposals=<ids> tasks=<n>`.
+- Org chart and autonomy, in no project: `org.unit_create|unit_edit|unit_archive`, `unit:<slug> ...
+  revision=<n>`; `org.seat_add|seat_edit|seat_end`, `seat:<id> unit=<slug> login=<l> role=<role> ... revision=<n>`,
+  changed fields as `<field>=<was>-><is>`; `autonomy.ceiling_set`, `ceiling unit:<slug> level=A5->A1[ K5=ask ...]
+  revision=<n>`; `autonomy.pref_set`, `pref <login> level=A5->A2 ... revision=<n>`; `autonomy.stop`,
+  `autonomy.stop.lift`, `stop:<id> <login:<l>|unit:<slug>|all>[ runs=<n> leases=<n>]`, never the reason. In the
+  run's project: `autonomy.refused`, `autonomy.asked`, `autonomy.notified`, `run:<id> <class> <act>` then
+  ` mode=<mode>` or ` decision:<id>`; `autonomy.backup`, `run:<id> <target> at=<location> made=<ISO time>`;
+  `autonomy.decided`, `run:<id> principal=<login> agent=<handle> <class> mode=<mode> result=<result> <act>`.
+- Run access: `run_access.grant`, `run_access.revoke`, the run target then ` by=dispatch|rerun of run:<id>|access`
+  or ` by=access tokens=<n>|token`; `run_access.write`, the run target then `<method> <path> <status>`, never a query
+  or a body; `run_access.reach`, `reach <login> <before>-><after>`.
+- Merge queue: `merge.open`, `<project>/<repo> !<iid> source=<source>[ plan=<id>] run:<id>`; `merge.judge`, `...
+  run:<id> first|second model=<model>`; `merge.merge`, `... into=<branch> sha=<head> before=<head before>`;
+  `merge.triage`, `<repo> #<n> check:<id> rejudge|return chat_run:<id>`; `merge.pass`, `... gate=<n> sha=<head>
+  reason=<cut reason>`; `merge.deploy`, `merge.rollback`, `merge.revert`, `merge.release`, `merge.sample` (` job=<name>
+  sha=<commit>`, ` to=<commit>`, ` revert=!<iid> branch=<branch>`, ` approved`, ` revert=asked`, ` sample=<id>
+  result=<ok|faulty>`); `merge.breaker`, `<project>/<repo> cause=<cause> causes=<...> paused=<!iid,...>`;
+  `merge.resume`, `<project>/<repo> resumed=<!iid,...>`.
+- Signals: `signal.key-add`, `signal.key-archive`, `<project> key=<name>`; `signal.ingest-create`,
+  `signal.ingest-revoke`, `<project> ingest:<id> name=<name>`.
+
 ### Signing in from a first-party app
 
 A first-party app with its own enterprise sign-in can sign its people in to the hub with no GitHub account. A hub
@@ -549,6 +689,8 @@ holds, and members read it as before, but the hub starts nothing for it:
 `hub project list` leaves archived projects out; `--archived` lists them too, with when they were archived.
 `hub project unarchive demo` makes it live again, and its night shift, Loop and plugins' jobs go on as they are set.
 Each change is audited as `project.archive` or `project.unarchive`; archiving an archived project changes nothing.
+The check on a new run takes the project's row `FOR KEY SHARE` and archiving takes it `FOR UPDATE`, so a run inserted
+while the project is archived is either seen by the archive (409) or refused.
 
 ### Copying a project to another hub
 
@@ -4052,6 +4194,14 @@ MEMORY.md line of each file it deletes. `evo-agents hub memory search "a phrase"
 pulls at SessionStart, pruning only files that did not change here, and pushes at Stop; in the session of a run's
 agent on a worker (`EVO_RUN_ID` set) Stop pushes nothing, since nobody reviews that unattended session.
 
+**Failures of the evo-hub hooks** (`evo_agents/hub/hooks.py`). A hook exits 0 whatever happens and prints one line at
+most, never a token or what a memory or plan says; an unexpected exception shows as its type only. Signed out, it
+sends nothing anywhere. Every request and the whole run have a time budget, and what a run finished is kept (files are
+written atomically, `memory-state.json` records what was synced), so the next run does the rest. A hub that did not
+answer, or answered with a failure that may pass, is left alone by Stop for a cooldown kept in
+`~/.evo/hub/hook-state.json`, and the memory files and digests wait on the machine. One memory sync runs at a time per
+machine.
+
 **Audience of memories.** A memory derived from chat messages carries the audience of those chats
 (`evo_agents/hub/server/memories/service/audience.py`): its label holds the principals under the key `audience`, sorted, as a
 kg/1 label does. Every read of memories gives one that names an audience only to a reader whose audience holds it,
@@ -4151,6 +4301,11 @@ last 7 days under the Claude Code projects directories, untouched for 10 minutes
 and with no entry in `digest-state.json`, at most 40 for 2 seconds, and queues each of 6 messages for the next Stop;
 the others are noted with their size and read again only once they changed. The directories of a worker's runs are
 left out. `hub.prune_digests` deletes the digests not pushed for 90 days.
+
+The user-prompt hook also keeps, on this machine alone, each value of a prompt that redaction would mask (a password
+in a sentence, the value of `NAME=`, a provider key) in `~/.evo/hub/prompt-secrets.json` (mode 0600), for 7 days after
+it was last typed (`evo_agents/hub/prompt_secrets.py`). Everything that leaves the machine from the session redacts
+these values too, so a value typed once with a label is masked where it shows again without one (`sshpass -p ...`).
 
 **Session transcripts.** The whole transcript of every Claude Code and Codex session whose directory belongs to a hub
 project goes to the hub too, with no threshold of messages: the session's own JSONL file and each of its subagents'
@@ -4693,6 +4848,23 @@ evo-agents hub kg health --project demo            # each git source: commit rea
 evo-agents hub kg health --project demo --json     # the measures and the builds, newest first
 ```
 
+**How the worker builds.** A build of project P (job `hub.kg_build`, lock `kg:P`,
+`evo_agents/hub/kg/build/build.py`) runs in the worker's cache, `<data dir>/kg`. `harness/P/` holds a harness.yaml
+and P's knowledge.yaml and ontology.yaml (`kg_configs`), so the build loads P like any project, and
+`evo_agents.kg.build.verify_rows` on that harness with `EVO_KG_HOME=<data dir>/kg/home` checks a build's content hash
+by hand. `home/P/` holds P's corpus and its memo. The build first writes the items and cursors of the core plugins the
+project enables, only when they changed, then fetches each run of `kg_ingests` the corpus lacks, checks its log
+against its SHA-256 and merges it. The merge does not depend on order, so the runs of several machines in any order
+give one state, and a git source's cursor is that of its newest run. It fetches the blobs the live items need and
+builds the graph's rows in memory, its clustering started from the clusters the hub keeps. A build whose corpus state
+and inputs (the knowledge config, the code, the cursors) are those the kept graph was built from builds nothing and
+takes the kept rows (`skipped`). Two passes then change the rows and the content hash, in this order
+(`evo_agents/hub/kg/build/passes.py`): the asked index, from the project's newest search labels (`kg_query_labels`)
+and the holdout questions of its latest eval set, then the vectors. A build that succeeded starts a kg_init run and
+an entity map run in the transaction that keeps the graph, and once that commits, version 1 of the question set of a
+project that has none; none of these fails the build. A failure marks the build failed with a message that names no
+content. The cache can be deleted at any time: the next build fetches everything again and gets the same content hash.
+
 **Where the graph is kept.** A build uploads no graph file. It writes the graph's rows into the hub's tables (schema
 0248, `evo_agents/hub/kg/store/rows.py`): `kg_nodes`, `kg_edges`, `kg_text_rows`, `kg_embeddings`, `kg_provenance`,
 `kg_asked`, `kg_review_rows` and the corpus items in `kg_corpus_items`, each row keyed by project and branch (the main
@@ -4707,8 +4879,12 @@ an upgrade that changes either writes the rows again. The tables start empty at 
 The api reads the graph from a snapshot held in memory (`evo_agents/hub/kg/serve/snapshots.py`): per project, the main
 branch's rows as the tables keep them, loaded on the project's first read. On a `kg_graph` notification it builds the
 new snapshot in the background and swaps it in at once, so a reader keeps the snapshot it was given and never waits for
-a build; after its listener reconnects it reads every project it holds again. Each reader sees the snapshot through
-its own clearance and audience. A load reads the rows on a connection of its own, at most two loads of a process at
+a build; after its listener reconnects it reads every project it holds again. On main the notice also names the rows
+the build wrote or deleted (`change_note` of `evo_agents/hub/kg/store/rows.py`), in parts when it is longer than
+Postgres's NOTIFY payload takes, so the api reads only those rows, under REPEATABLE READ with the head, and applies
+them to the snapshot it holds (`evo_agents/hub/kg/store/delta.py`). A note too long, a later build that wrote meanwhile,
+or a snapshot held of another base reads every row instead, and the load logs why (`kg snapshot read whole`, `reason`).
+Each reader sees the snapshot through its own clearance and audience. A load reads the rows on a connection of its own, at most two loads of a process at
 once (`READS`), and gives the connection back to the pool before it makes the snapshot of them, which takes minutes
 on a large graph: a load holding its connection meanwhile, idle in its transaction, left the workers' heartbeats and
 claims without one (`PoolTimeout`), whatever `EVO_HUB_POOL_MAX_SIZE` was. Nor does a load hold the event loop: it
@@ -4841,7 +5017,10 @@ as a document. The first page that meets a source blob that may hold a secret re
 those paths, so it takes longer; the api keeps them, and reads only the logs of new runs after that. Run logs hold
 references only and are not themselves scanned. Each object found has a state. `live` is a source blob that a run still in use refers to: a run waiting for its commit, the newest full
 run of its source (a complete listing and an ok end), or a run after that. Anything else is `old`, every graph file among them, since the tools no longer read one. Counting changes
-nothing.
+nothing. Liveness comes from the runs, not from the merged state only the worker computes: when the merge kept an
+older record than the newest full run holds, a blob in use counts as old, and deleting it makes the next build fail
+naming the blob, which a newer run of that source mends. A run log the bucket does not hold as recorded stops the page
+and the purge with 503, since no blob can be called old without it.
 
 `--purge` says what it is about to delete and asks first (`--yes` when no terminal can answer), then has the hub
 delete the old objects (`POST /v1/admin/kg/scrub/purge`, at most 1000 hashes a request). The hub reads each one again
@@ -5274,12 +5453,39 @@ need to reach the R2 endpoint as well as the hub. The web navigates to the URL i
 needs no CORS rule. When R2 does not answer, the blob routes answer 503 and `/v1/health` reports `r2: unavailable`,
 while the rest of the API and the `kg_*` tools of graphs already in the api's cache keep working.
 
+R2 keeps no SHA-256 of a whole object (only CRC64NVME), which is why the hub reads every upload back to hash it. It
+hashes the sealed copy, not the upload, so a client that PUTs again while its URL still works cannot slip other bytes
+in between the check and the copy. botocore retries transient failures (connection errors, timeouts, throttling, 5xx)
+in its standard mode, and the hub reads a body cut off on the way again; what still fails is the 503 above. The health
+check has a client of its own that does not retry and gives up after 3 seconds. A presigned URL is a bearer credential
+until it expires: it goes to the caller and never into a log line.
+
+Deleting a blob never leaves a row naming an object that is gone (`evo_agents/hub/blobs/gc.py`). Whoever drops
+references (the retention of graphs, a deleted transcript, output or attachment, a chat's image or a browser profile
+replaced) does it in a transaction holding the blob lock (a transaction-level advisory lock) exclusively, and records
+in `blob_deletions` each blob left without a reference. A second transaction, holding the lock exclusively too,
+deletes those objects and marks the rows deleted; a failure rolls back and the next run tries again. A writer that
+refers to a blob it did not just put (a commit that skips the copy of a blob the hub holds, a build whose artifact key
+is taken) holds the lock shared and first puts the bytes back of a hash that has a `blob_deletions` row. Writers hold
+the lock shared, so they wait only for a deletion in progress, never for each other.
+
 ## Worker and queue
 
 The worker runs jobs from a [procrastinate](https://procrastinate.readthedocs.io/) queue that lives in the hub's own
 Postgres database; there is no separate broker. The api only defers jobs. The hub pins procrastinate 3.12.0: migration
 0004 creates the schema of 3.10.0 and 0298 runs procrastinate's migrations up to 3.12.0. 0298 has no way back while a
-job is queued: a downgrade past it is refused, so take a backup before the upgrade and restore it to go back. Jobs:
+job is queued: a downgrade past it is refused, so take a backup before the upgrade and restore it to go back.
+
+The api defers jobs through `JobQueue` (`evo_agents/hub/jobs.py`) over its own pool, since procrastinate allows one
+App per process and that one is the worker's. A kg job of project P takes lock and queueing lock `kg:P`: the lock runs
+them one after the other, the queueing lock keeps at most one waiting (procrastinate's queueing lock alone still lets
+several run at once). A job deferred on the caller's connection runs inside a savepoint, so a defer refused because
+one waits already leaves the caller's transaction usable. Queues: `lease` for the jobs that keep runs, notifications
+and release cycles moving, `hub` for the turns of the hub runtime, `deliveries` for the deliveries to plugins and
+webhooks, `kg` for builds (on workers of their own, `hub worker --queue kg`), `default` for the rest; a worker of the
+default queue also runs one worker each on `lease`, `hub` and `deliveries`, so a long job never holds them back. A job
+that delivers what a transaction stored is queued in that transaction under the task's own queueing lock, so it runs
+once the transaction commits. Jobs:
 
 - `hub.kg_build`: one build of a project's graph. Builds of one project run one at a time, and at most one waits.
   A change of a core plugin's data (a chat message, a task) queues one, unless the project's last 3 ended builds
@@ -5594,6 +5800,14 @@ constraints nor triggers, and orders operations by table. Name the file `NNNN_na
 Alembic's operations (`op.create_check_constraint(...)`, `op.create_index(...)`), and give the downgrade the same
 care, then run `ruff format` on it. `tests/hub/test_schema_metadata.py` checks that the migrated schema and
 `tables.py` agree.
+
+The environment `evo_agents/hub/migrations/env.py` runs only through `evo_agents.hub.migrate`, which passes a
+connection inside a transaction that holds the migration lock: the `alembic` command line and offline (`--sql`) mode
+are refused. Autogenerate compares types and server defaults, and leaves out procrastinate's tables and those of core
+plugins: the tables the hub's older revisions made (`evo_agents.hub.migrations.owned.PLUGIN_OWNED_TABLES`), the
+tables of the installed core plugins' own metadata, and their version tables `alembic_version_<id>`. A revision
+copies the names, kinds and bounds it checks from the code of its day and never imports them, so a later change of
+the code takes a new revision.
 
 ## Deploying
 

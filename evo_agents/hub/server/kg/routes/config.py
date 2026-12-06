@@ -1,7 +1,4 @@
-"""The knowledge config of a project's graph and the sources it reads (``evo_agents.hub.server.kg``): PUT config saves
-the config a build reads, refusing one that drops or raises above the hub sink a source the hub holds runs of, and
-DELETE sources/{source} takes every run of a source off the hub first.
-"""
+"""Routes of the knowledge config of a project's graph and the sources it reads."""
 
 from __future__ import annotations
 

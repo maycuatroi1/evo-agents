@@ -9,7 +9,6 @@ from evo_agents.hub.tables import core as tables
 
 
 async def listed(conn: AsyncConnection, user_id: int, include_inactive: bool):
-    """The tokens of ``user_id``, newest first; only the live ones unless ``include_inactive``."""
     tokens = tables.tokens
     state = case(
         (tokens.c.revoked_at.is_not(None), "revoked"),

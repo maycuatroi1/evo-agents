@@ -51,7 +51,6 @@ def _cost(reported: float | None, estimated: float | None) -> float | None:
 
 
 def run_spend_view(summary: dict) -> RunSpend:
-    """Run's ``spend`` from ``spend_store.spend_of``'s summary of a run."""
     models = [
         ModelSpend(
             model=entry["model"],

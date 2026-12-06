@@ -1,41 +1,5 @@
-"""What follows a merge of the hub's merge queue on GitLab (plan gitlab-merge-queue, criterion a6): the checks of the
-target branch after it, the PROD release under the policy's ``prod_release``, the culprit of a check that fails, its
-revert and the rollback of PROD, the audit samples and the figures. Pure functions over plain values, standard library
-only; ``evo_agents.hub.server.merge.service.post_merge`` runs them in the job hub.merge_queue.
-
-**The checks.** Each merge has its commit on the target branch (``after_sha``) and the pipeline that commit runs there.
-The UAT check is the policy's job ``jobs.uat_check`` of that pipeline; a repo that names none has its pipeline as its
-check, and no check after deploy. The PROD check is ``jobs.prod_check`` after ``jobs.prod_deploy``. A manual job the hub
-plays; a job that fails, or is cancelled, runs again once to rule a flake out (``job_step``, ``pipeline_step``).
-Each check ends with one of RESULTS: ``passed``; ``failed``, failing again after its retry; or ``none``, no result
-(cancelled or skipped after its retry, a declared job missing from the pipeline, or still running after
-``merge.pipeline_minutes``).
-
-**The culprit** (``settle``; the design's step 6 of "Sau merge"). The last good commit of a target branch is the newest
-merge whose check passed: every merge before it is cleared with it. Of the merges after it, a check that failed or has
-no result points at suspects, the merges from the oldest after the last good one up to it. The oldest suspect decides:
-its own check failed, and it is the culprit, reverted (the commit before it passed); its check still runs, and the
-hub waits; its check has no result, and the hub cannot tell which suspect broke the branch, so it reverts none and asks
-an admin, listing the suspects. While the revert of a culprit has no result of its own, no other suspect is blamed:
-its check says whether those merged after the culprit are clean. For PROD the same holds of the deploys: one deploy
-carries the merges whose own UAT check did not pass alone, or that came after a culprit not yet reverted, and a PROD
-check that fails blames the deploy's merge only when it carried none (``prod_culprit``).
-
-**PROD** (``deploy_target``). Deploys go in merge order, one at a time on a branch: the next starts once the PROD check
-of the one before ended. ``immediate`` deploys the oldest merge whose UAT check passed; ``after_uat`` the newest whose
-UAT check passed ``after_uat_hours`` ago; ``manual`` the newest an admin approved. A merge that comes after a culprit
-whose revert is not merged yet is never deployed alone: the revert's deploy carries it.
-
-**The revert** opens ``evo-revert/<iid>`` from the target branch with a revert of each commit of the culprit, the
-newest first (``newest_first``), and its merge request goes first in the queue. It passes the pipeline and a check that
-its diff undoes the merged diff exactly (``undo_problem``), never a Judge or a sample.
-
-**Samples and figures.** A merge request the queue merged, a revert aside, is drawn for an audit sample with the
-policy's ``audit.sample_rate`` (``sampled``); an admin answers it ``ok`` or ``faulty``. ``figures`` counts, for each
-repo, agent profile (a person's merge request is ``person``) and model: the merges, the culprits reverted, the rollbacks
-of PROD, the Judge's passes found wrong (a merge request it passed that was reverted, rolled back or sampled faulty),
-and the time spent in the queue and to the checks.
-"""
+"""What follows a merge of the hub's merge queue on GitLab: the checks after it, the PROD release, a failing
+check's culprit, its revert and rollback, and the audit samples. Pure functions (docs/merge-queue.md)."""
 
 from __future__ import annotations
 
@@ -46,28 +10,22 @@ from evo_agents.hub import diff_signs
 
 RESULTS = ("passed", "failed", "none")
 SAMPLE_RESULTS = ("ok", "faulty")
-UAT_STATES = ("merged", "verifying")  # merged: waits for its commit's pipeline; verifying: reads its UAT check
-CULPRIT_STATES = ("reverting", "reverted")  # a merge the hub reverts, or reverted
-FLIGHT_STATES = ("releasing", "rolling_back")  # a deploy or a rollback of PROD may run
-REVERT = "revert"  # merge_queue.source of the revert of a culprit
+UAT_STATES = ("merged", "verifying")
+CULPRIT_STATES = ("reverting", "reverted")
+FLIGHT_STATES = ("releasing", "rolling_back")
+REVERT = "revert"
 REVERT_BRANCH = "evo-revert/{iid}"
-ROLLBACK_VARIABLE = "EVO_ROLLBACK_TO_SHA"  # the commit the rollback job puts PROD back at
+ROLLBACK_VARIABLE = "EVO_ROLLBACK_TO_SHA"
 GREEN = "success"
 MANUAL = "manual"
-PIPELINE_GREEN = frozenset({GREEN, MANUAL})  # a pipeline whose manual jobs alone wait has passed
+PIPELINE_GREEN = frozenset({GREEN, MANUAL})
 WAITING = frozenset({"created", "waiting_for_resource", "preparing", "pending", "running", "scheduled"})
 RETRYABLE = frozenset({"failed", "canceled"})
-MAX_SUSPECTS = 50  # named in an admin's decision
+MAX_SUSPECTS = 50
 DAY_SECONDS = 86400
 
 
-# One check
-
-
 def job_step(status: str | None, *, played: bool, retried: bool) -> str:
-    """What the hub does next with a job of a merge's pipeline whose status is ``status`` (None when the pipeline
-    has no such job): ``play`` a manual job it has not played, ``wait``, ``retry`` one that failed or was cancelled
-    and has not run again, or the check's result (RESULTS)."""
     if status is None:
         return "none"
     if status == MANUAL:
@@ -82,8 +40,6 @@ def job_step(status: str | None, *, played: bool, retried: bool) -> str:
 
 
 def pipeline_step(status: str | None, *, retried: bool) -> str:
-    """What the hub does next with the pipeline of a merge when its repo names no UAT check job: ``wait`` (None: no
-    pipeline yet), ``retry``, or the result. A pipeline whose manual jobs alone wait (the deploy) has passed."""
     if status is None or status in WAITING:
         return "wait"
     if status in PIPELINE_GREEN:
@@ -94,7 +50,6 @@ def pipeline_step(status: str | None, *, retried: bool) -> str:
 
 
 def latest_jobs(jobs: Iterable) -> dict:
-    """The last try of each job of a pipeline, by name (a retry has a higher id)."""
     found: dict = {}
     for job in jobs:
         if job.name not in found or job.id > found[job.name].id:
@@ -102,22 +57,15 @@ def latest_jobs(jobs: Iterable) -> dict:
     return found
 
 
-# The culprit
-
-
 @dataclass(frozen=True)
 class Settled:
-    """What the UAT checks of a target branch's merges, in merge order, settle."""
-
-    passed: tuple[int, ...] = ()  # their own check passed
-    cleared: tuple[tuple[int, int], ...] = ()  # (a merge, the later merge whose passed check cleared it)
-    culprit: int | None = None  # the oldest suspect, whose own check failed: the hub reverts it
-    suspects: tuple[int, ...] = ()  # the oldest suspect's check has no result: an admin picks the one to revert
+    passed: tuple[int, ...] = ()
+    cleared: tuple[tuple[int, int], ...] = ()
+    culprit: int | None = None
+    suspects: tuple[int, ...] = ()
 
 
 def settle(results: Iterable[tuple[int, str | None]], *, revert_pending: bool = False) -> Settled:
-    """Settle the merges of a target branch still in their UAT check: ``results`` are (row, its own result or None
-    while its check runs), in merge order; ``revert_pending`` while a culprit's revert has no result of its own."""
     rows = list(results)
     last = max((i for i, (_, result) in enumerate(rows) if result == "passed"), default=None)
     passed, cleared = [], []
@@ -139,27 +87,18 @@ def settle(results: Iterable[tuple[int, str | None]], *, revert_pending: bool = 
 
 
 def prod_culprit(target: int, carried: Iterable[int], result: str) -> int | None:
-    """The culprit of a deploy of ``target`` whose PROD check ended ``result`` (failed or none): ``target`` when its own
-    check failed and the deploy carried no other merge; None when the hub cannot tell."""
     return target if result == "failed" and not list(carried) else None
-
-
-# PROD
 
 
 @dataclass(frozen=True)
 class Candidate:
-    """A merge waiting for PROD (``releasing``), in merge order."""
-
     id: int
-    passed: bool  # its own UAT check passed: its pipeline may deploy
-    behind: bool  # merged after a culprit not yet reverted: only a deploy after the revert carries it
-    eligible: bool  # after_uat: its UAT check passed long enough ago; manual: an admin approved it
+    passed: bool
+    behind: bool
+    eligible: bool
 
 
 def deploy_target(candidates: Iterable[Candidate], release: str) -> tuple[int, list[int]] | None:
-    """(the merge whose pipeline the hub deploys, the merges before it its deploy carries), or None while no merge
-    may be deployed. ``release`` is the policy's ``prod_release``."""
     rows = list(candidates)
     able = [i for i, row in enumerate(rows) if row.passed and not row.behind]
     if release != "immediate":
@@ -170,12 +109,7 @@ def deploy_target(candidates: Iterable[Candidate], release: str) -> tuple[int, l
     return rows[index].id, [row.id for row in rows[:index]]
 
 
-# The revert
-
-
 def newest_first(commits: Iterable, head: str | None) -> list[str]:
-    """The commits of a merge request, the newest first: along the first parents from ``head``, then any GitLab listed
-    that the walk did not reach, in its order."""
     listed = [commit for commit in commits if getattr(commit, "id", None)]
     by_id = {commit.id: commit for commit in listed}
     order, at = [], head
@@ -204,8 +138,6 @@ def _patch(files: Iterable[diff_signs.FileDiff], *, undone: bool) -> list:
 
 
 def undo_problem(revert: list[diff_signs.FileDiff], merged: list[diff_signs.FileDiff]) -> str | None:
-    """Why the diff ``revert`` does not undo exactly the diff ``merged`` (each file's lines added and removed, swapped,
-    and its path before and after, swapped); None when it does."""
     if not merged:
         return "GitLab lists no diff of the merge request it reverts"
     if not all(diff.readable for diff in [*revert, *merged]):
@@ -215,19 +147,11 @@ def undo_problem(revert: list[diff_signs.FileDiff], merged: list[diff_signs.File
     return None
 
 
-# Samples
-
-
 def sampled(rate: float, draw: float) -> bool:
-    """Whether a merge is drawn for an audit sample, ``draw`` being uniform in [0, 1)."""
     return draw < rate
 
 
-# Figures
-
-
 def agent_of(source: str, profile: str | None) -> str | None:
-    """Who a merge request's figures count it for: its run's agent profile, or ``person`` for a person's."""
     return "person" if source == "label" else profile
 
 
@@ -236,9 +160,6 @@ def _mean(values: list[float]) -> float | None:
 
 
 def figures(rows: Iterable[Mapping], *, rolled_back: set[int], faulty: set[int]) -> list[dict]:
-    """The figures of the merges ``rows`` (id, repo, source, profile, model, state, judged: the Judge passed it,
-    waited, to_uat, to_prod: seconds or None), for each repo, agent and model; ``rolled_back`` and ``faulty`` name the
-    rows PROD was rolled back for and those a sample found faulty."""
     groups: dict[tuple, dict] = {}
     for row in rows:
         key = (row["repo"], agent_of(row["source"], row["profile"]), row["model"])
@@ -271,9 +192,6 @@ def figures(rows: Iterable[Mapping], *, rolled_back: set[int], faulty: set[int])
     return found
 
 
-# What a person reads
-
-
 def revert_title(iid: int, title: str | None) -> str:
     return f"Revert !{iid}: {' '.join(str(title or '').split())}"[:255]
 
@@ -288,5 +206,4 @@ def revert_description(project: str, iid: int, target: str, why: str, shas: list
 
 
 def iids(values: Iterable[int | None]) -> str:
-    """Merge requests as people name them: ``!3, !4``."""
     return ", ".join(f"!{value}" for value in values if value is not None)

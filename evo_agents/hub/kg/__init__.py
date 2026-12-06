@@ -1,4 +1,2 @@
-"""The hub's side of knowledge graphs that is not the server's routes: the kg/1 push protocol (``protocol``), what
-members and workers run (``client``, ``eval``), the graph's tables (``store``), the sources the hub keeps
-(``sources``), the agent runs after a build (``runs``), the hub worker's jobs (``build``) and the api's reads
-(``serve``). See docs/structure.md, section Package boundaries."""
+"""The hub's side of knowledge graphs outside the server's routes: the kg/1 push protocol, the client, the store,
+the hub's sources, the runs after a build, the worker's jobs and the api's reads (docs/structure.md)."""

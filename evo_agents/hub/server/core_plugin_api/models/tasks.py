@@ -24,14 +24,14 @@ class TaskDetailRef:
     title: str
     status: str
     priority: str | None
-    due_on: Any  # a date, or None
+    due_on: Any
     sprint_id: int | None
-    sprint: str | None  # the sprint's name
+    sprint: str | None
     parent_id: int | None
     description_md: str | None
     outcome_md: str | None
     external_key: str | None
-    frame: bool  # made by the frame of an SRS document
+    frame: bool
     label: Mapping[str, Any]
     created_at: datetime
     updated_at: datetime
@@ -55,7 +55,7 @@ class SprintDetailRef:
 @dataclass(frozen=True)
 class TaskPersonRef:
     task_id: int
-    role: str  # assignee, qa, ... as the plugin tasks names them
+    role: str
     user_id: int
     login: str
 
@@ -88,7 +88,7 @@ class TaskBlockerRef:
     task_id: int
     reason: str
     since: datetime
-    set_by: str  # the login of who set it
+    set_by: str
     waiting_login: str | None
     waiting_task_number: int | None
     waiting_text: str | None
@@ -105,7 +105,7 @@ class TaskDecisionRef:
     question: str
     state: str
     asked_at: datetime
-    dispatched_by: str  # their login
+    dispatched_by: str
 
 
 @dataclass(frozen=True)
@@ -114,12 +114,12 @@ class TaskSrsItemRef:
 
     task_id: int
     item_id: int
-    document: str  # its document's slug
+    document: str
     kind: str
     code: str | None
     title: str | None
     retired_in: int | None
-    label: Mapping[str, Any]  # its document's
+    label: Mapping[str, Any]
 
 
 @dataclass(frozen=True)
@@ -129,7 +129,7 @@ class PlanStepChangeRef:
     plan_id: str
     step_key: str
     revision: int
-    changed_at: datetime  # when that revision was made
+    changed_at: datetime
     from_status: str | None
     to_status: str | None
 
@@ -141,7 +141,7 @@ class Visibility:
     read rule of the hub's routes for an object carrying ``label`` as stored."""
 
     project: str
-    levels: tuple[str, ...]  # the project's ladder, lowest first
+    levels: tuple[str, ...]
     max_level: str | None
     sink: str | None
 
@@ -162,4 +162,4 @@ class ToolCaller:
     run_kind: str | None = None
 
 
-RULES: weakref.WeakKeyDictionary[Visibility, ProjectRules] = weakref.WeakKeyDictionary()  # read_visibility's
+RULES: weakref.WeakKeyDictionary[Visibility, ProjectRules] = weakref.WeakKeyDictionary()

@@ -1,15 +1,4 @@
-"""A goal that aims at an SRS document has its baseline confirmed once by an admin.
-
-Revision ID: 0173
-Revises: 0172
-Create Date: 2026-10-28
-
-srs_baselines is new (plan srs-backlog-loop, criterion a5): one row per goal whose baseline of delivered, undelivered and
-unknown use cases an admin confirmed, the document it is of, who confirmed and when, and the count of each state then.
-The Loop makes no build for a goal without a row for the document it aims at. It starts empty: no goal is confirmed.
-
-Going back drops the table.
-"""
+"""A goal that aims at an SRS document has its baseline confirmed once by an admin."""
 
 import sqlalchemy as sa
 from alembic import op

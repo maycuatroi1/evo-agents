@@ -1,20 +1,4 @@
-"""The value check of the core plugin canvas, the plugin's job ``value_check`` (criterion a4 of plan
-living-lean-canvas): the test cards of a project's claims against its signals, as evidence and proposals, and the
-feedback and evidence that is no number put before @strategist to judge. It never changes a claim's status.
-
-When it runs. Hourly at minute 11, for every project that enables canvas (``hub.plugin_jobs``), and at once for one
-project when a batch of its signals comes: ``evo_agents.hub.signals.push`` queues ``hub.value_check``, which runs the
-plugins' jobs named value_check of that project (``evo_agents.hub.plugin.jobs.run_on_signals``). The hourly pass also
-catches what no batch brings: a deadline that passed, items that waited for the type's cap.
-
-Each canvas not archived goes in a transaction of its own, under the row lock every write of the canvas takes, so two
-passes never write twice: first the check of each claim (``checks``), then a judging run when the canvas has items to
-judge and none is going (``judging``).
-
-``judging`` is loaded on first use (``_judging``): it reaches the hub's server modules (agent types, the dispatch of
-tasks), which import one another in a cycle that resolves only when ``evo_agents.hub.server.runs`` comes first. The api
-has loaded them all before a route runs; the job worker, which runs this job, may not have.
-"""
+"""The canvas's job ``value_check``: test cards against signals, and judging runs for what is no number."""
 
 from __future__ import annotations
 
@@ -33,18 +17,17 @@ from evo_agents.hub.server.canvas.service import checks
 
 log = logging.getLogger(__name__)
 
-JOB = VALUE_CHECK_JOB  # the plugin's job, and the one the hub runs on a batch of signals (plugin_jobs.SIGNAL_JOB)
+JOB = VALUE_CHECK_JOB
 CRON = VALUE_CHECK_CRON
 
 
 def _judging():
-    """The module ``judging``, its server modules loaded in the order their cycle needs (see the module)."""
+    # The server modules import in a cycle that resolves only with runs first; the job worker may not have loaded it.
     importlib.import_module("evo_agents.hub.server.runs")
     return importlib.import_module("evo_agents.hub.server.canvas.service.judging")
 
 
 async def check_project(engine: AsyncEngine, config, project: str) -> dict:
-    """One pass of the value check over the canvases of ``project``; what it did, counted."""
     judging = _judging()
     async with UnitOfWork(engine) as conn:
         project_id = await people.project_id_of(conn, project)
@@ -63,14 +46,13 @@ async def check_project(engine: AsyncEngine, config, project: str) -> dict:
             log.warning(
                 "value check of a canvas failed", extra={"project": project, "canvas": found.slug, "why": exc.message}
             )
-    done = +done  # what it did, nothing it did not
+    done = +done
     if done:
         log.info("value check", extra={"project": project, **done})
     return dict(done)
 
 
 async def run(params: dict, context: CoreContext) -> dict:
-    """The job ``value_check``: one pass over each project ``params`` names (``projects``)."""
     return {
         "projects": {
             project: await check_project(context.engine, context.config, project)

@@ -14,8 +14,8 @@ from evo_agents.hub.credentials.core import SECRET_NAME
 from evo_agents.hub.server.base.models import PROJECT_NAME, StrictModel
 
 MAX_HUB_URL_CHARS = 2000
-TRANSFER_TOKEN = r"[A-Za-z0-9_-]{32}"  # secrets.token_urlsafe(TOKEN_BYTES) of service.transfers
-MAX_SEALED_CHARS = 20000  # base64 of a value of MAX_SECRET_BYTES with its kind and target, and room to spare
+TRANSFER_TOKEN = r"[A-Za-z0-9_-]{32}"
+MAX_SEALED_CHARS = 20000
 
 TransferToken = Annotated[str, Path(pattern=f"^{TRANSFER_TOKEN}$", description="the random name of the request")]
 

@@ -1,18 +1,4 @@
-"""Markdown in and out: a document read from the headings of a template (``parse``) and written back (``render``).
-
-Reading: every ATX heading (``#`` to ``######``, never inside a fenced code block) starts an item whose body is the
-text up to the next heading; the text before the first heading is the preamble. ``template.heading`` says what a
-heading makes. A use case's body gives its fields: the rows of its table of items (ID, Status, Objective, Actor,
-Trigger, Pre-condition, Post-condition), the ID's other codes as aliases, and the steps of its Activity Flow table. A
-screen's code is the comment ``<!-- srs: SCR-3 -->`` right after its heading, when there is one. In a section, the
-first run of table rows whose first cell is a code (``NFR-SEC-01`` anywhere, ``CBR 2`` under Common Business Rules)
-becomes one item per row; the table's head stays the section's body and what follows it the section's ``tail``.
-
-Writing gives the same structure back: the preamble, then each item's heading at its level (the screen's code comment
-after it with ``anchors``), its body, its rows and its tail, a blank line between blocks. ``normalize`` is the form two
-texts are compared in: trailing whitespace dropped, runs of blank lines as one, and the screens' comments left out
-when asked; a document read and written again gives its source back in that form.
-"""
+"""Markdown in and out: a document read from the headings of a template (``parse``) and written back (``render``)."""
 
 from __future__ import annotations
 
@@ -34,7 +20,7 @@ FENCE = re.compile(r"^ {0,3}(`{3,}|~{3,})")
 SEPARATOR_CELL = re.compile(r":?-+:?")
 CELL_SPLIT = re.compile(r"(?<!\\)\|")
 ALIAS_SPLIT = re.compile(r"[(),;/]")
-ITEM_FIELDS = {  # the first cell of a row of a use case's table of items, lowercase -> its field
+ITEM_FIELDS = {
     "id": "id",
     "status": "status",
     "objective": "objective",
@@ -60,19 +46,14 @@ ITEM_FIELDS = {  # the first cell of a row of a use case's table of items, lower
     "expected outcome": "expectation",
     "acceptance criteria": "expectation",
 }
-HELD_FIELDS = frozenset({"steps"})  # what a row of the table of items never takes, its Activity Flow's
-
-
-# Lines and tables
+HELD_FIELDS = frozenset({"steps"})
 
 
 def lines_of(text: str) -> list[str]:
-    """The lines of ``text``, line ends of any system, trailing whitespace dropped."""
     return [line.rstrip() for line in text.replace("\r\n", "\n").replace("\r", "\n").split("\n")]
 
 
 def block(lines: list[str]) -> str:
-    """``lines`` as one text, the blank lines at either end left out."""
     start, end = 0, len(lines)
     while start < end and not lines[start].strip():
         start += 1
@@ -86,7 +67,6 @@ def is_row(line: str) -> bool:
 
 
 def cells(line: str) -> list[str]:
-    """The cells of a table row, stripped."""
     text = line.strip()
     text = text[1:] if text.startswith("|") else text
     if text.endswith("|") and not text.endswith("\\|"):
@@ -100,7 +80,6 @@ def is_separator(line: str) -> bool:
 
 
 def tables(body: str) -> list[list[list[str]]]:
-    """Each table of ``body``: its rows as cells, the separator row left out, the head first."""
     found: list[list[list[str]]] = []
     current: list[list[str]] | None = None
     for line in body.split("\n"):
@@ -124,20 +103,11 @@ def _slug(text: str, index: int) -> str:
     return slug or f"col{index + 1}"
 
 
-# Fields of items
-
-
 def _field_key(label: str) -> str:
-    """The key of a row of a use case's table of items the template does not name: its label, lowercase, each run of
-    other characters than letters and digits one underscore (``Claim`` -> ``claim``)."""
     return re.sub(r"[\W_]+", "_", _plain(label).lower()).strip("_")
 
 
 def use_case_fields(body: str) -> dict:
-    """The fields a use case's body holds: those of its table of items, and its steps from its Activity Flow table.
-
-    The table of items is a table one of whose rows the template names (``ITEM_FIELDS``); its other rows are kept
-    under their own key (``_field_key``), its head only when the template names it."""
     fields: dict = {}
     for table in tables(body):
         if not table:
@@ -160,8 +130,6 @@ def use_case_fields(body: str) -> dict:
 
 
 def aliases_of(code: str, item_id: str | None) -> list[str]:
-    """The other codes of a use case its ID row names, such as ``UC-ORD-001 (ORD-01)``: each part that holds a digit
-    and is not ``code``."""
     found: list[str] = []
     for part in ALIAS_SPLIT.split(item_id or ""):
         alias = tidy(part.replace("*", "").replace("`", ""))
@@ -180,7 +148,6 @@ def screen_fields(body: str) -> dict:
 
 
 def fields_of(kind: str, body: str, held: dict | None = None) -> dict:
-    """The fields of an item of ``kind`` whose body is ``body``, over ``held`` (what its heading holds)."""
     fields = dict(held or {})
     if kind == "use_case":
         fields.pop("steps", None)
@@ -191,11 +158,7 @@ def fields_of(kind: str, body: str, held: dict | None = None) -> dict:
     return fields
 
 
-# Reading
-
-
 def _headings(lines: list[str]) -> list[tuple[int, int, str]]:
-    """(line index, level, text) of every heading outside fenced code blocks."""
     found, fence = [], None
     for index, line in enumerate(lines):
         opened = FENCE.match(line)
@@ -219,7 +182,6 @@ def _coded_row(line: str, template: Template, in_cbr: bool) -> str | None:
 
 
 def split_rows(body: str, template: Template, in_cbr: bool) -> tuple[str, list[tuple[str, str]], str, bool]:
-    """A section's body as (its head, its coded rows as (kind, line), its tail, whether more coded rows stay text)."""
     lines = body.split("\n")
     start = next((i for i, line in enumerate(lines) if _coded_row(line, template, in_cbr)), None)
     if start is None:
@@ -237,8 +199,6 @@ def split_rows(body: str, template: Template, in_cbr: bool) -> tuple[str, list[t
 
 
 def row_parts(kind: str, line: str) -> tuple[str, str, dict]:
-    """The code, title and fields of a table row that is an item of ``kind``: the code is its first cell, the title the
-    last cell that says something (the rule, the requirement), an NFR's group the middle part of its code."""
     found = cells(line)
     code = tidy(found[0].replace("*", ""))
     rest = [_plain(cell) for cell in found[1:] if _plain(cell)]
@@ -249,7 +209,6 @@ def row_parts(kind: str, line: str) -> tuple[str, str, dict]:
 
 
 def _row_item(kind: str, line: str, parent: int, number: int) -> Item:
-    """The item of a coded table row; ``number`` is the line of the heading whose body holds the table."""
     code, title, fields = row_parts(kind, line)
     return Item(kind, title, line, code, level=None, fields=fields, parent=parent, line=number)
 
@@ -283,7 +242,6 @@ def _in_cbr(doc: Document, parent: int | None, title: str) -> bool:
 
 
 def _add_heading_item(doc: Document, template: Template, level: int, text: str, body: str, parent, line: int) -> int:
-    """Add the item of a heading, and the items of its coded rows after it; the heading item's index."""
     found = heading(text)
     item = Item(found.kind, found.title[:500], body, found.code, level=level, parent=parent, line=line)
     item.fields = fields_of(found.kind, body, dict(found.fields))
@@ -310,7 +268,6 @@ def _add_heading_item(doc: Document, template: Template, level: int, text: str, 
 
 
 def parse(text: str, template: Template) -> Document:
-    """The document ``text`` holds, read with ``template``."""
     lines = lines_of(text)
     marks = _headings(lines)
     doc = Document(preamble=block(lines[: marks[0][0]] if marks else lines))
@@ -326,7 +283,6 @@ def parse(text: str, template: Template) -> Document:
 
 
 def title_of(doc: Document) -> str | None:
-    """The document's title: the first bold line of its preamble, else its first heading's title."""
     for line in doc.preamble.split("\n"):
         found = re.fullmatch(r"\*\*(.+?)\*\*:?", line.strip())
         if found:
@@ -334,12 +290,7 @@ def title_of(doc: Document) -> str | None:
     return doc.items[0].title[:300] if doc.items else None
 
 
-# Writing
-
-
 def block_text(item: Item, rows: list[Item], anchors: bool) -> str:
-    """The block of a heading item as a document exports it: its heading, its screen code comment when ``anchors``, its
-    body, its coded table ``rows`` and the text after them; a row's own line for a row."""
     if item.level is None:
         return item.body
     text = "#" * item.level + " " + heading_text(item.kind, item.title, item.code, item.fields)
@@ -356,7 +307,6 @@ def block_text(item: Item, rows: list[Item], anchors: bool) -> str:
 
 
 def render(doc: Document, *, anchors: bool = True) -> str:
-    """``doc`` as Markdown, with each screen's code comment when ``anchors``."""
     blocks = [doc.preamble] if doc.preamble else []
     items, index = doc.items, 0
     while index < len(items):
@@ -369,8 +319,6 @@ def render(doc: Document, *, anchors: bool = True) -> str:
 
 
 def normalize(text: str, *, anchors: bool = True) -> str:
-    """``text`` in the form two documents are compared in: trailing whitespace dropped, runs of blank lines as one,
-    no blank line at either end, and without the screens' code comments unless ``anchors``."""
     kept: list[str] = []
     for line in lines_of(text):
         if not anchors and ANCHOR.match(line.strip()):

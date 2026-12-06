@@ -9,8 +9,6 @@ NO_APP = "this hub has no GitHub App (EVO_HUB_GITHUB_APP_ID, EVO_HUB_GITHUB_APP_
 
 @dataclass(frozen=True)
 class Checked:
-    """A check recorded: its id and outcome, and the cycle and run it opened."""
-
     id: int
     outcome: str
     cycle_id: int | None = None

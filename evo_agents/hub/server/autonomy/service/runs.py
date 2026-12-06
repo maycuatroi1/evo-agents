@@ -1,29 +1,4 @@
-"""The principal of a run and the snapshot of its autonomy (plan autonomy-levels, criteria a4, a5 and a7).
-
-Principal: the person a run acts for, whose effective autonomy (``autonomy_levels.effective`` over the sources
-``org.autonomy_sources`` lists) bounds it. ``stamp`` sets it, with the snapshot, on every run ``insert_run`` queues:
-
-- a step, plan, author or task run: the member who dispatched it (a task run's dispatcher is its agent type's run_as);
-- a chat run: the person who wrote the message that mentions the agent (``chats.service.runs``); for an agent type with a
-  run_as, also run_as, the run bounded by both (``For.also``), so an intern who mentions an agent run as their lead
-  still has the intern's modes; for a message of an agent, the principal of that agent's run, within its snapshot
-  (``For.within``); for a message of the hub (a triage thread), as for a run the hub makes;
-- a run the hub makes on its own (``HUB_KINDS``: the night shift's, the release cycle's, and a triage chat's): the
-  sponsor of the live seat of the run's agent profile, and the dispatcher as before when the profile holds none; the
-  Loop's runs act for the owner of the work item's goal (``loop.dispatch``).
-
-A next attempt and a resumed run copy both from the run before them; a local run has neither.
-
-Snapshot: runs.autonomy (``autonomy_levels.snapshot``) as the hub computed it when it queued the run, over the run's
-repos (each repo's project policy, the strictest of them) and its agent profile. Every gate takes the stricter of the
-snapshot and the value now (``recheck``): a lower level reaches a running run at its next gate, a higher one only the
-runs queued after it. A recheck that comes out stricter is written back, so the snapshot only tightens.
-
-Claim (criterion a7): a worker takes a run only when its name is among the workers the snapshot allows and the host or
-an environment it takes among its environments (``claim_clause``), and a run with a class below auto
-(``autonomy_levels.restricted``) only on a daemon that says ``runs.AUTONOMY``, on claude-code. ``claim_fits`` asks the
-same of the recheck at the claim. A run without a snapshot is claimed as before.
-"""
+"""The principal of a run, the snapshot of its autonomy, and the claim rules that follow from it."""
 
 from __future__ import annotations
 
@@ -45,26 +20,20 @@ from evo_agents.hub.server.autonomy.repository.levels import newest_pref
 from evo_agents.hub.tables import core as tables
 from evo_agents.plugins.run_environments import HOST
 
-HUB_KINDS = (*runs.CURATOR_KINDS, "release")  # the kinds of run the hub makes on its own
+HUB_KINDS = (*runs.CURATOR_KINDS, "release")
 
 
 @dataclass(frozen=True)
 class For:
-    """Who a run acts for, when the kind alone does not say: the principal (None: by the kind), the persons whose
-    autonomy bounds it as well (an agent type's run_as), a run whose snapshot it stays within (the run of the agent
-    that asked for it), whether the hub made it on its own (its agent's sponsor acts), and repos it will name."""
-
     user_id: int | None = None
     also: tuple[int, ...] = ()
     within: int | None = None
     hub: bool = False
-    repos: tuple[str, ...] = ()  # repos the run will name, set after its insert (a chat run's)
+    repos: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
 class Context:
-    """What every effective autonomy of one moment reads: the org chart and the day."""
-
     chart: org.Chart
     day: date
 
@@ -76,7 +45,6 @@ async def context(conn: AsyncConnection) -> Context:
 
 
 def sponsor(chart: org.Chart, profile_id: int | None, day: date) -> int | None:
-    """The sponsor of the live seat of agent profile ``profile_id``; None when it holds none."""
     for seat in chart.seats.values():
         if seat.profile_id is not None and seat.profile_id == profile_id and not chart.ended(seat, day):
             return seat.sponsor_id
@@ -84,7 +52,6 @@ def sponsor(chart: org.Chart, profile_id: int | None, day: date) -> int | None:
 
 
 def run_repos(repo: str | None, repos) -> list[str]:
-    """The repos a run names: its repo, and those of its list of repos."""
     names = [repo] if repo else []
     if isinstance(repos, list):
         names += [entry["repo"] for entry in repos if isinstance(entry, Mapping) and entry.get("repo")]
@@ -92,7 +59,6 @@ def run_repos(repo: str | None, repos) -> list[str]:
 
 
 async def _policies(conn: AsyncConnection, project_id: int, repos: list[str]) -> list[autonomy_levels.Source]:
-    """Source 4 for each of ``repos`` the project lists; a repo it does not list has none."""
     from evo_agents.hub.server.autonomy.service.policies import effective_policy
 
     if not repos:
@@ -122,8 +88,6 @@ async def reached(
     profile_id: int | None,
     shares: Iterable[tuple[int, str | None]] = (),
 ) -> Reached:
-    """The effective autonomy of ``user_id`` running the agent profile ``profile_id`` on ``repos`` of the project now,
-    under the credentials ``shares`` lend it (source 6): the strictest over the repos, each under its project policy."""
     login = await store.login(conn, user_id)
     pref = await newest_pref(conn, user_id)
     held = autonomy_levels.pref_source(login, *((None,) if pref is None else (pref.level, pref.overrides)))
@@ -153,7 +117,6 @@ async def _bounded(
 
 
 def _lowered(found: Reached) -> Reached:
-    """``found`` with the worker names in lower case, as a claim compares them."""
     if found.workers is None:
         return found
     return Reached(
@@ -166,17 +129,12 @@ def _lowered(found: Reached) -> Reached:
 
 
 def body(found: Reached, also: Iterable[str] = (), taken_at: str | None = None) -> dict:
-    """The JSON runs.autonomy holds for ``found``, with whether it is ``restricted``."""
     found = _lowered(found)
     taken = taken_at or datetime.now(UTC).isoformat()
     return {**autonomy_levels.snapshot(found, taken, also), "restricted": autonomy_levels.restricted(found)}
 
 
 async def of_message(conn: AsyncConnection, message_id: int, run_as: int | None, origin: int, repos=()) -> For:
-    """Who a chat run woken by message ``message_id`` acts for: its writer, or for an agent's message the principal of
-    the agent's run, within that run's snapshot (``origin``, the person at the origin of the chain, when the run is
-    gone), or for a message of the hub its agent's sponsor; bounded by ``run_as`` too, the person an agent type runs
-    as."""
     row = await store.message_author(conn, message_id)
     also = () if run_as is None else (run_as,)
     if row is not None and row.author_user_id is not None:
@@ -189,8 +147,6 @@ async def of_message(conn: AsyncConnection, message_id: int, run_as: int | None,
 
 
 async def stamp(conn: AsyncConnection, values: dict, who: For | None = None) -> dict:
-    """``values`` of a run being queued with its principal_id and its autonomy snapshot (see the module); values that
-    carry a principal already are left as they are."""
     if "principal_id" in values:
         return values
     who = who or For()
@@ -213,18 +169,12 @@ async def stamp(conn: AsyncConnection, values: dict, who: For | None = None) -> 
 
 
 async def share_levels(conn: AsyncConnection, run_id: int, lending: Iterable[int] = ()) -> list[tuple[int, str | None]]:
-    """(share id, level) of each credential share run ``run_id`` holds a live lease under, and of the shares
-    ``lending`` (those a lease is about to lend it): source 6 of its autonomy."""
     return await store.share_levels(conn, run_id, lending)
 
 
 async def recheck(
     conn: AsyncConnection, run_id: int, *, repo: str | None = None, lending: Iterable[int] = ()
 ) -> Reached | None:
-    """The autonomy of run ``run_id`` at a gate: the stricter of its snapshot and the value now, on ``repo`` when the
-    gate acts on one (the run's repos without it), under the credential shares it is leased under and those
-    ``lending`` (source 6), written back when stricter than the snapshot. None for a run without a snapshot (a local
-    run, one queued before schema 0113): the gate acts as before."""
     from evo_agents.hub.server.orgs.repository.chart import user_by_login
 
     row = await store.snapshot_row(conn, run_id)
@@ -247,12 +197,7 @@ async def recheck(
     return merged
 
 
-# The claim (criterion a7)
-
-
 def runtime_fits(asked: str, runtimes: Iterable[str], rule: Mapping | None) -> bool:
-    """Whether a run that asked for ``asked`` runs on claude-code on a worker of ``runtimes`` (of the core), under the
-    profile's runtime axis ``rule``."""
     if asked == runs.AUTONOMY_RUNTIME:
         return True
     if asked != "any" or runs.AUTONOMY_RUNTIME not in runtimes:
@@ -261,8 +206,6 @@ def runtime_fits(asked: str, runtimes: Iterable[str], rule: Mapping | None) -> b
 
 
 def claim_fits(found: Reached, worker: str, environments: Iterable[str], features, runtime_ok: bool) -> str | None:
-    """Why a worker named ``worker``, taking ``environments`` besides the host, whose daemon says ``features``, may not
-    take a run of autonomy ``found``; None when it may. ``runtime_ok``: the run can run on claude-code there."""
     if found.workers is not None and worker.lower() not in found.workers:
         return f"its autonomy allows the workers {', '.join(found.workers) or 'none'}"
     if found.environments is not None and not {HOST, *environments} & set(found.environments):
@@ -273,8 +216,6 @@ def claim_fits(found: Reached, worker: str, environments: Iterable[str], feature
 
 
 def environment_rule(rule: Mapping | None, found: Reached | None) -> Mapping | None:
-    """The environment axis ``rule`` of a run's profile narrowed to the environments its autonomy ``found`` allows,
-    host first among them for an axis that allows all."""
     if found is None or found.environments is None:
         return rule
     allow = profiles.allowed({"environment": rule} if rule else None, "environment")
@@ -284,20 +225,15 @@ def environment_rule(rule: Mapping | None, found: Reached | None) -> Mapping | N
 
 
 def claim_runtime(found: Reached | None) -> str | None:
-    """The runtime a run of autonomy ``found`` takes at its claim: claude-code for one with a class below auto, the
-    one the run asked for (None) otherwise."""
     return runs.AUTONOMY_RUNTIME if found is not None and autonomy_levels.restricted(found) else None
 
 
 def _claude_allowed(rule):
-    """Whether the runtime axis ``rule`` (a correlated subquery, NULL without a profile) allows claude-code."""
     mode = func.coalesce(rule["mode"].astext, profiles.ALL)
     return or_(mode == profiles.ALL, func.coalesce(rule["allow"].has_key(runs.AUTONOMY_RUNTIME), false()))
 
 
 def claim_clause(name: str, runtimes: Iterable[str], features, environments: Iterable[str], rule) -> object:
-    """Whether a queued run (``runs``, correlated) may go to this worker by its autonomy snapshot (see
-    ``claim_fits``); ``rule`` is the profile's runtime axis of the run (``profiles.runtime_rule``)."""
     r = tables.runs
     snap = r.c.autonomy
     places = func.coalesce(func.jsonb_typeof(snap["workers"]), "null") != "array"

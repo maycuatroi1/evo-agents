@@ -16,7 +16,6 @@ _T = tables.metadata.tables
 
 
 def _of_project(query, task_id, project_id: int):
-    """``query`` kept to the tasks of project ``project_id``, joined on ``task_id``."""
     t = _T["tasks_items"]
     return query.join(t, t.c.id == task_id).where(t.c.project_id == project_id)
 

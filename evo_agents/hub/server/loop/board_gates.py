@@ -1,22 +1,4 @@
-"""The three gates of a project's decision board (plan loop-engine, criterion a8; the report's sections Goal and Trang
-Quyết định): where a person decides the direction of the project.
-
-- gate 1, ``goal``: the month's review of the goals once the hub asked for it (the notice ``goal_review`` of
-  ``loop.notices``), until a goal of the project gets a revision after it, or the month ends; and each active goal past
-  its deadline in the Loop's zone. An admin writes a goal.
-- gate 2, ``canvas``: each baseline of a canvas still proposed with an item to decide (a change of status, a status
-  the value check proposed, a test card past its deadline to extend or retire), for the writers who changed none of
-  those claims (any writer once the plugin canvas's self_approval is on); and each open proposal of a claim (a
-  brainstorm's, the value check's, the Curator's lens product), for any writer, with what it proposes and, for one a
-  brainstorm of the Loop made, the goal it was for; its link opens the proposal on its canvas. Both are read under
-  their labels, as the plugin canvas reads them (a change of a claim under the claim's too); an archived canvas has
-  none.
-- gate 3, ``policy``: each pending proposal of @builder of kind policy or goal, each repo of the merge queue whose
-  breaker tripped, each active goal that aims at an SRS document whose baseline is not confirmed (``srs_baseline``,
-  plan srs-backlog-loop; ``evo-agents hub loop baseline``), each plan the Loop has not adopted that holds use cases of
-  such a goal's backlog out of any build (``srs_adopt``, ``adopt.waiting``; for those who read the plan, decided by an
-  admin or the goal's owner), and the Loop's own breaker tripped; an admin decides each.
-"""
+"""The three gates of a project's decision board: goals, canvases and policy."""
 
 from __future__ import annotations
 
@@ -47,28 +29,24 @@ from evo_agents.hub.server.loop.board_items import (
 from evo_agents.hub.tables import core as tables
 from evo_agents.hub.tables.areas.canvas import CELLS, STATUSES
 
-GOAL_REVIEW = "goal_review"  # runs.NOTICE_KINDS: loop.notices sends it
-ACTIVE = "active"  # goals.STATUSES
-PROPOSED, OPEN = "proposed", "open"  # tables.areas.canvas.BASELINE_STATUSES, PROPOSAL_STATUSES
-DECIDED_ITEMS = ("status", "value_check", "overdue")  # canvas.baselines.DECIDES: the item kinds a member decides
+GOAL_REVIEW = "goal_review"
+ACTIVE = "active"
+PROPOSED, OPEN = "proposed", "open"
+DECIDED_ITEMS = ("status", "value_check", "overdue")
 OVERDUE = "overdue"
-PENDING = "pending"  # tables.areas.settings.PROPOSAL_STATES
-BUILDER_KINDS = {"policy": "policy_proposal", "goal": "goal_proposal"}  # of @builder's proposals, gate 3's
-TRIPPED = "tripped"  # merge_breaker.STATES, loop_states.breaker
-SOURCES = {"hub": "the value check", "agent": "an agent", "person": "a member"}  # tables.areas.canvas.ACTORS, run aside
-CANVAS = "canvas"  # the core plugin whose config says self_approval
-PROPOSED_TEXT_CHARS = 600  # of the sentence of a proposed claim on the board
+PENDING = "pending"
+BUILDER_KINDS = {"policy": "policy_proposal", "goal": "goal_proposal"}
+TRIPPED = "tripped"
+SOURCES = {"hub": "the value check", "agent": "an agent", "person": "a member"}
+CANVAS = "canvas"
+PROPOSED_TEXT_CHARS = 600
 
 
 def _plural(number: int, word: str) -> str:
     return f"{number} {word}" + ("" if number == 1 else "s")
 
 
-# Gate 1: goals
-
-
 def _day_after(day: date, zone: str) -> datetime:
-    """The start of the day after ``day`` in ``zone`` (UTC when Python does not know the zone)."""
     try:
         tz = ZoneInfo(zone)
     except (ZoneInfoNotFoundError, ValueError):
@@ -77,8 +55,6 @@ def _day_after(day: date, zone: str) -> datetime:
 
 
 async def review_asked(conn: AsyncConnection, project_id: int, month: str) -> datetime | None:
-    """When the hub asked for the review of the goals of ``month`` (YYYY-MM), while no goal of the project got a
-    revision since; None otherwise."""
     n, g, r = tables.notifications, tables.goals, tables.goal_revisions
     asked = await conn.scalar(
         select(func.min(n.c.created_at)).where(
@@ -93,7 +69,6 @@ async def review_asked(conn: AsyncConnection, project_id: int, month: str) -> da
 
 
 async def goal_items(conn: AsyncConnection, reading: Reading, crowd: People, zone: str, today: date) -> list[BoardItem]:
-    """Gate 1 on the local day ``today`` of the Loop's zone ``zone``."""
     g, r = tables.goals, tables.goal_revisions
     admins = crowd.holding(ADMIN)
     query = (
@@ -119,9 +94,6 @@ async def goal_items(conn: AsyncConnection, reading: Reading, crowd: People, zon
     return found
 
 
-# Gate 2: canvases
-
-
 async def _baselines(conn: AsyncConnection, reading: Reading, crowd: People) -> list[BoardItem]:
     b, k, i = tables.canvas.baselines, tables.canvas.canvases, tables.canvas.baseline_items
     query = (
@@ -137,14 +109,14 @@ async def _baselines(conn: AsyncConnection, reading: Reading, crowd: People) -> 
     query = select(i.c.baseline_id, i.c.kind, i.c.proposers).where(
         i.c.baseline_id.in_([row.id for row in rows]), i.c.decision.is_(None), i.c.kind.in_(DECIDED_ITEMS)
     )
-    anyone = await self_approval(conn, CANVAS, reading.project_id)  # a proposer may decide the item too
+    anyone = await self_approval(conn, CANVAS, reading.project_id)
     for baseline_id, kind, proposers in await conn.execute(query):
         waiting[baseline_id].append((kind, [] if anyone else proposers or []))
     found = []
     for row in rows:
         asks = waiting.get(row.id)
         if not asks:
-            continue  # nothing left to decide: the plugin approves it
+            continue
         deciders = {login for _, proposers in asks for login in crowd.holding(WRITER, but=proposers)}
         overdue = sum(1 for kind, _ in asks if kind == OVERDUE)
         title = f"Baseline {row.number} of canvas {row.slug}" + (f" ({row.week})" if row.week else "")
@@ -157,7 +129,6 @@ async def _baselines(conn: AsyncConnection, reading: Reading, crowd: People) -> 
 
 
 def _proposed(row) -> str:
-    """What a proposal of a claim asks, in words."""
     fields = row.fields if isinstance(row.fields, dict) else {}
     if row.claim is None:
         return f"a new claim in {fields['cell']}" if isinstance(fields.get("cell"), str) else "a new claim"
@@ -167,7 +138,6 @@ def _proposed(row) -> str:
 
 
 def _card_line(card) -> str | None:
-    """A test card's metric, how it is summed up and compared, and its deadline, in one line; None without a metric."""
     if not isinstance(card, dict) or not card.get("metric"):
         return None
     parts = [str(card["metric"]), *([str(card["aggregate"])] if card.get("aggregate") else [])]
@@ -188,7 +158,6 @@ def _goal_of(row) -> BoardGoal | None:
 
 
 def _content(row) -> BoardProposal:
-    """What proposal ``row`` proposes: a new claim's own fields, or a change of the claim as it reads now."""
     fields = row.fields if isinstance(row.fields, dict) else {}
     new = row.claim is None
     text = fields.get("text") if new or isinstance(fields.get("text"), str) else row.claim_text
@@ -264,11 +233,7 @@ async def _proposals(conn: AsyncConnection, reading: Reading, crowd: People) -> 
 
 
 async def canvas_items(conn: AsyncConnection, reading: Reading, crowd: People) -> list[BoardItem]:
-    """Gate 2."""
     return [*await _baselines(conn, reading, crowd), *await _proposals(conn, reading, crowd)]
-
-
-# Gate 3: policy
 
 
 async def _builder(conn: AsyncConnection, reading: Reading, admins: list[str]) -> list[BoardItem]:
@@ -291,7 +256,6 @@ async def _builder(conn: AsyncConnection, reading: Reading, admins: list[str]) -
 
 
 async def policy_items(conn: AsyncConnection, reading: Reading, crowd: People) -> list[BoardItem]:
-    """Gate 3."""
     admins = crowd.holding(ADMIN)
     found = await _builder(conn, reading, admins)
     mb = tables.merge_breakers

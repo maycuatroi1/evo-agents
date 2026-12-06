@@ -1,16 +1,4 @@
-"""The format of a version of a document of the feature docs: docs_versions.format.
-
-Revision ID: 0233
-Revises: 0232
-Create Date: 2026-11-10
-
-A version's body is Markdown, as every version before, or an HTML page, which the hub serves from its own origin in a
-sandbox (``evo_agents.hub.server.docs``). The column defaults to ``markdown``, so the code before it runs on the
-schema after it and every existing version keeps its meaning. The check holds the two formats of
-``evo_agents.hub.tables_docs.FORMATS`` as of this revision, copied here, never imported.
-
-Going back drops the column; a version saved as HTML then reads as Markdown text.
-"""
+"""The format of a version of a document of the feature docs: docs_versions.format."""
 
 import sqlalchemy as sa
 from alembic import op

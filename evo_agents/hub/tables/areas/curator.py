@@ -1,22 +1,4 @@
-"""The tables of the Curator's changes, which ``evo_agents.hub.tables.core`` adds to its metadata and exposes as its own
-attributes (``tables.curator_changes``, ``tables.curator_repo_checks``, ``tables.curator_ledger``,
-``tables.replay_tasks``, ``tables.curator_replays``, ``tables.curator_briefs``): queries name them there.
-
-curator_changes (0017, 0019, 0057) holds what each accepted proposal became, curator_repo_checks (0017) the last
-check of each repo's ruleset, and curator_ledger (0018) what happened to each proposal, never changed or deleted
-(``evo_agents.hub.server.changes``, ``evo_agents.hub.server.curator.routes.ledger``). replay_tasks (0056) holds each project's suite
-of replay tasks, made from its own history and only ever added to, and curator_replays (0056) each replay of one task
-for one change, with what its two arms found (``evo_agents.hub.curator.replay``, ``evo_agents.hub.server.replays``).
-curator_playbook (0060) holds the entries of each project's playbook of the Curator, and curator_playbook_deltas (0060)
-every delta that added one, counted it helpful or harmful, or retired it, never changed or deleted
-(``evo_agents.hub.curator.playbook``, ``evo_agents.hub.server.playbook``). curator_briefs (0015) holds the morning brief of
-each project's night, one a day (``evo_agents.hub.server.brief``). curator_playbook keeps the proposal an entry holds
-until and how many review runs showed it (0256), and a delta its actor (0256): ``curator`` for a retire of the
-maintenance. curator_change_repos (0256) holds each repo of a change that works in several, with its own pull request
-and Judge. curator_evolve_runs, curator_evolve_candidates and curator_evolve_arm_cache (0256) hold the Curator's
-evolutions of a harness: each evolution, each candidate it measured with its whole text, and the results of baseline
-arms read again rather than run again (``evo_agents.hub.curator.evolve``).
-"""
+"""Tables of the Curator: changes, ledger, replays, playbook, briefs and evolutions."""
 
 from __future__ import annotations
 
@@ -44,14 +26,13 @@ from evo_agents.hub.tables.columns import id_column, stamp, when
 
 
 def _changes(metadata: MetaData) -> Table:
-    """An accepted proposal's plan, pull request, Judge and merge (0017)."""
     return Table(
         "curator_changes",
         metadata,
         id_column(),
         Column("project_id", BigInteger, nullable=False),
         Column("proposal_id", BigInteger, nullable=False),
-        Column("plan_id", Text),  # with repo, branch and forge: null only while open or closed (0161)
+        Column("plan_id", Text),
         Column("repo", Text),
         Column("branch", Text),
         Column("forge", Text),
@@ -73,8 +54,8 @@ def _changes(metadata: MetaData) -> Table:
         Column("merge_sha", Text),
         stamp("created_at"),
         stamp("updated_at"),
-        Column("judge_key", Text),  # SHA-256 of the key the claim of its judge run handed the daemon (0019)
-        Column("knowledge", JSONB(none_as_null=True)),  # its pull request on knowledge.yaml, kind kg_source (0057)
+        Column("judge_key", Text),
+        Column("knowledge", JSONB(none_as_null=True)),
         ForeignKeyConstraint(
             ["builder_run_id"], ["runs.id"], ondelete="RESTRICT", name="curator_changes_builder_run_id_fkey"
         ),
@@ -95,7 +76,6 @@ def _changes(metadata: MetaData) -> Table:
 
 
 def _repo_checks(metadata: MetaData) -> Table:
-    """The last check of each repo's ruleset (0017)."""
     return Table(
         "curator_repo_checks",
         metadata,
@@ -119,7 +99,6 @@ def _repo_checks(metadata: MetaData) -> Table:
 
 
 def _ledger(metadata: MetaData) -> Table:
-    """What happened to each proposal, never changed or deleted; each merged change's outcome (0018)."""
     ledger = Table(
         "curator_ledger",
         metadata,
@@ -158,7 +137,7 @@ def _ledger(metadata: MetaData) -> Table:
         Index("curator_ledger_proposal_idx", "proposal_id", "id"),
     )
     Index("curator_ledger_project_idx", ledger.c.project_id, ledger.c.created_at)
-    Index(  # a merged change has one outcome
+    Index(
         "curator_ledger_outcome_key",
         ledger.c.change_id,
         unique=True,
@@ -168,8 +147,6 @@ def _ledger(metadata: MetaData) -> Table:
 
 
 def _replay_tasks(metadata: MetaData) -> Table:
-    """A project's suite of replay tasks, one per step of a plan done, only ever added to (0056). base_sha is set once,
-    by the first replay that read it; unusable once a replay found the task's commits nowhere on origin."""
     return Table(
         "replay_tasks",
         metadata,
@@ -196,7 +173,6 @@ def _replay_tasks(metadata: MetaData) -> Table:
 
 
 def _replays(metadata: MetaData) -> Table:
-    """Each replay of one task for one change: its run, its own key, and what each arm found (0056)."""
     return Table(
         "curator_replays",
         metadata,
@@ -207,7 +183,7 @@ def _replays(metadata: MetaData) -> Table:
         Column("run_id", BigInteger),
         Column("state", Text, nullable=False, server_default="queued"),
         Column("attempts", SmallInteger, nullable=False, server_default="0"),
-        Column("replay_key", Text),  # SHA-256 of the key the claim of its run handed the daemon
+        Column("replay_key", Text),
         Column("base_sha", Text),
         Column("result_a", JSONB),
         Column("result_b", JSONB),
@@ -229,9 +205,6 @@ def _replays(metadata: MetaData) -> Table:
 
 
 def tables(metadata: MetaData, runs: Table, active: tuple[str, ...]) -> tuple[Table, Table, Table, Table, Table]:
-    """curator_changes, curator_repo_checks, curator_ledger, replay_tasks and curator_replays, added to ``metadata``;
-    and the index that keeps one replay run of a project active at a time (0056), as runs_active_judge_key does for
-    judge runs: ``active`` are the states it counts (``tables.RUN_ACTIVE``)."""
     Index(
         "runs_active_replay_key",
         runs.c.project_id,
@@ -243,7 +216,6 @@ def tables(metadata: MetaData, runs: Table, active: tuple[str, ...]) -> tuple[Ta
 
 
 def briefs_table(metadata: MetaData) -> Table:
-    """curator_briefs (0015), the Curator's morning briefs, added to ``metadata``."""
     return Table(
         "curator_briefs",
         metadata,
@@ -268,7 +240,6 @@ def briefs_table(metadata: MetaData) -> Table:
 
 
 def playbook_tables(metadata: MetaData) -> tuple[Table, Table]:
-    """curator_playbook and curator_playbook_deltas (0060), added to ``metadata``."""
     entries = Table(
         "curator_playbook",
         metadata,
@@ -286,8 +257,8 @@ def playbook_tables(metadata: MetaData) -> tuple[Table, Table]:
         Column("retired_note", Text),
         stamp("created_at"),
         stamp("updated_at"),
-        Column("until_proposal_id", BigInteger),  # the proposal it holds until; its merge retires it (0256)
-        Column("prompt_exposures", Integer, nullable=False, server_default="0"),  # review runs that showed it (0256)
+        Column("until_proposal_id", BigInteger),
+        Column("prompt_exposures", Integer, nullable=False, server_default="0"),
         ForeignKeyConstraint(
             ["project_id"], ["projects.id"], ondelete="CASCADE", name="curator_playbook_project_id_fkey"
         ),
@@ -317,7 +288,7 @@ def playbook_tables(metadata: MetaData) -> tuple[Table, Table]:
         Column("evidence", JSONB, nullable=False, server_default="[]"),
         Column("note", Text),
         stamp("created_at"),
-        Column("actor", Text),  # curator: the hub's maintenance; None: the agent of run_id (0256)
+        Column("actor", Text),
         ForeignKeyConstraint(
             ["project_id"], ["projects.id"], ondelete="CASCADE", name="curator_playbook_deltas_project_id_fkey"
         ),
@@ -332,8 +303,6 @@ def playbook_tables(metadata: MetaData) -> tuple[Table, Table]:
 
 
 def probe_tables(metadata: MetaData) -> Table:
-    """curator_probes (0130), added to ``metadata``: a probe of a proposal, then of its change, or of a core plugin's
-    rule (0162)."""
     probes = Table(
         "curator_probes",
         metadata,
@@ -342,7 +311,7 @@ def probe_tables(metadata: MetaData) -> Table:
         Column("proposal_id", BigInteger),
         Column("change_id", BigInteger),
         Column("repo", Text, nullable=False),
-        Column("base_sha", Text),  # None: the tip of the repo's default branch when the probe was made
+        Column("base_sha", Text),
         Column("task", Text, nullable=False),
         Column("verify", Text, nullable=False),
         Column("state", Text, nullable=False, server_default="active"),
@@ -355,10 +324,9 @@ def probe_tables(metadata: MetaData) -> Table:
         Column("retired_note", Text),
         stamp("created_at"),
         stamp("updated_at"),
-        Column("replaces", BigInteger),  # the probe, not reproduced two weeks in a row, this one replaced (0133)
-        Column("plugin_id", BigInteger),  # source plugin (0162): the core plugin whose rule the probe measures
-        Column("ref", Text),  # source plugin: the key of that rule, one active probe per project, plugin and ref
-        # source plugin: {"on": {path: text}, "off": {path: text}}, the files each arm places; None is SQL NULL
+        Column("replaces", BigInteger),
+        Column("plugin_id", BigInteger),
+        Column("ref", Text),
         Column("arms", JSONB(none_as_null=True)),
         ForeignKeyConstraint(
             ["project_id"], ["projects.id"], ondelete="CASCADE", name="curator_probes_project_id_fkey"
@@ -395,8 +363,6 @@ def probe_tables(metadata: MetaData) -> Table:
 
 
 def probe_run_tables(metadata: MetaData, runs: Table, active: tuple[str, ...]) -> Table:
-    """curator_probe_runs (0131), added to ``metadata``: one probe measured on one runtime and model in an ISO week (its
-    Monday); and the index that keeps one probe run of a project active at a time, as runs_active_replay_key does."""
     Index(
         "runs_active_probe_key",
         runs.c.project_id,
@@ -409,19 +375,19 @@ def probe_run_tables(metadata: MetaData, runs: Table, active: tuple[str, ...]) -
         id_column(),
         Column("project_id", BigInteger, nullable=False),
         Column("probe_id", BigInteger, nullable=False),
-        Column("change_id", BigInteger),  # None: the probe of a plugin's rule (0162), which has no change
-        Column("week", Date, nullable=False),  # the Monday of the ISO week, in the charter's time zone
+        Column("change_id", BigInteger),
+        Column("week", Date, nullable=False),
         Column("runtime", Text, nullable=False),
-        Column("model", Text),  # None: the runtime's own choice
-        Column("k", SmallInteger, nullable=False),  # the sessions of each arm, as the charter said when it was queued
+        Column("model", Text),
+        Column("k", SmallInteger, nullable=False),
         Column("run_id", BigInteger),
         Column("state", Text, nullable=False, server_default="queued"),
         Column("attempts", SmallInteger, nullable=False, server_default="0"),
-        Column("probe_key", Text),  # SHA-256 of the key the claim of its run handed the daemon
-        Column("base_sha", Text),  # the commit of the task's repo the sessions started from
-        Column("harness_sha", Text),  # the commit of the change's repo arm on ran with
-        Column("arms_at", Text),  # tip | change: where the arms ran (0246); None without a session, or a plugin's
-        Column("sessions", JSONB, nullable=False, server_default="[]"),  # each session's result, as reported
+        Column("probe_key", Text),
+        Column("base_sha", Text),
+        Column("harness_sha", Text),
+        Column("arms_at", Text),
+        Column("sessions", JSONB, nullable=False, server_default="[]"),
         Column("reason", Text),
         stamp("created_at"),
         stamp("updated_at"),
@@ -450,8 +416,6 @@ def probe_run_tables(metadata: MetaData, runs: Table, active: tuple[str, ...]) -
 
 
 def change_repos_table(metadata: MetaData) -> Table:
-    """curator_change_repos (0256), added to ``metadata``: each repo of a change that works in several, in the order its
-    plan has them (an owner of a seam first), with its pull request, its Judge and its merge."""
     return Table(
         "curator_change_repos",
         metadata,
@@ -459,8 +423,8 @@ def change_repos_table(metadata: MetaData) -> Table:
         Column("project_id", BigInteger, nullable=False),
         Column("change_id", BigInteger, nullable=False),
         Column("repo", Text, nullable=False),
-        Column("position", SmallInteger, nullable=False),  # the repo's order in the plan, from 1
-        Column("depends_on", ARRAY(Text), nullable=False, server_default="{}"),  # repos merged before this one
+        Column("position", SmallInteger, nullable=False),
+        Column("depends_on", ARRAY(Text), nullable=False, server_default="{}"),
         Column("branch", Text, nullable=False),
         Column("forge", Text),
         Column("state", Text, nullable=False, server_default="pr_pending"),
@@ -470,7 +434,7 @@ def change_repos_table(metadata: MetaData) -> Table:
         Column("head_sha", Text),
         Column("judge_run_id", BigInteger),
         Column("judge_attempts", SmallInteger, nullable=False, server_default="0"),
-        Column("judge_key", Text),  # SHA-256 of the key the claim of its judge run handed the daemon
+        Column("judge_key", Text),
         Column("verdict", JSONB),
         Column("passed", Boolean),
         Column("check_run_id", BigInteger),
@@ -494,30 +458,27 @@ def change_repos_table(metadata: MetaData) -> Table:
 
 
 def _evolve_runs(metadata: MetaData) -> Table:
-    """Each evolution of a harness (0256): its run, what it evolves, its light tasks, and its Pareto front."""
     return Table(
         "curator_evolve_runs",
         metadata,
         id_column(),
         Column("project_id", BigInteger, nullable=False),
         Column("run_id", BigInteger),
-        Column("target", Text, nullable=False),  # evolve.TARGETS: git or agent_config
-        Column("repo", Text),  # target git: the repo whose harness files it rewrites
-        Column("paths", ARRAY(Text), nullable=False, server_default="{}"),  # target git: the files it rewrites
-        Column("system_id", BigInteger),  # target agent_config: the agent system, and its agent
+        Column("target", Text, nullable=False),
+        Column("repo", Text),
+        Column("paths", ARRAY(Text), nullable=False, server_default="{}"),
+        Column("system_id", BigInteger),
         Column("agent", Text),
         Column("state", Text, nullable=False, server_default="queued"),
-        Column("evolve_key", Text),  # SHA-256 of the key the claim of its run handed the daemon
+        Column("evolve_key", Text),
         Column("runtime", Text),
         Column("model", Text),
         Column("budget", JSONB, nullable=False, server_default="{}"),
-        Column("tasks", JSONB, nullable=False, server_default="[]"),  # evolve.light_tasks: select and probes alone
+        Column("tasks", JSONB, nullable=False, server_default="[]"),
         Column("iterations", Integer, nullable=False, server_default="0"),
-        Column(
-            "frontier", JSONB, nullable=False, server_default="[]"
-        ),  # the candidates prune_all kept, with front_freq
+        Column("frontier", JSONB, nullable=False, server_default="[]"),
         Column("best_candidate_id", BigInteger),
-        Column("proposal_id", BigInteger),  # what the best candidate became
+        Column("proposal_id", BigInteger),
         Column("change_id", BigInteger),
         Column("reason", Text),
         Column("label", JSONB, nullable=False),
@@ -544,7 +505,6 @@ def _evolve_runs(metadata: MetaData) -> Table:
 
 
 def _evolve_candidates(metadata: MetaData) -> Table:
-    """Each candidate of an evolution (0256): its parents, its whole components, and its scores, cost and turns."""
     return Table(
         "curator_evolve_candidates",
         metadata,
@@ -552,14 +512,14 @@ def _evolve_candidates(metadata: MetaData) -> Table:
         Column("project_id", BigInteger, nullable=False),
         Column("evolve_id", BigInteger, nullable=False),
         Column("parents", ARRAY(BigInteger), nullable=False, server_default="{}"),
-        Column("origin", Text, nullable=False),  # evolve.ORIGINS
+        Column("origin", Text, nullable=False),
         Column("iteration", Integer, nullable=False, server_default="0"),
-        Column("components", JSONB, nullable=False),  # path or axis -> its whole text, no length capped
-        Column("digest", Text, nullable=False),  # evolve.baseline_digest of components
-        Column("scores", JSONB, nullable=False, server_default="{}"),  # evolve.task_ref -> score
+        Column("components", JSONB, nullable=False),
+        Column("digest", Text, nullable=False),
+        Column("scores", JSONB, nullable=False, server_default="{}"),
         Column("cost_usd", Numeric(14, 6, asdecimal=False)),
         Column("turns", Integer),
-        Column("traces", JSONB, nullable=False, server_default="[]"),  # what the proposer read of each failure
+        Column("traces", JSONB, nullable=False, server_default="[]"),
         Column("on_front", Boolean, nullable=False, server_default="false"),
         stamp("created_at"),
         stamp("updated_at"),
@@ -578,12 +538,11 @@ def _evolve_candidates(metadata: MetaData) -> Table:
 
 
 def _evolve_arm_cache(metadata: MetaData) -> Table:
-    """The result of a baseline arm of one task (0256), by evolve.arm_key, read again instead of run again."""
     return Table(
         "curator_evolve_arm_cache",
         metadata,
         Column("project_id", BigInteger, nullable=False),
-        Column("key", Text, nullable=False),  # evolve.arm_key
+        Column("key", Text, nullable=False),
         Column("task_kind", Text, nullable=False),
         Column("task_id", BigInteger, nullable=False),
         Column("base_sha", Text),
@@ -602,5 +561,4 @@ def _evolve_arm_cache(metadata: MetaData) -> Table:
 
 
 def evolve_tables(metadata: MetaData) -> tuple[Table, Table, Table]:
-    """curator_evolve_runs, curator_evolve_candidates and curator_evolve_arm_cache (0256), added to ``metadata``."""
     return _evolve_runs(metadata), _evolve_candidates(metadata), _evolve_arm_cache(metadata)

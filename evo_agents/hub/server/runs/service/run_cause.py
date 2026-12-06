@@ -16,8 +16,6 @@ from evo_agents.hub.server.security import Principal, holds
 
 
 async def classified(conn: AsyncConnection, run_id: int):
-    """The classification of run ``run_id`` still in force (the newest of its cause events, a ``classified`` one), or
-    None."""
     newest = await repository.newest_cause_event(conn, run_id)
     if newest is None or newest.body[CAUSE_KEY]["step"] != CLASSIFIED:
         return None
@@ -25,8 +23,6 @@ async def classified(conn: AsyncConnection, run_id: int):
 
 
 async def restore(engine: AsyncEngine, user: Principal, project: str, run_id: int) -> CauseRestored:
-    """Give failed run ``run_id`` of ``project`` back the cause it had before a core plugin classified it: 403 without
-    the writer role, 404 for no such run, 409 when no classification is in force."""
     async with UnitOfWork(engine) as conn:
         access = await project_access(conn, user, project)
         if not holds(access.role, "writer"):

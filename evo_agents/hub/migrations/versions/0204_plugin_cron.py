@@ -1,16 +1,4 @@
-"""The last minute the plugins' jobs were queued for.
-
-Revision ID: 0204
-Revises: 0203
-Create Date: 2026-11-04
-
-plugin_cron holds at most one row (id 1, plan code-quality-upgrade, step 3): the minute through which hub.plugin_jobs
-queued the plugins' jobs whose cron takes it (``evo_agents.hub.plugin_jobs.fire``). A pass that runs late, or after the
-worker was down, queues the jobs of every minute since, at most the last hour, each minute once. Until the first pass
-there is no row, and the first pass queues its own minute only.
-
-Going back drops the table: hub.plugin_jobs queues the jobs of its own minute alone again.
-"""
+"""The last minute the plugins' jobs were queued for."""
 
 import sqlalchemy as sa
 from alembic import op

@@ -1,17 +1,5 @@
-"""The CLI's browser clients, ``client`` browser_post and browser_login of a plugin's command
-(``evo_agents.hub.cli.extensions``): the client half of a browser adapter, which the core plugin marketing has
-(``evo-agents hub marketing browser-post|login``, ``docs/marketing-plugin.md`` of evo-agents-core-plugins, Browser adapter).
-
-``login --project P CHANNEL_ID`` opens a visible Chromium on the login page of the account's channel; the member logs in
-by hand (password, two-factor, captcha: the script never types or solves any of them), presses Enter, and the session
-(Playwright's storage state, cut down to the channel's cookies) is sealed into the plugin's config field
-``<channel>_session`` and marked ``ok``. ``browser-post --project P`` claims the oldest queued post, posts it with the
-deterministic script of ``evo_agents.hub.browser.post.core`` and reports the outcome and a screenshot; it never retries,
-and it runs on a machine with Playwright and Chromium, as the member's own login (the scope of an agent's run is refused
-by the hub). The plugin's routes are ``browser/claim``, ``browser/<post_id>/result``, ``channels`` and
-``channels/<id>/session`` below ``/v1/x/<plugin>/<project>``. Standard library only here: Playwright is imported when a
-page opens.
-"""
+"""The CLI's browser clients browser_post and browser_login of a plugin's command: the client half of a browser
+adapter, which the core plugin marketing uses."""
 
 from __future__ import annotations
 
@@ -32,8 +20,6 @@ def _path(plugin: str, project: str, *parts: str) -> str:
 
 
 def post_next(hub, project: str, opener: OpenPage = open_page, plugin: str = PLUGIN) -> dict:
-    """Claim one queued post, post it and report. ``{"job": None}`` when nothing waits, else what the hub answered to the
-    report. A script that breaks reports ``failed`` with the kind of error; a hub that cannot be told is an error."""
     claimed = hub.call("POST", _path(plugin, project, "browser", "claim"), {})
     job = claimed.get("job") if isinstance(claimed, dict) else None
     if not job:
@@ -49,7 +35,7 @@ def post_next(hub, project: str, opener: OpenPage = open_page, plugin: str = PLU
             body["screenshot"] = base64.b64encode(result.screenshot).decode()
     except BrowserUnavailable:
         raise
-    except Exception as exc:  # the script never retries: the hub learns it failed, and why in a word
+    except Exception as exc:
         body = {"outcome": "failed", "url": None, "detail": f"the script stopped: {type(exc).__name__}"}
     return hub.call("POST", _path(plugin, project, "browser", str(job["post_id"]), "result"), body)
 
@@ -62,7 +48,6 @@ def log_in(
     wait: Callable[[str], object] = input,
     plugin: str = PLUGIN,
 ) -> dict:
-    """Open the login page of the channel, wait for the member, seal the session and mark it ``ok``."""
     found = next((c for c in hub.call("GET", _path(plugin, project, "channels")) if c["id"] == channel_id), None)
     if found is None:
         raise HubError(f"no channel {channel_id} in project {project}: see `evo-agents hub {plugin} channels`")
@@ -87,7 +72,6 @@ def log_in(
 
 
 def post_command(args, plugin: str) -> tuple[dict, str]:
-    """``client`` browser_post: (the hub's answer to the report, the line that says it)."""
     hub, _ = signed_in()
     try:
         found = post_next(hub, args.project, plugin=plugin)
@@ -99,7 +83,6 @@ def post_command(args, plugin: str) -> tuple[dict, str]:
 
 
 def login_command(args, plugin: str) -> tuple[dict, str]:
-    """``client`` browser_login: (the channel with its session marked, the line that says it)."""
     hub, _ = signed_in()
     try:
         found = log_in(hub, args.project, args.channel_id, plugin=plugin)

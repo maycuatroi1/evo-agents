@@ -51,8 +51,6 @@ def order_model(row) -> Order:
 
 
 async def expire_orders(conn: AsyncConnection) -> None:
-    """Cancel the orders left open ORDER_TTL or longer, in the name of the owner of the listing each orders (a closed
-    order names who closed it), each audited."""
     for row in await repository.expire(conn, ORDER_TTL):
         target = f"order:{row.number} hub:{row.buyer_hub} expired"
         await audit.record(conn, actor_id=None, token_id=None, action=audit.MARKET_ORDER_CANCEL, target=target)
@@ -67,15 +65,12 @@ async def order_row(conn: AsyncConnection, number: str, *, lock: bool = False):
 
 
 async def orders(engine: AsyncEngine, state: str | None) -> Orders:
-    """The orders, the newest first; those in ``state`` alone, when given."""
     async with UnitOfWork(engine) as conn:
         await expire_orders(conn)
         return Orders(orders=[order_model(row) for row in await repository.orders(conn, state)])
 
 
 async def licence_start(conn: AsyncConnection, row, today: date) -> date:
-    """Where the licence of order ``row`` starts: the end of the buying hub's last licence of the plugin when that has
-    not lapsed (a renewal runs on from it), else today."""
     last = await repository.last_valid_until(conn, row)
     if last is not None and today < last + timedelta(days=lic.GRACE_DAYS):
         return last
@@ -83,7 +78,6 @@ async def licence_start(conn: AsyncConnection, row, today: date) -> date:
 
 
 def sign(config: HubConfig, row, start: date, issued: datetime) -> tuple[lic.License, str]:
-    """The licence of paid order ``row`` from ``start``, and its token, signed with EVO_HUB_SELLER_KEY."""
     found, _ = seller_key(config)
     granted = lic.License(
         license=f"lic_{secrets.token_hex(8)}",
@@ -106,7 +100,6 @@ def _open(row, number: str) -> None:
 
 
 async def mark_paid(request: Request, number: str, body: OrderPaidIn, user: Principal) -> Order:
-    """Mark open order ``number`` paid with the invoice number and issue its licence, then write the signals."""
     config = request.app.state.config
     seller_key(config)
     async with request.app.state.engine.begin() as conn:
@@ -141,7 +134,6 @@ async def mark_paid(request: Request, number: str, body: OrderPaidIn, user: Prin
 
 
 async def cancel_order(engine: AsyncEngine, number: str, user: Principal) -> Order:
-    """Cancel open order ``number``."""
     async with UnitOfWork(engine) as conn:
         row = await order_row(conn, number, lock=True)
         _open(row, number)

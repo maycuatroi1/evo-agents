@@ -10,7 +10,6 @@ from evo_agents.hub.tables import core as tables
 
 
 async def newest_pref(conn: AsyncConnection, user_id: int):
-    """(revision, level, overrides) of the person's newest preference; None when they set none."""
     p = tables.autonomy_prefs
     query = (
         select(p.c.revision, p.c.level, p.c.overrides)
@@ -27,7 +26,6 @@ async def add_pref(conn: AsyncConnection, user_id: int, revision: int, level: st
 
 
 async def run_reach(conn: AsyncConnection, user_id: int, *, lock: bool = False):
-    """The groups ``users.run_reach`` holds for the person, the row locked for an update when ``lock``."""
     u = tables.users
     query = select(u.c.run_reach).where(u.c.id == user_id)
     return (await conn.execute(query.with_for_update() if lock else query)).scalar_one()

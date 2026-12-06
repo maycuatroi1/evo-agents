@@ -17,8 +17,6 @@ from evo_agents.hub.tables import core as tables
 
 
 async def failed_items(conn: AsyncConnection, project_id: int) -> list[Failed]:
-    """The runs of the pending items of the project's open batches that failed of a cause of ``CAUSES``, each once,
-    the items locked; one another pass holds skipped."""
     i, b, r = tables.ops_items, tables.ops_batches, tables.runs
     query = (
         select(
@@ -48,8 +46,6 @@ async def failed_items(conn: AsyncConnection, project_id: int) -> list[Failed]:
 
 
 async def earlier(conn: AsyncConnection, run_id: int) -> set[int]:
-    """The runs run ``run_id`` goes on from: its parent, the session it resumes, the run the hub's message that
-    started it names."""
     r, m = tables.runs, tables.chat_messages
     query = (
         select(r.c.parent_run_id, r.c.resume_of_run_id, m.c.run_id.label("message_run"))
@@ -67,14 +63,12 @@ async def earlier(conn: AsyncConnection, run_id: int) -> set[int]:
 
 
 async def redelivered_any(conn: AsyncConnection, run_ids: list[int]) -> bool:
-    """Whether the hub handed again one of runs ``run_ids``."""
     i = tables.ops_items
     query = select(exists().where(i.c.run_id.in_(run_ids), i.c.handled_by == REDELIVER))
     return bool(await conn.scalar(query))
 
 
 async def failed_threads(conn: AsyncConnection, run_id: int) -> list:
-    """(outcome, state of its run) of each thread of rule failed that holds run ``run_id``."""
     t, r = tables.orchestrator_threads, tables.runs
     query = (
         select(t.c.outcome, r.c.state)
@@ -85,8 +79,6 @@ async def failed_threads(conn: AsyncConnection, run_id: int) -> list:
 
 
 async def worker_rows(conn: AsyncConnection, project_id: int, failed: Failed) -> list:
-    """(id, health) of the online workers the work of ``failed`` could go to: its own, or another of the same member
-    and pool serving the project, with a heartbeat after the failure; the first first."""
     w, wp = tables.workers, tables.worker_projects
     pool = select(w.c.pool_id).where(w.c.id == failed.worker_id).scalar_subquery()
     serves = select(wp.c.worker_id).where(wp.c.project_id == project_id)
@@ -103,8 +95,6 @@ async def worker_rows(conn: AsyncConnection, project_id: int, failed: Failed) ->
 
 
 async def failed_run(conn: AsyncConnection, run_id: int) -> Failed | None:
-    """Run ``run_id`` of the project as ``Failed`` reads it, when it is a chat or task run that ended failed or lost;
-    None otherwise (the Orchestrator's ops actions, ``ops.service.actions``)."""
     r = tables.runs
     query = select(
         r.c.id,
@@ -119,12 +109,7 @@ async def failed_run(conn: AsyncConnection, run_id: int) -> Failed | None:
     return None if row is None else Failed(*row)
 
 
-# Notices
-
-
 def done_again():
-    """A notice's run was done again since: a later run done that retries it, resumes its session, or runs the same
-    step or plan."""
     n, failed, later = tables.notifications, aliased(tables.runs), aliased(tables.runs)
     same = and_(
         failed.c.plan_id.is_not(None),
@@ -142,7 +127,6 @@ def done_again():
 
 
 def plan_closed():
-    """A notice's run belongs to a plan now completed."""
     n, r, pl = tables.notifications, tables.runs, tables.plans
     return exists(
         select(pl.c.plan_id)
@@ -152,7 +136,6 @@ def plan_closed():
 
 
 def curator_back():
-    """The night shift of a notice's project runs again: no schedule of it paused, and a run of it done since."""
     n, s, r = tables.notifications, tables.schedules, tables.runs
     paused = exists(select(s.c.id).where(s.c.project_id == n.c.project_id, s.c.paused_at.is_not(None)))
     ran = exists(
@@ -167,7 +150,6 @@ def curator_back():
 
 
 async def mark_read(conn: AsyncConnection, project_id: int) -> int:
-    """Mark read the unread notices of project ``project_id`` whose work is done (``ops.service.rules``); how many."""
     n = tables.notifications
     done = or_(
         and_(n.c.notice_kind == "run_failed", n.c.run_id.is_not(None), or_(done_again(), plan_closed())),

@@ -16,9 +16,9 @@ from evo_agents.hub.server.errors import ErrorBody
 from evo_agents.hub.server.runs.models import MAX_ID
 from evo_agents.hub.tasks import runs as task_runs
 
-MAX_ASSETS = 20  # member_tasks.assets (0263)
+MAX_ASSETS = 20
 MAX_ASSET_CHARS = 2048
-MAX_INPUT_BYTES = 64 * 1024  # the input as compact JSON
+MAX_INPUT_BYTES = 64 * 1024
 ASSET_SCHEMES = ("https", "http", "s3", "gs")
 REFUSALS: dict[int | str, dict[str, Any]] = {code: {"model": ErrorBody} for code in (403, 404, 409, 422)}
 NO_TASK = "project {project} has no task run {task}"
@@ -28,7 +28,6 @@ Asset = Annotated[str, Field(min_length=1, max_length=MAX_ASSET_CHARS)]
 
 
 def asset_problem(uri: str) -> str | None:
-    """Why ``uri`` is no asset a task takes, or None: an absolute URI of ASSET_SCHEMES with a host."""
     parts = urlsplit(uri)
     if parts.scheme not in ASSET_SCHEMES or not parts.netloc or any(ord(char) < 33 for char in uri):
         return f"an asset is an absolute URI of {', '.join(ASSET_SCHEMES)}, with a host and no space"

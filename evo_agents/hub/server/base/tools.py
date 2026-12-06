@@ -1,8 +1,4 @@
-"""The MCP tools of a feature of the hub (canvas, srs, tasks, docs), each an object of one table: ``Tool`` names a tool,
-its title, what it does, its input schema and the function of the feature's agent module that answers it;
-``Tools`` holds them by name and gives the manifest's ``mcp_tools`` (``contributions``), each pointing at
-``<module>:<handler>``. The hub lists a tool on /mcp as ``<feature>__<name>`` and checks its arguments against the
-schema first (``evo_agents.hub.plugin.calls``)."""
+"""The table of the MCP tools of a hub feature (canvas, srs, tasks, docs) and its manifest entries."""
 
 from __future__ import annotations
 
@@ -16,10 +12,9 @@ class Tool:
     title: str
     description: str
     input_schema: dict
-    handler: str | None = None  # the function of the agent module; the tool's name when None
+    handler: str | None = None
 
     def contribution(self, module: str) -> dict:
-        """The tool as the manifest's ``mcp_tools`` declares it, answered by ``module``."""
         return {
             "name": self.name,
             "title": self.title,
@@ -30,8 +25,6 @@ class Tool:
 
 
 class Tools:
-    """The tools of a feature, by name, each answered by a function of ``module``."""
-
     def __init__(self, module: str, *tools: Tool):
         self.module = module
         self._tools = {tool.name: tool for tool in tools}
@@ -55,5 +48,4 @@ class Tools:
         return list(self._tools)
 
     def contributions(self) -> list[dict]:
-        """The manifest's ``mcp_tools``, in the table's order."""
         return [tool.contribution(self.module) for tool in self]

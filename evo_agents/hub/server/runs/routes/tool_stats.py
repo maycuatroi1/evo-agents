@@ -1,29 +1,5 @@
-"""What the tool calls of a run came to: per tool, the calls, the calls that failed and the time they took. The hub
-writes them when the run ends, so they outlive the run's events, which hub.prune_run_events deletes after
-EVO_HUB_RUN_LOG_DAYS.
-
-``record`` reads the run's tool_call and tool_call_update events (``docs/workers.md``, "Event kinds") and replaces the
-run's rows of run_tool_stats with what ``summarize`` makes of them. ``runs.service.state.move_run`` calls it in the transaction
-of every move to an end state; ``run_events.post_events`` calls it again for events that arrive after the end, since a
-worker's spool may send its last ones then; and ``runs.service.reaper.prune_run_events`` calls it just before it deletes a run's
-events, so a run that ended before schema 0013 keeps its figures too.
-
-A call is a tool_call event, matched to its updates by ``toolCallId``. It failed when an update says ``failed``, and
-it took the time from its tool_call to its first update that says ``completed`` or ``failed``, by the times the worker
-gave the events; a call that never finished counts no time. The tool's name, ``gen_ai.tool.name`` as OpenTelemetry's
-GenAI conventions call it, is the title Claude Code gives a call, which is its tool's name. Codex and opencode title a
-call by what it does (the command, the file), so for them the name is the call's kind (execute, edit, read, search,
-fetch, think), and the title for a call of kind other, which is an MCP tool (``server/tool`` for Codex).
-
-The calls of Claude Code's Skill tool also name the skill each loaded (the call's ``rawInput.skill``): the Skill
-row keeps per skill its calls and the calls that failed (run_tool_stats.skills, schema 0087), and the routes list them
-as ``skills``. Runs that ended before 0087 have none.
-
-GET /v1/projects/{project}/runs/{run_id}/tool-stats shows one run's figures to whoever may read the run
-(``runs.readable_run``). GET /v1/projects/{project}/tool-stats adds them up per tool and runtime over the runs of the
-plans the caller may read that ended on the last ``days`` days in UTC, today included, filtered by plan and runtime.
-The MCP tool run_tool_stats answers both.
-"""
+"""What the tool calls of a run came to, per tool: calls, failures and time. Written when the run ends, so they
+outlive the run's events."""
 
 from __future__ import annotations
 

@@ -1,20 +1,4 @@
-"""What the worker tells the hub of a run's autonomy (plan autonomy-levels, criteria a8 and a9): the backups its agent
-made, and the commands of a class in notify its PreToolUse hook let through (``evo_agents.worker.guards.autonomy``).
-
-- ``POST /v1/worker/runs/{id}/backups``: ``evo-agents worker backup`` records a backup the agent made (what, where,
-  when, how to restore it): a ``system`` event of the run and the audit row ``autonomy.backup``. A backup made in the
-  future is refused (422); one made before ``BACKUP_FRESH`` ago is recorded, and does not open the floor S2 of K9.
-- ``POST /v1/worker/runs/{id}/autonomy-acts``: the hook is about to let a command of ``klass`` through (a class in
-  notify, or one in ask whose decision the agent names); the hub answers the class's mode now, the stricter of the
-  run's snapshot and the value now (``run_autonomy.recheck``), and whether the decision is one of the run, of a
-  category of the class, answered, and, for a merge approval bound to a head and a scope (``approval_heads``), given
-  for the head and scope the hook read of the request now; one given for another says why (``stale``), and the agent
-  asks again at the new head. It tells the run's principal (and the person an intern reports to) when ``klass``
-  is notify for them now (``autonomy_gates.tell_after``, audited ``autonomy.notified``). The decision goes to the
-  ledger S1 (``autonomy_ledger``).
-
-Both take the token of the worker that claimed the run, of any kind.
-"""
+"""What the worker reports of a run's autonomy: the backups its agent made and the acts its hook let through."""
 
 from __future__ import annotations
 

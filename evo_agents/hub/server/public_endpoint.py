@@ -1,17 +1,4 @@
-"""The base URL of a provider account, checked: the hub stores and calls only an https root on the public internet.
-
-``base_url`` normalizes and checks the text a member gave: https, a host, an optional port and path, no user,
-password, query or fragment, and a host that is not a name of a private network: a single label (``postgres``,
-``hub``, the names of the hub's own compose network), ``localhost`` or a name under one of PRIVATE_SUFFIXES.
-``public_addresses`` resolves the host and refuses it unless every address it resolves to is public
-(``address_refusal``): no loopback, private (RFC 1918), link-local and the metadata address 169.254.169.254, CGNAT
-(100.64.0.0/10), multicast, reserved or unspecified, IPv6 unique-local (fc00::/7) or an IPv4 address mapped into IPv6
-that is any of these. The hub checks both when a member writes the URL and again before each call, as DNS may change
-after the write; the call goes to the address checked (``evo_agents.hub.server.accounts.service.probe``), so a second answer
-of the resolver cannot send it elsewhere.
-
-No message repeats more of the URL than its host, which the member typed.
-"""
+"""The base URL of a provider account, checked to be an https root on the public internet."""
 
 from __future__ import annotations
 
@@ -31,11 +18,10 @@ Resolver = Callable[[str, int], Awaitable[list[str]]]
 
 
 class EndpointRefused(ValueError):
-    """A base URL the hub does not store or call; the message says why, without the URL's path."""
+    pass
 
 
 def base_url(text: str) -> str:
-    """``text`` as https://host[:port][/path], host in lower case, no trailing slash; EndpointRefused otherwise."""
     text = text.strip()
     if len(text) > MAX_BASE_URL_CHARS:
         raise EndpointRefused(f"base_url is at most {MAX_BASE_URL_CHARS} characters")
@@ -65,7 +51,6 @@ def base_url(text: str) -> str:
 
 
 def host_refusal(host: str) -> str | None:
-    """Why the hub does not call ``host`` by its name or literal address, or None; its addresses are checked apart."""
     try:
         return address_refusal(ipaddress.ip_address(host), host)
     except ValueError:
@@ -81,7 +66,6 @@ def host_refusal(host: str) -> str | None:
 
 
 def address_refusal(address: ipaddress.IPv4Address | ipaddress.IPv6Address, host: str) -> str | None:
-    """Why the hub does not call ``address`` (an address of ``host``), or None for a public one."""
     if isinstance(address, ipaddress.IPv6Address) and address.ipv4_mapped is not None:
         address = address.ipv4_mapped
     if address.is_global and not address.is_multicast and address not in CGNAT:
@@ -100,14 +84,11 @@ def address_refusal(address: ipaddress.IPv4Address | ipaddress.IPv6Address, host
 
 
 async def system_resolver(host: str, port: int) -> list[str]:
-    """The addresses of ``host``, as the hub's resolver answers now."""
     infos = await asyncio.get_running_loop().getaddrinfo(host, port, type=socket.SOCK_STREAM)
     return list(dict.fromkeys(str(info[4][0]) for info in infos))
 
 
 async def public_addresses(url: str, resolver: Resolver | None = None) -> list[str]:
-    """The addresses of the host of ``url`` (a ``base_url``), every one public; EndpointRefused when the host does not
-    resolve or one of its addresses is not public."""
     parts = urlsplit(url)
     host = (parts.hostname or "").lower()
     try:

@@ -14,9 +14,8 @@ from evo_agents.hub.runs import core as runs
 from evo_agents.hub.system import context as system_context
 from evo_agents.hub.tables import core as tables
 
-# the states of a run that should move: a run that waits for an answer, parked or waiting, is quiet by design
 MOVING_STATES = ("queued", "leased", "running", "verifying")
-RECOVERABLE = (triage_rules.FAILED, triage_rules.STALE)  # the rules whose thread a later done run of its agent closes
+RECOVERABLE = (triage_rules.FAILED, triage_rules.STALE)
 
 
 async def login(conn: AsyncConnection, user_id: int) -> str:
@@ -25,7 +24,6 @@ async def login(conn: AsyncConnection, user_id: int) -> str:
 
 
 async def run_origin(conn: AsyncConnection, run_id: int, machine: str):
-    """(who dispatched run ``run_id``, its credential kind, ``machine`` for none, its hop)."""
     r = tables.runs
     query = select(r.c.dispatched_by, func.coalesce(r.c.dispatched_via, machine), func.coalesce(r.c.hop, 1))
     return (await conn.execute(query.where(r.c.id == run_id))).one()
@@ -37,7 +35,6 @@ async def add_chat(conn: AsyncConnection, title: str, user_id: int) -> int:
 
 
 async def ops_row(conn: AsyncConnection, system_id: int | None):
-    """The creator and the ops chat of system ``system_id``, under the lock of its ops chat."""
     s = tables.agent_systems
     await conn.execute(select(func.pg_advisory_xact_lock(func.hashtextextended(f"ops:{system_id}", 0))))
     return (await conn.execute(select(s.c.created_by, s.c.ops_chat_id).where(s.c.id == system_id))).one()
@@ -49,7 +46,6 @@ async def set_ops_chat(conn: AsyncConnection, system_id: int | None, chat_id: in
 
 
 async def add_thread(conn: AsyncConnection, values: dict) -> int | None:
-    """Insert the thread ``values``; its id, or None when its key has a thread already."""
     t = tables.orchestrator_threads
     statement = pg_insert(t).values(**values)
     if values.get("key") is not None:
@@ -58,7 +54,6 @@ async def add_thread(conn: AsyncConnection, values: dict) -> int | None:
 
 
 async def placed(conn: AsyncConnection, thread_id: int, chat_id: int, root_id: int, run_id: int | None) -> None:
-    """Keep where thread ``thread_id`` opened and the Orchestrator's run on it."""
     t = tables.orchestrator_threads
     values = {"chat_id": chat_id, "root_message_id": root_id, "orchestrator_run_id": run_id}
     await conn.execute(update(t).values(**values).where(t.c.id == thread_id))
@@ -70,7 +65,6 @@ async def set_wait(conn: AsyncConnection, thread_id: int, wait_id: int) -> None:
 
 
 async def evidence(conn: AsyncConnection, run_id: int) -> tuple[int, ...]:
-    """The invoke spans of run ``run_id``."""
     s = tables.system_spans
     query = select(s.c.id).where(s.c.run_id == run_id, s.c.name == system_context.INVOKE)
     return tuple((await conn.execute(query)).scalars().all())
@@ -86,9 +80,6 @@ async def add_run_triage(conn: AsyncConnection, values: dict) -> None:
 
 
 async def received(conn: AsyncConnection, trace_id: int, handle: str, resume: str) -> tuple[list, list]:
-    """(the invoke spans of agent ``handle`` in trace ``trace_id`` that go on in no session, whose attributes have no
-    ``resume``, with their message and the goal of their brief; the ok ask spans of the trace that made a run of that
-    agent, with their message)."""
     s, m, b = tables.system_spans, tables.chat_messages, tables.agent_ask_briefs
     query = (
         select(s.c.id, m.c.body, b.c.brief["goal"].astext, s.c.message_id)
@@ -120,8 +111,6 @@ def _moving(s):
 
 
 async def idle_traces(conn: AsyncConnection, limit: int) -> list:
-    """The traces with a running invoke span of a run that should move (MOVING_STATES) and no new span for a minute,
-    the least idle limit, with no idle thread; oldest first, at most ``limit``."""
     t, s, o = tables.system_traces, tables.system_spans, tables.orchestrator_threads
     running = exists().where(
         s.c.trace_id == t.c.id, s.c.name == system_context.INVOKE, s.c.status == "running", _moving(s)
@@ -136,7 +125,6 @@ async def idle_traces(conn: AsyncConnection, limit: int) -> list:
 
 
 async def running_spans(conn: AsyncConnection, trace_id: int) -> list:
-    """The running invoke spans of trace ``trace_id`` of runs that should move, the newest first."""
     s = tables.system_spans
     query = (
         select(s.c.id, s.c.run_id, s.c.runtime)
@@ -147,8 +135,6 @@ async def running_spans(conn: AsyncConnection, trace_id: int) -> list:
 
 
 async def recovered_threads(conn: AsyncConnection, limit: int) -> list:
-    """The open threads of RECOVERABLE with no outcome whose agent has a run in the same trace, after the one the
-    thread is about, that ended done, and whose Orchestrator is not at work on them; with the latest such run."""
     o, s, r = tables.orchestrator_threads, tables.system_spans, tables.runs
     later = (
         select(func.max(s.c.run_id))
@@ -182,7 +168,6 @@ async def recovered_threads(conn: AsyncConnection, limit: int) -> list:
 
 
 async def close_open(conn: AsyncConnection, thread_id: int) -> bool:
-    """Close thread ``thread_id`` when it is open with no outcome; whether it did."""
     t = tables.orchestrator_threads
     still = t.c.closed_at.is_(None), t.c.outcome.is_(None)
     statement = update(t).where(t.c.id == thread_id, *still).values(closed_at=func.now()).returning(t.c.id)
@@ -190,7 +175,6 @@ async def close_open(conn: AsyncConnection, thread_id: int) -> bool:
 
 
 async def thread_at(conn: AsyncConnection, chat_id: int, root_id: int, *, lock: bool = False):
-    """The row of the thread whose first message is ``root_id`` of chat ``chat_id``; None for none."""
     t = tables.orchestrator_threads
     query = select(t).where(and_(t.c.chat_id == chat_id, t.c.root_message_id == root_id))
     if lock:

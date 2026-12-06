@@ -1,19 +1,4 @@
-"""A night shift on a pool, and secrets and accounts bound to a pool.
-
-Revision ID: 0150
-Revises: 0149
-Create Date: 2026-10-25
-
-A charter names the pool its night runs go to, or the worker as before (plan worker-pools, criterion a4): charters
-and schedules gain pool_id, worker_id may now be NULL, and a check holds exactly one of the two. The night shift
-places the run of a pool's schedule with the selector pool=<name>, so any ready node of the pool claims it.
-secret_bindings gains pool_id: a binding to a pool covers each node of it, those that join later too; a check keeps a
-binding to a worker or a pool, never both, and the unique key counts the pool. Rows written before this revision keep
-their worker and mean what they meant. Only columns and constraints are added.
-
-Going back deletes the charters, schedules and bindings that name a pool, drops the columns and checks, and restores
-worker_id NOT NULL and the old unique key: the schema 0149 runs on, whose hub knows no pool of a charter or binding.
-"""
+"""A night shift on a pool, and secrets and accounts bound to a pool."""
 
 import sqlalchemy as sa
 from alembic import op

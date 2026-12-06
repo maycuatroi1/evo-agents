@@ -1,23 +1,4 @@
-"""``evo-agents hub task list|show|create|edit|block|unblock|import``: the tasks of a project that enabled the core plugin tasks,
-through its routes under /v1/x/tasks/<project>/ (``docs/plugins.md``, Core plugins). The plugin's code is
-``evo_agents.hub.server.tasks``, which this client never imports: it speaks HTTP only.
-
-``list`` prints the tasks the filters keep (``--mine``, ``--sprint``, ``--backlog``, ``--status``, ``--assignee``).
-``show REF`` prints a task whole: its slots, its links as they are now (a plan step with its status in the plan), its
-history and comments. ``create`` makes a task, ``edit REF`` changes one: ``--assignee`` gives the whole list of
-assignees, ``--role ROLE=LOGIN`` the whole list of each role it names (``--role qa=`` empties it), ``--use-case``,
-``--step PLAN#STEP``, ``--run`` and ``--pull`` add links, ``--unlink`` drops one by its id. ``import FILE`` reads
-``evo-tasks/1`` JSON (``-`` for stdin) once; ``--dry-run`` prints what it would do and the problems it found.
-``block REF --waiting-on X --reason TEXT`` sets a blocker, a flag beside the status: X is a task when it has the shape
-of the project's refs (T-12), a member when it is the login of someone with a grant, else a text for someone outside
-(``--text`` makes it a text whatever it looks like). ``unblock REF`` clears every blocker set by hand that is still
-open, or the one ``--blocker ID`` names (an open decision of a run is answered, not cleared here). ``list --blocked``
-keeps the blocked tasks. ``--json`` prints what the hub answered. A refusal prints the hub's reason and each problem it listed. Standard
-library only, like the rest of the client.
-
-The commands are classes of ``evo_agents.clikit`` (docs/structure.md, section Commands): :class:`Tasks` is the gateway
-to the plugin's routes, the one place that prints the problems a refusal listed.
-"""
+"""``evo-agents hub task``: the tasks of a project, through the tasks plugin's HTTP routes."""
 
 from __future__ import annotations
 
@@ -73,7 +54,7 @@ BLOCKER_KEYS = (
 )
 IMPORT_KEYS = ("dry_run", "tasks", "sprints", "links", "created", "skipped", "problems")
 DETAIL = returns_object(*DETAIL_KEYS, schema="TasksItemDetail")
-FIELDS = {  # option -> the field of a task it sets
+FIELDS = {
     "title": "title",
     "description": "description_md",
     "outcome": "outcome_md",
@@ -84,14 +65,13 @@ FIELDS = {  # option -> the field of a task it sets
     "sprint": "sprint",
     "parent": "parent",
 }
-CLEARS = (("no_due", "due_on"), ("no_sprint", "sprint"), ("no_parent", "parent"))  # an edit's --no-<x> and its field
+CLEARS = (("no_due", "due_on"), ("no_sprint", "sprint"), ("no_parent", "parent"))
 
 PROJECT = Arg("--project", required=True, metavar="PROJECT", help="the project that enabled plugin tasks")
 REF = Arg("ref", metavar="REF", help="the task's number, as T-42 or 42")
 
 
 def task_options(*, new: bool) -> tuple[Arg, ...]:
-    """The options of a task that ``create`` and ``edit`` share; ``--title`` is required of a new one."""
     return (
         Arg("--title", required=new, metavar="TEXT"),
         Arg("--description", metavar="MARKDOWN"),
@@ -116,13 +96,9 @@ def task_options(*, new: bool) -> tuple[Arg, ...]:
 
 
 class Tasks(FeatureResource):
-    """The routes of the plugin tasks for one project, under /v1/x/tasks/<project>/ (Gateway). A refusal prints each
-    problem the hub listed on stderr, then raises."""
-
     feature = "tasks"
 
     def path(self, *parts: Any, **query: Any) -> str:
-        """The path of ``parts``; a query value of None or False is left out."""
         return super().path(*parts, query={key: value for key, value in query.items() if value not in (None, False)})
 
     def call(self, method: str, *parts: Any, body: dict | None = None, **query: Any) -> Any:
@@ -162,7 +138,6 @@ class Tasks(FeatureResource):
 
 
 def problem_lines(exc: HubError) -> list[str]:
-    """Each problem a refusal of the hub listed, one line each."""
     detail = exc.payload.get("detail") if isinstance(exc.payload, dict) else None
     lines = []
     for problem in detail or []:
@@ -170,9 +145,6 @@ def problem_lines(exc: HubError) -> list[str]:
             task = f" {problem['task']}" if problem.get("task") else ""
             lines.append(f"  {problem['level']}{task}: {problem['message']}")
     return lines
-
-
-# What a person reads
 
 
 def people_text(task: dict) -> str:
@@ -204,7 +176,6 @@ def blocker_line(blocker: dict) -> str:
 
 
 def task_head(task: dict) -> list[str]:
-    """The lines of a task above its links: its title, its facts, its people, its description and outcome."""
     facts = [f"status {task['status']}" + (f" ({task['status_group']})" if task["status_group"] else "")]
     facts.append(f"priority {task['priority']}")
     facts += [f"due {task['due_on']}"] if task["due_on"] else []
@@ -222,7 +193,6 @@ def task_head(task: dict) -> list[str]:
 
 
 def task_lines(task: dict) -> list[str]:
-    """A task whole, as ``show`` prints it."""
     lines = task_head(task)
     lines += [f"  {blocker_line(blocker)}" for blocker in task["blockers"]]
     if task["links"]:
@@ -250,11 +220,7 @@ def import_lines(done: dict) -> list[str]:
     return lines
 
 
-# What the options say
-
-
 def roles_of(given: list[str]) -> dict[str, list[str]]:
-    """``--role ROLE=LOGIN`` given as many times as wanted: role -> its logins; ``qa=`` empties qa."""
     roles: dict[str, list[str]] = {}
     for item in given:
         role, sep, login = item.partition("=")
@@ -284,8 +250,6 @@ def fields_of(args: argparse.Namespace) -> dict:
 
 
 def waiting_of(args: argparse.Namespace, tasks: Tasks) -> dict:
-    """The body fields for what ``--waiting-on`` names: a task of the project when it has the shape of its refs, a
-    member when it is the login of someone with a grant on it, else a text; ``--text`` makes it a text."""
     given = args.waiting_on.strip()
     if args.text:
         return {"waiting_text": given}
@@ -305,9 +269,6 @@ def read_json(file: str) -> Any:
         raise HubError(f"cannot read {file}: {exc}") from None
     except ValueError as exc:
         raise HubError(f"{file} is no JSON: {exc}") from None
-
-
-# The commands
 
 
 class TaskList(HubCommand):

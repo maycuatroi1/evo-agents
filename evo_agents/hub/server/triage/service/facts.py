@@ -1,7 +1,4 @@
-"""What the first message of a thread says of its run (``triage.service.threads`` is the design): the head (state,
-cause, error, plan and step, repo and branch, the last verify, links), why no agent is asked when no account is ready,
-who could run it again, the projects its error names, the diagnosis of a run that stopped moving, the chain of
-automatic reruns that led to it, and the worker its agent installs a missing program on."""
+"""What the first message of a triage thread says of its run."""
 
 from __future__ import annotations
 
@@ -26,7 +23,6 @@ log = logging.getLogger(__name__)
 
 
 def verify_text(found: RunStep) -> str:
-    """The last verify run ``found`` reported, with its exit code; ``none reported`` for none."""
     items = [item for item in found.verify or [] if isinstance(item, dict)]
     if not items:
         return "none reported"
@@ -35,8 +31,6 @@ def verify_text(found: RunStep) -> str:
 
 
 def head_lines(found: RunStep, inferred: bool, *, stale: bool = False) -> list[str]:
-    """The first lines of the thread of run ``found``: what happened, its cause, error and place, its last verify, the
-    links to its page, log and diff."""
     what = {"plan": "Plan run", "author": "Author run"}.get(found.kind, "Run")
     where = (
         f" of step {found.step_key} of {found.plan_id}"
@@ -68,8 +62,6 @@ def head_lines(found: RunStep, inferred: bool, *, stale: bool = False) -> list[s
 
 
 async def no_account(conn: AsyncConnection, found: RunStep) -> str | None:
-    """The line that says why no agent is asked, when the hub stopped run ``found`` on the accounts of a variable and
-    none of its owner's accounts for it is ready for the project now (expired, paused or cooling); None otherwise."""
     if found.failure_cause not in triage_rules.NEW_ACCOUNT:
         return None
     now = datetime.now(UTC)
@@ -80,7 +72,7 @@ async def no_account(conn: AsyncConnection, found: RunStep) -> str | None:
                 account_state(
                     r.paused_at,
                     r.cooldown_until,
-                    None if r.oauth_sealed is not None else r.expires_at,  # an OAuth token is renewed at lease time
+                    None if r.oauth_sealed is not None else r.expires_at,
                     now,
                 ),
                 r.cooldown_until,
@@ -99,7 +91,6 @@ async def no_account(conn: AsyncConnection, found: RunStep) -> str | None:
 
 
 async def candidates(conn: AsyncConnection, found: RunStep, role: str | None, chat) -> list[str]:
-    """The lines that say who could run the run again; one saying why there are none when they cannot be read."""
     try:
         async with conn.begin_nested():
             found_for = await candidates_of(
@@ -131,8 +122,6 @@ async def candidates(conn: AsyncConnection, found: RunStep, role: str | None, ch
 
 
 async def other_projects(conn: AsyncConnection, found_for, chat) -> list[str]:
-    """The lines about the projects the error names: whose agent can be invited, and what stops it for the others (no
-    writer role, a label of the chat someone does not clear). Nobody is invited here."""
     if not found_for.other_projects:
         return []
     lines = ["The error names another project:"]
@@ -168,8 +157,6 @@ async def other_projects(conn: AsyncConnection, found_for, chat) -> list[str]:
 
 
 async def diagnosis(conn: AsyncConnection, found: RunStep) -> list[str]:
-    """The lines of a run that stopped moving, stale or lost on its last attempt: its last event (the hub's own move to
-    the end it is in left out), its worker and that worker's last heartbeat, its lease and its attempt."""
     row = await store.lease_row(conn, found.run_id)
     last = await store.last_event(conn, found.run_id, ended=row.state in runs.TERMINAL_STATES)
     if last is not None:
@@ -194,8 +181,6 @@ async def diagnosis(conn: AsyncConnection, found: RunStep) -> list[str]:
 
 
 async def chain_of(conn: AsyncConnection, run_id: int) -> tuple[int, list[str]]:
-    """(how many automatic reruns led to run ``run_id``, the cause of each): the runs it reruns, by ``parent_run_id``,
-    for as long as the triage of that run reran it (``run_triage.auto_reruns``). A rerun by hand starts a chain."""
     causes: list[str] = []
     current = run_id
     while len(causes) <= triage_rules.RERUN_CAP:
@@ -211,9 +196,6 @@ async def chain_of(conn: AsyncConnection, run_id: int) -> tuple[int, list[str]]:
 
 
 async def install_worker(conn: AsyncConnection, found: RunStep) -> tuple[int, str, list[str]] | None:
-    """(the id and name of the worker the agent of failed run ``found`` installs what is missing on, the names of the
-    workers the run was tried on) when the run lacks a program: the first of them that is its owner's own, so another
-    member's machine is changed only when no other is left, else the one it failed on; None for any other failure."""
     if not triage_rules.lacks_program(found.failure_cause, found.error):
         return None
     tried, _ = await tried_on(conn, found.run_id)

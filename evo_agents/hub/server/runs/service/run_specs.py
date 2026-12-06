@@ -1,7 +1,5 @@
-"""The RunSpec a claimed run is handed (``run_spec``): its prompt, as the module of its kind builds it, its plan,
-budget, Curator role, lost attempt, routing and release; the skill of an author run (``author_skill``); and where its
-agent runs beyond the core (``Placed``): a plugin's runtime, an environment and agent packs. A run the hub cannot
-place fails at its claim, as the reaper, saying why."""
+"""The RunSpec a claimed run is handed: its prompt, plan, budget, Curator role, routing and release, an author run's
+skill, and where its agent runs beyond the core. A run the hub cannot place fails at its claim."""
 
 from __future__ import annotations
 
@@ -46,13 +44,11 @@ from evo_agents.hub.tables import core as tables
 from evo_agents.plugins.run_environments import ContainerEnvironment
 from evo_agents.plugins.runtimes import AcpRuntime
 
-log = logging.getLogger("evo_agents.hub.server.runs")  # the package's one logger, as before it was split
+log = logging.getLogger("evo_agents.hub.server.runs")
 
 
 @dataclass(frozen=True)
 class HeldSkill:
-    """The latest version of a global skill, as the hub holds it."""
-
     name: str
     version: int
     sha256: str
@@ -60,8 +56,6 @@ class HeldSkill:
 
 
 def _global_skill(name: str):
-    """The latest version of the global skill ``name`` (ignoring case, as names are unique): name, version, sha256,
-    size."""
     sk, v = tables.skills, tables.skill_versions
     return (
         select(sk.c.name, v.c.version, v.c.sha256, v.c.size)
@@ -73,13 +67,11 @@ def _global_skill(name: str):
 
 
 async def author_skill(conn: AsyncConnection) -> HeldSkill | None:
-    """The version of ``author.AUTHOR_SKILL`` an author run claimed now gets; None when the hub has none."""
     row = (await conn.execute(_global_skill(author.AUTHOR_SKILL))).one_or_none()
     return None if row is None else HeldSkill(*row)
 
 
 def skill_refusal(skill: HeldSkill | None, blobs) -> str | None:
-    """Why an author run cannot be handed its skill now, which fails it at its claim; None when it can."""
     name = author.AUTHOR_SKILL
     if skill is None:
         return (
@@ -96,7 +88,6 @@ def skill_refusal(skill: HeldSkill | None, blobs) -> str | None:
 
 
 async def _skill_ticket(blobs, skill: HeldSkill) -> RunSkill:
-    """A presigned GET of ``skill``'s bundle, for the worker that claimed the run; it works MAX_GET_TTL."""
     expires_at = datetime.now(UTC) + MAX_GET_TTL  # taken before signing, so never later than the URL
     filename = f"{skill.name}-v{skill.version}.tar.gz"
     url = await asyncio.to_thread(blobs.presign_get, skill.sha256, MAX_GET_TTL, filename=filename)
@@ -106,8 +97,6 @@ async def _skill_ticket(blobs, skill: HeldSkill) -> RunSkill:
 
 
 async def dressed(spec: RunSpec, placed: Placed, skill: HeldSkill | None, blobs) -> RunSpec:
-    """``spec`` with what its claim placed: the ticket of its ``skill`` (an author run's), the plugin runtime, the
-    environment and the packs of ``placed``."""
     if skill is not None:
         spec.skills = [await _skill_ticket(blobs, skill)]
     if placed.runtime is not None:
@@ -120,9 +109,6 @@ async def dressed(spec: RunSpec, placed: Placed, skill: HeldSkill | None, blobs)
 
 @dataclass(frozen=True)
 class Placed:
-    """Where a claimed run's agent runs, beyond the core: the declaration of the plugin's runtime it asked for, and
-    the environment of a plugin its claim picked with its declaration (None for both: the host)."""
-
     project: str
     runtime: AcpRuntime | None = None
     environment: str | None = None
@@ -133,8 +119,6 @@ class Placed:
 async def placed_or_failed(
     conn: AsyncConnection, run_id: int, runtime: str | None, project_id: int, project: str
 ) -> Placed | None:
-    """Placed with the declaration of the plugin's runtime ``runtime`` (None for a runtime of the core) that run
-    ``run_id`` asks for; None once the run failed for want of one (``_declared_or_failed``)."""
     if runtime is None:
         return Placed(project)
     declaration = await _declared_or_failed(conn, run_id, runtime, project_id, project)
@@ -144,9 +128,6 @@ async def placed_or_failed(
 async def _environment_or_failed(
     conn: AsyncConnection, run_id: int, placed: Placed, rule: dict | None, environments: list[str], project_id: int
 ) -> Placed | None:
-    """``placed`` with the environment run ``run_id`` runs in, picked from its profile's environment axis ``rule``
-    among host and the ``environments`` of plugins the worker takes, with the declaration its project has now; None
-    once the run failed, as the reaper, for want of one: the plugin was disabled there since."""
     place = await plugin_environments.picked(conn, project_id, rule, environments)
     if place is not None:
         environment, container = place
@@ -165,9 +146,6 @@ async def _environment_or_failed(
 async def settled_or_failed(
     conn: AsyncConnection, run_id: int, placed: Placed, where: tuple, project_id: int, packs: tuple
 ) -> Placed | None:
-    """``placed`` with its environment, from ``where`` (the profile's environment axis, and the environments of plugins
-    the worker takes; ``_environment_or_failed``), and with the agent packs the profile attaches, from ``packs`` (them,
-    and the blob store; ``_packs_or_failed``); None once the run failed for want of either."""
     rule, environments = where
     attached, blobs = packs
     settled = await _environment_or_failed(conn, run_id, placed, rule, environments, project_id)
@@ -179,8 +157,6 @@ async def settled_or_failed(
 async def _packs_or_failed(
     conn: AsyncConnection, run_id: int, placed: Placed, project_id: int, packs: list[dict], blobs
 ) -> Placed | None:
-    """``placed`` with the agent packs ``packs`` of run ``run_id``'s profile, each with a presigned GET of its plugin's
-    bundle from the blob store ``blobs``; None once the run failed, as the reaper, for want of one."""
     found, refused = await tickets(conn, blobs, project_id, placed.project, packs)
     if refused is None:
         return replace(placed, packs=tuple(found))
@@ -190,8 +166,6 @@ async def _packs_or_failed(
 
 
 async def _declared_or_failed(conn: AsyncConnection, run_id: int, runtime: str, project_id: int, project: str):
-    """The declaration of the plugin's runtime ``runtime`` that run ``run_id`` asks for, as project ``project`` has it
-    now; None once the run failed, as the reaper, for want of one: the plugin was disabled there since."""
     declaration = await plugin_runtimes.declared(conn, project_id, runtime)
     if declaration is not None:
         return declaration
@@ -217,13 +191,10 @@ OWN_PROMPTS = (
     "release",
     "question",
     "evolve",
-)  # whose prompt their module builds
+)
 
 
 async def _own_prompt(conn: AsyncConnection, view: Run, features: tuple[str, ...] = (), ships: bool = False) -> str:
-    """The prompt of run ``view`` of one of OWN_PROMPTS, as the module of its kind builds it for a worker whose daemon
-    says it does ``features``, a chat run's with merging left to its agent when ``ships``; each module queues runs
-    through this package, so it is imported here."""
     if view.kind == "review":
         from evo_agents.hub.server.collect import review_prompt
 
@@ -241,7 +212,7 @@ async def _own_prompt(conn: AsyncConnection, view: Run, features: tuple[str, ...
         from evo_agents.hub.server.question_dispatch import question_prompt
 
         return await question_prompt(conn, view)
-    if view.kind == "judge":  # the merge queue's on no plan, else the Curator's
+    if view.kind == "judge":
         from evo_agents.hub.server.changes.service.policy import judge_prompt
         from evo_agents.hub.server.merge.service.judge import merge_prompt
 
@@ -259,7 +230,7 @@ async def _own_prompt(conn: AsyncConnection, view: Run, features: tuple[str, ...
 
         return await evolve_prompt(conn, view)
     if view.kind == "release":
-        from evo_agents.hub.server.releases.service.claims import release_prompt  # it reads runs through this package
+        from evo_agents.hub.server.releases.service.claims import release_prompt
 
         return await release_prompt(conn, view)
     from evo_agents.hub.server.replays.service import run_prompt
@@ -268,12 +239,6 @@ async def _own_prompt(conn: AsyncConnection, view: Run, features: tuple[str, ...
 
 
 async def run_spec(conn: AsyncConnection, run_id: int, features: tuple[str, ...] = ()) -> RunSpec:
-    """The claim of run ``run_id`` by a worker whose daemon says it does ``features`` (``runs.WORKER_FEATURES``): an
-    author run's prompt lets its agent ask decisions only on a daemon that does ``runs.AUTHOR_DECISIONS``, and a chat
-    run's tells its agent to open the repos it needs only on one that does ``runs.LAZY_CHAT_REPOS``. The prompt of a run
-    under an agent profile that is not its project's default ends with the index of its memories
-    (``memories.service.upkeep.with_index``). The prompt of a run with a snapshot of autonomy opens with its card
-    (``principals.card``), which it carries as ``autonomy`` too, for the worker to build a step's prompt with."""
     view = await run_view(conn, run_id)
     card = await principals.card(conn, run_id)
     autonomy = None if card is None else card.spec()
@@ -290,7 +255,7 @@ async def run_spec(conn: AsyncConnection, run_id: int, features: tuple[str, ...]
     if view.kind in OWN_PROMPTS:
         prompt = await _own_prompt(conn, view, features, card is not None and card.ships)
         title = view.title
-    elif view.kind in ("browser", "command"):  # a person drives its Chromium, or the shell runs a command: no agent
+    elif view.kind in ("browser", "command"):
         prompt, title = "", view.title
     elif view.kind == "author":
         skill = await author_skill(conn)
@@ -310,7 +275,7 @@ async def run_spec(conn: AsyncConnection, run_id: int, features: tuple[str, ...]
         title = view.title
     elif view.kind == "plan":
         current = await current_plan(conn, project_id, view.plan_id)
-        body, revision = current if current else (plan, view.plan_revision or 0)  # the plan gone: as dispatched
+        body, revision = current if current else (plan, view.plan_revision or 0)
         copy = PlanCopy(body=body, revision=revision)
         prompt = run_prompts.build_plan_prompt(
             copy.body, [repo.model_dump() for repo in view.repos or []], None, autonomy
@@ -331,19 +296,16 @@ async def run_spec(conn: AsyncConnection, run_id: int, features: tuple[str, ...]
         use_case_criteria = proofs.linked(wanted) or None
     from evo_agents.hub.server.context_answers import with_answers
     from evo_agents.hub.server.context_rules import with_rules
-    from evo_agents.hub.server.memories.service.upkeep import with_index  # it reads memories through their package
+    from evo_agents.hub.server.memories.service.upkeep import with_index
 
     if view.follow_up == "fresh" and view.resume_of_run_id is not None:
         prompt = await _follow_up_brief(conn, view.resume_of_run_id) + "\n\n" + prompt
-    if view.kind != "command":  # a command run has no agent to read a prompt
-        prompt = await with_rules(conn, run_id, prompt)  # the active rules of its scope, unless the policy says not
-        prompt = await with_answers(
-            conn, run_id, prompt
-        )  # the confirmed answers that match the run, when the policy says
-        prompt = await with_index(conn, run_id, prompt)  # the memories of an agent profile, not the project's default
-        # the autonomy card; the plan's prompt has it first already
+    if view.kind != "command":
+        prompt = await with_rules(conn, run_id, prompt)
+        prompt = await with_answers(conn, run_id, prompt)
+        prompt = await with_index(conn, run_id, prompt)
         prompt = prompt if view.kind == "plan" else autonomy_card.with_card(prompt, autonomy)
-    return RunSpec.model_validate(  # routing and autonomy are dicts the model reads
+    return RunSpec.model_validate(
         dict(
             id=view.id,
             kind=view.kind,
@@ -396,36 +358,31 @@ async def run_spec(conn: AsyncConnection, run_id: int, features: tuple[str, ...]
 
 
 async def _routing(conn: AsyncConnection, view: Run, plan: dict) -> dict | None:
-    """The routing by difficulty the claim of run ``view`` of ``plan`` carries: the Token strategy's model, which the
-    hub chooses now (``token_strategy.decide``); the project's policy is read only for a run of a routed kind and
-    runtime that names no model."""
     if view.model or view.kind not in model_router.ROUTED_KINDS or view.runtime not in model_router.ROUTED_RUNTIMES:
         return None
     return await token_strategy.decide(conn, view.id, plan)
 
 
 async def _opening_files(conn: AsyncConnection, view: Run) -> list:
-    """The files of the chat message that opened chat run ``view``; none for any other run."""
     if view.kind != "chat" or view.chat_message_id is None:
         return []
     return (await attachment_store.of_messages(conn, [view.chat_message_id])).get(view.chat_message_id, [])
 
 
 async def _release_spec(conn: AsyncConnection, view: Run):
-    """A release run's cycle, mode and start commit (``releases.service.claims.release_claim``); None for any other run."""
     if view.kind != "release":
         return None
-    from evo_agents.hub.server.releases.service.claims import release_claim  # it reads runs through this package
+    from evo_agents.hub.server.releases.service.claims import release_claim
 
     return await release_claim(conn, view.id)
 
 
 async def _curator_spec(conn: AsyncConnection, project_id: int, view: Run) -> CuratorSpec | None:
-    from evo_agents.hub.server.changes.service.policy import run_curator  # it reads runs through this package
-    from evo_agents.hub.server.history.service.runs import history_claim  # it queues runs through this package
+    from evo_agents.hub.server.changes.service.policy import run_curator
+    from evo_agents.hub.server.history.service.runs import history_claim
 
     found = await run_curator(conn, project_id, view)
-    if found is None and view.kind == "judge":  # a judge run of the merge queue is guarded as the Curator's are
+    if found is None and view.kind == "judge":
         from evo_agents.hub.server.merge.service.judge import merge_claim
 
         found = await merge_claim(conn, view)
@@ -434,13 +391,10 @@ async def _curator_spec(conn: AsyncConnection, project_id: int, view: Run) -> Cu
     return None if found is None else CuratorSpec(**found)
 
 
-FOLLOW_UP_EVIDENCE_CHARS = 6000  # of the evidence of the run a fresh follow-up goes on from, in its prompt
+FOLLOW_UP_EVIDENCE_CHARS = 6000
 
 
 async def _follow_up_brief(conn: AsyncConnection, old_id: int) -> str:
-    """What the prompt of a fresh follow-up opens with: how run ``old_id``, which it goes on from, ended, its commit
-    and the summary and evidence it reported; the owner's message comes after the prompt (the worker's
-    ``conversation.fresh_follow_up``)."""
     r = tables.runs
     query = select(r.c.state, r.c.error, r.c.commit_sha, r.c.branch, r.c.evidence).where(r.c.id == old_id)
     old = (await conn.execute(query)).one()
@@ -458,15 +412,10 @@ async def _follow_up_brief(conn: AsyncConnection, old_id: int) -> str:
     return "\n\n".join(lines)
 
 
-LOST_KINDS = ("plan", "chat", "author", "step")  # the kinds whose next attempt goes on in a lost one's session
+LOST_KINDS = ("plan", "chat", "author", "step")
 
 
 async def _lost_attempt(conn: AsyncConnection, view: Run) -> LostAttempt | None:
-    """The attempt before plan, chat, author or step run ``view`` when the hub lost it (its worker stopped extending the
-    lease) on the worker that claims ``view`` now, on the same runtime, with its agent's session known: that worker
-    goes on in the session and its worktrees when it still has both. None for any other kind, for a plan run with a
-    session for each step, and for a run with a cap set, whose caps count each attempt's agent from nothing (a chat
-    run's empty budget sets none)."""
     capped = view.budget is not None and any(
         cap is not None for cap in (view.budget.max_usd, view.budget.max_turns, view.budget.max_seconds)
     )
@@ -491,8 +440,6 @@ async def _lost_attempt(conn: AsyncConnection, view: Run) -> LostAttempt | None:
 
 
 async def _claimed_budget(conn: AsyncConnection, view: Run) -> ClaimedBudget | None:
-    """The budget of run ``view`` with what it spent already: the agent time it counted (a run that resumes a parked
-    one starts with that run's), and the cost of the run it resumes, whose session it goes on in."""
     if view.budget is None:
         return None
     spent_usd = 0.0

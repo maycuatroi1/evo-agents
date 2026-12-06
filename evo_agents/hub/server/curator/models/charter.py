@@ -26,16 +26,16 @@ from evo_agents.hub.server.curator.models.settings import (
 )
 from evo_agents.hub.server.runs.models import ModelName
 
-CHARTER = "curator.charter"  # an admin wrote a revision: "<project> revision=<n>"
-PAUSE = "curator.pause"  # every schedule of the project paused: "<project>"
-RESUME = "curator.resume"  # and let run again: "<project>"
-DISPATCH = "curator.dispatch"  # a schedule queued a plan run: "<project>/<plan> run:<id> schedule:<id> night=<date>"
+CHARTER = "curator.charter"
+PAUSE = "curator.pause"
+RESUME = "curator.resume"
+DISPATCH = "curator.dispatch"
 NIGHT_SHIFT = "night_shift"
-MAX_CHARTER_REVISIONS = 1000  # the revisions GET .../charter/revisions lists at most
-DEFAULT_NIGHTS, MAX_NIGHTS = 14, 90  # the nights GET .../curator/nights lists, by default and at most
+MAX_CHARTER_REVISIONS = 1000
+DEFAULT_NIGHTS, MAX_NIGHTS = 14, 90
 
 CuratorState = Literal["running", "on_duty", "idle", "paused"]
-CURATOR_STATES: tuple[str, ...] = get_args(CuratorState)  # where a project's night shift stands, for people
+CURATOR_STATES: tuple[str, ...] = get_args(CuratorState)
 
 
 TimeOfDay = Annotated[str, Field(pattern=curator.TIME_OF_DAY, description="HH:MM, 24 hours, in the window's zone")]
@@ -275,7 +275,7 @@ class CharterBody(StrictModel):
         for name, cap in (*caps, ("history", self.history.budget_usd)):
             if cap is not None and cap > most:
                 raise ValueError(f"{name}.budget_usd is over {name_of}: a run never gets more than the night has")
-        if not self.probes.models:  # the probes run on the builder's runtime and model unless the charter names others
+        if not self.probes.models:
             self.probes.models = [ProbeModel(runtime=self.builder.runtime, model=self.builder.model)]
         return self
 

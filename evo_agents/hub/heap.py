@@ -9,8 +9,6 @@ import gc
 
 
 def give_back() -> None:
-    """Give the memory freed since back to the system: collect the cycles, then have glibc's malloc return its free
-    pages (malloc_trim), which it keeps otherwise. Nothing more where the C library is not glibc."""
     gc.collect()
     found = ctypes.util.find_library("c")
     if found is None:

@@ -1,27 +1,4 @@
-"""The playbook of the Curator on the hub (``evo_agents.hub.curator.playbook`` holds the model): its entries in
-curator_playbook, and every delta in curator_playbook_deltas, never changed or deleted.
-
-POST /v1/worker/runs/{id}/playbook takes one delta of the agent of a review run the worker holds (404 for any other
-run), as the member who dispatched it, who must still hold writer on the project, as ``proposals.record_finding``
-takes a finding: ``add`` a new entry (a lens of ``review.LENSES`` or none, its text, and 1 to MAX_EVIDENCE pieces of
-evidence, which the hub resolves as a finding's: 422 for one it cannot find), stored with the project's default label
-and the proposal it holds until (``until_proposal_id``, a proposal of the project: 422 for any other; without it, the
-one its text names, ``playbook.until_proposal``, when the project has it);
-``helpful`` or ``harmful`` one more on the counter of a live entry, with evidence when given, once each way for one run
-(409 for the second); ``retire`` a live entry, with a note why. The project holds at most MAX_LIVE live entries, and a
-run writes at most MAX_DELTAS deltas (409 past either). Each delta writes a line in the run's log.
-
-GET /v1/projects/{p}/curator/playbook (reader) lists the entries the caller may read through the sink X-Evo-Sink names
-(else the project's hub sink), the most helpful first, retired ones with ``retired``; the MCP tool curator_playbook and
-``evo-agents hub curator playbook`` read it. ``for_prompt`` gives the lines of the playbook in a review run's prompt,
-as its owner reads it, and writes in the run's log which entries they are (``playbook_shown``); once that run is done,
-``exposed`` counts one more on ``prompt_exposures`` of each.
-
-``retire_due`` is the playbook's maintenance, after each review run that is done (``exposed``) and each change of the
-Curator that is merged (``ledger.change_moved``): it retires each live entry ``playbook.due_retires`` names, the one
-that held until a proposal whose change is merged and the one shown in EXPOSURE_LIMIT review runs and never found
-helpful, with a delta ``retire`` of actor CURATOR_ACTOR and no run, as an agent's retire otherwise.
-"""
+"""The Curator's playbook: a review run's deltas, the reads, the prompt's lines and its upkeep."""
 
 from __future__ import annotations
 
@@ -84,8 +61,6 @@ def _entry(row) -> PlaybookEntry:
 
 
 async def _until(conn: AsyncConnection, project_id: int, body: PlaybookDelta) -> int | None:
-    """The proposal the new entry holds until: the one ``body`` names, which must be of the project (422 otherwise),
-    else the one its text names when the project has it, else None."""
     until = body.until_proposal_id or playbook.until_proposal(body.text)
     if until is None or await store.is_proposal_of(conn, until, project_id):
         return until
@@ -113,7 +88,7 @@ async def _add(conn, request, run, access, body: PlaybookDelta) -> tuple[int, li
 
 async def _change(conn, request, run, access, body: PlaybookDelta) -> tuple[int, list[dict]]:
     entry_id = body.entry_id
-    assert entry_id is not None  # every op but add names its entry (PlaybookDelta)
+    assert entry_id is not None
     row = await store.lock_entry(conn, entry_id, run.project_id)
     if row is None:
         raise NotFound(f"the playbook of project {run.project} has no entry {playbook.ref(entry_id)}")
@@ -128,8 +103,6 @@ async def _change(conn, request, run, access, body: PlaybookDelta) -> tuple[int,
 
 
 async def record_delta(engine: AsyncEngine, request, user: Principal, run_id: int, body: PlaybookDelta):
-    """One delta of the playbook from the agent of the review run this worker holds, in a transaction of its own: the
-    entry, and its id."""
     async with UnitOfWork(engine) as conn:
         run = await held_review_run(conn, user, run_id)
         access = await writer_of(conn, run)
@@ -146,9 +119,6 @@ async def record_delta(engine: AsyncEngine, request, user: Principal, run_id: in
         text = f"playbook entry {playbook.ref(entry_id)} {what[body.op]}: {row.text}"
         await write_event(conn, run_id, {"text": text, "playbook": entry_id, "op": body.op})
         return _entry(row), entry_id
-
-
-# Reading
 
 
 async def entries_of(conn: AsyncConnection, access: ProjectAccess, through: str | None) -> list:
@@ -179,7 +149,6 @@ async def playbook_view(
 async def read_playbook(
     engine: AsyncEngine, user: Principal, project: str, sink: str | None, *, lens: str | None, retired: bool
 ) -> PlaybookView:
-    """``playbook_view``, in a transaction of its own."""
     async with UnitOfWork(engine) as conn:
         return await playbook_view(conn, user, project, sink, lens=lens, retired=retired)
 
@@ -187,9 +156,6 @@ async def read_playbook(
 async def for_prompt(
     conn: AsyncConnection, access: ProjectAccess, lenses: list[str], run_id: int | None = None
 ) -> list[str]:
-    """The lines of the playbook in the prompt of a review run of ``lenses``, as its owner (``access``) reads it; with
-    ``run_id``, the ids of the entries they show go into the log of that run (``playbook_shown``), which ``exposed``
-    reads once it is done."""
     through = access.rules.hub_sink.sink if access.rules.hub_sink else None
     rows = await entries_of(conn, access, through)
     shown = playbook.ranked([row._mapping for row in rows], lenses)[: playbook.MAX_SHOWN]
@@ -200,12 +166,7 @@ async def for_prompt(
     return [playbook.line_of(entry) for entry in shown]
 
 
-# The maintenance
-
-
 async def exposed(conn: AsyncConnection, run_id: int, project_id: int) -> list[int]:
-    """Review run ``run_id`` of project ``project_id`` is done: one more on ``prompt_exposures`` of each entry its
-    prompt showed, as its last ``playbook_shown`` names them, then ``retire_due``; the entries it retired."""
     shown = await store.last_shown(conn, run_id)
     ids = [item for item in shown or [] if isinstance(item, int) and not isinstance(item, bool)]
     if ids:
@@ -214,19 +175,12 @@ async def exposed(conn: AsyncConnection, run_id: int, project_id: int) -> list[i
 
 
 async def exposure_limit_of(conn: AsyncConnection, project_id: int) -> int:
-    """The review runs that show an entry never found helpful before it is retired: the charter's
-    ``evolve.exposure_limit``, ``playbook.EXPOSURE_LIMIT`` when it says none; 0 retires none that way."""
     body = await store.newest_charter_body(conn, project_id) or {}
     held = (body.get("evolve") or {}).get("exposure_limit") if isinstance(body, dict) else None
     return held if isinstance(held, int) and not isinstance(held, bool) and held >= 0 else playbook.EXPOSURE_LIMIT
 
 
 async def retire_due(conn: AsyncConnection, project_id: int, exposure_limit: int | None = None) -> list[int]:
-    """Retire each live entry of project ``project_id`` that ``playbook.due_retires`` names, under the rows' locks,
-    with a delta ``retire`` of actor CURATOR_ACTOR and no run: the one that holds until a proposal whose change is
-    merged (its ``until_proposal_id``, else what its text says, for an entry older than the column), and the one shown
-    in ``exposure_limit`` review runs that none found helpful (``exposure_limit_of`` when None). The ids it retired,
-    oldest first."""
     if exposure_limit is None:
         exposure_limit = await exposure_limit_of(conn, project_id)
     entries = await store.lock_live(conn, project_id)

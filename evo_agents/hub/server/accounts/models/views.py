@@ -15,8 +15,8 @@ from evo_agents.hub.server.errors import ErrorBody
 
 REFUSALS: dict[int | str, dict[str, Any]] = {403: {"model": ErrorBody}, 404: {"model": ErrorBody}}
 DAY, WEEK = timedelta(days=1), timedelta(days=7)
-TAKEN_BY = ("secret", GATEWAY)  # the leases that say a run took an account: of its value, or through the gateway
-MAX_SWITCHES = 50  # usage limits of one run the route lists, the latest
+TAKEN_BY = ("secret", GATEWAY)
+MAX_SWITCHES = 50
 
 
 class AccountUsageWindow(BaseModel):

@@ -1,9 +1,4 @@
-"""The claims of a canvas as versioned records (``ClaimStore``, a ``VersionedStore``): a change names the rev it was
-read at (``base_rev``), and the claim's rev goes up by an UPDATE that holds only while the rev is still that one, in
-the transaction that writes the rev. A write on claims changed since is refused with, per claim, the rev asked for,
-the rev it is at, who changed it, both contents and what differs (``stale``). A new claim is kept at rev 1
-(``create``).
-"""
+"""The claims of a canvas as versioned records (``ClaimStore``): a change names the rev it was read at."""
 
 from __future__ import annotations
 
@@ -21,8 +16,6 @@ from evo_agents.hub.tables import core as tables
 
 
 class ClaimStore(VersionedStore[int, ClaimRow]):
-    """The claims of canvas ``canvas_id`` of project ``project_id``, by number, at their rev."""
-
     noun: ClassVar[str] = "claim"
 
     def __init__(self, project_id: int, canvas_id: int):
@@ -37,7 +30,6 @@ class ClaimStore(VersionedStore[int, ClaimRow]):
         return row.rev
 
     async def stale(self, conn: AsyncConnection, key: int, row: ClaimRow, base: int) -> dict:
-        """What a member reads when claim ``row`` changed since ``base``: both contents, who changed it, the diff."""
         before = await store.rev(conn, row.id, base) if base < row.rev else None
         [last] = await store.revs(conn, row.id, since=row.rev)
         current = row.content()
@@ -58,8 +50,6 @@ class ClaimStore(VersionedStore[int, ClaimRow]):
     async def insert(
         self, conn: AsyncConnection, key: int, row: ClaimRow | None, version: int, values: NextRev
     ) -> None:
-        """Move claim ``row`` to ``values.after`` as rev ``version``, while it is still at ``row.rev``; its open
-        proposals go stale, made at a rev it no longer is at."""
         if row is None:
             raise ValueError(f"claim {key} is new: ClaimStore.create keeps it")
         k, r = tables.canvas.claims, tables.canvas.revs
@@ -73,7 +63,7 @@ class ClaimStore(VersionedStore[int, ClaimRow]):
         )
         if await conn.scalar(moved) is None:
             raise CanvasError(409, f"{row.code} changed since rev {row.rev}: read it again")
-        p = tables.canvas.proposals  # a proposal made at an older rev can no longer be accepted
+        p = tables.canvas.proposals
         await conn.execute(update(p).where(p.c.claim_id == row.id, p.c.status == "open").values(status="stale"))
         await conn.execute(
             insert(r).values(
@@ -91,7 +81,6 @@ class ClaimStore(VersionedStore[int, ClaimRow]):
     async def create(
         self, conn: AsyncConnection, canvas: CanvasRow, number: int, content: Content, values: NextRev
     ) -> int:
-        """Keep claim ``number`` of ``canvas`` with ``content`` at rev 1, under the canvas's label; its id."""
         k, r = tables.canvas.claims, tables.canvas.revs
         row = {
             "project_id": self.project_id,
@@ -122,29 +111,23 @@ def _columns(content: Content) -> dict:
 
 
 async def next_number(conn: AsyncConnection, project_id: int) -> int:
-    """The number the next claim of project ``project_id`` takes."""
     k = tables.canvas.claims
     last = await conn.scalar(select(func.max(k.c.number)).where(k.c.project_id == project_id))
     return int(last or 0) + 1
 
 
 async def next_position(conn: AsyncConnection, canvas_id: int, cell: str) -> int:
-    """The place at the end of cell ``cell`` of canvas ``canvas_id``."""
     k = tables.canvas.claims
     last = await conn.scalar(select(func.max(k.c.position)).where(k.c.canvas_id == canvas_id, k.c.cell == cell))
     return 0 if last is None else int(last) + 1
 
 
 async def claim_count(conn: AsyncConnection, canvas_id: int) -> int:
-    """How many claims canvas ``canvas_id`` holds, archived ones included."""
     k = tables.canvas.claims
     return int(await conn.scalar(select(func.count()).select_from(k).where(k.c.canvas_id == canvas_id)) or 0)
 
 
 async def command_revs(conn: AsyncConnection, canvas_id: int, user_id: int | None) -> list[Any]:
-    """Every rev of each claim of canvas ``canvas_id`` an agent wrote for ``user_id`` in a chat command, by claim
-    number and rev: its number, rev, change, the rev it undid, whether it is one of those (``mine``) and the chat
-    message that asked for it."""
     r, k = tables.canvas.revs, tables.canvas.claims
     mine = (r.c.actor == "agent") & (r.c.user_id == user_id) & r.c.chat_message_id.is_not(None)
     touched = select(r.c.claim_id).join_from(r, k, k.c.id == r.c.claim_id).where(k.c.canvas_id == canvas_id, mine)

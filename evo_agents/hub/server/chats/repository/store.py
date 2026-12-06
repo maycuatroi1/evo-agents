@@ -1,18 +1,4 @@
-"""What changes a group chat (``evo_agents.hub.chats``) in the database: its members, its messages with their mentions,
-the reactions on them, the events its stream sends and the notices it sends, each in the caller's transaction.
-
-Every change writes one event of the chat (chat_events), numbered by the chat (``chats.event_seq``, counted under its
-row lock, so a reader never sees a number before the ones below it), and notifies CHANNEL with the chat's id once the
-transaction commits, which wakes the chat's streams (``chats.service.events.ChatStreams``) on the api process's
-one LISTEN. A message is numbered by the event that brought it; ``chats.service.posting`` stores it with
-``message_row`` and hands it to the plugins, the builds of the knowledge graph and the bridges in the same transaction.
-What changes the progress of a chat run under its messages (``chats.service.progress``) wakes them with no event
-(``wake``).
-
-``status_reaction`` is how a run of an agent marks the message that started it as the run moves (``chats.
-STATUS_REACTIONS``): by rule, with no model. A run calls it in the transaction that moves it, so this module imports
-neither the notifications nor the runs (``chats.service.notices`` sends the notices).
-"""
+"""The writes that change a group chat: members, messages, mentions, reactions, events and notices."""
 
 from __future__ import annotations
 
@@ -30,21 +16,16 @@ from evo_agents.hub.server.chats.repository import bridge_events as chat_bridge_
 from evo_agents.hub.server.chats.repository.views import profiles_by_id
 from evo_agents.hub.tables import core as tables
 
-CHANNEL = "evo_chat_events"  # notified with a chat's id when an event of it is written, so its streams look again
-
-
-# Events
+CHANNEL = "evo_chat_events"
 
 
 async def next_seq(conn: AsyncConnection, chat_id: int) -> int:
-    """The chat's next event number, its row locked until the caller's transaction ends."""
     c = tables.chats
     statement = update(c).values(event_seq=c.c.event_seq + 1).where(c.c.id == chat_id).returning(c.c.event_seq)
     return (await conn.execute(statement)).scalar_one()
 
 
 async def write_event(conn: AsyncConnection, chat_id: int, kind: str, body: dict, seq: int | None = None) -> int:
-    """Write an event of chat ``chat_id`` (numbered ``seq``, or the next number) and wake its streams; its seq."""
     if seq is None:
         seq = await next_seq(conn, chat_id)
     await conn.execute(insert(tables.chat_events).values(chat_id=chat_id, seq=seq, kind=kind, body=body))
@@ -53,22 +34,15 @@ async def write_event(conn: AsyncConnection, chat_id: int, kind: str, body: dict
 
 
 async def wake(conn: AsyncConnection, chat_id: int) -> None:
-    """Wake the streams of chat ``chat_id`` once the caller's transaction commits: one that writes no event, such as
-    a move of a chat run, changes what they show (``chats.service.progress``). The equal wake-ups of one transaction go
-    out as one (``evo_agents.hub.wake``)."""
     await wakeups.notify(conn, CHANNEL, str(chat_id))
 
 
 async def wake_run_chat(conn: AsyncConnection, run_id: int) -> None:
-    """``wake`` the chat of run ``run_id`` when it is a chat run; nothing for a run of another kind."""
     r = tables.runs
     query = select(r.c.chat_id).where(r.c.id == run_id, r.c.kind == "chat", r.c.chat_id.is_not(None))
     chat_id = (await conn.execute(query)).scalar_one_or_none()
     if chat_id is not None:
         await wake(conn, chat_id)
-
-
-# Members
 
 
 async def add_member(
@@ -80,8 +54,6 @@ async def add_member(
     added_by: int | None,
     added_by_run_id: int | None = None,
 ) -> datetime | None:
-    """Make a person or an agent a member of the chat: when they were added, None when they were in it already.
-    Someone who left is a member again, added now."""
     m = tables.chat_members
     key = m.c.user_id if user_id is not None else m.c.profile_id
     values = {"added_by": added_by, "added_by_run_id": added_by_run_id, "added_at": func.now(), "removed_at": None}
@@ -95,8 +67,6 @@ async def add_member(
 
 
 async def remove_member(conn: AsyncConnection, chat_id: int, *, user_id=None, profile_id=None) -> bool:
-    """Take a person or an agent out of the chat, with the shares that go with them (``unshare``); whether they were in
-    it."""
     m = tables.chat_members
     key = m.c.user_id == user_id if user_id is not None else m.c.profile_id == profile_id
     statement = (
@@ -114,8 +84,6 @@ async def remove_member(conn: AsyncConnection, chat_id: int, *, user_id=None, pr
 async def share_label(
     conn: AsyncConnection, chat_id: int, project_id: int, user_ids: list[int], shared_by: int
 ) -> list[int]:
-    """Share project ``project_id``'s part of the chat's label with the people ``user_ids`` (chat_label_shares,
-    ``chats.service.access``), as ``shared_by``; the people it was not shared with before."""
     if not user_ids:
         return []
     s = tables.chat_label_shares
@@ -128,8 +96,6 @@ async def share_label(
 
 
 async def unshare(conn: AsyncConnection, chat_id: int, *, user_id=None, profile_id=None) -> None:
-    """Drop the shares that go when a member leaves the chat: a person's own, or, once the agent ``profile_id`` left,
-    those of its project when the chat has no agent of that project any more."""
     s, m, ap = tables.chat_label_shares, tables.chat_members, tables.agent_profiles
     if user_id is not None:
         await conn.execute(delete(s).where(s.c.chat_id == chat_id, s.c.user_id == user_id))
@@ -145,12 +111,10 @@ async def unshare(conn: AsyncConnection, chat_id: int, *, user_id=None, profile_
 
 
 async def member_event(conn: AsyncConnection, chat_id: int, kind: str, member: ChatAuthor, by: str | None) -> int:
-    """The event of a person or an agent added to the chat or removed from it (member_added, member_removed)."""
     return await write_event(conn, chat_id, kind, {"member": member.model_dump(mode="json"), "by": by})
 
 
 async def mark_read(conn: AsyncConnection, member_id: int, seq: int) -> int:
-    """Move how far a member read to ``seq`` when it is further; how far they read now."""
     m = tables.chat_members
     statement = (
         update(m)
@@ -159,9 +123,6 @@ async def mark_read(conn: AsyncConnection, member_id: int, seq: int) -> int:
         .returning(m.c.last_read_seq)
     )
     return (await conn.execute(statement)).scalar_one()
-
-
-# Messages
 
 
 async def message_row(
@@ -178,9 +139,6 @@ async def message_row(
     copied_from_id: int | None = None,
     guest_name: str | None = None,
 ) -> tuple[int, int]:
-    """Store a message of a person, an agent, a guest (``guest_name``) or the hub (none of them) in the chat, with the
-    chat's label now, and its event: (its id, its seq). ``chats.service.posting.insert_message`` hands it on.
-    """
     seq = await next_seq(conn, chat.chat_id)
     cm = tables.chat_messages
     statement = (
@@ -207,14 +165,9 @@ async def message_row(
 
 
 async def insert_mentions(conn: AsyncConnection, message_id: int, mentions: list[dict]) -> None:
-    """Keep what message ``message_id`` mentions: dicts of name, via, user_id, profile_id, refusal and the run it made
-    (run_id, none when left out), in order."""
     if mentions:
         rows = [{"message_id": message_id, "ordinal": n, "run_id": None, **m} for n, m in enumerate(mentions)]
         await conn.execute(insert(tables.chat_mentions), rows)
-
-
-# Reactions
 
 
 def _reactor(user_id: int | None, profile_id: int | None):
@@ -243,7 +196,6 @@ async def put_reaction(
     user_id: int | None = None,
     profile_id: int | None = None,
 ) -> bool:
-    """Put ``emoji`` of a person or an agent on a message, with its event; whether it was not there already."""
     r = tables.chat_reactions
     key = r.c.user_id if user_id is not None else r.c.profile_id
     statement = (
@@ -268,7 +220,6 @@ async def take_reaction(
     user_id: int | None = None,
     profile_id: int | None = None,
 ) -> bool:
-    """Take ``emoji`` of a person or an agent off a message, with its event; whether it was there."""
     r = tables.chat_reactions
     statement = (
         delete(r)
@@ -295,11 +246,6 @@ async def _reaction_event(conn, chat_id: int, kind: str, message_id: int, emoji:
 async def status_reaction(
     conn: AsyncConnection, *, message_id: int, profile_id: int, state: str, lost: bool = False
 ) -> str | None:
-    """Mark message ``message_id`` with the reaction of agent ``profile_id`` for a run of it that moved to ``state``,
-    by rule (``chats.status_reaction``): the eyes when a worker claimed it (leased), a check mark when it is done, a
-    cross when it failed, a stop sign when it was cancelled, each taking the eyes off; a run ``lost`` on its last
-    attempt only takes them off. The emoji put, or None when the state puts none or it was there already. No model is
-    asked anything."""
     found = chats.status_reaction(state, lost=lost)
     if found is None:
         return None

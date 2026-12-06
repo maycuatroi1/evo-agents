@@ -18,25 +18,20 @@ from evo_agents.hub.kg.store.rows import MAIN
 from evo_agents.hub.server.kg.models.graph import BUILDS_LIMIT, Build, Job
 from evo_agents.hub.tables import core as tables
 
-# Runs
-
 
 async def knowledge(conn: AsyncConnection, project_id: int) -> dict | None:
-    """The knowledge config the project's builds read; None before its first push."""
     configs = tables.kg_configs
     row = (await conn.execute(select(configs.c.knowledge).where(configs.c.project_id == project_id))).one_or_none()
     return None if row is None else row[0]
 
 
 async def run_ids(conn: AsyncConnection, runs, project_id: int) -> list[str]:
-    """The run ids of the project in ``runs`` (kg_ingests or kg_pending_runs), as text, in order."""
     run_id = cast(runs.c.run_id, Text).label("run_id")
     query = select(run_id).where(runs.c.project_id == project_id).order_by(run_id)
     return list((await conn.execute(query)).scalars().all())
 
 
 async def missing(conn: AsyncConnection, project_id: int, hashes) -> list[str]:
-    """The hashes of ``hashes`` the project holds no blob of, sorted, each once."""
     blobs = tables.blobs
     wanted = func.unnest(literal(sorted(set(hashes)), ARRAY(Text))).table_valued("sha256").render_derived("r")
     held = exists().where(blobs.c.project_id == project_id, blobs.c.sha256 == wanted.c.sha256)
@@ -45,7 +40,6 @@ async def missing(conn: AsyncConnection, project_id: int, hashes) -> list[str]:
 
 
 async def blob_size(conn: AsyncConnection, project_id: int, sha256: str) -> int | None:
-    """The size of the project's blob ``sha256``; None when it holds none."""
     blobs = tables.blobs
     query = select(blobs.c.size).where(blobs.c.project_id == project_id, blobs.c.sha256 == sha256)
     row = (await conn.execute(query)).one_or_none()
@@ -53,7 +47,6 @@ async def blob_size(conn: AsyncConnection, project_id: int, sha256: str) -> int 
 
 
 async def delete_upload(conn: AsyncConnection, project_id: int, upload_id: uuid.UUID, user_id: int) -> str | None:
-    """Delete the row of an upload ``user_id`` asked for; its declared SHA-256, None when there was none."""
     uploads = tables.blob_uploads
     row = (
         await conn.execute(
@@ -70,7 +63,6 @@ async def delete_upload(conn: AsyncConnection, project_id: int, upload_id: uuid.
 
 
 def facts(columns) -> tuple:
-    """The columns of kg_pending_runs or kg_ingests that hold a run's facts (``kg_ingest.RunFacts.columns``)."""
     return (
         columns.status,
         columns.lineage,
@@ -84,12 +76,10 @@ def facts(columns) -> tuple:
 
 
 def _held_log(runs, project_id: int, run_id: uuid.UUID, *columns):
-    """``columns`` of the run in ``runs`` (kg_ingests or kg_pending_runs)."""
     return select(*columns).where(runs.c.project_id == project_id, runs.c.run_id == run_id)
 
 
 async def held_logs(conn: AsyncConnection, project_id: int, run_id: uuid.UUID):
-    """(the row of the run's log in kg_ingests, its row in kg_pending_runs with its blobs), each None when not held."""
     ingests, pending_runs = tables.kg_ingests, tables.kg_pending_runs
     ingested = (await conn.execute(_held_log(ingests, project_id, run_id, ingests.c.log_sha256))).one_or_none()
     pending = (
@@ -99,7 +89,6 @@ async def held_logs(conn: AsyncConnection, project_id: int, run_id: uuid.UUID):
 
 
 async def add_pending(conn: AsyncConnection, **values) -> None:
-    """A row of kg_pending_runs, unless the run has one."""
     pending_runs = tables.kg_pending_runs
     await conn.execute(
         pg_insert(pending_runs)
@@ -109,7 +98,6 @@ async def add_pending(conn: AsyncConnection, **values) -> None:
 
 
 async def locked_pending(conn: AsyncConnection, project_id: int, run_id: uuid.UUID):
-    """(source, log_sha256, log_size, blobs, *the facts) of the pending run, locked for update; None for none."""
     pending_runs = tables.kg_pending_runs
     p = pending_runs.c
     query = _held_log(pending_runs, project_id, run_id, p.source, p.log_sha256, p.log_size, p.blobs, *facts(p))
@@ -117,14 +105,12 @@ async def locked_pending(conn: AsyncConnection, project_id: int, run_id: uuid.UU
 
 
 async def ingested(conn: AsyncConnection, project_id: int, run_id: uuid.UUID) -> bool:
-    """Whether the run is in the project's corpus."""
     ingests = tables.kg_ingests
     query = _held_log(ingests, project_id, run_id, literal(1)).select_from(ingests)
     return (await conn.execute(query)).one_or_none() is not None
 
 
 async def ingest(conn: AsyncConnection, project_id: int, run_id: uuid.UUID, **values) -> None:
-    """Move the pending run into kg_ingests, with ``values``."""
     ingests, pending_runs = tables.kg_ingests, tables.kg_pending_runs
     await conn.execute(
         pg_insert(ingests)
@@ -136,13 +122,7 @@ async def ingest(conn: AsyncConnection, project_id: int, run_id: uuid.UUID, **va
     )
 
 
-# Builds
-
-
 def graph_kept(builds):
-    """Whether a row of ``builds`` (kg_builds) is a succeeded build whose graph the hub's tables hold, or held until a
-    newer build replaced it: the build of the project's main head (``GraphStore.write``) or an older one. A
-    reader's snapshot may still be of an older one while the newest is loaded."""
     heads = tables.kg_graph_heads
     head = (
         select(heads.c.build_id)
@@ -160,7 +140,6 @@ async def find_builds(
     status: str | None = None,
     limit: int = BUILDS_LIMIT,
 ) -> list[Build]:
-    """The project's builds, newest first: only ``build_id`` and only those with ``status`` when given."""
     b, users = tables.kg_builds, tables.users
     query = (
         select(
@@ -198,7 +177,6 @@ async def find_builds(
 
 
 async def queued_jobs(conn: AsyncConnection, project: str) -> list[Job]:
-    """The build jobs of the project still in the queue, waiting or running, with the build each one runs."""
     j, b = procrastinate_jobs, tables.kg_builds
     query = (
         select(j.c.id.label("job_id"), cast(j.c.status, Text).label("status"), b.c.id.label("build_id"))
@@ -210,9 +188,6 @@ async def queued_jobs(conn: AsyncConnection, project: str) -> list[Job]:
 
 
 async def built_graphs(conn: AsyncConnection, project_id: int, limit: int) -> list[BuiltGraph]:
-    """The successful builds of a project whose graph the hub's tables hold or held (``graph_kept``), newest first, at
-    most ``limit``: what the tools here and the web's graph pages (``evo_agents.hub.server.kg.routes.web``) read from. It
-    lives here rather than in ``evo_agents.hub.kg.serve.graph``, which imports no database library."""
     builds = tables.kg_builds
     query = (
         select(

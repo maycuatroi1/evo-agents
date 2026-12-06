@@ -1,14 +1,4 @@
-"""Work a direct chat hands an agent system (``docs/hub.md``, Direct chats and Work chats). A person's message in a
-direct chat, Home's included, that mentions agents the chat does not have goes, for each of them that is in an agent
-system (``system_traces.system_for``), to the system's entry agent instead of to the agent: in the person's direct
-chat with the entry agent (this chat when it is the entry agent's), as the person's message there, whose run opens a
-trace (``system_traces.join``). That trace's work chat (``work_chats.open_work``) gets a copy of the message on its
-main line, and the entry agent hands the work on from there; the agents named are not woken. The mention of each
-keeps the entry agent's run, or why it made none.
-
-An agent of no system, or of a system with no entry agent, still opens the group of the thread (``chats.service.groups``),
-and a group a thread opened before is left as it is: only the agents of no system go to it.
-"""
+"""Work a direct chat hands an agent system, through its entry agent (``docs/hub.md``, Direct chats and Work chats)."""
 
 from __future__ import annotations
 
@@ -37,9 +27,6 @@ log = logging.getLogger(__name__)
 
 @dataclass(frozen=True)
 class Message:
-    """A person's message of a direct chat: the chat, its id and thread root, its text, and the credential kind the
-    work it hands is dispatched with (runs.dispatched_via)."""
-
     chat: ChatAccess
     message_id: int
     root_id: int
@@ -49,9 +36,6 @@ class Message:
 
 @dataclass(frozen=True)
 class Routed:
-    """Where the work went: the system, its entry agent and run, and the work chat (None when the run is in no
-    trace), with its title."""
-
     system: str
     entry: str
     run_id: int
@@ -59,7 +43,6 @@ class Routed:
     title: str
 
     def note(self, names: list[str]) -> str:
-        """The hub's line in the message's thread: where the work of the agents ``names`` went."""
         who = ", ".join(f"@{name}" for name in names)
         if self.work_chat_id is None:
             return f"{who} of agent system {self.system}: the work went to its entry agent @{self.entry}."
@@ -68,8 +51,6 @@ class Routed:
 
 
 async def _system_of(conn: AsyncConnection, profile_id: int) -> tuple[SystemRef, Profile] | None:
-    """(the system agent ``profile_id`` is in, its entry agent); None for an agent of no system, or of a system with
-    no entry agent that takes work."""
     profile = await by_id(conn, profile_id)
     if profile is None or profile.deleted_at is not None:
         return None
@@ -86,8 +67,6 @@ async def _system_of(conn: AsyncConnection, profile_id: int) -> tuple[SystemRef,
 async def _place(
     conn: AsyncConnection, message: Message, user: Principal, entry: Profile
 ) -> tuple[ChatAccess, int, int]:
-    """(the chat, message and thread root the entry agent takes the work in): the message itself when the direct chat
-    is the entry agent's, else the person's words in their direct chat with it, outside a thread."""
     if await rows.direct_profile(conn, message.chat.chat_id) == entry.id:
         return message.chat, message.message_id, message.root_id
     chat_id, _ = await direct_chat(conn, user, entry.handle)
@@ -99,8 +78,6 @@ async def _place(
 async def _to_entry(
     conn: AsyncConnection, message: Message, user: Principal, held: SystemRef, entry: Profile
 ) -> Routed | str:
-    """The work of ``message`` handed to ``entry``, and the work chat of the trace its run is in; why not, in a
-    savepoint rolled back then."""
     nested = await conn.begin_nested()
     work, title = None, ""
     try:
@@ -126,9 +103,6 @@ async def _to_entry(
 
 
 async def to_systems(conn: AsyncConnection, message: Message, user: Principal, kept: list[dict]) -> list[str]:
-    """Hand the work of the mentions ``kept`` of a direct chat's ``message`` that name agents of a system, not in the
-    chat, to that system's entry agent (see the module's docstring); the hub's lines for the thread. Each such mention
-    gets ``run_id``, the entry agent's run, or None and its refusal; the others are left as they are."""
     if message.chat.kind != chats.DIRECT:
         return []
     systems: dict[int, tuple[SystemRef, Profile, list[dict]]] = {}

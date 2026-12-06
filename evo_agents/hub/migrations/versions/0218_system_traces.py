@@ -1,15 +1,4 @@
-"""Traces of agent systems and the briefs of asks: system_traces, system_spans, agent_ask_briefs.
-
-Revision ID: 0218
-Revises: 0217
-Create Date: 2026-11-07
-
-A person's message to the entry agent of an agent system opens a trace (plan multi-agent-systems, step 3,
-``evo_agents.hub.tables_traces``); each run of it, and each ask, mention, forward and query of a knowledge graph in it,
-is a span. A partial unique index keeps one invoke_agent span a run. An ask with a brief keeps it for the run it made.
-
-Going back drops the three tables.
-"""
+"""Traces of agent systems and the briefs of asks: system_traces, system_spans, agent_ask_briefs."""
 
 import sqlalchemy as sa
 from alembic import op

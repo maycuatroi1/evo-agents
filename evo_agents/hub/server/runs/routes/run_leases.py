@@ -1,19 +1,5 @@
-"""The owner's view of a run's leases: GET /v1/projects/{p}/runs/{id}/credentials, the leases ``credentials`` handed
-out, given back or not (``docs/credentials.md``, section "What a run got").
-
-GET /v1/projects/{p}/runs/{id}/credentials lists every lease the run got, given back or not, for the member who
-dispatched it: the secret's name or ``github-app:<account>``, provider, kind, target (the variable, or the origins it
-answered for), the worker, and when it was issued, ends and was revoked; never a value, sealed or not. The run must be
-one the caller may read (``runs.readable_run``: 404 otherwise); another member, a hub admin included, gets 403, since
-the leases name the owner's secrets as GET /v1/secrets does to the owner alone. A lease of an account of the run's
-agent (``agent_accounts``) is named ``@<handle>:<name>``, which no secret of the owner can be. A run on a provider
-account's model (``evo_agents.hub.gateway_runs``) shows provider and kind ``gateway``: its key of the gateway as
-``gateway:<model>``, and each provider account that key reaches by the account's name, the target being the model. A
-run that runs as its owner shows the lease of its token of the hub as ``run-access:<owner>``, provider run-access and
-kind hub (``runs.service.access``), and a KG run the lease of its own as ``kg-run:<project>`` (``kg_run_access``). Each
-lease names the agent profile and version it was handed out under (``evo_agents.hub.profiles``), null for one from
-before schema 0030.
-"""
+"""The owner's view of a run's leases: GET /v1/projects/{p}/runs/{id}/credentials, never a value (docs/credentials.md,
+section What a run got)."""
 
 from __future__ import annotations
 

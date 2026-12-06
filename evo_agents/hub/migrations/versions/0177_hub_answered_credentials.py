@@ -1,17 +1,4 @@
-"""The hub answers a credential request its owner's secret covers.
-
-Revision ID: 0177
-Revises: 0176
-Create Date: 2026-10-28
-
-When a run asks for a credential that a secret of its owner's sets, the hub answers the decision itself
-(``evo_agents.hub.server.credential_resolver``): answered by nobody, as a wait is. decisions_answerer_check, which 0140
-made to let only a wait be answered by nobody, takes a credential request too: a decision of category credential that
-holds a ``credential_request``. The names below are copies of 0140's, never imports.
-
-Going back gives each credential request the hub answered its asked_of, else the owner of its run, as the one who
-answered it, and puts 0140's check back.
-"""
+"""The hub answers a credential request its owner's secret covers."""
 
 import sqlalchemy as sa
 from alembic import op

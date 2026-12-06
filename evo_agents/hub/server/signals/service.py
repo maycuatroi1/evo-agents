@@ -28,13 +28,10 @@ from evo_agents.hub.server.signals.models import (
 )
 
 NOUN = Noun("a signal", "the signals")
-READERS = ProjectScope("reader", NOUN)  # 404 without a grant (``project_access``), 403 for a hub admin without one
+READERS = ProjectScope("reader", NOUN)
 
 
 class KeysScope(ProjectScope):
-    """Who may read or change the registry of keys or the ingest keys: a member who holds the role, the agent of a
-    run too; the refusal names what they wanted (``what``) and the role they hold."""
-
     def __init__(self, role: Role, what: str):
         super().__init__(role, NOUN)
         self.what = what
@@ -54,12 +51,7 @@ INGEST_CREATORS = KeysScope("admin", "creating an ingest key")
 INGEST_REVOKERS = KeysScope("admin", "revoking an ingest key")
 
 
-# Pushing
-
-
 async def _member(engine: AsyncEngine, user: Principal, project: str) -> signals.Pusher:
-    """The pusher of a batch a member sends: the writer role and a hub sink that takes the project's default label,
-    as for any push."""
     async with UnitOfWork(engine) as conn:
         access = await project_access(conn, user, project)
         access.push_label(None)
@@ -72,8 +64,6 @@ async def _member(engine: AsyncEngine, user: Principal, project: str) -> signals
 async def push(
     engine: AsyncEngine, token: str | None, user: Principal | None, project: str, items: list[SignalIn], days: int
 ) -> signals.Pushed:
-    """Store a batch of signals of the project, sent with ingest key ``token`` or by member ``user``, each item
-    checked on its own; ``signals.SignalError`` for a refusal of the whole batch."""
     if token is not None:
         pusher = await signals.open_ingest(engine, token, project)
     else:
@@ -83,12 +73,7 @@ async def push(
         return await signals.push(conn, pusher, items, days)
 
 
-# Reading
-
-
 def readable(access: ProjectAccess, sink: str | None) -> list[tuple[str, str]]:
-    """The (level, location) pairs of the project's ladder that a label of this project with them may be read at,
-    by the member, through ``sink`` or else the project's hub sink."""
     through = sink or (access.rules.hub_sink.sink if access.rules.hub_sink else None)
     if through is None:
         return []
@@ -111,7 +96,6 @@ async def listed(
     tenant: str | None,
     limit: int,
 ) -> list[Signal]:
-    """The project's signals the member may read through ``sink`` (else the project's hub sink), newest first."""
     access = scope.access
     pairs = readable(access, sink)
     rows = await signals.signal_rows(
@@ -119,9 +103,6 @@ async def listed(
     )
     through = sink or (access.rules.hub_sink.sink if access.rules.hub_sink else "")
     return [Signal(**row._mapping) for row in rows if access.visible(row.label, through)]
-
-
-# The registry of keys
 
 
 def _level(access: ProjectAccess, level: str | None, what: str) -> str | None:
@@ -132,12 +113,10 @@ def _level(access: ProjectAccess, level: str | None, what: str) -> str | None:
 
 
 async def keys(scope: Scope, archived: bool) -> list[SignalKey]:
-    """The keys of the project's registry, by name; the archived ones too with ``archived``."""
     return [SignalKey(**row._mapping) for row in await repository.keys(scope.conn, scope.access.project_id, archived)]
 
 
 async def add_key(scope: Scope, body: SignalKeyIn) -> SignalKey:
-    """Add a key to the project's registry; 409 when the name is taken, archived or not."""
     conn, access = scope.conn, scope.access
     level = _level(access, body.level, "level")
     held = await repository.key_held(conn, access.project_id, body.name)
@@ -148,12 +127,11 @@ async def add_key(scope: Scope, body: SignalKeyIn) -> SignalKey:
     await repository.add_key(conn, access.project_id, scope.user.user_id, values)
     await scope.auditor.record(audit.SIGNAL_KEY_ADD, f"{access.name} key={body.name}")
     row = await repository.key(conn, access.project_id, body.name)
-    assert row is not None  # written above
+    assert row is not None
     return SignalKey(**row._mapping)
 
 
 async def archive_key(scope: Scope, name: str) -> SignalKey:
-    """Archive key ``name``: it takes no new signal, and its signals stay; again, it changes nothing."""
     conn, access = scope.conn, scope.access
     if await repository.archive_key(conn, access.project_id, name, scope.user.user_id):
         await scope.auditor.record(audit.SIGNAL_KEY_ARCHIVE, f"{access.name} key={name}")
@@ -163,17 +141,12 @@ async def archive_key(scope: Scope, name: str) -> SignalKey:
     return SignalKey(**row._mapping)
 
 
-# Ingest keys
-
-
 async def ingest_keys(scope: Scope, revoked: bool) -> list[SignalIngestKey]:
-    """The project's ingest keys, oldest first, the revoked ones too with ``revoked``; never a token."""
     rows = await repository.ingest_keys(scope.conn, scope.access.project_id, revoked)
     return [SignalIngestKey(**row._mapping) for row in rows]
 
 
 async def create_ingest_key(scope: Scope, body: SignalIngestKeyIn) -> SignalIngestKeyIssued:
-    """A new ingest key for a service, with its token; 409 when the project has a live key of that name."""
     conn, access = scope.conn, scope.access
     max_level = _level(access, body.max_level, "max_level") or access.rules.default_label.get("level")
     if await repository.live_ingest_key(conn, access.project_id, body.name):
@@ -183,12 +156,11 @@ async def create_ingest_key(scope: Scope, body: SignalIngestKeyIn) -> SignalInge
     key_id = await repository.add_ingest_key(conn, scope.user.user_id, values, signals.hash_token(token))
     await scope.auditor.record(audit.SIGNAL_INGEST_CREATE, f"{access.name} ingest:{key_id} name={body.name}")
     row = await repository.ingest_key(conn, access.project_id, key_id)
-    assert row is not None  # written above
+    assert row is not None
     return SignalIngestKeyIssued(**row._mapping, token=token)
 
 
 async def revoke_ingest_key(scope: Scope, key_id: int) -> SignalIngestKey:
-    """Revoke ingest key ``key_id``: the next batch sent with it gets 401; again, it changes nothing."""
     conn, access = scope.conn, scope.access
     name = await repository.revoke_ingest_key(conn, access.project_id, key_id, scope.user.user_id)
     if name is not None:

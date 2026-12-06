@@ -11,12 +11,10 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 from evo_agents.hub.runs import core as runs
 from evo_agents.hub.tables import core as tables
 
-STEADY_GAP = timedelta(seconds=runs.STEADY_GAP_SECONDS)  # a worker beats when its last heartbeat came this recently
+STEADY_GAP = timedelta(seconds=runs.STEADY_GAP_SECONDS)
 
 
 async def finished_run(conn: AsyncConnection, run_id: int):
-    """What a follow-up of run ``run_id`` weighs: its project, plan, step, failure cause, worker and whether that
-    worker beats and is not revoked, session, and whether it finished within ``runs.FOLLOW_UP_KEEP``."""
     r, w = tables.runs, tables.workers
     recent = r.c.finished_at >= func.now() - runs.FOLLOW_UP_KEEP
     query = (
@@ -39,18 +37,12 @@ async def finished_run(conn: AsyncConnection, run_id: int):
 
 
 async def gone_on_from(conn: AsyncConnection, run_id: int) -> int | None:
-    """The latest run that goes on from run ``run_id``: a follow-up or a resume of it, or a rerun or a next attempt;
-    None for none."""
     r = tables.runs
     later = (r.c.resume_of_run_id == run_id) | (r.c.parent_run_id == run_id)
     return (await conn.execute(select(func.max(r.c.id)).where(later))).scalar_one()
 
 
 async def insert_follow_up(conn: AsyncConnection, old_id: int, follow_up: str) -> int:
-    """Write the follow-up of finished run ``old_id``, of its kind, plan, step, repos and settings, at the plan's
-    current revision; reopened, pinned to its worker in its session, else fresh, on any fitting worker in a new
-    session. It starts a new count of agent time and attempts, and runs in one session, as the owner's message is one
-    request, even for a plan run that ran a session for each step; its id."""
     r, pl = tables.runs, tables.plans
     reopened = follow_up == "reopened"
     source = select(
@@ -98,8 +90,6 @@ async def insert_follow_up(conn: AsyncConnection, old_id: int, follow_up: str) -
 
 
 async def stranded_follow_ups(conn: AsyncConnection, batch: int) -> list[int]:
-    """At most ``batch`` queued reopened follow-ups whose pinned worker was revoked, or sent no heartbeat for
-    ``runs.FOLLOW_UP_OFFLINE`` while they waited that long, their rows locked; the reaper sends them fresh."""
     r, w = tables.runs, tables.workers
     since = func.now() - runs.FOLLOW_UP_OFFLINE
     silent = func.coalesce(w.c.last_heartbeat_at < since, True) & (r.c.queued_at <= since)
@@ -115,7 +105,6 @@ async def stranded_follow_ups(conn: AsyncConnection, batch: int) -> list[int]:
 
 
 async def send_fresh(conn: AsyncConnection, run_id: int) -> None:
-    """Make queued follow-up ``run_id`` fresh: on any fitting worker, in a new session."""
     r = tables.runs
     await conn.execute(
         update(r)

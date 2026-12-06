@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from datetime import timedelta
 
-AWAY = timedelta(hours=8)  # a member seen on the hub more recently gets no summary push
-NOTICE = "today"  # runs.NOTICE_KINDS: the summary push
+AWAY = timedelta(hours=8)
+NOTICE = "today"
 TITLE = "Today on the hub"
-TODAY = "/today"  # the web's Today, which was Home until the chat home took "/"
+TODAY = "/today"

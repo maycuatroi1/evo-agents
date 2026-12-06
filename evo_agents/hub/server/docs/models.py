@@ -24,8 +24,8 @@ from evo_agents.hub.tables.areas.docs import (
 )
 
 SHA256 = r"^[0-9a-f]{64}$"
-Format = Literal["markdown", "html"]  # tables.areas.docs.FORMATS
-SINK_HEADER = "X-Evo-Sink"  # evo_agents.hub.server.plans.SINK_HEADER
+Format = Literal["markdown", "html"]
+SINK_HEADER = "X-Evo-Sink"
 RACE = "another save of the document took the same version number at the same moment: nothing was written; try again"
 IMAGE_BODY = {
     "requestBody": {
@@ -37,8 +37,6 @@ IMAGE_BODY = {
 
 
 class DocsError(Exception):
-    """Why the hub refuses a request about a document, with the HTTP status a route answers; nothing was written."""
-
     def __init__(self, status: int, message: str):
         super().__init__(message)
         self.status = status
@@ -47,8 +45,6 @@ class DocsError(Exception):
 
 @dataclass(frozen=True)
 class DocumentRow:
-    """A document with its latest version's number, author and time."""
-
     id: int
     slug: str
     title: str
@@ -58,13 +54,11 @@ class DocumentRow:
     created_at: datetime
     updated_by: str
     updated_at: datetime
-    format: str = "markdown"  # its latest version's
+    format: str = "markdown"
 
 
 @dataclass(frozen=True)
 class ImageRef:
-    """An image a version shows: the name its Markdown gives it, and the image."""
-
     name: str
     sha256: str
     media_type: str
@@ -73,8 +67,6 @@ class ImageRef:
 
 @dataclass(frozen=True)
 class VersionRow:
-    """A version of a document; ``body`` and ``images`` only when it was read whole (``version``)."""
-
     id: int
     number: int
     title: str
@@ -88,8 +80,6 @@ class VersionRow:
 
 @dataclass(frozen=True)
 class KgDocument:
-    """A document as the project's knowledge graph reads it: its latest version whole, with its author."""
-
     slug: str
     title: str
     label: dict
@@ -102,10 +92,6 @@ class KgDocument:
 
 @dataclass(frozen=True)
 class Draft:
-    """The next version of a document a save writes: ``content`` ({title, body, format, summary}) showing ``images``
-    ({name: sha256}), by ``author_id``; a new document's stored ``label``, and the latest version whole of one that
-    exists (``latest``), which the save compares it with."""
-
     content: dict[str, Any]
     images: dict[str, str]
     author_id: int
@@ -114,7 +100,6 @@ class Draft:
 
     @property
     def same_as_latest(self) -> bool:
-        """Whether the title, body, format and images are those of the latest version."""
         if self.latest is None:
             return False
         latest, content = self.latest, self.content
@@ -257,7 +242,6 @@ def image_url(project: str, slug: str, sha256: str) -> str:
 
 
 def page_url(project: str, slug: str, number: int) -> str:
-    """GET of an HTML version's page, pinned to that version."""
     return f"/v1/x/docs/{quote(project, safe='')}/documents/{quote(slug, safe='')}/page?version={number}"
 
 

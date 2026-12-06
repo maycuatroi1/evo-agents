@@ -13,7 +13,6 @@ from evo_agents.hub.tables import core as tables
 
 
 def _select():
-    """A problem at a revision, with its owner's and writer's logins."""
     p, r = tables.problems, tables.problem_revisions
     owner, writer = tables.users.alias("owner"), tables.users.alias("writer")
     return (
@@ -75,7 +74,6 @@ class ProblemStore(RevisionedStore):
         }
 
     async def next_rank(self, conn: AsyncConnection, project_id: int) -> int:
-        """After the project's open problems."""
         p, r = tables.problems, tables.problem_revisions
         query = (
             select(func.coalesce(func.max(r.c.rank), 0))
@@ -85,7 +83,6 @@ class ProblemStore(RevisionedStore):
         return min(int(await conn.scalar(query) or 0) + 1, problems.MAX_RANK)
 
     async def listed(self, conn: AsyncConnection, project_id: int, status: str | None = None) -> list:
-        """The project's problems at their newest revision, by rank then code; those of ``status`` alone when given."""
         p, r = tables.problems, tables.problem_revisions
         query = _select().where(p.c.project_id == project_id, r.c.revision == p.c.revision)
         if status is not None:
@@ -93,7 +90,6 @@ class ProblemStore(RevisionedStore):
         return list((await conn.execute(query.order_by(r.c.rank, p.c.number))).all())
 
     async def revisions_of(self, conn: AsyncConnection, problem_id: int) -> list:
-        """Every revision of problem ``problem_id``, the oldest first."""
         p, r = tables.problems, tables.problem_revisions
         return list((await conn.execute(_select().where(p.c.id == problem_id).order_by(r.c.revision))).all())
 
@@ -102,13 +98,11 @@ STORE = ProblemStore()
 
 
 async def evidence_sources(conn: AsyncConnection, problem_id: int) -> list:
-    """The kind and address of the source of each line of evidence of problem ``problem_id``."""
     e = tables.problem_evidence
     return list((await conn.execute(select(e.c.source_kind, e.c.source_uri).where(e.c.problem_id == problem_id))).all())
 
 
 async def answering_goals(conn: AsyncConnection, problem_id: int) -> list:
-    """The goals whose newest revision answers problem ``problem_id``, by number."""
     g, r = tables.goals, tables.goal_revisions
     query = (
         select(g.c.number, r.c.revision, r.c.statement, r.c.status)
@@ -120,8 +114,6 @@ async def answering_goals(conn: AsyncConnection, problem_id: int) -> list:
 
 
 async def linking_claims(conn: AsyncConnection, project_id: int, code: str) -> list:
-    """The claims of the project's canvases that link problem ``code``, neither archived nor in an archived canvas, by
-    canvas and number."""
     k, c = tables.canvas.claims, tables.canvas.canvases
     query = (
         select(c.c.slug, c.c.name, k.c.number, k.c.cell, k.c.status, k.c.confidence, k.c.text, k.c.label)
@@ -138,7 +130,6 @@ async def linking_claims(conn: AsyncConnection, project_id: int, code: str) -> l
 
 
 async def naming_plans(conn: AsyncConnection, project_id: int, code: str) -> list:
-    """The plans of the project whose body names problem ``code`` in its problems, by id."""
     plans = tables.plans
     query = (
         select(

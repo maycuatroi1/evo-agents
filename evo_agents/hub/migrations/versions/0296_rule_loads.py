@@ -1,17 +1,4 @@
-"""The rules each run loaded into its prompt, and those its budget cut.
-
-Revision ID: 0296
-Revises: 0295
-Create Date: 2026-12-04
-
-Plan corrections-reach-every-run, step 2. rule_loads holds one row per rule and run whose prompt the block of active
-rules was built for: the run, the rule, the revision read, the outcome (OUTCOMES: ``loaded`` into the prompt, or
-``cut`` because the block's budget was spent) and when. A run is built once per rule (``rule_loads_pkey``), so a run
-claimed again adds nothing. The rows go with their run and their rule. No older table changes, and this revision finds
-no row to fill.
-
-Going back drops the table.
-"""
+"""The rules each run loaded into its prompt, and those its budget cut."""
 
 import sqlalchemy as sa
 from alembic import op
@@ -22,7 +9,7 @@ branch_labels = None
 depends_on = None
 
 NAME = "rule_loads"
-OUTCOMES = ("loaded", "cut")  # evo_agents.hub.rules.LOAD_OUTCOMES
+OUTCOMES = ("loaded", "cut")
 
 
 def upgrade() -> None:

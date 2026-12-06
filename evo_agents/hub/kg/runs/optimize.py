@@ -1,14 +1,4 @@
-"""The numbers and gates of the KG optimize loop (``evo_agents.hub.server.kg.routes.optimize``), without the database: what a
-measure of the graph holds, how far a figure may move before the loop calls it a regression, whether search by
-meaning may be on (criterion a12 of plan kg-retrieval-quality), which weight of the asked column ranks best on the
-tune split, and the report the owner gets at the end of a run.
-
-A measure (``Measure``) is the holdout eval of one build asked twice, by words (BM25, the asked column at the weight in
-effect) and by words and meaning fused (None without vectors or the model), with the tune split asked at each
-candidate weight of the asked column. The loop only measures and hands the numbers on (``handover``). The noise of hit@5 is two standard errors of a proportion over the questions
-asked, at least NOISE_FLOOR_POINTS; the noise of the tokens per hit is the same share of their value, at least
-TOKEN_NOISE_FLOOR: an eval of a few dozen questions moves by more than a point between two builds of the same sources.
-"""
+"""The numbers and gates of the KG optimize loop, without the database."""
 
 from __future__ import annotations
 
@@ -16,27 +6,23 @@ import math
 import random
 from collections.abc import Mapping, Sequence
 
-NOISE_FLOOR_POINTS = 1.0  # hit@5, in percentage points: a change under this is noise however many questions
-TOKEN_NOISE_FLOOR = 0.05  # the tokens per hit: a change under this share is noise
-NOISE_SIGMAS = 2.0  # standard errors the noise spans
-SEMANTIC_GAIN_POINTS = 5.0  # a12: hit@5 by meaning and words at least this far above words alone
-SEMANTIC_P95_MS = 1000.0  # a12: kg_search on the hub answers within this at the 95th percentile
-WEIGHTS = (0.0, 0.5, 1.0, 2.0)  # the weights of the asked column the loop tries on the tune split
-MIN_TUNE_QUESTIONS = 30  # fewer questions on the tune split keep the weight as it is
-MIN_NEW_LABELS = 20  # fewer labels since the weight was last tuned keep it as it is
+NOISE_FLOOR_POINTS = 1.0
+TOKEN_NOISE_FLOOR = 0.05
+NOISE_SIGMAS = 2.0
+SEMANTIC_GAIN_POINTS = 5.0
+SEMANTIC_P95_MS = 1000.0
+WEIGHTS = (0.0, 0.5, 1.0, 2.0)
+MIN_TUNE_QUESTIONS = 30
+MIN_NEW_LABELS = 20
 
-BOOTSTRAP_SAMPLES = 1000  # paired resamples of the holdout questions
-BOOTSTRAP_CONFIDENCE = 0.95  # a candidate is worse on an axis when this share of the resamples say so
-# The three axes of a configuration, each a per-question series of the holdout in the same order for every
-# configuration: (key, better is higher, statistic of a resample).
+BOOTSTRAP_SAMPLES = 1000
+BOOTSTRAP_CONFIDENCE = 0.95
 AXES = (("hit@5", True, "mean"), ("tokens_per_file", False, "mean"), ("p95_ms", False, "p95"))
 
-ON, OFF, KEEP, UNAVAILABLE = "on", "off", "keep", "unavailable"  # what the semantic gate says
+ON, OFF, KEEP, UNAVAILABLE = "on", "off", "keep", "unavailable"
 
 
 def figures(row: Mapping | None) -> dict | None:
-    """The figures of an eval's kg_search row (``kg_health_eval.score``'s methods.kg_search) the loop compares: n,
-    hit@5 in percent, tokens per hit and per answer file, p95 in ms; None without a row that asked anything."""
     if not isinstance(row, Mapping) or not isinstance(row.get("n"), int) or row["n"] <= 0:
         return None
 
@@ -56,7 +42,6 @@ def figures(row: Mapping | None) -> dict | None:
 
 
 def hit_noise(found: Mapping) -> float:
-    """The noise of ``found``'s hit@5 (``figures``), in percentage points."""
     n, hit = found.get("n") or 0, found.get("hit@5")
     if not n or hit is None:
         return NOISE_FLOOR_POINTS
@@ -65,8 +50,6 @@ def hit_noise(found: Mapping) -> float:
 
 
 def token_noise(found: Mapping) -> float:
-    """The noise of ``found``'s tokens per hit, as a share of them: the relative standard error of hit@5, which they
-    are divided by, at least TOKEN_NOISE_FLOOR."""
     n, hit = found.get("n") or 0, found.get("hit@5")
     if not n or not hit:
         return TOKEN_NOISE_FLOOR
@@ -75,8 +58,6 @@ def token_noise(found: Mapping) -> float:
 
 
 def regressions(before: Mapping | None, after: Mapping | None) -> list[str]:
-    """Why ``after`` is worse than ``before`` (both ``figures`` of the holdout by the mode in effect) beyond the
-    noise of ``before``: hit@5 down, or the tokens per hit up; [] when it is not, or when either is missing."""
     if not before or not after:
         return []
     found = []
@@ -96,11 +77,6 @@ def regressions(before: Mapping | None, after: Mapping | None) -> list[str]:
 
 
 def semantic_gate(words: Mapping | None, meaning: Mapping | None, mode: str, why: str | None = None) -> dict:
-    """Whether search by meaning may be on (a12), from the holdout of one build by ``words`` and by ``meaning``
-    (``figures``; None when it could not be asked, ``why``), the project's ``mode`` now: {decision (on, off, keep,
-    unavailable), mode (the mode to set), reason, gain (points), and the figures}. ``on`` needs hit@5 at least
-    SEMANTIC_GAIN_POINTS above words alone, tokens per answer file not up and p95 under SEMANTIC_P95_MS; a project
-    whose mode is on and fails it goes back to ``index``, its builds keeping the vectors to measure again."""
     shown = {"words": dict(words) if words else None, "meaning": dict(meaning) if meaning else None}
     if not words or not meaning:
         reason = why or "the holdout could not be asked by meaning"
@@ -126,10 +102,6 @@ def semantic_gate(words: Mapping | None, meaning: Mapping | None, mode: str, why
 
 
 def best_weight(tuned: Mapping[str, Mapping | None], current: float, new_labels: int) -> dict:
-    """The weight of the asked column to leave in effect, from the tune split asked at each weight (``tuned``, the
-    weight as text: ``figures``): the best hit@5, then the fewest tokens per hit; ``current`` on a tie within the
-    noise, with fewer than MIN_TUNE_QUESTIONS questions or fewer than MIN_NEW_LABELS ``new_labels``. {weight, changed,
-    reason, tried: {weight: hit@5}}."""
     tried = {key: (found or {}).get("hit@5") for key, found in tuned.items()}
     kept = {"weight": current, "changed": False, "tried": tried}
     if new_labels < MIN_NEW_LABELS:
@@ -146,10 +118,6 @@ def best_weight(tuned: Mapping[str, Mapping | None], current: float, new_labels:
 
 
 def gate_weight(proposal: Mapping, runs: Mapping[str, Mapping | None] | None, current: float) -> dict:
-    """``proposal`` (``best_weight``'s answer from the tune split) kept only when the Pareto choice on the holdout
-    accepts it: ``runs`` is the per-question series of the holdout (``kg_health_eval.question_series``) at each weight
-    (the weight as text). A weight that is worse on any axis beyond the noise, or not better on one, leaves
-    ``current`` in effect. {**proposal, pareto: {choice, front, rejected} | None}."""
     if not proposal.get("changed"):
         return {**proposal, "pareto": None}
     stay = {**proposal, "weight": current, "changed": False}
@@ -186,17 +154,13 @@ def paired_bootstrap(
     samples: int = BOOTSTRAP_SAMPLES,
     seed: int = 0,
 ) -> dict[str, dict]:
-    """For each axis of AXES, the change ``other`` makes to ``base`` (both: axis key to the per-question values of the
-    same holdout, in the same order), signed so that a positive number is better, with its paired bootstrap: the same
-    ``samples`` resamples of the questions for both. {axis: {delta, worse (share of resamples under 0), better (share
-    over 0)}}."""
     rng = random.Random(seed)
     size = len(next(iter(base.values()))) if base else 0
     axes = [(key, up, kind) for key, up, kind in AXES if key in base and key in other]
     if not size or any(len(base[k]) != size or len(other[k]) != size for k, _, _ in axes):
         raise ValueError("the configurations must be measured on the same questions")
     sign = {key: 1.0 if up else -1.0 for key, up, _ in axes}
-    wins = {key: [0, 0] for key, _, _ in axes}  # resamples where other is worse, better
+    wins = {key: [0, 0] for key, _, _ in axes}
     for _ in range(samples):
         pick = [rng.randrange(size) for _ in range(size)]
         for key, _, kind in axes:
@@ -216,7 +180,6 @@ def paired_bootstrap(
 
 
 def _dominates(a: Mapping[str, float], b: Mapping[str, float]) -> bool:
-    """Whether point ``a`` (axis to value, higher better) is no worse than ``b`` on every axis and better on one."""
     return all(a[k] >= b[k] for k in a) and any(a[k] > b[k] for k in a)
 
 
@@ -227,12 +190,6 @@ def pareto_select(
     confidence: float = BOOTSTRAP_CONFIDENCE,
     seed: int = 0,
 ) -> dict:
-    """The configuration to leave in effect, among ``runs`` (name to the per-question series of the holdout on the
-    axes of AXES: hit@5 high, tokens_per_file low, p95_ms low, the same questions in the same order). A candidate is
-    out when, by a paired bootstrap against ``current``, ``confidence`` of the resamples find it worse on any axis:
-    the loop never applies a configuration that degrades an axis beyond the noise. Among the others, those no other
-    dominates form the front; the one on it that most resamples find better on some axis than ``current`` (and by the
-    most) is chosen, else ``current`` stays. {choice, changed, front, rejected: {name: why}, axes: {name: bootstrap}}."""
     if current not in runs:
         raise KeyError(current)
     axes = {
@@ -264,10 +221,9 @@ def _figure_text(found: Mapping | None) -> str:
 
 
 def summary(project: str, body: Mapping, state: str) -> str:
-    """The first line of the report: what the run came to."""
     before = (body.get("before") or {}).get("holdout")
     after = (body.get("after") or {}).get("holdout")
-    if state == "reverted":  # a run of before kg_init, which undid its changes itself
+    if state == "reverted":
         ended = "reverted after a regression"
     elif state == "failed":
         ended = "failed"
@@ -284,9 +240,6 @@ def summary(project: str, body: Mapping, state: str) -> str:
 
 
 def report_text(project: str, run_id: int, body: Mapping, state: str) -> str:
-    """The report the owner gets (markdown): the figures before and after, click_rate and the new labels, the
-    decision on search by meaning with its figures, the weight of the asked column, the decisions applied and undone,
-    the pull requests merged or reverted, and what regressed."""
     before, after = body.get("before") or {}, body.get("after") or {}
     lines = [f"**{summary(project, body, state)}** (KG optimize run #{run_id}).", ""]
     lines.append(f"- Before (build {before.get('build_id')}): {_figure_text(before.get('holdout'))}.")
@@ -345,9 +298,6 @@ def report_text(project: str, run_id: int, body: Mapping, state: str) -> str:
 
 
 def handover(body: Mapping) -> dict:
-    """What the loop hands the next kg_init run: the holdout's figures before and after, what regressed, what the loop
-    left in effect and the values to go back to, the decisions it applied and the pull requests of its review run. The
-    loop undoes nothing; the Curator decides keep or revert from these numbers."""
     before, after = body.get("before") or {}, body.get("after") or {}
     asked, gate = body.get("asked") or {}, body.get("semantic") or {}
     return {
@@ -362,8 +312,6 @@ def handover(body: Mapping) -> dict:
 
 
 def prompt_lines(run_id: int, body: Mapping) -> list[str]:
-    """What the review run of a KG optimize run reads of it: the figures the hub measured before, its decisions, and
-    what the agent does: propose fixes of the KG code with evidence, which the Builder makes and the Judge checks."""
     before = body.get("before") or {}
     gate = body.get("semantic") or {}
     asked = body.get("asked") or {}

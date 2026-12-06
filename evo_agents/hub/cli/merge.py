@@ -1,19 +1,4 @@
-"""``evo-agents hub merge list|resume|pass``: the hub's merge queue on GitLab of a project (plan gitlab-merge-queue),
-over GET /v1/projects/{p}/merge-queue, POST .../merge-queue/repos/{repo}/resume and POST .../merge-queue/{id}/pass.
-
-``list`` prints the breaker of each repo the queue passed over, then its merge requests (``--repo``'s alone when
-given), newest first: where each comes from, where it stands and why it waits or is blocked. ``resume REPO`` resets the
-breaker of a repo that tripped, which takes the admin role on the project: its paused merge requests wait for their
-turn again, at their place. ``pass REPO IID --reason TEXT`` passes the hold of merge request !IID of REPO at a gate
-that holds it for a person (gate 3, score hacking), which takes the admin role too: the queue goes on from that gate at
-the same head. Every member of the project reads the queue.
-
-Every command finds its project with ``--project``, or in the harness.yaml (``hub.project``) of the harness around the
-current directory. ``--json`` prints what the hub answered. Standard library only, like the rest of the client.
-
-The commands are classes of ``evo_agents.clikit`` (docs/structure.md, section Command classes): :class:`MergeQueue` is
-the gateway to the project's merge queue, and :data:`MERGE` their group.
-"""
+"""``evo-agents hub merge list|resume|pass``: the hub's GitLab merge queue of a project."""
 
 from __future__ import annotations
 
@@ -23,12 +8,11 @@ from evo_agents.clikit import Arg, Group, Result, Table, Text, Views, returns_ob
 from evo_agents.hub.cli.base import PROJECT, HubCommand, HubContext, ProjectResource, when
 from evo_agents.hub.client import HubError
 
-MAX_LIST = 200  # merge requests the hub lists at most (merge.routes.view.MAX_LIST)
-WHY_CHARS = 80  # of a merge request's reason in the table
-# The keys of the hub's answers these commands print with --json (the contract, `evo-agents hub contract print`).
+MAX_LIST = 200  # merge.routes.view.MAX_LIST
+WHY_CHARS = 80
 QUEUE_KEYS = ("project", "requests", "samples", "breakers")
 BREAKER_KEYS = ("repo", "state", "cause", "reason", "tripped_at", "trips", "resumed_by", "resumed_at", "red_since")
-REQUEST_KEYS = (  # a merge request of the queue (QueuedMergeRequest)
+REQUEST_KEYS = (
     *("id", "repo", "iid", "source", "target_branch", "source_branch", "run_id", "plan_id", "steps", "change_id"),
     *("profile", "model", "title", "web_url", "state", "reason", "head_sha", "fingerprint", "risk", "verdict"),
     *("judge_run_id", "queued_at", "merged_at", "created_at", "updated_at", "events", "before_sha", "rebases"),
@@ -37,15 +21,12 @@ REQUEST_KEYS = (  # a merge request of the queue (QueuedMergeRequest)
 
 
 class MergeQueue(ProjectResource):
-    """The merge queue of a project: GET /v1/projects/{p}/merge-queue and the routes below it (Gateway)."""
-
     collection = "merge-queue"
 
     def list(self, limit: int, repo: str | None = None) -> Any:
         return self.call("GET", limit=limit, repo=repo or None)
 
     def of_repo(self, repo: str) -> Any:
-        """As many merge requests of ``repo`` as the hub lists, to find one by its number."""
         return self.call("GET", repo=repo, limit=MAX_LIST)
 
     def resume(self, repo: str) -> Any:
@@ -71,7 +52,6 @@ def breaker_lines(project: str, breaker: dict) -> list[str]:
 
 
 def iid_of(text: str) -> int:
-    """The number of a merge request, written 12 or !12."""
     found = text[1:] if text.startswith("!") else text
     if not found.isdigit() or int(found) < 1:
         raise HubError(f"{text} names no merge request: write its number, as 12 or !12")

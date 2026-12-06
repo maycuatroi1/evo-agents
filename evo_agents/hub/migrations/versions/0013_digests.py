@@ -1,24 +1,4 @@
-"""Session digests, and the tool figures of every run that ended.
-
-Revision ID: 0013
-Revises: 0012
-Create Date: 2026-10-08
-
-``evo_agents.hub.digest`` and ``evo_agents.hub.server.tool_stats`` describe the design; the bounds below are copies of
-their constants as of this revision, never imports, so a later change to them takes a new revision. Every statement
-is an Alembic operation on SQLAlchemy Core expressions, as ``evo_agents.hub.tables`` describes the tables.
-
-session_digests holds one digest per Claude Code session of a project's directory, pushed by the Stop hook of the
-evo-hub plugin: who pushed it, the project's label it carries, a few columns read without the body (cwd, messages,
-model, when the session started and ended), and the digest itself, a JSON object. A session is one row per project;
-the push of a later turn replaces it. A digest goes with its project; the daily job hub.prune_digests deletes the ones
-not updated for 90 days.
-
-run_tool_stats holds what the tool calls of a run came to, per tool: calls, the calls that failed and the time they
-took. The hub writes it when the run ends, from the run's events, so it stays after hub.prune_run_events deleted them.
-
-Going back drops both tables, which is the schema of 0012; nothing else refers to them.
-"""
+"""Session digests, and the tool figures of every run that ended."""
 
 import sqlalchemy as sa
 from alembic import op
@@ -29,9 +9,9 @@ down_revision = "0012"
 branch_labels = None
 depends_on = None
 
-MIN_MESSAGES = 6  # evo_agents.hub.digest.MIN_MESSAGES
-MAX_SESSION_ID = 100  # evo_agents.hub.digest.MAX_SESSION_ID
-MAX_TOOL_NAME = 200  # evo_agents.hub.digest.MAX_NAME
+MIN_MESSAGES = 6
+MAX_SESSION_ID = 100
+MAX_TOOL_NAME = 200
 
 col = sa.column
 

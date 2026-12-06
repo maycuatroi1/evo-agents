@@ -28,8 +28,6 @@ log = logging.getLogger(__name__)
 
 
 async def _signal_pusher(conn: AsyncConnection, project_id: int) -> signals.Pusher | None:
-    """The pusher of the project's ingest key SIGNAL_INGEST_KEY, made on first use and owned by the project's first
-    admin, with both keys registered; None when the project has no admin or revoked the key."""
     owner = await repository.first_admin(conn, project_id)
     if owner is None:
         return None
@@ -54,14 +52,13 @@ async def _signal_pusher(conn: AsyncConnection, project_id: int) -> signals.Push
             project_id=project_id,
             name=SIGNAL_INGEST_KEY,
             max_level=rules.default_label.get("level"),
-            token_hash=signals.hash_token(signals.new_ingest_token()),  # nobody reads it: the hub writes itself
+            token_hash=signals.hash_token(signals.new_ingest_token()),
             created_by=owner,
         )
     return signals.Pusher(project_id, rules, "ingest", live.id, SIGNAL_INGEST_KEY, live.max_level)
 
 
 async def sales_figures(conn: AsyncConnection, today: date) -> tuple[int, Decimal]:
-    """The licences that cover ``today`` and the revenue of its month so far."""
     active = await repository.active_count(conn, today)
     start, end = month_bounds(today.strftime("%Y-%m"))
     total = await revenue_repository.paid_total(conn, start, end)
@@ -69,7 +66,6 @@ async def sales_figures(conn: AsyncConnection, today: date) -> tuple[int, Decima
 
 
 async def push_signals(engine: AsyncEngine, config: HubConfig) -> dict:
-    """Write market.active_licenses and market.revenue_usd_month to EVO_HUB_SELLER_SIGNAL_PROJECT; what was done."""
     project = config.seller_signal_project
     if not project:
         return {"pushed": 0, "reason": "no EVO_HUB_SELLER_SIGNAL_PROJECT"}
@@ -90,10 +86,9 @@ async def push_signals(engine: AsyncEngine, config: HubConfig) -> dict:
 
 
 async def push_signals_logged(engine: AsyncEngine, config: HubConfig) -> None:
-    """``push_signals``, whose failure the hub logs and an order's payment does not wait on."""
     if not config.seller_signal_project:
         return
     try:
         await push_signals(engine, config)
-    except Exception:  # the order is paid either way; the daily job writes them again
+    except Exception:
         log.warning("the seller's signals could not be written", exc_info=True)

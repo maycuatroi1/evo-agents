@@ -1,54 +1,4 @@
-"""The merge check of a pull request on github.com (plan super-board-parity-2): the hub judges a pull request a plan
-run opened, at its head, before the run merges it, in a repo whose policy has ``merge_check`` on
-(``autonomy.MERGE_CHECK``). A repo that leaves it off keeps its behaviour: nothing here reads it.
-
-The agent of the plan run asks with ``evo-agents worker merge-check REPO`` (POST /v1/worker/runs/{id}/merge-check,
-``routes.check``, ``ask``).
-The hub reads the pull request with the workers' GitHub App (a token of pull_requests read alone): it must be open,
-of the run's branch, and not of a fork. Its row in merge_checks (schema 0187, one a pull request) holds the head read
-then; the verdict holds for that head alone, so a check asked at a new head starts again, with the findings of the
-old one still open (``findings.carried``), and a judge run of the old head no longer counts. The route opens a wait
-of the run (a decision of category ``wait``, as ``evo-agents worker wait`` does): the agent ends its turn, the reaper
-parks the run, and no worker slot is held while the Judges work. The verdict answers the wait
-(``run_waits.wake``) with what it says; a wait whose verdict never came wakes at WAIT_HOURS, and asking again reads
-where the check stands.
-
-``advance``, on each pass of the job hub.merge_queue, queues the judge run of each check that waits for one: the
-merge queue's own judge run (``judging.queue_judge_run``: pinned to the policy's judge.worker or the charter's
-worker on duty, on Claude Code with a model other than the Builder's, one judge run active a project), tried again
-when one ends without a verdict, up to ``judge.JUDGE_ATTEMPTS``. Its claim (``claim``) names the pull request, its head
-and its base branch, with ``merge_result``: the worker merges the current base into the head in a scratch worktree, a
-conflict fails the check with "needs a rebase", and the verify of the plan's done steps in the repo
-(``merge_gate.done_verify_of``: a step not done yet, such as the one that merges and deploys, is not the pull
-request's to prove) and the project's hidden checks run on that merge result, while the Judge reads the pull
-request's own diff. A verify that fails there runs again on the base alone, and when the base fails it too, on the
-pull request's head alone: failing on all three, the pull request changes nothing it reads (a verify of a step done in
-another repo, or one that calls GitHub or the hub with a login only the plan run had), and the check skips it
-(``merge_infra.unchanged``), naming it in the verdict, instead of failing the pull request or holding it for triage. Its prompt is ``merge_gate.build_prompt`` for a pull request (``prompt``), it reads its inputs
-from GET /v1/worker/runs/{id}/merge-judge and posts its verdict to
-POST /v1/worker/runs/{id}/merge-verdict, the merge queue's routes (``routes.judge``), which hand a run of a check to this module. The
-verdict is read as the queue reads its own (``judging.Judged``: the checks, the Judge's dimensions, the findings of
-each round with its marks of earlier ones, and the security pass, ``evo_agents.hub.security_pass``). Once the first
-Judge passed, ``advance`` weighs the risk of the paths it read (``merge_gate.risk_of``, with the project's graph); a
-high one has the second Judge judge it too. The Judge never reads the Builder's transcript.
-
-The signs of score hacking the worker reads in the diff do not fail a merge check by themselves, as they fail a
-Curator's change: the Judge weighs each against the plan (``judge.WEIGH_SIGNS``), since a plan may ask for a golden
-file, a verify command or a test's expectations to change (run #1673 failed pull request #462 unjudged on the golden
-contract additions its criterion a7 asked for), and its pass holds (``judging.Judged``, ``signs_weighed``). A
-failed hidden check fails it still, and its reason tells the Builder each check's exit code and time
-(``judge.hidden_exits``), never what it runs.
-
-A check that would fail for a reason of the hub's own machinery (``evo_agents.hub.merge.infra``: its judge runs ended
-without a verdict, the last one failing before its agent ran, the Judge's agent gave none, every failed check fails on
-the base branch alone too, the security pass gave no result) is held for the project's triage instead
-(``merge_holds``): it stays judging, the run's wait stays open, and the agent of a thread of the triage chat fixes the
-system, then judges it again or hands the failure back (POST /v1/worker/runs/{id}/triage/merge-check,
-``triage``). A failure of the pull request goes back to the run as before. A hold nobody ended within
-``merge_infra.HOLD_HOURS`` is judged again by ``advance``; a failure of the hub that is not held (triage off, the
-rounds of ``merge_infra.TRIAGE_ROUNDS`` used up) goes back to the run saying it was the hub's, and asking again judges
-it again.
-"""
+"""The merge check of a pull request on GitHub (docs/merge-queue.md, The merge check on GitHub)."""
 
 from __future__ import annotations
 
@@ -102,11 +52,7 @@ from evo_agents.hub.server.security import Principal
 log = logging.getLogger(__name__)
 
 
-# Asking for it
-
-
 def _repo_of(project, run, body: MergeCheckIn, plan: dict | None) -> tuple[str, object]:
-    """(the run's branch of ``body.repo``, its owner/name on GitHub); 409 or 422 when the check is not for it."""
     settings = project.policy[autonomy.REPOS].get(body.repo)
     facts = project.repos.get(body.repo)
     if settings is None or facts is None:
@@ -130,8 +76,6 @@ def _repo_of(project, run, body: MergeCheckIn, plan: dict | None) -> tuple[str, 
 
 
 async def _read_pull(app, target, branch: str, number: int | None) -> dict:
-    """The pull request ``number`` of owner/name ``target``, else the open one of ``branch``; 404, 409 or 503 when
-    GitHub has none, refuses, or does not answer."""
     if app is None:
         raise HTTPException(503, "the hub has no GitHub App of its workers: it cannot read the pull request")
 
@@ -152,7 +96,6 @@ async def _read_pull(app, target, branch: str, number: int | None) -> dict:
 
 
 def pull_refusal(pull: dict, target, branch: str) -> str | None:
-    """Why the hub does not judge ``pull`` for a run whose branch is ``branch``; None when it does."""
     head = pull.get("head") if isinstance(pull.get("head"), dict) else {}
     number = pull.get("number")
     if pull.get("state") != "open":
@@ -170,7 +113,6 @@ def pull_refusal(pull: dict, target, branch: str) -> str | None:
 
 
 async def _upsert(conn: AsyncConnection, project, run_id: int, run, repo: str, pull: dict, branch: str):
-    """The row of ``pull`` at its head now: a new one, or the one there, started again at a new head."""
     head, base = pull["head"]["sha"], (pull.get("base") or {}).get("ref") or "main"
     seen = {
         "run_id": run_id,
@@ -186,13 +128,13 @@ async def _upsert(conn: AsyncConnection, project, run_id: int, run, repo: str, p
     if row is None:
         values = {"project_id": project.id, "repo": repo, "number": pull["number"], "head_sha": head, **seen}
         return await row_of(conn, await rows.insert_check(conn, values))
-    if row.head_sha != head:  # a new head: the old verdict holds no more, its open findings and its thread stay
+    if row.head_sha != head:
         fresh = {"head_sha": head, "base_sha": None, "state": JUDGING, "reason": None, "risk": None}
         fresh |= {"verdict": merge_holds.at_new_head(row.verdict), "judge_run_id": None, "judge_key": None}
         await set_row(conn, row.id, **seen, **fresh, judge_attempts=0)
-    elif row.state == FAILED and merge_holds.failed_by(row):  # the hub's own machinery failed it: judge it again
+    elif row.state == FAILED and merge_holds.failed_by(row):
         await set_row(conn, row.id, **seen, **merge_holds.released(row, "the run asked again"))
-    elif row.state == FAILED and not (row.verdict or {}).get("first"):  # no Judge said it: try again
+    elif row.state == FAILED and not (row.verdict or {}).get("first"):
         await set_row(conn, row.id, **seen, state=JUDGING, reason=None, judge_attempts=0)
     else:
         await set_row(conn, row.id, **seen)
@@ -200,7 +142,6 @@ async def _upsert(conn: AsyncConnection, project, run_id: int, run, repo: str, p
 
 
 async def _open_wait(conn: AsyncConnection, run_id: int, run, row, project: str) -> tuple[int, datetime]:
-    """The wait of run ``run_id`` the verdict of ``row`` answers: the open one there, else a new one."""
     if row.decision_id is not None:
         found = await rows.wait_of(conn, row.decision_id)
         if found is not None and found.run_id == run_id and found.state == "open":
@@ -229,8 +170,6 @@ async def _open_wait(conn: AsyncConnection, run_id: int, run, row, project: str)
 
 
 async def ask(engine: AsyncEngine, app, user: Principal, run_id: int, body: MergeCheckIn) -> MergeCheck:
-    """Have the hub judge the run's pull request on github.com at its head, read with the workers' GitHub App
-    ``app``: where the check stands, and the wait of the run its verdict answers while it judges."""
     async with engine.begin() as conn:
         _, run = await held_plan_run(conn, user, run_id)
         project = await queue._load(conn, run.project_id)
@@ -261,16 +200,11 @@ async def ask(engine: AsyncEngine, app, user: Principal, run_id: int, body: Merg
     )
 
 
-# The gate of the agent's merge command
-
-
 def _slug(target) -> str:
     return f"{target.owner}/{target.name}".lower()
 
 
 def gate_of(row, number: int, repo: str, head: str | None) -> tuple[bool, str | None]:
-    """(whether the merge may go on, why not) for pull request ``number`` of ``repo`` whose head now is ``head``, given
-    its merge check ``row`` (None when the run never asked)."""
     ask = f"ask with `{COMMAND} {repo}`"
     if row is None:
         return False, f"the hub has no merge check of pull request #{number}: {ask}, and merge when it passes"
@@ -296,8 +230,6 @@ def gate_of(row, number: int, repo: str, head: str | None) -> tuple[bool, str | 
 
 
 async def gate(engine: AsyncEngine, user: Principal, run_id: int, body: MergeGateIn) -> MergeGate:
-    """The word of the hub on a merge command of the run's agent (K5): whether the pull request's repo has the merge
-    check on, and when it has, whether a passed verdict holds for the head the command merges."""
     head = body.head.lower() if body.head and judge.is_sha(body.head.lower()) else None
     async with engine.begin() as conn:
         await run_events.claimed_run(conn, user, run_id)
@@ -322,11 +254,7 @@ async def gate(engine: AsyncEngine, user: Principal, run_id: int, body: MergeGat
     )
 
 
-# The verdict's end: the wait answered
-
-
 def woke_text(decision_id: int, row) -> str:
-    """The message that wakes the agent with the verdict of check ``row``."""
     what = f"pull request #{row.number} of {row.repo}"
     lines = [
         f"Decision #{decision_id} (wait) woke: the merge check of {what} {row.state} at head {row.head_sha[:12]}"
@@ -349,9 +277,6 @@ def woke_text(decision_id: int, row) -> str:
 
 
 async def settle(conn: AsyncConnection, row, state: str, reason: str, causes: list[str] | None = None) -> None:
-    """End check ``row`` ``state`` (passed or failed) with ``reason``, and answer the wait of the run that asked;
-    ``causes``: the hub's own, of a failure no triage holds (``merge_holds.failed_by``). The thread of a check its
-    triage held is told."""
     verdict = merge_holds.settled(row.verdict, causes or [])
     await set_row(conn, row.id, state=state, reason=reason, judge_run_id=None, judge_key=None, verdict=verdict)
     if merge_holds.state_of(row.verdict).get("rounds"):
@@ -368,8 +293,6 @@ async def settle(conn: AsyncConnection, row, state: str, reason: str, causes: li
 
 
 async def _failed(conn: AsyncConnection, row, reason: str, causes: list[str], judge_run: int | None) -> str:
-    """End check ``row`` failed with ``reason`` and answer the run's wait, unless the hub's own machinery failed it
-    (``causes``) and the project's triage holds it (``merge_holds.hold``); the outcome, ``failed`` or ``held``."""
     state = await merge_holds.hold(conn, row, reason, causes, judge_run) if causes else None
     if state is None:
         await settle(conn, row, FAILED, reason, causes)
@@ -381,13 +304,7 @@ async def _failed(conn: AsyncConnection, row, reason: str, causes: list[str], ju
     return "held"
 
 
-# The agent of a held check's thread
-
-
 async def triage(engine: AsyncEngine, user: Principal, run_id: int, body: MergeTriageIn) -> MergeTriaged:
-    """In the thread of a merge check its triage holds (``merge_holds``), for the plan run's owner: judge it again, or
-    hand its failure back to the plan run; 403 for another member's run, 404 outside such a thread, 409 for a check no
-    longer held."""
     async with engine.begin() as conn:
         frame = await merge_holds.frame(conn, user, run_id)
         row, why = frame.row, " ".join(body.reason.split())
@@ -413,12 +330,7 @@ async def triage(engine: AsyncEngine, user: Principal, run_id: int, body: MergeT
     return MergeTriaged(check_id=row.id, state=state, message_id=message_id)
 
 
-# The judge run: its claim, its prompt, its inputs and its verdict
-
-
 async def claim(conn: AsyncConnection, view) -> dict | None:
-    """What the claim of judge run ``view`` tells its worker when it judges a merge check, with a new key of its own;
-    None for any other run."""
     row = await rows.judged_check(conn, view.id, lock=True)
     if row is None:
         return None
@@ -431,7 +343,7 @@ async def claim(conn: AsyncConnection, view) -> dict | None:
         "base_branch": row.base_branch,
         "head_sha": row.head_sha,
         "pr_url": row.web_url,
-        "merge_result": True,  # the checks run on the head merged with the current base
+        "merge_result": True,
     }
     if row.state == JUDGING:
         key = secrets.token_urlsafe(32)
@@ -452,7 +364,6 @@ def _pull(row) -> dict:
 
 
 async def prompt(conn: AsyncConnection, view) -> str | None:
-    """The prompt of judge run ``view`` when it judges a merge check; None for any other run."""
     row = await rows.judged_check(conn, view.id)
     if row is None:
         return None
@@ -472,9 +383,6 @@ async def prompt(conn: AsyncConnection, view) -> str | None:
 
 
 async def held(conn: AsyncConnection, user: Principal, run_id: int, key: str | None):
-    """(run row, check row) of the judge run ``run_id`` of a merge check the worker of ``user`` holds, whose check
-    waits for its verdict, asked with the run's key; as ``judging.held_judge`` refuses, 409 for a check that waits
-    for no verdict of it."""
     run = await judging.held_judge(conn, user, run_id)
     row = await rows.judged_check(conn, run_id, lock=True)
     if row is None or row.state != JUDGING:
@@ -484,7 +392,6 @@ async def held(conn: AsyncConnection, user: Principal, run_id: int, key: str | N
 
 
 async def inputs(conn: AsyncConnection, user: Principal, run_id: int, key: str | None) -> MergeJudgeInputs:
-    """What judge run ``run_id`` of a merge check reads (``MergeJudgeInputs``), with the run's key."""
     _, row = await held(conn, user, run_id, key)
     charter = await queue.charter_of(conn, row.project_id)
     hidden = judging.hidden_of(charter)
@@ -518,12 +425,10 @@ def _conflict_entry(run_id: int, model, body) -> dict:
 
 
 async def verdict(conn: AsyncConnection, user: Principal, run_id: int, body: MergeVerdictIn, key: str | None):
-    """Take the verdict of judge run ``run_id`` of a merge check (``MergeVerdictIn``), with the run's key: a fail
-    ends the check, the first Judge's pass waits for ``advance`` to weigh the risk, the second's ends it."""
     run, row = await held(conn, user, run_id, key)
     second = queue.next_round(row.verdict, row.risk) == "second"
     causes: list[str] = []
-    if body.conflicts is not None:  # the worker could not merge the base into the head
+    if body.conflicts is not None:
         entry, ledger = _conflict_entry(run_id, run.model, body), findings.ledger_of(row.verdict)
     else:
         hidden_count = (row.verdict or {}).get("hidden_count")
@@ -563,12 +468,7 @@ async def verdict(conn: AsyncConnection, user: Principal, run_id: int, body: Mer
     return MergeVerdict(queue_id=row.id, passed=entry["passed"], state=row.state, reason=row.reason)
 
 
-# The job's pass
-
-
 async def advance(engine: AsyncEngine, *, blobs=None, data_dir=None) -> dict:
-    """One pass over the merge checks that judge, on each pass of the job hub.merge_queue: how many ended in each
-    outcome (an empty dict when none judges)."""
     outcomes: Counter = Counter()
     async with engine.begin() as conn:
         ids = await rows.judging_ids(conn)
@@ -576,7 +476,7 @@ async def advance(engine: AsyncEngine, *, blobs=None, data_dir=None) -> dict:
     for check_id in ids:
         try:
             await _advance_one(engine, check_id, reader, outcomes)
-        except Exception:  # one check failing leaves the others their pass
+        except Exception:
             log.exception("a merge check failed", extra={"check_id": check_id})
             outcomes["check_errors"] += 1
     return {f"checks_{key}": value for key, value in sorted(outcomes.items())}
@@ -608,7 +508,6 @@ async def _advance_one(engine: AsyncEngine, check_id: int, reader, outcomes) -> 
 
 
 async def _risk(engine: AsyncEngine, project, repo: str, paths: list[str], reader) -> dict:
-    """The risk of the ``paths`` the first Judge read, with what the project's graph says they reach."""
     named = change_tiers.named_paths(repo, paths)
     targets = [f"{name}:{path}" for name, path in named]
     graph = await change_tiers.impact_as_owner(engine, project.id, targets, reader, owner_id=project.owner_id)
@@ -625,8 +524,6 @@ async def _risk(engine: AsyncEngine, project, repo: str, paths: list[str], reade
 
 
 async def _held(conn: AsyncConnection, row, outcomes) -> bool:
-    """Whether check ``row`` waits for its triage (``merge_holds``); a hold older than HOLD_HOURS is released here, and
-    the check judged again."""
     if merge_holds.held_at(row) is None:
         return False
     now = datetime.now(UTC)
@@ -646,8 +543,6 @@ async def _held(conn: AsyncConnection, row, outcomes) -> bool:
 
 
 async def _ended(conn: AsyncConnection, row, outcomes) -> str | None:
-    """Of check ``row``'s judge run: ``running`` while it has not ended, ``ended`` once it ended without a verdict and
-    another is due, ``failed`` or ``held`` once it was the last of JUDGE_ATTEMPTS (``_failed``); None without one."""
     if row.judge_run_id is None:
         return None
     last = await rows.run_end(conn, row.judge_run_id)
@@ -673,8 +568,6 @@ async def _ended(conn: AsyncConnection, row, outcomes) -> str | None:
 
 
 async def _judge_next(conn: AsyncConnection, project, row, outcomes) -> None:
-    """Settle ``row`` when its Judges have spoken, else queue its next judge run, or end it once JUDGE_ATTEMPTS runs
-    ended without a verdict; leave it while its triage holds it."""
     if await _held(conn, row, outcomes):
         return
     row = await fresh_row(conn, row.id)

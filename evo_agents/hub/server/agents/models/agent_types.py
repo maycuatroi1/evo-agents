@@ -19,7 +19,7 @@ from evo_agents.plugins.names import CONTRIBUTION
 
 POINT = "agent_types"
 NOTHING = "nothing changed"
-MAX_HANDLE = 100  # the characters of a handle, as profiles.HANDLE_PATTERN allows
+MAX_HANDLE = 100
 
 PluginName = Annotated[str, Path(pattern=PLUGIN_ID, description="the plugin's id")]
 TypeName = Annotated[str, Path(pattern=f"^{CONTRIBUTION}$", description="the agent type, as the manifest names it")]

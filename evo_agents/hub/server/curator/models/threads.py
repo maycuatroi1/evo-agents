@@ -10,9 +10,9 @@ from pydantic import BaseModel, Field, model_validator
 from evo_agents.hub.curator import review
 from evo_agents.hub.server.runs.models import LINE, MAX_ID
 
-SKILL = "answering-curator-proposals"  # the skill of the evo-hub plugin the agent of the thread follows
-SUMMARY_CHARS = 1200  # of the proposal's summary in the first message
-SHOWN = 10  # paths, pieces of evidence and steps of the draft the first message names; it counts all
+SKILL = "answering-curator-proposals"
+SUMMARY_CHARS = 1200
+SHOWN = 10
 
 
 class CuratorAnswerIn(BaseModel):

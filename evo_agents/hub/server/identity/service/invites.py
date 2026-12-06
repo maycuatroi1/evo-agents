@@ -40,7 +40,6 @@ log = logging.getLogger("evo_agents.hub.server.identity.routes.invites")
 
 
 def target(invite: InviteRow) -> str:
-    """The audit target of a link: what it gives, never its token."""
     parts = [f"invite:{invite.id}", f"kind={invite.kind}"]
     if invite.kind == JOIN:
         parts += [f"project={invite.project}", f"role={invite.role}", f"max_level={invite.max_level}"]
@@ -54,8 +53,6 @@ def url(config: HubConfig, token: str) -> str | None:
 
 
 async def make_invite(conn: AsyncConnection, user: Principal, body: InviteRequest) -> tuple[InviteRow, str]:
-    """Make the one-time link ``body`` asks for, as ``user``, with its audit row; the link and its token, which the hub
-    keeps only as a hash. A join link names a project and a max level of its ladder."""
     token = PREFIX + secrets.token_urlsafe(TOKEN_BYTES)
     project_id = None
     if body.kind == JOIN:
@@ -89,19 +86,16 @@ async def make_invite(conn: AsyncConnection, user: Principal, body: InviteReques
 
 
 def created(config: HubConfig, invite: InviteRow, token: str) -> InviteCreated:
-    """The answer to making a link: the link with its token and, with a public URL, the address to hand out."""
     return InviteCreated(**invite.model_dump(), token=token, url=url(config, token))
 
 
 async def create(engine: AsyncEngine, config: HubConfig, user: Principal, body: InviteRequest) -> InviteCreated:
-    """Make a one-time invite link in its own transaction; the answer holds its token."""
     async with UnitOfWork(engine) as conn:
         invite, token = await make_invite(conn, user, body)
     return created(config, invite, token)
 
 
 async def list_invites(engine: AsyncEngine, page: Paging) -> list[InviteRow]:
-    """Every invite link on ``page``, newest first, with its status; never a token."""
     async with UnitOfWork(engine) as conn:
         rows = await repository.page_of(conn, page)
     return [InviteRow(**row._asdict()) for row in rows]
@@ -116,8 +110,6 @@ def status(row: Row) -> str:
 
 
 async def revoke(engine: AsyncEngine, user: Principal, invite_id: int) -> InviteRow:
-    """Revoke an open link, or the unused right an accepted register link gave: 404 for no such link, 409 for any
-    other."""
     async with UnitOfWork(engine) as conn:
         row = await repository.locked_by_id(conn, invite_id)
         if row is None:
@@ -141,7 +133,6 @@ async def revoke(engine: AsyncEngine, user: Principal, invite_id: int) -> Invite
 
 
 def refuse_closed(row: Row | None, user: Principal) -> None:
-    """Raise unless ``row`` is a link ``user`` may accept now."""
     if row is None:
         raise HTTPException(404, f"this invite link is not known to the hub: {ASK_AGAIN}")
     found = status(row)
@@ -158,8 +149,6 @@ def refuse_closed(row: Row | None, user: Principal) -> None:
 
 
 async def preview(engine: AsyncEngine, viewer: Principal | None, token: str) -> InvitePreview:
-    """What the link of ``token`` gives, as ``viewer`` (None for a visitor) may see it; 404 for a token the hub does
-    not know."""
     async with UnitOfWork(engine) as conn:
         row = await repository.by_token_hash(conn, hash_token(token))
     if row is None:
@@ -189,7 +178,6 @@ def higher(ladder: list[str], *levels: str) -> str:
 
 
 async def give_grant(conn: AsyncConnection, row: Row, user: Principal) -> None:
-    """The grant a join link gives, never lowering the one ``user`` holds on its project."""
     name = await repository.project_name(conn, row.project_id)
     _, ladder = await project_ladder(conn, name)
     if row.max_level not in ladder:
@@ -206,8 +194,6 @@ async def give_grant(conn: AsyncConnection, row: Row, user: Principal) -> None:
 
 
 async def accept(engine: AsyncEngine, user: Principal, token: str) -> InviteRow:
-    """Accept the link of ``token`` as ``user``: a join link gives its grant, a register link the right to register
-    one project. 403 for the agent of a run."""
     if user.acts_for_run is not None:
         raise HTTPException(403, "the agent of a run accepts no invite link")
     async with UnitOfWork(engine) as conn:
@@ -230,14 +216,11 @@ async def accept(engine: AsyncEngine, user: Principal, token: str) -> InviteRow:
 
 
 async def register_right(conn: AsyncConnection, user: Principal) -> Row | None:
-    """The oldest right to register a project that ``user`` holds and has not used, its row locked; None without one.
-    The agent of a run holds none."""
     if user.acts_for_run is not None:
         return None
     return await repository.register_right(conn, user.user_id)
 
 
 async def spend_register_right(conn: AsyncConnection, right: Row, user: Principal, project_id: int, top: str) -> None:
-    """Mark ``right`` used by the new project ``project_id``, and make ``user`` its admin at level ``top``."""
     await repository.set_used(conn, right.id, project_id)
     await repository.write(conn, upsert_grant(user.user_id, project_id, "admin", top, right.created_by))

@@ -1,20 +1,4 @@
-"""The runs that map a project's entities to its code (plan kg-entities-to-code, criterion a3);
-``evo_agents.hub.kg.runs.entity_map`` holds the rules without the database, ``evo_agents.hub.kg.runs.entity_map_db`` the rows.
-
-- ``advance``, each minute in ``curator.collect``: a run still ``queued`` reads the latest graph as the agents' sink of
-  the user it is dispatched as reads it (who asked, else the project's first admin), keeps the revision of each item
-  it read (``revs``), writes its prompt (counts and classes only) and queues a review run with lens kg_entity_map on
-  the project's default agent pool under the charter's review cost cap (``kg_init.queue_repoless``). One that no node
-  could take in ``QUEUE_WAIT`` fails. A run ``running`` ends when its review run does: done when the run posted a map
-  (POST /v1/kg/{project}/entity-map counts them, ``kg_entity_map_db.STORE.posted``), failed otherwise.
-- POST /v1/kg/{project}/entity-map/run (``evo-agents hub kg entity-map --run``): a writer asks for a run now; 201 with
-  the new run, 200 with the run in flight. GET /v1/kg/{project}/entity-map/runs lists the runs.
-- GET /v1/kg/{project}/entity-map/outline and .../changed: what the agent reads before it maps
-  (``kg_entity_map_run.outline`` and ``changed``), read with the caller's grant through the agents' sink, as the map it
-  posts is checked.
-
-Logs name the project and the runs, and count; never an item, a path or an entity.
-"""
+"""The runs that map a project's entities to its code."""
 
 from __future__ import annotations
 
@@ -38,9 +22,6 @@ from evo_agents.hub.server.kg.service.entity_map_run import listing, start  # no
 from evo_agents.hub.server.security import CurrentUser
 
 router = APIRouter(prefix="/v1/kg", tags=["kg"], responses={401: {"model": ErrorBody}})
-
-
-# The routes
 
 
 class EntityMapOutline(BaseModel):

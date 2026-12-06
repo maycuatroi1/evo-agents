@@ -1,18 +1,4 @@
-"""``evo-agents hub curator replay``: the replays that measure the Curator's changes (``evo_agents.hub.curator.replay``).
-
-``curator replay tasks`` lists the project's suite of replay tasks, in the order they came in, of ``--split`` select or
-holdout when given (GET /v1/projects/{p}/curator/replay/tasks): each a step of a plan done before, with its repo, its
-verify and its base commit once a replay read it. ``curator replay show CHANGE`` shows the replays of one change of the
-Curator (GET .../curator/changes/{id}/replay): for each task, whether arm a (the harness of the default branch) and arm
-b (the harness of the change's branch) passed the step's verify, and what each cost; then both arms added up, and
-whether the replays won at the head of the change's pull request, with why (``replay.verdict``).
-
-The project is ``--project``, or ``hub.project`` in the harness.yaml around the current directory. ``--json`` prints
-what the hub answered, with the keys declared next to the flag. Standard library only, like the client.
-
-The commands are classes of ``evo_agents.clikit`` (docs/structure.md, section Command classes): :class:`Replays` is
-the gateway to the routes.
-"""
+"""``evo-agents hub curator replay``: the replays that measure the Curator's changes."""
 
 from __future__ import annotations
 
@@ -26,8 +12,6 @@ CHANGE_REPLAY_KEYS = ("project", "change_id", "tasks", "replays", "arms", "verdi
 
 
 class Replays(ProjectResource):
-    """The replays of the Curator: GET /v1/projects/{p}/curator/replay/tasks and .../curator/changes/{id}/replay."""
-
     collection = "curator"
 
     def tasks(self, limit: int, split: str | None = None) -> dict:
@@ -38,7 +22,6 @@ class Replays(ProjectResource):
 
 
 def arm_text(item: dict | None) -> str:
-    """One arm of a replay: pass or fail, and its cost."""
     if not item:
         return "-"
     cost = money(item["cost_usd"]) if item.get("cost_usd") is not None else "-"
@@ -46,7 +29,6 @@ def arm_text(item: dict | None) -> str:
 
 
 def replay_lines(found: dict, project: str) -> list[str]:
-    """What ``replay show`` says under its table: the count, both arms added up, the verdict, each replay's reason."""
     change = found["change_id"]
     lines = [f"{len(found['replays'])} of {found['tasks']} replay(s) of the Curator's change #{change} in {project}"]
     for arm in ARMS:

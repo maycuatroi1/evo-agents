@@ -1,23 +1,4 @@
-"""The files people attach to messages to a run's agent and in group chats, and messages of files with no text.
-
-Revision ID: 0109
-Revises: 0108
-Create Date: 2026-10-22
-
-The names below are copies of ``evo_agents.hub.attachments`` and ``evo_agents.hub.tables_attachments`` as of this
-revision, never imports, so a later change to them takes a new revision. Every statement is an Alembic operation on
-SQLAlchemy Core expressions.
-
-attachments holds each file a person uploaded: its uploader, its target (exactly one of a run and a chat), name,
-media type, size (at most MAX_FILE_BYTES), SHA-256 and when it came; its bytes are a blob of kind attachment. The
-message that holds it is set once: a run_inbox row of its run (inbox_id) or a message of its chat (chat_message_id).
-run_inbox_attachments ties a run_inbox row to the files its message carries, a chat message's in each inbox it
-reaches. run_inbox.body and chat_messages.body may be empty: a message of files alone has no text, which the hub
-checks before it writes one.
-
-Going back gives each empty body a placeholder, restores the checks of 0009 and 0031, and drops the two tables; the
-blobs of kind attachment lose the rows that referred to them and wait for the collection of unreferenced blobs.
-"""
+"""The files people attach to messages to a run's agent and in group chats, and messages of files with no text."""
 
 import sqlalchemy as sa
 from alembic import op
@@ -27,13 +8,13 @@ down_revision = "0108"
 branch_labels = None
 depends_on = None
 
-MAX_NAME_CHARS = 255  # evo_agents.hub.attachments.MAX_NAME_CHARS
-MAX_MEDIA_TYPE_CHARS = 255  # two parts of at most 127 and a slash (evo_agents.hub.outputs.MEDIA_TYPE)
-MAX_FILE_BYTES = 50 * 1024 * 1024  # evo_agents.hub.attachments.MAX_FILE_BYTES
-MAX_INBOX_BYTES = 8 * 1024  # evo_agents.hub.runs.MAX_MESSAGE_BYTES, as 0009 bounds run_inbox.body
-MAX_CHAT_BYTES = 16 * 1024  # evo_agents.hub.chats.MAX_MESSAGE_BYTES, as 0031 bounds chat_messages.body
+MAX_NAME_CHARS = 255
+MAX_MEDIA_TYPE_CHARS = 255
+MAX_FILE_BYTES = 50 * 1024 * 1024
+MAX_INBOX_BYTES = 8 * 1024
+MAX_CHAT_BYTES = 16 * 1024
 SHA256 = "^[0-9a-f]{64}$"
-PLACEHOLDER = "(files)"  # the body of a message of files alone, going back
+PLACEHOLDER = "(files)"
 BODIES = (
     ("run_inbox", "run_inbox_body_check", MAX_INBOX_BYTES),
     ("chat_messages", "chat_messages_body_check", MAX_CHAT_BYTES),

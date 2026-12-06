@@ -1,8 +1,4 @@
-"""What the repository reads of the plugin tasks, as values: a task (``TaskRow``) and who stands in its slots
-(``People``), its history (``EventRow``) and comments (``CommentRow``), a sprint (``SprintRow``), a member a task may
-name (``MemberRow``), a blocker (``BlockerRow``) and what it waits on (``Waiting``), a link's target (``Target``) and a
-link as a task shows it (``LinkView``, with a plan step as the plan holds it now, ``StepState``).
-"""
+"""What the repository of the plugin tasks reads, as values."""
 
 from __future__ import annotations
 
@@ -12,15 +8,13 @@ from datetime import date, datetime
 from evo_agents.hub.server.tasks.models.values import SLOTS
 
 MANUAL, DECISION = "manual", "decision"
-KINDS = (MANUAL, DECISION)  # of a blocker: set by hand, or an open decision of a run of the task
+KINDS = (MANUAL, DECISION)
 WAITING_KINDS = ("member", "task", "text")
-DONE = "done"  # a plan step's status once it is finished
+DONE = "done"
 
 
 @dataclass(frozen=True)
 class TaskRow:
-    """A task as its row and joins give it."""
-
     id: int
     number: int
     type: str
@@ -41,8 +35,6 @@ class TaskRow:
 
 @dataclass
 class People:
-    """Who stands in each slot of a task, by login."""
-
     assignees: list[str] = field(default_factory=list)
     roles: dict[str, list[str]] = field(default_factory=lambda: {slot: [] for slot in SLOTS})
 
@@ -85,16 +77,12 @@ class SprintRow:
 
 @dataclass(frozen=True)
 class MemberRow:
-    """A member of the project, whom a task may name, with the role of their grant."""
-
     login: str
     role: str
 
 
 @dataclass(frozen=True)
 class BlockerRow:
-    """A blocker as it is read: ``id`` is the row's for a blocker set by hand, None for an open decision."""
-
     id: int | None
     kind: str
     reason: str
@@ -110,8 +98,6 @@ class BlockerRow:
 
 @dataclass
 class Waiting:
-    """Who or what a blocker waits for: exactly one of the three is given."""
-
     member: str | None = None
     task: str | None = None
     text: str | None = None
@@ -122,15 +108,13 @@ class Waiting:
 
 @dataclass(frozen=True)
 class Target:
-    """A link's target, its columns as tasks_links holds them."""
-
     kind: str
     srs_item_id: int | None = None
     plan_id: str | None = None
     step_id: str | None = None
     run_id: int | None = None
     url: str | None = None
-    name: str | None = field(default=None, compare=False)  # how the history names it
+    name: str | None = field(default=None, compare=False)
 
     def columns(self) -> dict:
         return {
@@ -145,8 +129,6 @@ class Target:
 
 @dataclass(frozen=True)
 class StepState:
-    """A plan's step as the hub holds it now: None for what the member cannot see or the plan no longer has."""
-
     title: str | None
     status: str | None
     hidden: bool = False
@@ -154,8 +136,6 @@ class StepState:
 
 @dataclass
 class LinkView:
-    """A link as a task shows it."""
-
     id: int
     kind: str
     created_by: str

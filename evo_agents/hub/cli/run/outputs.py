@@ -1,14 +1,4 @@
-"""``evo-agents hub run outputs RUN [--source S] [--download DIR] [--json]``, for ``evo_agents.hub.cli.run``: the files
-a run's agent made that the hub keeps (``evo_agents.hub.outputs``), as GET /v1/projects/{p}/runs/{id}/outputs lists
-them, oldest first: id, source, name, media type, size and caption.
-
-``--download DIR`` saves each into DIR under its own name (an output of the run's ``.evo-run/outputs/`` keeps its path
-below it), through a presigned GET of its bytes the hub hands out (GET .../outputs/{oid}/link), each checked against
-its size and SHA-256. A file of that name already in DIR with the same bytes is kept; another one keeps its place, and
-the output goes next to it as ``name (2).ext``. A name that would land outside DIR is refused. ``--json`` prints what
-the hub answered (``RunOutputs``), after the downloads when there are some. Standard library only, like the rest of
-the client.
-"""
+"""``evo-agents hub run outputs``: list or download the files a run's agent made."""
 
 from __future__ import annotations
 
@@ -23,12 +13,11 @@ from evo_agents.hub.cli.run.resources import Runs
 from evo_agents.hub.client import HubError, get_presigned
 
 OUTPUTS_KEYS = ("run_id", "outputs", "count", "bytes", "tool_images")
-CAPTION_CHARS = 50  # of a caption in the table
+CAPTION_CHARS = 50
 UNITS = ("B", "KiB", "MiB", "GiB")
 
 
 def size_text(size: int) -> str:
-    """``size`` bytes as a person reads them: 512 B, 1.5 KiB, 200.0 MiB."""
     value, unit = float(size), 0
     while value >= 1024 and unit < len(UNITS) - 1:
         value, unit = value / 1024, unit + 1
@@ -49,8 +38,6 @@ def _digest(path: Path) -> str:
 
 
 def place(directory: Path, name: str, sha256: str) -> tuple[Path, bool]:
-    """(where output ``name`` goes in ``directory``, whether that file holds its bytes already): its own name, or
-    ``name (n).ext`` beside a file of that name with other bytes. HubError for a name that leaves ``directory``."""
     root = directory.resolve()
     try:
         target = (root / outputs.check_name(name)).resolve()
@@ -69,8 +56,6 @@ def place(directory: Path, name: str, sha256: str) -> tuple[Path, bool]:
 
 
 def download(runs: Runs, run_id: int, outputs_listed: list[dict], directory: Path) -> list[tuple[str, Path, bool]]:
-    """Save each output of run ``run_id`` into ``directory`` (see the module): (name, path, whether it was there
-    already) of each."""
     directory.mkdir(parents=True, exist_ok=True)
     saved = []
     for output in outputs_listed:

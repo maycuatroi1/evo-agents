@@ -1,20 +1,4 @@
-"""The usage of a run the reaper ends: what its ``usage_update`` events add up to.
-
-A worker reports a run's usage with the report that ends it, so a run the reaper ends (``runs.service.state``: lost or failed
-when its lease ran out, failed past its timeout, cancelled once parked too long) kept none, and the figures and the
-cost of its plan counted it as free (finding #95 of the Curator: runs #626, #707, #818 and #820 of evo-agents spent
-over $341 that way). ``move_run`` gives such a run, while its usage is null, the usage its events tell
-(``keep_usage``), in the shape its worker would have reported (``usage_of_events``), so ``curator.run_cost`` reads its
-cost. A usage the worker reported is kept. A move to ``done`` gives none: the reaper ends a run done only when a new
-run resumes it in its session, whose total holds the parked run's spend.
-
-The next attempt of a lost plan, chat, author or step run that goes on in its session (``lost_attempt`` of its claim)
-reports the session's running total, which holds the lost run's spend too, and the lost run has that spend already
-from its events. So the report that ends such an attempt, in the lost run's session, keeps the cost of its own turns
-alone (``count_lost_once``, ``less_lost``): the session's total less the lost run's, and the figures that add runs up
-count the lost turn once. opencode's cost, each step's added up, and Codex's, which it does not report, hold no
-earlier spend.
-"""
+"""The usage of a run the reaper ends, added up from its ``usage_update`` events."""
 
 from __future__ import annotations
 
@@ -27,7 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 
 from evo_agents.hub.tables import core as tables
 
-ENDS = ("failed", "lost", "cancelled")  # the moves of the reaper that give a run the usage of its events
+ENDS = ("failed", "lost", "cancelled")
 CODEX, OPENCODE, CLAUDE_CODE = "codex", "opencode", "claude-code"
 _CAMEL = re.compile(r"(?<!^)(?=[A-Z])")  # Codex's app-server names its tokens in camelCase
 
@@ -37,7 +21,6 @@ def _number(value) -> bool:
 
 
 def _amount(cost) -> float | None:
-    """The amount in USD of an event's ``cost``, ``{"amount", "currency": "USD"}``; None for any other."""
     if not isinstance(cost, Mapping) or cost.get("currency") != "USD":
         return None
     amount = cost.get("amount")
@@ -45,11 +28,6 @@ def _amount(cost) -> float | None:
 
 
 def usage_of_events(runtime: str | None, bodies: Iterable) -> dict | None:
-    """The usage the ``usage_update`` events of a run of ``runtime`` add up to (their bodies, oldest first), as its
-    worker reports it at the end: Codex's tokens are the thread's total of the last event, in snake_case; any other
-    runtime's are summed over the events. The cost is opencode's of each step added up, under ``cost``; else the
-    session's running total, under ``total_cost_usd`` for Claude Code and ``cost`` for an ACP agent: the last amount,
-    plus each amount it fell back from, a new session counting from 0. None when the events say nothing."""
     tokens: dict = {}
     amounts: list[float] = []
     for body in bodies:
@@ -74,11 +52,9 @@ def usage_of_events(runtime: str | None, bodies: Iterable) -> dict | None:
 
 
 async def keep_usage(conn: AsyncConnection, run_id: int) -> bool:
-    """Give run ``run_id`` the usage its ``usage_update`` events add up to (``usage_of_events``) while its usage is
-    null, in the caller's transaction; whether it wrote one."""
     r, e = tables.runs, tables.run_events
     runtime = (await conn.execute(select(r.c.runtime).where(r.c.id == run_id, r.c.usage.is_(None)))).scalar()
-    if runtime is None:  # a usage of its worker's, or no such run
+    if runtime is None:
         return False
     told = select(e.c.body).where(e.c.run_id == run_id, e.c.kind == "usage_update").order_by(e.c.seq)
     usage = usage_of_events(runtime, (await conn.execute(told)).scalars())
@@ -89,10 +65,6 @@ async def keep_usage(conn: AsyncConnection, run_id: int) -> bool:
 
 
 def less_lost(runtime: str | None, usage: Mapping | None, lost: Mapping | None) -> dict | None:
-    """The usage a run of ``runtime`` that went on in the session of a lost run reported (``usage``, the session's
-    running total of the cost), less the cost of the lost run (``lost``): what its own turns cost. None when there is
-    nothing to take off: a runtime whose cost is not the session's total (opencode, Codex), no cost on either side, or
-    a total below the lost run's, which a new session would have."""
     if runtime in (OPENCODE, CODEX) or not isinstance(usage, Mapping) or not isinstance(lost, Mapping):
         return None
     key = "total_cost_usd" if runtime == CLAUDE_CODE else "cost"
@@ -103,9 +75,6 @@ def less_lost(runtime: str | None, usage: Mapping | None, lost: Mapping | None) 
 
 
 async def count_lost_once(conn: AsyncConnection, run_id: int) -> bool:
-    """Take the lost run's cost off the usage run ``run_id``'s worker reported when the run is the next attempt of a
-    lost run that went on in its session (its parent, lost, with the same session; ``less_lost``), in the caller's
-    transaction; whether it wrote one."""
     r, lost = tables.runs, tables.runs.alias("lost_attempt")
     query = (
         select(r.c.runtime, r.c.usage, lost.c.usage.label("lost_usage"))

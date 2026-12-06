@@ -1,12 +1,4 @@
-"""The invite links of the hub (0110), which ``evo_agents.hub.tables.core`` adds to its metadata as ``tables.invites``.
-
-A hub admin makes an invite link (``evo_agents.hub.server.identity.routes.invites``); a signed-in member accepts it once. Kind ``join``
-names a project, a role and a max level, and accepting it gives that grant. Kind ``register`` names none: accepting
-it gives the right to register one new project, which the registration that uses it marks with used_at and the new
-project's id. for_login, when set, is the one GitHub login that may accept the link. token_hash is the hex SHA-256
-of the link's token, which the hub never keeps. A link is open until accepted_at, revoked_at or expires_at; its
-status is read from those three. The CHECKs on kind and on the fields each kind fills are the migration's alone.
-"""
+"""Table of the hub's invite links."""
 
 from __future__ import annotations
 
@@ -31,16 +23,15 @@ KINDS = ("join", "register")
 
 
 def invite_tables(metadata: MetaData) -> Table:
-    """invites (0110), added to ``metadata``."""
     return Table(
         "invites",
         metadata,
         Column("id", BigInteger, Identity(always=True), nullable=False),
         Column("kind", Text, nullable=False),
-        Column("project_id", BigInteger),  # join: the project; register: the project its right registered
-        Column("role", Text),  # join only
-        Column("max_level", Text),  # join only
-        Column("for_login", Text),  # the one login that may accept it; NULL for anyone signed in
+        Column("project_id", BigInteger),
+        Column("role", Text),
+        Column("max_level", Text),
+        Column("for_login", Text),
         Column("token_hash", Text, nullable=False),
         Column("created_by", BigInteger, nullable=False),
         Column("created_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
@@ -49,7 +40,7 @@ def invite_tables(metadata: MetaData) -> Table:
         Column("accepted_by", BigInteger),
         when("revoked_at"),
         Column("revoked_by", BigInteger),
-        when("used_at"),  # register: when its right registered a project
+        when("used_at"),
         ForeignKeyConstraint(["project_id"], ["projects.id"], ondelete="CASCADE", name="invites_project_id_fkey"),
         ForeignKeyConstraint(["created_by"], ["users.id"], ondelete="RESTRICT", name="invites_created_by_fkey"),
         ForeignKeyConstraint(["accepted_by"], ["users.id"], ondelete="RESTRICT", name="invites_accepted_by_fkey"),

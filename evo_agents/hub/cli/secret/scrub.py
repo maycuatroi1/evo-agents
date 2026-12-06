@@ -1,14 +1,4 @@
-"""``evo-agents hub secret scrub --project P``: replace a leaked value with ``***`` in what the hub keeps of a project
-(``docs/credentials.md``, section Scrubbing a leaked value).
-
-The value never comes from the command line: it is read as ``hub secret set`` reads one (``values.read_value``), from
-stdin when stdin is not a terminal, else asked for without echo, and is never printed. The command POSTs it to
-/v1/projects/{project}/secret-scrubs, which an admin of the project alone may call; the hub masks the value in the
-project's run events, runs, chat messages, inbox, notices, decisions and answers at once, queues a build of its graph
-and scans its transcripts in a job. The command then reads the scrub until the scan ends, for ``--wait`` seconds at
-most, and prints the rows masked by kind and each session whose transcripts hold the value, with the ``hub sessions
-delete`` that deletes it. A scan still going when the wait ends is read again with ``--scrub ID``.
-"""
+"""``evo-agents hub secret scrub``: replace a leaked value with ``***`` in what the hub keeps of a project."""
 
 from __future__ import annotations
 
@@ -41,7 +31,6 @@ NO_VALUE = "no value given: pipe it on stdin or type it at the prompt"
 
 
 def scrub_text(scrub: dict) -> str:
-    """What the scrub did, its sessions each with the command that deletes it; never the value."""
     counts = ", ".join(f"{kind} {rows}" for kind, rows in scrub["counts"].items())
     graph = f"graph build {scrub['kg_build']} queued" if scrub["kg_build"] else "no graph build queued"
     lines = [
@@ -71,7 +60,6 @@ def wait_scan(
     sleep: Callable[[float], None] = time.sleep,
     clock: Callable[[], float] = time.monotonic,
 ) -> dict:
-    """``scrub`` read again until its scan ends or ``seconds`` passed."""
     end = clock() + seconds
     while scrub["state"] == "scanning" and clock() < end:
         sleep(POLL_SECONDS)

@@ -29,7 +29,6 @@ def source_row(item: dict) -> tuple:
 
 
 def source_result(item: dict, verb: str, as_json: bool) -> Result:
-    """A source added or read again; exit status 1 when it did not read (not with ``--json``)."""
     lines = [f"{verb} market {item['repo']} ({item['id']}): {item['plugins']} plugins."]
     if item["error"]:
         lines.append(f"  It did not read: {item['error']}")

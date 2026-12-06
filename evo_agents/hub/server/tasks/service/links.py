@@ -1,18 +1,4 @@
-"""What a task links to: finding the target a member names (``srs_item``, ``plan_step``, ``run``, ``pull``), and
-showing each link with what it points at now (``shown``, ``progress``, ``codes``).
-
-- ``srs_item``: a coded item of the plugin srs (a use case, a business rule, a screen, an NFR, a common rule), named
-  by any code or alias it holds (compared as ``srs_codes.code_key`` holds them) while the project enables srs. The link
-  keeps the item's id, so a new code or title keeps it; it shows the item's code and its title in the latest version
-  that has it. A project that turned srs off shows no such link.
-- ``plan_step``: a step of a plan of the project, by plan id and step id; its title and status are read from the plan
-  the hub holds each time, with the latest runs of that step.
-- ``run``: a run of the project, with its kind and state.
-- ``pull``: a pull or merge request, by URL.
-
-A target the member cannot see (a document or a plan whose label is above the sink's clearance) is not linked; a link
-to one shows ``hidden`` and nothing of it.
-"""
+"""What a task links to: finding the target a member names, and showing each link as it is now."""
 
 from __future__ import annotations
 
@@ -28,11 +14,8 @@ from evo_agents.hub.server.tasks.repository import links as repository
 from evo_agents.hub.server.tasks.service.project import srs_enabled
 from evo_agents.hub.tables.areas.tasks import MAX_STEP_CHARS, MAX_URL_CHARS
 
-# Finding a target
-
 
 async def srs_item(conn: AsyncConnection, access: ProjectAccess, sink: str | None, code: str) -> Target:
-    """The coded SRS item of the project holding ``code`` (or an alias) that the member sees."""
     if not await srs_enabled(conn, access.project_id):
         raise TasksError(422, f"project {access.name} does not enable plugin srs: a task links to no SRS item there")
     row = await repository.srs_item(conn, access.project_id, code)
@@ -44,7 +27,6 @@ async def srs_item(conn: AsyncConnection, access: ProjectAccess, sink: str | Non
 
 
 async def plan_step(conn: AsyncConnection, access: ProjectAccess, sink: str | None, plan_id: str, step: str) -> Target:
-    """Step ``step`` of plan ``plan_id`` of the project, which the member sees."""
     row = await repository.plan(conn, access.project_id, plan_id)
     if row is None or not visible(access, row.label, sink):
         raise TasksError(422, f"no plan {plan_id} in project {access.name} that you can see")
@@ -70,21 +52,15 @@ def pull(url: str) -> Target:
 
 
 def split_step(given: str) -> tuple[str, str]:
-    """``plan#step`` as (plan id, step id); 422 for any other shape."""
     plan_id, sep, step = given.partition("#")
     if not sep or not plan_id.strip() or not step.strip():
         raise TasksError(422, f"a plan step is named plan#step, as order-cancel#2; {given!r} is not")
     return plan_id.strip(), step.strip()
 
 
-# Showing links
-
-
 async def step_states(
     conn: AsyncConnection, project_id: int, pairs: set[tuple[str, str]], access: ProjectAccess | None, sink: str | None
 ) -> dict[tuple[str, str], StepState]:
-    """(plan id, step id) -> the step as the plan holds it now. With ``access``, a plan the member cannot see is
-    hidden; without, as the plugin reads it (granted plans:read)."""
     if not pairs:
         return {}
     plans = await repository.plans(conn, project_id, sorted({plan_id for plan_id, _ in pairs}))
@@ -104,7 +80,6 @@ async def step_states(
 async def progress(
     conn: AsyncConnection, access: ProjectAccess, sink: str | None, task_ids: list[int]
 ) -> dict[int, tuple[int, int]]:
-    """task id -> (how many of the plan steps it links are done, how many it links that the member sees)."""
     rows = await repository.step_links(conn, task_ids)
     states = await step_states(conn, access.project_id, {(r.plan_id, r.step_id) for r in rows}, access, sink)
     found = {task_id: (0, 0) for task_id in task_ids}
@@ -120,8 +95,6 @@ async def progress(
 async def codes(
     conn: AsyncConnection, access: ProjectAccess, sink: str | None, task_ids: list[int]
 ) -> dict[int, list[str]]:
-    """task id -> the codes of the SRS items it links to that the member sees, in the order linked; none while the
-    project does not enable srs."""
     found: dict[int, list[str]] = {task_id: [] for task_id in task_ids}
     if not task_ids or not await srs_enabled(conn, access.project_id):
         return found
@@ -161,7 +134,6 @@ def _view(row, items: dict, states: dict, step_runs: dict, runs: dict, access: P
 
 
 async def shown(conn: AsyncConnection, access: ProjectAccess, sink: str | None, task_id: int) -> list[LinkView]:
-    """The links of a task, in the order they were made, each with what it points at now."""
     rows = await repository.rows(conn, task_id, await srs_enabled(conn, access.project_id))
     items = await repository.srs_items(conn, [row.srs_item_id for row in rows if row.kind == "srs_item"])
     pairs = {(row.plan_id, row.step_id) for row in rows if row.kind == "plan_step"}

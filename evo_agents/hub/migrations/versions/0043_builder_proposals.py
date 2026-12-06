@@ -1,24 +1,5 @@
-"""The proposals of @builder: the changes of settings its agent proposes, which an admin approves before the hub applies.
-
-Revision ID: 0043
-Revises: 0042
-Create Date: 2026-10-18
-
-The names below are copies of ``evo_agents.hub.tables_settings`` and ``evo_agents.hub.runs`` as of this revision,
-never imports, so a later change to them takes a new revision. Every statement is an Alembic operation on SQLAlchemy
-Core expressions.
-
-builder_proposals holds each change the agent of a chat run of @builder (the core plugin builder, ``evo_agents.
-core_plugins.builder``) proposed in a project: its kind (the branding of the hub, a layer of features, a layer of a
-plugin's config, or an agent profile), where it applies (``target``), what it changes (``change``), its summary, the
-version of the setting it was proposed on, the run, chat and thread it came from, and the hub's message that shows
-it there. A proposal is pending until an admin approves or rejects it; approved, the hub applies it as the setting's
-next version (``applied_version``), or keeps why it could not (``error``); an applied one an admin rolls back makes
-the setting's next version a copy of the one before it (``rollback_version``). notifications.notice_kind takes
-``builder_proposal``: a proposal waits for the member's approval.
-
-Going back deletes the builder_proposal notices, drops the table and puts the check of 0042 back.
-"""
+"""The proposals of @builder: the changes of settings its agent proposes, which an admin approves before the hub
+applies."""
 
 import sqlalchemy as sa
 from alembic import op
@@ -42,9 +23,9 @@ NOTICE_KINDS_0042 = (
     "plugin_disabled",
 )
 BUILDER_NOTICES = ("builder_proposal",)
-NOTICE_KINDS = (*NOTICE_KINDS_0042, *BUILDER_NOTICES)  # evo_agents.hub.runs.NOTICE_KINDS
-KINDS = ("branding", "features", "plugin_config", "agent")  # evo_agents.hub.tables_settings.PROPOSAL_KINDS
-STATES = ("pending", "applied", "rejected", "failed", "rolled_back")  # evo_agents.hub.tables_settings.PROPOSAL_STATES
+NOTICE_KINDS = (*NOTICE_KINDS_0042, *BUILDER_NOTICES)
+KINDS = ("branding", "features", "plugin_config", "agent")
+STATES = ("pending", "applied", "rejected", "failed", "rolled_back")
 MAX_SUMMARY_CHARS = 500
 MAX_ERROR_CHARS = 2000
 

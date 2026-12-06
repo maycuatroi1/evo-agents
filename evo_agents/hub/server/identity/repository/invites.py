@@ -16,7 +16,6 @@ from evo_agents.hub.tables import core as tables
 
 
 def rows():
-    """Every link as InviteRow reads it, its status computed at the time of the query."""
     invites, projects = tables.invites, tables.projects
     creator, accepter = tables.users.alias("creator"), tables.users.alias("accepter")
     status = case(
@@ -55,12 +54,10 @@ async def one(conn: AsyncConnection, invite_id: int) -> InviteRow:
 
 
 async def page_of(conn: AsyncConnection, page: Paging):
-    """The links on ``page``, newest first."""
     return await page.rows(conn, ROWS.order_by(tables.invites.c.id.desc()))
 
 
 async def by_token_hash(conn: AsyncConnection, token_hash: str):
-    """The link of token hash ``token_hash`` as InviteRow reads it, or None."""
     return (await conn.execute(ROWS.where(tables.invites.c.token_hash == token_hash))).first()
 
 
@@ -76,7 +73,6 @@ async def insert_invite(
     created_by: int,
     days: int,
 ) -> int:
-    """The id of a new link that lasts ``days``."""
     invites = tables.invites
     made = await conn.execute(
         insert(invites)
@@ -96,7 +92,6 @@ async def insert_invite(
 
 
 async def locked(conn: AsyncConnection, *where) -> Row | None:
-    """The link ``where`` finds, its row locked until the transaction ends, with the database's time as ``now``."""
     invites = tables.invites
     found = await conn.execute(select(invites, func.now().label("now")).where(*where).with_for_update(of=invites))
     return found.first()
@@ -126,7 +121,6 @@ async def project_name(conn: AsyncConnection, project_id: int) -> str:
 
 
 async def held_grant(conn: AsyncConnection, user_id: int, project_id: int):
-    """(role, max_level) of the grant ``user_id`` holds on ``project_id``, locked, or None."""
     grants = tables.grants
     return (
         await conn.execute(
@@ -138,13 +132,10 @@ async def held_grant(conn: AsyncConnection, user_id: int, project_id: int):
 
 
 async def write(conn: AsyncConnection, statement: Executable) -> None:
-    """Run a write the service built elsewhere (a grant as a hub admin's gives it)."""
     await conn.execute(statement)
 
 
 async def register_right(conn: AsyncConnection, user_id: int) -> Row | None:
-    """(id, created_by) of the oldest unused, unrevoked right to register a project that ``user_id`` accepted, its
-    row locked; None without one."""
     invites = tables.invites
     found = await conn.execute(
         select(invites.c.id, invites.c.created_by)

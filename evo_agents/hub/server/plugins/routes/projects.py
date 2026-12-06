@@ -1,15 +1,4 @@
-"""The plugins of a project: GET /v1/projects/{p}/plugins and .../plugins/{name}, POST .../plugins/{name}/enable and
-/disable (``service.grants``), and the project's and its agent profiles' layers of a plugin's
-config: GET and POST .../plugins/{name}/config, GET .../config/versions, POST .../config/rollback and GET
-.../config/effective, each for the project's layer, or with ``agent`` for an agent profile's
-(``service.configs``). GET .../runs/{id}/plugins says what a run ran with.
-
-Every member of the project reads; someone without a grant gets the 404 of ``project_access``, a hub admin without
-one a 403. Enabling, disabling and writing a layer need the admin role on the project: a writer or a reader gets 403.
-A layer is written for a plugin the project enabled (409 otherwise), checked against the schema of the installed
-version. The effective config is that of runs under ``agent``, the project's default profile when none is named,
-that give no layer of their own: what a run that names no agent gets.
-"""
+"""The plugins of a project: enabling, disabling and the project's and agent profiles' layers of their config."""
 
 from __future__ import annotations
 
@@ -48,11 +37,7 @@ WRITE_REFUSALS = {code: {"model": ErrorBody} for code in (403, 404, 409, 422, 50
 router = APIRouter(prefix="/v1/projects", tags=["plugins"], responses={401: {"model": ErrorBody}})
 
 
-# Enabling
-
-
 def _secret(request: Request) -> str | None:
-    """What signs the tickets of the plugins' pages (``service.pages``)."""
     return request.app.state.config.session_secret
 
 
@@ -82,9 +67,6 @@ async def enable_plugin(
 async def disable_plugin(request: Request, project: ProjectName, name: PluginName, user: CurrentUser) -> ProjectPlugin:
     """Disable the plugin for the project: its grants go, the versions of its config stay."""
     return await service.disable_in(request.app.state.engine, user, project, name, _secret(request))
-
-
-# Config
 
 
 @router.get("/{project}/plugins/{name}/config", response_model=PluginConfigLayer, responses=CONFIG_REFUSALS)  # pyright: ignore[reportArgumentType]
@@ -141,9 +123,6 @@ async def effective_config(
     """The config the plugin gets in the project for runs under ``agent`` (the default profile without one) that give
     no layer of their own: each field with its value (none for a secret), the layer that set it, and the digest."""
     return await service.effective_config(request.app.state.engine, user, project, name, agent)
-
-
-# Runs
 
 
 @router.get("/{project}/runs/{run_id}/plugins", response_model=list[RunPlugin], responses=READ_REFUSALS)  # pyright: ignore[reportArgumentType]
