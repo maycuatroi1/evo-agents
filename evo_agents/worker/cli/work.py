@@ -1,13 +1,4 @@
-"""``evo-agents worker work set --title TEXT --goal TEXT --done-when TEXT --outcome met|not_met --left TEXT``: the
-entry agent of an agent system, in a chat run of a trace whose hand-off opened a work chat, names the work of that trace
-and, before its final answer, records its outcome against the done-when with what is still to do
-(``docs/workers.md``, Work chats; ``evo_agents.hub.server.work_cards``).
-
-It reads the run from EVO_RUN_ID and EVO_WORKER_HOME, as ``worker agent ask`` does, refuses outside a chat run of this
-worker, and calls the hub with the worker's token (POST /v1/worker/runs/{id}/work). The work card in the thread of the
-person's message shows what it sets. A refusal (a run in no trace with a work chat, an agent that is not the system's
-entry agent) is one ``error:`` line on stderr and exit status 1.
-"""
+"""``evo-agents worker work set``: the entry agent of an agent system names the work of its trace."""
 
 from __future__ import annotations
 
@@ -19,7 +10,7 @@ from evo_agents.worker.cli.base import AgentCommand, AgentRunContext
 
 ROUTE = "work"
 FIELDS = ("title", "goal", "done_when", "outcome", "left")
-OUTCOMES = ("met", "not_met")  # evo_agents.hub.server.systems.service.work_status.OUTCOMES
+OUTCOMES = ("met", "not_met")
 
 
 def payload(args) -> dict:
@@ -30,7 +21,7 @@ class WorkSet(AgentCommand):
     name = "set"
     words = "work set"
     help = "set the title, goal, done-when and outcome of the work its card shows"
-    kinds = None  # any run's agent reaches it; ``chat_only`` refuses another kind than chat
+    kinds = None
     parser_options = {
         "description": "As the system's entry agent, once a hand-off opened the work chat of this trace: set what "
         "the work card shows. Give at least one flag; one not given keeps its value. Before the final answer, record "

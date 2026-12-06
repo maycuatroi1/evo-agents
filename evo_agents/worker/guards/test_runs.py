@@ -1,19 +1,4 @@
-"""The broad test runs of a plan run: what the agent of a claude-code plan run may not run as a test while it works.
-
-The step's verify runs once through the worker (``evo-agents worker step KEY verify``), the Judge of the merge check
-runs the verify of every done step again on the pull request merged with its base, and the full CI runs on the release
-tag. Run #1642 of evo-agents (2026-11-05) still spent about 115 of its 173 minutes in tests: a selection of 19 hub test
-files took 26 minutes, four commands were killed at their timeout with no result, and run #1675 ran the whole suite
-for 28 minutes to guess what two hidden checks wanted.
-
-``broad`` reads a Bash command and names the first pytest run in it that is broad: one that names no test file or node
-(the whole suite, or the suite less what ``--ignore`` leaves out), a directory or a glob, more than MAX_FILES files, or
-one ``timeout`` lets run longer than MAX_SECONDS. ``--collect-only``, ``--last-failed`` and the like name nothing and
-pass. A word that is a shell variable is not read. As ``guards.waits``, this is a second layer, not a boundary: a suite
-run from a script gets past it, so the plan run's prompt (``record_rule``) says the same.
-
-Standard library only.
-"""
+"""The broad pytest runs the agent of a plan run may not start while it works."""
 
 from __future__ import annotations
 
@@ -22,14 +7,13 @@ from pathlib import PurePosixPath
 
 from evo_agents.worker.guards.command_classes import SHELLS, shell_script, simple_commands
 
-MAX_FILES = 10  # test files one pytest command may name
-MAX_SECONDS = 600  # what a `timeout` around a pytest command may allow
+MAX_FILES = 10
+MAX_SECONDS = 600
 TIMEOUTS = frozenset({"timeout", "gtimeout"})
 DURATION = re.compile(r"^(\d+(?:\.\d+)?)([smhd]?)$")
 UNIT_SECONDS = {"": 1, "s": 1, "m": 60, "h": 3600, "d": 86400}
-REDIRECT = re.compile(r"^(\d*|&)(>>?|<)$")  # a redirection whose target is the next word
-REDIRECTED = re.compile(r"^(\d*|&)(>>?|<)\S")  # one with its target in the same word (2>/dev/null)
-# Options of pytest (and its plugins this repo uses) whose value is the next word when not given with "="
+REDIRECT = re.compile(r"^(\d*|&)(>>?|<)$")
+REDIRECTED = re.compile(r"^(\d*|&)(>>?|<)\S")
 VALUED = frozenset(
     {
         "-k",
@@ -59,7 +43,6 @@ VALUED = frozenset(
         "--cov-report",
     }
 )
-# Options with which pytest runs no broad selection although it names none
 NARROW = frozenset(
     {"--collect-only", "--co", "--last-failed", "--lf", "--version", "-V", "-h", "--help", "--fixtures", "--markers"}
 )

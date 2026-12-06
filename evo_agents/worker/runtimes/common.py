@@ -1,35 +1,4 @@
-"""What the three runtime adapters share.
-
-- The versions each adapter was checked with, and ``detect_runtime``, which reports a runtime unsupported, with the
-  reason, when its binary is missing or older than that, or when the SDK the adapter drives it with is missing or
-  older.
-- ``new_session_argv`` and ``write_launcher``: a runtime is started through a tiny Python launcher that makes it the
-  leader of a session of its own (``setsid``) and writes its pid to a file before it executes the runtime. The SDKs
-  start their runtime themselves and take no ``start_new_session``; the launcher gives them the rule of the adapter
-  interface anyway: a Ctrl-C at the daemon's terminal does not reach the agent, and the daemon can kill the agent's
-  process group, once the agent ended or did not stop when interrupted, and with it the processes the runtime started
-  in groups of their own (``descendants``, ``kill_tree``). On Linux with a user manager the launcher first puts
-  itself in the run's scope when the daemon named one (``run_scope``), so the runtime and all it starts are there.
-- ``QueueAdapter``: an agent driven by a task of its own, which puts the agent's events on a queue that ``events``
-  reads, and ends with an ``Outcome``.
-- ``run_setting``: the model and the reasoning effort of a run, from the run as the claim answered it (``model``,
-  ``effort``), else from ``EVO_WORKER_<RUNTIME>_MODEL`` and ``EVO_WORKER_<RUNTIME>_EFFORT`` in the daemon's
-  environment, else the runtime's own default.
-- The time cap of a run the night shift queued: ``QueueAdapter`` interrupts the agent once it has used what is left of
-  the budget's ``max_seconds``, and its outcome says the run stopped at its time cap (``cap`` ``time``). Codex reports
-  no cost, so this is the cap that stops a Codex run.
-- The bodies of the events, in the shapes of the Agent Client Protocol's ``session/update`` (``docs/workers.md``).
-  An event of a subagent names the tool call that started it in its body's ``_meta``, ACP's place for what the
-  protocol does not define (``with_parent``, PARENT_TOOL_CALL); an event of the main agent names none.
-- The peak context of a run (``with_peak``): its usage holds PEAK_CONTEXT, the largest context one request of the
-  model read in the run's main thread, as each runtime reports a request's tokens; null, never 0, when the runtime
-  reported none. It holds FIRST_REQUEST too: the tokens the first request of the model in the main thread read from
-  the cache (FIRST_CACHE_READ) and wrote to it (FIRST_CACHE_CREATION), each null when the runtime did not report it.
-  An agent that goes on in a session another agent of the run started reports its own first request;
-  ``with_first_request`` puts the session's back.
-
-Standard library only.
-"""
+"""What the runtime adapters share: detection, the session launcher, the event queue, run settings and usage shapes."""
 
 from __future__ import annotations
 
@@ -66,7 +35,6 @@ from evo_agents.worker.runner import scope as run_scope
 log = logging.getLogger("evo_agents.worker")
 
 EXTRA = "evo-ak[worker]"
-# Said to every agent, on top of its runtime's own system prompt: nobody answers it during a run.
 HEADLESS_NOTE = (
     "You are running unattended on an evo-agents worker, on behalf of the owner of this machine. Nobody watches this "
     "session or answers questions while it runs: decide reasonably on your own and finish the task. The owner may "
@@ -74,21 +42,17 @@ HEADLESS_NOTE = (
     'without a reason (such as "The user doesn\'t want to take this action right now") was not refused by anyone: '
     "run it again, or reach the same end another way, and go on."
 )
-# Appended, after HEADLESS_NOTE, to the prompt of a runtime whose agent can spawn subagents (``{fork}`` names the
-# runtime's way to keep a subagent's context off this session's history). A subagent starts fresh and takes a plan
-# handoff instead of the transcript, so each one's context stays small.
 SUBAGENT_NOTE = (
     "When you hand part of the task to a subagent, start it with a fresh context, not a fork of this session, and give "
     "it a plan handoff (the evo-hub plan_handoff tool, or `evo-agents hub plan handoff PLAN --step KEY`) instead of "
     "your own history, so each subagent's context stays small. {fork}"
 )
-INTERRUPT_TIMEOUT = 10.0  # seconds for the runtime to answer an interrupt request
-KILL_AFTER = 20.0  # seconds an interrupted agent has to end before its process group is killed
-CLOSE_TIMEOUT = 30.0  # seconds for an SDK client to close
+INTERRUPT_TIMEOUT_SECONDS = 10.0
+KILL_AFTER_SECONDS = 20.0
+CLOSE_TIMEOUT_SECONDS = 30.0
 MAX_ERROR_CHARS = 1000
 KILL = getattr(signal, "SIGKILL", signal.SIGTERM)
-PEAK_CONTEXT = "peak_context_tokens"  # the key of a run's usage that holds its peak context
-# The keys of a run's usage that hold what the first request of its model read from the cache and wrote to it
+PEAK_CONTEXT = "peak_context_tokens"
 FIRST_CACHE_READ = "first_request_cache_read_input_tokens"
 FIRST_CACHE_CREATION = "first_request_cache_creation_input_tokens"
 FIRST_REQUEST = (FIRST_CACHE_READ, FIRST_CACHE_CREATION)
@@ -103,8 +67,6 @@ PLAN_STATUSES = {"pending": "pending", "inprogress": "in_progress", "in_progress
 _VERSION = re.compile(r"\s*v?(\d+(?:\.\d+)*)")
 _VARIABLE = re.compile(r"[A-Za-z_][A-Za-z0-9_]*\Z")
 
-# The launcher: a new session (so a process group of its own), its pid in the file of argv[1], the run's scope when its
-# environment names one (``run_scope.JOIN``), then the runtime.
 _NEW_SESSION = (
     "import os, sys\n"
     "try:\n"
@@ -115,7 +77,7 @@ _NEW_SESSION = (
     "os.write(fd, str(os.getpid()).encode())\n"
     "os.close(fd)\n" + run_scope.JOIN + "os.execv(sys.argv[2], sys.argv[2:])\n"
 )
-_JOIN_SCOPE = "import os, sys\n" + run_scope.JOIN + "os.execvp(sys.argv[1], sys.argv[1:])\n"  # for ``scoped_argv``
+_JOIN_SCOPE = "import os, sys\n" + run_scope.JOIN + "os.execvp(sys.argv[1], sys.argv[1:])\n"
 
 
 def version_tuple(text: str | None) -> tuple[int, ...] | None:
@@ -283,7 +245,6 @@ def tool_update(call_id: str, status: str, text: str | None = None, raw_output=N
     return AgentEvent("tool_call_update", body)
 
 
-# The key of an event's ``_meta`` that names the tool call (Claude Code's Agent or Task) whose subagent the event is of.
 PARENT_TOOL_CALL = "parentToolCallId"
 
 
@@ -377,25 +338,25 @@ def error_line(text: object, limit: int = MAX_ERROR_CHARS) -> str:
 
 
 class QueueAdapter(Adapter):
-    min_version: str | None = None  # the oldest version of ``binary`` this worker was checked with; None: any
-    packages: tuple[tuple[str, str], ...] = ()  # (distribution, oldest version) the adapter imports
-    finished_words = "has finished its last turn and takes no more messages"  # after the runtime's name
+    min_version: str | None = None
+    packages: tuple[tuple[str, str], ...] = ()
+    finished_words = "has finished its last turn and takes no more messages"
 
     def __init__(self, context: RunContext):
         super().__init__(context)
         self._session: str | None = context.resume_session
-        self._dir: Path | None = None  # what the adapter wrote for the run, removed once its process group is gone
-        self._accepting = False  # the agent takes another message
+        self._dir: Path | None = None
+        self._accepting = False
         self._queue: asyncio.Queue = asyncio.Queue()
         self._task: asyncio.Task | None = None
         self._watchdog: asyncio.Task | None = None
         self._time_cap: asyncio.Task | None = None
-        self._lock = asyncio.Lock()  # between send and the decision that the agent takes no more input
+        self._lock = asyncio.Lock()
         self.pid_file: Path | None = None
         self.interrupted = False
         self.stopping = False
         self.finished = False
-        self.capped: str | None = None  # the cap of the run's budget that stopped the agent
+        self.capped: str | None = None
         self.budget = curator.budget_of(context.run)
         self.outcome = Outcome(False, f"{self.runtime} did not start")
 
@@ -426,7 +387,7 @@ class QueueAdapter(Adapter):
     async def _release(self) -> None:
         environment = getattr(self.context, "environment", None)
         if environment is not None and environment.container:
-            with contextlib.suppress(Exception):  # the engine's trouble never hides how the agent ended
+            with contextlib.suppress(Exception):
                 await asyncio.to_thread(environment.release)
 
     def emit(self, events: Iterable[AgentEvent]) -> None:
@@ -444,7 +405,7 @@ class QueueAdapter(Adapter):
 
     @classmethod
     def profile_refusal(cls, run) -> str | None:
-        from evo_agents.worker.runtimes import profiles  # which imports this module
+        from evo_agents.worker.runtimes import profiles
 
         return profiles.model_refusal(profiles.Profile.of(run), run)
 
@@ -464,7 +425,7 @@ class QueueAdapter(Adapter):
         except BaseException:
             pid = self.group_pid()
             with contextlib.suppress(Exception):
-                await asyncio.wait_for(self._close(), CLOSE_TIMEOUT)
+                await asyncio.wait_for(self._close(), CLOSE_TIMEOUT_SECONDS)
             kill_group(pid)
             self._cleanup()
             await self._release()
@@ -512,9 +473,9 @@ class QueueAdapter(Adapter):
         finally:
             self.finished = True
             pid = self.group_pid()
-            tools = await asyncio.to_thread(descendants, pid)  # while the runtime still holds them
+            tools = await asyncio.to_thread(descendants, pid)
             try:
-                await asyncio.wait_for(self._close(), CLOSE_TIMEOUT)
+                await asyncio.wait_for(self._close(), CLOSE_TIMEOUT_SECONDS)
             except Exception:
                 log.warning("closing the agent failed", extra={"runtime": self.runtime}, exc_info=True)
             finally:
@@ -537,7 +498,7 @@ class QueueAdapter(Adapter):
 
     async def wait(self) -> Outcome:
         if self._task is not None:
-            await self._task  # cancelled with this wait, which then closes the agent and kills its process group
+            await self._task
         return self.outcome
 
     async def interrupt(self) -> None:
@@ -555,13 +516,13 @@ class QueueAdapter(Adapter):
         await self._stop_at_boundary()
 
     async def _kill_later(self) -> None:
-        await asyncio.sleep(KILL_AFTER)
+        await asyncio.sleep(KILL_AFTER_SECONDS)
         if self.finished:
             return
         log.warning("the agent did not end after an interrupt; killing its processes", extra={"runtime": self.runtime})
         pid = self.group_pid()
         kill_tree(await asyncio.to_thread(descendants, pid))
         kill_group(pid)
-        await asyncio.sleep(KILL_AFTER)
+        await asyncio.sleep(KILL_AFTER_SECONDS)
         if self._task is not None and not self._task.done():
             self._task.cancel()

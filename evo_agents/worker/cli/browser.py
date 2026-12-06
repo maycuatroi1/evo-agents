@@ -1,9 +1,4 @@
-"""``evo-agents worker browser``: ``install`` puts Chromium on this worker for the runs dispatched with browser;
-inside such a run, ``login`` asks the person who dispatched it to sign in and ``state`` writes the browser's cookies
-to a file. ``login NAME`` signs a browser identity in on this machine, in a Chromium window, without a run.
-
-``login`` and ``state`` are commands of a run's agent (:class:`AgentCommand`) of any kind but a browser login's own.
-"""
+"""``evo-agents worker browser``: install Chromium for browser runs, and the sign-in and cookies of such a run."""
 
 from __future__ import annotations
 
@@ -19,7 +14,7 @@ from evo_agents.worker.browser import install, logins
 from evo_agents.worker.cli.base import AgentCommand, AgentRunContext, WorkerCommand, WorkerContext, failure
 from evo_agents.worker.home import WorkerStateError
 
-BROWSER_KINDS = tuple(kind for kind in RUN_KINDS if kind != browser_login.KIND)  # the runs with a browser to use
+BROWSER_KINDS = tuple(kind for kind in RUN_KINDS if kind != browser_login.KIND)
 
 
 def browsers(text: str) -> int:
@@ -146,7 +141,7 @@ class Login(AgentCommand):
             return Result(answer, Text(f"The run cannot wait for a login and ends: {answer.get('message')}"))
         identity = answer.get("identity_id")
         logins.note(ctx.home, run_id, decision_id, identity if isinstance(identity, int) else 0, args.url)
-        with open(ctx.home.decisions_path(run_id), "a", encoding="utf-8") as handle:  # the daemon waits on it
+        with open(ctx.home.decisions_path(run_id), "a", encoding="utf-8") as handle:
             handle.write(json.dumps({"id": decision_id}) + "\n")
         return Result(
             answer,

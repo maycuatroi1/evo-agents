@@ -1,8 +1,4 @@
-"""``evo-agents worker step KEY STATUS``: the agent of a plan run reports a step of the run's plan to the hub
-(POST /v1/worker/runs/{id}/steps/{key}). ``done`` runs the step's verify commands again in the repo's worktree, commits
-what is left and pushes the run's branch before it reports (``step.verify``); ``verify`` runs the verify alone, as a
-job of the worker. What it checks first is in ``evo_agents.worker.step.report``.
-"""
+"""``evo-agents worker step KEY STATUS``: the agent of a plan run reports a step of the run's plan to the hub."""
 
 from __future__ import annotations
 
@@ -15,7 +11,7 @@ from evo_agents.worker.outputs import files as output_files
 from evo_agents.worker.step import report as step_report
 from evo_agents.worker.step import verify as step_verify
 
-AGENT_STEP_STATUSES = ("in_progress", "done", "pending")  # what POST /v1/worker/runs/{id}/steps/{key} takes
+AGENT_STEP_STATUSES = ("in_progress", "done", "pending")
 
 
 class Step(AgentCommand):
@@ -57,7 +53,7 @@ class Step(AgentCommand):
         args = ctx.args
         ctx.check()
         verify = step_report.verify_commands(args)
-        output_files.request_scan(ctx.home, ctx.run_id)  # the run's .evo-run/outputs/ goes to the hub with each report
+        output_files.request_scan(ctx.home, ctx.run_id)
         workspaces = step_report.step_workspaces(ctx, args.repo)
         step_report.refuse_done_after_conflict(ctx, args.status)
 

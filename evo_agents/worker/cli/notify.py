@@ -7,7 +7,7 @@ from __future__ import annotations
 from evo_agents.clikit import Arg, Result, Text
 from evo_agents.worker.cli.base import AgentCommand, AgentRunContext
 
-AGENT_NOTICE_KINDS = ("push_default_branch", "merge_default_branch")  # the hub sends plan_finished and run_failed
+AGENT_NOTICE_KINDS = ("push_default_branch", "merge_default_branch")
 
 
 class Notify(AgentCommand):

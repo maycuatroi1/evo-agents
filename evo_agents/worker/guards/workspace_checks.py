@@ -1,35 +1,4 @@
-"""The checks of a whole JavaScript workspace: what the agent of a claude-code plan run may not run while it works.
-
-The full check of a TypeScript monorepo typechecks, lints and tests every package at once: ``pnpm check`` of a root
-whose script runs ``turbo run typecheck``, ``turbo run typecheck`` itself, ``pnpm -r typecheck``. With thirty packages
-that is three or four ``tsc`` of 1 to 2 GB each. Two plan runs on a worker of 14 GB that serves several runs
-(2026-11-18 and 2026-11-19) started one in the background before they pushed: it filled the swap for close to an hour,
-memory pressure stalled every run of the machine (sessions timed out at their start, runs sent no event for 50
-minutes), and the check ended killed for memory, with no result. The plan run typechecks and tests the packages it
-changed; the whole workspace is the CI's.
-
-``whole_workspace`` reads a Bash command and names the first such run in it, in the foreground or the background:
-
-- a run in every package with no filter: ``turbo run TASK`` (``turbo TASK``, ``turbo watch TASK``) without
-  ``--filter``, ``-F`` or ``--affected``; ``pnpm -r`` (``--recursive``) of a script, or of ``exec`` of a typecheck,
-  test, lint or build tool, without ``--filter``; ``npm run|test|exec`` with ``--workspaces``; ``yarn workspaces
-  foreach`` without ``--since``, ``--from`` or ``--include``, and ``yarn workspaces run``; ``nx run-many`` without
-  ``--projects``; ``lerna run|exec`` without ``--scope`` or ``--since``; ``tsc --build`` of the root of a workspace.
-  A filter that only leaves packages out (``--filter '!web'``) is no filter. Through ``npx``, ``pnpm exec|dlx``,
-  ``npm exec``, ``yarn exec|dlx``, ``bunx`` and ``bun x`` too.
-- a script of a package.json that runs one, as ``pnpm check``, ``pnpm run typecheck``, ``npm test``, ``yarn check``
-  or ``bun run check`` run it. The script is read from the package.json nearest the directory it runs in: the hook's
-  cwd, then each ``cd`` of the command before it (a subshell's ends with it), ``pnpm -C DIR``, ``npm --prefix DIR``,
-  ``yarn --cwd DIR``, ``bun --cwd DIR``, the workspace's root for ``pnpm -w``. The scripts it calls are read in turn.
-  ``pnpm --filter PKG SCRIPT`` and the script of a package that runs none of the above (``cd packages/x && pnpm
-  typecheck``) pass.
-
-The bodies of heredocs are text, not commands (``command_classes.without_heredocs``). A word that is a shell variable
-is not read, and a script the guard cannot find, or a directory it cannot tell, passes: like ``guards.test_runs``, this is
-a second layer, not a boundary, and the plan run's prompt (``record_rule``) says the same.
-
-Standard library only.
-"""
+"""The checks of a whole JavaScript workspace the agent of a plan run may not start while it works."""
 
 from __future__ import annotations
 
@@ -41,17 +10,16 @@ from pathlib import Path, PurePosixPath
 from evo_agents.infra.files import JsonFile
 from evo_agents.worker.guards.command_classes import SHELLS, shell_script, steps
 
-MAX_DEPTH = 6  # scripts, shells and runners read inside one another
-MAX_UP = 12  # directories walked up to the package.json of a script
+MAX_DEPTH = 6
+MAX_UP = 12
 MAX_PACKAGE_BYTES = 1_000_000
 MAX_WHAT = 240
 TIMEOUTS = frozenset({"timeout", "gtimeout"})
 WRAPPERS = frozenset({"nohup", "setsid", "stdbuf", "nice", "ionice", "time"})
 WRAPPER_VALUED = frozenset({"-n", "-c", "-s", "-k", "--signal", "--kill-after", "--adjustment", "--class"})
-REDIRECT = re.compile(r"^(\d*|&)(>>?|<)$")  # a redirection whose target is the next word
-REDIRECTED = re.compile(r"^(\d*|&)(>>?|<)\S")  # one with its target in the same word (2>/dev/null)
+REDIRECT = re.compile(r"^(\d*|&)(>>?|<)$")
+REDIRECTED = re.compile(r"^(\d*|&)(>>?|<)\S")
 ROOT_FILES = ("pnpm-workspace.yaml", "turbo.json", "nx.json", "lerna.json")
-# Tools whose run in every package is a broad check (pnpm -r exec TOOL)
 HEAVY = frozenset(
     {"tsc", "tsgo", "vue-tsc", "vitest", "jest", "mocha", "eslint", "playwright", "tsup", "vite", "next", "turbo"}
 )
@@ -221,7 +189,7 @@ def _bare(words: list[str]) -> list[str]:
         while index < len(words) and words[index].startswith("-"):
             index += 2 if words[index] in WRAPPER_VALUED else 1
         if name in TIMEOUTS:
-            index += 1  # the duration
+            index += 1
     kept, skip = [], False
     for word in words[index:]:
         if skip:
@@ -434,7 +402,7 @@ class _Reader:
         if not plain or args[plain[0]] in PNPM_BUILTINS:
             return None
         command = args[plain[0]]
-        after = args[plain[1] :] if len(plain) > 1 else []  # the script or the tool, and its own arguments
+        after = args[plain[1] :] if len(plain) > 1 else []
         if command in ("exec", "dlx"):
             if recursive and not _filtered(filters):
                 return _what(" ".join(words)) if after and _base(after[0]) in HEAVY else None
@@ -447,7 +415,7 @@ class _Reader:
             return self._scripted(words, here, after[0], depth) if after else None
         if self._has_script(here, command):
             return self._scripted(words, here, command, depth)
-        return self.run(args[plain[0] :], here, depth + 1)  # a binary of the workspace (pnpm turbo run ...)
+        return self.run(args[plain[0] :], here, depth + 1)
 
     def _npm(self, words: list[str], here: Path | None, depth: int) -> str | None:
         args = words[1:]

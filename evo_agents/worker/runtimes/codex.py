@@ -1,58 +1,4 @@
-"""Codex through ``openai-codex``, the Python SDK that drives ``codex app-server`` over JSON-RPC on stdio; nothing
-the CLI prints is parsed here.
-
-- The app-server is ``codex`` on PATH (``codex app-server --listen stdio://``), the owner's own install and login,
-  started through the launcher of ``common`` (a session of its own).
-- A new thread (``thread/start``), or the run's thread when it goes on with one (``thread/resume``), works in the
-  worktree with full access: sandbox ``danger-full-access`` (``Sandbox.full_access``) and approval policy
-  ``never`` (``ApprovalMode.deny_all``, which asks nobody: with no sandbox, nothing needs approving). Together they
-  are what ``--dangerously-bypass-approvals-and-sandbox`` sets. DEVELOPER_NOTE (HEADLESS_NOTE and SUBAGENT_NOTE,
-  whose fork clause tells Codex to spawn a subagent with ``fork_turns`` ``"none"``) goes in as developer instructions.
-- The prompt starts a turn (``turn/start``). A message of the owner during the turn steers it (``turn/steer``); one
-  that comes when the turn has ended, or that the turn no longer takes, starts a new turn on the same thread. When
-  a turn completes and no message waits, the agent is done and the app-server is closed.
-- ``interrupt`` interrupts the turn (``turn/interrupt``); ``stop_at_turn_boundary`` lets it complete and starts no
-  other.
-- Whether the turn completed comes from ``turn/completed`` and its status (``completed``, ``interrupted``,
-  ``failed``), never from an exit code.
-- Codex reports tokens, never a cost, so a run the night shift queued stops at its time cap: ``QueueAdapter``
-  interrupts the turn once the agent used the budget's ``max_seconds``, and the outcome names the cap ``time``.
-- The run's usage is the thread's total of the last ``thread/tokenUsage/updated``, in snake_case, with
-  ``peak_context_tokens``, the largest ``last.inputTokens`` (the input of one request of the model, the cached part
-  in it), ``context_window``, the model's (``modelContextWindow``), and the first request's cache tokens, the
-  ``cachedInputTokens`` and ``cacheWriteInputTokens`` of the first ``last`` (``common.FIRST_REQUEST``).
-- The thread's model is the run's ``model``, else ``EVO_WORKER_CODEX_MODEL``, else codex's own choice. A run whose model
-  goes through the hub's gateway route gets it as the thread's model provider (``gateway.codex_config``): wire API
-  responses, the run's token read from the environment (``env_key``), in the terminal UI too (``config_args``). For the
-  heartbeat, ``models`` reads the owner's codex home (``$CODEX_HOME``, ``~/.codex`` by default): the ``model`` of
-  ``config.toml`` and of each of its profiles, then the models codex offers in its picker, from the cache it keeps
-  there (``models_cache.json``: each entry's ``slug`` whose ``visibility`` is ``list``). A file that is missing or not
-  in that shape adds nothing.
-
-A run under an agent profile that limits tool or model, or has instructions, gets them as
-``evo_agents.worker.runtimes.profiles`` says: the thread's ``config`` turns off the features and the MCP servers of what
-the profile leaves out (``profiles.codex_config``), the model is one of its allowlist, and the instructions follow
-DEVELOPER_NOTE; a profile that leaves out ``edit`` or limits skills, which Codex cannot turn off, fails the run before
-its agent starts (``profile_refusal``).
-
-The agent packs of the run's profile (``context.packs``, ``evo_agents.worker.packs``) give Codex their skills, their
-stdio and http MCP servers and their instructions: each pack's ``skills/`` is an extra root of the app-server's skills
-(``skills/extraRoots/set``, before the thread starts), each server an entry of ``mcp_servers`` in the thread's
-``config``, and the instructions follow the profile's in the developer instructions. A pack with subagents, hooks or an
-SSE server fails the run before its agent starts (``pack_refusal``). A run of the Curator gets the hub's MCP server in
-``mcp_servers`` too, and so does a task run of an agent type, unless the owner's codex config names one
-(``hub_tools``).
-
-The thread compacts its history as it nears ``model_auto_compact_token_limit`` and keeps ``tool_output_token_limit``
-tokens of each tool output in it: the thread's ``config`` gets both from ``compact_config``, the daemon's
-EVO_WORKER_CODEX_AUTO_COMPACT_TOKEN_LIMIT and EVO_WORKER_CODEX_TOOL_OUTPUT_TOKEN_LIMIT (``off`` or ``0`` leaves codex's
-own), else COMPACT_SETTINGS' defaults, 200,000 and 8,000 (docs/workers.md says why). A key the owner's codex config
-sets (``owner_compact_keys``) is left out, since the thread's ``config`` overrides ``config.toml``; the profile's
-``config`` is merged last.
-
-Checked with openai-codex 0.160.0 and codex-cli 0.153.4 as the app-server (``evo-agents worker selftest --runtime
-codex``); the SDK bundles a codex binary of its own version, which the adapter does not use.
-"""
+"""The Codex adapter, driving ``codex app-server`` through the openai-codex SDK (docs/workers.md)."""
 
 from __future__ import annotations
 
@@ -75,7 +21,7 @@ from evo_agents.worker.runtimes import gateway, hub_tools, profiles, usage_limit
 from evo_agents.worker.runtimes.claude_events import unix_time
 from evo_agents.worker.runtimes.common import (
     HEADLESS_NOTE,
-    INTERRUPT_TIMEOUT,
+    INTERRUPT_TIMEOUT_SECONDS,
     SUBAGENT_NOTE,
     QueueAdapter,
     error_line,
@@ -96,15 +42,11 @@ from evo_agents.worker.runtimes.common import (
 
 log = logging.getLogger("evo_agents.worker")
 
-MIN_VERSION = "0.153.4"  # codex-cli, run as the app-server
+MIN_VERSION = "0.153.4"
 SDK = ("openai-codex", "0.160.0")
 APP_SERVER = ("app-server", "--listen", "stdio://")
-# The developer instructions of the thread: the headless note and, since Codex can spawn subagents, the subagent note,
-# whose fork clause names Codex's way to keep a subagent off this session's turns.
 _CODEX_FORK = 'With spawn_agent, set fork_turns to "none".'
 DEVELOPER_NOTE = HEADLESS_NOTE + "\n\n" + SUBAGENT_NOTE.format(fork=_CODEX_FORK)
-# Notifications that only repeat, piece by piece, what a completed item or the turn's end says in full, and the
-# start of a hook, whose completion says the same and how it ended.
 SKIPPED = frozenset(
     {
         "hook/started",
@@ -125,8 +67,6 @@ SKIPPED = frozenset(
 )
 _CAMEL = re.compile(r"(?<!^)(?=[A-Z])")
 MODELS_CACHE = "models_cache.json"
-# What the thread's config gets for compaction (``compact_config``): each key of codex's config, the variable of the
-# daemon's environment that changes it, and its default, in tokens.
 AUTO_COMPACT_LIMIT = "model_auto_compact_token_limit"
 TOOL_OUTPUT_LIMIT = "tool_output_token_limit"
 COMPACT_SETTINGS = (
@@ -151,7 +91,7 @@ def login_fingerprint(home: Path) -> str | None:
 
 UNAUTHORIZED = re.compile(r"\b401\b|unauthorized|token_expired|refresh token", re.IGNORECASE)
 FIVE_HOUR, SEVEN_DAY = "five_hour", "seven_day"
-WARN_AT = 0.8  # the share of a window from which the report says allowed_warning
+WARN_AT = 0.8
 
 
 def rate_limit_event(params: dict) -> dict | None:
@@ -321,7 +261,7 @@ def _completed(item: dict) -> list[AgentEvent]:
         text = "\n".join(str(part) for part in [*(item.get("summary") or []), *(item.get("content") or [])] if part)
         return [thought_chunk(text)] if text.strip() else []
     if kind == "userMessage":
-        return []  # the prompt or the owner's message, which the hub has
+        return []
     if kind == "commandExecution":
         output = {key: item[key] for key in ("exitCode", "durationMs") if key in item}
         return [tool_update(call_id, _status(item), item.get("aggregatedOutput"), output or None)]
@@ -370,7 +310,7 @@ class CodexAdapter(QueueAdapter):
     interactive = True
     pack_kinds = ("skills", "mcp_servers", "instructions")
     pack_transports = ("stdio", "http")
-    limit_vars = ("OPENAI_API_KEY",)  # a usage limit of its turn is Outcome.limit (``limit_of_turn``)
+    limit_vars = ("OPENAI_API_KEY",)
 
     @classmethod
     def detect(cls) -> Detection:
@@ -411,13 +351,13 @@ class CodexAdapter(QueueAdapter):
         self._pending: list[str] = []
         self._status: str | None = None
         self._turn_error: str | None = None
-        self._turn_code: object = None  # the codexErrorInfo of the turn's error
-        self._rate_limits: dict | None = None  # the last account/rateLimits/updated, as rate_limit_event reads it
+        self._turn_code: object = None
+        self._rate_limits: dict | None = None
         self._error: str | None = None
         self._usage: dict | None = None
-        self._peak: int | None = None  # the largest context of one request of the model: ``last.inputTokens``
-        self._first: dict | None = None  # the cache tokens of the first ``last`` (FIRST_REQUEST)
-        self._window: int | None = None  # the model's context window, as the app-server reports it
+        self._peak: int | None = None
+        self._first: dict | None = None
+        self._window: int | None = None
         self._summary: str | None = None
         self.config = None
         self.thread_options: dict = {}
@@ -463,15 +403,15 @@ class CodexAdapter(QueueAdapter):
             env=dict(self.context.env),
         )
         self._codex = self.make_codex(self.config)
-        await self._codex.__aenter__()  # starts the app-server and initializes the connection
-        with contextlib.suppress(Exception):  # "0.153.4 (Mac OS 26.5.2; arm64) ..."
+        await self._codex.__aenter__()
+        with contextlib.suppress(Exception):
             self.server_version = self._codex.metadata.serverInfo.version.split()[0]
         effort = run_setting(self.context, self.runtime, "effort")
         profile = profiles.profile_of(self.context)
         config = {
             **thread_compaction(self.context),
             **profiles.codex_config(profile, self.mcp_servers() if profile is not None else ()),
-            **gateway.codex_config(self.context),  # the hub's gateway route as the model provider, for a gateway run
+            **gateway.codex_config(self.context),
         }
         if effort:
             config["model_reasoning_effort"] = effort
@@ -507,7 +447,7 @@ class CodexAdapter(QueueAdapter):
                         continue
                     self._accepting = False
                     break
-        except Exception as exc:  # the app-server died, or the SDK failed
+        except Exception as exc:
             self._accepting = False
             self._error = f"{type(exc).__name__}: {exc}"
         self.outcome = self._outcome()
@@ -571,7 +511,7 @@ class CodexAdapter(QueueAdapter):
             try:
                 await self._turn.steer(text)
                 return
-            except Exception as exc:  # the turn ended meanwhile: the message starts the next one
+            except Exception as exc:
                 log.info("codex did not take a message into its turn", extra={"error": type(exc).__name__})
         self._pending.append(text)
 
@@ -579,7 +519,7 @@ class CodexAdapter(QueueAdapter):
         turn = self._turn
         if turn is not None:
             with contextlib.suppress(Exception):
-                await asyncio.wait_for(turn.interrupt(), INTERRUPT_TIMEOUT)
+                await asyncio.wait_for(turn.interrupt(), INTERRUPT_TIMEOUT_SECONDS)
 
     async def _close(self) -> None:
         self._accepting = False

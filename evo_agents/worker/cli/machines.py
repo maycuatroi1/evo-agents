@@ -1,7 +1,4 @@
-"""``evo-agents worker machines``: the machines the workers of the hub this machine is signed in to run on, as GET
-/v1/machines lists them (``docs/workers.md``, Machines). One line each: its key and hostname, its states (healthy when
-it has none), its workers online, the slots they hold, its CPU, memory and free disk, and its last heartbeat; then
-what needs a person. It needs ``hub login`` only, not a worker on this machine."""
+"""``evo-agents worker machines``: the machines the workers of the hub this machine is signed in to run on."""
 
 from __future__ import annotations
 

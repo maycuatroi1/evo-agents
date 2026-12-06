@@ -1,29 +1,4 @@
-"""A run on a provider account's model, through the hub's gateway route (plan model-providers; docs/credentials.md).
-
-The hub leases such a run one lease of kind gateway (``evo_agents.hub.gateway_runs``): the hub's route ``base_url``
-(``<hub>/v1``), the run's token as its value, the run's model (``<prefix>/<model>``, as the gateway reads it) and the
-API format of the run's runtime; never a provider's key nor a key of the gateway. ``agent_env`` is what that lease adds
-to the agent's environment (``credentials.RunCredentials``), by its format:
-
-- ``anthropic`` (Claude Code): ANTHROPIC_BASE_URL the hub (Claude Code adds ``/v1/messages``), ANTHROPIC_AUTH_TOKEN
-  the token, the run's model in ANTHROPIC_MODEL and in each variable of CLAUDE_MODELS (the small and fast model, the
-  default haiku, sonnet and opus models, the subagents' model), and CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC. The
-  agent gets none of CLAUDE_DROPPED: no env lease of them is handed over, the daemon's own are left out of its
-  environment (``runner.agent``) and unset by the launcher (``claude_code.dropped_env``), and on this machine it runs
-  in a config dir of its own that holds no login (``claude_home.prepare``), so no Claude login of the owner or of a
-  lease ever goes to the hub's route, and the token of the run goes nowhere else.
-- ``openai`` (opencode): OPENCODE_CONFIG_CONTENT gains provider PROVIDER (``@ai-sdk/openai-compatible``, baseURL the
-  route, apiKey ``{env:EVO_GATEWAY_TOKEN}``, which opencode reads from the environment, so no key is written to disk)
-  with the run's model alone; the session's model is ``PROVIDER/<model>`` (``opencode_model``).
-- ``openai-responses`` (Codex): the thread's config, and the terminal UI's ``-c`` options, set ``model_provider`` to
-  PROVIDER and ``model_providers.PROVIDER`` to the route with ``wire_api`` responses and ``env_key`` EVO_GATEWAY_TOKEN
-  (``codex_config``, ``codex_args``).
-
-Every format gets MODEL and URL, and the openai ones TOKEN. MODEL among the variables the leases set is how a runtime
-knows it runs through the gateway (``active``). The token is a lease's value, so the daemon masks it in its log and in
-the run's events as it does every lease's (``credentials.remember``), and a pane's script never holds it.
-Standard library only: ``credentials`` imports it, and git's credential helper starts without the worker extra.
-"""
+"""What a run whose model goes through the hub's gateway route gives each runtime (docs/credentials.md)."""
 
 from __future__ import annotations
 
@@ -37,14 +12,13 @@ from evo_agents.hub.gateway_runs import GATEWAY
 if TYPE_CHECKING:
     from evo_agents.worker.adapter import RunContext
 
-PROVIDER = "evo_gateway"  # the provider of opencode and of Codex that is the hub's gateway route
+PROVIDER = "evo_gateway"
 NAME = "evo-agents gateway"
-TOKEN = "EVO_GATEWAY_TOKEN"  # the run's token, for opencode's apiKey and Codex's env_key
-MODEL = "EVO_GATEWAY_MODEL"  # the run's model, <prefix>/<model>
-URL = "EVO_GATEWAY_URL"  # the hub's gateway route, <hub>/v1
-CONFIG_CONTENT = "OPENCODE_CONFIG_CONTENT"  # profiles.CONFIG_CONTENT
+TOKEN = "EVO_GATEWAY_TOKEN"
+MODEL = "EVO_GATEWAY_MODEL"
+URL = "EVO_GATEWAY_URL"
+CONFIG_CONTENT = "OPENCODE_CONFIG_CONTENT"
 ANTHROPIC, OPENAI, RESPONSES = "anthropic", "openai", "openai-responses"
-# What a Claude Code agent of a gateway run never gets: a Claude login, an Anthropic key, another backend, headers.
 CLAUDE_DROPPED = (
     "CLAUDE_CODE_OAUTH_TOKEN",
     "ANTHROPIC_API_KEY",

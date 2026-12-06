@@ -1,10 +1,4 @@
-"""``evo-agents worker service install|uninstall|status``: the worker daemon as a background service of this user, a
-LaunchAgent on macOS and a systemd user unit on Linux (``evo_agents.worker.service``, which writes and reads them).
-
-``--agent HANDLE`` names the node of an agent, a service of its own (default: EVO_WORKER_AGENT, else the one node of
-the machine). A service that cannot be installed, removed or read is one ``error:`` line and exit status 1;
-``install`` without the worker extra exits 2.
-"""
+"""``evo-agents worker service install|uninstall|status``: the worker daemon as a background service of this user."""
 
 from __future__ import annotations
 
@@ -55,11 +49,11 @@ def installed_lines(manager: service.Manager, spec: service.Spec) -> list[str]:
 def warning_lines(spec: service.Spec) -> list[str]:
     try:
         warned = service.doctor_warnings(spec)
-    except Exception as exc:  # the doctor only warns: nothing it meets stops the install
+    except Exception as exc:
         warned = [f"warning: `evo-agents worker doctor` did not finish ({type(exc).__name__}: {exc})"]
     try:
         stays = service.self_update_warning()
-    except Exception as exc:  # it only warns, like the doctor
+    except Exception as exc:
         stays = f"warning: could not read whether the daemon can update itself ({type(exc).__name__}: {exc})"
     return [*warned, *([stays] if stays else [])]
 
@@ -83,7 +77,7 @@ class Install(WorkerCommand):
                 f"example ~/.evo/worker-{manager.agent}) for `worker join` and for this command, so it does not share "
                 "the directory of another node"
             )
-        home.load_config()  # a machine that is not a worker yet: the daemon would only fail and be started again
+        home.load_config()
         home.load_token()
         missing = service.missing_extra()
         if missing:

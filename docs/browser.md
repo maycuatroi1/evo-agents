@@ -71,3 +71,45 @@ view, one viewer a run (a newer one takes it). The worker screencasts only while
 a `login` decision opens in human mode. A view closes after 15 idle minutes or 4 hours in all. The audit records
 `browser.view` and `browser.control` start and end with counts of frames and inputs, never a key, text, URL or frame.
 The state lives in one process, since the hub runs one api process.
+
+## On the worker
+
+**Chromium's start** (`evo_agents/worker/browser/chromium.py`). The daemon starts the binary itself, never through
+Playwright's launch, so none of Playwright's default switches (`--enable-automation` among them) come along, and with
+the same flags every time, so a profile one start wrote opens again at the next:
+
+- `--headless=new` on the full binary, not the headless shell, with no screen and no Xvfb;
+- `--user-data-dir` in the run's directory (0700), with Chromium's password manager off and the basic password store;
+- `--remote-debugging-port=0`: Chromium binds a free port on 127.0.0.1 and writes it to `DevToolsActivePort`;
+- `--disable-blink-features=AutomationControlled`, so `navigator.webdriver` is not true, and the user agent of Chrome
+  of the same major version, since `--headless=new` says HeadlessChrome;
+- `--window-size=1280,943`, a viewport of 1280x800;
+- `--no-sandbox` only where the install found Chromium cannot make its own sandbox (no unprivileged user namespaces).
+
+Chromium leads a process group of its own, so the daemon stops it and its helpers at once; its output goes to a log
+next to the profile. The install holds one browser per core, but one per 1.5 GiB of memory available (`--max`
+overrides it).
+
+**A run's browser** (`session.py`). It counts in the run's slot, and the daemon never holds more browsers than its
+heartbeat's max. When the run ends, is parked or the daemon stops, Chromium is asked to close over DevTools
+(`Browser.close`) so it ends writing its profile, then what is left of its process group is killed and
+`runs/<run>/browser` goes; `browser/chromium.json` names the group, so a daemon that starts after one that died stops
+it.
+
+**Identities on a run** (`profiles.py`). The first identity's profile is the run's; each other identity's profile is
+opened by a Chromium of its own just long enough to read its cookies of the identity's domains, which are set in the
+run's Chromium. A profile saved by a later Chromium major version (`newer_chromium`: nothing of it is saved after the
+run) or one that does not open (`unopenable`: the run starts empty and saves over it) sets the identity `needs_login`
+and the run goes on without it. At the end, cookies outside each identity's domains are deleted, Chromium closes, and
+each profile goes back packed without caches, with the version it started from; a hub where the identity moved on
+refuses it. No cookie, profile or archive is ever logged.
+
+**The live view's broker** (`live.py`). It holds one websocket to the hub and reconnects with a doubling delay; a
+refusal (close 4401, 4403, 4409, 4426, or a handshake answered 401, 403, 404 or 426) ends it. It watches one tab at a
+time: the first, then a tab a popup or link opens, then the one the viewer picks; when it closes, its opener or the
+last one left. It screencasts only while someone views and acks each frame once the viewer drew it; a tab in the
+background gets one still (`Page.captureScreenshot`), since Chromium paints none there. The mode is human while the
+run is interactive or waits on a login decision, agent otherwise. In agent mode the viewer only watches and picks the
+tab; in human mode it drives the tab (mouse, wheel, keys, text, back, forward, reload, an http or https URL), and a tab
+on a scheme outside http, https, about, data and blob is closed as soon as the broker sees it, so nothing of the
+worker's files reaches the viewer. No URL, key or text is logged.

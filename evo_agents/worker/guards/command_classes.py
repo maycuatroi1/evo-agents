@@ -1,34 +1,4 @@
-"""The classes of action (plan autonomy-levels, ``evo_agents.hub.autonomy.levels``) of a Bash command an agent runs: the
-table of patterns the worker's PreToolUse hook reads (``guards.autonomy``; ``docs/autonomy.md``, The hook of
-autonomy on the worker).
-
-Each pattern names a class and what it matched:
-
-- K9, delete or overwrite data for good: a forced push (``--force``, ``-f``, ``--force-with-lease``, a ``+`` refspec),
-  the deletion of a remote branch (``--delete``, ``-d``, a ``:branch`` refspec), DROP, TRUNCATE or a DELETE without a
-  WHERE given to an SQL client, ``rm -rf`` of a path outside the run's worktree and the system's temporary directory,
-  ``terraform destroy`` (``apply -destroy`` too), ``kubectl delete``, and the recursive deletion of a bucket
-  (``aws s3 rm --recursive``, ``aws s3 rb --force``, ``gsutil rm -r``, ``gcloud storage rm --recursive``, ``mc rm
-  --recursive``, ``rclone purge``).
-- K5, merge into a default branch: ``gh pr merge``, ``glab mr merge``, ``gh api`` of ``repos/OWNER/NAME/pulls/N/merge``, and a push to a default branch (DEFAULT_BRANCHES,
-  and those the caller names).
-- K6, deploy, publish, tag a release: a push of a tag ``v*`` (or of every tag), ``gh release create``, ``glab release
-  create``.
-- K8, credentials: ``evo-agents hub secret`` and ``hub account`` other than a read (READS).
-- K10, send out on a person's behalf: ``gh issue|pr create`` and ``glab issue|mr create`` with ``--repo``/``-R``
-  naming a repo that is not one of the run's.
-- K12, access: ``evo-agents hub admin|policy|agent|org|autonomy`` other than a read.
-
-A command is split into its simple commands at ``&&``, ``||``, ``;``, ``|`` and new lines; ``sudo``, ``env``,
-variable assignments and the like before a program are skipped, and the script of ``bash -c``, ``sh -c`` or ``zsh
--c`` is read in turn. The SQL patterns read the whole command, heredocs included, once it names an SQL client.
-
-This is a second layer, never the boundary: a command that reaches the same act another way (a script written to a
-file first, base64 piped to a shell, ``eval`` of a variable, a subshell the split does not see, an API called with
-curl) is not caught. The boundary is what the hub leases the run (K7) and the environments it may reach.
-
-Standard library only.
-"""
+"""The classes of action a Bash command falls in, read by the hook of autonomy (see docs/autonomy.md)."""
 
 from __future__ import annotations
 
@@ -42,8 +12,8 @@ from pathlib import PurePosixPath
 
 DEFAULT_BRANCHES = ("main", "master")
 READS = frozenset({"list", "ls", "show", "get", "status", "usage", "whoami", "help"})
-CREDENTIAL_GROUPS = frozenset({"secret", "account"})  # evo-agents hub <group> ...: K8
-ACCESS_GROUPS = frozenset({"admin", "policy", "agent", "org", "autonomy"})  # K12
+CREDENTIAL_GROUPS = frozenset({"secret", "account"})
+ACCESS_GROUPS = frozenset({"admin", "policy", "agent", "org", "autonomy"})
 EVO_PROGRAMS = frozenset({"evo-agents", "evo-ak"})
 SKIPPED = frozenset({"sudo", "env", "command", "nohup", "time", "exec", "builtin", "nice", "doas", "xargs"})
 SHELLS = frozenset({"bash", "sh", "zsh", "dash"})
@@ -55,7 +25,6 @@ SQL_DROP = re.compile(r"\bdrop\s+(table|database|schema|index|view|materialized\
 SQL_TRUNCATE = re.compile(r"\btruncate\b(\s+table)?\s+[\w.\"]+", re.I)
 SQL_DELETE = re.compile(r"\bdelete\s+from\s+[^;]*", re.I)
 SEPARATORS = frozenset({"&&", "||", ";", "|", "&", "\n", ";;", "|&", "(", ")"})
-# The start of a heredoc (not of a here-string, <<<): its `-`, then the delimiter, quoted or escaped or not
 HEREDOC = re.compile(r"(?<!<)<<(-?)(?!<)\s*(\\?)(['\"]?)([A-Za-z_][A-Za-z0-9_]*)\3")
 MAX_WHAT = 200
 
@@ -77,7 +46,7 @@ def _tokens(command: str) -> list[str]:
     lexer.commenters = ""
     try:
         return list(lexer)
-    except ValueError:  # an unbalanced quote
+    except ValueError:
         return command.split()
 
 
@@ -205,14 +174,14 @@ def _of(name: str, words: list[str], worktree, own_repos: Collection[str], branc
 
 def _git_push(words: list[str], branches: set[str]) -> list[Hit]:
     args = [word for word in words[1:]]
-    while args and args[0] in ("-C", "-c"):  # git -C dir / -c key=value before the subcommand
+    while args and args[0] in ("-C", "-c"):
         args = args[2:]
     if not args or args[0] != "push":
         return []
     rest = args[1:]
     flags = [word for word in rest if word.startswith("-")]
     plain = [word for word in rest if not word.startswith("-")]
-    refspecs = plain[1:]  # after the remote
+    refspecs = plain[1:]
     hits: list[Hit] = []
     forced = any(
         flag in ("--force", "-f", "--mirror", "--prune")
@@ -266,7 +235,7 @@ def option_of(words: list[str], *names: str) -> str | None:
     return None
 
 
-API_MERGE = re.compile(r"(?:^|/)repos/([^/\s]+)/([^/\s]+)/pulls/(\d+)/merge/?$")  # gh api: merge a pull request
+API_MERGE = re.compile(r"(?:^|/)repos/([^/\s]+)/([^/\s]+)/pulls/(\d+)/merge/?$")
 
 
 def repo_slug(text: str) -> str:
@@ -338,8 +307,7 @@ def _sql(command: str) -> list[Hit]:
     return []
 
 
-# The environment dump (plan secrets-stay-out-of-transcripts, a3): the commands that print every variable of the shell,
-# which a run holding an env lease must not run, since the lease's value would reach the transcript.
+# A run holding an env lease must not print its environment: the lease's value would reach the transcript.
 PROC_ENVIRON = re.compile(r"/proc/[^\s/'\"]+(?:/task/[^\s/'\"]+)?/environ\b")
 WRAPPERS = SKIPPED - {"env"}
 LISTERS = frozenset({"set", "export", "declare", "typeset"})
@@ -363,7 +331,7 @@ def _pipeline(command: str) -> list[tuple[list[str], list[str] | None]]:
         if skip:
             skip = False
         elif REDIRECT.match(token):
-            skip = REDIRECT.match(token).end() == len(token)  # `>` alone: the next word is its target
+            skip = REDIRECT.match(token).end() == len(token)
         else:
             current.append(token)
     if current:

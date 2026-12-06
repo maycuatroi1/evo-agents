@@ -1,15 +1,4 @@
-"""``evo-agents worker rule propose``: the agent of a run proposes a rule from a person's correction (plan
-corrections-reach-every-run, criterion a4), with ``--content`` the rule in one line, ``--evidence`` the person's
-words, ``--scope`` project (the default), personal or repo:NAME[:PATH], and ``--of CODE`` the active rule it says
-again when the agent knows it.
-
-It reads the run from EVO_RUN_ID and EVO_WORKER_HOME, as ``worker finding`` does, refuses outside a run of this worker
-and in a run with no agent a person corrects (``rules.NO_PROPOSAL_KINDS``), and calls the hub with the worker's token
-(POST /v1/worker/runs/{id}/rules, ``evo_agents.hub.server.rules``). The hub counts a proposal that says an active rule
-again as a recurrence of it; any other becomes a proposed rule shown to the person the run acts for, to accept, edit or
-drop. It prints one line saying which. A failure is one ``error:`` line on stderr and exit status 1; without the worker
-extra, status 2.
-"""
+"""``evo-agents worker rule propose``: the agent of a run proposes a rule from a person's correction."""
 
 from __future__ import annotations
 

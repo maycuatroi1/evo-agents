@@ -1,8 +1,4 @@
-"""What the messages of ``claude-agent-sdk`` say, for the Claude Code adapter (``claude_code``): the hub's events of
-each (``events_of``), a subagent's naming the tool call that started it (``parent_of``), the background commands the
-agent runs (``Background``), the context its model read (``context_of``, ``first_request_of``), and an error that
-reads as the account's usage limit or a failed login (``limit_of_text``, ``auth_failure_of``). The module docstring of
-``claude_code`` tells what Claude Code reports."""
+"""What the messages of claude-agent-sdk say: the hub's events, background commands, context and usage limits."""
 
 from __future__ import annotations
 
@@ -26,24 +22,16 @@ from evo_agents.worker.runtimes.common import (
     with_parent,
 )
 
-# System messages left out of the log: the CLI's list of slash commands (tens of KiB, twice a session), the start of
-# a hook (its response says the same and how it ended), and running estimates of thinking tokens.
 SKIPPED_SYSTEM = frozenset({"commands_changed", "hook_started", "thinking_tokens"})
-# The text of a turn that ended on the account's usage limit, as Claude Code words it: "Claude AI usage limit
-# reached|1791507000" (the reset as a unix time), "5-hour limit reached ∙ resets 3pm", "You've hit your limit".
 USAGE_LIMIT = re.compile(r"usage limit|hit your (?:usage )?limit|\blimit reached\b|out of extra usage", re.I)
 RESET_STAMP = re.compile(r"\|\s*(\d{9,11})\b")
-# The text of a turn that ended because the API refused the account's token, as Claude Code words it: "Failed to
-# authenticate. API Error: 401 OAuth access token is invalid." (2.1, run #58 of 2026-10-14), "OAuth token has expired".
 AUTH_FAILURE = re.compile(
     r"failed to authenticate|api error: 401\b|oauth (?:access )?token (?:is invalid|has expired|has been revoked)"
     r"|authentication_error|invalid api key",
     re.I,
 )
-AUTH_CHARS = 300  # of the error kept as the reason
-# The statuses of a task that has ended: task_notification says stopped, task_updated killed, for the same end.
+AUTH_CHARS = 300
 TERMINAL_TASK = frozenset({"completed", "failed", "stopped", "killed"})
-# The id of a background command in the text of its Bash result.
 BACKGROUND_ID = re.compile(r"running in background with ID: ([A-Za-z0-9_-]+)")
 TOOL_KINDS = {
     "Read": "read",
@@ -84,7 +72,7 @@ def _image_of(block) -> ToolImage | None:
     try:
         media_type = outputs.check_media_type(str(source.get("media_type") or ""))
         data = base64.b64decode(source["data"], validate=True)
-    except ValueError:  # binascii.Error is one
+    except ValueError:
         return None
     return ToolImage.of(media_type, data) if data else None
 
@@ -113,9 +101,9 @@ def _true(value) -> bool:
 
 class Background:
     def __init__(self) -> None:
-        self.calls: dict[str, str | None] = {}  # tool_use_id -> task id; None until the CLI names the task
-        self.running: dict[str, str] = {}  # task id -> description, of the tasks running in the background
-        self.ended: dict[str, dict] = {}  # task id -> {description, status, summary, output_file} as the CLI told
+        self.calls: dict[str, str | None] = {}
+        self.running: dict[str, str] = {}
+        self.ended: dict[str, dict] = {}
 
     @property
     def pending(self) -> bool:
@@ -125,7 +113,7 @@ class Background:
         from claude_agent_sdk import types as sdk
 
         if isinstance(message, sdk.AssistantMessage):
-            if message.parent_tool_use_id is None:  # a subagent's commands are the subagent's
+            if message.parent_tool_use_id is None:
                 for block in message.content:
                     if (
                         isinstance(block, sdk.ToolUseBlock)
@@ -154,11 +142,11 @@ class Background:
                 if task is None:
                     found = BACKGROUND_ID.search(text_of(block.content) or "")
                     task = found.group(1) if found else None
-                if block.is_error or task is None:  # it did not start, or ran in the foreground after all
+                if block.is_error or task is None:
                     del self.calls[block.tool_use_id]
                     continue
                 self.calls[block.tool_use_id] = task
-            if task is not None and not block.is_error:  # a command the CLI moved to the background, too
+            if task is not None and not block.is_error:
                 self._start(task, None)
 
     def _system(self, subtype: str, data: dict) -> list[str]:
@@ -202,7 +190,7 @@ class Background:
         if task in self.ended:
             self.ended[task].update(info)
             return False
-        if not tracked:  # a command of the foreground, whose task ends with it
+        if not tracked:
             return False
         self.ended[task] = {"description": description or "", **info}
         return True
@@ -302,7 +290,7 @@ def _block_events(block) -> list[AgentEvent]:
 
 def parent_of(message) -> str | None:
     parent = getattr(message, "parent_tool_use_id", None)
-    if parent is None and isinstance(getattr(message, "data", None), dict):  # a message the SDK keeps raw
+    if parent is None and isinstance(getattr(message, "data", None), dict):
         parent = message.data.get("parent_tool_use_id")
     return parent if isinstance(parent, str) and parent else None
 
@@ -323,8 +311,6 @@ def _events_of(message) -> list[AgentEvent]:
             events.append(raw({"type": "assistant", "error": message.error}))
         return events
     if isinstance(message, sdk.UserMessage):
-        # Tool results come back as user messages; the text of a user message is the prompt or the owner's, which
-        # the hub has already.
         if isinstance(message.content, list):
             for block in message.content:
                 if isinstance(block, sdk.ToolResultBlock):
@@ -332,8 +318,6 @@ def _events_of(message) -> list[AgentEvent]:
                     events.append(tool_result(block.tool_use_id, status, block.content))
         return events
     if isinstance(message, sdk.ResultMessage):
-        # Each model's tokens and cost so far in the session (modelUsage) and the session's id: the hub's ledger of
-        # what the run spent by model, and its share of a session it went on in (evo_agents.hub.runs.spend).
         models = getattr(message, "model_usage", None) or None
         extra = {"numTurns": message.num_turns, "durationMs": message.duration_ms, "models": models}
         extra["session_id"] = message.session_id or None

@@ -1,20 +1,4 @@
-"""``evo-agents worker output FILE... [--caption TEXT]``: the command of a run's agent, of any kind and runtime, that
-sends files to the run's outputs on the hub (source sent), for the people who read the run: a screenshot, a video, a
-report. :func:`attach_arg` and :func:`interactive_arg` are ``--attach FILE`` and ``--interactive`` of ``worker ask``
-and ``worker chat post``, the files a question or a message of the agent carries, sent the same way
-(``evo_agents.worker.outputs.files``).
-
-It reads the run from EVO_RUN_ID, EVO_WORKER_HOME and the run's record there, and refuses outside a run of this
-worker. It checks the files and the room the hub leaves the run (``outputs.files.checked_files`` and ``check_room``):
-a file past a limit is one ``error:`` line naming it and exit status 1, and nothing is sent. Then it puts a copy of
-each in the run's queue, which the daemon sends in the background, and returns at once. A failure is one ``error:``
-line on stderr and exit status 1; the check with the hub needs the worker extra, and without it the files go
-unchecked.
-
-``--interactive`` of ``output`` and of ``chat post`` (with ``--attach``) marks each file an interactive answer, which
-the web shows inside the chat message that carries it: an HTML file of at most ``outputs.MAX_INTERACTIVE_BYTES``
-(``outputs.interactive_problem``), else one ``error:`` line naming why, and nothing is sent. The hub checks it again.
-"""
+"""``evo-agents worker output``: a run's agent sends files to the run's outputs on the hub."""
 
 from __future__ import annotations
 
@@ -55,7 +39,7 @@ def _caption(value: str | None) -> str | None:
 
 class Output(AgentCommand):
     name = "output"
-    kinds = None  # a run of any kind
+    kinds = None
     hub_failed = EXIT_FAILED
     help = (
         "inside a run: send files to the run's outputs on the hub, for the people who read the run (a screenshot, a "

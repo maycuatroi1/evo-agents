@@ -1,10 +1,5 @@
-"""``evo-agents worker browser state --out FILE`` (plan agent-browser, criterion a8): the cookies of the run's Chromium as a
-Playwright storageState file, for a script of the agent's that needs the session.
-
-The file holds secrets, so it goes only where no commit takes it: a relative path is relative to the run's own
-directory on the worker (``runs/<run>/``), an absolute one must lie inside that directory, and a path in a worktree
-(``worktrees/``, where the agent's repos are) or anywhere else is refused. The file is made 0600 and replaced
-atomically; a link in its place is refused. Local storage is not in it.
+"""
+``evo-agents worker browser state --out FILE``: the run's cookies as a Playwright storageState file.
 """
 
 from __future__ import annotations
