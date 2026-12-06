@@ -1,26 +1,4 @@
-"""``evo-agents hub inbox``: what waits on you on every hub this machine is signed in to, in one call (``inbox``).
-
-``hub inbox`` lists, hub by hub, the open decisions of every project you read (a credential request says to answer
-it with ``--secret``), the runs in review, waiting or parked on no decision, failed or lost in the last ``--since``
-hours and not run again, and running with no event for ``--stale`` minutes, then the unread notices that ask for an
-act and the Curator's proposals that wait; notices that only report are counted. Yours come first. Each item ends with
-the command that acts on it, with ``EVO_HUB_HOME=<dir>`` in front when it is on a hub other than the one a bare
-``evo-agents hub`` uses. Decisions of category wait are the hub's to answer and only listed with ``--waits``.
-``--hub`` keeps the hubs whose URL holds its text, ``--project`` one project.
-
-``hub inbox --show REF`` reads one item whole, without its project or its hub: ``582``, ``d582`` or ``decision:582`` is a
-decision, ``r1092``, ``run:1092`` or ``#1092`` a run, and a link of the web (``.../inbox?decision=582``,
-``.../p/lumen/runs/948``) either, on the link's hub. It prints the decision (question, context, options, the
-recommendation, the credential request), its run (state, plan and step, worker, last event, lease, cause), the leases
-the run holds (to its owner), the run's last events, a diagnosis and the commands that act on it.
-
-``--json`` prints ``{"hubs": [...]}`` for the list and the item's object for ``show``. Exit 1 when no hub could be
-read, or ``show`` finds nothing. Standard library only, like the rest of the client.
-
-The command is a class of ``evo_agents.clikit`` (docs/structure.md, section Command classes) that runs in an
-:class:`InboxContext`: the logins of the hubs this machine is signed in to, rather than one hub and one project. The
-hubs are read in ``evo_agents.hub.inbox``.
-"""
+"""``evo-agents hub inbox``: what waits on you on every hub this machine is signed in to."""
 
 from __future__ import annotations
 
@@ -34,7 +12,7 @@ from evo_agents.hub.cli.base import project_of
 from evo_agents.hub.cli.run.events import format_event
 from evo_agents.hub.client import EXIT_FAILED, HubError, exit_status
 
-TITLE_CHARS = 110  # of an item's title in the list
+TITLE_CHARS = 110
 LABELS = {
     "decision": "DECISION",
     "credential": "CREDENTIAL",

@@ -1,16 +1,4 @@
-"""Guard: the private names of a project and the repos it publishes.
-
-Revision ID: 0192
-Revises: 0191
-Create Date: 2026-11-02
-
-guard_terms and guard_targets are new, the tables of the core plugin guard (``docs/guard.md``). A term is a private name
-of a project (1 to 200 characters), kept with its words as ``evo_agents.private_names`` reads them (unique in the
-project) and an optional note of at most 200 characters. A target is a pattern of the repos the project publishes,
-``host/owner/repo`` in lower case with ``*`` and ``?`` (1 to 200 characters, unique in the project).
-
-Only tables are added. Going back drops them.
-"""
+"""Guard: the private names of a project and the repos it publishes."""
 
 import sqlalchemy as sa
 from alembic import op

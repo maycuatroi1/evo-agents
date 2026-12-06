@@ -92,7 +92,7 @@ def describe(run: dict, hub_url: str = "") -> list[tuple[str, str]]:
 
 
 def _placement(run: dict) -> list[tuple[str, str]]:
-    plan_run = run["kind"] != "step"  # every other kind has repos, and no step
+    plan_run = run["kind"] != "step"
     commit = f", commit {run['commit_sha'][:12]}" if run["commit_sha"] else ""
     if plan_run:
         lines = [("repos", (repos_text(run) or "none") + commit)]
@@ -107,7 +107,7 @@ def _placement(run: dict) -> list[tuple[str, str]]:
     runtime += f", model {run['model']}" if run["model"] else ""
     approval = "" if plan_run else f", approval {run['approval']}"
     runtime = f"{runtime}, {run['mode']}{approval}, timeout {timeout_text(run)}"
-    if run["kind"] == "command":  # its runtime and mode are of record only: the machine's shell runs the command
+    if run["kind"] == "command":
         runtime = f"none, the machine's shell runs the command, timeout {timeout_text(run)}"
     return lines + [
         ("worker", worker),

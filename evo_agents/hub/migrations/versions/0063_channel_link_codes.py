@@ -1,20 +1,4 @@
-"""The one-time codes a member links a channel of any kind with, not Telegram's alone.
-
-Revision ID: 0063
-Revises: 0062
-Create Date: 2026-10-20
-
-telegram_links (schemas 0015 and 0016) becomes channel_link_codes, the hub's table of the codes the API of core plugins
-makes and redeems (``evo_agents.hub.server.core_plugin_api``, ``link_code`` and ``redeem_link_code``), and gains the
-column kind: the kind of members' channel a code links, of the pattern a notification channel's kind has. Every code
-there is was Telegram's, so its row becomes kind 'telegram'; a code of one kind never links a channel of another. The
-table keeps its rows, its identity and its checks; its constraints and its index take the new table's name. Every
-statement is an Alembic operation on SQLAlchemy Core expressions, as ``evo_agents.hub.tables`` describes the table.
-
-Going back deletes the codes of every kind but telegram, which schema 0062 cannot hold, drops the column and gives the
-table, its constraints and its index their old names, which is the schema that schema 0062 runs on. A code that was
-waiting is a code of ten minutes at most: its member makes a new one.
-"""
+"""The one-time codes a member links a channel of any kind with, not Telegram's alone."""
 
 import sqlalchemy as sa
 from alembic import op
@@ -25,9 +9,9 @@ branch_labels = None
 depends_on = None
 
 OLD, NEW = "telegram_links", "channel_link_codes"
-CODE_HASH_CHARS = 64  # a SHA-256 in hex
-LINK_SECONDS = 600  # evo_agents.hub.telegram.LINK_SECONDS
-KIND = "^[a-z][a-z0-9_-]{0,31}$"  # notification_channels.kind, as schema 0010 checks it (and never web)
+CODE_HASH_CHARS = 64
+LINK_SECONDS = 600
+KIND = "^[a-z][a-z0-9_-]{0,31}$"
 
 col = sa.column
 

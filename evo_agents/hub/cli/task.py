@@ -1,23 +1,4 @@
-"""``evo-agents hub task list|show|create|edit|block|unblock|import``: the tasks of a project that enabled the core plugin tasks,
-through its routes under /v1/x/tasks/<project>/ (``docs/plugins.md``, Core plugins). The plugin's code is
-``evo_agents.hub.server.tasks``, which this client never imports: it speaks HTTP only.
-
-``list`` prints the tasks the filters keep (``--mine``, ``--sprint``, ``--backlog``, ``--status``, ``--assignee``).
-``show REF`` prints a task whole: its slots, its links as they are now (a plan step with its status in the plan), its
-history and comments. ``create`` makes a task, ``edit REF`` changes one: ``--assignee`` gives the whole list of
-assignees, ``--role ROLE=LOGIN`` the whole list of each role it names (``--role qa=`` empties it), ``--use-case``,
-``--step PLAN#STEP``, ``--run`` and ``--pull`` add links, ``--unlink`` drops one by its id. ``import FILE`` reads
-``evo-tasks/1`` JSON (``-`` for stdin) once; ``--dry-run`` prints what it would do and the problems it found.
-``block REF --waiting-on X --reason TEXT`` sets a blocker, a flag beside the status: X is a task when it has the shape
-of the project's refs (T-12), a member when it is the login of someone with a grant, else a text for someone outside
-(``--text`` makes it a text whatever it looks like). ``unblock REF`` clears every blocker set by hand that is still
-open, or the one ``--blocker ID`` names (an open decision of a run is answered, not cleared here). ``list --blocked``
-keeps the blocked tasks. ``--json`` prints what the hub answered. A refusal prints the hub's reason and each problem it listed. Standard
-library only, like the rest of the client.
-
-The commands are classes of ``evo_agents.clikit`` (docs/structure.md, section Commands): :class:`Tasks` is the gateway
-to the plugin's routes, the one place that prints the problems a refusal listed.
-"""
+"""``evo-agents hub task``: the tasks of a project, through the tasks plugin's HTTP routes."""
 
 from __future__ import annotations
 
@@ -73,7 +54,7 @@ BLOCKER_KEYS = (
 )
 IMPORT_KEYS = ("dry_run", "tasks", "sprints", "links", "created", "skipped", "problems")
 DETAIL = returns_object(*DETAIL_KEYS, schema="TasksItemDetail")
-FIELDS = {  # option -> the field of a task it sets
+FIELDS = {
     "title": "title",
     "description": "description_md",
     "outcome": "outcome_md",
@@ -84,7 +65,7 @@ FIELDS = {  # option -> the field of a task it sets
     "sprint": "sprint",
     "parent": "parent",
 }
-CLEARS = (("no_due", "due_on"), ("no_sprint", "sprint"), ("no_parent", "parent"))  # an edit's --no-<x> and its field
+CLEARS = (("no_due", "due_on"), ("no_sprint", "sprint"), ("no_parent", "parent"))
 
 PROJECT = Arg("--project", required=True, metavar="PROJECT", help="the project that enabled plugin tasks")
 REF = Arg("ref", metavar="REF", help="the task's number, as T-42 or 42")

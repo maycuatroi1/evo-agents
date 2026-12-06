@@ -1,12 +1,4 @@
-"""``evo-agents hub admin telegram|telegram-unlink|channel-link|channel-unlink``: the hub's Telegram bot and the
-channels members are linked by (``evo_agents.hub.server.hub_admin.routes.admin``).
-
-``telegram`` prints the bot and where its webhook points, and ``--set-webhook`` points it at this hub.
-``telegram-unlink LOGIN`` unlinks a member's Telegram chat. ``channel-link LOGIN KIND KEY=VALUE...`` links a member's
-chat of a core plugin's channel kind, with no web session of theirs (:func:`channel_config` reads the pairs), and
-``channel-unlink LOGIN KIND`` unlinks it. The commands are classes of ``evo_agents.clikit`` over the gateway
-``cli.admin.resources.HubAdmin``. Standard library only, like the rest of the client.
-"""
+"""``evo-agents hub admin telegram|channel-link|...``: the hub's Telegram bot and members' linked channels."""
 
 from __future__ import annotations
 

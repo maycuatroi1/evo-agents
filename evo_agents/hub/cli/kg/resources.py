@@ -1,11 +1,4 @@
-"""The gateways of the ``hub kg`` commands to a project's graph API on the hub (``/v1/kg/<project>/...``).
-
-:class:`KgResource` is ``evo_agents.hub.api.kg.KgCollection``, the graph routes' shared base, as these commands
-call it (a call without a body still passes ``None``): the one place that quotes the project and the parts of a path
-under ``/v1/kg``. Each command module declares the collection it asks
-(``KgBranches``, ``KgSettings``, ...) on top of it; :class:`KgTools` asks the kg tools (``kg_status``) as the hub
-answers them over HTTP. Standard library only.
-"""
+"""The gateways of the ``hub kg`` commands to a project's graph API on the hub."""
 
 from __future__ import annotations
 

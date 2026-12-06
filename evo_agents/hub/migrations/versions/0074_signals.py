@@ -1,21 +1,4 @@
-"""Signals: the registry of a project's keys, the ingest keys services write with, and the signals themselves.
-
-Revision ID: 0074
-Revises: 0073
-Create Date: 2026-10-21
-
-The names below are copies of ``evo_agents.hub.tables_signals`` as of this revision, never imports, so a later change
-to them takes a new revision. Every statement is an Alembic operation on SQLAlchemy Core expressions.
-
-Signals are the hub's, not a plugin's, so the tables carry no plugin's prefix. signal_keys holds the keys an admin
-declared for a project, each a number or a piece of feedback, unique by name in the project; signal_ingest_keys the
-keys a service writes the project's signals with, by the SHA-256 of the token alone, a name unique among the live ones,
-the highest level they write and the window of their rate limit; signals each number or piece of feedback (one of the
-two, the text at most 4 KiB in UTF-8) with its key, when it was measured, its tenant, whether it is synthetic, the id
-its sender gave it (once per ingest key, or per member without one), its label, who pushed it and the batch it came in.
-
-Going back drops the three tables.
-"""
+"""Signals: the registry of a project's keys, the ingest keys services write with, and the signals themselves."""
 
 import sqlalchemy as sa
 from alembic import op
@@ -41,8 +24,8 @@ MAX_TENANT_CHARS = 100
 MAX_EXTERNAL_ID_CHARS = 200
 
 col = sa.column
-TABLES = ("signals", "signal_ingest_keys", "signal_keys")  # in the order going back drops them
-INDEXES = (  # (index, table), dropped before the tables
+TABLES = ("signals", "signal_ingest_keys", "signal_keys")
+INDEXES = (
     ("signals_member_external_key", "signals"),
     ("signals_ingest_external_key", "signals"),
     ("signals_received_idx", "signals"),

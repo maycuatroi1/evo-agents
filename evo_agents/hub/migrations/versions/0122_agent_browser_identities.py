@@ -1,24 +1,4 @@
-"""Browser identities an agent profile owns.
-
-Revision ID: 0122
-Revises: 0121
-Create Date: 2026-10-23
-
-The names below are copies of ``evo_agents.hub.tables_browser`` as of this revision, never imports, so a later change to
-them takes a new revision. Every statement is an Alembic operation on SQLAlchemy Core expressions.
-
-Plan agent-browser, criterion a9. browser_identities.owner_kind takes ``agent``: an identity an agent profile owns, named
-by profile_id (new, a foreign key to agent_profiles that restricts: profiles are soft-deleted, and a profile's identities
-are deleted by the transaction that deletes it). An identity of an agent has no member owner. profile_default marks the
-one a profile hands to every run under it, at most one per profile among the live identities
-(browser_identities_profile_default_key). An agent's identity is unique by (profile_id, name) among the live ones
-(browser_identities_profile_name_key). browser_identities_check is replaced by the same check with the third owner kind
-and the rule that profile_id is set exactly for an agent's identity; every identity there is stays a member's or the
-project's, unchanged.
-
-Going back deletes the identities of agents (their blobs are recorded in blob_deletions, for the collection of
-unreferenced blobs to delete them from the bucket), drops the columns and the indexes, and puts the check of 0117 back.
-"""
+"""Browser identities an agent profile owns."""
 
 import sqlalchemy as sa
 from alembic import op

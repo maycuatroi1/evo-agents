@@ -1,27 +1,4 @@
-"""The decisions writers take on a project's knowledge graph, and the proposals agents make.
-
-Revision ID: 0142
-Revises: 0141
-Create Date: 2026-10-25
-
-The names below are copies of ``evo_agents.hub.tables_kg`` and ``evo_agents.hub.kg_decisions`` as of this revision,
-never imports, so a later change to them takes a new revision. Every statement is an Alembic operation on SQLAlchemy
-Core expressions.
-
-kg_decisions holds one row per decision of a project's graph (plan kg-map-and-review, criterion a6), numbered from 1
-in the project: its kind (KINDS), its state (STATES; an orphan is an active decision the latest build no longer
-holds the subject of, which the hub works out when it reads, and never stores) and its subject. A deprecation names a
-node (src alone) or an edge (src, rel and dst); a merge names two nodes (src and dst); a link names an edge to add
-(src, rel and dst).
-
-kg_decision_events holds each step of a decision's history (ACTIONS): who, when, why (1 to MAX_REASON_CHARS once
-trimmed) and the build the graph was at, keyed by the project's revision the step made, so the revision a writer read
-tells whether anything changed since. A project's decisions and events go with it, a decision's events with it, a
-member an event names is not deleted under it, and a build that goes leaves the event without one. No other table
-changes.
-
-Going back drops both tables.
-"""
+"""The decisions writers take on a project's knowledge graph, and the proposals agents make."""
 
 import sqlalchemy as sa
 from alembic import op

@@ -1,21 +1,4 @@
-"""``evo-agents hub org show|unit|seat|worker``: the org chart of the hub (plan org-chart, criterion a4), over the
-routes under /v1/org (``evo_agents.hub.server.orgs.routes.org``).
-
-``org show`` prints the tree of units, indented below the root, each with its kind, its ceiling and the effective
-level with the unit that sets it, and below each unit its seats: the person (or the agent profile and its project),
-the role, whether the seat is primary, reports_to, sponsor, the end date and the effective level with its source.
-Archived units and ended seats are left out unless ``--all``. ``--json`` prints GET /v1/org as the hub answered it.
-
-``org unit create|edit|archive`` change a unit and ``org seat add|edit|end`` a seat; ``hub autonomy ceiling set``
-(``evo_agents.hub.cli.autonomy``) writes the ceilings. A seat is named by its id (``--seat``), by a login, or by
-``--agent HANDLE --project P``; with a login, ``--unit`` picks the live seat in that unit, else the person's live
-primary seat is meant. What a member may change is the hub's to decide: a refusal
-(403, 404, 409, 422) prints the hub's reason and exits 1.
-
-The commands are classes of ``evo_agents.clikit`` (docs/structure.md, section Command classes) and ask the hub through
-:class:`~evo_agents.hub.cli.org.resources.OrgChart`; ``org worker`` is the group of ``evo_agents.hub.cli.org.workers``.
-Standard library only, like the rest of the client.
-"""
+"""``evo-agents hub org``: the hub's org chart of units and seats."""
 
 from __future__ import annotations
 
@@ -31,7 +14,6 @@ from evo_agents.hub.client import HubError
 
 LEVELS = ("A0", "A1", "A2", "A3", "A4", "A5")
 ROLES = ("lead", "member", "intern", "agent")
-# The keys of the hub's answers these commands print with --json (``evo_agents.hub.server.orgs.models.chart``).
 CHART_KEYS = ("units", "seats", "viewer")
 UNIT_KEYS = ("slug", "name", "kind", "parent", "ends_on", "archived_at", "revision", "ceiling", "effective", "source")
 SEAT_KEYS = (
@@ -191,7 +173,7 @@ class UnitCreate(HubCommand):
     output = UNIT_OUTPUT
 
     def run(self, ctx: HubContext) -> Result:
-        body = unit_body(ctx.args)  # a wrong day is refused before the hub is asked
+        body = unit_body(ctx.args)
         unit = OrgChart(ctx.hub).create_unit(body)
         return Result(unit, Text(f"Created {unit['kind']} {unit['slug']} below {unit['parent']}: {_unit_line(unit)}"))
 

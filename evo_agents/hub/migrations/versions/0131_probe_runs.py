@@ -1,23 +1,5 @@
-"""Probe runs: the run kind probe, and curator_probe_runs, each probe measured once a week on each model of the charter
-(plan correction-recurrence, step 2).
-
-Revision ID: 0131
-Revises: 0130
-Create Date: 2026-10-23
-
-The names below are copies of ``evo_agents.hub.runs``, ``evo_agents.hub.probes`` and ``evo_agents.hub.tables`` as of
-this revision, never imports, so a later change to them takes a new revision. Every statement is an Alembic operation
-on SQLAlchemy Core expressions.
-
-runs takes the kind ``probe``: k new agent sessions with a change's rule on and k with it off, on the plan of the change
-(plan_id set, as a replay run's), over its repos, queued by a schedule alone (runs_probe_schedule_check), one active per
-project (runs_active_probe_key). curator_probe_runs holds one row per probe, ISO week (its Monday, in the charter's
-time zone), runtime and model: the sessions each arm takes (k, as the charter said when it was queued), its run, its
-state, the SHA-256 of the run's own key, the commits its arms ran from and
-each session's result.
-
-Going back drops the table, deletes the runs of kind probe and puts the checks of 0120 back.
-"""
+"""Probe runs: the run kind probe, and curator_probe_runs, each probe measured once a week on each model of the
+charter."""
 
 import sqlalchemy as sa
 from alembic import op
@@ -29,7 +11,7 @@ branch_labels = None
 depends_on = None
 
 KIND = "probe"
-KINDS_0120 = (  # runs.kind as 0120 set it, and no migration since changed it
+KINDS_0120 = (
     "step",
     "plan",
     "review",
@@ -45,13 +27,13 @@ KINDS_0120 = (  # runs.kind as 0120 set it, and no migration since changed it
     "browser",
 )
 KINDS = (*KINDS_0120, KIND)
-ANY_PLAN = ("author", "local", "judge")  # the kinds that may name a plan or none, as of 0081
-NO_PLAN = ("review", "chat", "task", "history", "release", "question", "browser")  # as 0120 set it; a probe has one
-ANY_REPOS = ("chat", "local", "task", "history", "question", "browser")  # as 0120 set it; a probe run names its repos
-ACTIVE = ("queued", "leased", "running", "interactive", "verifying", "waiting", "review", "parked")  # tables.RUN_ACTIVE
-STATES = ("queued", "running", "done", "stale", "failed", "unmeasured")  # probes.RUN_STATES
+ANY_PLAN = ("author", "local", "judge")
+NO_PLAN = ("review", "chat", "task", "history", "release", "question", "browser")
+ANY_REPOS = ("chat", "local", "task", "history", "question", "browser")
+ACTIVE = ("queued", "leased", "running", "interactive", "verifying", "waiting", "review", "parked")
+STATES = ("queued", "running", "done", "stale", "failed", "unmeasured")
 MAX_REASON_CHARS = 2000
-MAX_K = 10  # probes.MAX_K
+MAX_K = 10
 
 col = sa.column
 

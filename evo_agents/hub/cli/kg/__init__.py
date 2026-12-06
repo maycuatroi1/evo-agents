@@ -1,36 +1,8 @@
-"""``evo-agents hub kg push|builds|build|health|forget-source|prune|scrub|clusters...``: knowledge graphs on the hub.
-
-``push`` sends the runs a project's corpus holds and the hub lacks (``evo_agents.hub.kg.client.push``): ``--project P`` one
-project of this machine, ``--all`` every project of projects.json the hub takes a push for. It reports its progress on
-stderr, a line per run and per batch of blobs, and its outcome on stdout. ``builds`` lists a project's builds and the
-jobs still queued; ``build`` (the writer role) queues one and with ``--wait`` waits until it has finished, exiting 1
-when it failed. ``health`` prints the health of a project's graph over time as the hub measures it
-(``evo_agents.hub.server.kg.routes.health``): for each git source of the latest measure the commit read, how many commits of
-the default branch it lacks and for how long, the files missing, stale and deleted, then the retrieval evaluation and
-the builds that changed nothing. ``forget-source`` (the writer role) takes every run of one or more sources off the
-hub and queues a build without them (``evo_agents.hub.server.kg``), which a source must go through before
-knowledge.yaml drops it; at a terminal it asks first unless ``--yes``. ``prune`` (a hub admin) runs the retention of
-built graphs now (``evo_agents.hub.kg.build.prune``): the artifacts of graphs older than each project's ``--keep`` newest
-leave the bucket, and ``--dry-run`` only says which.
-``scrub`` (a hub admin) reads the graph in the hub's tables and every graph file and source blob of a project, or of
-every project, page by page (``evo_agents.hub.server.kg.repository.scrub``) and lists those holding a secret by hash, kind and the
-kinds of secret, never a value; ``--purge`` says what it is about to delete, asks (or takes ``--yes``), and has the hub
-delete the old ones.
-``clusters`` lists the clusters of a project's graph the caller can see, and ``clusters show ID`` one of them
-(``evo_agents.hub.cli.kg.clusters``). ``review`` lists the review queue the caller can see, and ``review dismiss FP``
-dismisses one item of it (``evo_agents.hub.cli.kg.review``). ``entities``, inside a run of the project's agent pool,
-answers with Claude Code the entity requests of its latest build (``evo_agents.hub.cli.kg.entities``). ``decisions``
-lists the decisions on the graph the caller can see, and a writer takes or steps one (``evo_agents.hub.cli.kg.decisions``).
-
-The commands are classes of ``evo_agents.clikit`` (docs/structure.md, section Command classes), listed by hand in
-:data:`KG`; the hub's routes they ask are the gateways of ``evo_agents.hub.kg.client.routes``. The hub backend of ``kg serve``
-and ``kg query`` (``open_session``) and the projects a push sends are in ``evo_agents.hub.kg.client.remote``. Standard library
-only.
-"""
+"""``evo-agents hub kg``: knowledge graphs on the hub."""
 
 from __future__ import annotations
 
-# settings, listed in KG below, imports MEASURE_TIMEOUT from this package: it is bound before the modules are imported
+# kg.settings imports MEASURE_TIMEOUT from this package, so it is bound before the submodules load.
 from evo_agents.hub.kg.client.routes import MEASURE_TIMEOUT
 
 # isort: split
@@ -66,7 +38,7 @@ from evo_agents.hub.kg.client.routes import KgAdmin
 __all__ = ["KG", "MEASURE_TIMEOUT"]
 
 DEFAULT_WAIT = 1800.0
-SCRUB_SHOWN = 20  # objects listed per project in text; --json lists them all
+SCRUB_SHOWN = 20
 HUB_PROJECT = "project name on the hub"
 
 
@@ -299,7 +271,7 @@ class KgForgetSource(HubCommand):
 
     def run(self, ctx: HubContext) -> Result:
         args = ctx.args
-        sources_of = Sources(ctx.hub, ctx.project)  # signed in before the question
+        sources_of = Sources(ctx.hub, ctx.project)
         sources = list(dict.fromkeys(args.source))
         if not args.yes and not args.json and sys.stdin.isatty():
             about = (
@@ -445,7 +417,7 @@ class KgScrub(HubCommand):
             count = f"Count only, nothing was deleted. --purge deletes the {len(_old(reports))} old object(s)."
             return Result(scrub_json(False, reports), Views(scanned, Text(count)))
         if not args.json:
-            scanned.write(ctx.out)  # what was found comes before the question
+            scanned.write(ctx.out)
         if _old(reports) and not self.confirmed(ctx, reports):
             return Result(None, Text("Nothing was deleted."), 1)
         parts: list[View] = []

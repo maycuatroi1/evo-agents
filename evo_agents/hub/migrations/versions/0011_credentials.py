@@ -1,41 +1,4 @@
-"""Credentials of runs: the secrets members keep on the hub, where they are bound, and the leases runs get of them.
-
-Revision ID: 0011
-Revises: 0010
-Create Date: 2026-10-06
-
-``docs/credentials.md`` describes the design these tables hold the state of, ``evo_agents.hub.credentials`` the kinds,
-providers and limits, and ``evo_agents.hub.server.credentials.models.sealing`` how a value is sealed; the lists below are copies of
-those modules' as of this revision, never imports, so a later change to them takes a new revision.
-
-secrets is one value a member wrote: a name unique among the owner's secrets that are not deleted (a deleted secret's
-name may be used again), kind 'env' with the variable it sets in the agent's environment (never one of the variables
-that steer the shell, git or the worker), or kind 'git' with the https prefix of the origins it answers for, in the
-normalized form of ``credentials.normalize_origin``, and the username git gets. The value is sealed with AES-256-GCM:
-sealed is the ciphertext with its 16-byte tag, nonce the 12 random bytes drawn for it and key_id the first 8 hex
-digits of the SHA-256 of the key that sealed it, which is not in the database. The associated data binds it to
-its owner, name and kind. expires_at is the end its owner gave it. Deleting a secret keeps its row, for the leases
-and the audit that name it, and drops the sealed value: a deleted secret has none, a live one has all three columns.
-
-secret_bindings says where a secret goes: to runs of a project, on any worker of the secret's owner (worker_id NULL)
-or on one of them. A binding goes with its secret, project or worker.
-
-credential_leases is one credential handed to one run on one worker: a member's secret (provider 'secret'), or an
-installation token the hub's GitHub App made (provider 'github-app'), whose installation is external_id. target is
-the variable or the origins the lease is for. A GitHub token lives an hour, so it has expires_at, and stays sealed
-(sealed_value, nonce, key_id, bound to the lease's id) until it expires, so the hub can still revoke it; a lease of a
-secret never holds a value. revoked_at is when the run gave it back or the hub took it. A lease goes with its run, and
-RESTRICTs the deletion of its worker and its secret.
-
-workers.dispatch_from is who may hand the worker its runs: 'any' (as every worker before this revision), or 'web',
-dispatches from a web session only. runs.dispatched_via is the credential of the dispatch, 'machine' or 'web', NULL
-for the runs dispatched before this revision.
-
-Going back drops the tables and the two columns, which is the schema that release 0.4.1 runs on. The secrets and
-the leases go with them: their owners set the secrets again after coming back up.
-
-The statements go through SQLAlchemy's text(): no percent signs, and no colon directly before a word.
-"""
+"""Credentials of runs: the secrets members keep on the hub, where they are bound, and the leases runs get of them."""
 
 from alembic import op
 
@@ -44,22 +7,19 @@ down_revision = "0010"
 branch_labels = None
 depends_on = None
 
-MAX_SECRET_BYTES = 16384  # one value, as evo_agents.hub.credentials.MAX_SECRET_BYTES
-TAG_BYTES = 16  # of AES-GCM, appended to the ciphertext (evo_agents.hub.server.credentials.models.sealing)
+MAX_SECRET_BYTES = 16384
+TAG_BYTES = 16
 NONCE_BYTES = 12
 SEALED = f"BETWEEN {1 + TAG_BYTES} AND {MAX_SECRET_BYTES + TAG_BYTES}"
-KEY_ID = r"'^[0-9a-f]{8}$'"  # the first 8 hex digits of the key's SHA-256
+KEY_ID = r"'^[0-9a-f]{8}$'"
 
-# As evo_agents.hub.credentials at this revision.
 SECRET_KINDS = "('env', 'git')"
 PROVIDERS = "('secret', 'github-app')"
 SECRET_NAME = r"'^[a-z0-9][a-z0-9._-]{0,63}$'"
 ENV_NAME = r"'^[A-Z_][A-Z0-9_]*$'"
 DENIED_ENV = "('HOME', 'PATH', 'SHELL', 'SSH_AUTH_SOCK', 'TMPDIR', 'USER')"
 DENIED_ENV_PREFIXES = r"'^(EVO_|GIT_|LD_|DYLD_|PYTHON)'"
-# https://host[:port][/path], host in lower case, no user, no trailing slash: the form of normalize_origin
 URL_PREFIX = r"'^https://[a-z0-9._-]+(:[0-9]{1,5})?(/[^\s]*[^/\s])?$'"
-# Who may hand a worker its runs, and the credential a run was dispatched with (docs/credentials.md).
 DISPATCH_FROM = "('any', 'web')"
 DISPATCHED_VIA = "('machine', 'web')"
 
@@ -106,7 +66,7 @@ UPGRADE = (
     """,
     # a binding once; worker ids start at 1, so 0 stands for any worker
     "CREATE UNIQUE INDEX secret_bindings_key ON secret_bindings (secret_id, project_id, coalesce(worker_id, 0))",
-    "CREATE INDEX secret_bindings_project_idx ON secret_bindings (project_id)",  # the secrets a run's project gets
+    "CREATE INDEX secret_bindings_project_idx ON secret_bindings (project_id)",
     "CREATE INDEX secret_bindings_worker_idx ON secret_bindings (worker_id) WHERE worker_id IS NOT NULL",
     f"""
     CREATE TABLE credential_leases (
@@ -131,10 +91,8 @@ UPGRADE = (
     )
     """,
     "CREATE INDEX credential_leases_run_idx ON credential_leases (run_id, id)",
-    # what revoking a worker or a secret gives back
     "CREATE INDEX credential_leases_worker_idx ON credential_leases (worker_id) WHERE revoked_at IS NULL",
     "CREATE INDEX credential_leases_secret_idx ON credential_leases (secret_id) WHERE revoked_at IS NULL",
-    # the pruning drops the sealed tokens past their end
     "CREATE INDEX credential_leases_sealed_idx ON credential_leases (expires_at) WHERE sealed_value IS NOT NULL",
     f"ALTER TABLE workers ADD COLUMN dispatch_from text NOT NULL DEFAULT 'any' "
     f"CHECK (dispatch_from IN {DISPATCH_FROM})",

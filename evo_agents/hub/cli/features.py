@@ -1,10 +1,4 @@
-"""The gateway base of the commands of a hub feature served under ``/v1/x/<feature>/<project>/`` (``hub canvas``,
-``hub srs``): the one place that quotes the project and the parts of such a path, and that lists on stderr the
-problems a refusal of the hub carries before the ``error:`` line. :func:`answer` is the result of a command that
-prints what the hub answered.
-
-Standard library only, like the rest of the client.
-"""
+"""The gateway base of the commands of a hub feature served under ``/v1/x/<feature>/<project>/``."""
 
 from __future__ import annotations
 
@@ -27,7 +21,7 @@ def answer(ctx: HubContext, found: Any, view: Callable[[Any], View]) -> Result:
 class PluginRoutes(FeatureResource):
     @classmethod
     def of(cls, ctx: HubContext) -> Self:
-        return cls(ctx.hub, ctx.args.project)  # --project is required: the harness is never read
+        return cls(ctx.hub, ctx.args.project)
 
     def call(self, method: str, *parts: Any, body: dict | None = None, query: Query = ()) -> Any:
         try:

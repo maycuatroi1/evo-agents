@@ -1,28 +1,4 @@
-"""``evo-agents hub account login`` and ``oauth-login``: a Claude account added, or its token renewed, without the token
-ever on the screen (``docs/credentials.md``, section "Accounts").
-
-``account login NAME`` adds a Claude account, or renews the token of one: it runs ``claude setup-token`` unchanged on
-the member's machine (``evo_agents.hub.setup_token``), where the member approves in the browser, takes the token it
-prints off its screen, and writes it with PUT /v1/secrets/{name} as an env secret for CLAUDE_CODE_OAUTH_TOKEN, ending a
-year from today less a day unless ``--expires`` says otherwise. With ``--paste``, when stdin is not a terminal, or
-when the screen held no token, the token is read as ``secret set`` reads a value. An API key of the Anthropic Console
-is refused, pointing at ANTHROPIC_API_KEY. Renewing an account sends its projects and workers again unless a flag
-gives others; PUT keeps the id of the secret, so its weight, priority, pause, cooldown and runs stay. Every check that
-needs no token (the name, the day, the projects' writer role, the workers) comes before ``claude setup-token`` runs,
-so a token it makes is not lost to a refusal.
-
-``account oauth-login NAME`` does the same for an account of Claude's OAuth sign-in (``evo_agents.hub.claude.oauth``):
-the member approves on claude.ai, the command trades the code for an access token, a refresh token and the end of the
-access token, in memory alone, and writes them with PUT /v1/secrets/{name}: the access token as the value, the rest as
-``oauth``, which the hub seals with it. ``account list`` and ``show`` tell such an account by ``auth``: oauth, where an
-account of a pasted or ``claude setup-token`` token is token. Running it again for a NAME that exists replaces the
-tokens alone, as ``login`` does, with the same secret id.
-
-The commands are :class:`AccountLogin` and :class:`AccountOAuthLogin`, classes of ``evo_agents.clikit``. They talk to
-the member while they run, on stderr (what they do, the address to open), before the token or the code is read, so
-those lines are written as they come; what they found is their :class:`evo_agents.clikit.Result`. Standard library
-only, like the rest of the client.
-"""
+"""``evo-agents hub account login`` and ``oauth-login``: add a Claude account or renew its token, never shown."""
 
 from __future__ import annotations
 
@@ -294,7 +270,7 @@ class AccountOAuthLogin(HubCommand):
         name, secrets = ctx.args.name, Secrets.of(ctx)
         existing = secrets.find(name)
         body = login_body(ctx.args, existing, "")
-        body.pop("expires_at")  # the end of the access token, which the tokens carry
+        body.pop("expires_at")
         check_bindings(ctx.hub, body)
         projects = ", ".join(body["projects"])
         verb = "Adding" if existing is None else "Replacing the tokens of"

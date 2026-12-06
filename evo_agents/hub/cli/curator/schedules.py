@@ -1,9 +1,4 @@
-"""``evo-agents hub curator status|pause|resume``: where the night shift of a project stands, and its switch.
-
-``status`` shows the charter's revision, the schedules, whether they are paused, and the night now with its runs and
-cost; ``pause`` pauses every schedule of the project and cancels the runs they queued that are still queued, ``resume``
-lets them run again.
-"""
+"""``evo-agents hub curator status|pause|resume``: where a project's night shift stands, and its switch."""
 
 from __future__ import annotations
 

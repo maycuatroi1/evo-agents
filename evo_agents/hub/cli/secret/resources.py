@@ -1,19 +1,4 @@
-"""The routes of the hub ``evo-agents hub secret`` and ``hub account`` ask, one gateway each. They belong to the caller
-and not to a project, so they are not ``evo_agents.hub.cli.base.ProjectResource`` but :class:`HubResource`, the same
-gateway over ``/v1/<collection>``.
-
-- :class:`Secrets`: GET /v1/secrets, PUT, PATCH and DELETE /v1/secrets/{name}, and POST /v1/secrets/{name}/shares.
-- :class:`Secrets` also: POST /v1/secrets/{name}/seal, a secret sealed to another hub's key.
-- :class:`SecretTransfers`: POST /v1/secret-transfers and /v1/secret-transfers/{token}.
-- :class:`Shares`: DELETE /v1/shares/{id}.
-- :class:`Accounts`: GET /v1/accounts and /v1/accounts/{name}, and PATCH /v1/accounts/{name}.
-- :class:`AccountPolicies`: GET, PUT and DELETE /v1/account-policies/{project}.
-- :class:`Principal`: GET /v1/auth/whoami, /v1/workers and /v1/worker-pools, what a login checks its bindings against.
-- :class:`SecretScrubs`: POST /v1/projects/{project}/secret-scrubs and GET .../secret-scrubs/{id}, a project's
-  collection (``hub secret scrub``).
-
-Standard library only, like the rest of the client.
-"""
+"""The gateways to the caller's secret, share, account and policy routes on the hub."""
 
 from __future__ import annotations
 

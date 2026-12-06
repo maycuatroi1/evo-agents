@@ -1,24 +1,4 @@
-"""``evo-agents hub project copy``: copy a project from the hub this machine signs in to onto another hub.
-
-The copy is composed from the read routes of the source and the write routes of the target, the ones the other
-commands use: no route of its own. It signs in to the target with the login this machine saved for exactly that URL
-(``target_hub``), so the token of one hub never goes to another. What it copies, in this order, as each depends on the
-ones before it:
-
-- the project, registered on the target with the same name, levels, locations, sinks, repos and harness when the
-  target has none (a hub admin of the target may);
-- its agent profiles but the default one, then its agent systems, the versions their agent nodes pin left out so the
-  target pins its own;
-- its plans (the same body, so the same digest), its problems (by code), its memories (shared and each agent's);
-- its skills (the latest version of each, its bundle downloaded from the source and published on the target);
-- its cron jobs, paused on the target so they do not fire on both hubs; resume them where the project now lives;
-- the names and kinds of the caller's own secrets bound to the project, never a value: each missing one is listed with
-  the ``hub secret set`` that gives it a value on the target.
-
-Each item is ``copied`` (``to copy`` with ``--dry-run``), ``skipped`` when the target holds the same already,
-``different`` when the target holds another version, which is left as it is, ``refused`` with the hub's reason, or
-``value to set`` for a secret. Nothing is overwritten or deleted on the target, so a second run copies nothing.
-"""
+"""``evo-agents hub project copy``: copy a project onto another hub, overwriting nothing there."""
 
 from __future__ import annotations
 
@@ -131,8 +111,8 @@ class ProjectCopier:
         self.project = project
         self.dry_run = dry_run
         self.items: list[Item] = []
-        self.absent = False  # the target has no such project, and a dry run does not register it
-        self.sinks: dict[int, str | None] = {}  # id of a hub: the sink of kind hub its memories are read through
+        self.absent = False
+        self.sinks: dict[int, str | None] = {}
 
     def run(self) -> list[Item]:
         if not self.copy_project():
@@ -346,7 +326,7 @@ class ProjectCopier:
         return [s for s in listed if s["scope"] == "project" and s["project"] == self.project]
 
     def publish(self, skill: dict) -> None:
-        from evo_agents.hub.skill_sync import get_bundle, publish_bundle  # what only a copied skill needs
+        from evo_agents.hub.skill_sync import get_bundle, publish_bundle
         from evo_agents.hub.skills import Bundle, BundleError, read_bundle
 
         ticket = self.source.call("GET", Skills(self.source).skill(self.project, skill["name"]) + "/bundle")

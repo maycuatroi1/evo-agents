@@ -1,17 +1,4 @@
-"""The retrieval question sets of the knowledge graph.
-
-Revision ID: 0179
-Revises: 0178
-Create Date: 2026-10-28
-
-kg_eval_sets is new (plan kg-retrieval-quality, criterion a2): each version of a project's question set for
-``evo-agents kg eval`` (``evo_agents.kg.evaluate``), put with ``evo-agents hub kg eval-set push`` and read by the
-machines (``pull``) and by the hub's evaluation of its graph (``evo_agents.hub.server.kg_health``): the set's name, the
-questions as JSON objects, the digest of what they ask and answer, who put the version and when. A version is never changed; a set
-put again with other questions is the next version. It starts empty.
-
-Going back drops the table.
-"""
+"""The retrieval question sets of the knowledge graph."""
 
 import sqlalchemy as sa
 from alembic import op

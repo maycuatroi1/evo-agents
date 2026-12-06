@@ -1,21 +1,5 @@
-"""The proposals of the core plugin canvas: a new claim, or a change of a claim at the rev it was read at, that an
-agent or the hub proposes for a writer to accept or reject.
-
-Revision ID: 0075
-Revises: 0074
-Create Date: 2026-10-21
-
-The names below are copies of ``evo_agents.hub.tables_canvas`` as of this revision, never imports, so a later change
-to them takes a new revision. Every statement is an Alembic operation on SQLAlchemy Core expressions.
-
-canvas_proposals holds what a task run of @strategist (and later the value check and the Loop) proposes instead of
-writing it: a new claim (``create``, no claim and no base rev until a writer accepts it) or a change of a claim at
-``base_rev`` (``change``), the fields it sets, why, whether it rests on simulated users, its provenance as a rev has
-it, and its status: open; accepted, with the claim and the rev the acceptance wrote and the writer who accepted it;
-rejected, by whom and why; or stale, once the claim changed since its base rev.
-
-Going back drops the table.
-"""
+"""The proposals of the core plugin canvas: a new claim, or a change of a claim at the rev it was read at, that an agent
+or the hub proposes for a writer to accept or reject."""
 
 import sqlalchemy as sa
 from alembic import op
@@ -53,13 +37,11 @@ def _check():
         _length("reason", 1, MAX_REASON_CHARS),
         col("actor").in_(ACTORS),
         sa.or_(col("actor") == "hub", col("user_id").is_not(None)),
-        # a change names its claim and the rev it was read at; a new claim has neither until it is accepted
         sa.or_(
             sa.and_(col("kind") == "change", col("claim_id").is_not(None), col("base_rev") >= 1),
             sa.and_(col("kind") == "create", col("base_rev").is_(None)),
         ),
         sa.or_(col("kind") == "change", col("status") == "accepted", col("claim_id").is_(None)),
-        # accepted names the claim and the rev it wrote; accepted or rejected names who decided and when
         (col("status") == "accepted") == sa.and_(col("rev").is_not(None), col("claim_id").is_not(None)),
         decided == col("decided_by").is_not(None),
         decided == col("decided_at").is_not(None),

@@ -1,26 +1,4 @@
-"""``evo-agents hub curator history``: the night's history run, which reads the project's sessions and runs with a
-cheap model (``evo_agents.hub.curator.history``), and the project's whole history as the Curator's Reviewer reads it
-(``evo_agents.hub.server.history.service.search``).
-
-``curator history status`` says where it stands (GET /v1/projects/{p}/curator/history): its cap and the model it runs
-on, how many of the project's sessions and runs have a facet of the model and how many wait, and the latest history
-runs with what each wrote and cost. ``curator history clusters`` lists the clusters the facets fall into, those of 3
-sessions or more as the night's figures hold them (GET .../curator/history/clusters): each with its sessions, runs,
-members and its representative session, the latest.
-
-``curator history sessions`` lists the sessions and runs of the whole history, the latest first, with the numbers of
-their facets, by ``--kind``, ``--since``, ``--until``, ``--login``, ``--runtime``, ``--outcome`` and ``--cluster``
-(GET .../curator/history/sessions). ``curator history search QUERY`` finds words in the transcripts, the run logs and
-the group chats the caller may read, best first, each with the evidence that names it (GET .../curator/history/search).
-``curator history lines SESSION LINE`` prints the lines of a transcript around one (GET
-/v1/projects/{p}/transcripts/{session}/lines).
-
-The project is ``--project``, or ``hub.project`` in the harness.yaml around the current directory. ``--json`` prints
-what the hub answered, with the keys declared next to the flag. Standard library only, like the client.
-
-The commands are classes of ``evo_agents.clikit`` (docs/structure.md, section Command classes): :class:`History` and
-:class:`Transcripts` are the gateways to the routes.
-"""
+"""``evo-agents hub curator history``: the night's history run and the project's whole history."""
 
 from __future__ import annotations
 
@@ -83,7 +61,7 @@ def when_of(value: str | None) -> str:
     return (value or "-")[:16].replace("T", " ")
 
 
-FILTERS = (  # the filters ``sessions`` and ``search`` share: by day, by member, by runtime
+FILTERS = (
     Arg("--since", metavar="YYYY-MM-DD", help="from this UTC day on"),
     Arg("--until", metavar="YYYY-MM-DD", help="before this UTC day"),
     Arg("--login", metavar="LOGIN", help="of this member"),

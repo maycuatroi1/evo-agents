@@ -1,24 +1,4 @@
-"""The breaker of each repo of the hub's merge queue, and its notice merge_paused.
-
-Revision ID: 0084
-Revises: 0083
-Create Date: 2026-10-21
-
-The names below are copies of ``evo_agents.hub.tables_merge``, ``evo_agents.hub.merge_breaker`` and
-``evo_agents.hub.runs`` as of this revision, never imports, so a later change to them takes a new revision. Every
-statement is an Alembic operation on SQLAlchemy Core expressions.
-
-Each repo of a project the merge queue passes over has a breaker (plan gitlab-merge-queue, criterion a7): armed, or
-tripped by a failed check, a rollback, a revert that cannot go on, a target branch red too long, or too many reverts
-or passes of the Judge found wrong. merge_breakers holds one row per project and repo: its state (STATES), what
-tripped it last (CAUSES) and why, when, how often, who reset it last and when, and since when the hub has seen its
-target branch red. A tripped breaker names its cause, its reason and when it tripped. notifications.notice_kind takes
-``merge_paused``: the breaker of a repo tripped and the queue of that repo waits for an admin. No column of an older
-table changes.
-
-Going back deletes the merge_paused notices, puts the merge requests the breaker paused back in line (``ready``),
-drops the table and puts the check of 0077 back.
-"""
+"""The breaker of each repo of the hub's merge queue, and its notice merge_paused."""
 
 import sqlalchemy as sa
 from alembic import op
@@ -28,7 +8,7 @@ down_revision = "0083"
 branch_labels = None
 depends_on = None
 
-NOTICE_KINDS_0077 = (  # notifications_notice_kind_check as 0077 set it
+NOTICE_KINDS_0077 = (
     "push_default_branch",
     "merge_default_branch",
     "plan_finished",
@@ -44,9 +24,9 @@ NOTICE_KINDS_0077 = (  # notifications_notice_kind_check as 0077 set it
     "canvas_baseline",
 )
 NOTICE = "merge_paused"
-NOTICE_KINDS = (*NOTICE_KINDS_0077, NOTICE)  # evo_agents.hub.runs.NOTICE_KINDS
-STATES = ("armed", "tripped")  # evo_agents.hub.merge_breaker.STATES
-CAUSES = (  # evo_agents.hub.merge_breaker.CAUSES
+NOTICE_KINDS = (*NOTICE_KINDS_0077, NOTICE)
+STATES = ("armed", "tripped")
+CAUSES = (
     "uat_check",
     "prod_check",
     "rollback",
@@ -56,7 +36,7 @@ CAUSES = (  # evo_agents.hub.merge_breaker.CAUSES
     "revert_rate",
     "judge_misses",
 )
-MAX_REASON_CHARS = 2000  # evo_agents.hub.merge_breaker.MAX_REASON_CHARS
+MAX_REASON_CHARS = 2000
 
 col = sa.column
 

@@ -1,23 +1,5 @@
 """The channel accounts and the posting gate of the core plugin marketing: marketing_channels, marketing_posts,
-marketing_budget, marketing_denylist, marketing_state and marketing_metrics.
-
-Revision ID: 0125
-Revises: 0124
-Create Date: 2026-10-23
-
-The names below are copies of ``evo_agents.hub.tables_marketing`` as of this revision, never imports, so a later
-change to them takes a new revision. Every statement is an Alembic operation on SQLAlchemy Core expressions.
-
-A channel account is one row of marketing_channels: its channel, kind (project or personal), mode (autonomous or
-draft_only) and adapter (api or browser). The CHECK keeps the registry's rules in the database as well: a personal
-account has an owner and is autonomous only on facebook_profile and tiktok, facebook_profile is personal only,
-hackernews is always draft_only. A post (marketing_posts) keeps the text, the result of each layer of the gate, the
-Judge's scores, the cost and where it ended; it goes with its channel. marketing_budget holds the money reserved and
-spent in each month, marketing_denylist the terms, domains and people a post must never name, marketing_state the kill
-switch of a project, marketing_metrics the numbers read from a post at +24h and +7d. No credential is in any of them.
-
-Going back drops the six tables; the accounts, the posts and their audit are lost.
-"""
+marketing_budget, marketing_denylist, marketing_state and marketing_metrics."""
 
 import sqlalchemy as sa
 from alembic import op
@@ -38,7 +20,7 @@ CHANNELS = (
     "facebook_page",
     "facebook_profile",
     "tiktok",
-)  # evo_agents.hub.tables_marketing.CHANNELS
+)
 ACCOUNT_KINDS = ("project", "personal")
 MODES = ("autonomous", "draft_only")
 ADAPTERS = ("api", "browser")

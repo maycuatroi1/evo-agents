@@ -1,25 +1,4 @@
-"""What follows a merge of the hub's merge queue: its checks, PROD, the revert of a culprit, and the audit samples.
-
-Revision ID: 0083
-Revises: 0082
-Create Date: 2026-10-21
-
-The names below are copies of ``evo_agents.hub.tables_merge``, ``evo_agents.hub.merge_gate`` and
-``evo_agents.hub.post_merge`` as of this revision, never imports, so a later change to them takes a new revision.
-Every statement is an Alembic operation on SQLAlchemy Core expressions.
-
-After the queue merged a merge request, the hub follows its commit on the target branch: its UAT check, then the
-deploy to PROD and its PROD check, and the rollback of PROD and the revert of the merge request when a check fails
-again after a retry (plan gitlab-merge-queue, criterion a6). merge_queue gains what it needs: the merge request a
-revert of the hub undoes (``reverts_id``, the source ``revert`` and no other has one), the result of its own UAT and
-PROD checks (RESULTS) with when each passed, since when the hub waits for the job it watches, and what it follows on
-GitLab (``follow``: the pipeline and the jobs it played, retried or watches, an object). merge_samples holds the merge
-requests drawn for an audit sample, one each, and an admin's answer (SAMPLE_RESULTS) with a note. No column of a
-table older than 0081 changes.
-
-Going back drops merge_samples, deletes the rows of the reverts the hub opened, drops the columns and puts the check
-of 0081 back: the hub of 0082 follows no merge after it.
-"""
+"""What follows a merge of the hub's merge queue: its checks, PROD, the revert of a culprit, and the audit samples."""
 
 import sqlalchemy as sa
 from alembic import op
@@ -32,8 +11,8 @@ depends_on = None
 
 SOURCES_0081 = ("plan", "task", "builder", "label")
 REVERT = "revert"
-SOURCES = (*SOURCES_0081, REVERT)  # evo_agents.hub.merge_gate.SOURCES
-STATES = (  # evo_agents.hub.merge_gate.STATES
+SOURCES = (*SOURCES_0081, REVERT)
+STATES = (
     "gating",
     "judging",
     "ready",
@@ -51,11 +30,11 @@ STATES = (  # evo_agents.hub.merge_gate.STATES
     "paused",
     "closed",
 )
-RESULTS = ("passed", "failed", "none")  # evo_agents.hub.post_merge.RESULTS
-SAMPLE_RESULTS = ("ok", "faulty")  # evo_agents.hub.post_merge.SAMPLE_RESULTS
-MAX_REASON_CHARS = 2000  # evo_agents.hub.merge_gate.MAX_REASON_CHARS
-MAX_DESCRIPTION_BYTES = 64 * 1024  # evo_agents.hub.merge_gate.MAX_KEPT_DESCRIPTION_BYTES
-MAX_NOTE_CHARS = 2000  # evo_agents.hub.server.merge.models.post_merge.MAX_NOTE_CHARS
+RESULTS = ("passed", "failed", "none")
+SAMPLE_RESULTS = ("ok", "faulty")
+MAX_REASON_CHARS = 2000
+MAX_DESCRIPTION_BYTES = 64 * 1024
+MAX_NOTE_CHARS = 2000
 CHECK = "merge_queue_check"
 
 col = sa.column

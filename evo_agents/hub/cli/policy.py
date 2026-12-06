@@ -1,20 +1,4 @@
-"""``evo-agents hub policy show|set|history|diff``: the autonomy policy of a project (``evo_agents.hub.autonomy.core``),
-over GET and PUT /v1/projects/{p}/policy and the routes below it.
-
-``show`` prints every key of the policy now, or of revision ``--revision``, each marked ``(default)`` when the
-revision does not set it. ``set --file FILE`` writes the policy whole as its next revision, from a YAML or JSON file
-(``-`` for stdin) of the sections ``repos``, ``merge``, ``judge``, ``breaker``, ``audit``, ``loop``, ``context``,
-``routing`` and ``decisions``, and prints the keys whose value changed; a file equal to the newest revision writes nothing. Only ``true``
-and ``false`` are booleans in the file, so ``mode: off`` stays the word YAML 1.1 would read as false. ``history`` lists the revisions, newest first, with
-the keys each changed, and ``diff FROM [TO]`` the keys whose value differs between two revisions (0 is no policy).
-
-Every member of the project reads the policy; writing it needs the admin role on the project. Every command finds
-its project with ``--project``, or in the harness.yaml (``hub.project``) of the harness around the current directory.
-``--json`` prints what the hub answered.
-
-The commands are classes of ``evo_agents.clikit`` (docs/structure.md, section Command classes): :class:`Policies` is
-the gateway to the routes. Standard library and PyYAML only, like the rest of the client.
-"""
+"""``evo-agents hub policy show|set|history|diff``: the autonomy policy of a project."""
 
 from __future__ import annotations
 
@@ -31,8 +15,7 @@ from evo_agents.clikit.json_output import returns_array, returns_object
 from evo_agents.hub.cli.base import PROJECT, HubCommand, HubContext, ProjectResource, when
 
 MAX_FILE_BYTES = 64 * 1024
-SHOWN_KEYS = 3  # changed keys a row of history names before "+N more"
-# The keys of the hub's answers these commands print with --json (the contract, `evo-agents hub contract print`).
+SHOWN_KEYS = 3
 POLICY_KEYS = ("project", "revision", "policy", "effective", "note", "created_by", "created_at")
 REVISION_KEYS = ("revision", "note", "created_by", "created_at", "changed")
 COMPARISON_KEYS = ("project", "from_revision", "to_revision", "changes")
@@ -213,7 +196,7 @@ class PolicySet(HubCommand):
     output = returns_object(*POLICY_KEYS, "changed", schema="PolicyWritten")
 
     def run(self, ctx: HubContext) -> Result:
-        body = policy_body(ctx.args)  # the file is read before the hub is asked
+        body = policy_body(ctx.args)
         policies = Policies.of(ctx)
         written = policies.put(body)
         revision, project = written["revision"], ctx.project

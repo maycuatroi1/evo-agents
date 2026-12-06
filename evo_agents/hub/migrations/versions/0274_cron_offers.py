@@ -1,21 +1,4 @@
-"""Cron jobs a chat run made or offered, and the quiet fire.
-
-Revision ID: 0274
-Revises: 0273
-Create Date: 2026-11-30
-
-Plan hub-ideas-from-orca, step 12. An agent in a chat thread may set a cron job up (``evo-agents worker cron create``,
-the hub tool ``cron_create``). cron_offers keeps each such request and the card the thread shows for it: the thread
-(``chat_id``, ``root_id``), the hub's card message, the run and agent that asked, the job's name, schedule, time zone
-and prompt, as the agent wrote them and as the card shows them, never changed after, and its state: ``open`` (an
-offer waiting for a writer to press Create), ``created`` (the job exists, ``job_id``; made at once when the run's
-dispatcher holds the reach ``runs``, or from the offer), ``dismissed`` or ``expired`` (an open offer past
-``expires_at``, seven days after it was made). A thread holds one open offer at most (``cron_offers_open_key``).
-
-cron_fires gain the outcome ``quiet``: the run a fire started ended with NO_REPLY, and the hub posted nothing.
-
-Going back drops the table and turns quiet fires back into started ones.
-"""
+"""Cron jobs a chat run made or offered, and the quiet fire."""
 
 import sqlalchemy as sa
 from alembic import op

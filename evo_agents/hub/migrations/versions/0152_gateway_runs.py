@@ -1,20 +1,4 @@
-"""Runs on a provider account's model through the hub's gateway route: runs.gateway_provider and gateway leases.
-
-Revision ID: 0152
-Revises: 0151
-Create Date: 2026-10-25
-
-runs.gateway_provider is the prefix of the run's model, ``<alias>/<model>``, when the run goes through the model
-gateway (``evo_agents.hub.gateway_runs``): the catalog's alias of a provider, or ``evo-<secret id>`` for an endpoint a
-member named; null for any other run. credential_leases.provider takes ``gateway``: one row holds the gateway's key
-made for the run (external_id the key's id at the gateway, its value and the run's token sealed under the lease's id,
-token_hash the SHA-256 of that token, unique), and one row per provider account the key reaches (secret_id the account,
-external_id the same key id, share_id the share it came under), so a gateway row may name a secret and hold a sealed
-value. The checks of 0011 that said otherwise are replaced by named ones; the names below are those Postgres gave the
-inline checks of 0011.
-
-Going back refuses while a gateway lease or a run of a gateway model is recorded, as 0151's hub would not know them.
-"""
+"""Runs on a provider account's model through the hub's gateway route: runs.gateway_provider and gateway leases."""
 
 import sqlalchemy as sa
 from alembic import op

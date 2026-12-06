@@ -1,26 +1,4 @@
-"""The health of a project's knowledge graph over time, and the Curator's lens on it.
-
-Revision ID: 0055
-Revises: 0054
-Create Date: 2026-10-19
-
-``evo_agents.hub.kg_coverage`` holds the model and ``evo_agents.hub.server.kg_health`` the measure; the values below are
-copies of their constants and of ``evo_agents.hub.review.LENSES`` as of this revision, never imports, so a later change
-to them takes a new revision. Every statement is an Alembic operation on SQLAlchemy Core expressions, as
-``evo_agents.hub.tables_kg`` describes the tables.
-
-kg_builds.coverage is what a successful build says of the graph it made: per source its items and mentions, how many
-of them resolved, stayed ambiguous or dangled, and the commit a git source read; the Python functions and methods no
-call edge reaches; an object, NULL for a build of an older schema or one that failed. kg_source_files holds, per git
-source of a project, the files of the project's latest successful build: each path with its revision, the blob SHA,
-replaced by every build that succeeds. kg_health holds each measure of a project's graph the hub took, an object:
-per git source the commit read against the default branch on the forge now (how many commits behind, since when, the
-files the graph lacks, holds at an older revision or holds though the branch deleted them), and the retrieval
-evaluation of the graph's latest build. findings.lens and proposals.lens take ``kg_health``.
-
-Going back deletes the findings and the proposals of lens kg_health (and those dropped as repeats of one), puts the
-checks of 0054 back, and drops the two tables and the column: schema 0054 keeps no health of a graph.
-"""
+"""The health of a project's knowledge graph over time, and the Curator's lens on it."""
 
 import sqlalchemy as sa
 from alembic import op
@@ -45,9 +23,9 @@ LENSES_0054 = (
     "product_goals",
 )
 NEW_LENSES = ("kg_health",)
-LENSES = (*LENSES_0054, *NEW_LENSES)  # evo_agents.hub.review.LENSES
+LENSES = (*LENSES_0054, *NEW_LENSES)
 MAX_SOURCE_CHARS = 200
-MAX_ERROR_CHARS = 2000  # evo_agents.hub.server.kg_health.ERROR_CHARS
+MAX_ERROR_CHARS = 2000
 
 col = sa.column
 
@@ -115,7 +93,7 @@ def downgrade() -> None:
     findings = sa.table("findings", col("lens"))
     proposals = sa.table("proposals", col("id"), col("lens"), col("duplicate_of"))
     new = sa.select(proposals.c.id).where(proposals.c.lens.in_(NEW_LENSES))
-    op.execute(proposals.delete().where(proposals.c.duplicate_of.in_(new)))  # dropped as repeats of one
+    op.execute(proposals.delete().where(proposals.c.duplicate_of.in_(new)))
     op.execute(proposals.delete().where(proposals.c.lens.in_(NEW_LENSES)))
     op.execute(findings.delete().where(findings.c.lens.in_(NEW_LENSES)))
     _drop_lenses()

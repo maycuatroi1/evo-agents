@@ -1,12 +1,4 @@
-"""An index on runs.spawned_by_run_id, for the crew of a run.
-
-Revision ID: 0275
-Revises: 0274
-Create Date: 2026-11-30
-
-Plan hub-ideas-from-orca, step 8. GET /v1/projects/{p}/runs/{id}/crew lists the runs a run asked by
-``spawned_by_run_id``; most runs have none, so the index is partial.
-"""
+"""An index on runs.spawned_by_run_id, for the crew of a run."""
 
 import sqlalchemy as sa
 from alembic import op

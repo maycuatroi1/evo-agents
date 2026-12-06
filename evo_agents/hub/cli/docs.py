@@ -1,27 +1,4 @@
-"""``evo-agents hub docs list|show|history|put``: the documents of a project the hub's feature docs is on in, through its
-routes under /v1/x/docs/<project>/ (``docs/hub.md``, section Docs). The feature's code is ``evo_agents.hub.server.docs``,
-which this client never imports: it speaks HTTP only.
-
-``list`` prints the documents with their latest version. ``show SLUG`` prints a version as Markdown, the latest unless
-``--version N``, its title as the first heading; ``--out DIR`` writes it to ``DIR/<slug>.md`` instead, with every
-image it shows under DIR by the name the Markdown gives it. An HTML version prints its page as it is, and ``--out``
-writes ``DIR/<slug>.html``. ``history SLUG`` prints every version.
-
-``put FILE`` saves a Markdown file as the next version of a document, created at version 1 when the project has none of
-that slug (``--slug``, by default from the file's name). Every image the Markdown shows from a file beside it,
-``![alt](shots/board.png "caption")``, is uploaded first, once each (the hub keeps an image once per project), and the
-version names it by its path from the file; a path the hub does not take as a name (``../board.png``, spaces) is
-renamed under ``images/`` and the Markdown with it. An image of the web (``https://...``) stays as it is, and the hub's
-web does not load it. A local image that is not there stops the command before anything is sent. The title is
-``--title``, else the file's first line when it is a heading ``# Title``, which then leaves the body, else the slug.
-A file ending in ``.html`` or ``.htm`` is saved as it is as an HTML page (format ``html``), which shows no image of
-the project but embeds its own; its title is ``--title``, else the text of its ``<title>``, else the slug.
-``--base N`` refuses the save unless the document is at version N; ``--label LEVEL`` gives a new document a label, an
-admin's choice. ``--json`` prints what the hub answered. Standard library only, like the rest of the client.
-
-The commands are classes of ``evo_agents.clikit`` (docs/structure.md, section Commands): :class:`Documents` is the
-gateway to the feature's routes, :class:`Prepared` the Markdown file made ready to save (:func:`prepare`).
-"""
+"""``evo-agents hub docs list|show|history|put``: a project's documents, through the docs feature's HTTP routes."""
 
 from __future__ import annotations
 

@@ -1,10 +1,4 @@
-"""``evo-agents hub kg graph list|create|update|delete``: the named graphs of a hub project (``docs/kg.md``, Named
-graphs). A named graph is a set of the project's sources; the kg tools read one with ``graph``
-(``evo-agents kg query --graph NAME``), ``default`` being every source. Writing needs the writer role. Standard library
-only.
-
-:data:`GRAPH` is the group of class commands of ``evo_agents.clikit``: :class:`KgGraphs` is the gateway to its
-routes, :class:`GraphChange` the value object that turns the options of ``update`` into its body."""
+"""``evo-agents hub kg graph``: the named graphs of a hub project."""
 
 from __future__ import annotations
 

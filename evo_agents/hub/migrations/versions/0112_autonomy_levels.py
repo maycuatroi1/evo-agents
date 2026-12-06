@@ -1,23 +1,4 @@
-"""Autonomy levels: the class overrides, environments and workers of a ceiling, and autonomy_prefs.
-
-Revision ID: 0112
-Revises: 0111
-Create Date: 2026-10-22
-
-The names below are copies of ``evo_agents.hub.autonomy_levels`` and ``evo_agents.hub.tables_org`` as of this
-revision, never imports, so a later change to them takes a new revision. Every statement is an Alembic operation on
-SQLAlchemy Core expressions.
-
-autonomy_ceilings gains three columns (plan autonomy-levels, criterion a2): overrides, an object of classes K1 to K12
-each set to a mode (``deny``, ``ask``, ``notify``, ``auto``, with an optional ``:condition``) that the service checks;
-environments and workers, the lists a ceiling allows, empty for no limit. Every revision written before reads as its
-level alone, with no limit.
-
-autonomy_prefs holds every revision of a person's own preference: the level A0 to A5 and the class overrides; the
-revisions only grow. A person without a row prefers A5, so the hub reads as before.
-
-Going back drops autonomy_prefs and the three columns; the preferences and the class overrides are lost.
-"""
+"""Autonomy levels: the class overrides, environments and workers of a ceiling, and autonomy_prefs."""
 
 import sqlalchemy as sa
 from alembic import op
@@ -29,7 +10,7 @@ branch_labels = None
 depends_on = None
 
 LEVELS = ("A0", "A1", "A2", "A3", "A4", "A5")
-MAX_PLACES = 100  # environments or workers of one ceiling
+MAX_PLACES = 100
 
 col = sa.column
 

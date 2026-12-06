@@ -1,22 +1,4 @@
-"""The tables of the core plugin srs: BA documents with versions, coded items, reviews and comments.
-
-Revision ID: 0046
-Revises: 0045
-Create Date: 2026-10-19
-
-The names below are copies of ``evo_agents.hub.tables_srs`` as of this revision, never imports, so a later change to
-them takes a new revision. Every statement is an Alembic operation on SQLAlchemy Core expressions.
-
-The plugin is ``evo_agents.core_plugins.srs``; every table carries its prefix. srs_documents holds a project's BA
-documents (an SRS of a template, or a free specification) with the label each carries; srs_versions each save of one,
-never changed after, in a straight line per document (draft, in_review, approved, superseded); srs_texts the Markdown
-bodies once each by SHA-256; srs_items the identity of an item across versions with its kind and code; srs_codes every
-code and alias an item held, unique in the project by their normalized form, never given again; srs_item_versions an
-item as one version has it; srs_refs links between items of a version; srs_reviews the approvals and requests for
-changes of a version per review round; srs_comments threads on a document, a version or an item.
-
-Going back drops the nine tables.
-"""
+"""The tables of the core plugin srs: BA documents with versions, coded items, reviews and comments."""
 
 import sqlalchemy as sa
 from alembic import op
@@ -53,7 +35,7 @@ MAX_COMMENT_CHARS = 20_000
 SHA256_CHARS = 64
 
 col = sa.column
-TABLES = (  # in the order going back drops them
+TABLES = (
     "srs_comments",
     "srs_reviews",
     "srs_refs",

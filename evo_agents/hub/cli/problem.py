@@ -1,29 +1,4 @@
-"""``evo-agents hub problem list|show|set|close`` and ``problem evidence add|list|confirm``: the problems of a project
-(``evo_agents.hub.problems``), over GET and PUT /v1/projects/{p}/problems and the routes below it.
-
-``problem evidence add CODE`` adds a line of evidence to a problem (plan problem-intake): the kind and address of its
-source (``--source-kind``, ``--source-uri``), where in it (``--locator``), who spoke (``--speaker``), an excerpt of at
-most 300 characters (``--excerpt``), the signal it shows (``--signal``) and its label (``--label`` public or internal;
-the hub refuses personal). ``evidence list CODE`` prints a problem's lines, ``evidence confirm CODE E-<n>`` confirms
-one. ``show`` counts the lines and the independent sources they come from.
-
-``list`` prints the project's problems by rank, those of one ``--status`` alone when given. ``show CODE`` prints a
-problem (P-<number>) at its newest revision or at ``--revision``, with the goals that answer it, the claims of the
-canvases that link it, the plans that name it, and its revisions.
-``set`` writes a problem's next revision: without CODE it makes a new problem under the project's next code, which
-needs ``--statement``, ``--who``, ``--when`` and ``--workaround``; with CODE it changes the options given and keeps the
-rest, at the revision the problem is at when it is read unless ``--if-revision`` says another. A metric is ``--metric
-KEY`` with ``--aggregate``, and ``--window-days`` and ``--tenant`` optional; it has no target. ``--no-metric`` clears
-it, and ``--reopen`` opens a solved or dropped problem again. ``close CODE --status solved|dropped --reason TEXT``
-closes a problem.
-
-Every member of the project reads its problems; writing one needs the writer role on the project. Every command finds
-its project with ``--project``, or in the harness.yaml (``hub.project``) of the harness around the current directory.
-``--json`` prints what the hub answered (``list`` an array). Standard library only, like the rest of the client.
-
-The commands are classes of ``evo_agents.clikit`` on the bases of ``cli.ledger``, which ``cli.opportunity`` shares:
-:class:`Problems` is the gateway to the routes.
-"""
+"""``evo-agents hub problem``: the problems of a project and their evidence."""
 
 from __future__ import annotations
 
@@ -48,7 +23,6 @@ from evo_agents.hub.cli.ledger import (
 )
 from evo_agents.infra.text import one_line
 
-# The keys of the hub's answers these commands print with --json (the contract, `evo-agents hub contract print`).
 PROBLEM_KEYS = (
     "project",
     "code",
@@ -86,7 +60,7 @@ EVIDENCE_KEYS = (
     "proposal_id",
 )
 WRITTEN_FIELDS = problems.FIELDS
-GIVEN_FIELDS = ("statement", "who", "when", "workaround", "rank", "owner")  # the options that set one field each
+GIVEN_FIELDS = ("statement", "who", "when", "workaround", "rank", "owner")
 CODE = Arg("code", metavar="CODE", help="its code (P-<number>)")
 THE_CODE = Arg("code", metavar="CODE", help="the problem's code (P-<number>)")
 IF_REVISION = Arg("--if-revision", type=int, metavar="N", help="refuse unless the problem is at revision N")

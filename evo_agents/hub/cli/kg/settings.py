@@ -1,13 +1,4 @@
-"""``evo-agents hub kg settings``: show, set or undo the KG settings of a hub project (``evo_agents.kg.settings``).
-
-``--set KEY=VALUE`` (repeatable) puts keys on top of what the project has, with ``--reason`` and ``--figures`` (a json
-object) kept in its change list; ``--undo`` puts back the newest change that is not undone. A key that acts on a build
-waits for the next build and is named in ``needs_rebuild``. Standard library only.
-
-:data:`SETTINGS` and :data:`MEASURE` are class commands of ``evo_agents.clikit``: :class:`KgSettings` and
-:class:`KgMeasure` are the gateways to their routes, :class:`SettingsChange` the value object that turns the options
-of ``settings`` into the body of a change.
-"""
+"""``evo-agents hub kg settings``: show, set or undo the KG settings of a hub project."""
 
 from __future__ import annotations
 
@@ -33,7 +24,7 @@ MEASURE_KEYS = (
     "needs_rebuild",
     "why",
 )
-CHANGES_SHOWN = 5  # the newest changes the text lists
+CHANGES_SHOWN = 5
 
 
 class KgSettings(KgResource):
@@ -93,7 +84,7 @@ class SettingsChange:
     @classmethod
     def of(cls, args: argparse.Namespace) -> SettingsChange:
         values = {}
-        if args.strategy:  # the strategy's settings and its name: the hub keeps the strategy as a key
+        if args.strategy:
             from evo_agents.kg import strategy as kg_strategy
 
             chosen = kg_strategy.find(args.strategy)

@@ -1,21 +1,4 @@
-"""``evo-agents hub`` subcommands: every command a class of ``evo_agents.clikit``, the whole tree one :class:`Group`.
-
-:func:`tree` builds it: the server's commands, the client's, ``hub openapi`` and ``hub contract``, then the plugins'.
-Each module of the client is imported only when the parser is built, from the class modules of this package
-(``cli.session`` attaches login, logout, whoami, token, admin, project and registry; ``cli.agent.profiles`` agent and
-account-pool; every other group the module named for its word, such as ``cli.plan``, ``cli.canvas`` or ``cli.hook``).
-The client commands need nothing beyond the core package, so they work on a core install. The commands of plugins
-(``pm``, ``crm`` and ``marketing`` of the core plugins installed with the CLI among them) come from their manifests,
-attached last by ``cli.extensions``.
-
-``hub serve``, ``hub worker``, ``hub deliver``, ``hub migrate``, ``hub plugin-host`` and ``hub storage``, written
-here, need the hub-server extra, as do ``hub openapi`` and ``hub contract print`` for the API document
-(:class:`ServerCommand`). This module imports none of it when loaded, so ``evo-agents`` keeps starting on a core
-install; each command imports the extra when it runs and names the pip command when it is missing. These commands
-log JSON lines to stderr from their first line on: a configuration error is a log line naming the variable, and an
-unexpected exception is a log line with its traceback, secrets removed, rather than a bare traceback from the
-interpreter.
-"""
+"""The ``evo-agents hub`` command tree: the server commands, the client commands and the plugins' commands."""
 
 from __future__ import annotations
 
@@ -289,7 +272,7 @@ class Migrate(ServerCommand):
         except MigrationError as exc:
             log.error(f"migration refused: {exc}", extra={"db": redact_dsn(dsn)})
             return Result(None, status=EXIT_FAILED)
-        except (DBAPIError, psycopg.Error) as exc:  # unreachable, refused, or a revision failed: nothing committed
+        except (DBAPIError, psycopg.Error) as exc:
             log.error(f"migration failed: {type(exc).__name__}: {exc}", extra={"db": redact_dsn(dsn)})
             return Result(None, status=EXIT_FAILED)
         return Result(None)
@@ -359,7 +342,7 @@ class StorageCommand(ServerCommand):
         try:
             for path in paths:
                 stores.append(store_from_env(self.env(path), concurrency=getattr(args, "parallel", 8)))
-        except (OSError, ValueError) as exc:  # the file is missing or malformed; the error names no value
+        except (OSError, ValueError) as exc:
             raise Refused(f"hub {args.hub_command}: {exc}") from exc
         finally:
             if len(stores) < len(paths):
@@ -428,7 +411,7 @@ class StorageMigrate(StorageCommand):
             )
         except ValueError as exc:
             raise Refused(f"hub storage migrate: {exc}") from exc
-        except BlobStoreUnavailable as exc:  # the source's listing failed: nothing after it was tried
+        except BlobStoreUnavailable as exc:
             raise Refused(f"hub storage migrate stopped: {exc}", EXIT_FAILED) from exc
         finally:
             source.close()
@@ -447,7 +430,7 @@ STORAGE = Group(
 )
 SERVER = (SERVE, WORKER, DELIVER, MIGRATE, PLUGIN_HOST, STORAGE)
 
-OWN_COMMANDS: set[str] = set()  # the hub commands of the CLI itself, the plugins' left out (cli_plugin_commands)
+OWN_COMMANDS: set[str] = set()
 
 
 class OwnCommands:
@@ -472,7 +455,7 @@ def _workspace() -> tuple:
     from evo_agents.hub.cli.skills import SKILLS
 
     return (
-        SESSION,  # login, logout, whoami, token, admin, project, registry
+        SESSION,
         PLAN,
         RUN,
         DECISION,
@@ -482,7 +465,7 @@ def _workspace() -> tuple:
         SKILLS,
         SECRET,
         ACCOUNT,
-        MODEL_CATALOG,  # the providers an account is added for
+        MODEL_CATALOG,
         PROVIDER_ACCOUNT,
         KG,
     )
@@ -509,9 +492,9 @@ def _team() -> tuple:
 
     return (
         MCP,
-        HOOK,  # the commands of the evo-hub plugin: its hooks, and `hub send`, which the hooks start in the background
+        HOOK,
         SEND,
-        AGENT,  # agent, then account-pool
+        AGENT,
         SYSTEM,
         CRON,
         CHAT,

@@ -1,12 +1,4 @@
-"""``evo-agents hub hook session-start|stop|post-tool-use|user-prompt|local-tool|session-end|local-ask|pre-tool-use``:
-the Claude Code hook entry points of the evo-hub plugin, as classes of ``evo_agents.clikit``.
-
-The work of each hook lives in its own module, which holds no command: ``evo_agents.hub.hooks`` (SessionStart, Stop,
-SessionEnd), ``evo_agents.hub.spool`` (PostToolUse), ``evo_agents.hub.local.sync`` (the local run's hooks) and
-``evo_agents.hub.guard.hook`` (PreToolUse of Bash). A :class:`Hook` runs that work within its budget, writes its own
-answer to Claude Code as it goes (JSON on stdout, one line on stderr) and always exits 0: a hook never fails the
-session. The modules other than ``hooks`` are imported when their hook runs, so the others load none of them.
-"""
+"""``evo-agents hub hook ...``: the Claude Code hook entry points of the evo-hub plugin, which never fail."""
 
 from __future__ import annotations
 
@@ -34,7 +26,7 @@ class Hook(Command[Context]):
 
     def run(self, ctx: Context) -> Result:
         self.answer(ctx.out)
-        return Result(None)  # written already; the exit status is 0
+        return Result(None)
 
     @abstractmethod
     def answer(self, out: TextIO) -> None: ...
@@ -57,7 +49,7 @@ class SessionStart(Hook):
             line.add(
                 f"stopped after {seconds:g}s with what was done; the rest waits for the next session", trouble=True
             )
-        except BaseException as exc:  # a hook never fails the session
+        except BaseException as exc:
             line.add(hooks.failure("the SessionStart hook failed", exc), trouble=True)
         text = line.text()
         context = line.context()
@@ -82,7 +74,7 @@ class Stop(Hook):
                 hooks.stop(hooks.read_payload(), outcome)
         except hooks.OutOfTime:
             outcome.quiet = f"evo-hub: memory push stopped after {seconds:g}s; what is left goes at a later Stop"
-        except BaseException as exc:  # a hook never fails the session
+        except BaseException as exc:
             outcome.quiet = "evo-hub: " + hooks.failure("the Stop hook failed", exc)
         if outcome.loud:
             say(out, json.dumps({"systemMessage": hooks.one_line(outcome.loud)}, ensure_ascii=False))
@@ -110,7 +102,7 @@ class PostToolUse(Hook):
         except hooks.OutOfTime:
             if answer is None:
                 say(sys.stderr, f"evo-hub: tool output left as it was, out of time after {spool.BUDGET:g}s")
-        except BaseException as exc:  # a hook never fails the session
+        except BaseException as exc:
             if answer is None:
                 say(sys.stderr, f"evo-hub: tool output left as it was: unexpected {type(exc).__name__}")
 
@@ -137,8 +129,8 @@ class LocalHook(Hook):
                     out.flush()
         except hooks.OutOfTime:
             pass
-        except BaseException as exc:  # a hook never fails the session
-            with contextlib.suppress(OSError, ValueError):  # a closed stderr must not fail the hook either
+        except BaseException as exc:
+            with contextlib.suppress(OSError, ValueError):
                 print(f"evo-hub: local session not synced: unexpected {type(exc).__name__}", file=sys.stderr)
 
 
@@ -175,7 +167,7 @@ class SessionEnd(Hook):
                 hooks.session_end(hooks.read_payload(), outcome)
         except hooks.OutOfTime:
             outcome.quiet = f"evo-hub: SessionEnd stopped after {seconds:g}s; a digest left waits for a later Stop"
-        except BaseException as exc:  # a hook never fails the session
+        except BaseException as exc:
             outcome.quiet = "evo-hub: " + hooks.failure("the SessionEnd hook failed", exc)
         if outcome.quiet:
             say(sys.stderr, hooks.one_line(outcome.quiet))

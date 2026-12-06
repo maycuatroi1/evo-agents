@@ -1,8 +1,4 @@
-"""How ``evo-agents hub account`` shows an account (``docs/credentials.md``, section "Accounts"): a row of ``account
-list`` (:func:`account_row`), the lines of ``account show`` (:func:`account_lines`), which ``login`` and
-``oauth-login`` print too, and the reminder to renew an account that ends within RENEW_WITHIN_DAYS days, or has ended
-(:func:`expiry`). Standard library only, like the rest of the client.
-"""
+"""How ``evo-agents hub account`` prints an account, and the reminder to renew one that is ending."""
 
 from __future__ import annotations
 
@@ -15,7 +11,6 @@ from evo_agents.hub.cli.provider_account import provider_text
 from evo_agents.hub.cli.secret.bindings import where_cell
 from evo_agents.hub.curator.core import money
 
-# The keys of an account in `hub account list --json` and `set|pause|resume --json` (`evo-agents hub contract print`).
 ACCOUNT_KEYS = (
     "name",
     "env_var",
@@ -112,7 +107,7 @@ def expiry(account: dict, now: datetime) -> tuple[str, bool]:
     if not account["expires_at"]:
         return "never", False
     until = f"{when(account['expires_at'])} UTC"
-    if account.get("auth") == "oauth":  # the end of its access token, which its refresh token replaces
+    if account.get("auth") == "oauth":
         return f"access token until {until}", False
     left = datetime.fromisoformat(account["expires_at"]) - now
     if left > timedelta(days=RENEW_WITHIN_DAYS):

@@ -1,18 +1,4 @@
-"""The base of the hub's class commands (``evo_agents.clikit``): their context, their failures and the hub's resources.
-
-- :class:`HubContext` gives a command the signed-in hub client and the project, each built on first use: from
-  ``--project``, or from ``hub.project`` in the harness.yaml around the current directory.
-- :class:`HubCommand` runs in a :class:`HubContext` and turns a :class:`HubError` into ``error: <message>`` and the
-  exit status ``client.exit_status`` gives it.
-- :class:`ProjectResource` is the gateway to one collection of a project's API (``/v1/projects/<p>/<collection>``):
-  the one place that quotes the project and the parts of a path. A command asks its resource, never builds a path.
-  :class:`HubRoutes` is the base of a gateway to routes outside a project (``/v1/tokens``, ``/v1/admin``).
-
-The helpers commands share live here too, the one copy of each: :func:`call_object` and :func:`when`;
-``signed_in`` and ``EXIT_FAILED`` are the client's, taken from here.
-
-Tests give commands a fake hub by patching :func:`signed_in` here once, for every class command.
-"""
+"""The base of the hub's class commands: their context, their failures and the gateways to the hub's routes."""
 
 from __future__ import annotations
 
@@ -26,7 +12,7 @@ from evo_agents.hub.api import HubRoutes as HubRoutes
 from evo_agents.hub.api import ProjectResource as ProjectResource
 from evo_agents.hub.client import EXIT_FAILED as EXIT_FAILED
 from evo_agents.hub.client import Credentials, Hub, HubError, exit_status
-from evo_agents.hub.client import signed_in as signed_in  # every hub command takes it from here
+from evo_agents.hub.client import signed_in as signed_in
 from evo_agents.hub.mirror import harness_project, harness_root
 
 PROJECT_HELP = "hub project (default: hub.project in the harness.yaml around the current directory)"

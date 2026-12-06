@@ -1,19 +1,4 @@
-"""A dismissal of the review queue's seventh rule, conflicting_claim.
-
-Revision ID: 0199
-Revises: 0198
-Create Date: 2026-11-04
-
-The names below are copies of ``evo_agents.kg.review`` as of this revision, never imports, so a later change to them
-takes a new revision. Every statement is an Alembic operation on SQLAlchemy Core expressions.
-
-The review queue gains a seventh rule, ``conflicting_claim`` (plan kg-entity-graph, criterion a6): two claims of one
-subject and relation that two documents state with different objects. kg_review_dismissals_check (0141) takes it
-among the rules a dismissal names, so a writer can dismiss such an item; its other bounds are as 0141 wrote them.
-
-Going back deletes the dismissals of that rule (the next build lists their items again, with nobody to dismiss them
-on a hub of that revision) and restores the check of 0141.
-"""
+"""A dismissal of the review queue's seventh rule, conflicting_claim."""
 
 import sqlalchemy as sa
 from alembic import op

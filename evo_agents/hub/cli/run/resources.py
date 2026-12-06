@@ -1,14 +1,4 @@
-"""The routes of the hub ``evo-agents hub run`` asks, one gateway each (``evo_agents.hub.cli.base.ProjectResource``).
-
-- :class:`Runs`: GET and POST /v1/projects/{p}/runs, and every route below a run (its events and stream, chat,
-  leases, candidates, outputs, messages, access, priority and the owner's controls).
-- :class:`PlanRuns` and :class:`AuthorRuns`: POST /v1/projects/{p}/plan-runs and /v1/projects/{p}/author-runs.
-- :class:`SystemDispatch`: POST /v1/projects/{p}/plans/{id}/system-dispatch, a plan handed to an agent system.
-- :class:`Decisions`: the open decisions of the project, as ``hub run watch`` looks at them.
-
-A query that repeats a key (``state``, ``kind``, ``source``) is given as pairs, in the order the hub gets them.
-Standard library only, like the rest of the client.
-"""
+"""The gateways to the hub's run routes for ``evo-agents hub run``."""
 
 from __future__ import annotations
 

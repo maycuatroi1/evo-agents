@@ -1,15 +1,4 @@
-"""``evo-agents hub kg decisions``: the decisions on a project's graph you can see on the hub, and a writer's own.
-
-``decisions --project P`` lists them, newest first (GET /v1/kg/{project}/decisions); ``--state`` (proposed, active,
-rejected, undone, orphan) narrows the list, and with ``--json`` it prints the array of the hub's decisions, each with
-its ``state`` and history. A writer takes one with ``deprecate ID [--rel REL --to ID2]``, ``merge ID --to ID2`` or
-``link ID --rel REL --to ID2``, and steps one with ``accept N``, ``reject N`` or ``undo N``; each needs ``--reason``
-and names the decision revision it read: ``--base-rev``, else the revision the list gives just before
-(``evo_agents.hub.server.kg_decisions``). A stale revision is refused and nothing changes. Standard library only.
-
-:data:`DECISIONS` is a class command of ``evo_agents.clikit``: :class:`KgDecisions` is the gateway to its routes,
-:class:`DecisionWrite` the value object that checks the options of a write and turns them into its body.
-"""
+"""``evo-agents hub kg decisions``: the decisions on a project's graph, and a writer's own."""
 
 from __future__ import annotations
 

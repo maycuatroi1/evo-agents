@@ -1,24 +1,4 @@
-"""``evo-agents hub chat create|list|show|send|react|label|bridge|unbridge``: the group chats the signed-in member is in
-(``evo_agents.hub.chats``), over /v1/chats.
-
-``create`` makes a chat with a title, ``--member LOGIN`` and ``--agent HANDLE`` repeated for the people and agents it
-starts with (adding an agent needs the writer role on its project). ``list`` prints the member's chats, the latest
-active first, with the messages of others they have not read. ``show`` prints a chat, its people and agents, and its
-latest messages (``--limit``, or one thread with ``--thread``), each with its mentions, reactions and the thread it is
-in. ``send`` sends a message, from the argument or from a file (``--file PATH``, ``-`` for stdin), in the thread of
-``--reply-to``; a ``@name`` of a member mentions them. ``--attach FILE`` (repeated) uploads files the message
-carries (``evo_agents.hub.cli.attach``); with one, the text may be left out. ``react`` puts an emoji on a message,
-``--remove`` takes it off. ``label CHAT LEVEL`` sets the chat's level, at or below the default level of every project of
-its agents (the admin role on each), and ``label CHAT --default`` takes it off. ``show`` lists the groups the chat is
-bridged to (``docs/chat-bridges.md``), each message the kind of channel it came in by and the bridges it went out to;
-``bridge CHAT BRIDGE --state paused|active --bot-turns N|off`` pauses a bridge (nothing of the chat goes out to its
-group) or makes it active again, and sets the bound on the turns of bots in one thread of the group; ``unbridge CHAT
-BRIDGE`` takes a bridge off; both as a chat admin or a hub admin. ``--json`` prints what the hub answered.
-Standard library only, like the rest of the client.
-
-The commands are classes of ``evo_agents.clikit`` (docs/structure.md, section Command classes): :class:`Chats` is the
-gateway to /v1/chats, and :data:`CHAT` their group.
-"""
+"""``evo-agents hub chat``: the group chats the signed-in member is in."""
 
 from __future__ import annotations
 

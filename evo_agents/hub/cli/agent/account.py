@@ -1,30 +1,4 @@
-"""``evo-agents hub agent account list|show|add|renew|set|pause|resume|remove``: the accounts of an agent, env secrets its
-profile owns (``evo_agents.hub.server.agent_accounts``), over PUT, PATCH and DELETE
-/v1/projects/{p}/agents/{handle}/accounts/{name}. Writing needs the admin role on the project.
-
-``list`` and ``show`` need any grant on the project (``evo_agents.hub.server.agent_accounts.service.views``): ``list`` reads GET
-/v1/agent-accounts, the accounts of the agents of every project you hold a grant on, narrowed to one agent with HANDLE
-(in ``--project`` or the harness's project) or to one project with ``--project``; ``show HANDLE NAME`` reads one account.
-Both give each account's provider, state, workers, weight, priority, end, last usage, runs and their cost over 24 hours
-and 7 days (none for a service account) and the runs holding it; never a value.
-
-``add`` gives the agent the account NAME for ``--env-var``, bound to each ``--worker`` (yours that are not revoked, or a
-member's shared worker, each serving the project); it replaces the account of that name whole, keeping its id.
-``renew`` writes a new value for the same account and changes nothing else (PATCH ``value``). ``set`` changes
-``--weight``, ``--priority``, the ``--worker`` list, the end (``--expires`` or ``--no-expiry``); ``pause`` and ``resume``
-keep new runs off an account or let them take it again; ``remove`` deletes it, its value and bindings going from the hub
-and its leases still out being revoked.
-
-The value never comes from the command line: it is read from stdin when stdin is not a terminal, else asked for
-without echo (``cli.secret.values.read_value``), checked for what the hub refuses, and never printed, not even in an error.
-Every check of the arguments comes before the value is read. ``--expires YYYY-MM-DD`` ends the account at 00:00 UTC of
-that day. Standard library only, like the rest of the client.
-
-The commands are classes of ``evo_agents.clikit`` (docs/structure.md, section Command classes): :class:`AgentAccounts`
-is the gateway to the accounts of a project's agents and :class:`ListedAccounts` to GET /v1/agent-accounts;
-:func:`change_body` turns the options of ``set`` into the change to write and :func:`account_line` and
-:func:`account_lines` say an account to a person.
-"""
+"""``evo-agents hub agent account``: the accounts of an agent, env secrets its profile owns."""
 
 from __future__ import annotations
 
@@ -39,7 +13,6 @@ from evo_agents.hub.cli.secret.values import Refused, check_name, check_value, e
 from evo_agents.hub.credentials.core import env_name_refusal
 from evo_agents.hub.curator.core import money
 
-# The keys of an account of an agent in --json (the contract, `evo-agents hub contract print`).
 ACCOUNT_KEYS = (
     "id",
     "name",
@@ -65,7 +38,6 @@ ACCOUNT_KEYS = (
     "cost_7d_usd",
     "held_by",
 )
-# The keys of an account of `agent account list --json`: an account with its project and agent.
 LISTED_KEYS = (*ACCOUNT_KEYS, "project", "handle", "agent_name", "color", "icon_url")
 NOTHING_TO_CHANGE = "give something to change: --weight, --priority, --worker, --expires or --no-expiry"
 
@@ -168,7 +140,7 @@ def account_lines(handle: str, a: dict) -> list[str]:
         f"  Weight {a['weight']}, priority {a['priority']}; last taken {when(a['last_leased_at'])} UTC.",
         f"  Last usage: {usage_text(a['last_usage'])}{reported}.",
     ]
-    if a["cost_24h_usd"] is None:  # a service account: the cost of a run is its model account's
+    if a["cost_24h_usd"] is None:
         lines.append(f"  Runs: {a['runs_24h']} in 24 hours, {a['runs_7d']} in 7 days.")
     else:
         lines.append(
@@ -315,10 +287,10 @@ class AccountRenew(HubCommand):
         checked(args)
 
     def run(self, ctx: HubContext) -> Result:
-        hub = ctx.hub  # signed in before the value is asked for
+        hub = ctx.hub
         body = {"value": read(ctx.args)}
         if ctx.args.expires is not None:
-            body["expires_at"] = day(ctx.args.expires)  # checked after the value, as it always was
+            body["expires_at"] = day(ctx.args.expires)
         renewed = AgentAccounts(hub, ctx.project).account("PATCH", ctx.args.handle, ctx.args.name, body)
         return Result(renewed, Text(account_line(ctx.args.handle, renewed, "Renewed")))
 
@@ -396,7 +368,7 @@ class AccountRemove(HubCommand):
         return Result(None, Text(said))
 
 
-AGENT_ACCOUNT = Group(  # hub agent account
+AGENT_ACCOUNT = Group(
     "account",
     "the accounts of an agent: env secrets its runs take on the workers bound",
     [

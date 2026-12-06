@@ -1,20 +1,4 @@
-"""A comment of a BA document anchored to a passage of an item, and the run of @ba a comment asked to answer.
-
-Revision ID: 0227
-Revises: 0226
-Create Date: 2026-11-09
-
-The names below are copies of ``evo_agents.hub.tables_srs`` as of this revision, never imports, so a later change to
-it takes a new revision.
-
-srs_comments takes what anchors a thread to a passage of an item: the part of the item it is on (``field``: the body,
-a field's name, the steps), the passage as the reader selected it (``quote``), a little of the text before and after
-it (``prefix``, ``suffix``) and where it started in that part (``start_offset``), all null for a comment on a whole
-item, version or document; and ``ask_run_id``, the task run of @ba the comment mentioned to answer the thread. A
-comment's version is the one it was made on: a later version finds the passage again by its words, or says it changed.
-
-Going back drops the columns.
-"""
+"""A comment of a BA document anchored to a passage of an item, and the run of @ba a comment asked to answer."""
 
 import sqlalchemy as sa
 from alembic import op

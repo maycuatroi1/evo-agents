@@ -1,10 +1,4 @@
-"""``evo-agents hub run candidates RUN [--json]``, for ``evo_agents.hub.cli.run``: who can run a failed run again, as the
-hub computes it (GET /v1/projects/{p}/runs/{id}/rerun-candidates, ``evo_agents.hub.server.runs.service.candidates``). It
-prints each worker of yours that serves the project, and each one another member shares with you there, each agent
-profile of the project and each of your accounts bound to it, the workers and agents with whether they fit, their rank
-and why. For a queued run it prints who can take it now, as the claim counts it (``queue_fit``): each worker that
-could, the agent pools of the project, and why no worker can with the command that fixes it. Standard library only,
-like the rest of the client."""
+"""``evo-agents hub run candidates``: who can run a failed run again, or take a queued one."""
 
 from __future__ import annotations
 

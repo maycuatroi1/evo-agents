@@ -1,19 +1,4 @@
-"""The runs of the KG optimize loop.
-
-Revision ID: 0182
-Revises: 0181
-Create Date: 2026-10-28
-
-kg_optimize_runs is new (plan kg-retrieval-quality, criteria a7 and a9): one row each time the hub optimizes a
-project's knowledge graph (``evo_agents.hub.server.kg_optimize``), each night of the night shift (``via`` night, one a
-project and night) or when a writer asks (``via`` manual). Its ``state`` walks measuring, running, after, then done,
-reverted or failed; one run a project is in flight at a time (``kg_optimize_runs_active_key``), so a second call finds
-the first. The review run of the agent on duty it queued, the builds measured before and after, the weight of the
-asked column the run left in effect (``asked_weight``, null when it changed none), what it measured, decided and undid
-(``body``), and the report sent to the owner with its notification.
-
-Going back drops the table.
-"""
+"""The runs of the KG optimize loop."""
 
 import sqlalchemy as sa
 from alembic import op

@@ -1,48 +1,4 @@
-"""The daily release of a project: its schedule, its cycles, the runs and the tags of each cycle and every check.
-
-Revision ID: 0067
-Revises: 0066
-Create Date: 2026-10-21
-
-``evo_agents.hub.releases`` describes the design and ``evo_agents.hub.server.releases.routes.releases`` the routes; the values below
-are copies of their constants and of ``evo_agents.hub.runs`` as of this revision, never imports, so a later change to
-them takes a new revision. Every statement is an Alembic operation on SQLAlchemy Core expressions, as
-``evo_agents.hub.tables_release`` describes the tables.
-
-release_schedules holds the release schedule of a project, at most one: the repo, the local time HH:MM and the time
-zone of its daily check, the target ref, the pattern of its tags (a literal prefix then *), the workflow that publishes
-a tag, the packaging paths (a JSON array of 1 to 50 texts), the cap of one cycle in USD, the admin who set it (its
-owner, whom the runs are dispatched as) and who wrote it last, and whether and by whom it is paused.
-
-release_cycles holds each cycle a check opened: its state (open, stopped, published, closed; at most one open or
-stopped per schedule), the mode of its first run, the owner it runs as, the local day of its check, the newest tag and
-the commit of the target ref it started from, the packaging paths that changed, its cap, why it stopped or closed, and
-when it ended (exactly when it is published or closed).
-
-release_cycles also keeps the range its check read (span: the commits from the newest tag to the target, the pull
-requests they name and the migrations the target adds, a JSON object, ``evo_agents.hub.release_runs.span_of``), why
-it stopped last (stop_cause, ``evo_agents.hub.release_ci.STOP_CAUSES``, which every stop of the hub sets), and the decision
-and the thread of the project's triage chat that stop opened.
-
-release_runs holds the runs of each cycle with their mode (cut or fix) and, for a fix, the tag it fixes forward; what
-the run pushed (the version, its branch release/<version>, the commit and the agent's Decision line); and how the hub
-landed it: its pull request, the merge commit, the tag it made and when, or why it refused (land_state tagged,
-refused or failed, land_reason, land_tries).
-release_tags holds each tag a cycle follows (one row a tag of the cycle): its commit, the run whose merge commit the
-hub tagged (none for a tag a person made), when the hub began to follow it, and the CI of the schedule's workflow
-there: its state (pending, running, passed, failed, timeout), the workflow run, its attempt and start, how often the
-hub ran its failed jobs again, the failures it read (a JSON object) and what kept it from reading.
-release_checks holds every check: scheduled or manual (by an admin, requested_by), its local day, its outcome and
-reason, what it read and the cycle and run it opened; the scheduled check of a day is kept once, a failed one aside.
-
-runs.kind takes ``release``: a run on no plan and no single repo (its repos a JSON array), dispatched only by the
-release schedule (dispatched_via ``release``, ``runs_release_check``), one active at a time per project
-(``runs_active_release_key``). decisions.category takes ``release``, what the hub asks the owner of a cycle that
-stopped; notifications.notice_kind takes ``release``, a cycle published or its CI cannot be read.
-
-Going back deletes the release runs (and so their decisions), the release notices, drops the five tables and the index,
-and puts back the checks of 0066, which is the schema that schema 0066 runs on.
-"""
+"""The daily release of a project: its schedule, its cycles, the runs and the tags of each cycle and every check."""
 
 import sqlalchemy as sa
 from alembic import op
@@ -54,37 +10,37 @@ branch_labels = None
 depends_on = None
 
 KINDS_0066 = ("step", "plan", "review", "judge", "author", "chat", "local", "task", "replay", "history")
-KINDS = (*KINDS_0066, "release")  # evo_agents.hub.runs.SHOWN_KINDS
+KINDS = (*KINDS_0066, "release")
 NO_PLAN_0066 = ("review", "chat", "task", "history")
 NO_PLAN = (*NO_PLAN_0066, "release")
 VIA_0066 = ("machine", "web", "schedule")
-VIA = (*VIA_0066, "release")  # evo_agents.hub.credentials.DISPATCHED_VIA
+VIA = (*VIA_0066, "release")
 ACTIVE = ("queued", "leased", "running", "interactive", "verifying", "waiting", "review", "parked")
-CYCLE_STATES = ("open", "stopped", "published", "closed")  # evo_agents.hub.releases.CYCLE_STATES
-UNFINISHED = ("open", "stopped")  # evo_agents.hub.releases.UNFINISHED
+CYCLE_STATES = ("open", "stopped", "published", "closed")
+UNFINISHED = ("open", "stopped")
 ENDED = ("published", "closed")
-RUN_MODES = ("cut", "fix")  # evo_agents.hub.releases.RUN_MODES
-TRIGGERS = ("schedule", "manual")  # evo_agents.hub.releases.CHECK_TRIGGERS
-OUTCOMES = ("opened", "unchanged", "busy", "paused", "owner", "error")  # evo_agents.hub.releases.CHECK_OUTCOMES
-AT = "^([01][0-9]|2[0-3]):[0-5][0-9]$"  # evo_agents.hub.releases.AT
-TIME_ZONE = "^[A-Za-z][A-Za-z0-9_+-]*(/[A-Za-z0-9_+-]+)*$"  # evo_agents.hub.releases.TIME_ZONE
-TAG_PATTERN = r"^[A-Za-z0-9._/-]{0,50}\*$"  # evo_agents.hub.releases.TAG_PATTERN
-REF = "^[A-Za-z0-9._/-]{1,200}$"  # evo_agents.hub.releases.REF
-WORKFLOW = r"^[A-Za-z0-9._-]{1,100}\.ya?ml$"  # evo_agents.hub.releases.WORKFLOW
-OBJECT_NAME = "^([0-9a-f]{40}|[0-9a-f]{64})$"  # evo_agents.hub.releases.OBJECT_NAME
-CYCLE_USD = (1.0, 10_000.0)  # evo_agents.hub.releases.CYCLE_USD
-MAX_PATHS = 50  # evo_agents.hub.releases.MAX_PATHS
-MAX_REASON_CHARS = 2000  # evo_agents.hub.releases.MAX_REASON_CHARS
+RUN_MODES = ("cut", "fix")
+TRIGGERS = ("schedule", "manual")
+OUTCOMES = ("opened", "unchanged", "busy", "paused", "owner", "error")
+AT = "^([01][0-9]|2[0-3]):[0-5][0-9]$"
+TIME_ZONE = "^[A-Za-z][A-Za-z0-9_+-]*(/[A-Za-z0-9_+-]+)*$"
+TAG_PATTERN = r"^[A-Za-z0-9._/-]{0,50}\*$"
+REF = "^[A-Za-z0-9._/-]{1,200}$"
+WORKFLOW = r"^[A-Za-z0-9._-]{1,100}\.ya?ml$"
+OBJECT_NAME = "^([0-9a-f]{40}|[0-9a-f]{64})$"
+CYCLE_USD = (1.0, 10_000.0)
+MAX_PATHS = 50
+MAX_REASON_CHARS = 2000
 MAX_TAG_CHARS = 200
 CONTROL = r"[\x01-\x1f\x7f]"
-NOT_A_TEXT = '$[*] ? (@.type() != "string")'  # an item of a JSON array that is not a text
+NOT_A_TEXT = '$[*] ? (@.type() != "string")'
 RUN_CHECKS = ("runs_kind_check", "runs_kind_plan_check", "runs_dispatched_via_check")
-VERSION = r"^(0|[1-9][0-9]{0,8})\.(0|[1-9][0-9]{0,8})\.(0|[1-9][0-9]{0,8})$"  # evo_agents.hub.releases.VERSION
-BRANCH_PREFIX = "release/"  # evo_agents.hub.release_runs.BRANCH_PREFIX
-LAND_STATES = ("tagged", "refused", "failed")  # evo_agents.hub.release_runs.LAND_STATES
-MAX_URL_CHARS = 500  # evo_agents.hub.release_runs.MAX_URL_CHARS
-CI_STATES = ("pending", "running", "passed", "failed", "timeout")  # evo_agents.hub.release_ci.CI_STATES
-STOP_CAUSES = (  # evo_agents.hub.release_ci.STOP_CAUSES
+VERSION = r"^(0|[1-9][0-9]{0,8})\.(0|[1-9][0-9]{0,8})\.(0|[1-9][0-9]{0,8})$"
+BRANCH_PREFIX = "release/"
+LAND_STATES = ("tagged", "refused", "failed")
+MAX_URL_CHARS = 500
+CI_STATES = ("pending", "running", "passed", "failed", "timeout")
+STOP_CAUSES = (
     "run_failed",
     "run_cancelled",
     "refused",
@@ -95,7 +51,7 @@ STOP_CAUSES = (  # evo_agents.hub.release_ci.STOP_CAUSES
     "timeout",
     "ci",
 )
-CATEGORIES_0066 = (  # decisions_category_check as 0045 set it
+CATEGORIES_0066 = (
     "deploy",
     "delete_data",
     "live_migration",
@@ -106,8 +62,8 @@ CATEGORIES_0066 = (  # decisions_category_check as 0045 set it
     "question",
     "triage",
 )
-CATEGORIES = (*CATEGORIES_0066, "release")  # evo_agents.hub.runs.SHOWN_DECISION_CATEGORIES
-NOTICE_KINDS_0066 = (  # notifications_notice_kind_check as 0043 set it
+CATEGORIES = (*CATEGORIES_0066, "release")
+NOTICE_KINDS_0066 = (
     "push_default_branch",
     "merge_default_branch",
     "plan_finished",
@@ -120,7 +76,7 @@ NOTICE_KINDS_0066 = (  # notifications_notice_kind_check as 0043 set it
     "plugin_disabled",
     "builder_proposal",
 )
-NOTICE_KINDS = (*NOTICE_KINDS_0066, "release")  # evo_agents.hub.runs.NOTICE_KINDS
+NOTICE_KINDS = (*NOTICE_KINDS_0066, "release")
 
 col = sa.column
 

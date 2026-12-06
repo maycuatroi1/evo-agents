@@ -1,16 +1,4 @@
-"""``evo-agents hub secret copy NAME --to URL [--from URL] [--project P]``: copy one of the owner's secrets to another
-hub, the value sealed from hub to hub (``docs/credentials.md``, section "Copy a secret to another hub";
-``evo_agents.hub.server.credentials.service.transfers``).
-
-The command signs in to each hub with the login this machine saved for exactly that URL (``credentials_for``), so the
-token of one hub never goes to the other. ``--from`` is the hub the command signs in to by default. It reads the
-secret's kind on the hub it comes from (GET /v1/secrets, never a value), opens a request on the hub it goes to (POST
-/v1/secret-transfers), asks the hub it comes from to seal the value to that request's key, which that hub fetches from
-the other hub itself (POST /v1/secrets/{name}/seal), and hands the sealed value to the hub it goes to (POST
-/v1/secret-transfers/{token}). What it carries is a token and a sealed value: no answer it gets holds the value, and it
-prints none. The secret keeps its kind, target and end; it is bound to ``--project`` on the hub it goes to, on any
-worker of the caller, or kept personal without it. Standard library only, like the rest of the client.
-"""
+"""``evo-agents hub secret copy``: copy a secret to another hub, its value sealed from hub to hub."""
 
 from __future__ import annotations
 

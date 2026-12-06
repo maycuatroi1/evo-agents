@@ -1,27 +1,4 @@
-"""Local runs: a Claude Code session on a member's own machine, which the hub watches and asks decisions for.
-
-Revision ID: 0033
-Revises: 0032
-Create Date: 2026-10-17
-
-``evo_agents.hub.server.runs.routes.local`` describes the design; the lists and bounds below are copies of
-``evo_agents.hub.runs`` as of this revision, never imports, so a later change to them takes a new revision. Every
-statement is an Alembic operation on SQLAlchemy Core expressions.
-
-runs.kind takes a seventh value, 'local', and runs.state two more, 'idle' and 'ended', which only a local run has. A
-local run has no worker, lease, slot or attempts: it is neither queued nor held, so the checks that tie a state to a
-worker, a lease or the timeout clock leave it out, and 'ended' (as the states 'done', 'failed', 'lost' and
-'cancelled') sets finished_at. It takes a plan and a step when the session works on one (plan_id, plan_revision and
-step_key, which a step run alone had), and no repos. runs gets machine, cwd, claude_email, claude_profile (all text)
-and last_activity_at (the last time the session said anything): the first three, session_id and last_activity_at are
-set for a local run, and every one of the five is NULL for any other kind. runs_local_session_key makes a session
-register once per project; runs_local_silent_idx finds the sessions that went silent.
-
-decisions.category takes 'question', which the agent of a local run asks when a question of the person fits no other
-category (``evo_agents.hub.runs.LOCAL_DECISION_CATEGORY``).
-
-Going back deletes the local runs (their events, inbox and decisions go with them) and puts the checks of 0032 back.
-"""
+"""Local runs: a Claude Code session on a member's own machine, which the hub watches and asks decisions for."""
 
 import sqlalchemy as sa
 from alembic import op
@@ -32,7 +9,7 @@ branch_labels = None
 depends_on = None
 
 KINDS_0032 = ("step", "plan", "review", "judge", "author", "chat")
-KINDS = (*KINDS_0032, "local")  # evo_agents.hub.runs.SHOWN_KINDS
+KINDS = (*KINDS_0032, "local")
 STATES_0032 = (
     "queued",
     "leased",
@@ -47,13 +24,13 @@ STATES_0032 = (
     "lost",
     "cancelled",
 )
-LOCAL_ONLY_STATES = ("idle", "ended")  # evo_agents.hub.runs.LOCAL_ONLY_STATES
+LOCAL_ONLY_STATES = ("idle", "ended")
 STATES = (*STATES_0032, *LOCAL_ONLY_STATES)
-LOCAL_STATES = ("running", "waiting", "idle", "ended")  # evo_agents.hub.runs.LOCAL_STATES
+LOCAL_STATES = ("running", "waiting", "idle", "ended")
 HELD = ("leased", "running", "interactive", "verifying", "waiting")
 FINISHED_0032 = ("done", "failed", "lost", "cancelled")
 FINISHED = (*FINISHED_0032, "ended")
-MAX_FIELD = 500  # evo_agents.hub.runs.MAX_LOCAL_FIELD
+MAX_FIELD = 500
 CATEGORIES_0032 = (
     "deploy",
     "delete_data",
@@ -63,7 +40,7 @@ CATEGORIES_0032 = (
     "architecture",
     "scope",
 )
-CATEGORIES = (*CATEGORIES_0032, "question")  # evo_agents.hub.runs.LOCAL_DECISION_CATEGORIES
+CATEGORIES = (*CATEGORIES_0032, "question")
 LOCAL_COLUMNS = ("machine", "cwd", "claude_email", "claude_profile", "last_activity_at")
 LOCAL_CHECKS = ("runs_local_check", "runs_local_state_check", "runs_local_field_check")
 

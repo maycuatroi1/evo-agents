@@ -1,23 +1,4 @@
-"""``evo-agents hub release``: the daily release of a project (``evo_agents.hub.releases.core``).
-
-``release status`` shows the schedule, whether it is paused, its next check, the latest checks and the cycle open now,
-with its runs, the tags it follows and their CI, and for a stopped cycle why and the decision it waits for, then the
-figures of the last days: the tags the hub made, the share of them green at the first try and the release decisions
-asked (GET /v1/projects/{p}/releases). ``release set`` sets the schedule, which only an admin of the project may, and makes
-that admin its owner (PUT .../releases/schedule): each option left out keeps what the schedule holds, or its default
-the first time; ``--path`` repeats and replaces the packaging paths whole; ``--check`` sets the release check the cut and fix runs run
-before they commit, and an empty one drops it; ``--pretag-workflow`` sets the workflow the hub dispatches on
-release/<version> and that must pass before it merges and tags, and an empty one drops it. ``release pause`` pauses it, cancels the
-release runs still queued and closes an open cycle left idle; ``release resume`` lets it check again; ``release run``
-checks now, through the same gates as the daily check, and prints the check. Each of these three needs the admin role
-too. None of them touches the night shift (``hub curator``).
-
-The project is ``--project``, or ``hub.project`` in the harness.yaml around the current directory. ``--json`` prints
-what the hub answered, with the keys declared next to the flag. Standard library only, like the client.
-
-The commands are classes of ``evo_agents.clikit`` (docs/structure.md, section Command classes): :class:`Releases` is
-the gateway to the routes, :func:`schedule_body` turns the options of ``set`` into its body.
-"""
+"""``evo-agents hub release``: the daily release of a project."""
 
 from __future__ import annotations
 
@@ -28,7 +9,6 @@ from evo_agents.hub.cli.base import PROJECT, HubCommand, HubContext, ProjectReso
 from evo_agents.hub.curator.core import money
 from evo_agents.hub.releases.core import BASE_TAG_VARIABLE, DEFAULT_AT, DEFAULT_TIMEZONE, MAX_PATHS, short
 
-# The keys of the hub's answers these commands print with --json (the contract, `evo-agents hub contract print`).
 STATUS_KEYS = ("project", "schedule", "paused", "next_check_at", "last_check", "checks", "cycle", "stats")
 CHECK_KEYS = (
     "id",
@@ -47,7 +27,7 @@ CHECK_KEYS = (
 )
 STATUS = returns_object(*STATUS_KEYS, schema="ReleaseStatus")
 CHECK = returns_object(*CHECK_KEYS, schema="ReleaseCheck")
-SET_OPTIONS = {  # option, its key in the body
+SET_OPTIONS = {
     "repo": "repo",
     "at": "at",
     "timezone": "timezone",

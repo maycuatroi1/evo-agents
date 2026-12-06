@@ -1,24 +1,4 @@
-"""``evo-agents hub plan``: plans on the hub and their read-only copies in a harness.
-
-``import`` pushes every plans/<area>/*.yaml of a harness once (a plan already on the hub with the same digest is
-left alone, one that differs is reported, never overwritten). ``put`` creates a plan from a draft, or replaces one
-with ``--if-revision``, then rewrites the file as the hub's copy. ``patch``, ``step`` and ``complete`` change one
-plan on the hub, and ``close-finished`` completes every active plan whose steps are all done or descoped (the hub
-completes such a plan on the write that closes its last step; this closes those written before it did); ``export``
-writes the copies back into the harness (``evo_agents.hub.mirror``). ``list``,
-``show`` and ``history`` read, and ``handoff`` prints what a new session needs to take a plan up, as the hub builds
-it within a token budget (``evo_agents.hub.handoff``), the same text as the MCP tool plan_handoff.
-
-The writes themselves, and their retry on a revision conflict, are in ``evo_agents.hub.plans.writes``; ``put`` never
-retries, so a replaced plan has to be read again by the person who wrote it.
-
-Every command finds its project with ``--project``, or in the harness.yaml (``hub.project``) of the harness
-around the current directory. Standard library and PyYAML only, like the rest of the client.
-
-The commands are classes of ``evo_agents.clikit`` (docs/structure.md, section Commands): :class:`Plans` is the
-gateway to the plan routes the commands read, :class:`ItemChange` the value object that turns the options of
-``patch`` and ``step`` into the keys of one item to set.
-"""
+"""``evo-agents hub plan``: plans on the hub and their read-only copies in a harness."""
 
 from __future__ import annotations
 

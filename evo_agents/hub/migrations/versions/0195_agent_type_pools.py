@@ -1,17 +1,4 @@
-"""A pool for each agent that has none.
-
-Revision ID: 0195
-Revises: 0194
-Create Date: 2026-11-03
-
-0189 gave every agent of that day its pool, ``agent-<handle>``, and the hub gives one to each agent it creates since,
-but the profile the first enable of an agent type creates (``agent_types``) got none until this revision's hub: a
-question or task run of the type was refused ("has no pool of its own") and no admin could add the pool. This revision
-gives every agent that is not deleted and has no pool its pool, as 0189 did: owned by the member who created the
-agent, serving the agent's project. Only rows are added.
-
-Going back leaves the pools: an agent with a pool is what the hub of 0194 expects too.
-"""
+"""A pool for each agent that has none."""
 
 import sqlalchemy as sa
 from alembic import op

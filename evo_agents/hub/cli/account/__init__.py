@@ -1,20 +1,4 @@
-"""``evo-agents hub account``: the caller's env secrets as accounts, one of which a run takes among several for the same
-variable, and their policy per project (``docs/credentials.md``, section "Accounts").
-
-``account list`` prints them and the provider accounts, never a value (GET /v1/accounts); ``account show`` prints one
-(GET /v1/accounts/{name}), and with ``--owner LOGIN`` one that member shares with the caller. ``account set`` changes
-the weight, priority or weekly budget of one, or renames it (``--name NEW``), ``account pause`` and ``account resume`` keep new runs off it or let
-them back (PATCH /v1/accounts/{name}); a resume also ends a cooldown, save one that needs a new sign-in. ``account list``
-and ``account show`` remind the member to renew an account that ends within RENEW_WITHIN_DAYS days, or has ended
-(``cli.account.views``).
-
-``account login`` and ``account oauth-login`` add a Claude account or renew its token (``cli.account.login``),
-``account share`` and ``unshare`` share one (``cli.secret.shares``), and ``account policy PROJECT`` prints or sets the
-caller's policy for a project (``cli.account.policy``).
-
-The commands are classes of ``evo_agents.clikit`` (docs/structure.md, section Command classes) over the gateway
-``cli.secret.resources.Accounts``; ``ACCOUNT`` is their group. Standard library only, like the rest of the client.
-"""
+"""``evo-agents hub account``: the caller's env secrets as accounts a run picks from, and their policy."""
 
 from __future__ import annotations
 

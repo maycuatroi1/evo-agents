@@ -1,28 +1,5 @@
 """Plugin extension points: the deliveries of events and notifications to plugins, and the core plugins that come with
-the hub's image.
-
-Revision ID: 0038
-Revises: 0037
-Create Date: 2026-10-17
-
-``evo_agents.hub.tables_plugins`` describes the tables; the lists below are copies of it, of
-``evo_agents.hub.plugin_events`` and of ``evo_agents.plugins.signing`` as of this revision, never imports, so a later
-change to them takes a new revision. Every statement is an Alembic operation on SQLAlchemy Core expressions.
-
-plugin_deliveries is the outbox of the plugins' events: one row for one event (a run's state, a chat message, a plan
-step) or one notification, for one plugin enabled in the event's project, written in the transaction that made it.
-The job hub.deliver_plugin_events hands each to its plugin, at least once: a row is delivered only once the plugin
-answered, and a failed try is tried again later, up to five times. Its kind, the name of the plugin's contribution it
-goes to, its payload, its state (pending, delivered, failed), how many tries, when it is due, its last error, and when
-it was made and delivered.
-
-A core plugin that comes with the hub's image is recorded in the store like a published one, so projects enable it,
-grant it what it asks for and configure it: its version's signature kind is 'image', which nobody published
-(published_by is NULL), and nobody installed it (installed_by may be NULL while it is installed).
-
-Going back deletes the deliveries, then the plugins of the image with their versions, the projects' grants and
-configs and the run records of them, and puts the checks of 0034 back, which is the schema that schema 0037 runs on.
-"""
+the hub's image."""
 
 import sqlalchemy as sa
 from alembic import op
@@ -33,15 +10,15 @@ down_revision = "0037"
 branch_labels = None
 depends_on = None
 
-TIERS = ("isolated", "core")  # evo_agents.plugins.manifest.TIERS
-SIGNATURE_KINDS_0034 = ("sigstore", "ed25519")  # evo_agents.plugins.signing.SIGNATURE_KINDS
-IMAGE = "image"  # evo_agents.hub.server.plugin_store.IMAGE
+TIERS = ("isolated", "core")
+SIGNATURE_KINDS_0034 = ("sigstore", "ed25519")
+IMAGE = "image"
 SIGNATURE_KINDS = (*SIGNATURE_KINDS_0034, IMAGE)
-KINDS = ("run.state", "chat.message", "plan.step", "notification")  # evo_agents.hub.plugin_events.KINDS
-STATES = ("pending", "delivered", "failed")  # evo_agents.hub.plugin_events.STATES
-NAME_PATTERN = "^[a-z][a-z0-9_-]{0,62}$"  # a contribution's name
+KINDS = ("run.state", "chat.message", "plan.step", "notification")
+STATES = ("pending", "delivered", "failed")
+NAME_PATTERN = "^[a-z][a-z0-9_-]{0,62}$"
 MAX_VERSION_CHARS = 60
-MAX_BUNDLE = 32 * 1024 * 1024  # evo_agents.plugins.bundle.MAX_BUNDLE
+MAX_BUNDLE = 32 * 1024 * 1024
 MAX_ERROR_CHARS = 2000
 
 col = sa.column
@@ -145,7 +122,7 @@ def downgrade() -> None:
     cleared = ("installed_version", "installed_by", "installed_at", "disabled_reason", "disabled_at")
     plugins = sa.table("plugins", col("id"), *(col(name) for name in cleared))
     op.execute(plugins.update().where(plugins.c.id.in_(image)).values(dict.fromkeys(cleared)))
-    op.execute(plugins.delete().where(plugins.c.id.in_(image)))  # versions, grants, configs and tokens go with it
+    op.execute(plugins.delete().where(plugins.c.id.in_(image)))
     _installed_check(image=False)
     op.drop_constraint("plugin_versions_image_check", "plugin_versions", type_="check")
     op.alter_column("plugin_versions", "published_by", existing_type=sa.BigInteger(), nullable=False)

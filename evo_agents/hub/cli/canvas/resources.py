@@ -1,9 +1,4 @@
-"""The routes of the core plugin canvas ``evo-agents hub canvas`` asks, under /v1/x/canvas/{project}/canvases
-(``evo_agents.hub.server.canvas``, which this client never imports): :class:`Canvases`, the one gateway.
-
-A refusal lists on stderr, one line each, every claim of a conflict (the rev it is at, who changed it, what differs)
-and every problem the hub found. Standard library only, like the rest of the client.
-"""
+"""The gateway to the canvas plugin's routes under /v1/x/canvas/{project}/canvases."""
 
 from __future__ import annotations
 

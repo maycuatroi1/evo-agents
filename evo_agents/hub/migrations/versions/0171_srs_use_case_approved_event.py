@@ -1,19 +1,4 @@
-"""An event plugins may take: one use case of a version in review, approved.
-
-Revision ID: 0171
-Revises: 0170
-Create Date: 2026-10-27
-
-The names below are copies of ``evo_agents.hub.plugin_events`` and ``evo_agents.hub.hub_events`` as of this revision,
-never imports, so a later change to them takes a new revision. Every statement is an Alembic operation on SQLAlchemy
-Core expressions.
-
-plugin_deliveries.kind takes srs.use_case.approved (plan srs-backlog-loop, criterion a1). hub_events takes the kind
-already: its check holds a pattern of dotted names, not a list (0077). No column of a table changes.
-
-Going back deletes the deliveries of the event and its rows of hub_events, which the release before never writes, and
-puts the check of 0165 back.
-"""
+"""An event plugins may take: one use case of a version in review, approved."""
 
 import sqlalchemy as sa
 from alembic import op
@@ -23,7 +8,7 @@ down_revision = "0170"
 branch_labels = None
 depends_on = None
 
-DELIVERY_KINDS_0165 = (  # plugin_deliveries.kind as 0165 set it
+DELIVERY_KINDS_0165 = (
     "run.state",
     "chat.message",
     "plan.step",
@@ -37,8 +22,8 @@ DELIVERY_KINDS_0165 = (  # plugin_deliveries.kind as 0165 set it
     "agent.answer",
     "chat.bridge",
 )
-NEW_EVENT = "srs.use_case.approved"  # evo_agents.hub.hub_events.SRS_USE_CASE_APPROVED
-DELIVERY_KINDS = (*DELIVERY_KINDS_0165, NEW_EVENT)  # evo_agents.hub.plugin_events.KINDS
+NEW_EVENT = "srs.use_case.approved"
+DELIVERY_KINDS = (*DELIVERY_KINDS_0165, NEW_EVENT)
 DELIVERY_STATES = ("pending", "delivered", "failed")
 NAME_PATTERN = "^[a-z][a-z0-9_-]{0,62}$"
 MAX_ERROR_CHARS = 2000

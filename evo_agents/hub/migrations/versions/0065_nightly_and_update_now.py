@@ -1,23 +1,4 @@
-"""The commit of the tag nightly the hub last read, and an owner's Update now of a worker.
-
-Revision ID: 0065
-Revises: 0064
-Create Date: 2026-10-20
-
-hub_nightly holds at most one row (id 1): the commit the tag nightly of evo-agents pointed to when the hub's job
-hub.read_nightly last read it, 40 or 64 hexadecimal digits (OBJECT_NAME), and when that was. A read that fails leaves
-the row as it was; until the first read succeeds there is none. The heartbeat answer hands both to every daemon.
-
-workers.update_requested_at is when the worker's owner, or a hub admin, last asked its daemon to update itself now
-(POST /v1/workers/{id}/update-now); update_ended_at is when that request ended, NULL while it is open and when none
-was ever asked for; update_outcome says how (current, cancelled, failed or impossible) and update_reason why, when the
-daemon said. An outcome goes with an end and an end with a request. The bounds below are copies of
-``evo_agents.hub.server.runs.models.OBJECT_NAME`` and ``evo_agents.hub.runs.UPDATE_NOW_OUTCOMES`` as of this revision,
-never imports, so a later change to them takes a new revision.
-
-Going back drops the table and the four columns, which is the schema 0064 runs on: its hub reads no nightly and takes
-no Update now.
-"""
+"""The commit of the tag nightly the hub last read, and an owner's Update now of a worker."""
 
 import sqlalchemy as sa
 from alembic import op
@@ -27,8 +8,8 @@ down_revision = "0064"
 branch_labels = None
 depends_on = None
 
-OBJECT_NAME = "^([0-9a-f]{40}|[0-9a-f]{64})$"  # evo_agents.hub.server.runs.models.OBJECT_NAME
-OUTCOMES = ("current", "cancelled", "failed", "impossible")  # evo_agents.hub.runs.UPDATE_NOW_OUTCOMES
+OBJECT_NAME = "^([0-9a-f]{40}|[0-9a-f]{64})$"
+OUTCOMES = ("current", "cancelled", "failed", "impossible")
 COLUMNS = ("update_requested_at", "update_ended_at", "update_outcome", "update_reason")
 CHECK = "workers_update_now_check"
 

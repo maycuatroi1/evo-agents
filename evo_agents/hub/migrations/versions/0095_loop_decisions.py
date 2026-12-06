@@ -1,20 +1,4 @@
-"""The decision the Loop asks a person, and its notice loop_paused.
-
-Revision ID: 0095
-Revises: 0094
-Create Date: 2026-10-21
-
-The names below are copies of ``evo_agents.hub.runs`` as of this revision, never imports, so a later change to them
-takes a new revision. Every statement is an Alembic operation on SQLAlchemy Core expressions.
-
-A work item of the Loop that failed a third time asks the person its last run stands for what next (plan loop-engine,
-criterion a7): decisions.category takes ``loop``, a decision of the hub's own on that run, which the hub does as the
-answer chooses (run it again, drop it, leave it to a person). When the Loop of a project makes more work items in an
-hour than its policy lets it, its breaker trips and each admin of the project is told: notifications.notice_kind takes
-``loop_paused``. No column of a table changes.
-
-Going back deletes the decisions of category loop and the loop_paused notices, and puts the checks of 0094 back.
-"""
+"""The decision the Loop asks a person, and its notice loop_paused."""
 
 import sqlalchemy as sa
 from alembic import op
@@ -24,7 +8,7 @@ down_revision = "0094"
 branch_labels = None
 depends_on = None
 
-CATEGORIES_0094 = (  # decisions_category_check as 0067 set it
+CATEGORIES_0094 = (
     "deploy",
     "delete_data",
     "live_migration",
@@ -37,8 +21,8 @@ CATEGORIES_0094 = (  # decisions_category_check as 0067 set it
     "release",
 )
 CATEGORY = "loop"
-CATEGORIES = (*CATEGORIES_0094, CATEGORY)  # evo_agents.hub.runs.SHOWN_DECISION_CATEGORIES
-NOTICE_KINDS_0094 = (  # notifications_notice_kind_check as 0090 set it
+CATEGORIES = (*CATEGORIES_0094, CATEGORY)
+NOTICE_KINDS_0094 = (
     "push_default_branch",
     "merge_default_branch",
     "plan_finished",
@@ -58,7 +42,7 @@ NOTICE_KINDS_0094 = (  # notifications_notice_kind_check as 0090 set it
     "run_outputs",
 )
 NOTICE = "loop_paused"
-NOTICE_KINDS = (*NOTICE_KINDS_0094, NOTICE)  # evo_agents.hub.runs.NOTICE_KINDS
+NOTICE_KINDS = (*NOTICE_KINDS_0094, NOTICE)
 
 col = sa.column
 

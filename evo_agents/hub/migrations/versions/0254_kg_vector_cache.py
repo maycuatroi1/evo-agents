@@ -1,14 +1,4 @@
-"""The vectors a project's builds embedded, by model and digest of their text: kg_vector_cache.
-
-Revision ID: 0254
-Revises: 0253
-Create Date: 2026-11-16
-
-Plan kg-centralized-on-hub, step 3: a hub build keeps the cache of its embeddings in the hub's database instead of the
-vectors.sqlite of the project's directory on the worker (``evo_agents.hub.kg_semantic.HubCache``). The table starts
-empty: the first build of a project that asks for vectors takes the ones its vectors.sqlite and its last graph hold,
-so nothing is embedded again. Going back drops the table; the next build reads vectors.sqlite as before.
-"""
+"""The vectors a project's builds embedded, by model and digest of their text: kg_vector_cache."""
 
 import sqlalchemy as sa
 from alembic import op

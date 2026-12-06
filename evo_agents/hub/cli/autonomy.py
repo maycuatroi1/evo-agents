@@ -1,27 +1,4 @@
-"""``evo-agents hub autonomy show|set|ceiling set|run-reach``: the autonomy levels A0 to A5 of people and agents (plan
-autonomy-levels, criteria a2 and a3), over GET /v1/autonomy, PUT /v1/autonomy/prefs and PUT /v1/org/ceilings, and what
-the caller's runs that run as them reach, over GET and PUT /v1/autonomy/run-reach.
-
-``autonomy show`` prints the effective level of a person (the caller without ``--login``), alone or running an agent
-profile (``--agent``) on a repo (``--repo``) of a project (``--project``): each class K1 to K12 with its mode and the
-source that sets it, and the environments and workers allowed. ``--json`` prints the hub's answer: principal, project,
-agent, level, classes (each {mode, source, detail}), environments, workers.
-
-``autonomy set`` writes the caller's own preference: a level, class overrides (``--class K6=deny``, merged onto those
-before), or ``--reset`` to drop them. A preference above the ceilings is stored; the ceilings still decide.
-``autonomy ceiling set`` writes the next ceiling revision of a unit, of a person's primary seat or of a seat, with its
-class overrides and the environments and workers it allows; each revision is whole, so what it leaves out it drops.
-
-``autonomy run-reach`` prints the groups a run's token (``evr_...``) of the caller reaches besides what every run's
-token reaches, of agents (a project's agent profiles and agent types), workers (workers, worker pools, join tokens) and
-curator (the Curator's writes); ``--allow agents,workers`` replaces them with those named, ``--none`` clears them.
-``--json`` prints login and groups, and previous too after ``--allow`` or ``--none``. No run's token reads or sets it.
-A refusal (403, 404, 409, 422) prints the hub's reason and exits 1.
-
-The commands are classes of ``evo_agents.clikit`` (docs/structure.md, section Command classes): :class:`Autonomy` is
-the gateway to their routes, which belong to the hub and not to a project. Standard library only, like the rest of
-the client.
-"""
+"""``evo-agents hub autonomy``: autonomy levels of people and agents, ceilings, and what runs reach."""
 
 from __future__ import annotations
 
@@ -36,8 +13,6 @@ from evo_agents.hub.autonomy.levels import CLASSES, LEVELS
 from evo_agents.hub.cli.base import HubCommand, HubContext, HubRoutes, call_object
 from evo_agents.hub.credentials.core import RUN_REACH_GROUPS
 
-# The keys of the hub's answers these commands print with --json (``evo_agents.hub.server.autonomy.models.levels`` and
-# ``.org_models``).
 SHOW_KEYS = ("principal", "project", "agent", "level", "classes", "environments", "workers")
 PREF_KEYS = ("login", "revision", "level", "previous", "classes")
 CEILING_KEYS = (
@@ -229,7 +204,7 @@ class CeilingSet(HubCommand):
     output = returns_object(*CEILING_KEYS, schema="CeilingWritten")
 
     def configure(self, parser: argparse.ArgumentParser) -> None:
-        scope = parser.add_mutually_exclusive_group(required=True)  # first, before --level
+        scope = parser.add_mutually_exclusive_group(required=True)
         for arg in CEILING_SCOPES:
             scope.add_argument(*arg.flags, **arg.options)
         super().configure(parser)

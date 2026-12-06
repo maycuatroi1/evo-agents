@@ -1,10 +1,4 @@
-"""``evo-agents hub curator proposal list|show|accept|reject|defer|plan``: the proposals of a project's review runs.
-
-``list`` filters by ``--state`` and ``--tier`` (each repeats), ``--lens`` and ``--run``; ``show ID`` prints one with
-its tier's reasons, its evidence, its draft plan and the change accepting it made. ``accept``, ``reject`` and
-``defer`` answer it (:class:`ProposalAnswer` builds the body), and ``plan ID`` makes an accepted proposal of a planned
-tier that has no change yet the Curator's plan.
-"""
+"""``evo-agents hub curator proposal``: the proposals of a project's review runs."""
 
 from __future__ import annotations
 

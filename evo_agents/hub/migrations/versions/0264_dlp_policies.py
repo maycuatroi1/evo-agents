@@ -1,17 +1,4 @@
-"""DLP policies: a project's data loss prevention policy, and the counts of what it redacted or blocked.
-
-Revision ID: 0264
-Revises: 0263
-Create Date: 2026-11-21
-
-Plan evo-creative-workspace, step 2, criterion a3. dlp_policies holds one policy a project (``evo_agents.hub.dlp``):
-its mode, off, redact or block, the rule kinds it applies, and the confidential-contract keywords it adds to the
-built-in ones. The hub's gateway route and the hub runtime apply it before a model call leaves for a provider.
-dlp_counts counts what it redacted or blocked, by rule kind, surface and action: numbers alone, never a matched value.
-The kinds below are copies, never imports, so a later change takes a new revision.
-
-Both tables start empty, and no project has a policy until its admin sets one. Going back drops them.
-"""
+"""DLP policies: a project's data loss prevention policy, and the counts of what it redacted or blocked."""
 
 import sqlalchemy as sa
 from alembic import op
@@ -22,11 +9,11 @@ down_revision = "0263"
 branch_labels = None
 depends_on = None
 
-MODES = ("off", "redact", "block")  # evo_agents.hub.dlp.MODES
-KINDS = ("cif", "national_id", "account_number", "financial_figure", "contract_keyword")  # evo_agents.hub.dlp.KINDS
-SURFACES = ("gateway_proxy", "hub_runtime")  # evo_agents.hub.dlp.SURFACES
-ACTIONS = ("redacted", "blocked")  # evo_agents.hub.dlp.ACTIONS
-MAX_KEYWORDS = 50  # evo_agents.hub.dlp.MAX_KEYWORDS
+MODES = ("off", "redact", "block")
+KINDS = ("cif", "national_id", "account_number", "financial_figure", "contract_keyword")
+SURFACES = ("gateway_proxy", "hub_runtime")
+ACTIONS = ("redacted", "blocked")
+MAX_KEYWORDS = 50
 
 col = sa.column
 

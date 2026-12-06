@@ -1,16 +1,4 @@
-"""``evo-agents hub plugin agent-type list|enable|disable --project P``: the agent types the plugins a project enabled
-contribute (``evo_agents.hub.server.agents.service.agent_types``; ``docs/plugins.md``, section Agent types).
-
-``list`` prints each agent type of the plugins P enabled, to any member of P: its handle, whether P enabled it, the
-member its runs go under, its cap of cost for 24 hours, the floor of one run and what its task runs cost in them. ``enable PLUGIN NAME``, for
-an admin of P, enables one or changes how (PUT .../agent-types/{plugin}/{name}): ``--run-as`` the writer or admin of P
-whose name its runs go under, ``--daily-usd`` the cap, ``--min-run-usd`` the least cap of one run, and ``--handle`` the handle of the profile its first enable
-makes. ``disable PLUGIN NAME`` turns it off and keeps its profile. ``--json`` prints what the hub answered.
-
-The commands are classes of ``evo_agents.clikit`` (docs/structure.md, section Command classes); :class:`AgentTypes`
-is the gateway to the routes, :data:`AGENT_TYPE` the group ``hub plugin`` attaches. Standard library only, like the
-rest of the client.
-"""
+"""``evo-agents hub plugin agent-type``: the agent types a project's plugins contribute."""
 
 from __future__ import annotations
 
@@ -20,7 +8,6 @@ from evo_agents.clikit import Arg, Group, Result, Table, Text
 from evo_agents.clikit.json_output import returns_array, returns_object
 from evo_agents.hub.cli.base import HubCommand, HubContext, ProjectResource, call_object, when
 
-# The keys of the hub's answers with --json (the contract, `evo-agents hub contract print`).
 AGENT_TYPE_KEYS = (
     "plugin",
     "name",

@@ -1,7 +1,4 @@
-"""``evo-agents hub plugin publisher list|add|remove`` (hub admins): the publishers whose signed plugins the hub
-accepts, and the signers it trusts for each. The group hangs under ``hub plugin`` (``evo_agents.hub.cli.plugin``
-attaches :data:`PUBLISHER`). Standard library only, like the rest of the client.
-"""
+"""``evo-agents hub plugin publisher``: the publishers and signers whose plugins the hub accepts."""
 
 from __future__ import annotations
 

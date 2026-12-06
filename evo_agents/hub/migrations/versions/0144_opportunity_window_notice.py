@@ -1,18 +1,4 @@
-"""The notice opportunity_window: an open opportunity's window closes (plan opportunity-intake, step 3).
-
-Revision ID: 0144
-Revises: 0143
-Create Date: 2026-10-25
-
-The names below are copies of ``evo_agents.hub.runs`` as of this revision, never imports, so a later change to them
-takes a new revision. Every statement is an Alembic operation on SQLAlchemy Core expressions.
-
-notifications.notice_kind takes ``opportunity_window``, which the hub's job ``hub.opportunity_deadlines`` sends to the
-owner of an open opportunity at 14 and at 3 days before its window ends and the day after, each once per window date.
-Nothing else changes: the hub keeps no mark of what it sent besides the notice itself.
-
-Going back deletes the notices of the kind and puts the check of 0132 back.
-"""
+"""The notice opportunity_window: an open opportunity's window closes."""
 
 import sqlalchemy as sa
 from alembic import op
@@ -22,8 +8,8 @@ down_revision = "0143"
 branch_labels = None
 depends_on = None
 
-NOTICE = "opportunity_window"  # evo_agents.hub.runs.NOTICE_KINDS
-NOTICE_KINDS_0132 = (  # notifications_notice_kind_check as 0132 set it, and no migration since changed it
+NOTICE = "opportunity_window"
+NOTICE_KINDS_0132 = (
     "push_default_branch",
     "merge_default_branch",
     "plan_finished",

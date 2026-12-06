@@ -1,19 +1,4 @@
-"""The hub runtime: a chat run of an agent that runs on the hub has runtime 'hub' and no worker.
-
-Revision ID: 0219
-Revises: 0218
-Create Date: 2026-11-07
-
-An agent whose profile says runs_on hub answers through the hub's gateway (plan multi-agent-systems, step 4,
-``evo_agents.hub.server.hub_runtime``): a job of the hub's queue takes each turn, so its run holds no worker. The two
-runtime CHECKs take 'hub' besides the names of 0039 (RUNTIME_NAME), and runs_check5, which held every run past queued
-to a worker, takes a run of runtime 'hub' without one. The bounds are copies of ``evo_agents.hub.runs`` as of this
-revision, never imports.
-
-Going back deletes the runs of runtime 'hub' that no other run names as the run it retries, reruns or goes on from,
-until none is left, then puts the CHECKs of 0039 and 0033 back; a run of the hub runtime another run still names
-stops it.
-"""
+"""The hub runtime: a chat run of an agent that runs on the hub has runtime 'hub' and no worker."""
 
 import sqlalchemy as sa
 from alembic import op
@@ -23,8 +8,8 @@ down_revision = "0218"
 branch_labels = None
 depends_on = None
 
-HUB = "hub"  # evo_agents.hub.runs.HUB_RUNTIME
-RUNTIME_NAME = "^(any|claude-code|opencode|codex|[a-z][a-z0-9-]{0,62}/[a-z][a-z0-9_-]{0,62})$"  # as of 0039
+HUB = "hub"
+RUNTIME_NAME = "^(any|claude-code|opencode|codex|[a-z][a-z0-9-]{0,62}/[a-z][a-z0-9_-]{0,62})$"
 COLUMNS = ("requested_runtime", "runtime")
 UNCLAIMED = ("queued", "cancelled", "failed")
 

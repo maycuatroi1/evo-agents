@@ -1,19 +1,4 @@
-"""An archived project.
-
-Revision ID: 0198
-Revises: 0197
-Create Date: 2026-11-04
-
-The names below are copies of ``evo_agents.hub.tables`` as of this revision, never imports, so a later change to them
-takes a new revision. Every statement is an Alembic operation on SQLAlchemy Core expressions.
-
-projects gains ``archived_at`` and ``archived_by``, which an admin of the project or a hub admin sets
-(``evo_agents.hub.server.project_archive``): an archived project takes no new run, kg push or build, and no night
-shift, Loop tick or plugin job runs for it, while everything it holds reads as before. Both are null together
-(``projects_archived_check``); no existing project is archived.
-
-Going back drops the two columns and the check: every archived project is live again.
-"""
+"""An archived project."""
 
 import sqlalchemy as sa
 from alembic import op

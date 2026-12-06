@@ -1,23 +1,4 @@
-"""The probes of a core plugin's own rules: source plugin, with no proposal or change (plan editorial-on-hub, step 3).
-
-Revision ID: 0162
-Revises: 0161
-Create Date: 2026-10-26
-
-The names below are copies of ``evo_agents.hub.tables_curator``, ``evo_agents.hub.probes`` and ``evo_agents.hub.runs``
-as of this revision, never imports, so a later change to them takes a new revision. Every statement is an Alembic
-operation on SQLAlchemy Core expressions.
-
-curator_probes takes the source ``plugin``: a probe a core plugin added for a rule of its own, which names the plugin
-(plugin_id), the rule's key (ref, 1 to MAX_REF_CHARS characters) and the files each arm places (arms, a JSON object:
-{"on": {path: text}, "off": {path: text}}), and no proposal or change; a probe of any other source names a proposal
-or a change, as 0130 asked, and none of the three. curator_probes_plugin_ref_key keeps one active probe per project,
-plugin and ref. curator_probe_runs.change_id may be NULL: the week of a plugin's probe has no change. A probe run may
-name a plan or none (runs_kind_plan_check): a run of plugin probes has no plan.
-
-Going back deletes the probe runs that name no plan, the probe weeks with no change and the plugin probes, puts the
-checks of 0130 and 0131 back, and drops the index and the three columns.
-"""
+"""The probes of a core plugin's own rules: source plugin, with no proposal or change."""
 
 import sqlalchemy as sa
 from alembic import op
@@ -28,20 +9,20 @@ down_revision = "0161"
 branch_labels = None
 depends_on = None
 
-STATES = ("active", "retired")  # probes.STATES
+STATES = ("active", "retired")
 SOURCES_0130 = ("proposal", "review", "admin")
 PLUGIN = "plugin"
-SOURCES = (*SOURCES_0130, PLUGIN)  # probes.SOURCES
+SOURCES = (*SOURCES_0130, PLUGIN)
 MAX_TASK_BYTES = 16 * 1024
 MAX_VERIFY_CHARS = 2000
 MAX_NOTE_CHARS = 2000
 MAX_REPO_CHARS = 200
-MAX_REF_CHARS = 200  # probes.MAX_REF_CHARS
+MAX_REF_CHARS = 200
 PROBE_CHECK = "curator_probes_check"
 PLAN_CHECK = "runs_kind_plan_check"
 KIND = "probe"
-ANY_PLAN_0081 = ("author", "local", "judge")  # the kinds that may name a plan or none, as 0131 left them
-NO_PLAN = ("review", "chat", "task", "history", "release", "question", "browser")  # as 0131 left them
+ANY_PLAN_0081 = ("author", "local", "judge")
+NO_PLAN = ("review", "chat", "task", "history", "release", "question", "browser")
 
 col = sa.column
 

@@ -1,9 +1,4 @@
-"""What ``evo-agents hub problem`` and ``hub opportunity`` share: a project's coded items (P-<n>, O-<n>), each with
-revisions and lines of evidence.
-
-:class:`Ledger` is the gateway to one such collection, and the command bases below hold the skeleton of each command;
-``cli.problem`` and ``cli.opportunity`` set the noun, the gateway, the arguments and the lines a person reads.
-"""
+"""What ``hub problem`` and ``hub opportunity`` share: a project's coded items with revisions and evidence."""
 
 from __future__ import annotations
 
@@ -15,9 +10,9 @@ from evo_agents.clikit import Result, Table, Text, UsageError, Views
 from evo_agents.hub.cli.base import HubCommand, HubContext, ProjectResource, when
 from evo_agents.infra.text import one_line
 
-SHOWN_STATEMENT_CHARS = 60  # of a statement in a row of list
+SHOWN_STATEMENT_CHARS = 60
 METRIC_OPTIONS = {"metric": "key", "aggregate": "aggregate", "window_days": "window_days", "tenant": "tenant"}
-NEEDED = ("metric", "aggregate")  # the options a metric cannot go without
+NEEDED = ("metric", "aggregate")
 REVISION_COLUMNS = ("REVISION", "WRITTEN (UTC)", "BY", "CHANGED")
 EVIDENCE_COLUMNS = ("CODE", "SIGNAL", "LABEL", "SOURCE", "SPEAKER", "STATE", "EXCERPT")
 
@@ -83,7 +78,7 @@ class LedgerCommand(HubCommand):
     ledger: ClassVar[type[Ledger]]
 
     def of(self, ctx: HubContext) -> Ledger:
-        return self.ledger(ctx.hub, ctx.project)  # the hub first, then the project, as the commands always asked
+        return self.ledger(ctx.hub, ctx.project)
 
 
 class ListItems(LedgerCommand):

@@ -1,20 +1,4 @@
-"""The loop and the run a decision on the knowledge graph came from.
-
-Revision ID: 0180
-Revises: 0179
-Create Date: 2026-10-28
-
-The names below are copies of ``evo_agents.hub.tables_kg`` as of this revision, never imports, so a later change to
-them takes a new revision. Every statement is an Alembic operation on SQLAlchemy Core expressions.
-
-The KG optimize loop (plan kg-retrieval-quality, criterion a6) applies the fixes of the review queue as decisions
-(``POST /v1/kg/{project}/review/apply``). Each step of a decision's history says where it came from: origin, the loop
-that took it (1 to 63 characters, as ``kg-optimize``), NULL for a step a member or a plugin took by hand; and run_id,
-the run of that loop, NULL when it named none or once the run is gone. A check keeps a run to a step with an origin.
-Every row of 0179 has neither, so it passes.
-
-Going back drops both columns.
-"""
+"""The loop and the run a decision on the knowledge graph came from."""
 
 import sqlalchemy as sa
 from alembic import op

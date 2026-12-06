@@ -1,8 +1,4 @@
-"""Selling plugins, the hub feature ``seller`` (``evo_agents.hub.server.seller``): ``hub market seller-key FILE``
-writes a new key and prints only its public half, ``market seller`` whether the hub sells, ``market listing
-list|add|set`` the paid plugins it sells and ``market bundle upload`` their signed bundles. Standard library only, like
-the rest of the client.
-"""
+"""``evo-agents hub market seller-key|seller|listing|bundle``: selling plugins from this hub."""
 
 from __future__ import annotations
 

@@ -1,31 +1,4 @@
-"""``evo-agents hub agent list|show|create|edit|delete``: the agent profiles of a project (``evo_agents.hub.profiles``),
-over GET, POST, PATCH and DELETE /v1/projects/{p}/agents. ``agent account`` is in ``cli.agent.account``.
-
-``list`` prints the project's profiles, the default first, with the axes each one limits; ``--deleted`` adds the
-deleted ones. ``show`` prints one profile whole, each axis with its allowlist. Every member of the project may read
-them. ``create``, ``edit`` and ``delete`` need the admin role on the project.
-
-Each agent has a pool of its own, ``agent-<handle>``, made with it (manage it with ``evo-agents worker pool``): every
-run of the agent goes to a node of that pool, and nobody picks the machine.
-
-A profile's permissions are eight axes (credential, tool, skill, worker, project, model, runtime, environment), each
-``all`` or an allowlist; an axis a profile does not name, as a hub older than the axis answers, reads as ``all``. ``--allow AXIS:ITEM`` (repeatable) makes AXIS an allowlist of the items given for it, such as ``--allow
-tool:read --allow tool:edit --allow credential:github-app``; ``--none AXIS`` makes AXIS an allowlist of nothing, and
-``--all AXIS`` (``edit`` only) makes it allow everything again. ``edit`` changes only the axes named, sending the
-profile's other axes as they are, with ``if_version`` set to the version it read, so a change made meanwhile is a
-refusal rather than lost. ``--instructions-file PATH`` reads the instructions from a file, ``-`` for stdin; ``--avatar
-PATH`` sets a PNG, JPEG or WebP image of at most 512 KiB, ``--no-avatar`` drops it. ``--pack PLUGIN/NAME[@VERSION]``
-(repeatable) attaches the agent packs given, in that order, each pinned at VERSION of its plugin or, left out, at the
-version installed now; on ``edit`` the packs given replace those the profile attached, and ``--no-packs`` drops them.
-
-Every command finds its project with ``--project``, or in the harness.yaml (``hub.project``) of the harness around the
-current directory. ``--json`` prints what the hub answered. Standard library only, like the rest of the client.
-
-The commands are classes of ``evo_agents.clikit`` (docs/structure.md, section Command classes): :class:`Agents` is the
-gateway to the profiles of a project, :func:`permissions_from` and :func:`packs_from` turn the options into what is
-sent, and :func:`agent_lines` says a profile to a person. :data:`AGENT` is the node ``evo_agents.hub.cli`` attaches:
-``hub agent``, then ``hub account-pool`` beside it.
-"""
+"""``evo-agents hub agent list|show|create|edit|delete``: the agent profiles of a project."""
 
 from __future__ import annotations
 
@@ -246,7 +219,7 @@ class AgentCreate(HubCommand):
 
     def run(self, ctx: HubContext) -> Result:
         args = ctx.args
-        try:  # the options and files are read before the hub is asked
+        try:
             body = {"handle": args.handle.removeprefix("@"), "name": args.name}
             fields = {"description": args.description, "instructions": instructions_of(args), "color": args.color}
             fields |= {"runs_on": args.runs_on, "permissions": permissions_from(args), "packs": packs_from(args)}
@@ -292,7 +265,7 @@ class AgentEdit(HubCommand):
                 "packs": packs_from(args),
             }
             if args.avatar:
-                avatar_of(args.avatar)  # refused before anything changes
+                avatar_of(args.avatar)
         except (ValueError, OSError) as exc:
             raise UsageError(str(exc)) from None
         return {key: value for key, value in fields.items() if value is not None}
@@ -324,10 +297,9 @@ class AgentDelete(HubCommand):
         return done(Agents.of(ctx).delete(ctx.args.handle), "Deleted")
 
 
-AGENT_GROUP = Group(  # hub agent
+AGENT_GROUP = Group(
     "agent",
     "the agent profiles of a project: who its agents are and what they may use",
     [AgentList(), AgentShow(), AgentCreate(), AgentEdit(), AgentDelete(), AGENT_ACCOUNT, AGENT_ACCOUNT_POOL],
 )
-# The node ``evo_agents.hub.cli`` attaches: hub agent, then hub account-pool beside it, as they have always come.
 AGENT = Commands((AGENT_GROUP, ACCOUNT_POOL))

@@ -1,20 +1,4 @@
-"""Chat images: the image a group chat's members set, kept in the blob store.
-
-Revision ID: 0051
-Revises: 0050
-Create Date: 2026-10-20
-
-chats.image_sha256 and chats.image_size name the blob of a group chat's image, both set or neither (chats_image_check);
-a direct chat has none, its face being its agent's avatar. The chat's row is what holds the blob: ``evo_agents.hub.
-blob_gc`` counts the column among the references to a blob, through the partial index chats_image_sha256_idx, so the
-collection of unreferenced blobs leaves an image a chat shows and takes one no chat shows any longer.
-chat_events_kind_check takes ``image_changed``, the event of a member setting the image or taking it off.
-``evo_agents.hub.tables_chats`` describes the columns and the index; the CHECKs are this file's alone. Every
-statement is an Alembic operation on SQLAlchemy Core expressions.
-
-Going back deletes the image_changed events and drops the columns: the chats lose their images, whose objects stay in
-the bucket with nothing referring to them, as the branding's images do going back past 0037.
-"""
+"""Chat images: the image a group chat's members set, kept in the blob store."""
 
 import sqlalchemy as sa
 from alembic import op
@@ -24,10 +8,10 @@ down_revision = "0050"
 branch_labels = None
 depends_on = None
 
-GROUP = "group"  # evo_agents.hub.chats.GROUP
-IMAGE_CHANGED = "image_changed"  # evo_agents.hub.chats.IMAGE_CHANGED
+GROUP = "group"
+IMAGE_CHANGED = "image_changed"
 EVENT_KINDS_0031 = ("message", "reaction_added", "reaction_removed", "member_added", "member_removed")
-EVENT_KINDS = (*EVENT_KINDS_0031, IMAGE_CHANGED)  # evo_agents.hub.chats.EVENT_KINDS
+EVENT_KINDS = (*EVENT_KINDS_0031, IMAGE_CHANGED)
 HEX_SHA256 = "^[0-9a-f]{64}$"
 
 col = sa.column

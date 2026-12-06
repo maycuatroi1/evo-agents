@@ -1,14 +1,4 @@
-"""``evo-agents hub kg eval-set``: the retrieval question set of a project, versioned on the hub.
-
-``eval-set push FILE --project P`` puts a set file of ``evo-agents kg eval`` (docs/kg-eval.md) on the hub (PUT
-/v1/kg/{project}/eval-set, the writer role): the next version, or the latest one again when its questions are the
-same. Every question needs an id there, since the id fixes its part, tune or holdout. ``eval-set pull --project P``
-writes the latest version (``--version N`` another) as a set file, header line first, to ``-o FILE`` or the standard
-output: ``--split tune`` for tuning, ``--split holdout`` for the list of holdout questions, which never carry their
-answers off the hub. ``--json`` prints the hub's answer. Standard library only.
-
-:data:`EVAL_SET` is a class command of ``evo_agents.clikit``; :class:`KgEvalSet` is the gateway to its route.
-"""
+"""``evo-agents hub kg eval-set``: the retrieval question set of a project, versioned on the hub."""
 
 from __future__ import annotations
 

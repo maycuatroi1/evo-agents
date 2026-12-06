@@ -1,13 +1,4 @@
-"""``evo-agents hub kg semantic``: whether a project's hub graph holds vectors, as its newest build recorded.
-
-Every build with the project's mode at ``index`` or ``on`` writes what it embedded into its coverage
-(``coverage.vectors``: model, mode, rows with a body, rows with a vector, partial). The hub loads the model itself, so
-``model_available`` is whether that build could: false when it reports an error, such as a model not yet downloaded.
-Standard library only.
-
-:data:`SEMANTIC` is a class command of ``evo_agents.clikit``; it asks kg_status through
-:class:`~evo_agents.hub.cli.kg.resources.KgTools`.
-"""
+"""``evo-agents hub kg semantic``: whether a project's hub graph holds vectors, as its newest build recorded."""
 
 from __future__ import annotations
 

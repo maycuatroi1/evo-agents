@@ -1,22 +1,4 @@
-"""Login sessions of browser identities: the run kind browser, the login URL, the notice browser_needs_login.
-
-Revision ID: 0120
-Revises: 0119
-Create Date: 2026-10-23
-
-The names below are copies of ``evo_agents.hub.runs`` and ``evo_agents.hub.browser_login`` as of this revision, never
-imports, so a later change to them takes a new revision. Every statement is an Alembic operation on SQLAlchemy Core
-expressions.
-
-runs takes the kind ``browser`` (plan agent-browser, criterion a7): a login session of a browser identity, run by a
-person in the identity's Chromium with no agent. It is on no plan, has no request and no agent type, and its repos may
-be NULL, and the owner's Save is its finish (runs_finish_check). browser_identities.login_url is the page it opens (NULL: the home page of the identity's first domain).
-notifications.notice_kind takes ``browser_needs_login``, the notice an identity's member gets when it waits for a new
-login.
-
-Going back deletes the notices of the kind and the runs of kind browser (the identities they held let go of them), drops
-the column and puts the checks of 0116 back.
-"""
+"""Login sessions of browser identities: the run kind browser, the login URL, the notice browser_needs_login."""
 
 import sqlalchemy as sa
 from alembic import op
@@ -26,8 +8,8 @@ down_revision = "0119"
 branch_labels = None
 depends_on = None
 
-KIND = "browser"  # evo_agents.hub.browser_login.KIND
-KINDS_0116 = (  # runs.kind as 0100 set it, and no migration since changed it
+KIND = "browser"
+KINDS_0116 = (
     "step",
     "plan",
     "review",
@@ -42,15 +24,15 @@ KINDS_0116 = (  # runs.kind as 0100 set it, and no migration since changed it
     "question",
 )
 KINDS = (*KINDS_0116, KIND)
-ANY_PLAN = ("author", "local", "judge")  # the kinds that may name a plan or none, as of 0081
+ANY_PLAN = ("author", "local", "judge")
 NO_PLAN_0116 = ("review", "chat", "task", "history", "release", "question")
 NO_PLAN = (*NO_PLAN_0116, KIND)
 ANY_REPOS_0116 = ("chat", "local", "task", "history", "question")
 ANY_REPOS = (*ANY_REPOS_0116, KIND)
-FINISH_KINDS_0116 = ("author",)  # runs_finish_check as 0022 set it: whose owner ends the chat
-FINISH_KINDS = (*FINISH_KINDS_0116, KIND)  # a login session ends with the owner's Save
-NOTICE = "browser_needs_login"  # evo_agents.hub.browser_login.NEEDS_LOGIN_NOTICE
-NOTICE_KINDS_0116 = (  # notifications_notice_kind_check as 0114 set it
+FINISH_KINDS_0116 = ("author",)
+FINISH_KINDS = (*FINISH_KINDS_0116, KIND)
+NOTICE = "browser_needs_login"
+NOTICE_KINDS_0116 = (
     "push_default_branch",
     "merge_default_branch",
     "plan_finished",

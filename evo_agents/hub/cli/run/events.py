@@ -1,12 +1,4 @@
-"""The events of a run for ``evo-agents hub run logs``: a page of them (GET .../runs/{id}/events?after=SEQ), a line
-each, or its server-sent events followed until the hub sends ``end`` (``follow``), for ``evo_agents.hub.cli.run``.
-The paths are those of ``resources.Runs``; ``open_stream`` reads one as a raw stream, outside ``Hub.call``.
-
-A followed stream that stops before ``end`` (a proxy closed it, the hub restarted, or nothing came for
-STREAM_TIMEOUT seconds although the hub pings every 15) is opened again with ``Last-Event-ID`` set to the last event
-read, so no event is missed or printed twice. After ``end`` it is never opened again. RECONNECTS tries in a row that
-bring nothing, not even a ping, end the command with an error. Standard library only, like the rest of the client.
-"""
+"""The events of a run for ``evo-agents hub run logs``: a page of them, or its stream followed to the end."""
 
 from __future__ import annotations
 
@@ -25,12 +17,12 @@ from evo_agents.hub.cli.run.resources import Runs
 from evo_agents.hub.client import OPENER, HubError, Unreachable, json_body, origin
 from evo_agents.hub.sse import sse_messages
 
-EVENTS_PAGE = 1000  # the most events GET .../events answers at once
-STREAM_TIMEOUT = 60.0  # seconds without a byte, pings included, before a followed stream counts as dropped
-RECONNECTS = 5  # tries in a row to open a followed stream again that bring no event before giving up
-BACKOFF = (1, 2, 4, 8, 15)  # seconds before each of those tries
+EVENTS_PAGE = 1000
+STREAM_TIMEOUT_SECONDS = 60.0
+RECONNECTS = 5
+BACKOFF_SECONDS = (1, 2, 4, 8, 15)
 RETRIED_STATUSES = frozenset({502, 503, 504})  # a proxy in front of a hub that restarts: worth another try
-RAW_CHARS = 300  # of an event body shown as JSON
+RAW_CHARS = 300
 
 KIND_LABELS = {
     "agent_message_chunk": "agent",
@@ -71,7 +63,7 @@ def event_text(event: dict) -> str:
     if isinstance(body.get("text"), str):
         return f"{body.get('from', '?')}: {body['text']}" if kind == "user_message" else body["text"]
     content = body.get("content")
-    if isinstance(content, dict) and isinstance(content.get("text"), str):  # the adapters' ACP-shaped chunks
+    if isinstance(content, dict) and isinstance(content.get("text"), str):
         return content["text"]
     if kind in ("tool_call", "tool_call_update"):
         name = next((body[key] for key in ("title", "name", "kind") if isinstance(body.get(key), str)), None)
@@ -121,7 +113,7 @@ def open_stream(hub, path: str, last_event_id: int | None = None) -> Iterator[It
         headers["Last-Event-ID"] = str(last_event_id)
     request = urllib.request.Request(hub.url + path, headers=headers)
     try:
-        response = OPENER.open(request, timeout=STREAM_TIMEOUT)
+        response = OPENER.open(request, timeout=STREAM_TIMEOUT_SECONDS)
     except urllib.error.HTTPError as exc:
         with exc:
             payload = json_body(exc.read())
@@ -131,7 +123,9 @@ def open_stream(hub, path: str, last_event_id: int | None = None) -> Iterator[It
         raise Unreachable(f"cannot reach {origin(hub.url)}: {exc.reason}", refused) from None
     except (TimeoutError, OSError, http.client.HTTPException) as exc:
         reason = (
-            f"no answer within {STREAM_TIMEOUT:g}s" if isinstance(exc, TimeoutError) else str(exc) or type(exc).__name__
+            f"no answer within {STREAM_TIMEOUT_SECONDS:g}s"
+            if isinstance(exc, TimeoutError)
+            else str(exc) or type(exc).__name__
         )
         raise Unreachable(f"cannot reach {origin(hub.url)}: {reason}") from None
     with response:
@@ -187,16 +181,16 @@ def follow(
             if not isinstance(exc, Unreachable) and exc.status not in RETRIED_STATUSES:
                 raise
             reason = str(exc)
-        except (OSError, http.client.HTTPException) as exc:  # a read that timed out, or a connection cut mid-stream
+        except (OSError, http.client.HTTPException) as exc:
             reason = f"the stream from {origin(hub.url)} broke off ({exc or type(exc).__name__})"
-        if received:  # a stream that brought something, a ping at least, starts the count again
+        if received:
             tries = 0
         if tries >= RECONNECTS:
             raise HubError(
                 f"the stream of run {run_id} stopped {tries + 1} times in a row without bringing anything ({reason}); "
                 f"`evo-agents hub run logs {run_id} --after {last}` reads what came since"
             )
-        delay = BACKOFF[min(tries, len(BACKOFF) - 1)]
+        delay = BACKOFF_SECONDS[min(tries, len(BACKOFF_SECONDS) - 1)]
         tries += 1
         warn(f"note: {reason}; reading on after event {last} in {delay}s")
         sleep(delay)

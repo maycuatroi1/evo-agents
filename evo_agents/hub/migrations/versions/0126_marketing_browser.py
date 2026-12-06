@@ -1,21 +1,5 @@
-"""The browser adapter of the core plugin marketing: a login session on each channel, a queue for the worker's script and
-the screenshot of a post.
-
-Revision ID: 0126
-Revises: 0125
-Create Date: 2026-10-23
-
-The names below are copies of ``evo_agents.hub.tables_marketing`` as of this revision, never imports, so a later change
-to them takes a new revision. Every statement is an Alembic operation on SQLAlchemy Core expressions.
-
-marketing_channels gains session_state (none, ok or stale): whether the sealed login session of a browser channel
-works. marketing_posts takes two states, queued (the gate passed a post for a browser channel and a worker's script has
-not claimed it) and posting (a script claimed it and has not reported), and gains claimed_at and screenshot (the PNG the
-script took after posting, or when it stopped). No session is in any column: it is a sealed field of the plugin's config.
-
-Going back turns the posts that wait or run for a browser into drafts, takes the check of 0125 again and drops the
-three columns; the screenshots are lost.
-"""
+"""The browser adapter of the core plugin marketing: a login session on each channel, a queue for the worker's script
+and the screenshot of a post."""
 
 import sqlalchemy as sa
 from alembic import op

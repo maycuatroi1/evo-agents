@@ -1,17 +1,5 @@
-"""The threads of a system's Orchestrator and the ops chat they are in: orchestrator_threads, agent_systems.ops_chat_id.
-
-Revision ID: 0221
-Revises: 0220
-Create Date: 2026-11-07
-
-When an agent that its system's Orchestrator orchestrates fails, goes stale, escalates, or trips a rule of progress
-(a loop, an idle trace, a turn out of rounds, a trace out of budget), the hub opens a thread to the Orchestrator in
-the system's ops chat (plan multi-agent-systems, step 5; ``evo_agents.hub.server.orchestrator``). The thread row keeps
-the rule, the evidence spans, the wait of the run that asked and how the Orchestrator ended it. The rule and outcome
-lists below are copies of ``evo_agents.hub.tables_orchestrator`` as of this revision, never imports.
-
-Going back drops the table and the column.
-"""
+"""The threads of a system's Orchestrator and the ops chat they are in: orchestrator_threads,
+agent_systems.ops_chat_id."""
 
 import sqlalchemy as sa
 from alembic import op

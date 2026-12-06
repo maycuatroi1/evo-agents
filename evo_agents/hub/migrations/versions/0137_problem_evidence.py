@@ -1,23 +1,4 @@
-"""The evidence of a problem: lines of a source that show it hurts.
-
-Revision ID: 0137
-Revises: 0136
-Create Date: 2026-10-24
-
-The names below are copies of ``evo_agents.hub.tables_problems`` and ``evo_agents.hub.problems`` as of this revision,
-never imports, so a later change to them takes a new revision. Every statement is an Alembic operation on SQLAlchemy
-Core expressions.
-
-problem_evidence holds one row per line of evidence of a problem (plan problem-intake, criterion a1), numbered within
-the problem (the code E-<number>, 1 and up): the kind of its source (SOURCE_KINDS) and its address (1 to MAX_URI_CHARS),
-where in the source (1 to MAX_LOCATOR_CHARS, or NULL), who spoke (1 to MAX_SPEAKER_CHARS, or NULL), an excerpt of 1 to
-MAX_EXCERPT_CHARS characters, the signal it shows (SIGNALS), its label (LABELS: public or internal; the hub refuses
-personal), who added it and when, and who confirmed it and when, both or neither. proposal_id names the proposal of
-@builder that made the line, or NULL; the key goes to builder_proposals with ON DELETE SET NULL. A problem's lines go
-with it, and a member a line names is not deleted under it. No other table changes.
-
-Going back drops the table.
-"""
+"""The evidence of a problem: lines of a source that show it hurts."""
 
 import sqlalchemy as sa
 from alembic import op

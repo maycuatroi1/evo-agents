@@ -1,24 +1,4 @@
-"""The rules: what an agent must do or never do, said once by the person who corrected it, kept as revisions.
-
-Revision ID: 0294
-Revises: 0293
-Create Date: 2026-12-04
-
-Plan corrections-reach-every-run, step 1. The names below are copies of ``evo_agents.hub.rules`` and
-``evo_agents.hub.tables.areas.rules`` as of this revision, never imports, so a later change to them takes a new
-revision.
-
-rules holds one row per rule: its id (the code R-<id>), its scope (personal with its person and no project; project
-with its project; repo with its project, a repo name and maybe a path), its source (SOURCES) and a reference into it,
-the memory it was made from (NULL once that memory row is gone), who made it, its newest revision (1 and up) and when.
-rule_revisions holds every revision, which the hub only inserts: the content (1 to MAX_CONTENT_CHARS, not blank), the
-status (STATUSES), the label (a JSON object), the writer's note (1 to MAX_NOTE_CHARS, or NULL), who wrote it and when.
-rule_recurrences holds each time a correction said an active rule again: its number in the rule, the evidence (1 to
-MAX_EVIDENCE_CHARS), where it was read (RECURRENCE_SOURCES) and who recorded it. A project's rules go with the project;
-a person a row names is not deleted under it. No older table changes, and this revision finds no row to fill.
-
-Going back drops the three tables, with every rule.
-"""
+"""The rules: what an agent must do or never do, said once by the person who corrected it, kept as revisions."""
 
 import sqlalchemy as sa
 from alembic import op
@@ -29,16 +9,16 @@ down_revision = "0293"
 branch_labels = None
 depends_on = None
 
-SCOPES = ("personal", "project", "repo")  # evo_agents.hub.rules.SCOPES
-STATUSES = ("proposed", "active", "retired")  # evo_agents.hub.rules.STATUSES
-SOURCES = ("manual", "memory", "run", "chat", "session", "curator")  # evo_agents.hub.rules.SOURCES
-RECURRENCE_SOURCES = ("run", "chat", "session", "curator")  # evo_agents.hub.rules.RECURRENCE_SOURCES
-MAX_CONTENT_CHARS = 4000  # evo_agents.hub.rules.MAX_CONTENT_CHARS
-MAX_NOTE_CHARS = 1000  # evo_agents.hub.rules.MAX_NOTE_CHARS
-MAX_EVIDENCE_CHARS = 1000  # evo_agents.hub.rules.MAX_EVIDENCE_CHARS
-MAX_SOURCE_REF_CHARS = 500  # evo_agents.hub.rules.MAX_SOURCE_REF_CHARS
-MAX_REPO_CHARS = 200  # evo_agents.hub.rules.MAX_REPO_CHARS
-MAX_PATH_CHARS = 500  # evo_agents.hub.rules.MAX_PATH_CHARS
+SCOPES = ("personal", "project", "repo")
+STATUSES = ("proposed", "active", "retired")
+SOURCES = ("manual", "memory", "run", "chat", "session", "curator")
+RECURRENCE_SOURCES = ("run", "chat", "session", "curator")
+MAX_CONTENT_CHARS = 4000
+MAX_NOTE_CHARS = 1000
+MAX_EVIDENCE_CHARS = 1000
+MAX_SOURCE_REF_CHARS = 500
+MAX_REPO_CHARS = 200
+MAX_PATH_CHARS = 500
 
 col = sa.column
 

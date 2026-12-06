@@ -1,13 +1,4 @@
-"""``evo-agents hub admin``: grants, users, row counts, the hub's channels, invites and the admin view of a project.
-
-:data:`ADMIN` is the group, listing its children by hand: ``invite`` (``cli.admin.invites``, over
-``server.identity.routes.invites``), ``project`` (``cli.admin.project``, a self-managed project), ``kg-pool`` (``cli.kg.pool``),
-``grant``, ``revoke``, ``users`` and ``stats`` (``cli.admin.users``, over ``server.hub_admin.routes.admin``), ``logs``
-(``cli.admin.logs``, the log files of the hub's services, over the same), and ``telegram``,
-``telegram-unlink``, ``channel-link`` and ``channel-unlink`` (``cli.admin.channels``). Their gateways are in
-``cli.admin.resources``. The audit trail and every user's tokens (``server.hub_admin.routes.admin_console``) have no command and are
-read in the web's admin area. Standard library only, like the rest of the client.
-"""
+"""``evo-agents hub admin``: grants, users, row counts, the hub's channels, invites and project admin."""
 
 from __future__ import annotations
 

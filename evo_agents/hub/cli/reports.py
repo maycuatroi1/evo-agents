@@ -1,9 +1,4 @@
-"""The result of a hub command that syncs files and reports on them (``hub memory push|pull``, ``hub skills sync``,
-``hub sessions backfill|sync``): what it found, plus lines written to stderr with ``--json`` too, after the rest.
-
-A sync's conflicts and errors go to stderr whether or not ``--json`` prints the report, and a sync that did not run
-(another one holds this machine) prints its reason to stderr and nothing at all to stdout.
-"""
+"""The result of a hub command that syncs files and reports on them, with its stderr lines."""
 
 from __future__ import annotations
 

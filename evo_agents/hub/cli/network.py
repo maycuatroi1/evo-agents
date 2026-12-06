@@ -1,15 +1,4 @@
-"""``evo-agents hub project network list|set|delete``: the networks of a project (plan workers-know-their-networks),
-over /v1/projects/{p}/networks.
-
-A network is a name and the host:port targets a worker's daemon probes with a TCP connection; a worker that reached
-every target in a probe at most five minutes old has the label net=<name>. ``list`` prints them, for any member of the
-project. ``set NAME --target HOST:PORT ...`` writes one whole, new or not, and ``--default`` says every run of the
-project needs it; ``delete NAME`` deletes one. Both need the admin role on the project.
-
-Every command finds its project with ``--project``, or in the harness.yaml (``hub.project``) of the harness around the
-current directory. ``--json`` prints what the hub answered. The commands are classes of ``evo_agents.clikit``
-(docs/structure.md, section Command classes): :class:`Networks` is the gateway to the routes.
-"""
+"""``evo-agents hub project network``: the networks a project's runs may need."""
 
 from __future__ import annotations
 
@@ -19,7 +8,6 @@ from evo_agents.clikit import Arg, Group, Result, Table, Text
 from evo_agents.clikit.json_output import returns_object
 from evo_agents.hub.cli.base import PROJECT, HubCommand, HubContext, ProjectResource, when
 
-# The keys of the hub's answers these commands print with --json (the contract, `evo-agents hub contract print`).
 NETWORK_KEYS = ("name", "targets", "default", "label", "updated_by", "updated_at")
 NAME = Arg("name", metavar="NAME", help="the network: a-z, 0-9, '.', '_', '-', at most 40 characters")
 

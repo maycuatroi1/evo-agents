@@ -1,15 +1,4 @@
-"""The routes of the hub ``evo-agents hub curator`` asks, one gateway each (``evo_agents.hub.cli.base.ProjectResource``),
-and the keys of their answers that the commands declare for ``--json`` (the contract, ``evo-agents hub contract print``).
-
-- :class:`NightShift`: GET /v1/projects/{p}/curator, and POST .../curator/pause and .../curator/resume.
-- :class:`Charters`: GET and PUT .../curator/charter, and GET .../curator/charter/revisions.
-- :class:`Proposals`: GET .../curator/proposals and .../{id}, and POST .../{id}/answer and .../{id}/plan.
-- :class:`Findings` and :class:`Figures`: GET .../curator/findings and .../curator/figures.
-- :class:`Changes`: GET .../curator/changes and POST .../changes/{id}/close.
-- :class:`Protection`: GET .../curator/protection and POST .../protection/{repo}/check.
-
-Standard library only, like the rest of the client.
-"""
+"""The gateways to the hub's Curator routes, and the keys of their answers declared for ``--json``."""
 
 from __future__ import annotations
 

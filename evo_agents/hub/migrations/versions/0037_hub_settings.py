@@ -1,24 +1,4 @@
-"""Hub settings: the versions of the branding of the hub and of which features are on, for the hub and for a project.
-
-Revision ID: 0037
-Revises: 0036
-Create Date: 2026-10-17
-
-``evo_agents.hub.tables_settings`` describes the table; the lists below are copies of it and of
-``evo_agents.hub.server.blobs`` as of this revision, never imports, so a later change to them takes a new revision.
-Every statement is an Alembic operation on SQLAlchemy Core expressions.
-
-hub_settings holds every version of each layer of a setting a hub admin changes, never changed: the kind (branding,
-the hub's alone; features, the hub's own layer or a project's), the project of a project's layer (NULL for the
-hub's; branding has none), the version (1 and up within the layer), the values it sets (an object), the version a
-rollback copied (below its own), who wrote it and when. A layer's current version is its highest.
-
-The blob store holds the logo and the favicon of the branding outside any project, as blobs of kind branding-image:
-blobs.blobs_hub_kind takes it besides the bundles of skills and plugins.
-
-Going back drops the table and the blobs rows of kind branding-image (the objects stay in the bucket, as an older
-release leaves blobs it does not know), which is the schema that schema 0036 runs on.
-"""
+"""Hub settings: the versions of the branding of the hub and of which features are on, for the hub and for a project."""
 
 import sqlalchemy as sa
 from alembic import op
@@ -29,9 +9,9 @@ down_revision = "0036"
 branch_labels = None
 depends_on = None
 
-KINDS = ("branding", "features")  # tables_settings.KINDS
+KINDS = ("branding", "features")
 GLOBAL_KINDS_0036 = ("skill-bundle", "plugin-bundle")
-GLOBAL_KINDS = (*GLOBAL_KINDS_0036, "branding-image")  # what the hub holds outside any project
+GLOBAL_KINDS = (*GLOBAL_KINDS_0036, "branding-image")
 
 col = sa.column
 

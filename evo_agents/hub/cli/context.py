@@ -1,15 +1,4 @@
-"""``evo-agents hub context answers``: the confirmed answers loaded into the prompts of a project's runs, by week (plan
-active-context-answers), over GET /v1/projects/{p}/context-answers.
-
-It prints, for each of the last ``--weeks`` weeks (8 by default, the current one included, weeks start on Monday, UTC),
-the runs queued, the runs that loaded at least one answer and the answers loaded, to set the weeks after the policy
-revision that turned ``context.answers`` on against those before it (``evo-agents hub policy history``). Every member of
-the project reads it. The project is ``--project``, or the ``hub.project`` of the harness around the current directory.
-``--json`` prints what the hub answered. Standard library only, like the rest of the client.
-
-The command is a class of ``evo_agents.clikit`` (docs/structure.md, section Command classes): :class:`ContextAnswers`
-is the gateway to the route.
-"""
+"""``evo-agents hub context answers``: the confirmed answers loaded into a project's run prompts, by week."""
 
 from __future__ import annotations
 
@@ -46,6 +35,4 @@ class Answers(HubCommand):
         return Result(found, Views(Text(said), Table(self.columns, rows, bare=True)))
 
 
-CONTEXT = Group(  # hub context
-    "context", "what the hub puts into the prompt of a run: the confirmed answers loaded", [Answers()]
-)
+CONTEXT = Group("context", "what the hub puts into the prompt of a run: the confirmed answers loaded", [Answers()])

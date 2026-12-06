@@ -1,17 +1,4 @@
-"""``evo-agents hub memory push|pull|search|list|restore``: the client commands over ``evo_agents.hub.memory.core``.
-
-``push`` and ``pull`` take a working directory (default: the current one) or ``--all``, ``--dry-run`` to say what
-would change without writing anything here or on the hub, and ``--prune`` to let deletions cross. They print one
-summary line and the notes that need a person; ``--quiet`` prints nothing but conflicts and errors, on stderr, for
-the hooks that run them at every session. ``list --agent H`` shows the memories of agent profile H, which no pull
-brings here, and ``restore ID`` brings back one of those the hub archived, nobody having opened it for 30 days.
-Exit status 1 when a file could not be synced, 0 otherwise, conflicts
-included: a conflict is resolved by keeping both versions. Run inside a Claude Code session (CLAUDE_CODE_SESSION_ID),
-``push`` sends the audience of the session's label with each file, as the Stop hook does (``evo_agents.hub.hooks``).
-
-The commands are classes of ``evo_agents.clikit`` (docs/structure.md, section Command classes): :class:`Memories` is
-the gateway to /v1/memories, and :data:`MEMORY` their group.
-"""
+"""``evo-agents hub memory push|pull|search|list|restore``: sync memories with the hub."""
 
 from __future__ import annotations
 
@@ -27,7 +14,6 @@ from evo_agents.hub.client import HubError
 from evo_agents.hub.memory.core import AGENT_SINK, MemorySync, Report, well_formed
 from evo_agents.hub.memory.files import frontmatter
 
-# What push, pull and search print with --json (the contract, `evo-agents hub contract print`).
 SYNC_OUTPUT = returns_object("command", "hub", "dry_run", "counts", "places", "conflicts", "errors", "notes")
 MEMORY_KEYS = (
     "id",
@@ -177,7 +163,7 @@ class MemoryPush(HubCommand):
     def configure(self, parser: argparse.ArgumentParser) -> None:
         sync_arguments(parser, "every memory directory here", "turn files deleted here into tombstones on the hub")
         super().configure(parser)
-        SINK.add_to(parser)  # after --json, where it always was
+        SINK.add_to(parser)
 
     def run(self, ctx: HubContext) -> Result:
         return synced(ctx, "push")
@@ -193,7 +179,7 @@ class MemoryPull(HubCommand):
             parser, "every memory you see on the hub", "delete the files the hub deleted, when they did not change here"
         )
         super().configure(parser)
-        SINK.add_to(parser)  # after --json, where it always was
+        SINK.add_to(parser)
 
     def run(self, ctx: HubContext) -> Result:
         return synced(ctx, "pull")
@@ -212,7 +198,7 @@ class MemorySearch(HubCommand):
 
     def configure(self, parser: argparse.ArgumentParser) -> None:
         super().configure(parser)
-        SINK.add_to(parser)  # after --json, where it always was
+        SINK.add_to(parser)
 
     def run(self, ctx: HubContext) -> Result:
         args = ctx.args
