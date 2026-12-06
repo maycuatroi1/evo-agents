@@ -1,7 +1,4 @@
-"""One line for a worker as GET /v1/workers lists it (``evo-agents worker list``): whether it is online, its
-quarantine when it lost runs, the evo-agents its daemon runs, whether it updates itself to the tag nightly, the runs
-it holds, the free disk of its worktrees and each runtime's login, the networks it did not reach, and its last
-heartbeat. Standard library only."""
+"""One line for a worker as GET /v1/workers lists it (``evo-agents worker list``)."""
 
 from __future__ import annotations
 
@@ -54,9 +51,9 @@ def describe(worker: dict, now: datetime) -> str:
     if worker.get("agent_commit"):
         version += f" at {worker['agent_commit'][:7]}"
     shared = ", shared" if worker.get("shared") else ""
-    if worker.get("ready") is False:  # a node of a pool that takes no run now; an older hub says nothing of it
+    if worker.get("ready") is False:
         shared += f", not ready: {worker.get('ready_reason') or '?'}"
-    if worker.get("quarantined_until"):  # it lost runs and claims no new one until then; an older hub says nothing
+    if worker.get("quarantined_until"):
         shared += f", quarantined until {worker['quarantined_until']} ({worker.get('lost_runs', 0)} runs lost)"
     return (
         f"#{worker['id']} {worker['owner']}/{worker['name']} on {worker.get('hostname') or '?'}: {worker['status']}"

@@ -1,20 +1,4 @@
-"""The agents a daemon leaves behind when it dies, and how the next daemon stops them.
-
-A run's agent runs in a process group of its own (the rule of ``evo_agents.worker.adapter``), so it outlives a daemon
-killed with SIGKILL, by a person or by a service manager whose stop timeout ran out while the daemon waited for its
-runs. Nothing reads such an agent any more, yet it can go on working in its worktree, and a new attempt of its run may
-start next to it. So the daemon notes, in ``runs/<run>/agent.json`` (``WorkerHome.save_agent``), the agent each run
-starts: the pid of the leader of its process group, the group, and the leader's start time as ``ps`` prints it
-(``describe``); the file stays until the run ends on this machine. A daemon that starts treats every such file as an
-orphan, asks the hub about those runs in its first heartbeat (``daemon.Daemon``), and stops the group (``stop``):
-SIGTERM to the group and to the groups of the leader's descendants, then SIGKILL to what is left after STOP_GRACE
-seconds. A leader whose pid now belongs to a process that started at another time is not the agent: nothing is sent.
-An agent that ran in a container of a plugin's environment (``containers`` in agent.json) also has what is left of its
-run's containers removed through the engine (``evo_agents.worker.environments.remove_containers``), since a container
-can outlive the engine's client the process group held.
-
-Standard library only.
-"""
+"""The agents a daemon leaves behind when it dies, and how the next daemon stops them."""
 
 from __future__ import annotations
 
@@ -29,7 +13,7 @@ from evo_agents.infra.process import ProcessGroup
 from evo_agents.worker.environments import find_engine, remove_containers
 from evo_agents.worker.runtimes.common import descendants, kill_group
 
-STOP_GRACE = 10.0  # seconds an orphan's process group has to end on SIGTERM before SIGKILL
+STOP_GRACE_SECONDS = 10.0
 POLL = 0.1
 PS_TIMEOUT = 10.0
 
@@ -104,7 +88,7 @@ def _remove_containers(agent: dict) -> str:
     return f"; {removed} container(s) of environment {found.get('environment')} removed" if removed else ""
 
 
-async def stop(agent: dict, grace: float = STOP_GRACE) -> str:
+async def stop(agent: dict, grace: float = STOP_GRACE_SECONDS) -> str:
     stopped = await _stop_group(agent, grace)
     return stopped + await asyncio.to_thread(_remove_containers, agent)
 

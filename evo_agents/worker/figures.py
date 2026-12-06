@@ -1,16 +1,4 @@
-"""The figures a review run's worker counts in its worktrees before its agent starts, without any model: what lives in
-files rather than on the hub. ``evo_agents.hub.server.collect`` counts the rest.
-
-- ``reports``: the open items of the reports, in the markdown files under a ``reports`` directory of each repo: each
-  unchecked box (``- [ ]``), and each item of a list under a heading that names open work (OPEN_HEADING: "Việc còn
-  mở", "Open items", "Follow-ups", "TODO", "Nợ kỹ thuật", "Tech debt"), until the next heading of that level or
-  higher. Each with its repo, path and line, which ``code:REPO:PATH:LINE`` evidence cites as it is.
-- ``learned_skills``: the learned skills waiting for review, in a ``skills/_pending`` directory (continuous-learning
-  keeps them there), each with its repo and path.
-
-Standard library only; a file that cannot be read is passed over. At most MAX_FILES files are read per repo and
-MAX_ITEMS items kept in all.
-"""
+"""The figures a review run counts in its worktrees before its agent starts: open report items, pending skills."""
 
 from __future__ import annotations
 
@@ -50,7 +38,7 @@ def _files(root: Path, pattern: str):
 
 def open_items(text: str) -> list[tuple[int, str]]:
     found: list[tuple[int, str]] = []
-    under: int | None = None  # the level of the heading of open work the lines are under
+    under: int | None = None
     fence = False
     for number, line in enumerate(text.splitlines(), start=1):
         if line.lstrip().startswith(("```", "~~~")):
@@ -71,7 +59,7 @@ def open_items(text: str) -> list[tuple[int, str]]:
             found.append((number, _cut(unchecked.group(1))))
             continue
         item = ITEM.match(line)
-        if under is not None and item and not line[:1].isspace():  # an item of the list, not a note nested in one
+        if under is not None and item and not line[:1].isspace():
             found.append((number, _cut(item.group(1))))
     return found
 

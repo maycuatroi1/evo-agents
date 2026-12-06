@@ -1,21 +1,4 @@
-"""The daemon's doctor report (feature ``runs.DOCTOR_REPORT``; plan credential-sharing, criterion a6).
-
-When it starts and every ``runs.DOCTOR_EVERY_SECONDS`` (24 hours) the daemon runs the checks of ``evo-agents worker
-doctor`` (``doctor.examine``, the same as ``worker doctor --json``) on its machine, in a thread, and sends the findings
-to ``POST /v1/worker/doctor``: for each, the code, the severity and the detail the doctor prints, the detail redacted
-(``evo_agents.hub.redact``, the worker's token among the values) so a credential never leaves the machine. Neither the
-subject, the fix, the admins nor the PATH goes. The hub keeps the newest report; a worker narrowed to units of the org
-chart takes their members' runs only while it has no high finding (``evo_agents.hub.server.workers.service.doctor``).
-
-The daemon also sends one when a run of its own is over (``Daemon.doctor_due``, the runs that end within GATHER_SECONDS
-of the first making one report), when the hub's heartbeat answer says ``doctor_now``, and when the private keys of
-``~/.ssh`` are no longer those of its last report, which it looks at every LOOK_EVERY_SECONDS: a key the run of
-another worker of the user left there, or that worker moved out (``run_keys``), shows in the hub within minutes
-rather than a day (docs/workers.md, "Keys a run leaves").
-
-A hub of an older release answers 404: the daemon logs it once at info and tries again at the next turn. Any other
-failure is a warning, and the loop goes on.
-"""
+"""The daemon's periodic doctor report to the hub (docs/workers.md, Keys a run leaves)."""
 
 from __future__ import annotations
 
@@ -33,8 +16,8 @@ from evo_agents.worker.runner.common import first_of
 
 log = logging.getLogger(__name__)
 
-LOOK_EVERY_SECONDS = 120.0  # between two looks at ~/.ssh, so a key another worker's run left or moved is seen soon
-GATHER_SECONDS = 10.0  # runs that end within this of the first make one report
+LOOK_EVERY_SECONDS = 120.0
+GATHER_SECONDS = 10.0
 
 
 def examine_here(env: Mapping[str, str]) -> doctor.Report:
@@ -54,7 +37,7 @@ async def send_once(
 ) -> dict | None:
     try:
         report = await asyncio.to_thread(examine)
-    except Exception:  # a bug of a check must not end the daemon's loop
+    except Exception:
         log.exception("the doctor could not examine the machine")
         return None
     body = payload(report, secrets)
@@ -107,7 +90,7 @@ async def report_loop(
             if stopping.is_set():
                 return
             if due is not None and due.is_set():
-                with contextlib.suppress(asyncio.TimeoutError):  # runs that end close together make one report
+                with contextlib.suppress(asyncio.TimeoutError):
                     await asyncio.wait_for(stopping.wait(), gather)
                 break
             if loop.time() >= next_at:
@@ -122,6 +105,6 @@ async def _look(watch: Callable[[], object] | None) -> object:
         return None
     try:
         return await asyncio.to_thread(watch)
-    except Exception:  # a look that fails is no change
+    except Exception:
         log.debug("the doctor's look at ~/.ssh failed", exc_info=True)
         return None

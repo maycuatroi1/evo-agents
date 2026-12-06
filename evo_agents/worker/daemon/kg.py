@@ -1,11 +1,4 @@
-"""The night shift of a worker's daemon (``daemon``): keeping the graphs of the projects it is on duty for fresh.
-
-The heartbeat answer's ``kg_sync`` names the projects whose night shift this worker is on duty for: every
-``kg_sync.KG_SYNC_EVERY`` seconds, and at once when the hub took a run of one since the daemon last looked, it syncs
-their git sources whose ref is origin/<branch> and pushes the runs the hub lacks with its own token (``kg_sync``), one
-project at a time in a thread, under the lock of each checkout it fetches; each heartbeat says what the last look at
-each project found. EVO_WORKER_KG_SYNC=off turns it off: the daemon then neither says the feature nor sends the report.
-"""
+"""The night shift of a worker's daemon: keeping the graphs of the projects it is on duty for fresh."""
 
 from __future__ import annotations
 
@@ -30,10 +23,10 @@ class Graphs:
         self.daemon = daemon
         self.on = kg_sync.enabled(daemon.env)
         self.every = kg_sync.every(daemon.env)
-        self.sync: kg_sync.KgSync | None = None  # made once the loop runs, with the hub's URL and the token
-        self.duties: dict[str, str | None] = {}  # project -> when the hub last took a run of its graph
-        self.wake = asyncio.Event()  # made again as the daemon starts
-        self._wrong: dict[str, tuple] = {}  # project -> what went wrong at its last look
+        self.sync: kg_sync.KgSync | None = None
+        self.duties: dict[str, str | None] = {}
+        self.wake = asyncio.Event()
+        self._wrong: dict[str, tuple] = {}
 
     def report(self) -> dict | None:
         return self.sync.report(sorted(self.duties)) if self.sync is not None else None
@@ -88,7 +81,7 @@ class Graphs:
         daemon = self.daemon
         hub = Hub(daemon.config.url, daemon.token, headers={runs.PROTOCOL_HEADER: runs.PROTOCOL_VERSION})
         self.sync = kg_sync.KgSync(daemon.home.root, hub, lock=self._lock(loop), secrets=(daemon.token,))
-        looked: dict[str, tuple[float, str | None]] = {}  # project -> when the daemon looked, and the time it saw
+        looked: dict[str, tuple[float, str | None]] = {}
         while not daemon.stopping.is_set():
             self.wake.clear()
             for project, received in sorted(self.duties.items()):
@@ -106,13 +99,13 @@ class Graphs:
     async def _look(self, sync: kg_sync.KgSync, project: str) -> None:
         try:
             state = await asyncio.to_thread(sync.look, project, self._checkouts(project))
-        except Exception:  # a bug here must not end the loop
+        except Exception:
             log.exception("keeping the graph fresh failed", extra={"project": project})
             return
         failed = {sid: found.error for sid, found in state.sources.items() if found.status == "failed"}
         wrong = (state.error, sorted(failed.items()))
         level = logging.WARNING if (state.error or failed) and wrong != self._wrong.get(project) else logging.INFO
-        self._wrong[project] = wrong  # a failure that stays is warned of once, then logged at info
+        self._wrong[project] = wrong
         log.log(
             level,
             "graph looked at",

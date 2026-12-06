@@ -16,10 +16,10 @@ from evo_agents.worker.interactive.tmux import Tmux, session_name
 
 log = logging.getLogger("evo_agents.worker")
 
-DEFAULT_SIZE = (80, 24)  # columns and rows of the PTY until the browser says its size
-FIRST_FRAME_WAIT = 0.5  # seconds the bridge waits for the browser's size before it attaches
-CONNECT_TIMEOUT = 30.0  # seconds for the websocket's handshake
-PING_SECONDS = 30.0  # websocket pings, for the proxies between the worker and the hub
+DEFAULT_SIZE = (80, 24)
+FIRST_FRAME_WAIT_SECONDS = 0.5
+CONNECT_TIMEOUT_SECONDS = 30.0
+PING_SECONDS = 30.0
 CLOSE_GRACE = 10.0
 USER_AGENT = f"evo-agents-worker/{__version__}"
 
@@ -82,7 +82,7 @@ class WebTerminal:
                     max_msg_size=frames.MAX_FRAME_BYTES,
                     heartbeat=PING_SECONDS,
                 ),
-                CONNECT_TIMEOUT,
+                CONNECT_TIMEOUT_SECONDS,
             )
         except (TimeoutError, aiohttp.ClientError, OSError, ValueError) as exc:
             log.warning("terminal not connected to the hub", extra={"run_id": self.run_id, "error": type(exc).__name__})
@@ -109,10 +109,9 @@ class WebTerminal:
             f"\r\nWorker {self.worker} does not allow the web terminal: allow_web_terminal is off{where}.\r\n"
             f"On that machine, `evo-agents worker attach {self.run_id}` opens this session.\r\n"
         )
-        # The hub sends the browser's size first, when it knows it, and relays only once that is sent: a socket
-        # closed before it would take the message along.
+        # The hub relays only after it sent the browser's size: closing before that would lose this message.
         with contextlib.suppress(asyncio.TimeoutError):
-            await asyncio.wait_for(ws.receive(), FIRST_FRAME_WAIT)
+            await asyncio.wait_for(ws.receive(), FIRST_FRAME_WAIT_SECONDS)
         if ws.closed:
             return
         await ws.send_bytes(frames.frame(frames.OUTPUT, text.encode()))
@@ -126,8 +125,8 @@ class WebTerminal:
 
         size = DEFAULT_SIZE
         early: list[bytes] = []
-        try:  # the hub sends the browser's size first when it knows it
-            first = await asyncio.wait_for(ws.receive(), FIRST_FRAME_WAIT)
+        try:
+            first = await asyncio.wait_for(ws.receive(), FIRST_FRAME_WAIT_SECONDS)
         except TimeoutError:
             first = None
         if first is not None:

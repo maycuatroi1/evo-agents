@@ -31,7 +31,7 @@ class Updates:
             try:
                 held, orphans = len(daemon.runs), len(daemon.orphans)
                 restart = await daemon.updater.turn(held=held, orphans=orphans, worker=self.who())
-            except Exception:  # a bug here must not end the daemon
+            except Exception:
                 log.exception("self-update: the turn failed")
                 restart = False
             if restart and not daemon.stopping.is_set():

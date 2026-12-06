@@ -1,22 +1,4 @@
-"""The memory a worker's machine has left for one more run, read from cgroup v2 and /proc (``Claims._short_of_memory``).
-
-Several daemons can share a box and one memory limit: on Linux each runs in a cgroup whose ancestors may hold a
-``memory.high`` or ``memory.max`` (a systemd slice with ``MemoryHigh=8G``, say). Their slots add up to more agents
-than the limit fits, and a run claimed into a cgroup that sits at its limit stalls: Claude Code does not start within
-the 60 seconds its SDK gives it, git hangs, and the lease runs out. Slots alone cannot follow a box whose load swings
-with what each run's tests take, so before each claim the daemon reads:
-
-- the room of its cgroup chain: for each ancestor with a limit, the lower of ``memory.high`` and ``memory.max`` less
-  ``memory.current``, the least of them; and the machine's ``MemAvailable``; the room is the least of all these;
-- the memory stall: ``full avg60`` of ``memory.pressure`` of the cgroup whose room is least, else of the machine
-  (``/proc/pressure/memory``), the share of the last minute every task there waited on memory.
-
-It holds back (claims nothing) while the stall is at least ``memory_stall_max`` percent, or while the room is under
-``memory_floor_mb`` and the stall is at least ``ROOM_STALL_MIN``: page cache counts in ``memory.current`` and is given
-back on demand, so a cgroup near its limit that does not stall still takes runs. 0 turns either test off;
-``$EVO_WORKER_MEMORY_FLOOR_MB`` and ``$EVO_WORKER_MEMORY_STALL_MAX`` win over the config. A machine without cgroup v2
-or /proc (macOS) reads nothing and holds nothing back.
-"""
+"""The memory a worker's machine has left for one more run, read from cgroup v2 and /proc."""
 
 from __future__ import annotations
 
@@ -25,12 +7,12 @@ from pathlib import Path
 
 CGROUP_ROOT = Path("/sys/fs/cgroup")
 PROC = Path("/proc")
-MEMORY_FLOOR_MB = 1024  # WorkerConfig.memory_floor_mb by default
-MEMORY_STALL_MAX = 10.0  # WorkerConfig.memory_stall_max by default: percent of full avg60
-ROOM_STALL_MIN = 1.0  # under the floor, a stall of at least this percent holds back; below it the room is page cache
+MEMORY_FLOOR_MB = 1024
+MEMORY_STALL_MAX = 10.0
+ROOM_STALL_MIN = 1.0
 MB = 1024 * 1024
-FLOOR_VARIABLE = "EVO_WORKER_MEMORY_FLOOR_MB"  # wins over WorkerConfig.memory_floor_mb, as the disk reserve's does
-STALL_VARIABLE = "EVO_WORKER_MEMORY_STALL_MAX"  # wins over WorkerConfig.memory_stall_max
+FLOOR_VARIABLE = "EVO_WORKER_MEMORY_FLOOR_MB"
+STALL_VARIABLE = "EVO_WORKER_MEMORY_STALL_MAX"
 
 
 @dataclass(frozen=True)

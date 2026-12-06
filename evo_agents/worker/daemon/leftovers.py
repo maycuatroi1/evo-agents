@@ -1,13 +1,4 @@
-"""What a daemon before this one left (``daemon``), dealt with before any claim.
-
-At the start, the events a previous daemon left in the spool are sent, then the report that ends a run it ended on
-its local deadline (``runner.deadline``), and runs it left unfinished are marked ended,
-their tmux sessions closed and their credential sockets removed. A previous daemon that died with an agent started
-(``runs/<run>/agent.json``, ``orphans``) left it running: the first heartbeat that gets an answer also names those
-runs, and before any claim the daemon stops the process group of each one's agent, SIGTERM then SIGKILL. The run's
-worktree and its evo-run branch are removed when the hub no longer holds the run for this worker; a run parked, or
-done because a new run resumes it, keeps its worktree for that run. A run the hub still holds keeps it too.
-"""
+"""What an earlier daemon left (spooled events, unfinished runs, orphan agents), dealt with before any claim."""
 
 from __future__ import annotations
 
@@ -70,7 +61,7 @@ class Leftovers:
         stopped = await orphans.stop(orphan["agent"])
         with contextlib.suppress(OSError):
             await asyncio.to_thread(verify_jobs.stop_all, home.run_dir(run_id) / verify_jobs.JOBS_DIR)
-        record = home.load_run(run_id) or orphan.get("record")  # as _close_abandoned_runs left it
+        record = home.load_run(run_id) or orphan.get("record")
         if control.get("held"):
             what = "kept: the hub still holds the run for this worker, which cannot go on with it; its lease runs out"
         elif control.get("park"):
@@ -100,7 +91,7 @@ class Leftovers:
         home = self.daemon.home
         for record in home.load_runs():
             if record.get("finished_at") is None:
-                with contextlib.suppress(OSError):  # its leases went with that daemon; the hub takes them back
+                with contextlib.suppress(OSError):
                     socket_path(home, record["id"]).unlink(missing_ok=True)
                 record["finished_at"] = datetime.now(UTC).isoformat()
                 record["state"] = f"{record.get('state')} when the worker stopped"

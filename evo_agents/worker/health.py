@@ -1,27 +1,4 @@
-"""What the daemon's heartbeat says of the machine's health (plan hub-steward, criterion a3): the free disk of the drive
-that holds its worktrees, and whether each runtime is signed in.
-
-A runtime's login comes from its own status command, run with a timeout: ``claude auth status`` (JSON, ``loggedIn``),
-``codex login status`` (its exit status), ``opencode auth list`` (the credentials and environment variables it
-counts). Only the exit status and the shape of the answer are read: no credential is read, kept or sent, and the
-answer itself never leaves this module. ``ok``: signed in; ``unauthorized``: the command says it is not; ``missing``:
-the program is not on PATH; ``unknown``: no answer within LOGIN_TIMEOUT, or one this module cannot read.
-
-A worker whose runs authenticate with a model credential the hub leases them has no login of its own to show.
-``leased``: the machine's login is not ok, but the last agent of the runtime on this worker ran on such a lease and its
-account did not fail to authenticate (``with_leases``). The daemon keeps that per runtime in LEASED_FILE of its home,
-so a restart does not report the machine's login again; an agent whose lease was refused, or the next one with no
-lease, puts the machine's login back.
-
-The daemon looks at the logins with the runtimes, every ``daemon.RUNTIMES_EVERY`` seconds in a thread, so a heartbeat
-never waits for them; the disk is read at each look, which costs one statfs. Standard library only.
-
-The look also reads the machine's figures (plan worker-machine-health, criterion a1): ``machine_key`` (``m-`` and 16 hex
-of the sha256 of /etc/machine-id or the macOS IOPlatformUUID, never the raw id, None when unreadable), ``cpu`` (cores,
-the three load averages, PSI ``some avg60`` of /proc/pressure/cpu), ``memory`` (total, available, the room and stall
-the claims read, whether the daemon holds claims for memory and since when) and the drive's ``total_gb``. A figure that
-cannot be read is None and the rest goes on; each look reads them again, so none is older than a heartbeat.
-"""
+"""The machine's health in the daemon's heartbeat: free disk, each runtime's login and the machine's figures."""
 
 from __future__ import annotations
 
@@ -38,9 +15,9 @@ from pathlib import Path
 from evo_agents.hub.runs import core as runs
 from evo_agents.worker import memory_room
 
-LOGIN_TIMEOUT = 10.0  # seconds a runtime's status command may take
-LEASED = "leased"  # what the heartbeat says of a runtime whose runs authenticate with the hub's lease
-LEASED_FILE = "leased-logins.json"  # runtime -> whether its last agent authenticated with a lease
+LOGIN_TIMEOUT_SECONDS = 10.0
+LEASED = "leased"
+LEASED_FILE = "leased-logins.json"
 BINARIES = {"claude-code": "claude", "codex": "codex", "opencode": "opencode"}
 STATUS_COMMANDS = {
     "claude-code": ("auth", "status", "--json"),
@@ -98,7 +75,7 @@ READERS: dict[str, Callable[[subprocess.CompletedProcess], str]] = {
 }
 
 
-def login(runtime: str, *, path: str | None = None, timeout: float = LOGIN_TIMEOUT) -> str:
+def login(runtime: str, *, path: str | None = None, timeout: float = LOGIN_TIMEOUT_SECONDS) -> str:
     found = shutil.which(BINARIES[runtime], path=path)
     if found is None:
         return "missing"
@@ -276,7 +253,7 @@ __all__ = [
     "BINARIES",
     "LEASED",
     "LEASED_FILE",
-    "LOGIN_TIMEOUT",
+    "LOGIN_TIMEOUT_SECONDS",
     "disk",
     "load_leased",
     "cpu",

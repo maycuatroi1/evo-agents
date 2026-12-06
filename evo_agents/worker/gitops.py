@@ -1,61 +1,4 @@
-"""The git commands of a run, run as subprocesses of the daemon's event loop.
-
-Every command runs with ``GIT_TERMINAL_PROMPT=0`` (a push that would ask for a password fails instead of waiting)
-and ``LC_ALL=C`` (messages the daemon reads are in English), with a timeout, and fails with ``GitError`` carrying the
-end of git's own message. Nothing here forces a push, rewrites a commit the remote has, or merges: the one rewrite is
-the replay of a plan run's own commits, which the remote's branch lacks, on top of a default branch the remote moved on
-(``Replay``, below).
-
-``git``, ``fetch``, ``remote_tip`` and ``push`` take the environment to run git in (``env``): a run passes its own,
-whose ``GIT_CONFIG_*`` entries hand its leased origins to its credential helper (``credentials.git_config``); without
-one, git gets the environment of this process. A command the remote refused for want of a credential, or for a
-credential it does not take, fails with ``GitAuthError``, so the run can take its leases again and try once more
-(``credentials.RunCredentials.with_renewal``).
-
-``push`` refuses a repo's default branch (``PushRefused``), except in a plan run whose plan names that very branch for
-the repo: there the push goes ahead, never forced, and the answer says it was a default branch with the commits it
-added, for the notice ``push_default_branch`` the caller sends the run's owner (``push_notice``). A run of one step
-never pushes a default branch. A Builder of the Curator (kind ``curator``) pushes a branch ``curator/...`` alone, and a
-default branch never, whatever its plan names; a chat run its branch ``chat/<run>`` alone; a review run, a judge run and
-an author run push nothing. ``push``
-sends the push options it is given (``--push-option``), with which a push to GitLab opens a merge request.
-
-A run of one step does the same for the branch its plan's runs share (``push`` with a ``Replay`` and kind ``step``): other
-step runs push to it too, so a branch that went on while the run worked gets the run's commits on top of its tip, the
-step's verify runs again, and only a real conflict (or a failed verify) ends in ``PushConflict``, with the work kept on
-the side branch as above.
-
-On a default branch, a conflict of the replay in Markdown files alone is no real conflict: the lines of both sides are
-kept there (``git_replay``), the push goes on, and ``Pushed.merged`` names the files for the run's notes and notice. A
-run whose changed files the remote's tip already holds with that very content pushes nothing.
-
-A branch the remote moved past HEAD (it has HEAD in its history) is left alone: there is nothing to push. A default
-branch the plan names that the remote moved on while HEAD has commits of its own (``push`` with a ``Replay``, as
-``evo-agents worker step`` and the push at the end of a plan run call it) gets those commits on top of the remote's tip:
-they are replayed in a worktree of their own, the run's worktree moves to the result, the verify the replay names runs
-again there, and the result is pushed as a fast-forward, as many as REPLAY_TRIES times (``git_replay``). Only commits
-the remote's branch lacks are replayed: never one it has, and never one the run pushed to it before that the remote no
-longer has (someone took it out; putting it back is the owner's call). When the commits do not go on top (a conflict, a
-merge commit among them, changes of the worktree in the way) or the verify run again fails, the worktree goes back to
-HEAD as it was (unless that verify changed a file the remote's commits brought, which ``reset --keep`` will not
-overwrite: the worktree then stays at the replayed commit, and the conflict says so), HEAD is pushed to the replay's
-side branch (``evo-run/<run>``, ``SIDE_BRANCH``), the default branch is not touched, and ``push`` raises
-``PushConflict``, for the notice ``conflict_notice`` and the run's failure_cause ``push_conflict``. Any other branch the
-remote moved on is pushed as before, and the remote refuses it (``rejected``).
-
-A commit of a run (``commit_run``) holds only the run's own work. It leaves out, at any depth, the paths under
-RUN_COMMIT_EXCLUDES (what hooks of the owner's runtime write in a session's directory, such as the learned skills of
-``.claude/skills/.learned/`` and the CLI suggestions of ``.claude/cli-suggestions/_pending/``, and the worker's own
-``.evo-run/``), and every copy of a hub plan as the hub wrote it (``evo_agents.hub.mirror.hub_copy``): an export wrote
-it, not the agent, while a copy the agent edited stays in. So is a path of WORKER_MADE that HEAD lacks (a ``.venv``,
-or a link to a virtualenv elsewhere), which ``add_worktree`` also puts in the repository's info/exclude. Those paths
-are put back in the index as HEAD has them, whoever staged them, and named in the answer.
-
-``changed_paths``, what the watchdog of a run of the Curator compares with the charter's protected paths, leaves out
-the same paths while they are not committed: no commit of the run holds them, so a hook that writes there in the
-middle of a run (a Stop hook fires at each ``result``, and a run with a command in the background has several) does
-not stop it. A commit that holds one, which only the agent's own ``git commit`` makes, still counts.
-"""
+"""The git commands of a run, run as subprocesses of the daemon's event loop."""
 
 from __future__ import annotations
 
@@ -84,47 +27,36 @@ from evo_agents.infra.git import GitError as InfraGitError
 from evo_agents.worker.workspace import Workspace, folder_name, plan_branches  # noqa: F401 (callers import them here)
 
 TIMEOUT = 120.0
-NETWORK_TIMEOUT = 600.0  # fetch and push
-CLONE_TIMEOUT = 1800.0  # a clone of a repo a run needs and the worker has no checkout of
+NETWORK_TIMEOUT = 600.0
+CLONE_TIMEOUT = 1800.0
 MAX_MESSAGE = 2000
-DIFF_BYTES = 8 * 1024 * 1024  # the most of a run's diff read (``diff``), what the hub's run-diff blob takes
+DIFF_BYTES = 8 * 1024 * 1024
 DIFF_CHUNK = 64 * 1024
-PROTECTED = ("main", "master")  # never pushed, whatever the remote's default branch is
-SIDE_BRANCH = "evo-run/{id}"  # the remote branch a plan run's commits go to when they do not go on top of its default
-# What git prints when the remote refused a push that is no fast-forward: the branch moved on.
+PROTECTED = ("main", "master")
+SIDE_BRANCH = "evo-run/{id}"
 REJECTED = re.compile(
     r"\((?:non-fast-forward|fetch first)\)|tip of your current branch is behind"
     r"|behind its remote\W+(?:hint:\W*)?counterpart",
     re.IGNORECASE,
 )
-# The line of `git push --porcelain` for a ref the remote declined by a rule of its own (a pre-receive or update hook,
-# a protected branch, a ruleset such as GitHub's push protection of secrets), and its reason in parentheses.
 REMOTE_REJECTED = re.compile(r"^!\t\S+\t\[remote rejected\](?: \((?P<reason>[^\n]*)\))?$", re.MULTILINE)
-EXCLUDE_RESULT = f":(exclude){RESULT_DIR}"  # the agent's result file stays out of every commit
-# Directories no commit of a run holds, at any depth: learned skills and CLI suggestions a Stop hook of the owner's
-# Claude Code writes in the session's directory (continuous-learning, under .claude/; a copy of the learned skills
-# under .agents/ was found beside them in worktrees of a worker), and the worker's own files beside the agent's work.
+EXCLUDE_RESULT = f":(exclude){RESULT_DIR}"
+# Stop hooks of the owner's Claude Code write these in the session's directory, not the agent.
 RUN_COMMIT_EXCLUDES = (
     ".claude/skills/.learned/",
     ".claude/cli-suggestions/_pending/",
     ".agents/skills/.learned/",
     f"{RESULT_DIR}/",
 )
-# WORKER_MADE (``hub.runs``): what the worker, or the agent of a run, makes beside the work to run it, at any depth, a
-# virtualenv (``venvs``) or a link to one in a cache of the machine (``ln -s ~/.cache/<repo>-venv .venv``). A commit of a
-# run leaves out such a path that HEAD lacks, and each worktree's repository ignores it (``ignore_worker_files``), so
-# neither the worker's commit nor the agent's own ``git add --all`` takes it; one the repo tracks already stays the repo's.
-EXCLUDE_MARK = "# evo-agents worker: what a run makes beside the work"  # the block ignore_worker_files writes
-PATHS_PER_CALL = 200  # paths in one `git reset`, well within any argv limit
-RECOVERY_REFS = "refs/evo-recovery/"  # the WIP commits of a worktree removed with changes not committed (``save_wip``)
-WIP_IDENTITY = {"name": "evo-agents worker", "email": "worker@evo-agents.invalid"}  # when the machine sets none
-# What git prints when the remote did not take its credential, or it had none to send (GitHub, GitLab, any http).
+EXCLUDE_MARK = "# evo-agents worker: what a run makes beside the work"
+PATHS_PER_CALL = 200
+RECOVERY_REFS = "refs/evo-recovery/"
+WIP_IDENTITY = {"name": "evo-agents worker", "email": "worker@evo-agents.invalid"}
 AUTH_FAILURE = re.compile(
     r"Authentication failed|could not read (?:Username|Password)|Invalid username or password"
     r"|HTTP Basic: Access denied|returned error: 40[13]\b",
     re.IGNORECASE,
 )
-# What git prints when it has no identity to write into a commit: no user.name or user.email it can use.
 NO_IDENTITY = re.compile(
     r"Please tell me who you are|unable to auto-detect email address|empty ident name|Author identity unknown",
     re.IGNORECASE,
@@ -164,34 +96,31 @@ class PushConflict(GitError):
         self, message: str, *, branch: str, side_branch: str, head: str, onto: str, commits: tuple[str, ...]
     ) -> None:
         super().__init__(message)
-        self.branch = branch  # the default branch the push was for
-        self.side_branch = side_branch  # where the commits went instead
-        self.head = head  # the commit the side branch has
-        self.onto = onto  # the default branch's tip on the remote, which the commits did not go on top of
-        self.commits = commits  # the run's commits the default branch lacks, newest first, at most MAX_NOTICE_COMMITS
+        self.branch = branch
+        self.side_branch = side_branch
+        self.head = head
+        self.onto = onto
+        self.commits = commits
 
 
 @dataclass(frozen=True)
 class Replay:
-    scratch: Path  # where the worktree the commits are replayed in goes, for the replay alone
-    side_branch: str  # the remote branch HEAD goes to when the commits do not go on top: SIDE_BRANCH of the run
-    pushed: Collection[str] = ()  # commits the run pushed to the branch before; one the remote dropped is not replayed
-    # The verify run again in the worktree at the replayed HEAD it is given: why it failed (`x` exited 1), or None.
+    scratch: Path
+    side_branch: str
+    pushed: Collection[str] = ()
     verify: Callable[[str], Awaitable[str | None]] | None = None
 
 
 @dataclass(frozen=True)
 class Pushed:
-    branch: str  # the remote branch pushed to
-    head: str  # HEAD of the worktree, which the branch has now: it points at it, or at a commit after it
-    default: bool  # a default branch of the repo, which only a plan run whose plan names it pushes
-    changed: bool  # the push moved the branch; False when the branch had ``head`` already, and nothing was sent
-    commits: tuple[str, ...] = ()  # the commits it added to the branch, newest first, at most MAX_NOTICE_COMMITS
-    onto: str | None = None  # the remote's tip the run's commits were replayed on top of; None without a replay
-    replayed_from: str | None = None  # HEAD before the replay, whose commits ``head`` holds again; None without one
-    merged: tuple[
-        str, ...
-    ] = ()  # Markdown files of a default branch whose conflict the replay merged keeping both sides
+    branch: str
+    head: str
+    default: bool
+    changed: bool
+    commits: tuple[str, ...] = ()
+    onto: str | None = None
+    replayed_from: str | None = None
+    merged: tuple[str, ...] = ()
 
 
 def _env(base: Mapping[str, str] | None = None) -> dict[str, str]:
@@ -367,8 +296,8 @@ async def current_branch(cwd: Path) -> str | None:
 
 @dataclass(frozen=True)
 class Committed:
-    made: bool  # a commit was made
-    left_out: tuple[str, ...] = ()  # paths with changes kept out of it, relative to the work tree, sorted
+    made: bool
+    left_out: tuple[str, ...] = ()
 
 
 def excluded(path: str) -> bool:
@@ -460,7 +389,7 @@ async def diff(
     except TimeoutError:
         raise GitError(f"git diff gave no answer within {TIMEOUT:g}s") from None
     finally:
-        if proc.returncode is None:  # cut, timed out or cancelled: git stops here, with what it still has to write
+        if proc.returncode is None:
             with contextlib.suppress(ProcessLookupError):
                 proc.kill()
             await proc.wait()
@@ -523,7 +452,7 @@ async def has_commit(
     cwd: Path, tip: str, commit: str, branch: str, remote: str = "origin", *, env: Mapping[str, str] | None = None
 ) -> bool:
     if await rev(cwd, tip) is None:
-        with contextlib.suppress(GitError):  # the push that follows says what went wrong
+        with contextlib.suppress(GitError):
             await RunGit(cwd).arun(
                 "fetch", "--quiet", remote, f"refs/heads/{branch}", timeout=NETWORK_TIMEOUT, env=env, check=False
             )
@@ -682,7 +611,7 @@ async def merge_base(cwd: Path, first: str, second: str) -> str | None:
     return out.strip() if code == 0 and out.strip() else None
 
 
-DIFF_TEXT_LIMIT = 8 * 1024 * 1024  # the most of a judged diff read; a longer one is not judged in part
+DIFF_TEXT_LIMIT = 8 * 1024 * 1024
 
 
 async def diff_text(

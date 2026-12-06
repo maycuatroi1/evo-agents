@@ -1,40 +1,4 @@
-"""``evo-agents worker doctor [--json]``: what this machine holds or allows that a worker should not.
-
-A worker's agents run as its user with ``bypassPermissions``, and on a machine others administer, root reads every
-file of that user (docs/credentials.md). From 0.5.0 a worker needs no long-lived credential of its owner: the hub
-leases each run what it needs. The doctor says what the machine still holds, as findings, each with a code, a
-severity (high, medium, low), what was found and how to fix it:
-
-- ``other-admin`` (high): another account of the admin group, ``dscl . read /Groups/admin GroupMembership`` on
-  macOS, the groups sudo and wheel on Linux. Root and macOS's system accounts (``_name``) do not count.
-- ``home-readable``: the home, ``~/.evo`` or ``~/github`` readable by group or other. High when every account reads
-  it, medium when other members of its group do, low when only the mode of the home keeps them out.
-- ``machine-token-on-worker``: ``~/.evo/hub/token``. High when the hub's whoami says its login is an admin of the
-  hub, medium for a member or when the hub does not say, low when the hub refuses it (revoked or expired).
-- ``gh-token-file`` (high): an ``oauth_token`` in gh's ``hosts.yml``.
-- ``ssh-private-key`` (high): a private key under ``~/.ssh`` that opens without a passphrase
-  (``ssh-keygen -y -P "" -f``), or that ssh-keygen refuses because group or other can read it.
-- ``runtime-login-stored`` (medium): Claude Code still signed in (the keychain item ``Claude Code-credentials``,
-  ``~/.claude/.credentials.json``), Codex's ``~/.codex/auth.json``.
-- ``path-not-owned``: a directory on the service's PATH, or the binary of a runtime or its directory, owned by an
-  account other than the user and root, or writable by group or other. High, or medium when only administrators can
-  write it, since ``other-admin`` names them already.
-- ``ssh-key-of-run`` (medium): a private key a run left under ``~/.ssh``, which the worker moved to
-  ``~/.evo/keys-of-runs/run-<id>`` when the run was over (``evo_agents.worker.runner.keys``); the finding names the run.
-- ``git-identity`` (medium): no global ``user.name`` or ``user.email`` of git. The worker's own commits do without
-  (they take ``gitops.WIP_IDENTITY``), but a commit the agent makes itself fails ("Please tell me who you are").
-
-The service's PATH is the one the installed LaunchAgent or systemd unit sets, or else PATH as ``service install``
-would keep it. ``evo-agents worker doctor`` (``evo_agents.worker.cli.doctor``) exits 0 when no finding is high and 2
-when one is. A check that cannot run, such as one whose tool is not on PATH, is listed as not checked and changes no
-exit status. ``evo-agents worker service install`` runs the doctor, prints its high and medium findings as warnings,
-and installs all the same.
-
-The doctor reads the machine and changes nothing. It never prints a secret: a token or a key is named by its file or
-keychain item, and ``security`` is asked for the item's attributes only. Asking the hub whose ``~/.evo/hub/token`` it
-is sends that token to the hub it came from, as ``evo-agents hub whoami`` does. Standard library and the core
-package only.
-"""
+"""``evo-agents worker doctor``: what this machine holds or allows that a worker should not (docs/credentials.md)."""
 
 from __future__ import annotations
 
@@ -73,17 +37,17 @@ CODES = (
 )
 EXIT_CLEAN = 0
 EXIT_HIGH = 2
-TOOL_TIMEOUT = 10  # seconds for dscl, security and ssh-keygen
-WHOAMI_TIMEOUT = 5  # seconds for the hub to say whose ~/.evo/hub/token is
+TOOL_TIMEOUT_SECONDS = 10
+WHOAMI_TIMEOUT_SECONDS = 5
 DARWIN_ADMIN_GROUP = "admin"
 LINUX_ADMIN_GROUPS = ("sudo", "wheel")
-READ_DIRS = (".evo", "github")  # under the home, besides the home itself
+READ_DIRS = (".evo", "github")
 CLAUDE_KEYCHAIN_ITEM = "Claude Code-credentials"
-KEYCHAIN_NOT_FOUND = 44  # what `security find-generic-password` exits with when no item matches
+KEYCHAIN_NOT_FOUND = 44
 KEY_HEADER = re.compile(rb"-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----")
 KEY_HEAD_BYTES = 4096
 MAX_SSH_FILES = 500
-REFUSED_KEY = ("bad permissions", "UNPROTECTED PRIVATE KEY FILE")  # ssh-keygen on a key others can read
+REFUSED_KEY = ("bad permissions", "UNPROTECTED PRIVATE KEY FILE")
 
 
 class Unchecked(Exception):
@@ -100,7 +64,7 @@ class Group:
 class Finding:
     code: str
     severity: str
-    subject: str  # the account, path, host or runtime it is about
+    subject: str
     detail: str
     fix: str
 
@@ -172,7 +136,7 @@ def hub_whoami(url: str, token: str) -> dict:
     from evo_agents.hub.api import paths
     from evo_agents.hub.client import Hub
 
-    answer = Hub(url, token, timeout=WHOAMI_TIMEOUT).call("GET", paths.WHOAMI)
+    answer = Hub(url, token, timeout=WHOAMI_TIMEOUT_SECONDS).call("GET", paths.WHOAMI)
     return answer if isinstance(answer, dict) else {}
 
 
@@ -181,7 +145,7 @@ def _service_path(env: Mapping[str, str]) -> str:
 
     try:
         installed = service.manager().installed_environment().get("PATH")
-    except service.ServiceError:  # neither launchd nor systemd here
+    except service.ServiceError:
         installed = None
     return installed or service.service_path(env.get("PATH", ""))
 
@@ -221,11 +185,11 @@ class Machine:
                 capture_output=True,
                 text=True,
                 errors="replace",
-                timeout=TOOL_TIMEOUT,
+                timeout=TOOL_TIMEOUT_SECONDS,
                 env=dict(self.env),
             )
         except subprocess.TimeoutExpired:
-            raise Unchecked(f"{argv[0]} did not finish within {TOOL_TIMEOUT} seconds") from None
+            raise Unchecked(f"{argv[0]} did not finish within {TOOL_TIMEOUT_SECONDS} seconds") from None
         except OSError as exc:
             raise Unchecked(f"{argv[0]} did not run: {exc.strerror or exc}") from None
 
@@ -245,7 +209,7 @@ def admins(machine: Machine) -> list[str]:
     if machine.platform == "darwin":
         proc = machine.run("dscl", ".", "read", f"/Groups/{DARWIN_ADMIN_GROUP}", "GroupMembership")
         said = f"{proc.stdout}\n{proc.stderr}"
-        if "No such key" in said:  # a group without members
+        if "No such key" in said:
             return []
         if proc.returncode != 0:
             raise Unchecked(f"dscl exited {proc.returncode}: {_first_line(proc.stderr or proc.stdout)}")
@@ -308,7 +272,7 @@ def check_home_readable(machine: Machine, report: Report, admin_list) -> None:
         mode = stat.S_IMODE(info.st_mode)
         group = machine.group(info.st_gid) if mode & stat.S_IRGRP else None
         group_name = group.name if group is not None else f"gid {info.st_gid}"
-        readers = []  # who reads it once past the home
+        readers = []
         if mode & stat.S_IROTH:
             readers.append("other")
         if mode & stat.S_IRGRP and _reaches(group, machine):
@@ -436,7 +400,7 @@ def _gh_tokens(text: str) -> dict[str, list[str]]:
         data = yaml.safe_load(text)
     except yaml.YAMLError:
         data = None
-    if not isinstance(data, dict):  # gh could not read it either, but the token is there all the same
+    if not isinstance(data, dict):
         return {"": []} if re.search(r"^\s*oauth_token:\s*\S", text, re.M) else {}
     found: dict[str, list[str]] = {}
     for host, entry in data.items():
@@ -511,7 +475,7 @@ def check_ssh_keys(machine: Machine, report: Report, admin_list) -> None:
         return
     keys = _private_keys(root)
     for key in keys:
-        proc = machine.run("ssh-keygen", "-y", "-P", "", "-f", str(key))  # stdout, the public key, is dropped
+        proc = machine.run("ssh-keygen", "-y", "-P", "", "-f", str(key))
         shown = machine.shown(key)
         fix = (
             "Delete it here, and its public key wherever it is authorized (GitHub, GitLab, servers), or give it a "
@@ -556,7 +520,7 @@ def check_keys_of_runs(machine: Machine, report: Report, admin_list) -> None:
 
 def check_git_identity(machine: Machine, report: Report, admin_list) -> None:
     if shutil.which("git", path=machine.env.get("PATH", "")) is None:
-        return  # no git, no run: the daemon's own checks say so, and git-identity has nothing to read
+        return
     missing = []
     for key in ("user.name", "user.email"):
         proc = machine.run("git", "config", "--global", "--get", key)

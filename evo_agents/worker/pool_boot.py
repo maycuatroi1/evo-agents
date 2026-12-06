@@ -1,9 +1,4 @@
-"""How a new machine becomes a node of a worker pool: the join token ``worker join`` takes (``join_secret``: its
---token, or EVO_JOIN_TOKEN, so it stays out of the shell's history and the process list), and the cloud-init
-user-data ``worker pool user-data`` prints (``render_user_data``): ``deploy/worker/bootstrap.sh``, shipped in the
-package as ``evo_agents/worker/bootstrap.sh``, with the hub and the join token, or one token per agent, written in.
-Standard library only.
-"""
+"""How a new machine joins a worker pool: the join token and the cloud-init user-data."""
 
 from __future__ import annotations
 
@@ -15,7 +10,7 @@ from evo_agents.hub.client import HubError
 
 JOIN_TOKEN_ENV = "EVO_JOIN_TOKEN"
 AGENT_TOKENS_ENV = "EVO_AGENT_TOKENS"
-BOOTSTRAP = "bootstrap.sh"  # in evo_agents.worker, a copy of deploy/worker/bootstrap.sh
+BOOTSTRAP = "bootstrap.sh"
 SETTINGS_MARK = "# evo-bootstrap settings:"
 
 

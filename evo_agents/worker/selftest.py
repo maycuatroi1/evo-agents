@@ -1,28 +1,4 @@
-"""``evo-agents worker selftest --runtime NAME``: the runtime's adapter, for real, on a tiny prompt in a scratch git
-repository, the way the daemon drives it in a run (``start``, the events, ``wait``), without a hub.
-
-The agent is asked to create ``selftest.txt`` holding ``ok`` and to answer DONE, so the run shows that the agent works
-in its directory with the permissions of a run and that its events come through. Each event is printed as it comes,
-then a summary: the versions checked, how many events of each kind, the session id and how the turn ended. The exit
-status is 0 when the turn completed, at least one event came and the file holds ``ok``; 1 otherwise.
-
-``--background`` (Claude Code only) checks instead that a session waits for a command the agent runs in the
-background: the agent is asked to start ``sleep 20 && date -u`` with ``run_in_background``, end its turn without
-waiting, and write ``selftest.txt`` only once it is told the command finished. It passes when, on top of the above,
-the agent's turn ended while the command ran, the command's end came, and the file was written after it; it then
-prints ``Run done``.
-
-A real call spends the owner's quota, so the prompt is short and the reasoning effort of Claude Code and Codex is
-``low`` unless ``--effort`` says otherwise; ``--model`` names the model (opencode needs one when its configured
-default does not exist). The scratch repository is removed unless ``--keep`` is given.
-
-``--gateway URL`` runs the agent the way a run on a provider account's model goes, through a gateway route at URL
-(``<hub>/v1``, or a fake gateway's) with the token in EVO_SELFTEST_GATEWAY_TOKEN and ``--model`` as the gateway names
-it: the environment ``runtimes.gateway`` builds for the runtime's format from such a lease, and for Claude Code a
-config dir of its own in the scratch repository that holds no login.
-
-The command is ``evo_agents.worker.cli.selftest``; this module runs the test and reports it (``selftest``, ``report``).
-"""
+"""``evo-agents worker selftest``: a runtime's adapter run for real on a tiny prompt in a scratch repository."""
 
 from __future__ import annotations
 
@@ -56,14 +32,14 @@ BACKGROUND_PROMPT = (
     "replying STARTED, without creating any file. When you are told that it has finished, create a file named "
     f"{RESULT_FILE} in the current directory, containing exactly the word ok, then reply with the single word DONE."
 )
-BACKGROUND_RUNTIMES = ("claude-code",)  # the runtimes whose agent runs commands in the background
-WRITE_SLACK = 1.0  # seconds a file's time may be earlier than the end of the command it waited for
+BACKGROUND_RUNTIMES = ("claude-code",)
+WRITE_SLACK_SECONDS = 1.0
 DEFAULT_EFFORT = {"claude-code": "low", "codex": "low"}
 PACKAGES = {"claude-code": "claude-agent-sdk", "codex": "openai-codex", "opencode": "aiohttp"}
 DEFAULT_TIMEOUT = 300
-END_GRACE = 60.0  # seconds for an interrupted agent to end
+END_GRACE_SECONDS = 60.0
 LINE_CHARS = 120
-GATEWAY_TOKEN = "EVO_SELFTEST_GATEWAY_TOKEN"  # the token ``--gateway`` sends to the route
+GATEWAY_TOKEN = "EVO_SELFTEST_GATEWAY_TOKEN"
 _GIT = {
     "GIT_AUTHOR_NAME": "evo-agents selftest",
     "GIT_AUTHOR_EMAIL": "selftest@localhost",
@@ -85,8 +61,8 @@ class BackgroundWatch:
     def __init__(self) -> None:
         self.call_id: str | None = None
         self.started_at: float | None = None
-        self.turn_ended = False  # a turn ended while the command ran
-        self.ended_at: float | None = None  # wall-clock time its end came
+        self.turn_ended = False
+        self.ended_at: float | None = None
         self.status: str | None = None
 
     def see(self, event: AgentEvent) -> str | None:
@@ -135,7 +111,7 @@ class BackgroundWatch:
             written_at = (repo / RESULT_FILE).stat().st_mtime
         except OSError:
             return found
-        if written_at < self.ended_at - WRITE_SLACK:
+        if written_at < self.ended_at - WRITE_SLACK_SECONDS:
             found.append(f"the agent wrote {RESULT_FILE} before the background command ended")
         return found
 
@@ -232,13 +208,13 @@ async def selftest(
         if reader not in done:
             print(f"The agent ran past {timeout:g}s; interrupting it.")
             await adapter.interrupt()
-            done, _ = await asyncio.wait({reader}, timeout=END_GRACE)
+            done, _ = await asyncio.wait({reader}, timeout=END_GRACE_SECONDS)
             if reader not in done:
                 reader.cancel()
         try:
-            outcome = await asyncio.wait_for(adapter.wait(), END_GRACE)
+            outcome = await asyncio.wait_for(adapter.wait(), END_GRACE_SECONDS)
         except TimeoutError:
-            outcome = Outcome(False, f"{runtime} did not end within {END_GRACE:g}s")
+            outcome = Outcome(False, f"{runtime} did not end within {END_GRACE_SECONDS:g}s")
         return report(cls, runtime, adapter, outcome, counts, repo, watch)
     finally:
         if keep:

@@ -1,13 +1,4 @@
-"""The daemon's log: one JSON object per line in ``~/.evo/worker/worker.log`` (mode 0600, rotated at 10 MiB, five
-old files kept), and on stderr while it runs in the foreground.
-
-Lines go through the hub's ``JsonFormatter``, which removes worker tokens (``evw_...``), machine tokens, bearer
-credentials, pairing codes and the signatures of presigned URLs; the token the daemon holds is registered as a secret
-too, so it is masked wherever it shows up, and so is the value of every lease a run gets while a run holds it
-(``mask``, which ``credentials`` calls as each lease arrives, after ``configure``, and ``unmask`` once every run that
-held it gave it back). The daemon never logs the text of an agent's events
-or of a message from the owner: those go to the hub only. Standard library only.
-"""
+"""The daemon's JSON log file, with tokens and lease values masked."""
 
 from __future__ import annotations
 

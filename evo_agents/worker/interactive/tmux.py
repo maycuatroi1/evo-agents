@@ -17,10 +17,9 @@ from evo_agents.worker import platform as platforms
 from evo_agents.worker.runtimes import common
 
 SESSION_NAME = "evo-run-{id}"
-TMUX_SOCKET_VARIABLE = "EVO_WORKER_TMUX_SOCKET"  # a tmux server of the worker's own (tests use one)
-TMUX_TIMEOUT = 15.0  # seconds for one tmux command
-WINDOW = (200, 50)  # columns and rows of a new tmux session, until a client attaches
-# Variables the UI's script leaves as tmux sets them in the pane.
+TMUX_SOCKET_VARIABLE = "EVO_WORKER_TMUX_SOCKET"
+TMUX_TIMEOUT_SECONDS = 15.0
+WINDOW = (200, 50)
 KEPT_BY_TMUX = frozenset({"TERM", "TMUX", "TMUX_PANE", "COLUMNS", "LINES", "SHLVL", "PWD", "OLDPWD", "_"})
 _NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]*\Z")
 
@@ -75,7 +74,7 @@ class Tmux:
             raise TmuxError("tmux is not on PATH")
         return [self.binary, *(("-S", self.socket) if self.socket else ()), *args]
 
-    async def run(self, *args: str, timeout: float = TMUX_TIMEOUT) -> tuple[int, str]:
+    async def run(self, *args: str, timeout: float = TMUX_TIMEOUT_SECONDS) -> tuple[int, str]:
         proc = await asyncio.create_subprocess_exec(
             *self.argv(*args),
             stdin=asyncio.subprocess.DEVNULL,
@@ -90,10 +89,10 @@ class Tmux:
                 proc.kill()
             await proc.wait()
             return 124, f"tmux gave no answer within {timeout:g}s"
-        assert proc.returncode is not None  # communicate() waited for it
+        assert proc.returncode is not None
         return proc.returncode, out.decode(errors="replace").strip()
 
-    def run_sync(self, *args: str, timeout: float = TMUX_TIMEOUT) -> tuple[int, str]:
+    def run_sync(self, *args: str, timeout: float = TMUX_TIMEOUT_SECONDS) -> tuple[int, str]:
         try:
             done = subprocess.run(
                 self.argv(*args),

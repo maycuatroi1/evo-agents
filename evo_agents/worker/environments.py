@@ -1,38 +1,4 @@
-"""Where a run's agent runs on this worker: the seam of the environment providers (``docs/workers.md``, Environments).
-
-A run's claim names the environment its agent profile picked (``RunSpec.environment``, ``evo_agents.hub.profiles``):
-none for the worker's own machine, or the declaration of a plugin's environment (``evo_agents.plugins.run_environments``),
-a container image pinned by its digest. ``for_run`` gives the provider of each:
-
-- ``Host``, the default: the agent's program on the agent's PATH, with the agent's environment whole, as every run ran
-  before environments. Nothing changes for a run whose claim names no environment.
-- ``Container``: the agent's program runs in a container of the image, through Docker or Podman (``find_engine``:
-  ``EVO_WORKER_CONTAINER_ENGINE``, else docker, else podman on PATH), as this machine's user (``--user``, and
-  ``--userns=keep-id`` on rootless Podman), with ``--init``, ``--rm``, ``-i``, every capability dropped, no new
-  privileges, and ``--pull=never`` so it runs the image the preflight pulled by its digest. It mounts, each at its own
-  path, the run's worktree (the agent's directory), the git directory of each checkout a worktree in it belongs to,
-  so git works there, and a home of the run (``runs/<run>/container-home``, the container's HOME, which keeps the
-  runtime's sessions for the run's next agent), the directory of each agent pack built for the run, read-only
-  (``evo_agents.worker.packs``), then the declared mounts: a tmpfs, or a volume named
-  ``evo-<plugin>-<name>``. The network is the declaration's: ``none``, or ``outbound``, the engine's default network,
-  with nothing published but the port an agent serves the daemon on (opencode), bound to 127.0.0.1.
-
-  Only the run's own variables go in (``passed``): those its leases set (env leases; the run's git configuration
-  names a helper of this worker and stays out) and those the run, its runtime's adapter or the runtime's SDK set over
-  the daemon's environment. The daemon's own environment (its PATH and HOME, the owner's tokens and keys) never does:
-  the engine's client reads each value passed from its own environment (``-e NAME``), so no value is ever on a
-  command line. A program of the runtime (claude, opencode, codex, an ACP agent) is the image's, found on its PATH.
-
-The adapters build their command through ``Environment.program`` and ``Environment.command``, and a container's
-helper (CONTAINER_EXEC) picks the variables when the runtime starts, from the environment its SDK gives it. The
-containers of a run carry the labels of this worker and the run, so ``release`` removes what is left of them once an
-agent ends, and the next daemon does after one that died (``remove_containers``, ``evo_agents.worker.orphans``).
-
-``preflight`` checks, before the agent starts, what the run's preflight needs of the environment: a kind of run whose
-agent does not talk to this daemon through ``evo-agents worker`` (CONTAINER_KINDS), headless, an engine that answers,
-the image pulled by its digest, declared mounts clear of this worker's paths, and a network an opencode server can be
-reached on. Each problem fails the run with cause environment before its agent starts. Standard library only.
-"""
+"""Where a run's agent runs on this worker: the host, or a container of a plugin's environment."""
 
 from __future__ import annotations
 
@@ -50,20 +16,18 @@ from pathlib import Path
 from evo_agents.plugins.run_environments import HOST, ContainerEnvironment, Mount
 from evo_agents.worker.runner import traits as run_kinds
 
-ENGINE_VARIABLE = "EVO_WORKER_CONTAINER_ENGINE"  # docker, podman, or the path of either
+ENGINE_VARIABLE = "EVO_WORKER_CONTAINER_ENGINE"
 ENGINES = ("docker", "podman")
-CONTAINER_KINDS = run_kinds.CONTAINER_KINDS  # the kinds of run whose agent needs no `evo-agents worker` command
-HOME_DIR = "container-home"  # under runs/<run>: the container's HOME
-PROBE_TIMEOUT = 30.0  # seconds for `<engine> info` and `<engine> image inspect`
-PULL_TIMEOUT = 900.0  # seconds to pull an image
-RELEASE_TIMEOUT = 30.0  # seconds to list and remove what is left of a run's containers
-WORKER_LABEL = "dev.evo-agents.worker"  # a digest of this worker's home: two daemons of a machine keep apart
+CONTAINER_KINDS = run_kinds.CONTAINER_KINDS
+HOME_DIR = "container-home"
+PROBE_TIMEOUT = 30.0
+PULL_TIMEOUT = 900.0
+RELEASE_TIMEOUT = 30.0
+WORKER_LABEL = "dev.evo-agents.worker"
 RUN_LABEL = "dev.evo-agents.run"
 ENVIRONMENT_LABEL = "dev.evo-agents.environment"
 LISTEN_HOST = "0.0.0.0"  # where a server in a container listens; the engine publishes the port on 127.0.0.1 alone
-# Never passed into a container, whoever set them: the machine's own paths and sessions, the engine's client settings,
-# the daemon's home, and the run's git configuration (WITHHELD_PREFIXES), which names a credential helper of this
-# worker that the container does not have.
+# The host's paths, sessions, engine settings and git credential helper must never reach a container.
 WITHHELD = frozenset(
     {
         "PATH",
@@ -85,9 +49,6 @@ WITHHELD = frozenset(
 )
 WITHHELD_PREFIXES = ("GIT_CONFIG_",)
 _VARIABLE = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
-# The helper a container's command starts with: it reads the spec file the adapter's directory holds (the engine, the
-# options of `run`, what comes after them and the variables withheld), passes on every variable of the environment it
-# was given that is not withheld, by name, and executes the engine. Its own arguments after the spec go to the runtime.
 CONTAINER_EXEC = (
     "import json, os, re, sys\n"
     "spec = json.load(open(sys.argv[1], encoding='utf-8'))\n"
@@ -236,10 +197,10 @@ class Container(Environment):
         self.declaration = declaration
         self.name = declaration.environment
         self.run_id = int(run_id)
-        self.home = home  # the container's HOME, kept for the run
-        self.worker = worker  # WORKER_LABEL's value
-        self.base = base  # the daemon's environment, whose variables the container never gets
-        self.engine: str | None = None  # found by the preflight, or by the first command
+        self.home = home
+        self.worker = worker
+        self.base = base
+        self.engine: str | None = None
 
     def program(self, binary: str, env: Mapping[str, str]) -> str:
         return binary

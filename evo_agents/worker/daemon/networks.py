@@ -1,12 +1,4 @@
-"""The probes of the networks of the projects a worker takes runs for (plan workers-know-their-networks).
-
-The heartbeat answer names in ``networks`` each network of a project the worker takes runs for, with its host:port
-targets. The daemon connects to each target with TCP alone, sending nothing past the handshake and no credential,
-waiting at most ``CONNECT_TIMEOUT``, and closes the connection; it probes again every ``PROBE_EVERY``, in the
-background, so a slow probe never holds up a heartbeat. Each heartbeat reports the latest probe of every network the
-last answer named: green when every target took the connection, else red with why (dns, timeout, refused, no_route,
-or the errno's name). The hub gives the worker the label net=<name> while that probe is green and fresh.
-"""
+"""TCP probes of the networks of the projects a worker takes runs for."""
 
 from __future__ import annotations
 
@@ -24,11 +16,11 @@ if TYPE_CHECKING:
 
 log = logging.getLogger("evo_agents.worker")
 
-CONNECT_TIMEOUT = 5.0  # seconds a connection to a target may take, its name resolved
-PROBE_EVERY = 60.0  # seconds between probes; the hub counts a probe older than 5 minutes as none
-MAX_NETWORKS = 200  # the networks one answer names, at most (runs.MAX_PROBED_NETWORKS)
-MAX_TARGETS = 20  # the targets of one network, at most (runs.MAX_NETWORK_TARGETS)
-AT_ONCE = 16  # the connections a probe holds open at once
+CONNECT_TIMEOUT_SECONDS = 5.0
+PROBE_EVERY_SECONDS = 60.0
+MAX_NETWORKS = 200
+MAX_TARGETS = 20
+AT_ONCE = 16
 GREEN, RED = "green", "red"
 NO_ROUTE = {errno.EHOSTUNREACH, errno.ENETUNREACH, getattr(errno, "EHOSTDOWN", errno.EHOSTUNREACH)}
 
@@ -57,7 +49,7 @@ def error_of(exc: BaseException) -> str:
     return errno.errorcode.get(code, "error").lower() if isinstance(code, int) else "error"
 
 
-async def connect(target: str, timeout: float = CONNECT_TIMEOUT) -> str | None:
+async def connect(target: str, timeout: float = CONNECT_TIMEOUT_SECONDS) -> str | None:
     try:
         host, port = split_target(target)
     except ValueError:
@@ -89,7 +81,7 @@ def asked(value) -> list[dict]:
     return found
 
 
-async def probe(networks: list[dict], timeout: float = CONNECT_TIMEOUT) -> list[dict]:
+async def probe(networks: list[dict], timeout: float = CONNECT_TIMEOUT_SECONDS) -> list[dict]:
     gate = asyncio.Semaphore(AT_ONCE)
     targets = sorted({t for network in networks for t in network["targets"]})
 
@@ -120,7 +112,9 @@ async def probe(networks: list[dict], timeout: float = CONNECT_TIMEOUT) -> list[
 
 
 class NetworkProbes:
-    def __init__(self, daemon: Daemon | None = None, every: float = PROBE_EVERY, timeout: float = CONNECT_TIMEOUT):
+    def __init__(
+        self, daemon: Daemon | None = None, every: float = PROBE_EVERY_SECONDS, timeout: float = CONNECT_TIMEOUT_SECONDS
+    ):
         self.daemon = daemon
         self.every = every
         self.timeout = timeout

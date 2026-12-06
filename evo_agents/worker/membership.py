@@ -1,8 +1,4 @@
-"""This machine as a worker of a hub, and the member signed in on it: what ``worker join`` and ``worker register``
-send and keep, the hub as that member (``member_hub``, ``owner_hub``), and the repos of the worker's projects as the
-hub lists them (``refresh_repos``), and the hub's answers as the objects and arrays its routes send (``object_of``,
-``array_of``). The commands of ``evo_agents.worker.cli`` share these; standard library only.
-"""
+"""This machine as a worker of a hub and the member signed in on it, shared by the worker's commands."""
 
 from __future__ import annotations
 

@@ -1,19 +1,4 @@
-"""The floor S3 at a push (plan autonomy-levels, criterion a10): the worker never pushes a commit whose message or diff
-holds the value of one of the run's leases.
-
-Every push of the worker goes through ``gitops.send``, which calls ``check`` first. It reads the commits the push
-would send that the remote does not have yet (``git log -p SOURCE --not --remotes=REMOTE``, at most MAX_COMMITS) and
-looks for each lease value in their messages and in the lines their diffs add:
-
-- In the daemon, the values are those its runs hold (``credentials.held_values``).
-- In a command of a run's agent (``evo-agents worker step KEY done`` pushes from the agent's own process, which never
-  holds a value), it asks the daemon through the run's socket (``{"op": "leaks", "path", "source", "remote"}``), which
-  looks with the run's own values and answers the commit alone. A run without leases has no socket: nothing to look
-  for.
-
-A commit that holds one is a ``PushRefused`` naming the commit, never the value: rewrite it without the value (and
-rotate the credential if it left the machine) before the push. Values shorter than MIN_VALUE_CHARS are not looked for.
-"""
+"""Refuses a push whose commits hold the value of one of the run's leases."""
 
 from __future__ import annotations
 
@@ -24,7 +9,7 @@ from pathlib import Path
 
 MAX_COMMITS = 500
 MIN_VALUE_CHARS = 8
-MARK = "\x00evo-commit\x00"  # what git writes for MARK_FORMAT: a NUL never starts a line of a diff
+MARK = "\x00evo-commit\x00"  # a NUL never starts a line of a diff
 MARK_FORMAT = "%x00evo-commit%x00"
 LOG_TIMEOUT = 60.0
 
@@ -36,7 +21,6 @@ def leaked(log: str, values: Collection[str]) -> str | None:
     for chunk in log.split(MARK)[1:]:
         sha, _, rest = chunk.partition("\n")
         message, marker, diff = rest.partition("\ndiff --git ")
-        # The message and the lines the diff adds: a context line or a removed one is already on the remote.
         added = [line for line in (marker + diff).splitlines() if line.startswith("+") and not line.startswith("+++ ")]
         kept = "\n".join([message, *added])
         if any(secret in kept for secret in secrets):

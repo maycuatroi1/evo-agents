@@ -1,18 +1,4 @@
-"""The replay of a run's own commits on top of a branch the remote moved on, for ``gitops.push`` with a ``Replay``
-(the module docstring of ``gitops`` tells when it runs and what it never does).
-
-The commits are replayed with ``git rebase`` in a worktree of their own (``replay_commits``), the run's worktree moves
-to the result (``reset --keep``, so changes it has that the remote's commits do not touch stay), the verify the replay
-names runs again there, and the result is pushed as a fast-forward; a remote that moved on again before the push lands
-gets the same, REPLAY_TRIES times in all. When the commits do not go on top, HEAD goes to the replay's side branch and
-``push_replaying`` raises ``PushConflict``.
-
-On a default branch, a replay whose every conflicting path is a Markdown file (MARKDOWN) keeps the lines of both
-sides there (``git merge-file --union``, as the attribute ``merge=union`` does) and goes on; the push names those
-files (``Pushed.merged``). A conflict in any other file still ends in ``PushConflict``, and a branch that is not a
-default branch gets no such merge. A run whose every changed file already has that very content on the remote's tip
-(``_on_remote``) pushes nothing and ends as one whose branch has HEAD already.
-"""
+"""The replay of a run's own commits on top of a branch the remote moved on, for ``gitops.push``."""
 
 from __future__ import annotations
 
@@ -44,9 +30,9 @@ from evo_agents.worker.gitops import (
     without_hooks,
 )
 
-REPLAY_TRIES = 3  # replays of a run's commits onto a default branch the remote keeps moving on before the push lands
-MAX_CONFLICT_PATHS = 10  # paths of a replay's conflict its message names
-MARKDOWN = frozenset({".md", ".markdown"})  # suffixes of the files whose conflict a replay onto a default branch merges
+REPLAY_TRIES = 3
+MAX_CONFLICT_PATHS = 10
+MARKDOWN = frozenset({".md", ".markdown"})
 
 
 class Unreplayable(GitError):
@@ -71,14 +57,14 @@ async def push_replaying(
         if before == head or (before is not None and await has_commit(cwd, before, head, branch, remote, env=env)):
             return Pushed(branch, head, default, False, (), onto, original if head != original else None)
         if before is not None and not await is_ancestor(cwd, before, head):
-            if await rev(cwd, before) is None:  # has_commit fetched it; nothing replays onto a commit not here
+            if await rev(cwd, before) is None:
                 raise GitError(f"the tip {before[:12]} of {branch} on {remote} could not be fetched to replay onto")
             if await _on_remote(cwd, before, head) and await _move(cwd, before):
                 return Pushed(branch, before, default, False, (), before, original)
             head, found = await _replay(cwd, branch, remote, before, head, original, replay, default, env=env)
             merged = tuple(dict.fromkeys((*merged, *found)))
             onto = before
-            if head == before:  # every commit of the run was on the remote's branch already, as another commit
+            if head == before:
                 return Pushed(branch, head, default, False, (), onto, original, merged)
         commits = tuple(await new_commits(cwd, before, remote))
         try:
