@@ -107,6 +107,8 @@ async def pending_items(conn: AsyncConnection, batch_id: int) -> list:
             ap.c.handle,
             d.c.question,
             d.c.category,
+            d.c.owner_only,
+            d.c.credential_request,
             w.c.name.label("worker"),
             e.c.payload,
         )

@@ -73,7 +73,7 @@ principal, and acts once they approve; only that principal answers it (`docs/aut
 | `external_send` | sending anything to a service outside the machine and the repos' own remotes: mail, chat, issues, third-party APIs |
 | `spend_money` | anything that costs money beyond the runtime's own usage: paid APIs, cloud resources, purchases |
 | `architecture` | a design choice the plan leaves open that would change a contract it fixes (a schema, an API, a CLI surface, a seam) or cannot be undone; any other choice of design is the agent's |
-| `scope` | a change to what the plan delivers that no route avoids (an acceptance criterion, an invariant or a non-goal), or a block only the owner can lift; a choice the agent can undo with a commit, that changes no real data and spends nothing beyond the runtime, is the agent's |
+| `scope` | a change to what the plan delivers that no route avoids (an acceptance criterion, an invariant or a non-goal); a step that needs access the run does not have is asked with the reason `reach`; a choice the agent can undo with a commit, that changes no real data and spends nothing beyond the runtime, is the agent's |
 | `merge` | merging into a repo's default branch or the target branch of a pull or merge request (K5) |
 | `credential` | creating, rotating or revoking a credential: a token, a key, a secret, an account's password (K8) |
 | `access` | changing grants, autonomy ceilings or preferences, policies or agent profiles (K12) |
@@ -95,7 +95,8 @@ reaches a channel is Decisions on channels, below.
 
 So that the person asked can answer on a phone in one tap, a decision may also say why the agent recommends its
 option, whether the act it asks about can be undone and how, and what the question rests on (schema 0155,
-`evo_agents/hub/decision_asks.py`). Each field is optional, and a decision without them reads and answers as before.
+`evo_agents/hub/decision_asks.py`). Each field is optional in the schema, and a decision without them reads and answers
+as before; the hub requires some of them of a plan, author or chat run (Only what the owner alone can answer, below).
 
 | Field | What it holds |
 | --- | --- |
@@ -140,6 +141,42 @@ The audit row `decision.answer` ends `ends_run=ended` or `ends_run=finish`. The 
 and an answer with one sets no rule. Before this, a plan run's owner who chose "end the run" (runs
 #17514, #17527) saw the answer queue a resume, whose agent the worker sent back to the steps until it asked again, and
 had to cancel the runs by hand.
+
+### Only what the owner alone can answer
+
+An agent asks its owner only what the owner alone can answer (plan owner-asked-only-owner-calls, schema 0303,
+`decision_asks.OWNER_ONLY_REASONS`). A question of a plan run, an author run or a chat run says why with
+`owner_only`, one of:
+
+| Reason | The question is about |
+| --- | --- |
+| `product_scope` | what the product does or leaves out, its priorities |
+| `people` | who is responsible or approves, or a message to a real person |
+| `money` | spending money, buying a machine, a price |
+| `irreversible` | an act on real data or a real environment that cannot be undone |
+| `legal_privacy` | personal data, a license, compliance |
+| `owner_voice` | a story, a taste or content only the owner has |
+| `physical` | something a person must do in the physical world |
+| `reach` | a step that needs access the run does not have |
+| `card` | a class of action the run's autonomy card leaves at ask (`docs/autonomy.md`) |
+
+Every other choice is the agent's: it makes it and writes the choice, why and how to undo it on a line that starts
+with `Decision:`, in the evidence of the step (in a chat run, in its reply). The hub enforces it at the ask
+(`evo_agents/hub/server/decisions/service/asks.py`, `admit_owner_only`):
+
+- a question with no reason is 409, and the message tells the agent to decide itself and write the `Decision:` line;
+- the reason `card` is 409 unless the run's card leaves the question's class at ask: never for `architecture`,
+  `scope` or `triage`, which belong to no class, nor for a run without a card;
+- a question of `scope`, `architecture` or `triage` also carries `recommended` with `recommended_reason` (but for the
+  reasons `owner_voice` and `physical`, which the agent cannot recommend for) and `reversible`, true with `undo` or
+  false; otherwise 422. So the autopilot of a project can answer the ones that can be undone
+  (`docs/autonomy.md`, Decisions that do not wait on the owner).
+
+A credential request and a wait carry no reason, and a task run asks as before. `evo-agents worker ask` and
+`evo-agents worker triage ask-owner` take `--owner-only REASON`; the Orchestrator's `ask-owner` (a triage or ops
+thread) is held to the rule of a chat run. The decision keeps the reason in `decisions.owner_only`, `null` for a
+question asked without one or before schema 0303; the decision routes, `--json` and `evo-agents hub decision show`
+(`owner-only`) show it. The prompts of plan, author and chat runs list the reasons (`decision_asks.OWNER_ONLY_RULE`).
 
 ### Its life, and the run's
 
@@ -690,7 +727,7 @@ For the worker holding a plan run (or, for `decisions`, an author run), with its
 
 | Route | Body | Answer |
 | --- | --- | --- |
-| `POST /v1/worker/runs/{id}/decisions` | `category`, `question` (at most 2,000 characters), `context` (markdown, at most 16 KiB), `options` (2 to 6 of `{key, label, description}`, keys unique), `recommended` (a key), `step_key` (a step of the plan), and, each optional, `recommended_reason`, `reversible`, `undo` and `evidence` (Why the agent recommends, above) | 201, the decision; 422 for a category not listed above (a chat run's is `triage` alone), a step the plan does not have, a step of an author run that has put no plan, a reason without `recommended`, `undo` without `reversible` true, or a ref of evidence in no form above; 409 when the run has 20 decisions open |
+| `POST /v1/worker/runs/{id}/decisions` | `category`, `question` (at most 2,000 characters), `context` (markdown, at most 16 KiB), `options` (2 to 6 of `{key, label, description}`, keys unique), `recommended` (a key), `step_key` (a step of the plan), and, each optional, `recommended_reason`, `reversible`, `undo` and `evidence` (Why the agent recommends, above), and `owner_only` (Only what the owner alone can answer, above) | 201, the decision; 409 for a question of a plan, author or chat run without `owner_only`, or with `card` for a class not at ask; 422 for a question of scope, architecture or triage of such a run without a recommendation or `reversible`, for a category not listed above (a chat run's is `triage` alone), a step the plan does not have, a step of an author run that has put no plan, a reason without `recommended`, `undo` without `reversible` true, or a ref of evidence in no form above; 409 when the run has 20 decisions open |
 | `POST /v1/worker/runs/{id}/notices` | `kind` (of `NOTICE_KINDS`), `title` (one line, at most 200 characters), `body` (at most 16 KiB), `repo` (one of the run's repos), `branch`, `commits` (at most 100) | 201, the notification |
 
 A decision leaves a `system` event in the run's log, and so does a notice. The hub sends `plan_finished` itself when a

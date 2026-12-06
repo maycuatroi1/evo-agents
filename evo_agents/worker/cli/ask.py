@@ -16,6 +16,15 @@ from evo_agents.worker.outputs import files as output_files
 from evo_agents.worker.runner import traits as run_kinds
 from evo_agents.worker.runner.decisions import asked_approval, asked_options, credential_request, noted_decision
 
+OWNER_ONLY_ARG = Arg(
+    "--owner-only",
+    metavar="REASON",
+    choices=decision_asks.OWNER_ONLY_REASONS,
+    help="why only the owner can answer it: "
+    + "; ".join(f"{name}, {text}" for name, text in decision_asks.OWNER_ONLY_TEXT.items())
+    + ". A plan, author or chat run gives one with every question but a credential request; the hub refuses one "
+    "without it, and the choice is then yours",
+)
 NO_RECOMMENDED = (
     "warning: no --recommended: the person may answer on a phone with one tap when you recommend an option "
     "(--recommended KEY) and say why (--recommended-reason TEXT). The decision is asked without one."
@@ -39,6 +48,8 @@ def ask_body(ctx: AgentRunContext, request: dict | None) -> dict:
     context = read_text(args.context_file, "context", runs.MAX_DECISION_CONTEXT_BYTES) if args.context_file else None
     if context is not None:
         body["context"] = context
+    if args.owner_only is not None:
+        body["owner_only"] = args.owner_only
     if args.recommended is not None:
         body["recommended"] = args.recommended
     body.update(decision_extras(args.recommended, args.recommended_reason, args.reversible, args.undo, args.evidence))
@@ -111,6 +122,7 @@ class Ask(AgentCommand):
             action="store_true",
             help="with --category credential: the owner's account on the hub, so `evo-agents hub ...` runs as them",
         ),
+        OWNER_ONLY_ARG,
         Arg("--recommended", metavar="KEY", help="the key of the option you recommend"),
         Arg(
             "--recommended-reason",

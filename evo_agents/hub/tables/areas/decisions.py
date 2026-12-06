@@ -64,12 +64,17 @@ def decision_tables(metadata: MetaData) -> tuple[Table, Table]:
         when("reversed_at"),
         Column("merged_into", BigInteger),
         Column("rule_id", BigInteger),
+        Column("owner_only", Text),
+        Column("precedent_id", BigInteger),
         ForeignKeyConstraint(["answered_by"], ["users.id"], ondelete="RESTRICT", name="decisions_answered_by_fkey"),
         ForeignKeyConstraint(["asked_of"], ["users.id"], ondelete="RESTRICT", name="decisions_asked_of_fkey"),
         ForeignKeyConstraint(["project_id"], ["projects.id"], ondelete="RESTRICT", name="decisions_project_id_fkey"),
         ForeignKeyConstraint(["run_id"], ["runs.id"], ondelete="CASCADE", name="decisions_run_id_fkey"),
         ForeignKeyConstraint(["awaits_run_id"], ["runs.id"], ondelete="SET NULL", name="decisions_awaits_run_id_fkey"),
         ForeignKeyConstraint(["merged_into"], ["decisions.id"], ondelete="SET NULL", name="decisions_merged_into_fkey"),
+        ForeignKeyConstraint(
+            ["precedent_id"], ["decisions.id"], ondelete="SET NULL", name="decisions_precedent_id_fkey"
+        ),
         ForeignKeyConstraint(
             ["rule_id"], ["decision_rules.id"], ondelete="SET NULL", name="decisions_rule_id_fkey", use_alter=True
         ),

@@ -6,11 +6,12 @@ from __future__ import annotations
 
 from datetime import timedelta
 
-from sqlalchemy import BigInteger, Text, and_, case, false, func, insert, literal, or_, select, true, update
+from sqlalchemy import BigInteger, Text, and_, case, exists, false, func, insert, literal, or_, select, true, update
 from sqlalchemy.ext.asyncio import AsyncConnection
 from sqlalchemy.ext.compiler import compiles
 from sqlalchemy.sql import Select
 
+from evo_agents.hub import decision_asks
 from evo_agents.hub.runs import core as runs
 from evo_agents.hub.tables import core as tables
 
@@ -40,6 +41,7 @@ def shown():
         d.c.reversible,
         d.c.undo,
         d.c.evidence,
+        d.c.owner_only,
         d.c.state,
         owner.c.login.label("owner"),
         asked.c.login.label("asked_of"),
@@ -56,6 +58,7 @@ def shown():
         d.c.reversed_at,
         d.c.merged_into,
         d.c.rule_id,
+        d.c.precedent_id,
         d.c.wake_at,
         d.c.wake_on,
         d.c.credential_request,
@@ -438,6 +441,7 @@ async def locked_for_hub(conn: AsyncConnection, decision_id: int):
         d.c.reversed_at,
         d.c.credential_request,
         d.c.approval,
+        d.c.owner_only,
     )
     return (await conn.execute(query.where(d.c.id == decision_id).with_for_update())).one()
 
@@ -453,11 +457,26 @@ async def remind_due(
     query = (
         select(d.c.id)
         .join_from(d, r, r.c.id == d.c.run_id)
-        .where(*_late(never), d.c.project_id == project_id, d.c.reminded_at.is_(None), late)
+        .where(*_late(never), d.c.project_id == project_id, d.c.reminded_at.is_(None), late, ~_with_orchestrator())
         .order_by(d.c.id)
         .limit(batch)
     )
     return list((await conn.execute(query)).scalars())
+
+
+def _with_orchestrator():
+    d, i, b = tables.decisions, tables.ops_items, tables.ops_batches
+    live = (
+        select(i.c.id)
+        .join(b, b.c.id == i.c.batch_id)
+        .where(i.c.decision_id == d.c.id, i.c.state == "pending", b.c.state.in_(("open", "ready", "running")))
+    )
+    return and_(_for_orchestrator(), exists(live))
+
+
+def _for_orchestrator():
+    d = tables.decisions
+    return or_(d.c.owner_only == decision_asks.REACH_REASON, d.c.credential_request.is_not(None))
 
 
 async def lock_to_remind(conn: AsyncConnection, decision_id: int):
@@ -544,6 +563,44 @@ async def hub_row(conn: AsyncConnection, decision_id: int):
         .where(d.c.id == decision_id)
     )
     return (await conn.execute(query)).one()
+
+
+async def asked_row(conn: AsyncConnection, decision_id: int):
+    d, r, p = tables.decisions, tables.runs, tables.projects
+    query = (
+        select(
+            d.c.run_id,
+            r.c.kind,
+            d.c.project_id,
+            p.c.name,
+            d.c.plan_id,
+            d.c.step_key,
+            d.c.category,
+            d.c.question,
+            d.c.state,
+            asked_person().label("asked"),
+        )
+        .join_from(d, r, r.c.id == d.c.run_id)
+        .join(p, p.c.id == d.c.project_id)
+        .where(d.c.id == decision_id)
+    )
+    return (await conn.execute(query)).one_or_none()
+
+
+async def held_for_ops(conn: AsyncConnection, thread_id: int) -> list[int]:
+    d, i, b = tables.decisions, tables.ops_items, tables.ops_batches
+    query = (
+        select(d.c.id)
+        .select_from(i.join(b, b.c.id == i.c.batch_id).join(d, d.c.id == i.c.decision_id))
+        .where(
+            b.c.thread_id == thread_id,
+            i.c.state == "pending",
+            d.c.state == "open",
+            _for_orchestrator(),
+        )
+        .order_by(d.c.id)
+    )
+    return list((await conn.execute(query)).scalars())
 
 
 async def recommended_reason(conn: AsyncConnection, decision_id: int) -> str | None:
@@ -688,6 +745,45 @@ async def merged_count(conn: AsyncConnection, decision_id: int) -> int:
     d = tables.decisions
     query = select(func.count()).select_from(d).where(d.c.merged_into == decision_id, d.c.state == "open")
     return (await conn.execute(query)).scalar_one()
+
+
+async def precedents(
+    conn: AsyncConnection,
+    project_id: int,
+    run_id: int,
+    category: str,
+    asked: int,
+    days: int,
+    hub_vias: tuple[str, ...],
+    limit: int,
+) -> list:
+    d, r = tables.decisions, tables.runs
+    query = (
+        select(d.c.id, d.c.question, d.c.options, d.c.answer_option, d.c.answer_text)
+        .join_from(d, r, r.c.id == d.c.run_id)
+        .where(
+            d.c.project_id == project_id,
+            d.c.run_id != run_id,
+            d.c.state == "answered",
+            d.c.category == category,
+            asked_person() == asked,
+            d.c.answered_by.is_not(None),
+            or_(d.c.answered_via.is_(None), d.c.answered_via.not_in(hub_vias)),
+            d.c.answered_at >= func.now() - timedelta(days=days),
+            d.c.credential_request.is_(None),
+            d.c.approval.is_(None),
+            d.c.wake_at.is_(None),
+            r.c.kind != "local",
+        )
+        .order_by(d.c.answered_at.desc(), d.c.id.desc())
+        .limit(limit)
+    )
+    return list((await conn.execute(query)).all())
+
+
+async def set_precedent(conn: AsyncConnection, decision_id: int, precedent_id: int) -> None:
+    d = tables.decisions
+    await conn.execute(update(d).values(precedent_id=precedent_id).where(d.c.id == decision_id))
 
 
 async def live_rules(conn: AsyncConnection, project_id: int, category: str) -> list:

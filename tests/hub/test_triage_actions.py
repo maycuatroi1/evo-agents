@@ -93,6 +93,23 @@ def test_triage_rerun_of_a_cause_with_no_policy_or_a_guess_the_agent_did_not_con
         assert rerun(client, worker2, agent2, cause_confirmed=True).status_code == 201
 
 
+def test_triage_rerun_of_a_verify_the_code_failed_takes_the_commit_that_fixes_it(client, hub, hub_db):
+    worker, run_id, agent = setup(client, hub, hub_db, cause="verify_failed")
+    refused = rerun(client, worker, agent, reason="the parser was wrong")
+    assert refused.status_code == 422 and "--fixed COMMIT" in refused.json()["message"]
+    assert rerun(client, worker, agent, reason="the parser was wrong", fixed="not a sha").status_code == 422
+    done = rerun(client, worker, agent, reason="the parser was wrong", fixed="a1b2c3d")
+    assert done.status_code == 201, done.text
+    assert "after fix a1b2c3d" in said(client, hub, hub_db, run_id)[-1]
+
+
+def test_triage_rerun_of_a_branch_or_a_push_that_moved_on_is_the_agents(client, hub, hub_db):
+    worker, run_id, agent = setup(client, hub, hub_db, cause="push_conflict")
+    done = rerun(client, worker, agent, reason="rebased the run's commits onto the branch")
+    assert done.status_code == 201, done.text
+    assert "(cause push_conflict)" in said(client, hub, hub_db, run_id)[-1]
+
+
 def test_triage_rerun_is_for_the_agent_of_a_chat_run_only(client, hub, hub_db):
     worker = chat_worker(client, hub["owner"], "mac-mini", slots=4, pool=PROJECT)
     step_run = dispatched(client, hub["owner"], [2])[0]["id"]

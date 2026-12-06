@@ -102,7 +102,7 @@ def test_autonomy_level_hook_act_in_notify_tells_the_principal(client, hub, hub_
 def test_autonomy_level_hook_act_in_ask_needs_an_answered_decision_of_the_class(client, hub, hub_db):
     pref(client, hub["owner"], K9="ask")
     run_id, _ = plan_run(client, hub["owner"], worker := autonomy_worker(client, hub["owner"]))
-    asked = {"category": "delete_data", "question": "Drop the table users?", "options": OPTIONS}
+    asked = {"category": "delete_data", "question": "Drop the table users?", "options": OPTIONS, "owner_only": "card"}
     decision = client.post(f"/v1/worker/runs/{run_id}/decisions", json=asked, headers=worker["headers"])
     assert decision.status_code == 201, decision.text
     decision_id = decision.json()["id"]

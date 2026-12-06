@@ -2,12 +2,15 @@
 
 import { useTranslations } from "next-intl";
 
-import type { Decision } from "./queries";
+import { type Decision, type HubVia, hubVia } from "./queries";
 
 export function AnsweredBy({ decision }: { decision: Decision }) {
   const t = useTranslations("inbox.decision");
   if (decision.answered_by === null && decision.category === "wait") return <span data-testid="decision-woke">{t("woke")}</span>;
-  if (decision.answered_by === null && (decision.answered_via === "autopilot" || decision.answered_via === "rule")) return <span data-testid="decision-by-hub">{t("byHub")}</span>;
+  const via = hubVia(decision);
+  if (decision.answered_by === null && via !== null) {
+    return <span data-testid="decision-by-hub">{via === "orchestrator" ? t("byOrchestrator") : t("byHub")}</span>;
+  }
   return t.rich("answeredBy", {
     login: decision.answered_by ?? decision.owner,
     who: (chunks) => <span className="font-mono text-foreground">{chunks}</span>,
@@ -18,10 +21,18 @@ function channelName(kind: string): string {
   return kind.charAt(0).toUpperCase() + kind.slice(1);
 }
 
+function hubWords(t: ReturnType<typeof useTranslations<"inbox.decision">>, via: HubVia, decision: Decision): string {
+  if (via === "rule") return t("viaRule", { rule: decision.rule_id ?? 0 });
+  if (via === "precedent") return t("viaPrecedent", { id: decision.precedent_id ?? 0 });
+  if (via === "orchestrator") return t("viaOrchestrator");
+  return t("viaAutopilot");
+}
+
 export function AnswerVia({ decision }: { decision: Decision }) {
   const t = useTranslations("inbox.decision");
-  if (decision.reversed_at || decision.answered_via === "autopilot" || decision.answered_via === "rule") {
-    const words = decision.reversed_at ? t("reversed") : decision.answered_via === "rule" ? t("viaRule", { rule: decision.rule_id ?? 0 }) : t("viaAutopilot");
+  const hub = hubVia(decision);
+  if (decision.reversed_at || hub !== null) {
+    const words = decision.reversed_at || hub === null ? t("reversed") : hubWords(t, hub, decision);
     return (
       <p className="text-sm text-pretty" data-testid="decision-answer-via" data-via={decision.answered_via ?? undefined}>
         {words}

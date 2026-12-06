@@ -323,6 +323,13 @@ async def ops_config(conn: AsyncConnection, project_id: int) -> OpsConfig:
     return read_ops(await default_system_spec(conn, project_id))
 
 
+async def holds_decisions(conn: AsyncConnection, project_id: int) -> bool:
+    s = tables.agent_systems
+    query = select(s.c.spec, s.c.ops_paused_at).where(s.c.project_id == project_id, s.c.is_default)
+    row = (await conn.execute(query)).one_or_none()
+    return row is not None and row.ops_paused_at is None and read_ops(row.spec).enabled
+
+
 async def enqueue(conn: AsyncConnection, project_id: int, config: OpsConfig, event_id: int | None, cause: Cause) -> int:
     b, i = tables.ops_batches, tables.ops_items
     closes_at = func.now() + timedelta(minutes=int(config.debounce_minutes))
@@ -501,6 +508,7 @@ __all__ = [
     "default_system_spec",
     "enqueue",
     "health_causes",
+    "holds_decisions",
     "idle_logins",
     "lease_runtimes",
     "leasable_runtimes",

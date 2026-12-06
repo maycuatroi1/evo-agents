@@ -9,6 +9,8 @@ from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
 from evo_agents.hub import hub_events, triage_rules
 from evo_agents.hub.runs import core as runs
+from evo_agents.hub.server.decisions import repository as decisions
+from evo_agents.hub.server.decisions.service.asks import pass_on
 from evo_agents.hub.server.notifications.service.notifier import NOTIFIER
 from evo_agents.hub.server.ops.models.rules import ORCHESTRATOR, REDELIVER
 from evo_agents.hub.server.ops.models.threads import (
@@ -138,6 +140,9 @@ async def settle_batch(conn: AsyncConnection, system: OpsSystem, batch) -> str |
         return None
     last, _ = found
     await store.set_done(conn, batch.id)
+    if batch.thread_id is not None:
+        for decision_id in await decisions.held_for_ops(conn, batch.thread_id):
+            await pass_on(conn, decision_id)
     if last is None:
         return "done"
     if not agent_failed(last.state, last.failure_cause):

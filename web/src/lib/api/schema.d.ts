@@ -12797,6 +12797,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/worker/runs/{run_id}/ops/answer-decision": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Answer Decision Route
+         * @description Answer a decision of reach of this ops thread's batch in the owner's place, as its Orchestrator's chat run.
+         */
+        post: operations["answer_decision_route_v1_worker_runs__run_id__ops_answer_decision_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/worker/runs/{run_id}/ops/curator-resume": {
         parameters: {
             query?: never;
@@ -24226,6 +24246,11 @@ export interface components {
              */
             evidence?: string[];
             /**
+             * Owner Only
+             * @description why only the owner can answer it, one of product_scope, people, money, irreversible, legal_privacy, owner_voice, physical, reach, card; a plan, author or chat run gives one with every question but a credential request; null for a question asked without one or before schema 0303
+             */
+            owner_only?: ("product_scope" | "people" | "money" | "irreversible" | "legal_privacy" | "owner_voice" | "physical" | "reach" | "card") | null;
+            /**
              * State
              * @enum {string}
              */
@@ -24248,7 +24273,7 @@ export interface components {
             answered_by: string | null;
             /**
              * Answered Via
-             * @description the kind of channel of a core plugin the answer came through, such as telegram; autopilot or rule for an answer the hub gave in the place of the person asked; null for an answer from the web or the CLI, a credential request the hub answered, one given before schema 0259, and an open decision
+             * @description the kind of channel of a core plugin the answer came through, such as telegram; autopilot, rule or precedent for an answer the hub gave in the place of the person asked, orchestrator for one the Orchestrator of the project gave once it did the step with the owner's rights; null for an answer from the web or the CLI, a credential request the hub answered, one given before schema 0259, and an open decision
              */
             answered_via?: string | null;
             /**
@@ -24293,6 +24318,11 @@ export interface components {
              * @description the answer rule of the project that answered it (answered_via rule), or that its answer set (answered with as_rule); null for any other
              */
             rule_id?: number | null;
+            /**
+             * Precedent Id
+             * @description the decision of the same project and category a person answered, whose answer the hub gave this one as it asks the same (answered_via precedent); null for any other
+             */
+            precedent_id?: number | null;
             /**
              * Wake At
              * @description a wait (category wait): when the hub answers it at the latest, its time come
@@ -24373,6 +24403,11 @@ export interface components {
              * @description what the question rests on, at most 20 refs, each one of run:ID, run:ID:SEQ, output:ID, P-<n>/E-<n>, an https URL, session:ID[:FIELD:INDEX], transcript:ID[:FILE]:LINE, code:REPO:PATH[:LINE] or memory:ID:REV
              */
             evidence?: string[];
+            /**
+             * Owner Only
+             * @description why only the owner can answer it, one of product_scope, people, money, irreversible, legal_privacy, owner_voice, physical, reach, card; a plan, author or chat run gives one with every question but a credential request
+             */
+            owner_only?: ("product_scope" | "people" | "money" | "irreversible" | "legal_privacy" | "owner_voice" | "physical" | "reach" | "card") | null;
             /**
              * Step Key
              * @description the step of the plan it is about
@@ -31117,6 +31152,11 @@ export interface components {
              */
             evidence?: string[];
             /**
+             * Owner Only
+             * @description why only the owner can answer it, one of product_scope, people, money, irreversible, legal_privacy, owner_voice, physical, reach, card; a plan, author or chat run gives one with every question but a credential request
+             */
+            owner_only?: ("product_scope" | "people" | "money" | "irreversible" | "legal_privacy" | "owner_voice" | "physical" | "reach" | "card") | null;
+            /**
              * Step Key
              * @description the step of the plan it is about
              */
@@ -35750,6 +35790,29 @@ export interface components {
              */
             thread?: string | null;
         };
+        /** OpsDecisionIn */
+        OpsDecisionIn: {
+            /**
+             * Decision Id
+             * @description a decision of the batch the Orchestrator answers in the owner's place: a question of reach or a credential request the hub did not answer itself
+             */
+            decision_id: number;
+            /**
+             * Option
+             * @description the key of the option it chose, never one that waits or ends
+             */
+            option?: string | null;
+            /**
+             * Text
+             * @description its own words for the run, at most 4 KiB; never a secret's value
+             */
+            text?: string | null;
+            /**
+             * Reason
+             * @description why, for the Decision: line
+             */
+            reason: string;
+        };
         /** OpsFindingIn */
         OpsFindingIn: {
             /**
@@ -36054,6 +36117,31 @@ export interface components {
              * @description why, for the Decision: line
              */
             reason: string;
+            /**
+             * Owner Only
+             * @description why only the owner can answer it, one of product_scope, people, money, irreversible, legal_privacy, owner_voice, physical, reach, card; a plan, author or chat run gives one with every question but a credential request
+             */
+            owner_only?: ("product_scope" | "people" | "money" | "irreversible" | "legal_privacy" | "owner_voice" | "physical" | "reach" | "card") | null;
+            /**
+             * Recommended
+             * @description the key of the option the Orchestrator recommends
+             */
+            recommended?: string | null;
+            /**
+             * Recommended Reason
+             * @description why the agent recommends that option, at most 500 characters; only with recommended
+             */
+            recommended_reason?: string | null;
+            /**
+             * Reversible
+             * @description for an act: whether it can be undone; null when the question asks about no act, or nobody said
+             */
+            reversible?: boolean | null;
+            /**
+             * Undo
+             * @description how to undo the act, at most 500 characters; only with reversible true
+             */
+            undo?: string | null;
         };
         /** OrchestratorReassignIn */
         OrchestratorReassignIn: {
@@ -54512,6 +54600,11 @@ export interface components {
              * @description why, for the Decision: line
              */
             reason: string;
+            /**
+             * Fixed
+             * @description the commit on the run's branch that fixes the code a verify failed on (cause verify_failed)
+             */
+            fixed?: string | null;
         };
         /** TriageThread */
         TriageThread: {
@@ -105867,6 +105960,77 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["OpsWaitIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OpsActed"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    answer_decision_route_v1_worker_runs__run_id__ops_answer_decision_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OpsDecisionIn"];
             };
         };
         responses: {

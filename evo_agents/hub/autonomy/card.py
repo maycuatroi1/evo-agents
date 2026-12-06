@@ -44,8 +44,8 @@ DECISION_CATEGORY_TEXT = {
     "architecture": "a design choice the plan leaves open that would change a contract it fixes (a schema, an API, a "
     "CLI surface, a seam) or cannot be undone; any other choice of design is yours",
     "scope": "a change to what the plan delivers that no route avoids (an acceptance criterion, an invariant or a "
-    "non-goal), or a block only the owner can lift; a choice you can undo with a commit, that changes no real data and "
-    "spends nothing beyond the runtime, is yours",
+    "non-goal); a step that needs access the run does not have is asked with the reason reach (`--owner-only reach`); "
+    "a choice you can undo with a commit, that changes no real data and spends nothing beyond the runtime, is yours",
     "merge": "merging into a repo's default branch or the target branch of a pull or merge request",
     "credential": "creating, rotating or revoking a credential: a token, a key, a secret, an account's password",
     "access": "changing grants, autonomy ceilings or preferences, policies or agent profiles",
@@ -243,6 +243,12 @@ def category_left_to_agent(made: Card | None, category: str) -> tuple[str, str] 
     if klass is None or made.modes.get(klass) != AUTO:
         return None
     return klass, rule_line(made, klass)
+
+
+def class_at_ask(made: Card | None, category: str) -> str | None:
+    if made is None or category in FREE_CATEGORIES or category not in made.categories:
+        return None
+    return next((name for name, categories in CLASS_CATEGORIES.items() if category in categories), None)
 
 
 def left_to_agent(made: Card | None, category: str, question: str) -> tuple[str, str] | None:

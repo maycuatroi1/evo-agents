@@ -55,6 +55,7 @@ def ask(client, worker: dict, run_id: int, **extra) -> dict:  # noqa: F811
         "reversible": True,
         "undo": UNDO,
         "step_key": "2",
+        "owner_only": "product_scope",
         **extra,
     }
     response = client.post(f"/v1/worker/runs/{run_id}/decisions", json=body, headers=worker["headers"])
@@ -153,13 +154,14 @@ def test_irreversible_unrecommended_or_class_decisions_are_never_answered(client
     worker, run_id = running(client, hub)
     left = [
         ask(client, worker, run_id, reversible=False, undo=None),
-        ask(client, worker, run_id, reversible=None, undo=None),
-        ask(client, worker, run_id, recommended=None, recommended_reason=None),
+        ask(client, worker, run_id),
+        ask(client, worker, run_id, recommended=None, recommended_reason=None, owner_only="owner_voice"),
         ask(client, worker, run_id),
         ask(client, worker, run_id, category="scope"),
     ]
     d = tables.decisions
     sql(hub_db, update(d).values(category="deploy").where(d.c.id == left[3]["id"]))
+    sql(hub_db, update(d).values(reversible=None, undo=None).where(d.c.id == left[1]["id"]))
     moved(client, worker, run_id, "waiting")
     for asked in left:
         asked_ago(hub_db, asked["id"], timedelta(hours=2))
@@ -235,7 +237,7 @@ def test_reverse_of_a_finished_run_starts_a_follow_up(client, hub, hub_db):  # n
 def test_unanswered_decision_reminds_and_asks_the_backups(client, hub, hub_db):  # noqa: F811
     policy(client, hub, {"escalate_after_hours": 2, "backup_answerers": [OTHER, "nobody-here"]})
     worker, run_id = running(client, hub)
-    first = ask(client, worker, run_id, reversible=None, undo=None)
+    first = ask(client, worker, run_id, reversible=False, undo=None)
     moved(client, worker, run_id, "waiting")
     body = {"option": "sqlite"}
     answer = f"/v1/projects/{PROJECT}/decisions/{first['id']}/answer"
@@ -262,7 +264,7 @@ def test_unanswered_decision_reminds_and_asks_the_backups(client, hub, hub_db): 
     assert client.post(answer, json={"option": "postgres"}, headers=hub["owner"]).status_code == 409
 
     moved(client, worker, run_id, "running")
-    second = ask(client, worker, run_id, reversible=None, undo=None)
+    second = ask(client, worker, run_id, reversible=False, undo=None)
     moved(client, worker, run_id, "waiting")
     set_run(hub_db, run_id, waiting_since=func.now() - timedelta(seconds=runs.DECISION_WAIT_SECONDS + 1))
     recover(client)

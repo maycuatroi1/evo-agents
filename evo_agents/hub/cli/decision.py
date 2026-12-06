@@ -35,6 +35,7 @@ DECISION_KEYS = (
     "reversible",
     "undo",
     "evidence",
+    "owner_only",
     "state",
     "owner",
     "asked_of",
@@ -51,6 +52,7 @@ DECISION_KEYS = (
     "reversed_at",
     "merged_into",
     "rule_id",
+    "precedent_id",
     "wake_at",
     "wake_on",
     "waiting_on",
@@ -228,6 +230,8 @@ def answer_lines(decision: dict) -> list[tuple[str, str]]:
     if decision.get("rule_id"):
         rule = decision["rule_id"]
         lines.append(("rule", f"#{rule}; drop it with `evo-agents hub decision rules --drop {rule}`"))
+    if decision.get("precedent_id"):
+        lines.append(("precedent", f"decision #{decision['precedent_id']}, which asked the same, was answered so"))
     if decision.get("merged_into"):
         lines.append(("merged", f"into decision #{decision['merged_into']}, which asked the same first"))
     if decision["answer_option"]:
@@ -389,6 +393,7 @@ class DecisionShow(HubCommand):
             *channel_lines(decision),
             *request_lines(decision),
             *approval_lines(decision),
+            *([("owner-only", decision["owner_only"])] if decision.get("owner_only") else []),
             *reversible_lines(decision),
             *wait_lines(decision),
             *answer_lines(decision),

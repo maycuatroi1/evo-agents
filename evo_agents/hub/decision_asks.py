@@ -28,6 +28,36 @@ ASK_RULE = (
 )
 
 
+OWNER_ONLY_TEXT = {
+    "product_scope": "what the product does or leaves out, its priorities",
+    "people": "who is responsible or approves, or a message to a real person",
+    "money": "spending money, buying a machine, a price",
+    "irreversible": "an act on real data or a real environment that cannot be undone",
+    "legal_privacy": "personal data, a license, compliance",
+    "owner_voice": "a story, a taste or content only the owner has",
+    "physical": "something a person must do in the physical world",
+    "reach": "a step that needs access the run does not have",
+    "card": "a class of action your autonomy card leaves at ask",
+}
+OWNER_ONLY_REASONS = tuple(OWNER_ONLY_TEXT)
+CARD_REASON = "card"
+REACH_REASON = "reach"
+NO_RECOMMENDATION_REASONS = ("owner_voice", "physical")
+RECOMMENDED_CATEGORIES = ("scope", "architecture", "triage")
+OWNER_ONLY_RULE = (
+    "- Ask the owner only what the owner alone can answer, and say why with `--owner-only REASON`, one of: "
+    + "; ".join(f"{name} ({text})" for name, text in OWNER_ONLY_TEXT.items())
+    + ". Every other choice is yours: make it, and write the choice, why and how to undo it on a line that starts "
+    'with "Decision:". A question of scope, architecture or triage also carries `--recommended KEY` with '
+    "`--recommended-reason TEXT` (not for owner_voice or physical) and `--reversible yes --undo TEXT` or "
+    "`--reversible no`; the hub refuses one without them."
+)
+
+
+def for_orchestrator(owner_only: str | None, credential_request) -> bool:
+    return owner_only == REACH_REASON or credential_request is not None
+
+
 class RefProblem(ValueError):
     pass
 

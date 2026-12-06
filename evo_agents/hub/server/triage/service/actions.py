@@ -132,7 +132,9 @@ async def audited(conn: AsyncConnection, frame: Frame, action: str, tail: str) -
     await Auditor(conn, frame.access.project_id, frame.owner).record(action, target)
 
 
-async def rerun_failed(conn: AsyncConnection, frame: Frame, options: RerunOptions, *, edited: bool) -> int:
+async def rerun_failed(
+    conn: AsyncConnection, frame: Frame, options: RerunOptions, *, edited: bool, fixed: bool = False
+) -> int:
     failed = frame.failed
     plan_run = failed.kind == "plan" and frame.cause in triage_rules.PLAN_RERUN
     if failed.kind != "step" and not plan_run:
@@ -148,7 +150,7 @@ async def rerun_failed(conn: AsyncConnection, frame: Frame, options: RerunOption
     if frame.auto_reruns >= 1:
         raise Conflict(f"run {failed.id} was rerun by the agent once already: ask the owner")
     problem = triage_rules.rerun_problem(
-        frame.cause, inferred=frame.inferred, confirmed=options.cause_confirmed, edited=edited
+        frame.cause, inferred=frame.inferred, confirmed=options.cause_confirmed, edited=edited, fixed=fixed
     )
     if problem:
         raise Unprocessable(problem)
@@ -172,10 +174,11 @@ async def rerun_failed(conn: AsyncConnection, frame: Frame, options: RerunOption
 async def rerun(engine: AsyncEngine, user: Principal, run_id: int, body: TriageRerunIn) -> tuple[int, TriageActed]:
     async with UnitOfWork(engine) as conn:
         frame = await frame_of(conn, user, run_id)
-        new_id = await rerun_failed(conn, frame, body, edited=False)
+        new_id = await rerun_failed(conn, frame, body, edited=False, fixed=body.fixed is not None)
+        fix = f", after fix {body.fixed}" if body.fixed else ""
         text = (
             f"Decision: ran run #{frame.failed.id} again as run #{new_id} "
-            f"(cause {frame.cause}): {body.reason} Undo: cancel run #{new_id}."
+            f"(cause {frame.cause}{fix}): {body.reason} Undo: cancel run #{new_id}."
         )
         message_id = await said(conn, frame, text)
         await audited(conn, frame, audit.RUN_TRIAGE_RERUN, f" rerun:{new_id}")

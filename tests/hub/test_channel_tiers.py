@@ -365,6 +365,11 @@ ASK = {
     "category": "architecture",
     "question": "Move the run logs to the blob store now?",
     "options": [{"key": "yes", "label": "Move"}, {"key": "no", "label": "Wait"}],
+    "recommended": "yes",
+    "recommended_reason": "The disk of the hub fills in a month.",
+    "reversible": True,
+    "undo": "Copy the logs back to the disk.",
+    "owner_only": "money",
 }
 
 

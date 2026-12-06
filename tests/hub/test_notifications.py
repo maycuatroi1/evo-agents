@@ -64,6 +64,12 @@ def fake(monkeypatch):
     return FakeChannel
 
 
+GROUNDED = {
+    "recommended": "yes",
+    "recommended_reason": "The disk of the hub fills in a month.",
+    "reversible": False,
+    "owner_only": "money",
+}
 CHANNELS = tables.notification_channels
 DELIVERIES = tables.notification_deliveries
 NOTIFICATION_COUNT = select(func.count()).select_from(tables.notifications)
@@ -132,6 +138,7 @@ def test_mark_unread(client, hub, hub_db):
         "category": "architecture",
         "question": "Move the run logs to the blob store now?",
         "options": [{"key": "yes", "label": "Move"}, {"key": "no", "label": "Wait"}],
+        **GROUNDED,
     }
     assert client.post(f"/v1/worker/runs/{run['id']}/decisions", json=ask, headers=worker["headers"]).status_code == 201
     assert read(client, hub["owner"], all=True).status_code == 200
@@ -399,6 +406,7 @@ def test_a_member_lists_counts_and_reads_their_notifications(client, hub, hub_db
         "category": "architecture",
         "question": "Move the run logs to the blob store now?",
         "options": [{"key": "yes", "label": "Move"}, {"key": "no", "label": "Wait"}],
+        **GROUNDED,
     }
     asked = client.post(f"/v1/worker/runs/{run['id']}/decisions", json=ask, headers=worker["headers"])
     assert asked.status_code == 201, asked.text
@@ -445,6 +453,7 @@ def test_an_answered_decision_is_listed_by_age_and_the_project_filter_keeps_the_
         "category": "architecture",
         "question": "Move the run logs to the blob store now?",
         "options": [{"key": "yes", "label": "Move"}, {"key": "no", "label": "Wait"}],
+        **GROUNDED,
     }
     asked = client.post(f"/v1/worker/runs/{run['id']}/decisions", json=ask, headers=worker["headers"])
     assert asked.status_code == 201, asked.text

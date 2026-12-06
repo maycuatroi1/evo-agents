@@ -7,6 +7,7 @@ import sys
 from evo_agents.clikit import Arg, Group, Result, Text
 from evo_agents.hub.runs.core import PRIORITIES
 from evo_agents.worker.cli.base import AgentRunContext, ChatCommand
+from evo_agents.worker.home import WorkerStateError
 
 SEVERITIES = ("low", "medium", "high")
 REASON = Arg("--reason", required=True, metavar="TEXT", help="why, for the Decision line (- for stdin)")
@@ -61,6 +62,28 @@ class OpsAnswerWait(ChatCommand):
         body = {"decision_id": args.decision, "text": _text(args.text), "reason": _text(args.reason)}
         answer = ctx.in_chats("ops/answer-wait", body)
         return _said(answer, f"Answered wait #{args.decision}, which woke run #{answer['run_id']}")
+
+
+class OpsAnswerDecision(ChatCommand):
+    name = "answer-decision"
+    words = "chat ops answer-decision"
+    help = "answer a decision of reach of the batch in the owner's place, once you did its step"
+    arguments = (
+        Arg("decision", type=int, metavar="DECISION", help="the decision's id"),
+        Arg("--option", metavar="KEY", help="the key of the option you chose"),
+        Arg("--text", metavar="TEXT", help="your words for the run, never a secret's value (- for stdin)"),
+        REASON,
+    )
+
+    def run(self, ctx: AgentRunContext) -> Result:
+        args = ctx.args
+        if args.option is None and args.text is None:
+            raise WorkerStateError("answer-decision takes --option KEY, --text TEXT, or both")
+        body = {"decision_id": args.decision, "option": args.option, "reason": _text(args.reason)}
+        if args.text is not None:
+            body["text"] = _text(args.text)
+        answer = ctx.in_chats("ops/answer-decision", body)
+        return _said(answer, f"Answered decision #{args.decision} in the owner's place, for run #{answer['run_id']}")
 
 
 class OpsCuratorResume(ChatCommand):
@@ -147,6 +170,7 @@ OPS = Group(
         OpsRerun(),
         OpsRedeliver(),
         OpsAnswerWait(),
+        OpsAnswerDecision(),
         OpsCuratorResume(),
         OpsRead(),
         OpsFinding(),

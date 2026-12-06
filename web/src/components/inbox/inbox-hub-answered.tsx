@@ -16,7 +16,7 @@ import { projectsQuery, queryKeys } from "@/lib/queries";
 import { cn } from "@/lib/utils";
 
 import { useAnswerFailure, useInboxViewer } from "./hooks";
-import { answeredDecisionsQuery, type Decision, decisionKeys, hubAnswered, inboxKeys, reverseDecision } from "./queries";
+import { answeredDecisionsQuery, type Decision, decisionKeys, hubAnswered, hubVia, inboxKeys, reverseDecision } from "./queries";
 
 export function InboxHubAnswered({ href, selected, onOpen }: { href: (id: number) => Route; selected: number | null; onOpen: (id: number) => void }) {
   const t = useTranslations("inbox.hubAnswered");
@@ -73,6 +73,16 @@ function useUndo(decision: Decision) {
   });
 }
 
+/** Where the answer came from: the autopilot, rule #N, decision #N a person answered, or the Orchestrator. */
+function HubSource({ decision }: { decision: Decision }) {
+  const t = useTranslations("inbox.hubAnswered");
+  const via = hubVia(decision);
+  if (via === "rule") return t("rule", { rule: decision.rule_id ?? 0 });
+  if (via === "precedent") return t("precedent", { id: decision.precedent_id ?? 0 });
+  if (via === "orchestrator") return t("orchestrator");
+  return t("autopilot");
+}
+
 function HubAnsweredRow({ decision, href, selected, onClick }: { decision: Decision; href: Route; selected: boolean; onClick: (event: MouseEvent<HTMLAnchorElement>) => void }) {
   const t = useTranslations("inbox.hubAnswered");
   const undo = useUndo(decision);
@@ -94,7 +104,7 @@ function HubAnsweredRow({ decision, href, selected, onClick }: { decision: Decis
           <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-[13px]">
             <span className="font-medium tabular-nums">{t("run", { run: decision.run_id })}</span>
             <span className="rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground" data-testid="inbox-hub-answer-source">
-              {decision.answered_via === "rule" ? t("rule", { rule: decision.rule_id ?? 0 }) : t("autopilot")}
+              <HubSource decision={decision} />
             </span>
           </span>
           <span className="line-clamp-2 text-[13px] leading-[18px] text-muted-foreground [overflow-wrap:anywhere]">{decision.question}</span>

@@ -9132,6 +9132,7 @@
           "reversible",
           "undo",
           "evidence",
+          "owner_only",
           "state",
           "owner",
           "asked_of",
@@ -9148,6 +9149,7 @@
           "reversed_at",
           "merged_into",
           "rule_id",
+          "precedent_id",
           "wake_at",
           "wake_on",
           "waiting_on",
@@ -9302,6 +9304,7 @@
           "reversible",
           "undo",
           "evidence",
+          "owner_only",
           "state",
           "owner",
           "asked_of",
@@ -9318,6 +9321,7 @@
           "reversed_at",
           "merged_into",
           "rule_id",
+          "precedent_id",
           "wake_at",
           "wake_on",
           "waiting_on",
@@ -9421,6 +9425,7 @@
           "reversible",
           "undo",
           "evidence",
+          "owner_only",
           "state",
           "owner",
           "asked_of",
@@ -9437,6 +9442,7 @@
           "reversed_at",
           "merged_into",
           "rule_id",
+          "precedent_id",
           "wake_at",
           "wake_on",
           "waiting_on",
@@ -30845,6 +30851,25 @@
         },
         {
           "flags": [
+            "--owner-only"
+          ],
+          "value": "string",
+          "required": false,
+          "repeatable": false,
+          "choices": [
+            "product_scope",
+            "people",
+            "money",
+            "irreversible",
+            "legal_privacy",
+            "owner_voice",
+            "physical",
+            "reach",
+            "card"
+          ]
+        },
+        {
+          "flags": [
             "--recommended"
           ],
           "value": "string",
@@ -31422,6 +31447,44 @@
           "value": "string",
           "required": false,
           "repeatable": true
+        }
+      ],
+      "json": null
+    },
+    "worker ops answer-decision": {
+      "positionals": [
+        {
+          "name": "decision",
+          "metavar": "DECISION",
+          "value": "integer",
+          "required": true,
+          "repeatable": false
+        }
+      ],
+      "options": [
+        {
+          "flags": [
+            "--option"
+          ],
+          "value": "string",
+          "required": false,
+          "repeatable": false
+        },
+        {
+          "flags": [
+            "--text"
+          ],
+          "value": "string",
+          "required": false,
+          "repeatable": false
+        },
+        {
+          "flags": [
+            "--reason"
+          ],
+          "value": "string",
+          "required": true,
+          "repeatable": false
         }
       ],
       "json": null
@@ -32238,6 +32301,61 @@
           "value": "string",
           "required": true,
           "repeatable": false
+        },
+        {
+          "flags": [
+            "--owner-only"
+          ],
+          "value": "string",
+          "required": false,
+          "repeatable": false,
+          "choices": [
+            "product_scope",
+            "people",
+            "money",
+            "irreversible",
+            "legal_privacy",
+            "owner_voice",
+            "physical",
+            "reach",
+            "card"
+          ]
+        },
+        {
+          "flags": [
+            "--recommended"
+          ],
+          "value": "string",
+          "required": false,
+          "repeatable": false
+        },
+        {
+          "flags": [
+            "--recommended-reason"
+          ],
+          "value": "string",
+          "required": false,
+          "repeatable": false
+        },
+        {
+          "flags": [
+            "--reversible"
+          ],
+          "value": "string",
+          "required": false,
+          "repeatable": false,
+          "choices": [
+            "yes",
+            "no"
+          ]
+        },
+        {
+          "flags": [
+            "--undo"
+          ],
+          "value": "string",
+          "required": false,
+          "repeatable": false
         }
       ],
       "json": null
@@ -32452,6 +32570,14 @@
             "--confirm-cause"
           ],
           "value": null,
+          "required": false,
+          "repeatable": false
+        },
+        {
+          "flags": [
+            "--fixed"
+          ],
+          "value": "string",
           "required": false,
           "repeatable": false
         }
@@ -106758,6 +106884,101 @@
           }
         }
       },
+      "/v1/worker/runs/{run_id}/ops/answer-decision": {
+        "post": {
+          "tags": [
+            "worker protocol"
+          ],
+          "summary": "Answer Decision Route",
+          "description": "Answer a decision of reach of this ops thread's batch in the owner's place, as its Orchestrator's chat run.",
+          "operationId": "answer_decision_route_v1_worker_runs__run_id__ops_answer_decision_post",
+          "parameters": [
+            {
+              "name": "run_id",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "integer",
+                "maximum": 9223372036854775807,
+                "minimum": 1,
+                "title": "Run Id"
+              }
+            }
+          ],
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpsDecisionIn"
+                }
+              }
+            }
+          },
+          "responses": {
+            "200": {
+              "description": "Successful Response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/OpsActed"
+                  }
+                }
+              }
+            },
+            "401": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Unauthorized"
+            },
+            "403": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Forbidden"
+            },
+            "404": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Not Found"
+            },
+            "409": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Conflict"
+            },
+            "422": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Unprocessable Entity"
+            }
+          }
+        }
+      },
       "/v1/worker/runs/{run_id}/ops/curator-resume": {
         "post": {
           "tags": [
@@ -141670,6 +141891,29 @@
               "title": "Evidence",
               "description": "what the question rests on, as refs: run:ID, run:ID:SEQ, output:ID, P-<n>/E-<n>, an https URL, session:ID[:FIELD:INDEX], transcript:ID[:FILE]:LINE, code:REPO:PATH[:LINE] or memory:ID:REV"
             },
+            "owner_only": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "enum": [
+                    "product_scope",
+                    "people",
+                    "money",
+                    "irreversible",
+                    "legal_privacy",
+                    "owner_voice",
+                    "physical",
+                    "reach",
+                    "card"
+                  ]
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Owner Only",
+              "description": "why only the owner can answer it, one of product_scope, people, money, irreversible, legal_privacy, owner_voice, physical, reach, card; a plan, author or chat run gives one with every question but a credential request; null for a question asked without one or before schema 0303"
+            },
             "state": {
               "type": "string",
               "enum": [
@@ -141733,7 +141977,7 @@
                 }
               ],
               "title": "Answered Via",
-              "description": "the kind of channel of a core plugin the answer came through, such as telegram; autopilot or rule for an answer the hub gave in the place of the person asked; null for an answer from the web or the CLI, a credential request the hub answered, one given before schema 0259, and an open decision"
+              "description": "the kind of channel of a core plugin the answer came through, such as telegram; autopilot, rule or precedent for an answer the hub gave in the place of the person asked, orchestrator for one the Orchestrator of the project gave once it did the step with the owner's rights; null for an answer from the web or the CLI, a credential request the hub answered, one given before schema 0259, and an open decision"
             },
             "answer_run_id": {
               "anyOf": [
@@ -141839,6 +142083,18 @@
               ],
               "title": "Rule Id",
               "description": "the answer rule of the project that answered it (answered_via rule), or that its answer set (answered with as_rule); null for any other"
+            },
+            "precedent_id": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Precedent Id",
+              "description": "the decision of the same project and category a person answered, whose answer the hub gave this one as it asks the same (answered_via precedent); null for any other"
             },
             "wake_at": {
               "anyOf": [
@@ -142071,6 +142327,29 @@
               "maxItems": 20,
               "title": "Evidence",
               "description": "what the question rests on, at most 20 refs, each one of run:ID, run:ID:SEQ, output:ID, P-<n>/E-<n>, an https URL, session:ID[:FIELD:INDEX], transcript:ID[:FILE]:LINE, code:REPO:PATH[:LINE] or memory:ID:REV"
+            },
+            "owner_only": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "enum": [
+                    "product_scope",
+                    "people",
+                    "money",
+                    "irreversible",
+                    "legal_privacy",
+                    "owner_voice",
+                    "physical",
+                    "reach",
+                    "card"
+                  ]
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Owner Only",
+              "description": "why only the owner can answer it, one of product_scope, people, money, irreversible, legal_privacy, owner_voice, physical, reach, card; a plan, author or chat run gives one with every question but a credential request"
             },
             "step_key": {
               "anyOf": [
@@ -157597,6 +157876,29 @@
               "title": "Evidence",
               "description": "what the question rests on, at most 20 refs, each one of run:ID, run:ID:SEQ, output:ID, P-<n>/E-<n>, an https URL, session:ID[:FIELD:INDEX], transcript:ID[:FILE]:LINE, code:REPO:PATH[:LINE] or memory:ID:REV"
             },
+            "owner_only": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "enum": [
+                    "product_scope",
+                    "people",
+                    "money",
+                    "irreversible",
+                    "legal_privacy",
+                    "owner_voice",
+                    "physical",
+                    "reach",
+                    "card"
+                  ]
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Owner Only",
+              "description": "why only the owner can answer it, one of product_scope, people, money, irreversible, legal_privacy, owner_voice, physical, reach, card; a plan, author or chat run gives one with every question but a credential request"
+            },
             "step_key": {
               "anyOf": [
                 {
@@ -168671,6 +168973,58 @@
           ],
           "title": "OpsBatch"
         },
+        "OpsDecisionIn": {
+          "properties": {
+            "decision_id": {
+              "type": "integer",
+              "maximum": 9.223372036854776e+18,
+              "minimum": 1.0,
+              "title": "Decision Id",
+              "description": "a decision of the batch the Orchestrator answers in the owner's place: a question of reach or a credential request the hub did not answer itself"
+            },
+            "option": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,31}$",
+                  "description": "letters, digits, _ and -, at most 32"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Option",
+              "description": "the key of the option it chose, never one that waits or ends"
+            },
+            "text": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 4096,
+                  "minLength": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Text",
+              "description": "its own words for the run, at most 4 KiB; never a secret's value"
+            },
+            "reason": {
+              "type": "string",
+              "maxLength": 600,
+              "minLength": 1,
+              "title": "Reason",
+              "description": "why, for the Decision: line"
+            }
+          },
+          "type": "object",
+          "required": [
+            "decision_id",
+            "reason"
+          ],
+          "title": "OpsDecisionIn"
+        },
         "OpsFindingIn": {
           "properties": {
             "lens": {
@@ -169349,6 +169703,83 @@
               "minLength": 1,
               "title": "Reason",
               "description": "why, for the Decision: line"
+            },
+            "owner_only": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "enum": [
+                    "product_scope",
+                    "people",
+                    "money",
+                    "irreversible",
+                    "legal_privacy",
+                    "owner_voice",
+                    "physical",
+                    "reach",
+                    "card"
+                  ]
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Owner Only",
+              "description": "why only the owner can answer it, one of product_scope, people, money, irreversible, legal_privacy, owner_voice, physical, reach, card; a plan, author or chat run gives one with every question but a credential request"
+            },
+            "recommended": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,31}$",
+                  "description": "letters, digits, _ and -, at most 32"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Recommended",
+              "description": "the key of the option the Orchestrator recommends"
+            },
+            "recommended_reason": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 500,
+                  "minLength": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Recommended Reason",
+              "description": "why the agent recommends that option, at most 500 characters; only with recommended"
+            },
+            "reversible": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Reversible",
+              "description": "for an act: whether it can be undone; null when the question asks about no act, or nobody said"
+            },
+            "undo": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 500,
+                  "minLength": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Undo",
+              "description": "how to undo the act, at most 500 characters; only with reversible true"
             }
           },
           "type": "object",
@@ -210879,6 +211310,19 @@
               "minLength": 1,
               "title": "Reason",
               "description": "why, for the Decision: line"
+            },
+            "fixed": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{7,40}$"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Fixed",
+              "description": "the commit on the run's branch that fixes the code a verify failed on (cause verify_failed)"
             }
           },
           "type": "object",

@@ -203,6 +203,7 @@ def test_the_orchestrator_acts_on_its_batch_inside_the_frame_with_one_decision_a
     answered = in_chats(client, lead, run_id, "triage/answer", {"text": "x", "reason": "y"})
     assert answered.status_code == 409, answered.text
     ask = {"question": "Raise the retry cap?", "options": [{"key": "y", "label": "Yes"}, {"key": "n", "label": "No"}]}
+    ask |= {"owner_only": "money", "recommended": "n", "recommended_reason": "Retries cost runs.", "reversible": False}
     asked = in_chats(client, lead, run_id, "triage/ask-owner", {**ask, "reason": "a cost the owner decides"})
     assert asked.status_code == 200, asked.text
     again = in_chats(client, lead, run_id, "triage/ask-owner", {**ask, "reason": "again"})

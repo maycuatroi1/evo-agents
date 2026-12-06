@@ -38,6 +38,7 @@ from sqlalchemy.dialects import postgresql
 from sqlalchemy.dialects.postgresql import JSONB, REGCLASS
 from sqlalchemy.exc import OperationalError
 
+from evo_agents.hub import decision_asks
 from evo_agents.hub import migrate as hub_migrate
 from evo_agents.hub.migrate import LOCK_KEY, MigrationError, alembic_config, head_revision, revisions
 from evo_agents.hub.tables import core as hub_tables
@@ -7285,6 +7286,46 @@ def test_0301_keeps_digest_times_gathering_quiet_channels_and_carried_deliveries
     assert query(hub_db, select(d.c.state)) == [("delivered",)], "a carried delivery reads delivered"
     assert "carried" not in _constraint(hub_db, "notification_deliveries_state_check")
     assert pg.migrate_in_steps(hub_db) == ALL[ALL.index("0301") :]
+
+
+def test_0303_keeps_why_only_the_owner_answers_a_decision_and_going_back_drops_it(hub_db):
+    move_to(hub_db, "0302")
+    assert "owner_only" not in columns(hub_db, "decisions")
+    move_to(hub_db, "0303")
+    assert "owner_only" in columns(hub_db, "decisions")
+    check = _constraint(hub_db, "decisions_owner_only_check")
+    assert all(reason in check for reason in decision_asks.OWNER_ONLY_REASONS), check
+    move_to(hub_db, "0302", down=True)
+    assert "owner_only" not in columns(hub_db, "decisions")
+    assert pg.migrate_in_steps(hub_db) == ALL[ALL.index("0303") :]
+
+
+def test_0304_keeps_the_decision_a_precedent_answer_came_from_and_going_back_drops_it(hub_db):
+    move_to(hub_db, "0303")
+    assert "precedent_id" not in columns(hub_db, "decisions")
+    assert "precedent" not in _constraint(hub_db, "decisions_answerer_check")
+    move_to(hub_db, "0304")
+    assert "precedent_id" in columns(hub_db, "decisions")
+    held = _constraint(hub_db, "decisions_answerer_check")
+    assert all(word in held for word in ("autopilot", "rule", "precedent", "wait", "credential"))
+    move_to(hub_db, "0303", down=True)
+    assert "precedent_id" not in columns(hub_db, "decisions")
+    held = _constraint(hub_db, "decisions_answerer_check")
+    assert "precedent" not in held and "autopilot" in held
+    assert pg.migrate_in_steps(hub_db) == ALL[ALL.index("0304") :]
+
+
+def test_0305_lets_the_orchestrator_answer_a_decision_by_nobody_and_going_back_puts_0304s_check_back(hub_db):
+    move_to(hub_db, "0304")
+    assert "orchestrator" not in _constraint(hub_db, "decisions_answerer_check")
+    move_to(hub_db, "0305")
+    held = _constraint(hub_db, "decisions_answerer_check")
+    words = ("autopilot", "rule", "precedent", "orchestrator", "wait", "credential")
+    assert all(word in held for word in words), held
+    move_to(hub_db, "0304", down=True)
+    held = _constraint(hub_db, "decisions_answerer_check")
+    assert "orchestrator" not in held and "precedent" in held, held
+    assert pg.migrate_in_steps(hub_db) == ALL[ALL.index("0305") :]
 
 
 VERSIONS = Path(hub_migrate.__file__).parent / "migrations" / "versions"

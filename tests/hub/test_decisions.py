@@ -82,9 +82,15 @@ def ask(client, worker: dict, run_id: int, **extra):
         "context": "## Why\nThe plan leaves it open.",
         "options": OPTIONS,
         "recommended": "postgres",
+        "recommended_reason": "The dashboard needs concurrent writers.",
+        "reversible": False,
+        "owner_only": "product_scope",
         "step_key": "2",
         **extra,
     }
+    if body["recommended"] is None and "recommended_reason" not in extra:
+        body["recommended_reason"] = None
+    body = {key: value for key, value in body.items() if value is not None}
     return client.post(f"/v1/worker/runs/{run_id}/decisions", json=body, headers=worker["headers"])
 
 
@@ -284,7 +290,10 @@ def test_a_decision_keeps_its_recommended_reason_reversible_undo_and_decision_ev
     d = tables.decisions
     stored = select(d.c.recommended_reason, d.c.reversible, d.c.undo, d.c.evidence).where(d.c.id == found["id"])
     assert sql(hub_db, stored) == [(GROUNDS["recommended_reason"], True, GROUNDS["undo"], refs)]
-    plain = asked(client, worker, run["id"])
+    set_run(hub_db, run["id"], autonomy=None)
+    plain = asked(
+        client, worker, run["id"], category="spend_money", owner_only="money", recommended=None, reversible=None
+    )
     assert (plain["recommended_reason"], plain["reversible"], plain["undo"], plain["evidence"]) == (
         None,
         None,
@@ -476,7 +485,15 @@ def test_prose_credential_the_gate_holds_plan_and_author_runs_alone():
         with pytest.raises(HTTPException) as refused:
             admit_ask(7, kind, body)
         assert refused.value.status_code == 422 and f"{CREDENTIAL_COMMAND} TELEGRAM_BOT_TOKEN" in refused.value.detail
-    chat = DecisionAsk(category="triage", question="Retry, or give me TELEGRAM_BOT_TOKEN?", options=OPTIONS)
+    chat = DecisionAsk(
+        category="triage",
+        question="Retry, or give me TELEGRAM_BOT_TOKEN?",
+        options=OPTIONS,
+        owner_only="product_scope",
+        recommended="postgres",
+        recommended_reason="It takes concurrent writers.",
+        reversible=False,
+    )
     admit_ask(7, "chat", chat)
 
 
@@ -616,13 +633,21 @@ def test_autonomy_gate_holds_plan_and_author_runs_alone_and_the_scope_words_ask_
     from evo_agents.hub.server.decisions.service.asks import admit_ask
 
     made = autonomy_card.card(at_level(None), autonomy_card.Who(OWNER, "lead", "unit"))
-    body = DecisionAsk(category="merge", question="Merge it now?", options=OPTIONS)
+    body = DecisionAsk(category="merge", question="Merge it now?", options=OPTIONS, owner_only="irreversible")
     for kind in ("plan", "author"):
         with pytest.raises(HTTPException) as refused:
             admit_ask(7, kind, body, made)
         assert refused.value.status_code == 409
     admit_ask(7, "plan", body, None)
-    chat = DecisionAsk(category="triage", question="May I merge into main?", options=OPTIONS)
+    chat = DecisionAsk(
+        category="triage",
+        question="May I merge into main?",
+        options=OPTIONS,
+        owner_only="product_scope",
+        recommended="postgres",
+        recommended_reason="It takes concurrent writers.",
+        reversible=False,
+    )
     admit_ask(7, "chat", chat, made)
     for category in ("access", "credential", "spend_money", "external_send", "delete_data"):
         question = DecisionAsk(category=category, question="Will you merge PR #462 by hand?", options=OPTIONS)
@@ -630,12 +655,22 @@ def test_autonomy_gate_holds_plan_and_author_runs_alone_and_the_scope_words_ask_
             admit_ask(7, "plan", question, made)
         assert refused.value.status_code == 409 and "Every class of action is yours" in refused.value.detail, category
     for category in ("architecture", "scope"):
-        admit_ask(7, "plan", DecisionAsk(category=category, question="Keep the v1 route?", options=OPTIONS), made)
+        question = DecisionAsk(
+            category=category,
+            question="Keep the v1 route?",
+            options=OPTIONS,
+            owner_only="product_scope",
+            recommended="postgres",
+            recommended_reason="It takes concurrent writers.",
+            reversible=False,
+        )
+        admit_ask(7, "plan", question, made)
     asking = autonomy_card.card(at_level("A3"), autonomy_card.Who(OWNER, "lead", "unit"))
     kept = [name for name in asking.categories if name not in autonomy_card.FREE_CATEGORIES]
     assert kept, asking.categories
     for category in kept:
-        admit_ask(7, "plan", DecisionAsk(category=category, question="Go ahead?", options=OPTIONS), asking)
+        question = DecisionAsk(category=category, question="Go ahead?", options=OPTIONS, owner_only="card")
+        admit_ask(7, "plan", question, asking)
     asked_class = autonomy_card.asked_class
     assert asked_class("scope", "Is it okay to merge this into the default branch?") == "K5"
     assert asked_class("scope", "Có được merge vào nhánh mặc định không?") == "K5"

@@ -94,6 +94,23 @@ describe("the Inbox group of answers the hub gave", () => {
     expect(JSON.parse(api.seen.find((call) => call.url.endsWith("/reverse"))?.body ?? "{}")).toEqual({ option: "keep" });
   });
 
+  it("lists the answers of a precedent and of the Orchestrator with their source, and reverses the Orchestrator's", async () => {
+    api.list = [
+      { ...HUB_ANSWER, id: 35, answered_via: "precedent", precedent_id: 12, answered_at: "2026-10-05T07:30:00Z" },
+      { ...HUB_ANSWER, id: 36, answered_via: "orchestrator", answer_option: "keep" },
+    ];
+    setup(<InboxHubAnswered href={(id) => `/inbox?decision=${id}` as never} selected={null} onOpen={() => {}} />);
+    const rows = await screen.findAllByTestId("inbox-hub-answer");
+    expect(rows.map((row) => row.getAttribute("data-via"))).toEqual(["precedent", "orchestrator"]);
+    expect(within(rows[0]).getByTestId("inbox-hub-answer-source")).toHaveTextContent("12");
+    expect(within(rows[1]).getByTestId("inbox-hub-answer-source")).toHaveTextContent("Orchestrator");
+    await userEvent.click(within(rows[1]).getByTestId("inbox-hub-undo"));
+    const items = await screen.findAllByTestId("inbox-hub-undo-option");
+    expect(items.map((item) => item.getAttribute("data-key"))).toEqual(["ship"]);
+    await userEvent.click(items[0]);
+    await waitFor(() => expect(api.seen.some((call) => call.method === "POST" && call.url.endsWith("/decisions/36/reverse"))).toBe(true));
+  });
+
   it("leaves out a reversed answer, a person's own and one asked of someone else", async () => {
     api.list = [
       { ...HUB_ANSWER, id: 32, reversed_at: "2026-10-05T08:00:00Z" },
@@ -130,6 +147,23 @@ describe("the decision page", () => {
     setup(<DecisionCard decision={HUB_ANSWER} where="inbox" />);
     expect(await screen.findByTestId("decision-by-hub")).toBeInTheDocument();
     expect(screen.getByTestId("decision-answer-via")).toHaveAttribute("data-via", "autopilot");
+  });
+
+  it("names the Orchestrator and the precedent that answered", async () => {
+    const { unmount } = setup(<DecisionCard decision={{ ...HUB_ANSWER, answered_via: "orchestrator" } as Decision} where="inbox" />);
+    expect(await screen.findByTestId("decision-by-hub")).toHaveTextContent("Orchestrator");
+    expect(screen.getByTestId("decision-answer-via")).toHaveAttribute("data-via", "orchestrator");
+    unmount();
+    setup(<DecisionCard decision={{ ...HUB_ANSWER, answered_via: "precedent", precedent_id: 12 } as Decision} where="inbox" />);
+    expect(await screen.findByTestId("decision-answer-via")).toHaveTextContent("#12");
+  });
+
+  it("shows why only the owner can answer an open question", async () => {
+    const open = { ...HUB_ANSWER, id: 41, state: "open", answered_via: null, answer_option: null, answered_at: null, run_state: "parked", owner_only: "money" } as unknown as Decision;
+    setup(<DecisionCard decision={open} where="inbox" />);
+    const reason = await screen.findByTestId("decision-owner-only");
+    expect(reason).toHaveAttribute("data-reason", "money");
+    expect(reason).toHaveTextContent("tiền");
   });
 
   it("names the rule that answered", async () => {

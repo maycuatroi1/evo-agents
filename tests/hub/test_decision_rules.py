@@ -58,7 +58,8 @@ WHY = "Project lumen builds in its own repos only."
 
 
 def scoped(client, worker: dict, run_id: int, question: str, options=OPTIONS) -> dict:  # noqa: F811
-    return asks(client, worker, run_id, category="scope", question=question, options=options, recommended=None)
+    grounds = {"recommended": options[0]["key"], "recommended_reason": WHY, "reversible": False}
+    return asks(client, worker, run_id, category="scope", question=question, options=options, **grounds)
 
 
 def needs_a_person(found: dict) -> bool:

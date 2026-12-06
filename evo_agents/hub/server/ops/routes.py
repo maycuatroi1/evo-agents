@@ -10,6 +10,7 @@ from evo_agents.hub.server.chats.models.agents import REFUSALS
 from evo_agents.hub.server.errors import ErrorBody
 from evo_agents.hub.server.ops.models.actions import (
     OpsActed,
+    OpsDecisionIn,
     OpsFindingIn,
     OpsPlanIn,
     OpsPriorityIn,
@@ -20,6 +21,7 @@ from evo_agents.hub.server.ops.models.actions import (
 )
 from evo_agents.hub.server.ops.service.actions import (
     act,
+    answer_decision,
     answer_wait,
     curator_resume,
     finding,
@@ -52,6 +54,12 @@ async def redeliver_route(request: Request, run_id: RunId, body: OpsRunIn, user:
 async def answer_wait_route(request: Request, run_id: RunId, body: OpsWaitIn, user: CurrentUser) -> OpsActed:
     """Answer a stuck wait of this ops thread's batch, as its Orchestrator's chat run."""
     return await act(request.app.state.engine, user, run_id, answer_wait, body)
+
+
+@worker_router.post("/runs/{run_id}/ops/answer-decision", response_model=OpsActed, responses=_RESPONSES)
+async def answer_decision_route(request: Request, run_id: RunId, body: OpsDecisionIn, user: CurrentUser) -> OpsActed:
+    """Answer a decision of reach of this ops thread's batch in the owner's place, as its Orchestrator's chat run."""
+    return await act(request.app.state.engine, user, run_id, answer_decision, body)
 
 
 @worker_router.post("/runs/{run_id}/ops/curator-resume", response_model=OpsActed, responses=_RESPONSES)

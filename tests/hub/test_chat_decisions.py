@@ -40,6 +40,9 @@ def triage(client, worker: dict, run_id: int, **extra):
         "context": "## Why\nThe failure is timing related.",
         "options": OPTIONS,
         "recommended": "retry",
+        "recommended_reason": "A rerun clears a timing flake.",
+        "reversible": False,
+        "owner_only": "product_scope",
         **extra,
     }
     return client.post(f"/v1/worker/runs/{run_id}/decisions", json=body, headers=worker["headers"])

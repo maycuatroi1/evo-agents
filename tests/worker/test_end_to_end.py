@@ -792,6 +792,12 @@ def asking(step: int) -> dict:
             "no=Wait",
             "--recommended",
             "no",
+            "--recommended-reason",
+            "One file holds for now.",
+            "--reversible",
+            "no",
+            "--owner-only",
+            "product_scope",
             "--step",
             str(step),
         ]

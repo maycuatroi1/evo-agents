@@ -31,6 +31,11 @@ class RerunOptions(HubPlaced):
 
 class TriageRerunIn(RerunOptions):
     reason: Reason
+    fixed: str | None = Field(
+        None,
+        pattern=r"^[0-9a-f]{7,40}$",
+        description="the commit on the run's branch that fixes the code a verify failed on (cause verify_failed)",
+    )
 
 
 class StepEdit(BaseModel):

@@ -244,6 +244,13 @@ export const answeredDecisionsQuery = (api: ApiSource, project: string) =>
     refetchInterval: INBOX_REFRESH_MS,
   });
 
+export const HUB_VIAS = ["autopilot", "rule", "precedent", "orchestrator"] as const;
+export type HubVia = (typeof HUB_VIAS)[number];
+
+export function hubVia(decision: Pick<Decision, "answered_via">): HubVia | null {
+  return HUB_VIAS.find((via) => via === decision.answered_via) ?? null;
+}
+
 export function hubAnswered(decision: Pick<Decision, "state" | "answered_via" | "reversed_at">): boolean {
-  return decision.state === "answered" && (decision.answered_via === "autopilot" || decision.answered_via === "rule") && !decision.reversed_at;
+  return decision.state === "answered" && hubVia(decision) !== null && !decision.reversed_at;
 }

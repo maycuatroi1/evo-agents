@@ -27,6 +27,9 @@ RERUN_CAUSES = {
     "checkout": "on a worker that has a checkout of every repo of the run",
     VERIFY_WITH_EDIT: "after the verify or the what of a step was edited",
     "stale": "once it has ended (``triage cancel`` asks its worker to stop it), on a worker of the owner that is fit",
+    "origin": "once the project lists an origin for the repo",
+    "branch_mismatch": "once the run's branch holds what the worktree had",
+    "push_conflict": "once the run's commits are on top of the remote branch",
 }
 
 
@@ -39,7 +42,7 @@ def named_in(text: str | None, names) -> dict[str, str]:
 
 
 SAME_WORKER = (MISSING_TOOL, "network", "hub_5xx")
-PLAN_RERUN = (MISSING_TOOL, "hub_5xx")
+PLAN_RERUN = (MISSING_TOOL, "hub_5xx", "origin", "branch_mismatch", "push_conflict", VERIFY_WITH_EDIT)
 NEW_ACCOUNT = ("rate_limit", "account_auth")
 
 
@@ -52,7 +55,9 @@ def clauses(verify: str) -> list[str]:
     return [part.strip() for part in re.split(r"&&|;|\n", verify) if part.strip()]
 
 
-def rerun_problem(cause: str | None, *, inferred: bool, confirmed: bool, edited: bool) -> str | None:
+def rerun_problem(
+    cause: str | None, *, inferred: bool, confirmed: bool, edited: bool, fixed: bool = False
+) -> str | None:
     if cause == REFUSAL:
         return (
             "the model refused the request (model_refusal), and a rerun on the same model meets the same refusal: ask "
@@ -63,10 +68,11 @@ def rerun_problem(cause: str | None, *, inferred: bool, confirmed: bool, edited:
             f"cause {cause or 'unknown'} has no automatic rerun: ask the owner with a decision, one option per thing "
             "you can do"
         )
-    if cause == VERIFY_WITH_EDIT and not edited:
+    if cause == VERIFY_WITH_EDIT and not edited and not fixed:
         return (
             "a run that failed its verify is rerun by the agent only together with an edit of the plan "
-            "(`triage plan --rerun`); when the code is wrong, ask the owner"
+            "(`triage plan --rerun`) or a fix of the code: when the code is wrong, fix it, push the commit onto the "
+            "run's branch and rerun with --fixed COMMIT"
         )
     if inferred and not confirmed:
         return (

@@ -22,7 +22,7 @@ from evo_agents.hub.server.runs.service.dispatch import check_dispatcher
 
 log = logging.getLogger("evo_agents.hub.server.decisions")
 
-REVERSIBLE_VIAS = ("autopilot", "rule")
+REVERSIBLE_VIAS = ("autopilot", "rule", "precedent", "orchestrator")
 
 
 def reversal_message(decision_id: int, row, chosen: dict | None, text: str | None, login: str) -> str:
@@ -42,8 +42,8 @@ def reversal_message(decision_id: int, row, chosen: dict | None, text: str | Non
 def _checked(decision_id: int, row, body: ReverseIn) -> dict | None:
     if row.state != "answered" or row.answered_via not in REVERSIBLE_VIAS:
         raise Conflict(
-            f"decision {decision_id} was not answered by the hub in a person's place: only an answer of the autopilot "
-            "or of a rule is reversed; a person's own answer stands"
+            f"decision {decision_id} was not answered by the hub in a person's place: only an answer of the autopilot, "
+            "of a rule, of a precedent or of the Orchestrator is reversed; a person's own answer stands"
         )
     if row.reversed_at is not None:
         raise Conflict(f"decision {decision_id} was reversed already: it is reversed once")

@@ -1313,6 +1313,7 @@ def test_the_owner_reads_and_answers_the_decisions_of_a_plan_run(hub, monkeypatc
     assert fields["run"] == f"#{run_id} (running) of plan {FLEET}, step 2"
     assert fields["owner"] == OWNER
     assert fields["answerer"] == f"{OWNER}, who answers it"
+    assert fields["owner-only"] == "product_scope", "why only the owner answers it"
     assert shown.split("Question:\n")[1].split("Options:\n")[0] == (
         f"  {QUESTION}\nContext:\n  ## Why\n  The plan leaves it open.\n"
     )
@@ -1320,6 +1321,8 @@ def test_the_owner_reads_and_answers_the_decisions_of_a_plan_run(hub, monkeypatc
         f"  sqlite    {OPTIONS[0]['label']}",
         f"  postgres  {OPTIONS[1]['label']} (recommended)",
         f"            {OPTIONS[1]['description']}",
+        "Why postgres:",
+        "  The dashboard needs concurrent writers.",
         f"Answer it with `evo-agents hub decision answer {number} --option KEY --project {PROJECT}`; --text adds "
         "words of your own, or stands for an option.",
     ]

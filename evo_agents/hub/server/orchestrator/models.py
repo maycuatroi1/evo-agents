@@ -7,9 +7,9 @@ from typing import Annotated
 
 from pydantic import BaseModel, Field, field_validator
 
-from evo_agents.hub import chats, profiles
+from evo_agents.hub import chats, decision_asks, profiles
 from evo_agents.hub.runs import core as runs
-from evo_agents.hub.server.decisions.models import OptionIn
+from evo_agents.hub.server.decisions.models import OWNER_ONLY, REASON, REVERSIBLE, UNDO, OptionIn, OptionKey, OwnerOnly
 from evo_agents.hub.system import context as system_context
 
 REASON_CHARS = 600
@@ -35,6 +35,13 @@ class OrchestratorAskOwnerIn(BaseModel):
     context: str | None = Field(None, min_length=1, max_length=runs.MAX_DECISION_CONTEXT_BYTES)
     options: list[OptionIn] = Field(min_length=runs.DECISION_OPTIONS[0], max_length=runs.DECISION_OPTIONS[1])
     reason: Reason
+    owner_only: OwnerOnly | None = Field(None, description=OWNER_ONLY)
+    recommended: OptionKey | None = Field(None, description="the key of the option the Orchestrator recommends")
+    recommended_reason: str | None = Field(
+        None, min_length=1, max_length=decision_asks.MAX_REASON_CHARS, description=REASON
+    )
+    reversible: bool | None = Field(None, description=REVERSIBLE)
+    undo: str | None = Field(None, min_length=1, max_length=decision_asks.MAX_UNDO_CHARS, description=UNDO)
 
 
 class OrchestratorActed(BaseModel):

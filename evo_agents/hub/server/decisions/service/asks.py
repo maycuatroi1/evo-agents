@@ -8,6 +8,7 @@ import logging
 
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
+from evo_agents.hub import decision_asks
 from evo_agents.hub.autonomy import card as autonomy_card
 from evo_agents.hub.autonomy import levels as autonomy_levels
 from evo_agents.hub.autonomy.card import DECISION_CATEGORIES
@@ -21,10 +22,11 @@ from evo_agents.hub.server.base.unit_of_work import UnitOfWork
 from evo_agents.hub.server.credentials.service import resolver as credential_resolver
 from evo_agents.hub.server.decisions import repository
 from evo_agents.hub.server.decisions.models import Decision, DecisionAsk, OptionIn
-from evo_agents.hub.server.decisions.service import rules, twins
+from evo_agents.hub.server.decisions.service import precedents, rules, twins
 from evo_agents.hub.server.decisions.service.answers import answer_access_by_hub, answer_by_hub, card_moved
 from evo_agents.hub.server.decisions.service.reads import decision_view
 from evo_agents.hub.server.notifications.service.notifier import NOTIFIER
+from evo_agents.hub.server.ops.repository import batches as ops_queue
 from evo_agents.hub.server.ops.repository import events as ops_events
 from evo_agents.hub.server.outputs.service.store import link_decision
 from evo_agents.hub.server.runs.service import access as run_access
@@ -37,6 +39,11 @@ log = logging.getLogger("evo_agents.hub.server.decisions")
 MAX_OPEN_DECISIONS = 20
 
 CREDENTIAL_GATED_KINDS = ("plan", "author")
+OWNER_ONLY_GATED_KINDS = ("plan", "author", "chat")
+DECIDE_YOURSELF = (
+    'Decide it yourself, and write the choice, why and how to undo it on a line that starts with "Decision:" in the '
+    "evidence of the step (in a chat run, in your reply)."
+)
 
 
 def _asked_step(run_id: int, plan, key: str | None) -> str | None:
@@ -89,6 +96,21 @@ async def _notify_asked(
     )
 
 
+async def _held_for_ops(conn: AsyncConnection, project_id: int, run_id: int, body: DecisionAsk) -> bool:
+    if not decision_asks.for_orchestrator(body.owner_only, body.credential_request):
+        return False
+    return await ops_queue.holds_decisions(conn, project_id) and not await ops_queue.ops_run(conn, run_id)
+
+
+async def pass_on(conn: AsyncConnection, decision_id: int) -> bool:
+    row = await repository.asked_row(conn, decision_id)
+    if row is None or row.state != "open" or await repository.told_of(conn, decision_id, [row.asked]):
+        return False
+    await _notify_asked(conn, row, row.run_id, decision_id, row.step_key, row, row.asked)
+    log.info("decision passed on by ops", extra={"decision_id": decision_id, "run_id": row.run_id})
+    return True
+
+
 async def store_decision(
     conn: AsyncConnection, run_id: int, row, body: DecisionAsk, *, wake: dict | None = None, quiet: bool = False
 ) -> Decision:
@@ -99,11 +121,13 @@ async def store_decision(
     key = await _step_of_run(conn, run_id, row, body.step_key)
     await checked_label(conn, run_id, body.label)
     asked = row.dispatched_by if body.credential_request is not None else await principals.asked_of(conn, run_id)
-    rule = primary = None
+    rule = primary = precedent = None
     if wake is None and not quiet:
         rule = await rules.matching(conn, row.project_id, row.kind, body)
         if rule is None and twins.merges(row.kind, body):
             primary = await twins.primary_for(conn, row.project_id, run_id, asked, body)
+        if rule is None and primary is None:
+            precedent = await precedents.matching(conn, row.project_id, run_id, row.kind, asked, body)
     values = {
         "run_id": run_id,
         "project_id": row.project_id,
@@ -120,8 +144,9 @@ async def store_decision(
     }
     decision_id = await repository.insert_decision(conn, values)
     await link_decision(conn, run_id, decision_id, body.output_ids)
-    if wake is None and not quiet and rule is None and primary is None:
-        await _notify_asked(conn, row, run_id, decision_id, key, body, asked)
+    if wake is None and not quiet and rule is None and primary is None and precedent is None:
+        if not await _held_for_ops(conn, row.project_id, run_id, body):
+            await _notify_asked(conn, row, run_id, decision_id, key, body, asked)
         await ops_events.decision_opened(
             conn,
             project_id=row.project_id,
@@ -139,6 +164,8 @@ async def store_decision(
     await card_moved(conn, decision_id)
     if rule is not None:
         await rules.answer_by_rule(conn, decision_id, run_id, row.kind, body, rule)
+    elif precedent is not None:
+        await precedents.answer_by_precedent(conn, decision_id, run_id, row.kind, body, precedent)
     return await decision_view(conn, decision_id)
 
 
@@ -169,9 +196,44 @@ def _in_its_category(run_id: int, kind: str, category: str) -> None:
         raise Unprocessable(f"run {run_id} is a {kind} run: its agent asks decisions of {allowed}, not {category!r}")
 
 
+def admit_owner_only(run_id: int, kind: str, body: DecisionAsk, card: autonomy_card.Card | None = None) -> None:
+    if kind not in OWNER_ONLY_GATED_KINDS or body.credential_request is not None:
+        return
+    reason = body.owner_only
+    if reason is None:
+        log.info("decision refused: no owner-only reason", extra={"run_id": run_id, "category": body.category})
+        raise Conflict(
+            f"run {run_id}: the owner is asked only what the owner alone can answer, and the question gives no reason "
+            f"for it: ask with --owner-only REASON, one of {', '.join(decision_asks.OWNER_ONLY_REASONS)}, when one "
+            f"holds. Else the choice is yours. {DECIDE_YOURSELF}"
+        )
+    if reason == decision_asks.CARD_REASON and autonomy_card.class_at_ask(card, body.category) is None:
+        log.info("decision refused: card reason off ask", extra={"run_id": run_id, "category": body.category})
+        raise Conflict(
+            f"run {run_id}: the reason card holds for a class your autonomy card leaves at ask, and it leaves the "
+            f"class of {body.category!r} at no ask (or {body.category!r} is of no class). Give another reason when "
+            f"one holds; else the choice is yours. {DECIDE_YOURSELF}"
+        )
+    if body.category not in decision_asks.RECOMMENDED_CATEGORIES:
+        return
+    missing = []
+    if reason not in decision_asks.NO_RECOMMENDATION_REASONS and (
+        body.recommended is None or body.recommended_reason is None
+    ):
+        missing.append("--recommended KEY with --recommended-reason TEXT")
+    if body.reversible is None or (body.reversible and body.undo is None):
+        missing.append("--reversible yes with --undo TEXT, or --reversible no")
+    if missing:
+        raise Unprocessable(
+            f"run {run_id}: a question of {body.category} carries {' and '.join(missing)}, so the project's autopilot "
+            "can answer it when it can be undone"
+        )
+
+
 def admit_ask(run_id: int, kind: str, body: DecisionAsk, card: autonomy_card.Card | None = None) -> None:
     _in_its_category(run_id, kind, body.category)
     if kind not in CREDENTIAL_GATED_KINDS or body.credential_request is not None:
+        admit_owner_only(run_id, kind, body, card)
         return
     refusal = credential_requests.prose_credential(body.category, body.question, body.context)
     if refusal is not None:
@@ -191,6 +253,7 @@ def admit_ask(run_id: int, kind: str, body: DecisionAsk, card: autonomy_card.Car
             f"hub takes no question of it; the card's rule: {rule!r}. Do it yourself without asking, and write the "
             'choice, why and how to undo it on a line that starts with "Decision:" in the evidence of the step.',
         )
+    admit_owner_only(run_id, kind, body, card)
 
 
 async def _ask_credential(conn: AsyncConnection, user: Principal, run_id: int, row, body: DecisionAsk) -> Decision:

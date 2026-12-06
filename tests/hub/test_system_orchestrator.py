@@ -265,7 +265,8 @@ if pg.DSN:
         lead_run(client, lead, made["run_id"])
         options = [{"key": "wait", "label": "Wait for it"}, {"key": "ship", "label": "Ship now"}]
         body = {"question": "Hold the release for the retry fix?", "options": options, "reason": "the owner's call"}
-        done = acted(client, lead, made["run_id"], "ask-owner", body)
+        body |= {"owner_only": "people", "recommended": "wait", "recommended_reason": "It lands today."}
+        done = acted(client, lead, made["run_id"], "ask-owner", {**body, "reversible": False})
         d = tables.decisions
         category, run_id = sql(hub_db, select(d.c.category, d.c.run_id).where(d.c.id == done["decision_id"]))[0]
         assert (category, run_id) == ("triage", made["run_id"])

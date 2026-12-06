@@ -17,7 +17,7 @@ from fastapi import HTTPException
 from pydantic import ValidationError
 from starlette.requests import Request
 
-from evo_agents.hub import outputs, profiles
+from evo_agents.hub import decision_asks, outputs, profiles
 from evo_agents.hub.blobs.core import BlobStoreUnavailable, blob_key
 from evo_agents.hub.jobs import JobQueue
 from evo_agents.hub.kg.serve import snapshots as kg_snapshots
@@ -88,6 +88,7 @@ OPS_ACTIONS = {
     "rerun": (ops_models.OpsRunIn, ops_actions.rerun),
     "redeliver": (ops_models.OpsRunIn, partial(ops_actions.rerun, redeliver=True)),
     "answer_wait": (ops_models.OpsWaitIn, ops_actions.answer_wait),
+    "answer_decision": (ops_models.OpsDecisionIn, ops_actions.answer_decision),
     "curator_resume": (ops_models.OpsReasonIn, ops_actions.curator_resume),
     "read": (ops_models.OpsReadIn, ops_actions.read),
     "finding": (ops_models.OpsFindingIn, ops_actions.finding),
@@ -173,13 +174,23 @@ TOOLS = [
                 "description": "2 to 6 options",
             },
             "reason": _TEXT,
+            "owner_only": {
+                "type": "string",
+                "enum": list(decision_asks.OWNER_ONLY_REASONS),
+                "description": "why only the owner can answer it; without one the hub refuses, and the choice is yours",
+            },
+            "recommended": _TEXT,
+            "recommended_reason": _TEXT,
+            "reversible": {"type": "boolean"},
+            "undo": _TEXT,
         },
-        ["question", "options", "reason"],
+        ["question", "options", "reason", "owner_only"],
     ),
     _function(
         "ops_action",
         "As the Orchestrator, in an ops thread the hub opened to you for a batch: rerun or redeliver a failed run of "
-        "it (run_id), answer a stuck wait (decision_id, text), resume the Curator its breaker paused, mark a notice "
+        "it (run_id), answer a stuck wait (decision_id, text), answer a decision of reach or a credential request "
+        "in the owner's place once you did its step with the owner's rights (decision_id, option and/or text), resume the Curator its breaker paused, mark a notice "
         "read (notification_id), write a finding for the Curator (lens, severity, title, body), give a queued run of "
         "the project another priority (run_id, level), or hand a stalled plan of the batch again to the default "
         "system's entry agent (plan_id).",
@@ -188,6 +199,7 @@ TOOLS = [
             "reason": _TEXT,
             "run_id": {"type": "integer"},
             "decision_id": {"type": "integer"},
+            "option": _TEXT,
             "text": _TEXT,
             "notification_id": {"type": "integer"},
             "lens": _TEXT,

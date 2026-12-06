@@ -1334,8 +1334,9 @@ it, on its last attempt, once no fit worker is left, or when the agent had start
 fails at once, since it fails on every worker. With no worker left, the agent of its thread runs on a worker the run was
 tried on, the owner's own first, and the thread's first message says which: it installs the program there, checks it
 with `command -v`, and runs the run again with `evo-agents worker triage rerun`, which pins the rerun to that worker.
-For this cause a plan run is rerun too, and for `hub_5xx`, the hub's own 5xx; any other failed plan run is its owner's to
-dispatch again.
+For this cause a plan run is rerun too, and for `hub_5xx`, the hub's own 5xx, for `origin`, `branch_mismatch` and
+`push_conflict` once the agent set the cause right, and for `verify_failed` with a fix of the code or an edit of the plan
+(`evo_agents.hub.triage_rules.PLAN_RERUN`); any other failed plan run is its owner's to dispatch again.
 
 Everyone in the project's chat clears its label, the project's default label (`evo_agents.hub.server.chats.service.access`). A
 plan whose label is not at or below it (a higher level or location), or that is no longer on the hub, keeps a chat of
@@ -1347,8 +1348,8 @@ as they were.
 
 | Command | Route | What |
 | --- | --- | --- |
-| `evo-agents worker triage rerun --reason TEXT [--runtime NAME] [--account NAME] [--confirm-cause]` | `POST /v1/worker/runs/{id}/triage/rerun` | run the failed step again for its owner, on a fit candidate of its agent's pool, for a cause with an automatic rerun: 201 with `run_id` and the `Decision:` line's `message_id`; 422 for another cause, a guessed cause not confirmed or a runtime or account that is no fit; 409 when the chain has 2 reruns, the cause was rerun once in it, or the run was rerun by its agent; 404 for a run that is not the chat run of a triage thread |
-| `evo-agents worker triage plan STEP --if-revision N [--verify TEXT] [--what TEXT] --reason TEXT [--rerun]`, or `... plan --edits FILE --if-revision N --reason TEXT [--rerun]` | `POST .../triage/plan` | write a revision of the failed run's plan under the owner's name that changes the `verify` (no command fewer) or narrows the `what` of a step that is `pending` and of the run's repos; `--edits` (body `steps`) does it for several steps in one revision and one `Decision:` line, FILE (`-` for stdin) a JSON list of `{"step": ID, "verify": TEXT, "what": TEXT, "why": TEXT}` (`why` when a step needs a reason of its own), and the hub writes all of them or none; 422 for anything else (a step that is `done`, a key other than those two, `acceptance`, `goal`, `non_goals`, a step of another repo); with `--rerun` the rerun follows in the same transaction and a refused rerun leaves the plan as it was; `verify_failed` is rerun only this way |
+| `evo-agents worker triage rerun --reason TEXT [--runtime NAME] [--account NAME] [--confirm-cause] [--fixed COMMIT]` | `POST /v1/worker/runs/{id}/triage/rerun` | run the failed step again for its owner, on a fit candidate of its agent's pool, for a cause with an automatic rerun (`origin`, `branch_mismatch` and `push_conflict` too, once the agent set the cause right); `--fixed` (body `fixed`) names the commit the agent pushed onto the run's branch that fixes the code a verify failed on, which reruns a `verify_failed` run: 201 with `run_id` and the `Decision:` line's `message_id`; 422 for another cause, a guessed cause not confirmed or a runtime or account that is no fit; 409 when the chain has 2 reruns, the cause was rerun once in it, or the run was rerun by its agent; 404 for a run that is not the chat run of a triage thread |
+| `evo-agents worker triage plan STEP --if-revision N [--verify TEXT] [--what TEXT] --reason TEXT [--rerun]`, or `... plan --edits FILE --if-revision N --reason TEXT [--rerun]` | `POST .../triage/plan` | write a revision of the failed run's plan under the owner's name that changes the `verify` (no command fewer) or narrows the `what` of a step that is `pending` and of the run's repos; `--edits` (body `steps`) does it for several steps in one revision and one `Decision:` line, FILE (`-` for stdin) a JSON list of `{"step": ID, "verify": TEXT, "what": TEXT, "why": TEXT}` (`why` when a step needs a reason of its own), and the hub writes all of them or none; 422 for anything else (a step that is `done`, a key other than those two, `acceptance`, `goal`, `non_goals`, a step of another repo); with `--rerun` the rerun follows in the same transaction and a refused rerun leaves the plan as it was; `verify_failed` is rerun only this way or by `triage rerun --fixed COMMIT` |
 | `evo-agents worker triage cancel --reason TEXT` | `POST .../triage/cancel` | in the thread of a stale run (cause `stale`), ask its worker to stop it, for its owner, as their cancel of a held run does: 200 with `run_id` and the `Decision:` line's `message_id`; 409 in a failed run's thread, for a run its worker holds no more, or when a stop was asked already. Once the run has ended, `triage rerun` runs it again for the cause `stale` (409 while it is still held) |
 | `evo-agents worker triage invite HANDLE --reason TEXT` | `POST .../triage/invite` | invite the agent of another project that the failed run's error names (`rerun-candidates` lists it under `other_projects` with the owner's role there) into the thread's chat, so a mention (`worker chat mention`) hands it work; the owner needs the writer role on that project and every person in the chat must clear the label it brings (the group chat's own rule, 409), otherwise the hub says so in the thread, in the agent's name, and invites no one; 422 for an agent of a project the error does not name or the owner holds no grant on |
 | `evo-agents worker triage merge-check rejudge\|return --reason TEXT` | `POST .../triage/merge-check` | in the thread of a merge check the hub holds because its own machinery failed it ([merge-queue.md](merge-queue.md#failures-of-the-hubs-own-machinery)): `rejudge` judges it again from its first Judge, whose verdict wakes the plan run, `return` hands the failure back to the plan run; 200 with `check_id`, `state` and the `Decision:` line's `message_id`; 409 for a check no longer held; 403 for another member's plan run; 404 for a chat run in no such thread. The audit row is `merge.triage` |
@@ -1376,7 +1377,7 @@ Answer and reassign close the thread. The hub runtime's tools `orchestrator_answ
 #### Ops threads
 
 The Orchestrator of a project's default system also gets ops threads: one thread a batch of the project's operations
-queue, in the chat `Ops: <slug>` (`docs/hub.md`, Agent systems). Its chat run there has eight more commands, each for
+queue, in the chat `Ops: <slug>` (`docs/hub.md`, Agent systems). Its chat run there has nine more commands, each for
 the items of that thread's batch only, but `priority`, which takes any queued run of the project. They take
 `--reason TEXT` (`-` reads stdin) for the `Decision:` line, write an audit row, and mark the batch's items they handled
 as handled by the Orchestrator. A chat run in no ops thread gets 404, another agent's 403, and a batch the hub already
@@ -1387,6 +1388,7 @@ settled 409.
 | `evo-agents worker ops rerun RUN --reason TEXT` | `POST /v1/worker/runs/{id}/ops/rerun` | hand the work of a failed or lost chat or task run of the batch again, in a new session, to any worker that fits. Audit `ops.rerun` |
 | `evo-agents worker ops redeliver RUN --reason TEXT` | `POST .../ops/redeliver` | the same, to a healthy worker of the project (enough free disk, its runtime logged in); 409 when none is. Audit `ops.redeliver` |
 | `evo-agents worker ops answer-wait DECISION --text TEXT --reason TEXT` | `POST .../ops/answer-wait` | answer a stuck wait of the batch, which wakes its run. Only a decision of category `wait`: a decision the owner must make is refused (409). Audit `ops.answer_wait` |
+| `evo-agents worker ops answer-decision DECISION --option KEY --reason TEXT` (or `--text TEXT`, or both) | `POST .../ops/answer-decision` | answer a decision of the batch in the owner's place once the Orchestrator did its step with the owner's rights: a question of reach (`--owner-only reach`) or a credential request the hub did not answer itself. A decision of another reason is refused (409), and so is an option that waits or ends the run (422). The decision keeps `answered_via` `orchestrator`, its run takes the answer as a person's, and the owner gets a notice naming `evo-agents hub decision reverse DECISION --option KEY`. Audit `ops.answer_decision` and `decision.answer` with `by=orchestrator` |
 | `evo-agents worker ops curator-resume --reason TEXT` | `POST .../ops/curator-resume` | let the Curator's schedules run again that its breaker paused, never those a person paused. Audit `ops.curator_resume` |
 | `evo-agents worker ops read NOTICE --reason TEXT` | `POST .../ops/read` | mark a notice of the project read. Audit `ops.read` |
 | `evo-agents worker ops finding --lens LENS --severity low\|medium\|high --title TEXT --body TEXT --reason TEXT` | `POST .../ops/finding` | write a finding for the Curator under the project's default label, with the batch as its evidence: the fix for a recurring cause. Audit `ops.finding` |
@@ -1395,7 +1397,8 @@ settled 409.
 
 In an ops thread, `triage reassign` works as above and `triage ask-owner` at most once a batch; `triage answer` is
 refused (409), since an ops thread is about a batch, not one agent. The hub runtime's tool `ops_action`, with
-`action` one of `rerun`, `redeliver`, `answer_wait`, `curator_resume`, `read`, `finding`, `priority` (with `run_id`
+`action` one of `rerun`, `redeliver`, `answer_wait`, `answer_decision` (with `decision_id`, `option` or `text`),
+`curator_resume`, `read`, `finding`, `priority` (with `run_id`
 and `level`) and `plan_dispatch` (with `plan_id`), does the same for an
 Orchestrator that runs on the hub.
 

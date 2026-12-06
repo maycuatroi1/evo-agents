@@ -5,10 +5,11 @@ from __future__ import annotations
 
 from typing import Annotated
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 from evo_agents.hub.curator import review
 from evo_agents.hub.runs import core as runs
+from evo_agents.hub.server.decisions.models import OptionKey
 from evo_agents.hub.server.orchestrator.models import Reason
 
 CURATOR_RESUME = "curator.resume"
@@ -24,6 +25,31 @@ class OpsWaitIn(BaseModel):
     decision_id: Id = Field(description="a stuck wait of the batch: a decision of category wait")
     text: str = Field(min_length=1, max_length=runs.MAX_ANSWER_BYTES, description="the answer that wakes its run")
     reason: Reason
+
+
+class OpsDecisionIn(BaseModel):
+    decision_id: Id = Field(
+        description="a decision of the batch the Orchestrator answers in the owner's place: a question of reach or a "
+        "credential request the hub did not answer itself"
+    )
+    option: OptionKey | None = Field(None, description="the key of the option it chose, never one that waits or ends")
+    text: str | None = Field(
+        None,
+        min_length=1,
+        max_length=runs.MAX_ANSWER_BYTES,
+        description="its own words for the run, at most 4 KiB; never a secret's value",
+    )
+    reason: Reason
+
+    @model_validator(mode="after")
+    def _something(self):
+        if self.text is not None and not self.text.strip():
+            raise ValueError("an answer's text needs some words")
+        if self.text is not None and len(self.text.encode()) > runs.MAX_ANSWER_BYTES:
+            raise ValueError(f"an answer's text is at most {runs.MAX_ANSWER_BYTES} bytes of UTF-8")
+        if self.option is None and self.text is None:
+            raise ValueError("an answer names an option, gives text, or both")
+        return self
 
 
 class OpsReasonIn(BaseModel):
