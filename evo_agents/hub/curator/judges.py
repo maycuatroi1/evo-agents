@@ -1,21 +1,10 @@
-"""Who judges a change: the runtime and model of the Curator's Judge (``judge_runtime``) and of the Judges of the hub's
-merge queue on GitLab (``merge_judge_model``). Pure functions, standard library only; ``evo_agents.hub.curator.judge`` names
-the Curator's two as it did before they moved here, and ``evo_agents.hub.server.merge.service.judge`` queues the queue's.
-
-The Curator's Judge runs on Codex when the project's policy declares a sink for Codex (an id ``codex@...``) whose
-clearance covers the project's label and the worker on duty has it, else on Claude Code with a model other than the
-Builder's. The merge queue's Judge always runs on Claude Code, never Codex (the member's choice of 2026-10-20: a Judge
-of the same family as the Builder, made up for by the deterministic gates, the hidden checks, the second Judge and the
-audit samples): the first with the policy's ``judge.model`` when it is not the Builder's model, else a Claude model
-other than the Builder's; a person's merge request, which no Builder made, with ``judge.model`` or the runtime's
-default; the second Judge, of a merge request of high risk, with Opus.
-"""
+"""Who judges a change: the runtime and model of the Curator's Judge and of the Judges of the hub's merge queue."""
 
 from __future__ import annotations
 
-CODEX_SINK = "codex@"  # the start of the id of a sink of the Codex runtime in a project's policy
+CODEX_SINK = "codex@"
 CLAUDE_CODE = "claude-code"
-SECOND_JUDGE_MODEL = "opus"  # the Judge of a merge request of high risk
+SECOND_JUDGE_MODEL = "opus"
 
 
 def codex_cleared(rules, label: dict | None) -> bool:

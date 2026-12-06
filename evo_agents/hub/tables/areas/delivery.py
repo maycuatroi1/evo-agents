@@ -1,13 +1,4 @@
-"""The ledger of what is delivered of an SRS document (0172, plan srs-backlog-loop), which ``evo_agents.hub.tables.core``
-adds to its metadata as ``tables.srs_delivery``: queries name it there. The model is ``evo_agents.hub.srs.backlog``.
-
-srs_delivery holds one row per use case of a document the hub knows a state of: the document, the use case's code (or
-its key when it has none) as written and as compared (``code_key``), its state (delivered, undelivered, unknown,
-delivering), who put it there (kg: the hub from what the knowledge graph shows; admin: a person; deliver: the Loop when
-a deliver finished or began), the evidence (an object: the plan, the merge, the commit, the pull request, the code or
-the person that told it), the goal and the work item of the Loop it came of, the member who wrote it, and when it was
-made and changed. A use case with no row is as an undelivered one for the backlog. Only the hub writes it.
-"""
+"""Ledger of the delivery state of each use case of an SRS document."""
 
 from __future__ import annotations
 
@@ -26,8 +17,8 @@ from sqlalchemy.dialects.postgresql import JSONB
 
 from evo_agents.hub.tables.columns import fkey, stamp
 
-STATES = ("delivered", "undelivered", "unknown", "delivering")  # srs_backlog.STATES
-SOURCES = ("kg", "admin", "deliver")  # srs_backlog.SOURCES
+STATES = ("delivered", "undelivered", "unknown", "delivering")
+SOURCES = ("kg", "admin", "deliver")
 
 
 def delivery_table(metadata: MetaData) -> Table:

@@ -1,18 +1,5 @@
-"""The kg_init run of a project on the hub, without the database (plan kg-data-profile-curator, criterion a5): when
-one is asked for, what the Curator reads, and the report. ``evo_agents.hub.server.kg.routes.init`` holds the routes and the
-phases; ``evo_agents.kg.init_run`` holds what the hub and a machine share (the profile's change, the prompt, the decision).
-
-A run is asked for by:
-
-- the first successful build of a project with a knowledge config (``first_build``);
-- ``evo-agents hub kg init --project P`` (``manual``; ``--all`` for a hub admin);
-- a profile that changed a lot since the profile of the last run (``profile``): a source was added, a language or data
-  type reached 10% of the content lines, or the content lines changed by half or more.
-
-A project that has no run is not asked about its profile: a project that existed before kg_init gets its first run when
-called for. A run goes to the project's default agent pool as a review run with lens ``kg_init``, under the charter's
-review cost cap, or HUB_CAP_USD without a charter; no night shift is needed.
-"""
+"""The kg_init run of a project on the hub, without the database: when one is asked for, what the Curator reads, and the
+report."""
 
 from __future__ import annotations
 
@@ -20,7 +7,7 @@ from collections.abc import Mapping
 
 from evo_agents.kg import init_run
 
-HUB_CAP_USD = 2.0  # the cost cap of a run of a project without a charter
+HUB_CAP_USD = 2.0
 HUB_MAX_TURNS = 60
 HUB_MAX_SECONDS = 3600
 MAX_LISTED = 10

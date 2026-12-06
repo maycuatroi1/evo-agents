@@ -1,14 +1,6 @@
-"""``evo-agents kg hook post-search`` on this machine: what the PostToolUse hook prints after a Grep, or an rg or grep
-command in Bash (``evo_agents.kg.post_search``), with the lines the hub answers for it.
+"""``evo-agents kg hook post-search``: send the lines a Grep matched to the hub's grep-links route and print its answer.
 
-The hook reads the event and maps the matched lines to (repo, path) here; this module sends them to POST
-/v1/kg/{project}/grep-links of the hub this machine is signed in to (``client.load_credentials``: EVO_HUB_TOKEN and
-EVO_HUB_URL, which a worker sets for a run, else the login of ``evo-agents hub login``), and gives the request what is
-left of the hook's budget (``post_search.BUDGET``). It never changes the search result and never blocks the session:
-no sign-in, a project the hub does not know or holds no graph of, no grant, a hub that cannot be reached and an answer
-past the budget print nothing, and any other error prints one line on stderr, by type; the exit status is always 0.
-It imports only the standard library, the hub client and the hook's own modules.
-"""
+Never changes the search result or blocks the session; the exit status is always 0."""
 
 from __future__ import annotations
 
@@ -21,7 +13,7 @@ from evo_agents.hub import client
 from evo_agents.hub.api import route
 from evo_agents.kg import post_search
 
-QUIET = (401, 403, 404, 409)  # no token the hub takes, no grant, no such project, no graph yet: nothing to add
+QUIET = (401, 403, 404, 409)
 
 
 def ask(project: str, body: dict, deadline: float) -> list[str]:

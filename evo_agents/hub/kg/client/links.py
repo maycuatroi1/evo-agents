@@ -1,12 +1,4 @@
-"""The hub side of ``evo-agents kg links propose --hub`` (``evo_agents.kg.links``): the project's review queue read from
-the hub, and each proposal of the edge model sent through the route agents propose by, the MCP tool ``kg_propose``
-(``evo_agents.hub.server.kg_decisions``). A proposal there changes nothing: a writer or the Curator accepts or rejects
-it, and only an accepted one goes into the next build. Standard library only.
-
-Each proposal names the project's decision revision it read (``base_rev``): the one GET .../decisions gives, then the
-one each answer gives. A refusal (a node the hub's latest build lacks, a stale revision, a proposal already made) is
-kept as that proposal's error and the next one is sent after reading the revision again.
-"""
+"""The hub side of ``evo-agents kg links propose --hub``: read the review queue and send each edge proposal to the hub."""
 
 from __future__ import annotations
 

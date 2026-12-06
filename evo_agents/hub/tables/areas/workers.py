@@ -1,37 +1,4 @@
-"""The tables of workers (0009), which ``evo_agents.hub.tables.core`` adds to its metadata and exposes as its own attributes
-(``tables.workers``, ``tables.worker_projects``, ``tables.worker_pairings``): queries name them there.
-
-workers holds each machine a member registered to run plan steps for them: its owner, its token, its name (unique
-among the owner's workers not revoked), what its host and daemon reported, its settings (slots, labels, plugins,
-dispatch_from, version_locked) and when it was drained or revoked (``evo_agents.hub.server.workers.routes.workers``). The columns of
-0048 keep the daemon's own updating: version_locked, its owner's lock on the version its daemon runs (false by
-default); agent_commit, the commit of evo-agents its last heartbeat said it runs; self_update, what that heartbeat said
-of updating itself to the tag nightly; self_update_since, when the hub first got the state self_update holds, in an
-unbroken line of heartbeats that said it. kg_sync (0053) is what its last heartbeat said of keeping fresh the graphs of
-the projects whose night shift it is on duty for (``evo_agents.worker.kg_sync``). The columns of 0065 keep its owner's
-Update now: update_requested_at, when the last one was asked for; update_ended_at, when it ended (NULL while it is
-open, or when none was asked for), update_outcome how (``runs.UPDATE_NOW_OUTCOMES``) and update_reason why, when the
-daemon said. The columns of 0108 keep the newest report of its daemon's doctor (``evo_agents.hub.server.workers.service.doctor``):
-doctor_at, when the hub took it; doctor_high and doctor_medium, its findings of each severity; doctor_findings, the
-findings (code, severity, detail). hub_nightly (0065) is one row, the commit the tag nightly pointed to when the hub last read it and when
-that was (``evo_agents.hub.nightly``), absent until the hub first read it; 0286 adds the package version at that commit,
-since when the hub runs behind it and when its hub admins were told (``evo_agents.hub.server.health``). browser (0119) is what its last heartbeat
-said of the Chromium its daemon starts for a run (``evo_agents.worker.browser``), NULL when it said nothing of one.
-The columns of 0146 keep its owner's Install browser as those of 0065 keep Update now: browser_install_requested_at,
-browser_install_ended_at, browser_install_outcome (``runs.BROWSER_INSTALL_OUTCOMES``) and browser_install_reason
-(``evo_agents.hub.server.browser.service.install``).
-machine (0278) is the key of its machine its daemon last sent, which groups the workers of one machine; NULL from a
-daemon that sends none, grouped by hostname (``evo_agents.hub.machines``). machine_samples holds one row a machine a
-minute and owner of what their heartbeats said (``evo_agents.hub.machine_samples``). machine_stops (0279) holds one row
-a machine and owner while the machine takes no run, the stop its owner got the notice machine_stopped of
-(``evo_agents.hub.server.workers.service.machine_notices``). remote_outages (0281) holds one row an outage of a Git
-remote, by its host and kind (``REMOTE_OUTAGE_KINDS``), open while ended_at is NULL, one open outage a host at most.
-project_networks (0290) holds the networks of a project its admin declared: a name unique in the project, its host:port
-targets and whether every run of the project needs it; workers.networks (0290) is what the hub took of the probes of
-them its last heartbeat reported (``evo_agents.hub.server.workers.repository.networks``).
-worker_projects lists the projects a worker takes runs of; worker_pairings holds the pairing codes a member creates
-for a machine to join with.
-"""
+"""Tables of workers, their projects and pairings, machines, remote outages and project networks."""
 
 from __future__ import annotations
 
@@ -59,7 +26,7 @@ from sqlalchemy.dialects.postgresql import ARRAY, JSONB
 
 from evo_agents.hub.tables.columns import id_column, stamp, when
 
-REMOTE_OUTAGE_KINDS = ("tls", "dns", "route", "timeout", "refused", "other")  # what failed in an outage of a remote
+REMOTE_OUTAGE_KINDS = ("tls", "dns", "route", "timeout", "refused", "other")
 
 
 def workers_table(metadata: MetaData) -> Table:
@@ -86,8 +53,8 @@ def workers_table(metadata: MetaData) -> Table:
         when("revoked_at"),
         Column("dispatch_from", Text, nullable=False, server_default="any"),
         Column("run_kinds", ARRAY(Text)),
-        Column("features", ARRAY(Text)),  # what its daemon says it does besides its kinds of run
-        when("steady_since"),  # the first heartbeat of the worker's current run of them, none late
+        Column("features", ARRAY(Text)),
+        when("steady_since"),
         Column("version_locked", Boolean, nullable=False, server_default=false()),
         Column("agent_commit", Text),
         Column("self_update", JSONB),
@@ -107,9 +74,8 @@ def workers_table(metadata: MetaData) -> Table:
         Column("doctor_high", SmallInteger),
         Column("doctor_medium", SmallInteger),
         Column("doctor_findings", JSONB),
-        Column("health", JSONB),  # 0239: its free disk and runtimes' logins, as its last heartbeat said; NULL: none
-        Column("machine", Text),  # 0278: the key of its machine its daemon last sent (machines.KEY_PATTERN); NULL: none
-        # 0290: what the hub took of its last heartbeat's probes of networks, one object a network; []: none
+        Column("health", JSONB),
+        Column("machine", Text),
         Column("networks", JSONB, nullable=False, server_default="[]"),
         ForeignKeyConstraint(["owner_id"], ["users.id"], ondelete="RESTRICT", name="workers_owner_id_fkey"),
         ForeignKeyConstraint(["token_id"], ["tokens.id"], ondelete="RESTRICT", name="workers_token_id_fkey"),
@@ -144,8 +110,8 @@ def machine_samples_table(metadata: MetaData) -> Table:
     samples = Table(
         "machine_samples",
         metadata,
-        Column("machine", Text, nullable=False),  # machines.key: its daemon's machine, else its hostname
-        Column("owner_id", BigInteger, nullable=False),  # the owner of the workers that sent its heartbeats
+        Column("machine", Text, nullable=False),
+        Column("owner_id", BigInteger, nullable=False),
         Column("minute", DateTime(timezone=True), nullable=False),
         Column("heartbeats", Integer, nullable=False, server_default="0"),
         Column("worker_ids", ARRAY(BigInteger), nullable=False, server_default="{}"),
@@ -211,9 +177,9 @@ def machine_stops_table(metadata: MetaData) -> Table:
     return Table(
         "machine_stops",
         metadata,
-        Column("machine", Text, nullable=False),  # machines.key
+        Column("machine", Text, nullable=False),
         Column("owner_id", BigInteger, nullable=False),
-        Column("state", Text, nullable=False),  # the state of machines.STOPPED the stop opened in
+        Column("state", Text, nullable=False),
         Column("opened_at", DateTime(timezone=True), nullable=False),
         ForeignKeyConstraint(["owner_id"], ["users.id"], ondelete="CASCADE", name="machine_stops_owner_id_fkey"),
         PrimaryKeyConstraint("machine", "owner_id", name="machine_stops_pkey"),
@@ -225,12 +191,12 @@ def remote_outages_table(metadata: MetaData) -> Table:
         "remote_outages",
         metadata,
         id_column(),
-        Column("host", Text, nullable=False),  # the host of the remote, such as git.northwind.test
-        Column("kind", Text, nullable=False),  # one of REMOTE_OUTAGE_KINDS
-        Column("error", Text, nullable=False),  # the line of the failure, its secrets masked, at most 500 characters
+        Column("host", Text, nullable=False),
+        Column("kind", Text, nullable=False),
+        Column("error", Text, nullable=False),
         stamp("since"),
         when("last_probe_at"),
-        Column("probe_error", Text),  # what the last probe said, NULL before one or after one that passed
+        Column("probe_error", Text),
         when("notified_at"),
         when("ended_at"),
         PrimaryKeyConstraint("id", name="remote_outages_pkey"),
@@ -241,7 +207,7 @@ def remote_outages_table(metadata: MetaData) -> Table:
     return outages
 
 
-NETWORK_NAME_PATTERN = r"^[a-z0-9][a-z0-9._-]{0,39}$"  # evo_agents.hub.runs.core.NETWORK_NAME
+NETWORK_NAME_PATTERN = r"^[a-z0-9][a-z0-9._-]{0,39}$"
 
 
 def project_networks_table(metadata: MetaData) -> Table:
@@ -257,9 +223,7 @@ def project_networks_table(metadata: MetaData) -> Table:
         Column("updated_by", BigInteger),
         stamp("created_at"),
         stamp("updated_at"),
-        Column(
-            "unreached_notified_at", DateTime(timezone=True)
-        ),  # the notice network_unreached of an outage; NULL: none
+        Column("unreached_notified_at", DateTime(timezone=True)),
         ForeignKeyConstraint(["project_id"], ["projects.id"], ondelete="CASCADE", name=f"{name}_project_id_fkey"),
         ForeignKeyConstraint(["updated_by"], ["users.id"], ondelete="SET NULL", name=f"{name}_updated_by_fkey"),
         PrimaryKeyConstraint("id", name=f"{name}_pkey"),

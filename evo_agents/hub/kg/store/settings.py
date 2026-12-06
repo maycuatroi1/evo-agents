@@ -1,8 +1,4 @@
-"""The KG settings of a hub project (``evo_agents.kg.settings``): its row of kg_settings holds the overrides, its row of
-kg_semantic holds the semantic mode and model, and every change is a row of kg_settings_changes with who made it (a
-member, or the run of an agent), when, why, the figures it cites and the values before and after, so one command puts
-the last change back. A project with no row is tuned by the defaults. ``read`` is what a build and ``kg_search`` use.
-No SQL is written by hand: every statement is built with SQLAlchemy."""
+"""The KG settings of a hub project, with every change recorded so one command puts the last one back."""
 
 from __future__ import annotations
 

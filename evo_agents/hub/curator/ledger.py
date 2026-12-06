@@ -1,36 +1,5 @@
-"""The Curator's ledger as the hub models it: the lines it keeps of each proposal, the figures that set a proposal off,
-how the hub judges a merged change once its figures are counted again, and the revert it proposes when they got worse.
-Pure functions over JSON values, standard library only, so the api, the hub's worker and the tests share them.
-``evo_agents.hub.server.curator.routes.ledger`` holds the table's one writer and its route, ``evo_agents.hub.server.outcomes`` the
-job that counts the figures again and the circuit breaker of the night shift.
-
-Each proposal has its lines in the ledger, which the hub only ever adds to: none is changed or deleted. A line says who
-acted (ACTORS): ``agent``, an agent of a run of the Curator (the Reviewer that proposed it, the Builder that built it,
-the Judge that judged it), with its run; ``user``, a member (who accepted, rejected or deferred it, or merged or closed
-its pull request by hand); ``curator``, the hub's own code (the plan it made, the pull request it opened, the signs of
-score hacking it found, the merge, the global skill it published from the merge, the outcome, the revert it proposes,
-the skill's version before it published again, the shared memory a promotion wrote, and its own accept of a tier 0
-promotion the charter's auto_merge allows). A line names what happened (ACTIONS) and, when it applies, the commit, the
-commits before and after on the default branch (``before_sha``, ``after_sha``), the figures, the Judge's verdict, the
-pull request and when it merged.
-
-The figures that set a proposal off (``trigger_of``) are taken from the night's figures of the review run that wrote
-it (``curator.collect``), as numbers the hub can count again: the figure of the proposal's lens (LENS_METRICS), and the
-entries of the figures its evidence and its findings' evidence point at (an environment cause, a cause of failed runs,
-a command run again and again, a correction). Each is a metric key that ``read_metric`` reads from any figures.
-
-``outcome_of`` compares them with the same figures counted over the charter's ``outcome_days`` after the merge, per
-unit of activity (the sessions and the runs that ran in each span, ``activity``), so spans of different length and
-busyness compare: a metric is worse when its rate rose by more than WORSE_FACTOR and it counts at least its
-MIN_WORSE (MIN_WORSE_USD for one in USD), better when it fell by as much. A metric of a level rather than of activity
-(LEVEL_METRICS: the commits the knowledge graph lags, the files it lacks or holds stale, the 95th percentile of the
-sessions' peak context, the tokens of the always-loaded files) compares as it is, not per unit of activity. The metrics
-of the lenses runtime and harness (``evo_agents.hub.runtime_metrics``) read the figures' ``runtime`` and ``harness``.
-The result (OUTCOMES) is ``revert`` when a metric got worse and none got better, ``keep`` when none got worse, and
-``unclear`` when the figures are mixed, when the proposal named no figure the hub counts, or when either span had less
-than MIN_ACTIVITY. A ``revert`` makes the hub propose a revert of the merge commit (``revert_draft``), a proposal of
-kind ``revert``, tier 1 at least.
-"""
+"""The Curator's ledger: the lines kept of each proposal, the figures that set it off, the outcome of a merged
+change once they are counted again, and the revert proposed when they got worse."""
 
 from __future__ import annotations
 
@@ -42,35 +11,34 @@ from evo_agents.hub.kg.eval import coverage as kg_coverage
 
 ACTORS = ("curator", "agent", "user")
 ACTIONS = (
-    "proposed",  # a review run wrote it (agent), or the hub proposed a revert (curator)
-    "dropped",  # it repeats a proposal rejected lately (agent)
-    "accepted",  # its owner's answers (user)
+    "proposed",
+    "dropped",
+    "accepted",
     "rejected",
     "deferred",
-    "planned",  # it became the Curator's plan (curator)
-    "built",  # its Builder ended with every step done (agent)
-    "build_failed",  # a Builder of it ended otherwise (agent)
-    "pull_opened",  # the hub opened its pull request (curator)
-    "judged",  # the Judge's verdict (agent), or the hub's signs of score hacking (curator)
-    "merged",  # into the default branch, by the hub (curator) or by hand (user)
-    "left_open",  # its change stays open for its owner, with why (curator)
-    "closed",  # its pull request was closed without a merge, or an admin closed a change with none (user)
-    "outcome",  # the figures counted again after the merge: keep, revert or unclear (curator)
-    "skill_release",  # the hub published a global skill from its merge, or its version before again (curator)
-    "promoted",  # accepting it wrote an agent's memories into a shared memory of the project (curator)
+    "planned",
+    "built",
+    "build_failed",
+    "pull_opened",
+    "judged",
+    "merged",
+    "left_open",
+    "closed",
+    "outcome",
+    "skill_release",
+    "promoted",
 )
 OUTCOMES = ("keep", "revert", "unclear")
-DEFAULT_OUTCOME_DAYS = 7  # the charter's outcome_days by default
-OUTCOME_DAYS = (1, 90)  # the fewest and most days a charter may wait before it counts a change's figures again
+DEFAULT_OUTCOME_DAYS = 7
+OUTCOME_DAYS = (1, 90)
 MAX_WHAT_CHARS = 2000
-MAX_METRICS = 20  # metrics one proposal's trigger holds: every metric of a lens (kg_health has 16)
-MIN_ACTIVITY = 3  # sessions and runs a span needs before its figures say anything
-WORSE_FACTOR = 1.25  # a rate this much higher is worse; this much lower, better
-MIN_WORSE = 2  # a count must reach this before it is worse
-MIN_WORSE_USD = 0.5  # and a cost this much
-MAX_REVERT_EVIDENCE = 20  # evidence of the worse figures a revert proposal names
+MAX_METRICS = 20
+MIN_ACTIVITY = 3
+WORSE_FACTOR = 1.25
+MIN_WORSE = 2
+MIN_WORSE_USD = 0.5
+MAX_REVERT_EVIDENCE = 20
 
-# lens: the metrics of the night's figures it is about
 LENS_METRICS: dict[str, tuple[str, ...]] = {
     "tool_errors": ("tool_errors",),
     "environment": ("environment",),
@@ -92,10 +60,8 @@ METRIC_WORDS = {
     **{key: words for key, (words, _) in kg_coverage.METRICS.items()},
     **{key: words for key, (words, _) in runtime_metrics.METRICS.items()},
 }
-# Metrics of a level the graph or the sessions are at when the figures are counted rather than of the activity of the
-# span: compared as they are, not per session or run.
 LEVEL_METRICS = kg_coverage.LEVELS | runtime_metrics.LEVELS
-USD_METRICS = frozenset({"cost_usd"}) | runtime_metrics.USD  # a cost must reach MIN_WORSE_USD before it is worse
+USD_METRICS = frozenset({"cost_usd"}) | runtime_metrics.USD
 PREFIX_WORDS = {
     "environment": "failures from the environment of cause {name}",
     "failed_runs": "runs that failed or were lost of cause {name}",

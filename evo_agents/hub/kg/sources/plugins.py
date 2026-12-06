@@ -1,45 +1,5 @@
-"""The sources of a project's knowledge graph that core plugins keep in the hub's database: extension point
-``kg_sources``, version 1 (``docs/plugins.md``, section Extension points).
-
-A core plugin may contribute one source (``contributes.kg_sources``, its Python named by ``python``). Each build of
-the graph of a project that enables the plugin (``evo_agents.hub.kg.build.build``) calls it: ``source(params, context)``,
-awaited when it returns an awaitable, within SOURCE_TIMEOUT, with ``params`` ``{"source": "plugin.<plugin id>",
-"project": <name>}`` and a ``CoreContext`` (the plugin, the hub's engine and config, the project). It answers
-``{"items": [...], "identifiers": [...]}``:
-
-- ``items``: kg/1 items (``evo_agents.kg.protocol``) whose ids start with ``<source>:``, each with ``kind`` and what a
-  connector gives (``title``, ``body``, ``fragments``, ``uri``, ``parent``, ``props``, ``rev_time``: when its content
-  last changed), and ``label``: the label of the row it came from, as the hub stores labels. ``props.graph`` declares
-  nodes and edges (``evo_agents.kg.pipeline.stages.declared``). The hub gives each item its ``rev`` (its hash) and its
-  kg/1 label: a level or location the knowledge config does not name reads as its highest, as the hub reads stored
-  labels, and an item without a readable label, or whose label names another project in ``projects``, is left out.
-  A label may name an ``audience`` (``evo_agents.schema.policy``), which the kg/1 label carries as given: only a reader
-  who is every principal of it sees the item, and one the build cannot read hides the item from every reader.
-- ``identifiers``: code patterns, ``{"kind", "pattern"}`` as knowledge.yaml declares them. The build puts them before
-  the project's own, so a mention of such a code in any source links to the node the plugin declares for it.
-- ``cursor`` (optional): what the source read up to, ``{"item", "at"}``: the id of an item of the source and when
-  that item last changed, such as the newest message of the chats. The build keeps it as the source's cursor in the
-  corpus, so the coverage of its graph, and kg_status, name it (``evo_agents.kg.freshness``).
-
-The build adds each source to the knowledge config it writes into its cache (``knowledge_with``: connector
-``plugin``, the lowest label, so each item's own label decides) with its identifiers, and makes the source's items in
-the cached corpus those of the answer (``keep_sources``, ``evo_agents.kg.replace``): only what changed is written, an
-item the plugin no longer gives is removed, and nothing at all is written when nothing changed, so the build of
-unchanged data builds nothing and gives the same content hash. The items of a plugin the project no longer enables
-are removed. A source that fails, or answers what version 1 does not allow, fails the build (``SourceFailure``, whose
-message names no content): the project keeps its latest graph. Source ids starting with ``plugin.`` are the hub's: one
-the knowledge config declares gives way to the plugin's.
-
-Projects that enable no such plugin build exactly as before: their config and corpus are left as they are. The hub
-reads sources of its own the same way (``HubSource``, the registry ``HUB_SOURCES``): the problems of a project that has
-any (``kg_problems``, id ``plugin.hub_problems``, plan problem-oriented-hub), the opportunities of a project that has
-any (``kg_opportunities``, id ``plugin.hub_opportunities``, plan opportunity-intake), and the decisions writers took on
-the graph (``kg_decisions``, id ``plugin.hub_decisions``, plan kg-map-and-review).
-
-A project's graph holds its group chats while it enables a core plugin whose source it grants ``chats:read`` (the
-core plugin chats; ``reads_chats``): a message then queues a build (``evo_agents.hub.server.chats.service.posting``),
-and the totals of its builds, which count items most members may not read, are not shown (``evo_agents.hub.server.kg``).
-"""
+"""The sources of a project's graph that core plugins keep in the hub's database: extension point ``kg_sources``
+(docs/plugins.md, Extension points)."""
 
 from __future__ import annotations
 
@@ -67,18 +27,18 @@ log = logging.getLogger(__name__)
 
 POINT = "kg_sources"
 SOURCE_PREFIX = "plugin."
-CONNECTOR = "plugin"  # the connector the knowledge config names for a plugin's source
-UPLOAD_PREFIX = "upload."  # the sources uploaded archives are (evo_agents.hub.kg.sources.uploads), held the same way
+CONNECTOR = "plugin"
+UPLOAD_PREFIX = "upload."
 UPLOAD_CONNECTOR = "upload"
-SOURCE_TIMEOUT = 300.0  # seconds a source may take to answer
+SOURCE_TIMEOUT_SECONDS = 300.0
 ITEM_KEYS = frozenset({"id", "kind", "rev_time", "uri", "parent", "title", "body", "fragments", "props", "label"})
 IDENTIFIER_KIND = re.compile(r"^[A-Z][A-Za-z0-9]*$")
-MAX_IDENTIFIERS = 50  # patterns one source adds
+MAX_IDENTIFIERS = 50
 MAX_PATTERN_CHARS = 500
-MAX_ALIASES = 1000  # alias codes of one identifier
+MAX_ALIASES = 1000
 CURSOR_KEYS = frozenset({"item", "at"})
-HUB = "hub"  # what PluginSource.plugin names for a source of the hub's own
-READS_CHATS = PERMISSION["chat.message"]  # chats:read: a plugin granted it reads the project's group chats
+HUB = "hub"
+READS_CHATS = PERMISSION["chat.message"]
 
 
 class SourceFailure(Exception):
@@ -203,7 +163,7 @@ async def _read(engine: AsyncEngine, config, row, item: dict, project_id: int, p
     try:
         answer = load(item["python"])({"source": source, "project": project}, context)
         if inspect.isawaitable(answer):
-            answer = await asyncio.wait_for(answer, SOURCE_TIMEOUT)
+            answer = await asyncio.wait_for(answer, SOURCE_TIMEOUT_SECONDS)
     except Exception as exc:  # a core plugin's own code may raise anything; it fails the build, never the worker
         log.exception("kg source failed", extra={"plugin": row.name, "project": project})
         raise SourceFailure(f"the kg source of plugin {row.name} failed ({type(exc).__name__})") from None

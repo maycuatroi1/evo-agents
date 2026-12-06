@@ -1,36 +1,4 @@
-"""The tables of the org chart (0099), which ``evo_agents.hub.tables.core`` adds to its metadata and exposes as its own
-attributes (``tables.org_units``, ``tables.org_seats``, ``tables.autonomy_ceilings``): queries name them there.
-
-org_units holds the tree of units (``evo_agents.hub.org``): its parent (NULL for the root, the one unit of kind org,
-which a unique index keeps alone), a slug unique on the hub, a name, the kind (org, team or cohort), the day a cohort
-ends, when it was archived (units are never deleted), and its revision, which every change of the unit or of a seat
-in it raises by one.
-
-org_seats holds each seat a person or an agent profile holds in a unit, never deleted: exactly one of the user and the
-profile; the role (lead, member, intern, or agent for a profile, which always has a sponsor); whether it is the
-person's primary seat, at most one live one each (a unique index); the seat it reports to, which an intern's always
-names; the sponsor, a user; the days it starts and ends, and when it ended. An agent profile holds at most one live
-seat.
-
-autonomy_ceilings holds every revision of the ceiling of a unit or a seat, never changed: the scope (unit or seat), the
-id of the unit or the seat, the revision (1 and up within the scope), the level (A0 to A5), the writer's note, who
-wrote it (NULL for the root's first, which schema 0099 wrote) and when. A scope's ceiling is its highest revision.
-From schema 0112 on (plan autonomy-levels) a revision also holds its class overrides (an object of K1 to K12, each a
-mode as ``evo_agents.hub.autonomy.levels`` reads it), and the environments and the workers it allows (empty: no limit).
-
-autonomy_prefs (0112) holds every revision of a person's own autonomy preference, never changed: the user, the
-revision (1 and up), the level and the class overrides. A person without a row prefers A5.
-
-Revision 0113 gives runs ``principal_id``, the person a run acts for, and ``autonomy``, the snapshot of their effective
-autonomy taken when the run was queued (``evo_agents.hub.server.autonomy.service.runs``); ``org_tables`` adds both to the runs
-table it is given, so that ``evo_agents.hub.tables.core`` describes runs whole.
-
-autonomy_stops (0116) holds every stop of autonomy S4, never deleted: the scope (login, unit or all), the person or the
-unit it names, the reason, who stopped and when, who lifted it and when (NULL while it holds).
-
-worker_shares (0107, ``tables.worker_shares``) holds the units a shared worker is narrowed to: the worker, the unit, who
-added the row and when (``evo_agents.hub.server.workers.service.shares``).
-"""
+"""Tables of the org chart, autonomy ceilings, preferences and stops, and worker shares."""
 
 from __future__ import annotations
 

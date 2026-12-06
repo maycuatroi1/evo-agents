@@ -1,29 +1,6 @@
 """Deleting blobs nothing refers to any longer, without a moment when a row names an object that is gone.
 
-A blob is referred to by a ``blobs`` row of any holder, a skill or plugin version, a kg build's artifact, the log
-of an ingested or pending kg run, a part of a session's transcript, a group chat's image (``chats.image_sha256``), an
-output of a run (``run_outputs.sha256``), a file attached to a message (``attachments.sha256``), one of the two
-versions of a browser identity's profile it keeps (``browser_identities.sha256`` and ``previous_sha256``), or an image
-of a project's documents (``docs_images.sha256``, never dropped). Whoever drops
-references (the retention of built graphs, ``evo_agents.hub.kg.build.prune``; the deletion of transcripts,
-``evo_agents.hub.server.runs.routes.transcripts``; a chat's image replaced or taken off,
-``evo_agents.hub.server.chats.service.images``; an output deleted, or dropped with its run's events,
-``evo_agents.hub.output_prune``; an attachment deleted, gone stale or dropped with its run's events,
-``evo_agents.hub.attachment_prune``; a profile saved over or deleted, ``evo_agents.hub.server.browser.service.profiles``) does
-it in a transaction holding the blob lock exclusively, and in that same transaction ``forget`` records in
-``blob_deletions`` each blob it left without any reference. ``delete_pending`` then deletes their objects in a second
-transaction holding the lock exclusively, and marks the rows deleted. A deletion that fails rolls back: the rows stay
-pending and the next run tries again, which deleting an object that is already gone does not mind.
-
-Writing a reference to a blob whose object the writer did not just put in the bucket races with that deletion: a
-commit of an upload the hub already holds skips the copy, and a build may find its artifact's key taken. Such a
-writer holds the lock shared in the transaction that writes the reference, and calls ``revive`` there first: a hash
-with a ``blob_deletions`` row may have lost its object, so the writer puts the bytes back before it commits (the lock
-keeps every deletion out meanwhile) and the row goes. Writers hold the lock shared, so they never wait for each
-other, only for a deletion in progress.
-
-The lock is a transaction-level advisory lock: it goes with the transaction, whatever ends it.
-"""
+docs/hub.md, section Blob store, describes the blob lock and the two transactions."""
 
 from __future__ import annotations
 
@@ -43,7 +20,7 @@ from evo_agents.hub.tables import core as tables
 log = logging.getLogger(__name__)
 
 LOCK_KEY = 0x65766F2D626C6F62  # "evo-blob" in ASCII; the migrations' lock is another key
-KEEP_DELETED = timedelta(days=30)  # how long a deleted blob's row stays, for the record
+KEEP_DELETED = timedelta(days=30)
 
 
 def hashes_in(sha256, hashes: list[str]):
@@ -72,9 +49,9 @@ def _referenced(hashes: list[str]):
 
 @dataclass(frozen=True)
 class Deleted:
-    objects: int  # objects deleted from the bucket
+    objects: int
     bytes: int
-    dropped: int  # rows dropped because the blob is referred to again
+    dropped: int
 
 
 async def lock_exclusive(conn: AsyncConnection) -> None:

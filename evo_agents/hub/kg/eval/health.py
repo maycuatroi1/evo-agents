@@ -1,35 +1,5 @@
-"""The retrieval evaluation of a graph the hub built, scored as ``evo-agents kg eval`` scores one, for the measure of
-the graph's health (``evo_agents.hub.server.kg.routes.health``).
-
-Two kinds of questions are asked. First the holdout part of the project's question set on the hub (kg_eval_sets,
-``evo_agents.hub.server.kg.routes.eval_sets``), its latest version, those of the project or of none: the part no ranking is
-tuned on (docs/kg-eval.md). Then the questions ``evo-agents kg eval-questions`` makes of the done steps of the hub's
-plans (``evo_agents.hub.kg.eval.plans``), type ``plan-step``, whose ids the set does not hold: a step that is done and whose
-evidence names commits or a pull request asks its title (``handoff.commits_of`` reads the hashes), and its answers are
-the files its work changed, as ``repo:path``.
-
-The hub has no checkout to ask git, so a commit's files are the files of the graph its ``changes`` edges lead to (the
-paths of a commit item its source does not exclude, a merge's against its first parent; a file the branch deleted
-since is no answer). A step whose commits were squashed names commits no branch of the graph holds; its answers then
-come, in this order, from the pull requests of the graph that merged its branch (the ``on <branch>`` of its evidence)
-or that its evidence cites (``#12``, ``PR 12``, ``pull/12``), through the commit each merged as; else from the paths
-its evidence names that are files of the graph in its repo. A step is left out, with a reason (SKIP_REASONS), when it
-names no repo, when none of that finds a file, or when it has no title. A step whose work changed many files stays:
-capped Recall@5 and hit@5 score it fairly. At most MAX_QUESTIONS plan-step questions are asked, a sample fixed by the
-hash of each question's id, so a measure asks the same ones as the one before plus those new steps add.
-
-The stored holdout questions are read the same way (``drop_stale``): a question keeps only the answer files the graph
-holds, as a step keeps only those its commits changed in it. One left with none is not asked: it is skipped with the
-reason STALE_ANSWERS, counted in ``skipped_by`` and per type in ``skipped_by_type``, since a file the branch removed
-or renamed cannot be found and would score a miss that is no fault of the ranking. One that keeps some is scored on
-those.
-
-Each question goes to ``kg_search`` (METHODS) with the command's default limit, through a session that reads the graph
-as the charter's owner does through the agent sink AGENT_SINK when the project's policy declares it (else its hub
-sink); there is no grep baseline without a checkout. The score is the command's rows, over all the questions and per
-type: hit@5, Recall@1 and @5, capped Recall@5, MRR, the share of empty answers, the answers per 1,000 tokens, the mean
-tokens, the tokens per hit and per answer file, and the 95th percentile of the time of a call. Only reads the graph.
-"""
+"""The retrieval evaluation of a graph the hub built, for the measure of its health (docs/kg-eval.md, The hub's
+evaluation)."""
 
 from __future__ import annotations
 
@@ -55,11 +25,11 @@ from evo_agents.kg.eval.core import (
 )
 
 METHODS = ("kg_search",)
-AGENT_SINK = "claude-code@anthropic"  # the sink the agents that read the graph go through
-MAX_QUESTIONS = 300  # plan-step questions a measure asks
+AGENT_SINK = "claude-code@anthropic"
+MAX_QUESTIONS = 300
 SHA_PREFIX = 7
-MAX_EDGES = 500  # edges of a commit read: the answers of a commit of more files are its first MAX_EDGES
-MAX_SKIPPED = 20  # reasons a measure keeps of the steps left out
+MAX_EDGES = 500
+MAX_SKIPPED = 20
 MAX_EVIDENCE_PATHS = 50
 SCORE_KEYS = (
     "n",
@@ -76,12 +46,9 @@ SCORE_KEYS = (
     "tokens_per_file",
     "p95_ms",
 )
-# Why a done step with commits asks nothing, the keys of a score's skipped_by.
 NO_REPO, NOT_IN_GRAPH, NO_FILE, NO_TITLE = "no_repo", "not_in_graph", "no_file", "no_title"
-# Why a stored holdout question asks nothing: every file it names is absent from the graph.
 STALE_ANSWERS = "stale_answers"
 SKIP_REASONS = (NO_REPO, NOT_IN_GRAPH, NO_FILE, NO_TITLE, STALE_ANSWERS)
-# Where a plan-step question's answers came from, the keys of a score's answers_from.
 FROM_COMMITS, FROM_PULLS, FROM_EVIDENCE = "commits", "pull_requests", "evidence_paths"
 
 BRANCH = re.compile(r"\bon (?:branch )?`?([A-Za-z0-9][\w.\-/]*[\w\-])`?")

@@ -1,17 +1,4 @@
-"""The plans of the hub, for the harness connector of the knowledge graph (``ConnectorContext.plans``).
-
-In a harness whose harness.yaml names a hub project, the hub holds the plans and ``plans/`` keeps read-only copies,
-which lag whenever nobody exported since the last change. ``kg sync`` therefore hands the harness connector
-``reader()``: for each plan of the project the signed-in member sees, the text of its copy at the revision the hub
-holds (``mirror.render``, the very text ``hub plan export`` writes), its area, its label and when it changed. The
-connector uses that in place of the files under ``plans/`` (``evo_agents.kg.connectors.harness``).
-
-One ``GET .../plans`` lists the revisions; a plan is fetched only when the connector's cursor does not hold its
-revision (``held``, with the label of that revision: the list does not carry labels) or the copy on disk is not that
-revision as the hub wrote it, so an hourly sync of an unchanged, exported project costs one request. A machine that is not signed in reads the copies (None); a
-hub that cannot be read, or answers what no copy could hold, gives the connector an ``error`` to log, and the copies
-again. Standard library and PyYAML only, like the rest of the client.
-"""
+"""The hub's plans as the harness connector of ``kg sync`` reads them, in place of the read-only copies under plans/."""
 
 from __future__ import annotations
 

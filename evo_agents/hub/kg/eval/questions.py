@@ -1,11 +1,4 @@
-"""The questions the done steps of a plan ask, shared by ``evo-agents kg eval-questions`` (``evo_agents.hub.kg.eval.plans``)
-and the hub's measure of a graph's health (``evo_agents.hub.kg.eval.health``).
-
-A step that is done and whose evidence names its work asks its title (or its ``what``); its answers are the files that
-work changed. Where those files come from is the one thing the two differ in, an ``AnswerFiles``: the diff of the
-step's commits in local checkouts (``plans.CheckoutFiles``), or the commits and pull requests of the graph the hub built
-(``health.CommitFiles``). The strategy also says why a step asks nothing and what a question looks like to its caller.
-"""
+"""The questions the done steps of a plan ask, shared by ``kg eval-questions`` and the hub's measure of a graph's health."""
 
 from __future__ import annotations
 

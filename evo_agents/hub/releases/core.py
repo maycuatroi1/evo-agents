@@ -1,51 +1,17 @@
-"""The daily release of a project as the hub models it: its schedule, the check the hub makes at the schedule's local
-time, and the cycle a check opens. Pure functions over JSON values and datetimes, standard library only, so the api,
-the hub's worker and the command line share them. ``evo_agents.hub.server.releases.routes.releases`` holds the routes,
-``evo_agents.hub.server.releases.service.check`` the check and the job ``hub.release_schedules`` built on them, and
-``evo_agents.hub.server.releases.service.github`` what the check reads of GitHub.
+"""The daily release of a project: its schedule, the check at the schedule's local time, and the cycle it opens.
 
-A project has at most one release schedule, apart from the schedules and the charter of the night shift: the Curator's
-pause, resume and circuit breaker never touch it, and pausing it never touches the night shift. An admin of the project
-sets it (``evo-agents hub release set``), and that admin is its owner: the runs of its cycles are dispatched as them,
-pinned to no worker, so any worker of theirs, or one shared with them, that runs release runs may take them. The
-schedule names a repo of the project on GitHub, a local time and an IANA time zone (DEFAULT_AT in DEFAULT_TIMEZONE),
-the ref whose commit a release would ship (DEFAULT_TARGET_REF, the tag nightly, which the deploy of the hub moves once
-main runs), the pattern of the release tags (a literal prefix then ``*``, DEFAULT_TAG_PATTERN), the workflow that
-publishes a tag (DEFAULT_WORKFLOW), the paths whose files make the package (DEFAULT_PATHS: an entry ending in ``/`` is
-a directory, any other one a file or a directory of that name) and, when an admin sets one, the release check
-(``check_command``, at most MAX_CHECK_CHARS on one line): a command the cut and fix runs run in their worktree before
-they commit and write their result, with BASE_TAG_VARIABLE naming the base tag of the release, and, when an admin sets
-one, the pre-tag workflow (``pretag_workflow``): a workflow the hub dispatches on release/<version> once a run pushed
-it, and that must pass before the hub merges and tags it (``evo_agents.hub.server.releases.service.pretag``). A cycle
-has no cost cap: its runs stop on their agent time (RUN_MINUTES) and the cycle on its stop causes
-(``release_ci.STOP_CAUSES``).
-
-Each minute the job looks at every schedule whose local time came in the last CATCH_UP_MINUTES (``due_day``) and that
-has no check of that local day yet. A check reads, without any model, the newest tag the pattern matches
-(``latest_tag``: the highest version X.Y.Z after the prefix) and the commit of the target ref, and compares the files
-of the two commits under the packaging paths (``changed_paths``). It opens a cycle, and queues its first run, of kind
-release in mode cut, only when at least one packaging path changed, no cycle of the schedule is unfinished (UNFINISHED)
-and the schedule is not paused. Every check is kept with its outcome (CHECK_OUTCOMES) and why, and the scheduled check
-of a local day happens once: a second pass of the job, or a hub that restarted, finds it and does nothing, while a check
-that failed (outcome ``error``: GitHub did not answer, the App is not installed, no tag matches) is tried again on the
-next minutes, ERROR_TRIES times in all that day. An admin
-may also check now (``evo-agents hub release run``): the same gates, recorded as a manual check, which a day may hold
-any number of.
-"""
+Pure functions, standard library only; docs/releases.md describes the schedule, the check and the cycle."""
 
 from __future__ import annotations
 
 import re
 from datetime import date, datetime, time, timedelta
 
-RELEASE_KIND = "release"  # the kind of a run of a cycle (runs.RUN_KINDS)
-RUN_MODES = ("cut", "fix")  # a run that cuts a new version, and one that fixes a red tag forward
+RELEASE_KIND = "release"
+RUN_MODES = ("cut", "fix")
 CYCLE_STATES = ("open", "stopped", "published", "closed")
-UNFINISHED = ("open", "stopped")  # a schedule has at most one cycle in these; the check opens none while it does
-CHECK_TRIGGERS = ("schedule", "manual")  # the job at the schedule's time, or an admin's `release run`
-# opened: a cycle opened and its first run queued; unchanged: no packaging path changed since the newest tag; busy: a
-# cycle of the schedule is unfinished; paused: the schedule is paused; owner: its owner no longer holds the admin role
-# on the project; error: the check could not read what it compares (the reason says what).
+UNFINISHED = ("open", "stopped")
+CHECK_TRIGGERS = ("schedule", "manual")
 CHECK_OUTCOMES = ("opened", "unchanged", "busy", "paused", "owner", "error")
 
 DEFAULT_AT = "06:00"
@@ -55,33 +21,32 @@ DEFAULT_TAG_PATTERN = "v*"
 DEFAULT_WORKFLOW = "release.yml"
 DEFAULT_PATHS = ("evo_agents/", "plugins/", "web/", ".claude-plugin/", "pyproject.toml", "uv.lock")
 
-CATCH_UP_MINUTES = 60  # the job makes the day's check this long after the schedule's time, when it missed the minute
-ERROR_TRIES = 3  # checks of one day that may fail before the job waits for the next day
-RUNTIME = "claude-code"  # the runtime of a release run: it reports its cost, which the cycle's status counts
-RUN_MINUTES = 120  # the agent time of one release run
-GRACE_SECONDS = 300  # a release run's timeout is its agent time plus this
-MAX_ATTEMPTS = 1  # a release run the hub lost is not tried again: the cycle decides what comes next
+CATCH_UP_MINUTES = 60
+ERROR_TRIES = 3
+RUNTIME = "claude-code"
+RUN_MINUTES = 120
+GRACE_SECONDS = 300
+MAX_ATTEMPTS = 1
 
 MAX_PATHS = 50
 MAX_PATH_CHARS = 200
 MAX_REF_CHARS = 200
-MAX_CHECK_CHARS = 500  # the release check of a schedule, one line
-BASE_TAG_VARIABLE = "RELEASE_BASE_TAG"  # the environment variable naming the base tag of the release to its check
+MAX_CHECK_CHARS = 500
+BASE_TAG_VARIABLE = "RELEASE_BASE_TAG"
 MAX_REASON_CHARS = 2000
 MAX_TITLE_CHARS = 200
-SHOWN_CHECKS = 10  # the latest checks a status lists
+SHOWN_CHECKS = 10
 
-AT = re.compile(r"^([01][0-9]|2[0-3]):[0-5][0-9]$")  # HH:MM, 24 hours
-TIME_ZONE = re.compile(r"^[A-Za-z][A-Za-z0-9_+-]*(/[A-Za-z0-9_+-]+)*$")  # checked against Postgres's list too
-TAG_PATTERN = re.compile(r"^[A-Za-z0-9._/-]{0,50}\*$")  # a literal prefix, then *
+AT = re.compile(r"^([01][0-9]|2[0-3]):[0-5][0-9]$")
+TIME_ZONE = re.compile(r"^[A-Za-z][A-Za-z0-9_+-]*(/[A-Za-z0-9_+-]+)*$")
+TAG_PATTERN = re.compile(r"^[A-Za-z0-9._/-]{0,50}\*$")
 REF = re.compile(r"^[A-Za-z0-9._/-]{1,200}$")
 WORKFLOW = re.compile(r"^[A-Za-z0-9._-]{1,100}\.ya?ml$")
-PRETAG_WORKFLOW = re.compile(r"^([A-Za-z0-9._-]{1,100}\.ya?ml)?$")  # a schedule's pre-tag workflow; empty drops it
-# X.Y.Z; matched with fullmatch, since $ also matches before a final newline. The pattern keeps ^ and $ for the API
-# and the database, whose engines do not take \Z.
+PRETAG_WORKFLOW = re.compile(r"^([A-Za-z0-9._-]{1,100}\.ya?ml)?$")
+# fullmatch, as $ matches before a final newline; ^ and $ stay for the API and Postgres, which lack \Z
 VERSION = re.compile(r"^(0|[1-9][0-9]{0,8})\.(0|[1-9][0-9]{0,8})\.(0|[1-9][0-9]{0,8})$")
 CONTROL = re.compile(r"[\x00-\x1f\x7f]")
-OBJECT_NAME = re.compile(r"^([0-9a-f]{40}|[0-9a-f]{64})$")  # a commit, as git names it
+OBJECT_NAME = re.compile(r"^([0-9a-f]{40}|[0-9a-f]{64})$")
 
 
 def path_problem(path: object) -> str | None:
@@ -158,7 +123,7 @@ def changed_paths(base: dict[str, str], head: dict[str, str], entries: list[str]
 
 def due_day(local_now: datetime, at: str, catch_up: int = CATCH_UP_MINUTES) -> date | None:
     hours, minutes = (int(part) for part in at.split(":"))
-    for day in (local_now.date(), local_now.date() - timedelta(days=1)):  # the day before, for a time near midnight
+    for day in (local_now.date(), local_now.date() - timedelta(days=1)):
         moment = datetime.combine(day, time(hours, minutes))
         if moment <= local_now < moment + timedelta(minutes=catch_up):
             return day

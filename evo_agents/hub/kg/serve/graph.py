@@ -1,40 +1,4 @@
-"""The api's side of a knowledge graph on the hub: the kg_* tools answered with the code of ``evo-agents kg serve``
-from the snapshot of a project's graph that the hub holds in memory, made of its tables
-(``evo_agents.hub.kg.serve.snapshots``; ``reading``).
-
-A tool call reads the project's latest successful build (``BuiltGraph``, which ``built_graphs`` of
-``evo_agents.hub.server.kg`` reads from Postgres: this module imports no database library). When the snapshot held is
-of an older build than the newest, that one answers, and kg_status says which build that is, and the commit each git
-source of it read, with how far behind its remote's default branch the machine that read it counted (the hub has no
-checkout to count again).
-
-``HubSession`` is ``evo_agents.kg.serve.core.Session`` over such a snapshot, with the hub's read rule as its clearance: the
-meet of the caller's grant and the sink's clearance (``ProjectRules.ceiling``), whose audience is the caller's, as the
-hub computed it for this call (``evo_agents.hub.server.kg.service.audience``). The tools, their schemas, CAP_CHARS and kg_more
-are the local server's; the handles kg_more continues live in this process for HANDLE_TTL, per user and project, and
-continue only for a caller whose audience still holds what the result revealed.
-
-kg_status names the build's totals and the coverage of each source when the caller's audience holds every audience of
-the build: per source its mentions, the commit it read and its code backend, then the clusters and the codes defined in
-two or more places (``evo_agents.kg.status``). Otherwise it counts what that audience holds (``SnapshotView.seen``); of
-a source with items that have an audience it says only how many of them the caller sees; and it leaves out what the
-build says of all items at once: the samples, issues and errors of its coverage, its size and its audiences; of its
-vectors it keeps the mode, the model and the error, not their counts. The vectors are the hub's record of the build
-(``kg_builds.coverage``): the graph file's own coverage is written before the build embeds. The web's graph pages count
-the same way (``evo_agents.hub.kg.serve.web``). A source knowledge.yaml labels above the sink's clearance shows its id alone,
-and a build whose highest label is above it shows its counts alone (``HubSession.cleared``); what it shows raises the
-session's label, as the other tools' results do.
-
-``unknown`` looks node ids and paths up in the same graph, as a session of the caller reads it, for a check that only
-needs to know which of them it lacks: the sources of a finding of the core plugin srs
-(``evo_agents.hub.server.kg.unknown_refs``). An id names a node as kg_node finds it; a path, ``repo:path`` or a path
-alone, names one when a visible File or Document node carries exactly that path. It also gives the author emails of
-the LATEST_COMMITS newest commits visible to the session that changed each file or document the ids and paths name
-(``changes`` edges, newest by the committer time the Commit node keeps), each address once: the people a settle chat
-of srs invites for that source.
-
-The api runs one process: the in-use counts and the fetch locks are per process.
-"""
+"""The kg_* tools answered on the hub from the in-memory snapshot of a project's graph."""
 
 from __future__ import annotations
 
@@ -59,11 +23,11 @@ from evo_agents.kg.snapshot.core import SnapshotView
 from evo_agents.schema.policy import Label, Policy, audience_below
 
 TOOL_NAMES = tuple(tool["name"] for tool in TOOLS)
-MAX_HANDLES = 100  # kg_more handles kept per user and project
-LATEST_COMMITS = 3  # the newest commits of a file whose authors ``unknown`` gives
-COMMITS_PAGE = 500  # edges into a file read at once to find its commits
-MAX_COMMITS_READ = 5_000  # edges into one file read at most; a file changed more often is read that far
-MAX_MENTIONS_READ = 500  # edges into the node of one use case read at most
+MAX_HANDLES = 100
+LATEST_COMMITS = 3
+COMMITS_PAGE = 500
+MAX_COMMITS_READ = 5_000
+MAX_MENTIONS_READ = 500
 
 
 class GraphUnavailable(Exception):
@@ -73,13 +37,13 @@ class GraphUnavailable(Exception):
 @dataclass(frozen=True)
 class BuiltGraph:
     build_id: int
-    sha256: str | None  # the graph file an older build uploaded; None since the hub keeps the graph in its tables
+    sha256: str | None
     size: int | None
     content_hash: str
     nodes: int
     edges: int
     finished_at: datetime
-    vectors: dict | None = field(default=None, compare=False)  # kg_builds.coverage's vectors (``semantic.Indexed``)
+    vectors: dict | None = field(default=None, compare=False)
 
 
 @dataclass(frozen=True)
@@ -141,7 +105,7 @@ class HubSession(Session):
         counts = {k: seen[k] for k in ("nodes", "edges", "units")}
         vectors = coverage.get("vectors")
         coverage = {"sources": sources, "warnings": coverage.get("warnings", [])}
-        if isinstance(vectors, dict):  # whether the build embedded and with what model, not how many rows
+        if isinstance(vectors, dict):
             coverage["vectors"] = {k: vectors[k] for k in ("mode", "model", "error") if k in vectors}
         return {**kept, **counts, "coverage": coverage, "stats": stats}
 
@@ -304,10 +268,10 @@ class HubStatus(Tool):
             behind = "its graph is not loaded yet; this is the newest graph loaded"
             lines.append(f"note: build {session.latest.build_id} is newer, but {behind}")
         for src in coverage.get("sources", []):
-            if src.get("withheld"):  # above the clearance of the sink (``cleared``)
+            if src.get("withheld"):
                 lines.append(f"  {src['id']:<22} withheld: above the clearance of this sink")
                 continue
-            if "mentions" not in src:  # items with an audience (``within``)
+            if "mentions" not in src:
                 lines.append(f"  {src['id']:<22} {src['items']:>6} items you can read")
                 continue
             read = f", read {freshness.describe(src['read'])}" if isinstance(src.get("read"), dict) else ""
@@ -320,7 +284,7 @@ class HubStatus(Tool):
         if "clusters" in coverage:
             lines.append(status_text.cluster_line(coverage["clusters"]))
         multiple = coverage.get("multiple_definitions")
-        if multiple is not None:  # a convention warning, not a failure: ``ok`` stays as it is
+        if multiple is not None:
             multiple = {**multiple, "hint": status_text.DERIVED_FROM_HINT if multiple["codes"] else None}
             lines += status_text.multiple_lines(multiple)
         lines += [f"warning: {w}" for w in coverage.get("warnings", [])]
@@ -358,8 +322,7 @@ class Handles:
         self.ttl = ttl
         self.limit = limit
         self._lock = threading.Lock()
-        self._owned: dict[tuple, dict[str, tuple]] = {}  # owner: handle: as ``Session.handles`` keeps it
-        # owner: (made, nodes kg_context gave, times): the session discount of ``evo_agents.kg.context_pack``
+        self._owned: dict[tuple, dict[str, tuple]] = {}
         self._given: dict[tuple, tuple[float, Counter]] = {}
 
     def call(self, session: Session, owner: tuple, name: str, arguments: dict) -> dict:
@@ -378,7 +341,7 @@ class Handles:
         with self._lock:
             mine = self._owned.setdefault(owner, {})
             if isinstance(handle, str) and handle not in session.handles:
-                mine.pop(handle, None)  # read to the end
+                mine.pop(handle, None)
             mine.update(session.handles)
             for key in sorted(mine, key=lambda k: mine[k][0])[: max(len(mine) - self.limit, 0)]:
                 del mine[key]
@@ -394,7 +357,7 @@ class WholeSession(HubSession):
         return {"structuredContent": data}
 
 
-Snapshotted = tuple[SnapshotView, BuiltGraph]  # a reader's view of a snapshot, and the build it was made of
+Snapshotted = tuple[SnapshotView, BuiltGraph]
 
 
 @contextmanager

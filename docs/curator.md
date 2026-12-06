@@ -196,8 +196,10 @@ below).
 A charter makes one schedule of kind `night_shift` (`schedules`, schema 0012). Every minute the job
 `hub.fire_schedules` looks at each schedule that is not paused, under the schedule's row lock:
 
-- outside the window, in the quiet hours of its pacing, or paused, it queues nothing and cancels the runs of the
-  schedule still queued;
+- paused, it queues nothing and cancels every run of the schedule still queued; in the quiet hours of its pacing it
+  queues nothing and cancels the runs still queued other than those of the Curator's changes; outside the window it
+  cancels those too, but still queues the runs of the Curator's changes (their Builder, judge and replay runs),
+  within the same caps and counted toward the night that last opened;
 - inside the window, or outside the quiet hours, it queues at most one run, and only when no run of the schedule is
   queued or held, the night has queued fewer than `max_runs_per_night` runs, at least 0.01 USD of `night_budget_usd`
   (or of `pacing.budget_usd`) is left, the schedule's owner still holds writer on the project, and a node of the
@@ -266,11 +268,14 @@ with. Each is audited as the owner with no token: `curator.review`, `curator.his
 `max_seconds`, `run_minutes` of agent time. Its timeout is `max_seconds` plus 5 minutes, so a cap stops the agent
 before the timeout does. Claude Code gets `max_budget_usd` and `max_turns`; every runtime is interrupted at the time
 cap; Codex reports no cost, so the time cap is the one that stops a Codex run. A run a cap stopped fails, and its log
-names the cap (`docs/workers.md`, "Runs of the night shift").
+names the cap (`docs/workers.md`, "Runs of the night shift"). A run that goes on from a parked run carries what it
+spent already (`spent_usd`, `spent_seconds`) in its budget.
 
 **Cost.** The night's cost is that of its runs, read from their `usage`: Claude Code's `total_cost_usd`, else
-opencode's `cost`. Claude Code reports `total_cost_usd` as the running total of its session, so a session counts once,
-at its largest total, however many runs went on in it.
+opencode's `cost`. Claude Code reports `total_cost_usd` as the running total of its session (a resumed session starts
+from the total its transcript saved), while `--max-budget-usd` counts only the spend of the process it is given to. So
+a run's cost is the last total its usage reports, a session counts once, at its largest total, however many runs went
+on in it, and an agent that goes on in a session gets as its budget the cap minus what the session spent.
 
 **Pause.** `evo-agents hub curator pause --project P` (an admin of the project, or the owner of one of its schedules)
 pauses every schedule of the project at once and cancels the runs they queued that are still queued; a run already
@@ -428,7 +433,9 @@ data, not no friction.
 **The Builder** is a plan run of `curator-<proposal>-<slug>`, a plan the hub made in the same transaction as the
 accepting answer: in the repo the proposal names, every step pending, or in each of its repos (A change in several
 repos, below). Its what, goal, context, verify and
-acceptance stay as the hub made them; a write may change only the progress of its steps. No member dispatches a run of
+acceptance stay as the hub made them; a write may change only the progress of its steps (their status, done_at,
+evidence, proofs and note, and the plan's status), and a plan whose id starts with `curator-` is made from an accepted
+proposal alone. No member dispatches a run of
 it: the night shift alone does, at any hour, not only inside its window. Run plan on its page (`POST
 /v1/projects/{p}/curator/plans/{plan_id}/build`, a writer of the project) asks for its Builder now: the night shift's
 Builder in every other way, queued beside the night shift's other runs instead of after them, and refused (409 with
@@ -451,7 +458,9 @@ each skill release.
 score hacking before any code of the change runs, then the hidden checks and the verify commands as code it does not
 trust, without the worker's variables or credentials, and only then starts the agent on the hub's prompt, which never
 holds what the Builder wrote. The change passes only when the agent passed it, every verify command and hidden check ran
-and exited 0, no sign of score hacking showed, and the commit judged is the pull request's head. For a change of kind
+and exited 0, no sign of score hacking showed, and the commit judged is the pull request's head. The agent gives its
+verdict as the JSON object that ends its last message, which travels in the daemon's memory, never through a file the
+code under test could write. For a change of kind
 `kg_source` whose pull request changed knowledge.yaml, the Judge's inputs name the sources it edits and the worker runs
 two more checks, whose results join the verify results and must exit 0 too: `evo-agents harness validate` in the
 worktree, as code it does not trust, and a trial sync of each edited source by the daemon's own code, from the
@@ -527,7 +536,9 @@ an agent. The hub finds them without any model (`evo_agents/hub/curator/correcti
 Vietnamese diacritics dropped, đ read as d) and looks for a cue anywhere in it, in English or Vietnamese, typed with or
 without diacritics: a refusal at the start (no, wrong, sai, không phải), a reminder (I told you, đã bảo, nhắc mấy
 lần), a mistake said again (again, lại quên), a ban (don't, đừng, never), a why-question (why did you, sao lại) or a
-judgement of the output (too long, AI slop, dài quá); a polite opener (không sao, no rush) is not one. A labelled set of
+judgement of the output (too long, AI slop, dài quá); a polite opener (không sao, no rush) is not one. A folded word
+with two meanings (`dung` is both "đừng", don't, and "dùng", use) is read by its diacritics when the turn has them, and
+otherwise only with the words that follow it. A labelled set of
 90 turns with fictional names (`tests/hub/fixtures/corrections.jsonl`, 47 corrections) holds its recall and precision
 at 0.8 or more.
 
@@ -835,6 +846,22 @@ holdout split (it wins on the sum of the scores, or regresses on no task, `syste
 profile still holds what the evolution started from; the worker reads no holdout task, so until the hub measures the
 holdout split itself an agent's evolution pins nothing and says so.
 
+**The operators** follow GEPA's `remove_dominated_programs` and `MergeProposer` (Agrawal et al. 2025), and the Lean 4
+notes of the harness (`research_notes/gepa-pareto/GepaPareto.lean`) state and prove them. A candidate is a set of
+components, the whole text of each file it rewrites (null for one it deletes) or an agent's `instructions` and
+`skill`; nothing caps a component's length, since the measure, not a budget of characters, says whether a rewrite is
+better. The ceiling of a task is the best score any candidate reached on it (a missing score counts 0). The pool is
+pruned weakest first (lowest total score, then highest cost, most turns, newest), dropping each candidate whose every
+ceiling another survivor also reaches, so every task keeps a survivor at its ceiling, a unique specialist is never
+dropped, and of two equal candidates the cheaper stays. A parent is drawn by the number of tasks on which it reaches
+the ceiling. A merge is three-way over the two candidates' nearest common ancestor, component by component: a change
+on one side is taken, the same change on both is taken once, and different changes on both are a conflict an agent
+merges. Each candidate keeps its actionable side information (ASI) per task: each failed check's exit code and the end
+of its output, the agent's failed tool calls, error and last message, never a verify command, each text and list
+bounded. A baseline arm runs once per task kind, task, base commit, digest of the baseline, runtime and model, and the
+commits of a task recorded before the repo's history was rewritten (`git filter-repo`) are read through the
+commit-map that rewrite wrote.
+
 The Curator's page lists the evolutions with their state, rounds, front and proposal. An evolution's files reach the
 repo through the change flow alone: the Judge, CI and the tier rules still hold, and the evolvable files raise no
 `protected_path` sign of their own (Signs of score hacking, above).
@@ -1138,7 +1165,14 @@ the figures that set it off, the Judge's verdict, the pull request and its merge
 job `curator.outcomes` counts the same figures again: `keep` when none got worse, `revert` when one got worse and none
 better, `unclear` otherwise or when there was too little to count. A `revert` makes the hub propose the revert
 itself, a tier 1 proposal of kind `revert` whose plan reverts the merge commit, which reaches the Inbox and Telegram
-whatever room the day has left. The hub's merge of a change whose replays won keeps their verdict under the line's
+whatever room the day has left. The figures that set a proposal off are the figure of its lens and the entries its evidence points at (an environment
+cause, a cause of failed runs, a repeated command, a correction), each a metric key the hub can read from any figures.
+The two spans compare per unit of activity (the sessions and runs in each), so spans of different length and
+busyness compare: a metric is worse when its rate rose by more than a fixed factor and it counts at least a minimum,
+better when it fell by as much. A metric of a level (the commits the graph lags, the files it lacks or holds stale,
+the 95th percentile of the sessions' peak context, the tokens of the always-loaded files) compares as it is. The result
+is `unclear` when the proposal named no figure the hub counts or either span had too little activity. The hub's merge
+of a change whose replays won keeps their verdict under the line's
 `details.replay`, and a global skill it releases under `details.release`; the line `skill_release` (schema 0058) is the
 version it published from the merge, or the one before published again after a revert.
 

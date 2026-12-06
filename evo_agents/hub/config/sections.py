@@ -1,9 +1,6 @@
-"""The named sections of the hub's configuration (``evo_agents.hub.config.core.HubConfig``): the database, the server, the
-web sign-in, the blob store, the knowledge graph, retention, runs, credentials, the GitHub Apps, Telegram, push,
-plugins, the model gateway, the seller and the event bus. Each field of HubConfig belongs to exactly one section,
-whose class names its fields as HubConfig does, says which variables it still needs (``missing``) and is read off a
-configuration with ``of``: ``config.telegram.missing()``. HubConfig keeps its fields flat, so a configuration is still
-made and replaced field by field. Standard library only."""
+"""The named sections of HubConfig, each reading its own fields and saying which variables it still needs.
+
+Standard library only."""
 
 from __future__ import annotations
 
@@ -19,7 +16,7 @@ PLUGIN_HOST_VARIABLES = ("EVO_HUB_PLUGIN_HOST_URL", "EVO_HUB_PLUGIN_HOST_TOKEN")
 GATEWAY_VARIABLES = ("EVO_HUB_GATEWAY_URL", "EVO_HUB_GATEWAY_SECRET")
 S3_VARIABLES = ("EVO_HUB_S3_ENDPOINT", "EVO_HUB_S3_BUCKET", "EVO_HUB_S3_ACCESS_KEY_ID", "EVO_HUB_S3_SECRET_ACCESS_KEY")
 GITHUB_APP_VARIABLES = ("EVO_HUB_GITHUB_APP_ID", "EVO_HUB_GITHUB_APP_PRIVATE_KEY")
-CURATOR_APP_VARIABLES = ("EVO_HUB_CURATOR_APP_ID", "EVO_HUB_CURATOR_APP_PRIVATE_KEY")  # the Curator's own App
+CURATOR_APP_VARIABLES = ("EVO_HUB_CURATOR_APP_ID", "EVO_HUB_CURATOR_APP_PRIVATE_KEY")
 TELEGRAM_VARIABLES = ("EVO_HUB_TELEGRAM_BOT_TOKEN", "EVO_HUB_TELEGRAM_WEBHOOK_SECRET")
 VAPID_VARIABLES = ("EVO_HUB_VAPID_PRIVATE_KEY", "EVO_HUB_VAPID_SUBJECT")
 APNS_VARIABLES = ("EVO_HUB_APNS_KEY_ID", "EVO_HUB_APNS_TEAM_ID", "EVO_HUB_APNS_PRIVATE_KEY")
@@ -52,20 +49,20 @@ class Database(Section):
     dsn: str
     pool_min_size: int
     pool_max_size: int
-    pool_timeout: float  # seconds to wait for a pooled connection before failing the request
-    heartbeat_pool_size: int  # connections of the api's own pool for the workers' heartbeats and claims
+    pool_timeout: float
+    heartbeat_pool_size: int
 
 
 @dataclass(frozen=True)
 class Server(Section):
     title = "server"
-    data_dir: Path  # a cache: everything in it can be rebuilt from Postgres and the blob store
+    data_dir: Path
     host: str
     port: int
     sentry_dsn: str | None
-    admins: frozenset[str]  # lowercased GitHub logins from EVO_HUB_ADMINS
-    web_time_zone: str  # an IANA name: members' notification settings until they choose one
-    forwarded_allow_ips: str | None  # proxies whose X-Forwarded-For uvicorn believes; None: uvicorn's default
+    admins: frozenset[str]
+    web_time_zone: str
+    forwarded_allow_ips: str | None
 
 
 @dataclass(frozen=True)
@@ -106,9 +103,9 @@ class BlobStoreSection(Section):
 @dataclass(frozen=True)
 class KnowledgeGraph(Section):
     title = "knowledge graph"
-    kg_keep_artifacts: int  # newest graphs per project whose artifact the retention keeps
-    kg_upload_max_bytes: int  # the largest archive `hub kg upload` takes
-    kg_warm_bytes: int | None  # resident bytes past which the warm after a start loads nothing more
+    kg_keep_artifacts: int
+    kg_upload_max_bytes: int
+    kg_warm_bytes: int | None
 
 
 @dataclass(frozen=True)
@@ -167,7 +164,7 @@ class Telegram(Section):
 class Push(Section):
     title = "push"
     vapid_private_key: str | None
-    vapid_subject: str | None  # None: the public URL
+    vapid_subject: str | None
     apns_key_id: str | None
     apns_team_id: str | None
     apns_private_key: str | None

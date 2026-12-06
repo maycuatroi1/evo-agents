@@ -1,18 +1,4 @@
-"""The api's in-RAM graphs (plan kg-centralized-on-hub, criterion a4): per project, the snapshot
-(``evo_agents.kg.snapshot.core.Snapshot``) of the main branch as the hub's tables keep it (``GraphStore.read``).
-
-A project's snapshot is loaded on its first read and kept; a tool call waits FIRST_WAIT for that first load and is then
-told the graph is loading (``ready``), as a large graph takes minutes and an agent's MCP call gives up after 120 s. Once
-the api opens, it loads the snapshot of the project searched most in the last WARM_DAYS (``warm``, WARM_PROJECTS), so
-the first call after a deploy finds it held; ``/v1/health/ready`` answers 503 until that warm ends or WARM_DEADLINE
-passes (``evo_agents.hub.server.readiness``). A build that writes the tables notifies ``kg_graph``
-(``GraphStore.notify``); the coordinator, subscribed on the process's listener (``evo_agents.hub.server.listen``),
-then builds the project's new snapshot in a background task (from the rows the notice names changed, applied to
-the snapshot held, ``kg_graph_delta``, when it can; from every row otherwise) and swaps it in with one assignment: a reader holds the
-snapshot it was given until it is done. A reader that found a build newer than the snapshot held waits up to
-FRESH_WAIT for that load, so a graph read right after a build answers from it, and is given the older one after. After the listener (re)connects, every project
-held is read again, since a notification sent while nobody listened is lost. A snapshot is the whole graph: each
-reader sees it through its own clearance and audience (``evo_agents.kg.snapshot.search.SnapshotSearch``)."""
+"""The api's in-memory snapshots of each project's graph, loaded from the hub's tables (docs/hub.md, Knowledge graphs)."""
 
 from __future__ import annotations
 
@@ -72,7 +58,7 @@ async def load(engine: AsyncEngine, project_id: int) -> Held | None:
                 timing.phase("slot")
                 async with engine.connect() as conn:
                     fetched = await _rows(conn, project_id)
-                if fetched is not None:  # still in the slot, so the raw rows of at most READS loads wait in memory
+                if fetched is not None:
                     build_id, raw = fetched
                     del fetched
                     rows = await _assembled(raw)
@@ -112,15 +98,15 @@ def tend() -> None:
         coordinator.pressed()
 
 
-REQUEST_WINDOW = 1.0  # seconds a connection taken counts as a request in the middle of its transaction
+REQUEST_WINDOW_SECONDS = 1.0
 
 
 def requests_waiting() -> bool:
-    return any(pool.serving(REQUEST_WINDOW, but="task:kg-snapshot") for pool in db.live)
+    return any(pool.serving(REQUEST_WINDOW_SECONDS, but="task:kg-snapshot") for pool in db.live)
 
 
-PRESSURE = 0.75  # share of the api's memory limit past which it drops the snapshots it holds (``SnapshotCoordinator``)
-PRESS_EVERY = 1.0  # seconds between two looks at the api's memory while a load runs
+PRESSURE = 0.75
+PRESS_EVERY = 1.0
 
 
 def memory_limit() -> int | None:
@@ -140,7 +126,7 @@ def resident() -> int:
         return 0
 
 
-STALL = 0.1  # seconds the loop's watch sleeps between two looks at the clock
+STALL_SECONDS = 0.1
 
 
 class Timing:
@@ -151,7 +137,7 @@ class Timing:
 
     def phase(self, name: str) -> None:
         now = time.perf_counter()
-        stall = max(self._stall, now - self._slept - STALL)
+        stall = max(self._stall, now - self._slept - STALL_SECONDS)
         self.phases[name] = {"s": round(now - self._start, 3), "stall_s": round(stall, 3)}
         self._start = self._slept = now
         self._stall = 0.0
@@ -159,8 +145,8 @@ class Timing:
     async def watch(self) -> None:
         while True:
             self._slept = time.perf_counter()
-            await asyncio.sleep(STALL)
-            self._stall = max(self._stall, time.perf_counter() - self._slept - STALL)
+            await asyncio.sleep(STALL_SECONDS)
+            self._stall = max(self._stall, time.perf_counter() - self._slept - STALL_SECONDS)
 
 
 @contextlib.asynccontextmanager
@@ -195,12 +181,12 @@ async def _made(build_id: int | None, rows: StoreRows) -> Held:
         return Held(build_id, snap)
 
 
-READS = 2  # graph reads a process runs at once, each on a connection of the pool; the next waits for a slot
+READS = 2
 
 
 class ReadSlots:
     def __init__(self, reads: int | None = None) -> None:
-        self.reads = reads  # None: READS as each loop's semaphore is made
+        self.reads = reads
         self._of: weakref.WeakKeyDictionary[asyncio.AbstractEventLoop, asyncio.Semaphore] = weakref.WeakKeyDictionary()
 
     def slot(self) -> asyncio.Semaphore:
@@ -231,34 +217,28 @@ async def held_for(conn: AsyncConnection, project_id: int, build_id: int) -> Hel
     return await load_on(conn, project_id)
 
 
-# why a load reads every row of a project's graph instead of applying a build's changes to the snapshot held (logged as
-# "kg snapshot read whole" with ``reason``); a notice's own reason (``kg_graph_rows.reload_reason``) is logged as it
-# names it, after "notice: "
-FIRST = "first read"  # no snapshot of the project held yet (or one dropped past HELD_PROJECTS)
-DROPPED = "dropped for memory"  # the snapshot held was dropped for memory (``_ease``)
-RECONNECTED = "listener reconnected"  # notices sent while nobody listened are lost, and the head moved meanwhile
-CAUGHT_UP = "newer build, no notice"  # a reader found a newer build and no notice of it came within NOTICE_WAIT
-NO_NOTE = "notice names no changes"  # a notice with no change note and no reason (a writer older than this one)
-UNREADABLE = "notice unreadable"  # a change note ``kg_graph_delta.note_of`` cannot read
-OTHER_BASE = "held is not the build's base"  # the build changed rows of another snapshot than the one held
-OVERTAKEN = "later build wrote meanwhile"  # the head is no longer the build the notice names
-NOT_APPLIED = "changes did not apply"  # ``Snapshot.apply_changes`` raised
-NOTICE_WAIT = 2.0  # seconds a reader that found a newer build waits for its notice before reading every row
-HELD_PROJECTS = 16  # projects whose snapshot the api keeps in memory, the most recently read; another is loaded again
-HELD_BRANCHES = 8  # draft branches whose snapshot the api keeps, the most recently read
-FRESH_WAIT = 5.0  # seconds a read that found a newer build waits for its snapshot before the older one answers
-FIRST_WAIT = 20.0  # seconds a tool call waits for the first load of a project's snapshot before it is told to retry
-# seconds after the api opens before it warms: none, as /v1/health/ready keeps traffic away until the warm ends
+FIRST = "first read"
+DROPPED = "dropped for memory"
+RECONNECTED = "listener reconnected"
+CAUGHT_UP = "newer build, no notice"
+NO_NOTE = "notice names no changes"
+UNREADABLE = "notice unreadable"
+OTHER_BASE = "held is not the build's base"
+OVERTAKEN = "later build wrote meanwhile"
+NOT_APPLIED = "changes did not apply"
+NOTICE_WAIT = 2.0
+HELD_PROJECTS = 16
+HELD_BRANCHES = 8
+FRESH_WAIT = 5.0
+FIRST_WAIT = 20.0
+# none: /v1/health/ready keeps traffic away until the warm ends
 WARM_DELAY = 0.0
-WARM_DEADLINE = (
-    240.0  # seconds past which /v1/health/ready answers 200 with the warm unfinished, logging what is not held
-)
-# how many: one. A large graph is gigabytes of the api's memory, and with two (evo-lms held, evo-agents loading) the api
-# died at its 7 GB limit on 2026-11-19 19:17, then warmed both again after its restart
+WARM_DEADLINE = 240.0
+# one: a large graph is gigabytes, and warming two took the api past its 7 GB memory limit
 WARM_PROJECTS = 1
-WARM_MEMORY = 0.3  # share of the api's memory limit past which it warms nothing more
-WARM_DAYS = 7  # the searches counted (kg_query_labels)
-KEPT_LOADS = 8  # loads and notices per project the coordinator keeps for ``report``, the newest
+WARM_MEMORY = 0.3
+WARM_DAYS = 7
+KEPT_LOADS = 8
 
 
 def _over() -> bool:
@@ -284,38 +264,35 @@ class SnapshotCoordinator:
     api: ClassVar[SnapshotCoordinator | None] = None
 
     def __init__(self, engine: AsyncEngine | None = None, listener=None, warm_bytes: int | None = None):
-        self.engine = engine  # the api's, set once it opened
+        self.engine = engine
         self._listener = listener
-        # resident bytes past which ``warm`` loads nothing more (EVO_HUB_KG_WARM_BYTES): a deploy that starts this api
-        # beside the old one on a host short of the memory of two sets it; None: WARM_MEMORY alone
         self.warm_bytes = warm_bytes
         self._held: dict[int, Held] = {}
         self._loading: dict[int, asyncio.Task] = {}
-        self._began: dict[int, float] = {}  # project: when its load in ``_loading`` began, on the loop's clock
-        self._took: dict[int, float] = {}  # project: how many seconds its last finished load took
+        self._began: dict[int, float] = {}
+        self._took: dict[int, float] = {}
         self._tasks: set[asyncio.Task] = set()
-        self._branches: dict[tuple[int, str], tuple[tuple, Held]] = {}  # (project, branch): (its key, snapshot)
-        self._asked: dict[int, int] = {}  # project: the newest build ``current`` loaded again for
-        self._dropped: list[weakref.ref[Snapshot]] = []  # the snapshots replaced or dropped, until they are freed
-        self._loop: asyncio.AbstractEventLoop | None = None  # the api's, set by the first load
-        self._looked = 0.0  # when ``pressed`` last looked at the memory
-        self._evicted: set[int] = set()  # projects whose snapshot ``_ease`` dropped, until one is held again
-        self._awaiting: dict[int, asyncio.Future] = {}  # project: the notice a load that caught up waits for
-        self._parts: dict[int, tuple[object, list[str | None]]] = {}  # project: (build, the parts of its note so far)
-        # project: its last KEPT_LOADS loads and notices, the newest last (``report``)
+        self._branches: dict[tuple[int, str], tuple[tuple, Held]] = {}
+        self._asked: dict[int, int] = {}
+        self._dropped: list[weakref.ref[Snapshot]] = []
+        self._loop: asyncio.AbstractEventLoop | None = None
+        self._looked = 0.0
+        self._evicted: set[int] = set()
+        self._awaiting: dict[int, asyncio.Future] = {}
+        self._parts: dict[int, tuple[object, list[str | None]]] = {}
         self._loads: dict[int, collections.deque[dict]] = {}
         self._notices: dict[int, collections.deque[dict]] = {}
-        self._served: dict[int, int | None] = {}  # project: the build of the snapshot a reader was given last
-        self.warming: list[int] = []  # the projects ``warm`` loads, in its order, once it has read them
+        self._served: dict[int, int | None] = {}
+        self.warming: list[int] = []
         if listener is not None:
             listener.on(CHANNEL, self.notified)
 
     async def get(self, project_id: int) -> Held | None:
         if self._listener is not None:
-            self._listener.start()  # the first claim, stream or graph read starts it
+            self._listener.start()
         held = self._held.pop(project_id, None)
         if held is not None:
-            self._held[project_id] = held  # the most recently read last: ``_keep`` drops the first ones
+            self._held[project_id] = held
             return self._given(project_id, held)
         return self._given(project_id, await self._load(project_id))
 
@@ -340,7 +317,7 @@ class SnapshotCoordinator:
             wait -= asyncio.get_running_loop().time() - self._began.get(project_id, 0.0)
         if task is None or wait <= 0:
             return held
-        with contextlib.suppress(Exception):  # a slow load times out, a failed one is logged by ``_done``
+        with contextlib.suppress(Exception):
             await asyncio.wait_for(asyncio.shield(task), wait)
         return self._given(project_id, self._held.get(project_id, held))
 
@@ -353,7 +330,7 @@ class SnapshotCoordinator:
         if task not in self._tasks:
             self._tasks.add(task)
             task.add_done_callback(self._done)
-        with contextlib.suppress(Exception):  # past ``wait`` the load goes on; a failed one is logged by ``_done``
+        with contextlib.suppress(Exception):
             await asyncio.wait_for(asyncio.shield(task), FIRST_WAIT if wait is None else wait)
         return await self.current(project_id, build_id) if project_id in self._held else None
 
@@ -481,7 +458,7 @@ class SnapshotCoordinator:
                 try:
                     with uncollected():
                         snapshot = await asyncio.to_thread(main.snapshot.apply_changes, change)
-                except ValueError as exc:  # snapshot_delta.DeltaError
+                except ValueError as exc:
                     log.warning("kg branch changes not applied", extra={"project_id": project_id, "branch": name})
                     raise kg_branches.BranchError(
                         503, f"the branch's changes did not apply to main's graph: {exc}"
@@ -492,7 +469,7 @@ class SnapshotCoordinator:
         self._branches[(project_id, name)] = found
         while len(self._branches) > HELD_BRANCHES:
             dropped = self._branches.pop(next(iter(self._branches)))[1].snapshot
-            if all(dropped is not held.snapshot for held in self._held.values()):  # a branch with no change is main's
+            if all(dropped is not held.snapshot for held in self._held.values()):
                 self._watch(dropped)
         return found[1]
 
@@ -534,8 +511,8 @@ class SnapshotCoordinator:
                 stats["read_s"] = round(time.perf_counter() - start, 3)
         finally:
             if self._loading.get(project_id) is asyncio.current_task():
-                del self._loading[project_id]  # a finished load is not kept; a fresh one queued behind it stays
-                queued = self._began.pop(project_id, None)  # the loop's clock, not the wall's ``began``
+                del self._loading[project_id]
+                queued = self._began.pop(project_id, None)
                 if queued is not None:
                     self._took[project_id] = asyncio.get_running_loop().time() - queued
         if held is None:
@@ -682,14 +659,14 @@ class SnapshotCoordinator:
             if project_id not in self._held:
                 if isinstance(project_id, int) and project_id in self._loads:
                     self._noticed(project_id, note, "not held: the next read loads it")
-                return  # a project nobody read yet is loaded on its first read
+                return
             projects = [project_id]
             changes = note.get("changes")
             why = f"notice: {note['reload']}" if note.get("reload") else NO_NOTE
             if "parts" in note:
                 changes = self._joined(project_id, note)
                 if changes is None:
-                    return  # more parts to come
+                    return
             waiting = self._awaiting.pop(project_id, None)
             if waiting is not None and not waiting.done():
                 self._noticed(project_id, note, "handed to the load waiting for it", changes)
@@ -766,7 +743,7 @@ class SnapshotCoordinator:
         if held.build_id is None or self.engine is None:
             return
         finished = None
-        with contextlib.suppress(Exception):  # the record is for a person to read; it never fails the load
+        with contextlib.suppress(Exception):
             async with self.engine.connect() as conn:
                 finished = await conn.scalar(
                     select(tables.kg_builds.c.finished_at).where(tables.kg_builds.c.id == held.build_id)

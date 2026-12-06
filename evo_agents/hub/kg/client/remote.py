@@ -1,20 +1,5 @@
-"""This machine's side of the hub's knowledge graphs: what answers kg_* for ``kg serve``, ``kg query`` and ``kg status``,
-and the projects of this machine a push sends.
-
-``open_session`` picks where kg_* are answered: the hub, always, since graphs are built and read on the hub only. It
-sends every call to the hub's /mcp as a tools/call (``RemoteSession``), the seven tools with the same names and
-results, so an MCP client sees no difference. ``auto`` is the same as ``hub``, kept for the .mcp.json files that name
-it; a graph store left on this machine is never read. Not signed in, or a project it cannot name, gives a session
-whose every tool answers the error. Inside a run of this machine's worker (``mcp_proxy.run_credentials``), it asks the
-hub as the agent of that run, with the worker's token and X-Evo-Run, as ``evo-agents hub mcp`` does there: the hub
-binds the session to the run's project, so a run whose worktree names no project of this machine, or whose machine is
-not signed in, still reads its graph.
-
-``hub_status`` asks the hub for kg_status of a project, which ``kg status`` and the SessionStart hook print.
-
-``local_projects`` and ``push`` are what ``hub kg push`` and ``kg sync --all`` send from: the project of ``--project``,
-or every project of projects.json (``evo_agents.hub.kg.client.push``). Standard library only.
-"""
+"""This machine's side of the hub's knowledge graphs: the kg_* tools answered by the hub's /mcp, kg status, and the
+projects a push sends."""
 
 from __future__ import annotations
 
@@ -29,7 +14,7 @@ if TYPE_CHECKING:
     from evo_agents.kg.project import Project
 
 BACKENDS = ("auto", "hub")
-PROBE_TIMEOUT = 5.0  # seconds the SessionStart hook waits for the hub before it says nothing
+PROBE_TIMEOUT = 5.0
 
 
 def local_projects(project: str | None, everything: bool) -> list[tuple[str, Project | Exception]]:
@@ -41,7 +26,7 @@ def local_projects(project: str | None, everything: bool) -> list[tuple[str, Pro
         for name, root in indexed_projects():
             try:
                 found.append((name, load_project_at(root)))
-            except Exception as exc:  # a broken harness is reported on its project, the others go on
+            except Exception as exc:
                 found.append((name, exc if isinstance(exc, ProjectError) else ProjectError(f"{type(exc).__name__}")))
         return found
     loaded = resolve_project(project)
@@ -66,8 +51,8 @@ class RemoteSession:
         self.hub = hub
         self.project = project
         self.sink = sink
-        self.run = run  # the run whose agent asks, with a worker's token: the hub binds the session to its project
-        self.timeout = timeout  # seconds one call may take; None: McpClient's own
+        self.run = run
+        self.timeout = timeout
 
     def call(self, name: str, args: dict) -> dict:
         from evo_agents.hub.mcp.proxy import McpClient
@@ -90,7 +75,7 @@ def open_session(backend: str, project: str | None, sink: str, timeout: float | 
     from evo_agents.kg.serve.core import Session
 
     run = run_credentials()
-    if run is not None:  # the hub knows the run's project
+    if run is not None:
         return RemoteSession(Hub(run.url, run.token), project, sink, run=run.run, timeout=timeout)
     try:
         name = resolve_project(project).name

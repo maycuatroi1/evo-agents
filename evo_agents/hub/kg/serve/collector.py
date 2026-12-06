@@ -11,16 +11,14 @@ import time
 log = logging.getLogger("evo_agents.hub.kg.serve.snapshots")
 
 ONLY_YOUNG = 2**31 - 1  # the last threshold of ``gc.set_threshold`` while loads run: no full collection is reached
-# objects made since the last full collection after which a load's thread collects everything and freezes it
-# (``settle``), as the collections of the middle generation count them: a collection then walks about as many
 SETTLE = 100_000
 
 
 class Collector:
     def __init__(self) -> None:
-        self.loads = 0  # loads of the process running now, in ``uncollected``
-        self.settled: list[float] = []  # the seconds of each ``settle`` that collected since the first of these loads
-        self.thresholds = gc.get_threshold()  # the collector's thresholds before the first of the loads running now
+        self.loads = 0
+        self.settled: list[float] = []
+        self.thresholds = gc.get_threshold()
 
     @contextlib.contextmanager
     def uncollected(self):

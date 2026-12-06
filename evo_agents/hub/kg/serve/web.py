@@ -1,30 +1,4 @@
-"""What the hub's web pages read of a project's knowledge graph: node search, one node with its neighbours, the
-neighbourhood the graph view draws, how many visible nodes of each kind the graph holds, its shape (visible edges by
-source kind, edge type and target kind), the commit each source the member can see read, the cluster map with one
-cluster and the compact whole graph (``evo_agents.kg.views.map``), and the review queue
-(``evo_agents.kg.views.review``).
-
-Each read opens the project's latest successful build the way the kg_* tools do (``evo_agents.hub.kg.serve.graph``: the
-snapshot of the hub's tables) and answers with the
-code of those tools: kg_search and kg_node of ``evo_agents.kg.serve.core.Session`` as they are (``Session.answer``), and a
-neighbourhood that walks like kg_context. Every node and edge goes through the session's ``Visibility``
-(``evo_agents.kg.visibility``), the one filter the tools use too; only the ceiling differs. The tools read with the meet of the member's grant and a sink's
-clearance, the web with the grant alone (``ProjectRules.grant_label`` of ``evo_agents.hub.access``, the label
-``visible_by_grant`` holds a memory's label below); both hold the member's audience. When that audience does not hold
-every audience of the build, the build's nodes and edges are those it holds, and the sources with items that have an
-audience name no commit (``HubSession.within``).
-
-The neighbourhood is bounded: at most MAX_HOPS steps from the node shown and at most MAX_NODES nodes, the node
-itself included. Like kg_context it reads visible edges strongest status first, keeps ``in_source`` and ``part_of``
-for last, and does not expand a node past the first step when it has more than HUB_DEGREE visible edges (it would
-fill the view with the neighbours of everything); unlike kg_context it stops at a node count instead of a character
-budget and says what it left out. The node's direct neighbours fall in groups by edge type, direction and kind; the
-node page asks for at most GROUP_SHOWN of each group, those with the most visible edges, and for the whole of a group
-the reader opened, and the walk goes on from those alone. Results are the structured data of the tools, never their
-text, so the 25,000 character cap of an MCP answer does not cut them.
-
-Blocking: the api runs these in a thread, which also keeps the SQLite connection in the thread that made it.
-"""
+"""What the hub's web pages read of a project's knowledge graph, through the same code and visibility as the kg_* tools."""
 
 from __future__ import annotations
 
@@ -48,9 +22,9 @@ from evo_agents.schema.policy import Label, Policy
 
 MAX_HOPS = 2
 MAX_NODES = 150
-SEARCH_LIMIT = 25  # kg_search's own maximum
-GROUP_SHOWN = 5  # direct neighbours of each group the node page shows before the reader opens the group
-WEB_SINK = "web"  # the name a web read gives itself in messages; it is no sink of the project
+SEARCH_LIMIT = 25
+GROUP_SHOWN = 5
+WEB_SINK = "web"
 
 T = TypeVar("T")
 
@@ -327,7 +301,7 @@ class WebSession(HubSession):
                 continue
             found = [e for e in store.edges_of(current, limit=SEED_EDGES) if self.visibility.label(e["label"])]
             if depth > 0 and len(found) > HUB_DEGREE:
-                walk.hubs.add(current)  # not expanded: open it to see its neighbours
+                walk.hubs.add(current)
                 continue
             found, others = self._steps(store, current, found)
             if depth == 0:
@@ -373,9 +347,9 @@ class WebSession(HubSession):
         walk.degree.update(self._degrees(store, {nid for g in walk.groups.values() for nid in g["members"]}))
         if group is None:
             return found
-        rank = _ranked(walk.groups, walk.degree, group, opened)  # the direct neighbours shown, in order
+        rank = _ranked(walk.groups, walk.degree, group, opened)
         found = [e for e in found if _other(e, current) in rank]
-        found.sort(key=lambda e: rank[_other(e, current)])  # stable: ties keep the order above
+        found.sort(key=lambda e: rank[_other(e, current)])
         return found
 
     def _walked_nodes(self, walk: _Walk) -> list[dict]:

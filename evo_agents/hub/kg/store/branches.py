@@ -1,23 +1,4 @@
-"""Draft branches of a project's graph (plan kg-centralized-on-hub, criterion a5): a writer or a run's agent opens one
-from main, applies operations to it (``evo_agents.kg.branch_ops``) while main does not change, reads it, its
-structural diff and the ontology rules it breaks (``evo_agents.kg.ontology_rules``), then merges it into main or drops
-it. The routes are ``evo_agents.hub.server.kg.routes.branches``, the CLI ``evo-agents hub kg branch``.
-
-A branch is a row of kg_branches (its name, the build of main it was opened at, its status) and its operations in
-kg_branch_ops, in order. It keeps no copy of main's rows: its graph is main's as the tables hold it now with its
-operations applied. Each operation records the rows of main it reads (``before``) when it is applied.
-
-An apply, a diff, a check and a merge read only the rows of main the branch's operations reach
-(``kg_branch_scope``), not the whole graph: the rest is the same on main and on the branch.
-
-A merge runs in one transaction under the project's advisory lock (``BranchStore.lock``, which a build that writes main's
-graph takes as well, ``kg_build.keep_graph``): it is refused with 409 when a row an operation read on main is no
-longer what it read (main moved under it), or when the branch adds a violation of a hard rule (``HARD``) main does
-not have. Otherwise main's tables take the rows the branch changed (``GraphStore.write_changes``), a reader is
-notified as after a build and reads only those, and the branch's
-operations stay as a layer of main: each later build applies the operations of the merged branches, in the order
-they merged, to what it built (``BranchStore.overlay``), so a merge outlives the next build. Dropping a branch deletes it and its
-operations; a merged branch cannot be dropped."""
+"""Draft branches of a project's graph: open from main, apply operations, diff, check, merge or drop (docs/kg.md)."""
 
 from __future__ import annotations
 
@@ -40,8 +21,8 @@ log = logging.getLogger(__name__)
 
 NAME = re.compile(r"[a-z0-9][a-z0-9._-]{0,62}")
 RESERVED = ("main",)
-MERGED_OP = "merged"  # the marker a merge appends to a branch's operations: its id orders the merged branches
-HARD = ("wrong_endpoint", "cardinality", "cycle", "duplicate_key")  # rules a merge may not break anew
+MERGED_OP = "merged"
+HARD = ("wrong_endpoint", "cardinality", "cycle", "duplicate_key")
 LOCK_BASE = 0x6B67_0000_0000  # "kg" then the project id: the advisory lock of the writes to a project's main graph
 
 
@@ -66,7 +47,7 @@ class Branch:
         return dataclasses.asdict(self)
 
 
-Reader = tuple[frozenset[str], tuple[int, int] | None]  # a reader's audience and its ceiling (level, location)
+Reader = tuple[frozenset[str], tuple[int, int] | None]
 
 
 def _ops_count():
@@ -236,7 +217,7 @@ class BranchStore:
         before = _applied(main, kept)
         branch_rows = _applied(before, fresh)
         touched = {key for op in fresh for ids in branch_ops.touched(op) for key in ids}
-        touched |= branch_ops.changed_ids(before, branch_rows)  # a merge moves edges, a delete takes them away
+        touched |= branch_ops.changed_ids(before, branch_rows)
         refused = branch_ops.write_refusal(before, branch_rows, touched, *writer)
         if refused:
             raise BranchError(403, refused)

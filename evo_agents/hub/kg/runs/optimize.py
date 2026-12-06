@@ -1,14 +1,4 @@
-"""The numbers and gates of the KG optimize loop (``evo_agents.hub.server.kg.routes.optimize``), without the database: what a
-measure of the graph holds, how far a figure may move before the loop calls it a regression, whether search by
-meaning may be on (criterion a12 of plan kg-retrieval-quality), which weight of the asked column ranks best on the
-tune split, and the report the owner gets at the end of a run.
-
-A measure (``Measure``) is the holdout eval of one build asked twice, by words (BM25, the asked column at the weight in
-effect) and by words and meaning fused (None without vectors or the model), with the tune split asked at each
-candidate weight of the asked column. The loop only measures and hands the numbers on (``handover``). The noise of hit@5 is two standard errors of a proportion over the questions
-asked, at least NOISE_FLOOR_POINTS; the noise of the tokens per hit is the same share of their value, at least
-TOKEN_NOISE_FLOOR: an eval of a few dozen questions moves by more than a point between two builds of the same sources.
-"""
+"""The numbers and gates of the KG optimize loop, without the database."""
 
 from __future__ import annotations
 
@@ -16,22 +6,20 @@ import math
 import random
 from collections.abc import Mapping, Sequence
 
-NOISE_FLOOR_POINTS = 1.0  # hit@5, in percentage points: a change under this is noise however many questions
-TOKEN_NOISE_FLOOR = 0.05  # the tokens per hit: a change under this share is noise
-NOISE_SIGMAS = 2.0  # standard errors the noise spans
-SEMANTIC_GAIN_POINTS = 5.0  # a12: hit@5 by meaning and words at least this far above words alone
-SEMANTIC_P95_MS = 1000.0  # a12: kg_search on the hub answers within this at the 95th percentile
-WEIGHTS = (0.0, 0.5, 1.0, 2.0)  # the weights of the asked column the loop tries on the tune split
-MIN_TUNE_QUESTIONS = 30  # fewer questions on the tune split keep the weight as it is
-MIN_NEW_LABELS = 20  # fewer labels since the weight was last tuned keep it as it is
+NOISE_FLOOR_POINTS = 1.0
+TOKEN_NOISE_FLOOR = 0.05
+NOISE_SIGMAS = 2.0
+SEMANTIC_GAIN_POINTS = 5.0
+SEMANTIC_P95_MS = 1000.0
+WEIGHTS = (0.0, 0.5, 1.0, 2.0)
+MIN_TUNE_QUESTIONS = 30
+MIN_NEW_LABELS = 20
 
-BOOTSTRAP_SAMPLES = 1000  # paired resamples of the holdout questions
-BOOTSTRAP_CONFIDENCE = 0.95  # a candidate is worse on an axis when this share of the resamples say so
-# The three axes of a configuration, each a per-question series of the holdout in the same order for every
-# configuration: (key, better is higher, statistic of a resample).
+BOOTSTRAP_SAMPLES = 1000
+BOOTSTRAP_CONFIDENCE = 0.95
 AXES = (("hit@5", True, "mean"), ("tokens_per_file", False, "mean"), ("p95_ms", False, "p95"))
 
-ON, OFF, KEEP, UNAVAILABLE = "on", "off", "keep", "unavailable"  # what the semantic gate says
+ON, OFF, KEEP, UNAVAILABLE = "on", "off", "keep", "unavailable"
 
 
 def figures(row: Mapping | None) -> dict | None:
@@ -172,7 +160,7 @@ def paired_bootstrap(
     if not size or any(len(base[k]) != size or len(other[k]) != size for k, _, _ in axes):
         raise ValueError("the configurations must be measured on the same questions")
     sign = {key: 1.0 if up else -1.0 for key, up, _ in axes}
-    wins = {key: [0, 0] for key, _, _ in axes}  # resamples where other is worse, better
+    wins = {key: [0, 0] for key, _, _ in axes}
     for _ in range(samples):
         pick = [rng.randrange(size) for _ in range(size)]
         for key, _, kind in axes:
@@ -235,7 +223,7 @@ def _figure_text(found: Mapping | None) -> str:
 def summary(project: str, body: Mapping, state: str) -> str:
     before = (body.get("before") or {}).get("holdout")
     after = (body.get("after") or {}).get("holdout")
-    if state == "reverted":  # a run of before kg_init, which undid its changes itself
+    if state == "reverted":
         ended = "reverted after a regression"
     elif state == "failed":
         ended = "failed"

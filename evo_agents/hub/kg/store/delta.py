@@ -1,10 +1,4 @@
-"""What a build changed of a branch's graph, read back for the snapshot the api holds (plan kg-sound-fast-optimal,
-criterion a3): the notice a build sends (``kg_graph_rows.change_note``) names the rows it touched, and the coordinator
-(``kg_snapshots.SnapshotCoordinator``) reads only those rows from the tables (``read``) and applies them to the
-snapshot it holds (``applied``, ``Snapshot.apply_changes``), instead of reading every row again.
-
-The rows are read in one transaction under REPEATABLE READ, with the head: when the head is no longer the build the
-notice names, a later build wrote meanwhile, and ``read`` answers None so the caller reads the rows whole."""
+"""What a build changed of a branch's graph, read back so the api applies it to the snapshot it holds."""
 
 from __future__ import annotations
 
@@ -34,15 +28,15 @@ from evo_agents.kg.snapshot.delta.core import Delta
 
 @dataclass(frozen=True)
 class Note:
-    base: str  # the content hash of the rows before it
-    content_hash: str  # the build's
+    base: str
+    content_hash: str
     nodes: tuple[str, ...]
     edges: tuple[str, ...]
-    text: tuple[tuple[str, str, str | None], ...]  # (kind, key, digest of the row now or None)
-    provenance: tuple[str, ...]  # the elements whose provenance rows changed
+    text: tuple[tuple[str, str, str | None], ...]
+    provenance: tuple[str, ...]
     asked: bool
     review: bool
-    vectors: tuple[str, ...] = ()  # the keys of the vector rows it embedded or deleted
+    vectors: tuple[str, ...] = ()
 
 
 def note_of(changes: str | None) -> Note | None:
@@ -130,7 +124,7 @@ def delta_of(found: Read) -> Delta:
     note = found.note
     rows: StoreRows = assembled_rows(found.head, found.rows)
     summary = dict(rows.summary)
-    if found.build_id is not None:  # as ``kg_snapshots.hub_build`` names it
+    if found.build_id is not None:
         summary["build_id"] = found.build_id
     provenance: dict[str, tuple[list, list, list]] = {elem: ([], [], []) for elem in note.provenance}
     for unit in rows.units:

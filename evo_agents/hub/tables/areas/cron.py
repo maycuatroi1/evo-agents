@@ -1,26 +1,4 @@
-"""The tables of a project's cron jobs (0243, plan hub-cron-jobs), which ``evo_agents.hub.tables.core`` adds to its metadata
-and exposes as its own attributes (``tables.cron_jobs``, ``tables.cron_fires``, ``tables.cron_offers``): queries name
-them there.
-``evo_agents.hub.server.cron.repository.store`` reads and writes them; ``docs/hub.md``, section Cron jobs, describes the model.
-
-- cron_jobs: each cron job of a project: its name (unique in the project), five cron fields and IANA time zone, the
-  kind of work it starts (``agent``: an agent profile, the chat its threads go in, NULL for the owner's direct chat
-  with the agent, and a prompt; ``plan``: a plan of the project; ``command``: a shell command line, the repo it runs
-  in, NULL for an empty directory, and its time limit in minutes), its owner (who made it; runs are dispatched as
-  them), its revision, who changed it last and when, its pause: when, by whom (NULL: the hub paused it) and why, and
-  when it was resumed last (0245; NULL: never), from which it fires and its breaker counts.
-- cron_fires: each fire of a job, one per (job, scheduled minute) (``cron_fires_job_id_scheduled_for_key``): when it
-  was due, whether someone pressed "run now" (``manual``, its ``actor_id``), its outcome (``started``, ``busy``,
-  ``missed``, ``refused`` or, from 0274, ``quiet``: its run ended with NO_REPLY and posted nothing; NULL while the hub
-  has not handled it yet), why, and the run it started.
-- cron_offers (0274): each cron job an agent of a chat thread made or offered, and the card the thread shows for it:
-  the thread, the card message, the run and agent, the name, schedule, time zone and prompt as shown (never changed
-  after), its state (``open``, ``created`` with its job, ``dismissed`` or ``expired``), who decided and when, and
-  when an open offer expires. A thread holds one open offer at most (``cron_offers_open_key``).
-
-runs gain ``cron_job_id``, the job whose fire queued the run (NULL for any other run; ``runs_cron_job_idx``), which
-counts a job busy and sums the cost of its runs; ``cron_columns`` adds it to the runs table it is given.
-"""
+"""Tables of a project's cron jobs, their fires and the offers agents make in chat threads."""
 
 from __future__ import annotations
 

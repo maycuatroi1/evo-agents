@@ -1,10 +1,5 @@
-"""The health of a project's knowledge graph as the hub reads it beyond the files: what the facets of sessions and runs
-say agents got from the graph (``retrieval``), how long the graph lags the default branch (``lag_hours``), and the
-metrics ``evo_agents.hub.curator.ledger`` reads (METRICS) from the night's figures (``kg_health``), among them the open items
-of each rule of the review queue (``kg_review_<rule>``, ``evo_agents.kg.views.review``). What a build covers and its
-files against the default branch are computed on the files alone, in ``evo_agents.kg.health``; ``evo_agents.hub
-.server.kg.service.health`` measures the graph with both. Pure functions over JSON values, no database.
-"""
+"""The health of a project's graph beyond its files: what agents got from it, how far it lags the default branch, and the
+metrics the Curator's ledger reads from the night's figures."""
 
 from __future__ import annotations
 
@@ -27,7 +22,7 @@ LABEL_KEYS = (
     "chains_covered",
     "grep_after_uncovered",
     "grep_after_covered",
-)  # of the facets' kg since FACET_VERSION 3
+)
 
 
 def lag_hours(oldest_unread: str | None, now: datetime) -> float | None:
@@ -161,7 +156,6 @@ REVIEW_WORDS = {
     "ambiguous_match": "mentions and links of the knowledge graph that matched one of several nodes by name",
     "bulk_noise": "groups of images, generated files and repeated plan steps in the knowledge graph",
     "conflicting_claim": "pairs of claims two documents of the knowledge graph state differently",
-    # the five rules of the ontology (wrong_endpoint, cardinality, cycle, duplicate_key, missing_prop) count as one
     "ontology": "edges, cycles and nodes of the knowledge graph that break a rule its ontology states",
 }
 
@@ -172,7 +166,6 @@ def _review_metric(rule: str):
     return lambda figure: review_open(figure, rule)
 
 
-# metric: (what it counts, how it reads from the night's ``kg_health``)
 METRICS = {
     "kg_behind": ("commits of the default branches the knowledge graph has not read", behind),
     "kg_files_off": ("files the knowledge graph lacks, holds stale or holds after their deletion", files_off),
@@ -200,9 +193,8 @@ METRICS = {
 METRICS.update(
     {f"kg_review_{rule}": (f"open review items: {REVIEW_WORDS[rule]}", _review_metric(rule)) for rule in REVIEW_WORDS}
 )
-REVIEW = frozenset(f"kg_review_{rule}" for rule in REVIEW_WORDS)  # open items of the review queue, per rule
-# what agents get from a lookup: a size or a share, not a count that grows with the activity
+REVIEW = frozenset(f"kg_review_{rule}" for rule in REVIEW_WORDS)
 RETRIEVAL_LEVELS = frozenset(
     {"kg_lookup_tokens_p50", "kg_lookup_tokens_p90", "kg_answer_tokens", "kg_grep_after", "kg_unclicked"}
 )
-LEVELS = frozenset({"kg_behind", "kg_files_off"}) | REVIEW | RETRIEVAL_LEVELS  # not counts of activity
+LEVELS = frozenset({"kg_behind", "kg_files_off"}) | REVIEW | RETRIEVAL_LEVELS

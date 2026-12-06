@@ -1,8 +1,4 @@
-"""The named graphs of a hub project (``docs/kg.md``, Named graphs): rows of kg_named_graphs, each a name and a set of
-the project's sources. The kg tools read one by narrowing the project's one build to those sources at query time
-(``evo_agents.kg.graph.scope``); ``default``, every source, has no row. ``sources_of`` is what a kg tool call with
-``graph`` resolves; the routes are ``evo_agents.hub.server.kg.routes.graphs``. No SQL is written by hand: every statement is
-built with SQLAlchemy."""
+"""The named graphs of a hub project (docs/kg.md, Named graphs): each a name and a set of the project's sources."""
 
 from __future__ import annotations
 
@@ -18,11 +14,11 @@ from evo_agents.hub.tables import core as tables
 from evo_agents.hub.tables.areas.kg import GRAPH_NAME_PATTERN
 from evo_agents.kg.graph.scope import DEFAULT_GRAPH
 
-MAX_GRAPHS = 50  # named graphs a project holds
-MAX_SOURCES = 200  # sources a named graph holds
+MAX_GRAPHS = 50
+MAX_SOURCES = 200
 MAX_DESCRIPTION_CHARS = 500
 MAX_SOURCE_CHARS = 200
-SOURCE_PATTERN = r"^[^\x00-\x1f\x7f/]+$"  # a source id, as `hub kg upload` takes it
+SOURCE_PATTERN = r"^[^\x00-\x1f\x7f/]+$"
 _NAME = re.compile(GRAPH_NAME_PATTERN)
 _SOURCE = re.compile(SOURCE_PATTERN)
 

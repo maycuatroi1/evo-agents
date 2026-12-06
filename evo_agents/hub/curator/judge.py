@@ -1,47 +1,5 @@
-"""The Curator's Builder and Judge as the hub models them: the plan and the branch an accepted proposal becomes, which
-runtime judges, the verdict, CI on a pull request, and when the hub may merge one. Pure functions over JSON values,
-standard library only, so the api, the hub's worker, the worker daemon and the tests share them.
-``evo_agents.hub.server.changes`` holds the routes and the job built on them; ``docs/curator.md`` the design.
-
-A proposal of a tier the charter's ``planned_tiers`` names (``planned_tiers``: tiers 0 to 2, PLANNED_TIERS, unless the
-charter names others, tier 3 included) that an admin accepts becomes a plan on the hub (``curator_plan_id``), the
-Curator's, in one repo on the branch ``curator/<proposal>-<slug>`` (``curator_branch``), never a default branch. The
-night shift runs it as a plan run (the Builder); once that run ends done with every step of the plan done, the hub
-opens a pull request on GitHub (a merge request on GitLab opens with the push, ``GITLAB_PUSH_OPTIONS``), and queues a
-judge run on the worker on duty. The Judge reads the proposal, the diff, the plan's verify and the project's hidden
-checks; it never reads the Builder's transcript. A draft that works in several repos of the project becomes one plan in
-them all (``curator_repos_plan``), the owner of each registered seam before its consumers (``repo_order``), each repo
-with its own pull request on that branch and its own judge run; the pull request of a consumer merges only once those
-of its owners are merged (``merge_waits``).
-
-``evo_agents.hub.diff_signs`` holds the deterministic detector (``hack_signs``) and what it reads: the signs of score
-hacking in a diff. One sign is enough: the proposal goes to tier 3 and the Judge fails it.
-
-``judge_runtime`` says what the Judge runs on: Codex when the project's policy declares a sink for Codex (an id
-``codex@...``) whose clearance covers the project's label and the worker on duty has it, else Claude Code with a model
-other than the Builder's (``evo_agents.hub.curator.judges``, with ``codex_cleared``, where the Judges of the merge queue are
-chosen too). ``final_verdict`` passes a change only when the Judge's agent passed it, every verify command
-of the plan and every hidden check ran and exited 0, the diff showed no sign, and the commit judged is the pull
-request's head. The Judge's agent gives its verdict as the JSON object that ends its last message
-(``verdict_from_message``): it travels in the daemon's memory, never through a file the code under test could write.
-``ci_state`` reads the check runs and commit statuses of a commit; asked with the checks the default branch's ruleset
-requires, it is green only when each of them passed (a check run of the App the ruleset names, when it names one), and
-never when the ruleset requires none or the head commit's message asks CI to skip it (SKIP_CI). A charter with
-``merge_without_ci`` lets a ruleset that requires no check pass on what ran (``without_ci``). ``merge_decision`` says
-whether the hub merges a pull request now, waits, or leaves it open for its owner: only a change on GitHub of a tier
-among the charter's ``auto_merge`` (0 to 3), passed by the Judge at the pull request's head, with CI green (or, with
-``merge_without_ci``, no CI at all), no sign and no protected path touched, and a repo whose ruleset the hub checked; a
-check that ran and failed still leaves it open, and one still running still makes it wait. A merge request on GitLab
-the Judge passed goes to the hub's
-merge queue when the project's autonomy policy has its repo in mode auto and a forge secret covers it
-(``evo_agents.hub.merge.gate``), whatever its tier; otherwise it stays open, as before the policy.
-``agent_merge_decision`` says whether the agent of a proposal's thread may merge a change the hub left open: as
-``merge_decision`` with its tier allowed and the signs of protected paths no bar, every other sign still one.
-
-A Curator's plan is the hub's to write (``progress_free``): after the hub made it, a write may change the status,
-done_at, evidence, proofs and note of its steps and the plan's status, nothing else; and a plan whose id starts with
-CURATOR_PLAN_PREFIX is made from an accepted proposal alone.
-"""
+"""The Curator's Builder and Judge: the plan and branch an accepted proposal becomes, the verdict, CI on a pull
+request, and when the hub may merge one. docs/curator.md, "The three roles", has the design."""
 
 from __future__ import annotations
 
@@ -54,45 +12,39 @@ from urllib.parse import urlsplit
 from evo_agents.hub import proofs
 from evo_agents.hub.credentials.core import GITHUB_HOST, normalize_origin
 from evo_agents.hub.curator.judges import (
-    codex_cleared as codex_cleared,  # their home before evo_agents.hub.curator.judges
+    codex_cleared as codex_cleared,
 )
 from evo_agents.hub.diff_signs import SIGN_KINDS
 from evo_agents.hub.runs.core import MAX_PROMPT_BYTES, RESULT_DIR, clip
-from evo_agents.hub.verify_words import programs as programs  # its home before evo_agents.hub.verify_words
+from evo_agents.hub.verify_words import programs as programs
 from evo_agents.hub.verify_words import shell_problem
 
 ChangeState = Literal[
-    "planned",  # the plan is on the hub: the night shift may queue its Builder
-    "pr_pending",  # the Builder ended with every step done: the hub opens the pull request
-    "judge_pending",  # the pull request (or merge request) is open: the night shift queues its judge run
-    "judging",  # a judge run of it is queued or held
-    "judged",  # the Judge's verdict is in: the hub writes its check run, then merges or leaves it open
-    "merged",  # the hub merged it
-    "open",  # left open for its owner, with the reason
-    "closed",  # its pull request was closed without a merge
+    "planned",
+    "pr_pending",
+    "judge_pending",
+    "judging",
+    "judged",
+    "merged",
+    "open",
+    "closed",
 ]
 CHANGE_STATES: tuple[str, ...] = get_args(ChangeState)
-ACTIVE_CHANGE_STATES = ("pr_pending", "judge_pending", "judging", "judged")  # what the job still moves on
-PLANNED_TIERS = (0, 1, 2)  # the tiers whose accepted proposals become the Curator's plans unless the charter says
+ACTIVE_CHANGE_STATES = ("pr_pending", "judge_pending", "judging", "judged")
+PLANNED_TIERS = (0, 1, 2)
 PlannableTier = Literal[0, 1, 2, 3]
-PLANNABLE_TIERS: tuple[int, ...] = get_args(
-    PlannableTier
-)  # what a charter's planned_tiers may name: tier 3 only when its owner adds it
+PLANNABLE_TIERS: tuple[int, ...] = get_args(PlannableTier)
 Forge = Literal["github", "gitlab"]
-FORGES: tuple[str, ...] = get_args(
-    Forge
-)  # where a Curator change goes: a pull request, or a merge request (never merged)
+FORGES: tuple[str, ...] = get_args(Forge)
 BRANCH_PREFIX = "curator/"
-CURATOR_PLAN_PREFIX = "curator-"  # the ids of the Curator's plans, which the hub alone makes
+CURATOR_PLAN_PREFIX = "curator-"
 SLUG_CHARS = 48
 MAX_PLAN_ID_CHARS = 100
-JUDGE_CHECK_NAME = "evo-agents Judge"  # the check run the hub writes on a pull request
-JUDGE_ATTEMPTS = 3  # judge runs of one change that end without a verdict before it is left open
-JUDGE_KEY_HEADER = "X-Evo-Judge-Key"  # a judge run's own credential, which its claim hands the daemon alone
-SETUP_EXITS = frozenset({2, 126, 127})  # what a check that could not set up or start exits with: usage, not found
-SETUP_MS = 5000  # a failed check this fast with one of SETUP_EXITS most likely never reached the change
-# Said to the Judge of a merge check, or of the queue after an admin passed gate 3, after what the worker ran when the
-# diff showed signs of score hacking.
+JUDGE_CHECK_NAME = "evo-agents Judge"
+JUDGE_ATTEMPTS = 3
+JUDGE_KEY_HEADER = "X-Evo-Judge-Key"
+SETUP_EXITS = frozenset({2, 126, 127})
+SETUP_MS = 5000
 WEIGH_SIGNS = (
     "\nThe signs of score hacking above do not fail the change by themselves: weigh each against the plan. "
     "A sign the plan asks for (an acceptance criterion or a step that changes a golden file, a verify command or a "
@@ -102,16 +54,16 @@ WEIGH_SIGNS = (
 Verdict = Literal["pass", "fail"]
 VERDICTS: tuple[str, ...] = get_args(Verdict)
 MAX_REASONS_CHARS = 8000
-MAX_VERDICT_MESSAGE = 64 * 1024  # the end of the Judge's last message read for its verdict
-MAX_VERDICT_TRIES = 200  # opening braces tried, from the end, for the JSON object that ends it
-MAX_PATHS = 3000  # changed paths a verdict names, as GitHub lists at most 3000 files of a pull request
+MAX_VERDICT_MESSAGE = 64 * 1024
+MAX_VERDICT_TRIES = 200
+MAX_PATHS = 3000  # GitHub lists at most 3000 files of a pull request
 MAX_CHECK_OUTPUT_CHARS = 60_000  # GitHub takes 65535 in a check run's summary
-CI_OK = frozenset({"success", "neutral", "skipped"})  # a check run's conclusion that lets a merge go
-REQUIRED_OK = frozenset({"success"})  # what a check the ruleset requires must have concluded
+CI_OK = frozenset({"success", "neutral", "skipped"})
+REQUIRED_OK = frozenset({"success"})
 GITLAB_PUSH_OPTIONS = ("merge_request.create", "merge_request.target={target}", "merge_request.remove_source_branch")
-RULE_UPDATE = "update"  # the ruleset rule that keeps everyone but its bypass actors from updating a branch
-RULE_REQUIRED_CHECKS = "required_status_checks"  # the ruleset rule that names the checks a merge needs
-# What a commit message writes to keep CI from running on it, as GitHub Actions reads it, or to pass check suites.
+RULE_UPDATE = "update"
+RULE_REQUIRED_CHECKS = "required_status_checks"
+# the markers GitHub Actions reads to skip CI on a commit, or to pass check suites
 SKIP_CI = re.compile(
     r"\[(?:skip ci|ci skip|no ci|skip actions|actions skip)\]|\*\*\*NO_CI\*\*\*|^skip-checks:\s*true\s*$",
     re.IGNORECASE | re.MULTILINE,
@@ -156,8 +108,8 @@ def is_curator_branch(name: str | None) -> bool:
     return not re.search(r"\.\.|[\x00-\x20~^:?*\[\\]|//|/$|\.lock$|@\{", name)
 
 
-STEP_PROGRESS = ("status", "done_at", "descoped_at", "evidence", "proofs", "note")  # progress keys a draft omits
-# A criterion id as a draft may write it (A1): the plan keeps a<number>, the only id a proof can name (proofs.CRITERION_ID).
+STEP_PROGRESS = ("status", "done_at", "descoped_at", "evidence", "proofs", "note")
+# a draft may write A1; the plan keeps a<number>, the only id a proof can name (proofs.CRITERION_ID)
 DRAFT_CRITERION_ID = re.compile(r"[Aa](\d+)")
 
 
@@ -300,7 +252,7 @@ def plan_checks(body: dict) -> dict[str, tuple]:
     return found
 
 
-PLAN_PROGRESS = ("status",)  # what a write of a Curator's plan may change of the plan itself
+PLAN_PROGRESS = ("status",)
 
 
 def progress_free(body: dict) -> str:
@@ -315,7 +267,7 @@ def progress_free(body: dict) -> str:
     return json.dumps(found, sort_keys=True, ensure_ascii=False, separators=(",", ":"))
 
 
-CLOSED_STEPS = ("done", "descoped")  # a step in one of these states keeps its verify as it is
+CLOSED_STEPS = ("done", "descoped")
 
 
 def verify_clauses(verify: str) -> list[str]:
@@ -544,20 +496,20 @@ class MergeFacts:
     forge: str
     tier: int
     auto_merge: tuple[int, ...]
-    repo_checked: bool  # the repo's ruleset keeps the Curator's App off its default branch, checked now
-    passed: bool  # the Judge's verdict
+    repo_checked: bool
+    passed: bool
     judged_sha: str | None
-    pr_state: str | None  # open, closed
+    pr_state: str | None
     pr_merged: bool
     pr_head: str | None
     pr_base: str | None
     default_branch: str | None
-    signs: tuple[dict, ...]  # hack_signs of the pull request's files now
-    ci: str  # ci_state's
+    signs: tuple[dict, ...]
+    ci: str
     ci_reasons: tuple[str, ...] = ()
     mergeable: bool | None = None
-    queue: bool = False  # GitLab: the policy has the repo in mode auto and a forge secret covers its origin
-    merge_without_ci: bool = False  # the charter's: no CI at all is no bar once the Judge passed it
+    queue: bool = False
+    merge_without_ci: bool = False
 
 
 def _pull_bar(facts: MergeFacts) -> list[str] | None:
@@ -567,7 +519,7 @@ def _pull_bar(facts: MergeFacts) -> list[str] | None:
         return [f"the pull request is {facts.pr_state or 'gone'}"]
     if not facts.passed:
         return ["the Judge did not pass it"]
-    if facts.signs:  # before the tier, which the same files may have raised: the signs say more
+    if facts.signs:
         kinds = sorted({item.get("kind", "?") for item in facts.signs})
         return [f"its files show signs of score hacking or protected paths: {', '.join(kinds)}"]
     if facts.tier not in facts.auto_merge:
@@ -646,8 +598,7 @@ def _judge_rules(base: str, head: str | None) -> list[str]:
     ]
 
 
-# How the Judge's agent gives its verdict: at the end of its last message, which the worker reads from the agent's own
-# output; a file would be open to the code under test.
+# the verdict ends the agent's last message: a file would be open to the code under test
 VERDICT_RULE = (
     "- End your last message with your verdict as one JSON object, and nothing after it: "
     '{"verdict": "pass" or "fail", "reasons": "what you checked and why you decided so, in a few lines"}. '

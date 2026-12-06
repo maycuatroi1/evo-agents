@@ -1,26 +1,4 @@
-"""The run that maps a project's entities to its code (plan kg-entities-to-code, criterion a3), without the database.
-``evo_agents.hub.server.kg.routes.entity_map_run`` holds the rows, the routes and the job that moves the runs on.
-
-A project whose strategy is entity-graph-agent gets its entities from the maps an agent posts
-(``evo_agents.kg.entities.map``). The hub queues a review run with lens ``kg_entity_map`` on the project's default agent
-pool (``kg_init.queue_repoless``: the runtime the charter names for the Reviewer, claude-code by default, on the pool's
-own login, under the charter's review cost cap or ``kg_init.HUB_CAP_USD``) when the first successful build under that
-strategy is recorded, when a writer asks (``evo-agents hub kg entity-map --run``, POST /v1/kg/{project}/entity-map/run),
-and when a build finds too many of the map's citations stale or too many items no map cites (``wants_run``). One run of
-a project is in flight at a time.
-
-Its prompt holds counts and classes of data only (``prompt``). The agent asks the hub for the rest through the sink of
-the run, as it reads the graph: the structure of the project (``outline``: the repos and their directories with the
-files and symbols under each, the clusters that hold code, the entities the graph has, the documents and the plans) and
-what is new or changed since the map before (``changed``: the items whose revision the snapshot of the last run that
-posted a map lacks or holds otherwise, and the citable nodes no map cites). It reads the documents, plans and code it
-needs through the kg_* tools or the run's checkout, picks for each code link the level (Directory, File or Symbol) that
-fits, hands areas to subagents when the uncited items are many, and posts the map in parts as it goes (POST
-/v1/kg/{project}/entity-map). The prompt tells it the run's caps; it works until every uncited item is read and cited
-or a cap nears, and a run that reaches its cap leaves the rest to the next one, from ``changed``.
-
-Standard library only, besides the graph's own modules.
-"""
+"""The run that maps a project's entities to its code, without the database."""
 
 from __future__ import annotations
 
@@ -35,11 +13,11 @@ from evo_agents.kg.entities import map as entity_map
 from evo_agents.kg.entities import reads as entity_map_reads
 
 LENS = "kg_entity_map"
-STALE_SHARE = 0.2  # a map whose citations are stale beyond this share asks for a run
-UNCITED_SHARE = 0.5  # as do the citable nodes no map cites beyond this share
-COOLDOWN = timedelta(hours=24)  # the least time between two runs a build asks for (not one a writer asks for)
-QUEUE_WAIT = timedelta(hours=24)  # a run that no node could take in this long fails
-LEFT_OUT = frozenset({"binary", "history"})  # classes the map reads nothing of: assets, commits
+STALE_SHARE = 0.2
+UNCITED_SHARE = 0.5
+COOLDOWN = timedelta(hours=24)
+QUEUE_WAIT = timedelta(hours=24)
+LEFT_OUT = frozenset({"binary", "history"})
 CITABLE = entity_map.MENTION_KINDS
 ENTITY_PREFIX = "entity:"
 MAX_DIRECTORIES = 3000
@@ -48,13 +26,12 @@ MAX_DOCUMENTS = 3000
 MAX_PLANS = 500
 MAX_CLUSTERS = 300
 CLUSTER_SAMPLE = 5
-MAX_CHANGED = 2000  # items of each list of ``changed``
-SPLIT_AT = 200  # uncited items past which the prompt asks the run to split the reading among subagents
-MAX_SNAPSHOT = 100_000  # items a snapshot keeps
+MAX_CHANGED = 2000
+SPLIT_AT = 200
+MAX_SNAPSHOT = 100_000
 REV_CHARS = 16
-ALL = (1 << 30, 1 << 30)  # a ceiling above every label
+ALL = (1 << 30, 1 << 30)
 
-# The states of a run (kg_entity_map_runs.state) and what asked for it (via)
 ACTIVE = ("queued", "running")
 STATES = (*ACTIVE, "done", "failed")
 VIAS = ("first_build", "stale", "manual")
@@ -113,7 +90,6 @@ def _class(props: Mapping) -> str:
 def item_revs(store, ceiling) -> tuple[dict[str, str], dict[str, str], int]:
     if _build(store) is None:
         return {}, {}, 0
-    # the class of every item, those above the ceiling too, so that assets and commits stay out of ``above``
     classes = {n.node_id: _class(n.props) for n in nodes(store, ALL) if "item_kind" in n.props}
     revs: dict[str, str] = {}
     above = 0

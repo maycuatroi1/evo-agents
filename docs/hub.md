@@ -4879,8 +4879,12 @@ an upgrade that changes either writes the rows again. The tables start empty at 
 The api reads the graph from a snapshot held in memory (`evo_agents/hub/kg/serve/snapshots.py`): per project, the main
 branch's rows as the tables keep them, loaded on the project's first read. On a `kg_graph` notification it builds the
 new snapshot in the background and swaps it in at once, so a reader keeps the snapshot it was given and never waits for
-a build; after its listener reconnects it reads every project it holds again. Each reader sees the snapshot through
-its own clearance and audience. A load reads the rows on a connection of its own, at most two loads of a process at
+a build; after its listener reconnects it reads every project it holds again. On main the notice also names the rows
+the build wrote or deleted (`change_note` of `evo_agents/hub/kg/store/rows.py`), in parts when it is longer than
+Postgres's NOTIFY payload takes, so the api reads only those rows, under REPEATABLE READ with the head, and applies
+them to the snapshot it holds (`evo_agents/hub/kg/store/delta.py`). A note too long, a later build that wrote meanwhile,
+or a snapshot held of another base reads every row instead, and the load logs why (`kg snapshot read whole`, `reason`).
+Each reader sees the snapshot through its own clearance and audience. A load reads the rows on a connection of its own, at most two loads of a process at
 once (`READS`), and gives the connection back to the pool before it makes the snapshot of them, which takes minutes
 on a large graph: a load holding its connection meanwhile, idle in its transaction, left the workers' heartbeats and
 claims without one (`PoolTimeout`), whatever `EVO_HUB_POOL_MAX_SIZE` was. Nor does a load hold the event loop: it
@@ -5448,6 +5452,22 @@ Downloads work the same way in reverse: after the read check, the hub hands out 
 need to reach the R2 endpoint as well as the hub. The web navigates to the URL instead of fetching it, so the bucket
 needs no CORS rule. When R2 does not answer, the blob routes answer 503 and `/v1/health` reports `r2: unavailable`,
 while the rest of the API and the `kg_*` tools of graphs already in the api's cache keep working.
+
+R2 keeps no SHA-256 of a whole object (only CRC64NVME), which is why the hub reads every upload back to hash it. It
+hashes the sealed copy, not the upload, so a client that PUTs again while its URL still works cannot slip other bytes
+in between the check and the copy. botocore retries transient failures (connection errors, timeouts, throttling, 5xx)
+in its standard mode, and the hub reads a body cut off on the way again; what still fails is the 503 above. The health
+check has a client of its own that does not retry and gives up after 3 seconds. A presigned URL is a bearer credential
+until it expires: it goes to the caller and never into a log line.
+
+Deleting a blob never leaves a row naming an object that is gone (`evo_agents/hub/blobs/gc.py`). Whoever drops
+references (the retention of graphs, a deleted transcript, output or attachment, a chat's image or a browser profile
+replaced) does it in a transaction holding the blob lock (a transaction-level advisory lock) exclusively, and records
+in `blob_deletions` each blob left without a reference. A second transaction, holding the lock exclusively too,
+deletes those objects and marks the rows deleted; a failure rolls back and the next run tries again. A writer that
+refers to a blob it did not just put (a commit that skips the copy of a blob the hub holds, a build whose artifact key
+is taken) holds the lock shared and first puts the bytes back of a hash that has a `blob_deletions` row. Writers hold
+the lock shared, so they wait only for a deletion in progress, never for each other.
 
 ## Worker and queue
 

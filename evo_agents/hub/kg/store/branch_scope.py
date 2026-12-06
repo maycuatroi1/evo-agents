@@ -1,20 +1,5 @@
-"""The part of a project's main graph a draft branch's operations reach (plan kg-centralized-on-hub, step 7), read by
-id from the hub's tables: the rows ``kg_branches`` applies the operations to, diffs, checks against the ontology rules
-and merges.
-
-Reading main's whole rows for each apply, diff, check and merge (``GraphStore.read``) held every full-text,
-provenance and vector row of the graph in the api, twice, and a check built two snapshots of it: on the graph of
-evo-agents (127k nodes, 524k edges) one apply took the api past its memory limit and the kernel killed it. An operation
-reads and changes only the nodes it names and the edges at them (``branch_ops.touched``), so the rows read are:
-
-- the nodes the operations name, with their full-text rows (a passage's row too) and their code;
-- every edge at one of them, and the node at its other end;
-- with an acyclic relation in the ontology, the edges of the acyclic relations reachable from those nodes, so a cycle a
-  new or moved edge closes lies within them;
-- with a node kind that has keys, every node of the kinds the operations name or make, so a duplicate key does too.
-
-A row outside them is the same on main and on the branch, so a diff, the rule violations a branch adds, a conflict
-with main and what a merge writes are those of the whole graph. The violations listed are the ones within reach."""
+"""The rows of a project's main graph that a draft branch's operations reach, read by id so a branch never loads the
+whole graph."""
 
 from __future__ import annotations
 

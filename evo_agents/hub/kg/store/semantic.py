@@ -1,9 +1,4 @@
-"""Whether the hub's graph of a project is searched by meaning too (``evo_agents.kg.rank.semantic``): the project's row of
-kg_semantic, off without one. ``read`` gives the build its settings; ``write`` is how the KG optimize loop turns the
-search by meaning on, to ``on`` only when the holdout of its eval set says it helps (plan kg-retrieval-quality, a12):
-hit@5 at least five points above the search by words, tokens per answer file not up, p95 under a second.
-``index`` puts the vectors the settings ask for into the rows of a build, embedding only what the project's
-``HubCache`` lacks: its vectors by model and digest of their text, in kg_vector_cache."""
+"""Whether the hub searches a project's graph by meaning too, and the vectors a build puts into its rows."""
 
 from __future__ import annotations
 
@@ -23,7 +18,7 @@ from evo_agents.kg.packed import Packed
 from evo_agents.kg.rank import semantic
 from evo_agents.kg.snapshot.core import StoreRows
 
-DEFAULT_NEW_MODE = "index"  # a project registered now: vectors written, search by words until the holdout says on
+DEFAULT_NEW_MODE = "index"
 
 
 async def start(conn: AsyncConnection, project_id: int) -> None:
@@ -49,7 +44,7 @@ async def write(
     await conn.execute(statement.on_conflict_do_update(index_elements=[t.c.project_id], set_=values))
 
 
-EMBED_BUDGET_SECONDS = 300.0  # a build embeds for 5 minutes at most, so it frees its worker; the rest wait for the next
+EMBED_BUDGET_SECONDS = 300.0
 
 
 def index(
@@ -65,7 +60,7 @@ def index(
             semantic.forget_model(settings.model)
 
 
-UNREAD = ("nodes", "edges", "code", "units", "wheres", "derivations", "asked", "clusters", "review")  # by ``index``
+UNREAD = ("nodes", "edges", "code", "units", "wheres", "derivations", "asked", "clusters", "review")
 
 
 def set_aside(rows: StoreRows) -> tuple[StoreRows, Packed]:
@@ -83,8 +78,8 @@ def _indexed(graph: graph_rows.RowsVectors, settings: semantic.Settings, cache: 
     return semantic.index(graph, settings, cache, budget=EMBED_BUDGET_SECONDS)
 
 
-SEED_FILES = ("vectors.sqlite", "graph.sqlite")  # what a project's builds kept vectors in before kg_vector_cache
-PUT_ROWS = 1000  # vectors one insert of the cache writes
+SEED_FILES = ("vectors.sqlite", "graph.sqlite")
+PUT_ROWS = 1000
 
 
 class HubCache:

@@ -1,25 +1,4 @@
-"""A project's graph in the hub's tables (0248, plan kg-centralized-on-hub, criterion a3): what a build writes there,
-and what a snapshot of it reads back (``evo_agents.kg.snapshot.core.Snapshot.from_stored``).
-
-A build writes, for one branch (0 is main):
-
-- its corpus items to kg_corpus_items (``GraphStore.merge_corpus``), keyed by source and item id with the item's row hash: the
-  items whose row hash is new or changed are upserted, those gone are deleted, and the rest are not touched;
-- its node and edge rows (``graph_model.NODE_COLUMNS``, ``EDGE_COLUMNS``) to kg_nodes and kg_edges, and its full-text
-  and code rows to kg_text_rows (``GraphStore.write``): only a row that is new or differs is upserted, and a row the build no
-  longer has is deleted, so a build that changed ten nodes writes ten rows;
-- the rows of its asked index (``evo_agents.kg.asked.Row``) to kg_asked, and its clusters and review items to
-  kg_review_rows;
-- its build, content hash and weight of an asked match to kg_graph_heads, and a notice on the channel ``kg_graph`` (``CHANNEL``) naming the
-  project, branch and build, which a reader listens for to load the new snapshot. On main the notice also names the
-  rows the build wrote or deleted (``change_note``, plan kg-sound-fast-optimal), so a reader holding the snapshot
-  before it reads only those (``kg_graph_delta``). A note longer than one notice holds goes out in parts, up to
-  NOTE_PARTS of them; a longer one, or none at all, is replaced by the reason the reader is to read every row
-  (``reload_reason``).
-
-kg_memo_entries holds what an extractor made of a row hash (``GraphStore.memo``, ``Memo``), so an item whose row hash
-an earlier build read is not extracted again. The content hash of the head is the build's, so a snapshot read from
-these tables hashes as one read from the build's file."""
+"""A project's graph in the hub's tables: what a build writes there, and what a snapshot reads back."""
 
 from __future__ import annotations
 
@@ -43,26 +22,25 @@ from evo_agents.kg.search import PASSAGE_MARK
 from evo_agents.kg.snapshot.core import StoreRows, asked_order, cluster_order
 
 CHANNEL = "kg_graph"
-# the cache area of a project's kept builds (``kg.service.held_reads.graphs``), watched here, where the worker that
-# writes a build and its head imports it, so that its writes drop the api processes' copies too
+# watched here, where the worker that writes a build imports it, so its writes drop the api processes' copies too
 AREA_GRAPHS = "kg_graphs"
 GRAPHS = (tables.kg_builds, tables.kg_graph_heads)
 cache.watch(AREA_GRAPHS, *GRAPHS)
 MAIN = 0
 BATCH = 1000
-READ_BATCH = 2000  # rows ``GraphStore._read`` fetches at a time, giving the event loop back between two fetches
+READ_BATCH = 2000
 NODE_KEYS = ("node_id", "kind", "name", "props", "status", "conf", "label_lvl", "label_loc", "label_int", "aliases")
 EDGE_KEYS = ("edge_id", "src", "rel", "dst", "props", "status", "conf", "label_lvl", "label_loc", "label_int")
-TEXT, CODE = "t", "c"  # the kinds of a kg_text_rows row: a keyed full-text row, or the text of a file's code
-ASKED = "a"  # the kind in the key of a kg_asked row
-REVIEW = "r"  # the kind of a kg_review_rows row of a review item; a cluster row's is that of ``cluster_rows``
-UNIT, WHERE, DERIVED = "u", "w", "d"  # the kinds of a kg_provenance row: a unit, a where-provenance, a derivation
+TEXT, CODE = "t", "c"
+ASKED = "a"
+REVIEW = "r"
+UNIT, WHERE, DERIVED = "u", "w", "d"
 ROW_TABLES = {
     "kg_text_rows": "node_id",
     "kg_provenance": "elem_id",
     "kg_asked": "node_id",
     "kg_review_rows": "elem_id",
-}  # tables of (key, id, JSON row), by id column
+}
 
 
 @dataclass(frozen=True)
@@ -77,7 +55,7 @@ class Changes:
 
 @dataclass(frozen=True)
 class CorpusItem:
-    item_key: str  # source and item id
+    item_key: str
     source_id: str
     row_hash: str
     content_sha256: str
@@ -215,10 +193,9 @@ def _sorted_object(pairs: list[tuple[str, object]]) -> dict:
     return dict(sorted(pairs))
 
 
-# a JSON row parsed with every object's keys sorted, as ``_json`` writes it: the same row however it was read
 _ROW_JSON = json.JSONDecoder(object_pairs_hook=_sorted_object)
 
-BRANCH_TABLES = ("kg_nodes", "kg_edges", "kg_text_rows")  # the tables a draft branch's operations change
+BRANCH_TABLES = ("kg_nodes", "kg_edges", "kg_text_rows")
 
 
 def touched(name: str, old: dict[str, tuple], fresh: dict[str, tuple], changes: Changes):
@@ -236,11 +213,8 @@ def touched(name: str, old: dict[str, tuple], fresh: dict[str, tuple], changes: 
 
 
 NOTE_BYTES = 7900  # the most a notice's payload holds: Postgres's NOTIFY takes less than 8000 bytes
-PART_BYTES = NOTE_BYTES - 300  # the most of a note one notice carries, beside the notice's own keys
-# notices one note goes out in at most: some 480 KB of compressed keys, a build that touched tens of thousands of rows,
-# whose changes the api still applies in seconds, where a read of every row takes minutes and a second graph's memory
+PART_BYTES = NOTE_BYTES - 300
 NOTE_PARTS = 64
-# why a reader is to read every row of a build (``reload_reason``), as the notice names it
 NO_BASE, VECTORS, TOO_LARGE = "no rows before", "vectors of another model, size or mode", "note too large"
 
 
@@ -294,7 +268,7 @@ GRAPH_TABLES = (
     "kg_embeddings",
     "kg_asked",
     "kg_review_rows",
-)  # the tables ``GraphStore.read`` reads a branch's rows from
+)
 
 WRITE_ORDER = (
     "kg_nodes",
@@ -304,7 +278,7 @@ WRITE_ORDER = (
     "kg_asked",
     "kg_review_rows",
     "kg_embeddings",
-)  # the order ``GraphStore.write`` writes them in
+)
 
 
 def assembled_rows(head, read: dict[str, dict[str, tuple]]) -> StoreRows:
@@ -335,7 +309,7 @@ def assembled_rows(head, read: dict[str, dict[str, tuple]]) -> StoreRows:
         code,
         top,
         tuple(units),
-        tuple(sorted(wheres, key=lambda w: (w[0], w[1], w[2] is not None, w[2] or ""))),  # as SQLite orders them
+        tuple(sorted(wheres, key=lambda w: (w[0], w[1], w[2] is not None, w[2] or ""))),
         tuple(derived),
         head.summary,
         tuple((key, *row) for key, row in sorted(read["kg_embeddings"].items())),
@@ -431,7 +405,7 @@ class GraphStore:
 
     async def text_of(self, node_ids) -> dict[str, tuple]:
         table = tables.kg_text_rows
-        owner = func.split_part(table.c.node_id, PASSAGE_MARK, 1)  # a passage's key starts with its node's id
+        owner = func.split_part(table.c.node_id, PASSAGE_MARK, 1)
         wanted = sorted(set(node_ids))
         found: dict[str, tuple] = {}
         for i in range(0, len(wanted), BATCH):

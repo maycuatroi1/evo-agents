@@ -1,16 +1,4 @@
-"""The tables of the goals of a project (0091, plan loop-engine), which ``evo_agents.hub.tables.core`` adds to its metadata
-and exposes as its own attributes (``tables.goals``, ``tables.goal_revisions``): queries name them there.
-
-goals holds one row per goal of a project (``evo_agents.hub.goals``): its number (the code G-<number>, unique in the
-project and never given again, since a goal is closed and never deleted), the alias it keeps when the hub made it from
-a goal of the Curator's charter (the charter's id, unique in the project), and its newest revision. A project's goals
-go with the project.
-
-goal_revisions holds every revision of each goal, never changed: the statement, the metric (an object, or NULL), the
-deadline, the canvas it drives, the problem of the project it answers (0134, NULL for none), the rank, the owner, the
-status with the reason of a closed one, the writer's note, who wrote it and when. A goal is its newest revision
-(``goals.revision``). A problem a revision names is never deleted under it; one dropped later may stay named.
-"""
+"""Tables of a project's goals and their revisions."""
 
 from __future__ import annotations
 
@@ -57,13 +45,13 @@ def goal_tables(metadata: MetaData) -> tuple[Table, Table]:
         Column("goal_id", BigInteger, nullable=False),
         Column("revision", Integer, nullable=False),
         Column("statement", Text, nullable=False),
-        Column("metric", JSONB(none_as_null=True)),  # None is SQL NULL: no metric
+        Column("metric", JSONB(none_as_null=True)),
         Column("deadline", Date),
         Column("canvas_id", BigInteger),
         Column("problem_id", BigInteger),
-        Column("opportunity_id", BigInteger),  # 0145, never with a problem
+        Column("opportunity_id", BigInteger),
         Column("srs_document_id", BigInteger),
-        Column("srs_heading", Text),  # 0172, the code or title of a heading of that document; never without it
+        Column("srs_heading", Text),
         Column("rank", Integer, nullable=False),
         Column("owner_id", BigInteger, nullable=False),
         Column("status", Text, nullable=False),

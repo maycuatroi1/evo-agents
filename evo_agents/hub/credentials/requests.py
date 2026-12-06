@@ -1,16 +1,5 @@
-"""A decision that asks a run's owner for a credential the run lacks (``docs/credentials.md``, "A run that asks for a
-credential"): a variable of the agent's environment, such as an API key, the owner's account on the hub, or both.
-
-The agent asks it with ``evo-agents worker ask --category credential --env-var NAME [--secret-name NAME]
-[--hub-account]``: the request (``env_var``, ``secret_name``, ``hub_account``) is stored with the decision, and the hub
-gives it the options of ``options``, never the agent's own. The owner answers with an option, and for the variable with
-its value, which the command line reads from stdin or asks for without echo (``evo-agents hub decision answer ID
---secret``) and the web takes in a password field: the hub keeps it as the owner's secret of kind env for the run's
-project (``evo_agents.hub.server.credentials.service.answers``), and the decision, its answer, the run's inbox, events, logs and
-audit never hold it. The worker takes the run's leases again once the answer reaches the run, so its agent reads the
-value with ``evo-agents worker env --run N``; a parked run is leased it when it resumes.
-
-Standard library only: the hub, the worker's ``worker ask`` and the daemon all read it.
+"""A decision that asks a run's owner for a credential the run lacks (docs/credentials.md, A run that asks for a
+credential). Standard library only: the hub, the worker's ``worker ask`` and the daemon all read it.
 """
 
 from __future__ import annotations
@@ -19,20 +8,15 @@ import re
 
 from evo_agents.hub.credentials.core import MAX_SECRET_NAME_CHARS, SECRET_NAME, env_name_refusal
 
-CATEGORY = "credential"  # the decision's category, of autonomy_card.DECISION_CATEGORIES (K8)
-MAX_ENV_VAR_CHARS = 100  # the variable a request names: its options' labels repeat it, one line of 200 characters
-# The options the hub gives a request: the value pasted, the owner's account on the hub, both, or nothing.
+CATEGORY = "credential"
+MAX_ENV_VAR_CHARS = 100
 VALUE = "value"
 AS_ME = "as_me"
 BOTH = "both"
 REFUSE = "refuse"
 KEYS = (BOTH, VALUE, AS_ME, REFUSE)
-# The option the hub adds when the owner holds a secret of kind env for the variable already (plan
-# hub-attention-runtime, a2; ``evo_agents.hub.server.credentials.service.resolver``): the hub chose it when it answered the
-# request itself, and the owner chooses it to bind that secret to the run's project and lease it, nothing pasted.
 FOUND = "found"
-NOTED = "credential"  # the key `worker ask` sets in the run's file of decisions for a request, for the daemon
-# What the agent runs to read what the run's leases add to its environment once an answer gave it something.
+NOTED = "credential"
 ENV_COMMAND = 'eval "$(evo-agents worker env --run "$EVO_RUN_ID")"'
 
 _NOT_A_NAME = re.compile(r"[^a-z0-9._-]+")
@@ -104,13 +88,7 @@ def grants_account(option: str | None) -> bool:
     return option in (AS_ME, BOTH)
 
 
-# A question in words that wants a credential's value (plan hub-attention-runtime, a1). The agent of a plan run or an
-# author run asks for a credential with a credential request, whose answer the hub keeps as a secret and leases to the
-# run; asked in prose, as scope, question or architecture, the owner can only answer by pasting the value into a
-# decision, so the route refuses it and names the command that asks it right (``prose_credential``).
 PROSE_CATEGORIES = ("scope", "question", "architecture")
-# A variable as an environment names it (upper case words joined by _) with a word of a credential among them:
-# OPENAI_API_KEY, BOT_TOKEN, DB_PASSWORD. A key of a table or a cache (PRIMARY_KEY, CACHE_KEY) is none.
 _ENV_NAME = re.compile(r"(?<![A-Za-z0-9_])[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+(?![A-Za-z0-9_])")
 _CREDENTIAL_PARTS = frozenset(
     ("KEY", "KEYS", "APIKEY", "TOKEN", "TOKENS", "SECRET", "SECRETS", "PASSWORD", "PASSWD", "PASS")
@@ -130,7 +108,6 @@ _NOT_CREDENTIAL_KEYS = frozenset(
         "ROUTING",
     )
 )
-# A credential named in words: it counts only next to the act of giving its value (_GIVES).
 _CREDENTIAL_WORDS = re.compile(
     r"\b(?:api[ _-]?keys?|access[ _-]?keys?|secret[ _-]?keys?|private[ _-]?keys?|ssh[ _-]?keys?|deploy[ _-]?keys?|"
     r"(?:bot|access|api|auth|personal[ _-]access|bearer|refresh|github|gitlab|telegram|slack|npm|pypi)?[ _-]?tokens?|"
@@ -145,11 +122,6 @@ _GIVES = re.compile(
 )
 
 
-# Tokens a model reads and writes, not a credential (run 8919 was refused for "set ... the Token strategy"): counted
-# ("515 tokens", "200k tokens", "more tokens", "output tokens"), the word before a noun it qualifies ("token budget",
-# "Token strategy", "the token ceiling"), joined to a word by a hyphen ("token-and-quota-economy", "token-based"), or,
-# in Vietnamese, after the noun it qualifies ("chiến lược token", "ngân sách token"). Removed before
-# _CREDENTIAL_WORDS, so "the token ceiling" asks for nothing while "the token" or "the GitHub token" still does.
 _TOKEN_NOUNS = (
     r"strateg(?:y|ies)|budgets?|ceilings?|caps?|limits?|quotas?|econom(?:y|ics)|usage|spend(?:ing)?|costs?|"
     r"pric(?:e|es|ing)|counts?|counting|counters?|accounting|windows?|rates?|per|savings?|efficiency|consumption|"
@@ -167,9 +139,7 @@ _COUNTED_TOKENS = re.compile(
     rf"\b(?:{_VI_TOKEN_MEASURES}) tokens?\b",
     re.IGNORECASE,
 )
-# A route of the hub's API names a method, not the act of giving: "PUT /v1/projects/{p}/policy".
 _ROUTE = re.compile(r"\b(?:GET|HEAD|POST|PUT|PATCH|DELETE)\s+/\S*")
-# The sentences of a question: a credential in words counts only with a word of giving in its own sentence.
 _SENTENCE_END = re.compile(r"(?<=[.!?;])\s+|\n+")
 
 

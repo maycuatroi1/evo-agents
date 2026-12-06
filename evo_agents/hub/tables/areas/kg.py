@@ -1,27 +1,4 @@
-"""The tables of a project's knowledge graph on the hub, which ``evo_agents.hub.tables.core`` adds to its metadata and exposes
-as its own attributes (``tables.kg_ingests``, ``tables.kg_configs``, ``tables.kg_pending_runs``, ``tables.kg_builds``,
-``tables.kg_source_files``, ``tables.kg_health``, ``tables.kg_review_dismissals``, ``tables.kg_decisions``,
-``tables.kg_decision_events``): queries name them there.
-
-kg_ingests (0001) holds the connector runs machines pushed, with what each log says of its source (0252, 0253),
-kg_configs (0006) the knowledge config the build reads, kg_pending_runs (0006) the runs waiting for their blobs, and
-kg_builds (0006, 0008) each build with its artifact
-(``evo_agents.hub.server.kg``, ``evo_agents.hub.kg.build.build``). kg_builds.coverage, kg_source_files and kg_health (0055)
-say how healthy the graph is over time: what each build covers, the files each git source holds in the latest
-build, and each measure of the graph against the default branches on the forge (``evo_agents.hub.server.kg.routes.health``).
-kg_review_dismissals (0141) holds the items of the review queue writers dismissed (``evo_agents.kg.review``); 0199 lets
-a dismissal name the seventh rule, conflicting_claim, and 0249 the five rules of the ontology.
-kg_decisions and kg_decision_events (0142) hold the decisions writers took on the graph and the proposals agents made,
-with each step of their history (``evo_agents.hub.kg.sources.decisions``). kg_query_labels (0178) holds each kg_search of a
-session or a run with what the agent opened after it, under the label of the session or the run
-(``evo_agents.hub.kg.store.labels``), as ``tables.kg_query_labels``. kg_eval_sets (0179) holds each version of a project's
-retrieval question set (``evo_agents.hub.server.kg.routes.eval_sets``), as ``tables.kg_eval_sets``. kg_optimize_runs (0182)
-holds each run of the KG optimize loop (``evo_agents.hub.server.kg.routes.optimize``), as ``tables.kg_optimize_runs``.
-kg_uploads (0200) holds each archive a writer sends as a source with ``hub kg upload``
-(``evo_agents.hub.server.kg.routes.uploads``), as ``tables.kg_uploads``. kg_answer_jobs and kg_answers (0207) hold each
-file of questions sent with ``hub kg answer`` and each of its questions with the agent's answer
-(``evo_agents.hub.server.kg.routes.answers``), as ``tables.kg_answer_jobs`` and ``tables.kg_answers``.
-"""
+"""Tables of a project's knowledge graph on the hub: ingests, builds, health, decisions, evals and uploads."""
 
 from __future__ import annotations
 
@@ -111,9 +88,9 @@ def _run_facts() -> tuple[Column, ...]:
         Column("epoch", Text),
         Column("run_started_at", Text),
         Column("run_finished_at", Text),
-        Column("cursor", JSONB(none_as_null=True)),  # a Python None is SQL NULL, not JSON null
-        Column("held", JSONB(none_as_null=True)),  # 0253: the removals the run's deletion guard held back
-        Column("listed", JSONB(none_as_null=True)),  # 0253: the scopes the run listed completely
+        Column("cursor", JSONB(none_as_null=True)),
+        Column("held", JSONB(none_as_null=True)),
+        Column("listed", JSONB(none_as_null=True)),
     )
 
 
@@ -212,10 +189,10 @@ def review_dismissals(metadata: MetaData) -> Table:
         Column("fingerprint", Text, nullable=False),
         Column("rule", Text, nullable=False),
         Column("reason", Text, nullable=False),
-        Column("dismissed_by", BigInteger),  # a member; NULL when a core plugin dismissed it
+        Column("dismissed_by", BigInteger),
         stamp("dismissed_at"),
         Column("build_id", BigInteger),
-        Column("dismissed_by_plugin", Text),  # the id of the core plugin that dismissed it, else NULL
+        Column("dismissed_by_plugin", Text),
         ForeignKeyConstraint(
             ["project_id"], ["projects.id"], ondelete="CASCADE", name="kg_review_dismissals_project_id_fkey"
         ),
@@ -252,13 +229,13 @@ def decision_tables(metadata: MetaData) -> tuple[Table, Table]:
         Column("rev", Integer, nullable=False),
         Column("decision_id", BigInteger, nullable=False),
         Column("action", Text, nullable=False),
-        Column("actor_id", BigInteger),  # a member; NULL when a core plugin took the step
+        Column("actor_id", BigInteger),
         stamp("at"),
         Column("reason", Text, nullable=False),
         Column("build_id", BigInteger),
-        Column("actor_plugin", Text),  # the id of the core plugin that took it, else NULL
-        Column("origin", Text),  # the loop that took it, as kg-optimize, else NULL
-        Column("run_id", BigInteger),  # that loop's run, when it named one
+        Column("actor_plugin", Text),
+        Column("origin", Text),
+        Column("run_id", BigInteger),
         ForeignKeyConstraint(
             ["project_id"], ["projects.id"], ondelete="CASCADE", name="kg_decision_events_project_id_fkey"
         ),
@@ -287,7 +264,7 @@ def query_labels(metadata: MetaData) -> Table:
         Column("session_id", Text),
         Column("run_id", BigInteger),
         Column("seq", Integer, nullable=False),
-        Column("at", Text),  # where the result came: FILE:LINE of a transcript, the seq of a run's event
+        Column("at", Text),
         when("searched_at"),
         Column("query", Text, nullable=False),
         Column("results", JSONB, nullable=False),
@@ -332,7 +309,7 @@ def eval_sets(metadata: MetaData) -> Table:
     )
 
 
-SEMANTIC_MODES = ("off", "index", "on")  # whether a project's graph is searched by meaning too
+SEMANTIC_MODES = ("off", "index", "on")
 
 
 def semantic_settings(metadata: MetaData) -> Table:
@@ -367,7 +344,7 @@ def vector_cache(metadata: MetaData) -> Table:
     )
 
 
-GRAPH_NAME_PATTERN = r"^[a-z0-9][a-z0-9._-]{0,62}$"  # of a named graph; ``default`` is the implicit one
+GRAPH_NAME_PATTERN = r"^[a-z0-9][a-z0-9._-]{0,62}$"
 
 
 def named_graphs(metadata: MetaData) -> Table:
@@ -444,11 +421,11 @@ def kg_settings_tables(metadata: MetaData) -> tuple[Table, Table]:
 
 
 SETTINGS_KINDS = ("set", "undo")
-OPTIMIZE_ACTIVE = ("measuring", "running", "after")  # the states of a KG optimize run in flight
+OPTIMIZE_ACTIVE = ("measuring", "running", "after")
 OPTIMIZE_STATES = (*OPTIMIZE_ACTIVE, "done", "reverted", "failed")
-INIT_ACTIVE = ("queued", "running")  # the states of a kg_init run in flight
+INIT_ACTIVE = ("queued", "running")
 INIT_STATES = (*INIT_ACTIVE, "done", "failed")
-INIT_VIAS = ("first_build", "profile", "manual")  # what asked for a kg_init run
+INIT_VIAS = ("first_build", "profile", "manual")
 
 
 def optimize_runs(metadata: MetaData) -> Table:
@@ -525,9 +502,9 @@ def init_runs(metadata: MetaData) -> Table:
     return table
 
 
-ENTITY_MAP_ACTIVE = ("queued", "running")  # the states of an entity map run in flight
+ENTITY_MAP_ACTIVE = ("queued", "running")
 ENTITY_MAP_STATES = (*ENTITY_MAP_ACTIVE, "done", "failed")
-ENTITY_MAP_VIAS = ("first_build", "stale", "manual")  # what asked for an entity map run
+ENTITY_MAP_VIAS = ("first_build", "stale", "manual")
 
 
 def entity_map_runs(metadata: MetaData) -> Table:
@@ -563,7 +540,7 @@ def entity_map_runs(metadata: MetaData) -> Table:
     return table
 
 
-UPLOAD_STATES = ("uploading", "extracting", "extracted", "failed")  # of an archive sent with `hub kg upload`
+UPLOAD_STATES = ("uploading", "extracting", "extracted", "failed")
 
 
 def uploads(metadata: MetaData) -> Table:
@@ -611,7 +588,7 @@ def uploads(metadata: MetaData) -> Table:
     return table
 
 
-ANSWER_STATES = ("running", "done", "failed")  # of an answer job of `hub kg answer`
+ANSWER_STATES = ("running", "done", "failed")
 
 
 def answer_tables(metadata: MetaData) -> tuple[Table, Table]:
@@ -729,7 +706,7 @@ def graph_tables(metadata: MetaData) -> dict[str, Table]:
         Column("conf", Double),
         *_label_columns(),
         Column("aliases", Text, nullable=False, server_default="[]"),
-        Column("label_guards", JSONB(none_as_null=True)),  # 0267: the atoms of a PolicyDNF, else NULL
+        Column("label_guards", JSONB(none_as_null=True)),
     )
     edges = _scoped(
         "kg_edges",
@@ -742,7 +719,7 @@ def graph_tables(metadata: MetaData) -> dict[str, Table]:
         Column("status", Text),
         Column("conf", Double),
         *_label_columns(),
-        Column("label_guards", JSONB(none_as_null=True)),  # 0267: as kg_nodes.label_guards
+        Column("label_guards", JSONB(none_as_null=True)),
     )
     Index("kg_edges_src_idx", edges.c.project_id, edges.c.branch_id, edges.c.src)
     Index("kg_edges_dst_idx", edges.c.project_id, edges.c.branch_id, edges.c.dst)

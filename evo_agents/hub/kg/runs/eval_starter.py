@@ -1,14 +1,4 @@
-"""The question set a project gets from its first graph (plan kg-data-profile-curator, criterion a2).
-
-A project with git history has no plan and no session on the hub the day its first build succeeds, and a graph nobody
-can measure cannot be configured from its measures. So that build writes version 1 of the project's set from the
-commits the graph holds (``evo_agents.kg.eval.commits``; the hub has no checkout): set ``commits``, a question for each
-commit that asks something, in the tune or holdout part by the hash of its id, like every set. The holdout answers stay
-on the hub, as the routes of ``evo_agents.hub.server.kg.routes.eval_sets`` keep them.
-
-Only a project with no set yet gets one, and only from files the project's default label may read: a commit whose
-label is above it asks nothing. A writer's push, or a later version, never waits on this one.
-"""
+"""The question set a project gets from the commits of its first graph."""
 
 from __future__ import annotations
 
@@ -27,7 +17,7 @@ from evo_agents.kg.snapshot.core import StoreRows
 log = logging.getLogger("evo_agents.hub.kg.runs.eval_starter")
 
 SET_NAME = "commits"
-QUESTION_KEYS = ("id", "question", "type", "project", "repo")  # what a question without its answers keeps
+QUESTION_KEYS = ("id", "question", "type", "project", "repo")
 ANSWER_KEYS = ("files", "nodes")
 
 
