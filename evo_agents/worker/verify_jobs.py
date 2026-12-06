@@ -1,24 +1,4 @@
-"""The verify of a plan run's step, run once by the worker in a process of its own and kept with what it checked.
-
-``evo-agents worker step <id> verify --repo R --verify CMD`` starts the step's verify commands in the repo's worktree
-and waits for them a while (``WAIT`` seconds, or ``--wait``); ``evo-agents worker step <id> done`` takes the result of
-a verify that passed with the same commands on the same tree, and otherwise starts one, or waits on the one running.
-So a long verify runs once for a step, however often the agent asks, and the agent waits on it with a command that
-ends after a while (exit status ``EXIT_RUNNING``, 124, while it still runs) instead of a loop of sleeps.
-
-A job is ``runs/<run>/verify/<key>.json``, its output ``<key>.log``; ``key`` is a digest of the repo, the commands and
-the tree (``tree_of``: what ``git add -A`` would stage in the worktree, in an index of its own, RUN_COMMIT_EXCLUDES
-left out). The job's process (``python -m evo_agents.worker.verify_jobs <record>``) starts in a session of its own,
-through a shell that puts it in the background and ends at once (``launch``), so it is nobody's descendant: neither the
-end of the agent's turn or of a subagent's, nor the timeout of the tool call that waited on it, stops it. It notes its pid and the pid's start time, and at its end the
-state (``passed`` or ``failed``), each command's exit code and the tree it left (``tree_after``, which differs when a
-command wrote a file, such as a formatter). A passed job counts for the tree it ran on and for the tree it left, since
-``done`` commits what the verify left. A failed or stopped job never counts: asking again runs it again.
-
-A job for another tree of the same repo stops the one running there first (``stop``), as both would share the
-worktree, and the end of the run stops whatever still runs (``stop_all``). Records change under ``lock``.
-
-"""
+"""The verify of a plan run's step, run once in a process of its own and kept with the tree it checked."""
 
 from __future__ import annotations
 
@@ -40,13 +20,13 @@ from evo_agents.infra.files import JsonFile, write_atomic
 from evo_agents.infra.process import ProcessGroup
 from evo_agents.worker import gitops
 
-JOBS_DIR = "verify"  # under the run's directory
-WAIT = 540.0  # seconds `worker step verify|done` waits on a job by default: within a tool call of 10 minutes
-EXIT_RUNNING = 124  # the exit status of `worker step verify|done` whose wait ran out with the job still running
+JOBS_DIR = "verify"
+WAIT = 540.0  # under the 10-minute limit of an agent's tool call
+EXIT_RUNNING = 124
 POLL = 0.5
-ALIVE_EVERY = 5.0  # seconds between two looks at whether a job's process is still there
-SPAWN_GRACE = 30.0  # seconds a job has to note its pid before it counts as gone
-STOP_GRACE = 5.0  # seconds a job has to end on SIGTERM before SIGKILL
+ALIVE_EVERY = 5.0
+SPAWN_GRACE_SECONDS = 30.0
+STOP_GRACE_SECONDS = 5.0
 LAUNCH_TIMEOUT = 30.0
 RUNNING, PASSED, FAILED, STOPPED = "running", "passed", "failed", "stopped"
 FILE_MODE = 0o600
@@ -119,7 +99,7 @@ def alive(record: dict) -> bool:
 
     pid = record.get("pid")
     if not isinstance(pid, int) or pid <= 1:
-        return time.time() - float(record.get("created") or 0) < SPAWN_GRACE
+        return time.time() - float(record.get("created") or 0) < SPAWN_GRACE_SECONDS
     started = record.get("started")
     return started is not None and process_start(pid) == started
 
@@ -184,7 +164,7 @@ def launch(path: Path, log: Path) -> None:
 def stop(path: Path, record: dict, *, why: str) -> None:
     pgid = record.get("pgid")
     if isinstance(pgid, int) and pgid > 1 and alive(record):
-        ProcessGroup(pgid).stop(STOP_GRACE, lambda seconds: _ended(record, seconds))
+        ProcessGroup(pgid).stop(STOP_GRACE_SECONDS, lambda seconds: _ended(record, seconds))
     current = read(path) or record
     if current.get("id") == record.get("id") and current.get("state") == RUNNING:
         write(path, {**current, "state": STOPPED, "error": why, "finished_at": now()})

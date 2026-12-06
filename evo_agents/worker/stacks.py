@@ -1,38 +1,4 @@
-"""The container stacks runs leave on a worker's container engine, and the engine's caches: what the daemon's cleanup
-(``daemon.cleanup``) stops and removes so the drive of its worktrees keeps its reserve.
-
-An agent that brings up a stack with Docker Compose in its worktree leaves containers the engine labels with the
-directory it ran from (``com.docker.compose.project.working_dir``), and images Compose built labelled with the project
-(``com.docker.compose.project``). Nothing of the run's own ends them: a stack whose run ended keeps running, and its
-images and the engine's build cache keep the drive full long after the worktree went. So the cleanup:
-
-- stops the running containers of a stack started from the worktrees of a run that ended (``stop``; they stay, and
-  start again with ``docker compose up``),
-- removes the containers of a stack started from a worktree it removes, or from one under a worker's worktrees that is
-  gone (``remove``), with their anonymous volumes; then the networks and the images of each project no container is
-  left of, an image still used by another container staying. Named volumes stay: they may hold what a person wants,
-- and, while the drive is short of its reserve, prunes the engine's caches (``prune``): the build cache no image uses,
-  the images no tag names and, on Docker, the anonymous volumes no container uses. A tagged image no container uses
-  stays: it may be the only copy of a build; so does a named volume.
-
-An agent that removes a container it started without ``-v`` (``docker rm``, ``docker compose down``) leaves its
-anonymous volumes, which nothing mounts again: on evo-agents' own worker, 323 of them, the data directories of test
-Postgres containers of three weeks of runs, held 44 GB while the drive had 27 GB free (2026-12-02). Docker 23 and
-later label such a volume ``ANONYMOUS``, and the prune keeps to that label: an older Docker, whose prune of volumes
-takes named ones too, prunes none, and Podman is left out.
-
-The heartbeat says what the engine holds and how much of it nothing uses (``usage``), so the hub can say why a worker
-short of its reserve stays short. Every call goes through the engine's client (docker, or podman, found as for a run's
-container, ``environments.find_engine``) with a timeout; a failure of the engine removes nothing and fails nothing.
-``EVO_WORKER_ENGINE_CLEANUP=0`` in the daemon's environment leaves the engine alone. Standard library only.
-
-A container an agent starts by itself (``docker run``) has no label of Compose, so nothing found it: on evo-agents'
-own worker, sixteen Postgres and Redis containers of runs that ended up to 11 days before held 11 GB of the machine's
-24 GB in their tmpfs (2026-11-27), and the next run with many tests ran out of memory. So a run's agent gets the
-engine's client through a shim first on its PATH (``agent_env``, ``shim_text``): ``run`` and ``create`` (also as
-``container run`` and ``container create``) get the label ``RUN_DIR`` naming the run's worktree, and the cleanup
-treats such a container as a stack started from that directory.
-"""
+"""Cleanup of the container stacks and engine caches runs leave on a worker (docs/workers.md)."""
 
 from __future__ import annotations
 
@@ -49,17 +15,17 @@ from evo_agents.worker.environments import find_engine, is_podman, run_engine
 
 log = logging.getLogger("evo_agents.worker")
 
-VARIABLE = "EVO_WORKER_ENGINE_CLEANUP"  # 0, false, no or off: the cleanup leaves the container engine alone
+VARIABLE = "EVO_WORKER_ENGINE_CLEANUP"
 PROJECT = "com.docker.compose.project"
 WORKING_DIR = "com.docker.compose.project.working_dir"
-RUN_DIR = "dev.evo-agents.working_dir"  # the worktree of the run whose agent started a container (shim_text)
-RUN_VARIABLE = "EVO_ENGINE_RUN_DIR"  # the worktree the shim names in RUN_DIR
+RUN_DIR = "dev.evo-agents.working_dir"
+RUN_VARIABLE = "EVO_ENGINE_RUN_DIR"
 ANONYMOUS = "com.docker.volume.anonymous"  # Docker 23 and later: the label of a volume no one named
 SHIM_DIR = Path("engine") / "bin"
-LIST_TIMEOUT = 30.0  # seconds to list or inspect containers, images or networks
-REMOVE_TIMEOUT = 120.0  # seconds to stop or remove a batch of containers or images
-PRUNE_TIMEOUT = 600.0  # seconds a prune of the build cache may take on a full drive
-USAGE_TIMEOUT = 60.0  # seconds ``system df`` may take with many images
+LIST_TIMEOUT_SECONDS = 30.0
+REMOVE_TIMEOUT_SECONDS = 120.0
+PRUNE_TIMEOUT_SECONDS = 600.0
+USAGE_TIMEOUT_SECONDS = 60.0
 GB = 1024**3
 _LABEL = "{{index .Config.Labels " + json.dumps(PROJECT) + "}}"
 _DIRECTORY = (
@@ -203,7 +169,7 @@ class Engine:
         path, _why = find_engine(env)
         return cls(path, env) if path else None
 
-    def _run(self, args: list[str], timeout: float = LIST_TIMEOUT):
+    def _run(self, args: list[str], timeout: float = LIST_TIMEOUT_SECONDS):
         done = run_engine(self.path, args, self.env, timeout)
         if done is not None and done.returncode != 0:
             log.info(
@@ -228,13 +194,13 @@ class Engine:
         inspected = self._run(["inspect", "--format", _INSPECT, *ids])
         if inspected is None:
             return None
-        return read_containers(inspected.stdout)  # a container removed since the list is left out
+        return read_containers(inspected.stdout)
 
     def stop(self, found: Iterable[Container]) -> int:
         ids = sorted({container.id for container in found if container.running})
         if not ids:
             return 0
-        done = self._run(["stop", *ids], REMOVE_TIMEOUT)
+        done = self._run(["stop", *ids], REMOVE_TIMEOUT_SECONDS)
         return len(ids) if done is not None and done.returncode == 0 else 0
 
     def remove(self, found: Iterable[Container]) -> dict:
@@ -242,18 +208,18 @@ class Engine:
         ids = sorted({container.id for container in found})
         if not ids:
             return {"containers": 0, "images": 0}
-        done = self._run(["rm", "-f", "-v", *ids], REMOVE_TIMEOUT)
+        done = self._run(["rm", "-f", "-v", *ids], REMOVE_TIMEOUT_SECONDS)
         removed = len(ids) if done is not None and done.returncode == 0 else 0
         images = 0
         for project in sorted({container.project for container in found if container.project}):
             label = f"label={PROJECT}={project}"
             if self._ids(["ps", "-aq", "--filter", label]):
-                continue  # another stack of the same project still has containers: its networks and images stay
+                continue
             networks = self._ids(["network", "ls", "-q", "--filter", label])
             if networks:
                 self._run(["network", "rm", *networks])
             for image in sorted(set(self._ids(["images", "-q", "--no-trunc", "--filter", label]))):
-                gone = self._run(["rmi", image], REMOVE_TIMEOUT)  # without -f: an image in use stays
+                gone = self._run(["rmi", image], REMOVE_TIMEOUT_SECONDS)  # without -f: an image in use stays
                 images += 1 if gone is not None and gone.returncode == 0 else 0
         return {"containers": removed, "images": images}
 
@@ -261,15 +227,15 @@ class Engine:
         freed = 0.0
         if not is_podman(self.path):
             for args in (["builder", "prune", "-f"], ["volume", "prune", "-f", "--filter", f"label={ANONYMOUS}"]):
-                done = self._run(args, PRUNE_TIMEOUT)
+                done = self._run(args, PRUNE_TIMEOUT_SECONDS)
                 freed += reclaimed_gb(done.stdout) if done is not None and done.returncode == 0 else 0.0
-        done = self._run(["image", "prune", "-f"], PRUNE_TIMEOUT)
+        done = self._run(["image", "prune", "-f"], PRUNE_TIMEOUT_SECONDS)
         freed += reclaimed_gb(done.stdout) if done is not None and done.returncode == 0 else 0.0
         return round(freed, 2)
 
     def usage(self) -> dict | None:
         args = ["system", "df", "--format", "json" if is_podman(self.path) else "{{json .}}"]
-        done = self._run(args, USAGE_TIMEOUT)
+        done = self._run(args, USAGE_TIMEOUT_SECONDS)
         return read_usage(done.stdout) if done is not None and done.returncode == 0 else None
 
     def root(self) -> Path | None:

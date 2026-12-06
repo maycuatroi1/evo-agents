@@ -13,15 +13,13 @@ from pathlib import Path
 @dataclass(frozen=True)
 class Workspace:
     repo: str
-    branch: str  # the branch the plan names for the repo: every push goes there
-    plan_branch: str | None  # the branch the plan named for the repo when the run was claimed, for check_push
+    branch: str
+    plan_branch: str | None
     checkout: Path
     worktree: Path
-    local_branch: str  # the branch the worktree is on: ``branch``, or evo-run/<run>/<repo> when that is elsewhere
-    base: str  # the commit the worktree started at
-    protected: tuple[str, ...]  # the repo's default branches: the remote's HEAD, the hub's default_branch, main, master
-    # detached at origin's default branch, to read: a review's, an author run's, a plan run's repo of its plan's
-    # context_repos, which nothing commits or pushes and `evo-agents worker step` reports no step in
+    local_branch: str
+    base: str
+    protected: tuple[str, ...]
     read_only: bool = False
 
     def to_record(self) -> dict:

@@ -1,21 +1,4 @@
-"""A run's events on disk until the hub acknowledges them.
-
-Each event gets the run's next ``seq`` (1 for the first) and is appended to ``spool/<run>.jsonl`` as one JSON line
-``{seq, at, kind, body}`` before anything is sent, so a hub that does not answer loses nothing and a daemon that
-restarts sends what was left. The hub answers a batch with ``ack_seq``, its highest seq stored with none missing below;
-``spool/<run>.ack`` keeps it, the events up to it are dropped from memory, and the file is rewritten without them
-once they take more than half of it, or emptied once everything is acknowledged. A batch is sent again from
-``ack_seq + 1`` until the hub has it all.
-
-All spools of the daemon share ``SpoolBudget``, 256 MiB of events not yet acknowledged. An event that would pass it
-is dropped and counted, never given a seq, so the seq stays without a gap; once there is room again the run gets a
-``system`` event saying how many were dropped. A body over 64 KiB of JSON is cut here as the hub would cut it
-(``runs.fit_event_body``), so a batch always fits the hub's 1 MiB. Standard library only.
-
-A run the worker ended on its own deadline while the hub did not answer (``runner.deadline``) keeps the report that
-ends it in ``spool/<run>.end`` next to its events; it is sent after them once the hub answers, by this daemon or the
-next, and the spool is removed only then.
-"""
+"""A run's events on disk until the hub acknowledges them."""
 
 from __future__ import annotations
 
@@ -31,9 +14,9 @@ from evo_agents.hub.runs import core as runs
 from evo_agents.infra.files import JsonFile, write_atomic
 
 MAX_SPOOL_BYTES = 256 * 1024 * 1024
-BATCH_BYTES = runs.MAX_BATCH_BYTES - 64 * 1024  # room for the envelope of the batch
+BATCH_BYTES = runs.MAX_BATCH_BYTES - 64 * 1024
 FILE_MODE = 0o600
-COMPACT_BYTES = 1024 * 1024  # an acknowledged head smaller than this is not worth rewriting the file for
+COMPACT_BYTES = 1024 * 1024
 
 
 class SpoolBudget:
@@ -92,9 +75,9 @@ class Spool:
         self.entries: list[_Entry] = []
         self.ack_seq = 0
         self.last_seq = 0
-        self.dropped = 0  # events dropped since the last note of it, for want of room
+        self.dropped = 0
         self.dropped_total = 0
-        self._head = 0  # bytes of the file before the first entry not acknowledged
+        self._head = 0
         self._load()
 
     def _load(self) -> None:
@@ -141,7 +124,7 @@ class Spool:
 
     def append(self, kind: str, body: dict, at: datetime | None = None) -> int | None:
         at = at or datetime.now(UTC)
-        if self.dropped:  # say how many were lost as soon as there is room again
+        if self.dropped:
             note = {"text": f"{self.dropped} event(s) of this run were dropped: the worker's spool was full"}
             line = encode_event(self.last_seq + 1, "system", {**note, "dropped": self.dropped}, at)
             if not self._write(line):

@@ -1,12 +1,4 @@
-"""What a worker keeps of the work it removes with a worktree (plan hub-ideas-from-orca, criterion a1).
-
-Before the cleanup deletes a worktree it commits what the worktree has not committed to ``refs/evo-recovery/run-<id>/<folder>``
-of the checkout, and before it deletes an ``evo-run/`` branch with commits no remote holds it points
-``refs/evo-recovery/run-<id>/<folder>-commits`` at the branch's tip. Each ref has a line in the worker's recovery.jsonl
-(``WorkerHome.note_recovery``). This module reads those lines (:func:`entries`), says which refs are still held
-(:func:`held`), makes a branch from one (:func:`restore`) and deletes the refs that are too old or, when the disk is
-short, the oldest ones (:func:`expire`, :func:`drop_oldest`).
-"""
+"""The recovery refs of the work a worker removes with a worktree: list, restore and expire them."""
 
 from __future__ import annotations
 
@@ -18,8 +10,8 @@ from pathlib import Path
 from evo_agents.worker import gitops
 from evo_agents.worker.home import WorkerHome, WorkerStateError
 
-KEEP_RECOVERY = timedelta(days=60)  # a recovery ref older than this is deleted by the next cleanup
-COMMITS = "commits"  # the ``kind`` of the entry of an evo-run branch's unpushed commits; the WIP entries have none
+KEEP_RECOVERY = timedelta(days=60)
+COMMITS = "commits"
 
 
 def entries(home: WorkerHome) -> list[dict]:

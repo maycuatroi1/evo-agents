@@ -1,28 +1,4 @@
-"""What keeps the machine awake while the daemon holds runs, and what notices that it slept all the same.
-
-``KeepAwake``: on macOS the daemon holds two IOKit power assertions while it holds at least one run:
-PreventUserIdleSystemSleep, so the machine does not sleep for want of a person at it, and PreventSystemSleep, so it
-does not sleep at all while it runs on AC power (macOS does not honour that one on battery). The daemon lets them go
-when it holds no run any more and when it stops, and powerd drops them when the daemon's process dies, SIGKILL
-included. ``pmset -g assertions`` lists them under the daemon's pid, named ASSERTION_NAME with the worker's name. No
-assertion keeps a laptop awake whose lid is closed on battery: it sleeps, the leases of its runs run out, and the hub
-tries them again (``WakeWatch`` below, and the steady rule of ``evo_agents.hub.server.runs``). On Linux, and wherever
-an assertion cannot be made, the daemon says so once in its log and goes on without one.
-
-``WakeWatch``: each loop of the daemon begins a turn with ``turn``, which compares the gap since the loop's previous
-turn on the wall clock (time.time) with the gap the loop expected, the one its own clock saw: the event loop's clock,
-time.monotonic, stops while the machine sleeps (mach_absolute_time on macOS, CLOCK_MONOTONIC on Linux), so a gap
-longer on the wall clock by more than WAKE_SLACK_SECONDS is a sleep. It logs "wake detected" with the gap once per
-sleep, however many loops see it, and holds the daemon's claims for WAKE_HOLD_SECONDS from then (``hold_left``);
-heartbeats go on. A forward step of the wall clock by more than the slack reads as a sleep too, which only delays
-claims.
-
-``clock_through_sleep``: a clock of seconds that goes on while the machine sleeps, for a schedule that counts the
-time asleep (the reads of the tag nightly of ``selfupdate``): CLOCK_BOOTTIME on Linux, CLOCK_MONOTONIC on macOS
-(where, unlike mach_absolute_time, it goes on during a sleep), and the wall clock elsewhere.
-
-Standard library only: ctypes for IOKit and CoreFoundation.
-"""
+"""Keep the machine awake while the daemon holds runs, and notice when it slept all the same."""
 
 from __future__ import annotations
 
@@ -38,16 +14,16 @@ from evo_agents.worker import platform as platforms
 
 log = logging.getLogger("evo_agents.worker")
 
-ASSERTION_TYPES = ("PreventUserIdleSystemSleep", "PreventSystemSleep")  # kIOPMAssertionType*
-ASSERTION_NAME = "evo-agents worker"  # with the worker's name, as pmset -g assertions shows it
-MAX_NAME_CHARS = 128  # IOKit keeps an assertion's name to this
-LEVEL_ON = 255  # kIOPMAssertionLevelOn
-UTF8 = 0x08000100  # kCFStringEncodingUTF8
+ASSERTION_TYPES = ("PreventUserIdleSystemSleep", "PreventSystemSleep")
+ASSERTION_NAME = "evo-agents worker"
+MAX_NAME_CHARS = 128
+LEVEL_ON = 255
+UTF8 = 0x08000100
 IOKIT = "/System/Library/Frameworks/IOKit.framework/IOKit"
 CORE_FOUNDATION = "/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation"
 
-WAKE_SLACK_SECONDS = 30.0  # a turn this much later on the wall clock than its loop expected is a sleep
-WAKE_HOLD_SECONDS = 120.0  # no claim for this long after a sleep, while the network and the hub come back
+WAKE_SLACK_SECONDS = 30.0
+WAKE_HOLD_SECONDS = 120.0
 
 
 def _through_sleep_id(platform: str) -> int | None:
@@ -85,7 +61,7 @@ class MacPower:
         cf.CFRelease.restype = None
         cf.CFRelease.argtypes = [ctypes.c_void_p]
         create = iokit.IOPMAssertionCreateWithName
-        create.restype = ctypes.c_int32  # IOReturn
+        create.restype = ctypes.c_int32
         create.argtypes = [ctypes.c_void_p, ctypes.c_uint32, ctypes.c_void_p, ctypes.POINTER(ctypes.c_uint32)]
         iokit.IOPMAssertionRelease.restype = ctypes.c_int32
         iokit.IOPMAssertionRelease.argtypes = [ctypes.c_uint32]
@@ -163,7 +139,7 @@ class KeepAwake:
             if self._power is None:
                 self._power = self._power_for()
             self._held = self._power.hold(self.name)
-        except Exception as exc:  # PowerUnavailable, or a library that answers otherwise than documented
+        except Exception as exc:
             if not self._said_unavailable:
                 self._said_unavailable = True
                 log.warning(
@@ -197,10 +173,10 @@ class WakeWatch:
     ):
         self.wall, self.monotonic = wall, monotonic
         self.slack, self.hold = slack, hold
-        self.wakes = 0  # sleeps noticed
-        self._turns: dict[str, tuple[float, float]] = {}  # loop -> (wall, monotonic) at its last turn
-        self._hold_until = float("-inf")  # on the monotonic clock
-        self._slept_until = float("-inf")  # on the wall clock: the end of the last sleep logged
+        self.wakes = 0
+        self._turns: dict[str, tuple[float, float]] = {}
+        self._hold_until = float("-inf")
+        self._slept_until = float("-inf")
 
     def turn(self, loop: str) -> float | None:
         wall, monotonic = self.wall(), self.monotonic()
@@ -213,7 +189,7 @@ class WakeWatch:
         if slept <= self.slack:
             return None
         self._hold_until = max(self._hold_until, monotonic + self.hold)
-        if previous[0] >= self._slept_until:  # no other loop logged this sleep
+        if previous[0] >= self._slept_until:
             self.wakes += 1
             log.warning(
                 "wake detected",

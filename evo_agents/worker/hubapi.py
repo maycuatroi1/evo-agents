@@ -1,20 +1,4 @@
-"""The worker's calls to the hub: ``/v1/worker/*`` over aiohttp, each with ``X-Evo-Worker-Protocol: 1`` and the
-worker token as a Bearer header (the join has no token: the pairing code is its credential).
-
-A call answers the decoded JSON, or raises:
-
-- ``Unreachable`` when no answer came (refused, reset, timed out), the hub answered 5xx or 429, or a 401 or 403
-  came without the hub's own error body (``HubProblem.from_hub``): a proxy in front of the hub refused the call, which
-  says nothing of the worker's token. The call may be sent again later, and ``Backoff`` says when (1 second, doubling
-  up to 60, with a little jitter); a ``Retry-After`` counts up to RETRY_AFTER_MOST seconds.
-- ``Refused`` for any other 4xx, with the status, the hub's error code and message, and ``Retry-After``. A 4xx
-  without the hub's own error body (``HubProblem.from_hub``) came from a proxy in front of it, which answers 404 for a
-  moment while the hub is redeployed.
-- ``Outdated`` (a ``Refused``) for 426: the hub speaks another protocol version and this daemon must be upgraded.
-
-Redirects are not followed: they would hand the token to whatever host they name. The URL is https, or http to a
-loopback address (``evo_agents.hub.client.check_url``).
-"""
+"""The worker's calls to the hub's ``/v1/worker/*`` routes over aiohttp."""
 
 from __future__ import annotations
 
@@ -32,21 +16,16 @@ from evo_agents.hub.client import Unreachable as HubUnreachable
 from evo_agents.hub.runs.core import CLAIM_WAIT_SECONDS, PROTOCOL_HEADER, PROTOCOL_VERSION
 from evo_agents.infra import retry
 
-TIMEOUT = 30.0  # seconds for one call
-CLAIM_SLACK = 20.0  # seconds a claim may take beyond its wait
+TIMEOUT = 30.0
+CLAIM_SLACK = 20.0
 UPLOAD_TIMEOUT = 300.0
-DOWNLOAD_TIMEOUT = 600.0  # seconds for the bytes of one file, at most 50 MiB
+DOWNLOAD_TIMEOUT = 600.0
 CHUNK_BYTES = 256 * 1024
 USER_AGENT = f"evo-agents-worker/{__version__}"
 FIRST_DELAY = 1.0
 MOST_DELAY = 60.0
-RETRY_AFTER_MOST = 300.0  # seconds: a longer Retry-After, a proxy's or a broken hub's, holds a call no longer
-# Tries with the Backoff of a read a run cannot go on without (its leases, its plan): about three minutes of waits,
-# longer than a deploy of the hub keeps its API down. Run #1766 of evo-agents failed on five, about 30
-# seconds, of HTTP 500 while the hub deployed.
+RETRY_AFTER_MOST = 300.0
 OUTAGE_TRIES = 9
-# Seconds for one call of a history run (its next batch, its report): the hub reads the waiting items and their
-# content in the call, which took longer than TIMEOUT on nights of evo-lms.
 HISTORY_TIMEOUT = 120.0
 
 
@@ -145,7 +124,7 @@ class WorkerHub:
         return headers
 
     async def call(self, method: str, path: str, body=None, *, timeout: float = TIMEOUT, headers: dict | None = None):
-        if isinstance(body, bytes):  # sent as it is, with the caller's Content-Type
+        if isinstance(body, bytes):
             data = body
         else:
             data = None if body is None else json.dumps(body, ensure_ascii=False, separators=(",", ":")).encode()
@@ -179,9 +158,8 @@ class WorkerHub:
         text = str(message or f"the hub at {self.url} answered HTTP {status} to {method} {path}")
         if status >= 500 or status == 429:
             problem: HubProblem = Unreachable(text, status, code, payload)
-        elif status in (401, 403) and not (isinstance(code, str) and isinstance(message, str)):  # not from_hub
-            # A proxy's refusal (an auth gateway, a WAF, a page while the hub is redeployed): only the hub's own
-            # 401 or 403 says the worker or its token was revoked, which stops the daemon.
+        elif status in (401, 403) and not (isinstance(code, str) and isinstance(message, str)):
+            # A proxy's 401 or 403 says nothing of the token; only the hub's own stops the daemon.
             problem = Unreachable(text, status, code, payload)
         elif status == 426:
             problem = Outdated(
@@ -351,9 +329,7 @@ class WorkerHub:
     async def proposal(self, run_id: int, body: dict) -> dict:
         return await self.call("POST", self.run(run_id, "proposals"), body)
 
-    # A judge run: what it reads, and its verdict, each with the run's own key, which its claim handed the daemon. The
-    # answer of judge_inputs holds the project's hidden checks, which no caller writes to a file, an event or a log
-    # line.
+    # judge_inputs holds the project's hidden checks: no caller writes them to a file, an event or a log line.
 
     async def judge_inputs(self, run_id: int, key: str | None) -> dict:
         return await self.call("GET", self.run(run_id, "judge"), headers=_judge_key(key))
@@ -379,8 +355,7 @@ class WorkerHub:
         headers = {PROBE_KEY_HEADER: key} if key else {}
         return await self.call("POST", self.run(run_id, "probe"), body, headers=headers)
 
-    # An evolve run: what it evolves, the baseline arms it ran, each candidate it measured and how it ended, each with
-    # the run's own key. The inputs hold the select tasks' verify commands, which no caller hands the proposer.
+    # evolve_inputs holds the select tasks' verify commands, which no caller hands the proposer.
 
     async def evolve_inputs(self, run_id: int, key: str | None) -> dict:
         return _object(await self.call("GET", self.run(run_id, "evolve"), headers=_evolve_key(key)))

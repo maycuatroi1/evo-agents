@@ -1,13 +1,4 @@
-"""The heartbeat of a worker's daemon (``daemon``): sent at once and then every 15 seconds.
-
-It carries the runtimes, the checkouts, the free slots, the runs the daemon holds, its version and the machine's
-health: the free disk of its worktrees and each runtime's login (``health``). The answer says
-whether to drain (``daemon.state``), and for each run whether to cancel it, whether the hub still holds it for this
-worker, how many messages of the owner wait, and the controls of a person (takeover, handback, terminal_open, inbox,
-park, finish). The orphans a previous daemon left are named apart (``orphans``), so the hub re-attaches none of them; a
-run the hub lost while this daemon was silent and gave back comes with ``renew``, and its leases are taken again. A call the hub does not answer is sent again with a backoff from 1 to 60 seconds; a token the hub no
-longer takes stops the daemon (``Daemon.fatal``).
-"""
+"""The heartbeat a worker's daemon sends to the hub, and the run controls its answer carries."""
 
 from __future__ import annotations
 
@@ -26,9 +17,9 @@ if TYPE_CHECKING:
 
 log = logging.getLogger("evo_agents.worker")
 
-HEARTBEAT_VARIABLE = "EVO_WORKER_HEARTBEAT_SECONDS"  # for tests: a shorter heartbeat than the protocol's 15 s
-MAX_HEARTBEAT_RUNS = 64  # run ids in one heartbeat, as the hub takes them
-LOOK_WAIT = 5.0  # seconds a heartbeat waits for the look at the machine before it goes with the last one
+HEARTBEAT_VARIABLE = "EVO_WORKER_HEARTBEAT_SECONDS"
+MAX_HEARTBEAT_RUNS = 64
+LOOK_WAIT = 5.0
 
 
 def heartbeat_seconds(env: Mapping[str, str]) -> float:
@@ -40,7 +31,7 @@ def heartbeat_seconds(env: Mapping[str, str]) -> float:
 
 
 def take_control(run: Run, control: dict) -> None:
-    if control.get("park"):  # parked, or done because a new run resumes it: not held, and not cancelled
+    if control.get("park"):
         run.request_park()
     elif not control.get("held"):
         run.request_stop("gone")
@@ -60,7 +51,7 @@ def take_control(run: Run, control: dict) -> None:
         for key, request in requests.items():
             if control.get(key):
                 request()
-        if run.curator is not None:  # the watchdog of the Curator's runs, after each heartbeat
+        if run.curator is not None:
             run.spawn(run.watch())
 
 
@@ -121,7 +112,7 @@ class Heartbeat:
             log.error("looking at the runtimes and checkouts failed", exc_info=self._looking.exception())
 
     async def _send(self, reported: list[int], orphans: list[int]):
-        assert self.daemon.hub is not None  # made as the daemon starts
+        assert self.daemon.hub is not None
         try:
             answer = await self.daemon.hub.heartbeat(self.body(reported, orphans))
         except Unreachable as exc:
@@ -145,37 +136,34 @@ class Heartbeat:
         body = {
             "runtimes": daemon.runtimes,
             "checkouts": daemon.checkouts,
-            # none while the memory holds claims back (``Claims._short_of_memory``): the hub offers it no run then
             "free_slots": 0 if daemon.claims.held_for_memory else min(daemon.free_slots, runs.MAX_SLOTS),
             "runs": reported,
-            "orphans": list(orphans),  # whose agent this daemon stops, whatever the answer: never re-attached
+            "orphans": list(orphans),
             "agent_version": __version__,
-            # the kinds of runs.RUN_KINDS this daemon has a class for (run.KINDS): the hub hands it no other
             "run_kinds": [kind for kind in runs.RUN_KINDS if kind in KINDS],
-            # a plan run with a session for each step (runner.sessions), an author run that asks decisions
             "features": [name for name in runs.WORKER_FEATURES if daemon.says(name)],
-            **daemon.updater.heartbeat_fields(),  # agent_commit and self_update, every time
+            **daemon.updater.heartbeat_fields(),
         }
         report = daemon.graphs.report()
         if report and report["projects"]:
-            body["kg_sync"] = report  # what the last looks found
+            body["kg_sync"] = report
         found = getattr(daemon, "health", None)
-        if found is not None:  # the free disk of its worktrees and each runtime's login (hub-steward)
+        if found is not None:
             body["health"] = found
         machine = getattr(daemon, "machine", None)
-        if machine:  # ``m-`` and 16 hex of a hash, never the machine's id (plan worker-machine-health)
+        if machine:  # ``m-`` and 16 hex of a hash, never the machine's id
             body["machine"] = machine
         browser = daemon.browser
         if browser.report is not None:
-            body["browser"] = browser.report  # its Chromium, and how many browsers it holds at once
-        if browser.asked is not None:  # where it stands with its owner's Install browser
+            body["browser"] = browser.report
+        if browser.asked is not None:
             body["browser_install"] = {key: value for key, value in browser.asked.items() if value is not None}
         probes = getattr(daemon, "remote_probes", None)
         probed = probes.report() if probes is not None else []
-        if probed:  # how the probes of the remotes the hub named went (``daemon.probes``)
+        if probed:
             body["remote_probes"] = probed
         networks = getattr(daemon, "network_probes", None)
         reached = networks.report() if networks is not None else []
-        if reached:  # the latest probe of each network the hub named (``daemon.networks``)
+        if reached:
             body["networks"] = reached
         return body

@@ -1,39 +1,4 @@
-"""Interactive runs: a person drives a run's agent in its runtime's own terminal UI, in tmux on the worker.
-
-- A takeover (the heartbeat says ``takeover``) lets the headless agent finish its turn (``stop_at_turn_boundary``),
-  then the daemon starts the runtime's terminal UI on the same session in the tmux session ``evo-run-N`` and reports
-  the run ``interactive``; the lease goes on being extended. A run dispatched in interactive mode, or taken over
-  before its agent started, starts there, the UI given the run's prompt. A handback (the heartbeat says ``handback``),
-  or the person leaving the UI, closes the tmux session; a new adapter goes on headless in the same session and the
-  run is reported ``running`` again.
-- ``Tui`` is a runtime's terminal UI. Claude Code: ``claude --resume ID --dangerously-skip-permissions
-  --remote-control evo-run-N`` (``--session-id`` and the prompt for a new session), after the worktree is marked
-  trusted in Claude Code's ``.claude.json`` (``trust_folder``), since its folder trust dialog comes in every new folder,
-  the bypass flag notwithstanding. A run whose lease sets CLAUDE_CODE_OAUTH_TOKEN starts it without
-  ``--remote-control``, which a token of ``claude setup-token`` cannot open, and says so in the run's log; its pane
-  unsets the daemon's ANTHROPIC_API_KEY then, as the headless agent's launcher does (``claude_code.dropped_env``).
-  opencode: ``opencode attach URL --session ID --dir WORKTREE`` on an ``opencode serve`` of its own, which also
-  creates a new session and hands it the prompt. Codex: ``codex resume ID
-  --dangerously-bypass-approvals-and-sandbox`` (``codex`` with the prompt for a new session), with
-  ``--dangerously-bypass-hook-trust`` when its help lists the flag, so it does not stop at "Hooks need review".
-- While the person drives, the run's log follows the runtime's own record of the session: Claude Code's transcript
-  (``<config>/projects/*/<ID>.jsonl``), Codex's rollout (``$CODEX_HOME/sessions/Y/M/D/rollout-*-<ID>.jsonl``) and
-  opencode's event stream. A UI without one (the tests' fake) is logged from its terminal (``tmux pipe-pane``), its
-  escape sequences removed.
-- ``Tmux`` runs tmux: the default server, or the one of ``$TMUX`` when the daemon runs inside tmux, or
-  ``EVO_WORKER_TMUX_SOCKET``. A UI starts through a script of its own (0700, in the run's directory, removed once it
-  is read), which sets the agent's environment whatever the tmux server's is. The variables the run's leases add to
-  that environment are not in the script: it evaluates ``evo-agents worker env --run N`` instead, which asks the run's
-  socket for them (``credentials``), so no lease value is ever written to disk.
-- ``WebTerminal`` is the worker's end of the web terminal (``evo_agents.hub.terminal`` holds the frames): when the
-  heartbeat says ``terminal_open`` for an interactive run, the daemon opens a websocket to the hub with aiohttp and
-  joins it to ``tmux attach`` on a PTY of its own. The last RING_BYTES of what that terminal printed are kept for the
-  run and sent first when a browser connects again. A worker whose ``allow_web_terminal`` is off connects only to
-  say so in the terminal, then closes.
-
-Interactive mode needs tmux on the daemon's PATH; without it a takeover is noted as unsupported in the run's log and
-an interactive run fails before its agent starts. Standard library only, but for aiohttp in the web terminal.
-"""
+"""Takeover and handback of interactive runs (docs/workers.md, Interactive runs)."""
 
 from __future__ import annotations
 
@@ -107,7 +72,7 @@ __all__ = [
     "ws_url",
 ]
 
-HELP_TIMEOUT = 20.0  # seconds for `codex --help`
+HELP_TIMEOUT_SECONDS = 20.0
 HOOK_TRUST_FLAG = "--dangerously-bypass-hook-trust"
 
 
@@ -198,15 +163,15 @@ class ClaudeCodeTui(Tui):
             value = profiles.session_model(self.context, self.runtime) if key == "model" else self.setting(key)
             if value:
                 argv += [flag, value]
-        argv += hub_tools.tui_args(self.context, self.runtime)  # the hub's MCP server alone, in a config dir of its own
+        argv += hub_tools.tui_args(self.context, self.runtime)
         if not self.resumed:
             argv.append(self.prompt)
         return argv
 
     def _locate(self) -> tuple[Path, int] | None:
-        if self._transcript is not None:  # the session's, from where the headless agent left it
+        if self._transcript is not None:
             return self._transcript
-        path = self.transcript()  # a new session's, once the UI has written it
+        path = self.transcript()
         return (path, 0) if path is not None else None
 
     def logs(self) -> AsyncIterator[AgentEvent]:
@@ -240,7 +205,7 @@ class CodexTui(Tui):
         except OSError:
             return ""
         try:
-            out, _ = await asyncio.wait_for(proc.communicate(), HELP_TIMEOUT)
+            out, _ = await asyncio.wait_for(proc.communicate(), HELP_TIMEOUT_SECONDS)
         except TimeoutError:
             with contextlib.suppress(ProcessLookupError):
                 proc.kill()
@@ -271,7 +236,7 @@ class CodexTui(Tui):
         model, effort = self.setting("model"), self.setting("effort")
         if model:
             argv += ["-m", model]
-        argv += codex.config_args(self.context, effort)  # the effort, and the compaction of the headless thread
+        argv += codex.config_args(self.context, effort)
         argv += ["-C", str(self.context.worktree)]
         if not self.resumed:
             argv.append(self.prompt)
@@ -319,7 +284,7 @@ class OpencodeWatcher(opencode.OpencodeAdapter):
         self._first_prompt = first_prompt
 
     def group_pid(self) -> int | None:
-        return None  # the server is the UI's: it outlives this watcher
+        return None
 
     async def start_server(self) -> opencode.Server:
         return self._given
@@ -358,7 +323,7 @@ class OpencodeWatcher(opencode.OpencodeAdapter):
             await self._request("POST", f"/session/{self._session}/prompt_async", body)
 
     async def _went_idle(self) -> bool:
-        return False  # a person drives the session: going idle does not end it
+        return False
 
     async def _close(self) -> None:
         if self._stream is not None:
@@ -384,7 +349,7 @@ class OpencodeTui(Tui):
         self.watcher: OpencodeWatcher | None = None
 
     async def start_server(self) -> opencode.Server:
-        env = opencode.compaction_env(self.context.env, self.context.worktree)  # prunes as the headless one does
+        env = opencode.compaction_env(self.context.env, self.context.worktree)
         return await opencode.start_server(self.binary, str(self.context.worktree), env)
 
     async def prepare(self) -> list[str]:
@@ -412,7 +377,7 @@ class OpencodeTui(Tui):
         return env
 
     def logs(self) -> AsyncIterator[AgentEvent]:
-        return self.watcher.events()  # until close() halts the watcher
+        return self.watcher.events()
 
     async def close(self) -> None:
         await super().close()

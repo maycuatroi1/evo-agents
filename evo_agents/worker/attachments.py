@@ -1,23 +1,4 @@
-"""The files a person attached to a message for a run's agent (``evo_agents.hub.attachments``), as the worker hands
-them to the agent: files on this machine, in the agent's directory, and a block of the message's text that lists them.
-
-The worker saves the files of a message under ``.evo-run/inbox/<folder>/`` of the agent's directory (``INBOX_DIR``):
-the folder is the id of the run's inbox message, or ``chat-<id>`` for a chat message (the one that opened a chat run,
-or one ``evo-agents worker chat read --fetch`` read). Each file's name is its uploader's, made safe (``safe_name``):
-no path separator, no ``..``, no control character, no leading dot, at most MAX_NAME_BYTES of UTF-8, and a suffix
-``-2``, ``-3`` when two files of the message would have the same name. The folders are 0700 and the files 0600; each
-file is written to a temporary file in its folder, checked against the size and SHA-256 the hub gave, and renamed
-into place only then. A file already there with that SHA-256 is not fetched again: the run that goes on after the
-worker restarted, or a message handed twice, finds it.
-
-A file that is not saved (the hub did not answer or refused, more bytes than said or than MAX_FILE_BYTES, a SHA-256
-that does not match, a write that failed) is no reason to drop the message: ``with_files`` adds a line saying which
-file and why, and the caller notes it in the run's events. The agent's runtime gets text alone; it reads the files
-with its own tools.
-
-This module imports nothing of the server, and the hub's client only as the caller hands it in, so ``evo-agents worker
-chat read`` uses it too.
-"""
+"""The files attached to a message for a run's agent, saved in the agent's directory and listed in its text."""
 
 from __future__ import annotations
 
@@ -33,8 +14,8 @@ from typing import Protocol
 from evo_agents.hub import attachments
 from evo_agents.hub.runs.core import RESULT_DIR
 
-INBOX_DIR = f"{RESULT_DIR}/inbox"  # under the agent's directory; .evo-run/ is never committed
-MAX_NAME_BYTES = 120  # of UTF-8, the suffix of a duplicate and the extension included
+INBOX_DIR = f"{RESULT_DIR}/inbox"
+MAX_NAME_BYTES = 120
 MAX_EXTENSION_CHARS = 16
 DIR_MODE = 0o700
 FILE_MODE = 0o600
@@ -58,12 +39,12 @@ class Fetcher(Protocol):
 @dataclass(frozen=True)
 class Saved:
     attachment_id: int | None
-    name: str  # as its uploader gave it, shown safe (``shown``)
+    name: str
     media_type: str
     size: int
     path: str | None = None
     error: str | None = None
-    fetched: bool = False  # its bytes came from the hub now, rather than being on the machine already
+    fetched: bool = False
 
 
 class NotSaved(Exception):

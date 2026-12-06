@@ -1,12 +1,4 @@
-"""The head and the scope of a pull request as gh reads them now (plan super-board-parity-2, criterion a3), for a merge
-approval bound to them (``evo_agents.hub.approval_heads``).
-
-``evo-agents worker ask --category merge --pull N`` binds the decision it asks to the pull request's head and scope
-(``read``); the autonomy hook reads them again when the agent runs ``EVO_DECISION=<id> gh pr merge N`` (``of_command``),
-and the hub opens the gate only when they are the same. gh runs in the run's directory with the agent's environment,
-so it reads the pull request the agent means, with the agent's token; a pull request gh cannot read gives None, which
-opens no bound approval.
-"""
+"""The head and scope of a pull request as gh reads them, for a merge approval bound to them."""
 
 from __future__ import annotations
 
@@ -20,7 +12,7 @@ from pathlib import Path
 from evo_agents.hub import approval_heads
 from evo_agents.worker.guards.command_classes import API_MERGE, option_of, simple_commands
 
-GH_TIMEOUT = 15.0  # seconds gh may take to read a pull request
+GH_TIMEOUT_SECONDS = 15.0
 FIELDS = "number,headRefOid,files,body,url"
 URL = re.compile(r"github\.com/([^/]+)/([^/]+)/pull/(\d+)")
 VALUED = frozenset({"--repo", "-R", "--subject", "-t", "--body", "-b", "--body-file", "-F", "--match-head-commit"})
@@ -36,7 +28,7 @@ def read(ref: str | None, repo: str | None, cwd: Path, env: Mapping[str, str] | 
             env={**(env if env is not None else os.environ), "GH_PROMPT_DISABLED": "1"},
             capture_output=True,
             text=True,
-            timeout=GH_TIMEOUT,
+            timeout=GH_TIMEOUT_SECONDS,
             check=False,
         )
     except (OSError, subprocess.SubprocessError):
@@ -127,7 +119,7 @@ def facts_of_command(command: str, cwd: Path, env: Mapping[str, str] | None = No
             env={**(env if env is not None else os.environ), "GH_PROMPT_DISABLED": "1"},
             capture_output=True,
             text=True,
-            timeout=GH_TIMEOUT,
+            timeout=GH_TIMEOUT_SECONDS,
             check=False,
         )
         pull = json.loads(done.stdout) if done.returncode == 0 else None

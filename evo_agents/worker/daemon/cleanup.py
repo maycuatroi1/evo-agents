@@ -1,40 +1,4 @@
-"""The cleanup of a worker's daemon (``daemon``): at its start and every hour, the worktrees of the runs that ended go.
-
-It asks the hub which ended runs whose worktrees it keeps had their work merged (POST /v1/worker/merged) and removes
-those at once, after it committed what each worktree has not to a ref ``refs/evo-recovery/run-<id>/<folder>`` of its
-checkout and noted it in recovery.jsonl; a run it holds, a parked run, one another run went on from and a directory a
-run not ended uses stay. The worktrees of runs that ended more than 7 days ago go whatever the hub says; a parked run's
-stay 30 days, for the run that resumes it. Only the evo-run branch of a run is deleted with its worktree.
-
-The drive of the worktrees keeps ``WorkerConfig.disk_reserve_gb`` free (plan hub-steward, criterion a4). Below it, the
-cleanup removes at once the worktrees of ended runs the merged ones may go of (``_removable``: not parked, not taken
-over, not used by a run that has not ended), oldest end first and each one's uncommitted changes kept on its recovery
-ref first, until the drive is back over the reserve and its headroom (``WorkerConfig.disk_headroom_gb``,
-``home.disk_headroom`` of the reserve by default), so the free disk does not hover at the reserve (``make_room``); it
-does so whenever the drive is under that target, so what the hub's band remembers of a dip (a heartbeat under the
-reserve, a daemon restarted since) needs no memory of the daemon. The claims take no run while it stays below the
-reserve (``daemon.claims``), and the hub gives the worker none either (``Claimer.stops``) until the drive is back over
-the reserve and the headroom the heartbeat says, so a run waits or goes to another worker instead of failing at its
-checkout; over the reserve with nothing more it may remove, the heartbeat says a headroom of 0 so the band turns ok.
-
-Daemons of one machine whose homes lie side by side (``~/.evo/worker``, ``~/.evo/worker-<name>``) share a drive. When
-the worktrees of its own ended runs are gone and the drive is still below the reserve, ``make_room`` goes on in the
-sibling homes on the same drive (``_sibling_homes``): with each one's ``cleanup.lock`` taken without waiting, it removes
-the worktrees of their ended runs, oldest end first, by the same rules and keeping each one's uncommitted changes on its
-recovery ref and in that home's recovery.jsonl. A run that has not ended, a parked run, one a run went on from, and one
-that ended within ``SIBLING_GRACE`` (which its own daemon may still hold) stay. A daemon takes its own home's lock while
-it sweeps or makes room, so two never remove in one home at once.
-
-The temporary directory of each run, its agent's TMPDIR (``WorkerHome.run_tmp``), goes once the run ended more than
-``SIBLING_GRACE`` ago and is not parked (``sweep_tmp``), each hour and before ``make_room``.
-
-The container engine of the machine (``stacks``) is the other thing a run leaves on the drive. Each worktree removed
-takes the Compose stacks started from it along (``remove_worktree``). Each hour (``tend_stacks``), the running stacks
-of this daemon's runs that ended more than ``SIBLING_GRACE`` ago are stopped, and the stacks started from a worktree
-of a worker home on the machine that is gone are removed. Under the reserve and its headroom, ``make_room`` first
-removes those and prunes the engine's caches (at most once every ``ENGINE_PRUNE_EVERY``, and only when the engine keeps
-them on the drive of the worktrees), then goes on with the worktrees.
-"""
+"""The cleanup of a worker's daemon: the worktrees, temporary files and container stacks of ended runs."""
 
 from __future__ import annotations
 
@@ -60,16 +24,14 @@ if TYPE_CHECKING:
 log = logging.getLogger("evo_agents.worker")
 
 CLEANUP_EVERY = 3600.0
-# gigabytes the worktrees' drive keeps free, over WorkerConfig.disk_reserve_gb: for an operator, and for tests whose
-# machine has less free than the default
 RESERVE_VARIABLE = "EVO_WORKER_DISK_RESERVE_GB"
-KEEP_WORKTREES = timedelta(days=7)  # the sweep's: the worktrees of a run whose work merged go at the next cleanup
-KEEP_PARKED = timedelta(days=30)  # the sweep's for a parked run, whose worktrees the run that resumes it takes over
+KEEP_WORKTREES = timedelta(days=7)
+KEEP_PARKED = timedelta(days=30)
 SIBLING_GRACE = timedelta(minutes=15)  # a sibling's run that ended since may still be held by its own daemon
-LOCK_NAME = "cleanup.lock"  # in a worker's home: held by whatever removes worktrees there
-LOCK_WAIT = 60.0  # seconds a daemon waits for its own home's lock, which a sibling's making of room may hold
-MAX_MERGED_ASKED = 200  # run ids in one POST /v1/worker/merged, as the hub takes them
-ENGINE_PRUNE_EVERY = 600.0  # seconds between two prunes of the engine's caches while the drive stays short
+LOCK_NAME = "cleanup.lock"
+LOCK_WAIT = 60.0
+MAX_MERGED_ASKED = 200
+ENGINE_PRUNE_EVERY_SECONDS = 600.0
 
 
 def _paths(record: dict) -> list[Path]:
@@ -113,7 +75,7 @@ def _try_lock(root: Path) -> int | None:
 
 
 def _unlock(fd: int) -> None:
-    os.close(fd)  # closing drops the lock
+    os.close(fd)
 
 
 @contextlib.asynccontextmanager
@@ -158,14 +120,12 @@ def _sibling_removable(record: dict, records: list[dict], worktrees: Path, now: 
 class Cleanup:
     def __init__(self, daemon: Daemon):
         self.daemon = daemon
-        self.asks_merged = True  # until a hub before POST /v1/worker/merged answers 404
-        self.removing = asyncio.Lock()  # one sweep or making of room at a time
-        # ``make_room`` found nothing more to remove over the reserve and short of its headroom: the heartbeat says a
-        # headroom of 0 while the drive stays there (``reported_headroom_gb``), and the claims do not ask again
+        self.asks_merged = True
+        self.removing = asyncio.Lock()
         self.stalled = False
         self._engine: stacks.Engine | None = None
-        self._engine_looked = False  # whether ``engine`` looked for one
-        self._pruned_at: float | None = None  # the loop time of the last prune of the engine's caches
+        self._engine_looked = False
+        self._pruned_at: float | None = None
 
     @property
     def engine(self) -> stacks.Engine | None:
@@ -311,7 +271,9 @@ class Cleanup:
             done = await asyncio.to_thread(engine.remove, gone)
             log.info("stacks of worktrees that are gone removed to keep the disk reserve", extra=done)
         now = asyncio.get_running_loop().time()
-        if not self.under_target() or (self._pruned_at is not None and now - self._pruned_at < ENGINE_PRUNE_EVERY):
+        if not self.under_target() or (
+            self._pruned_at is not None and now - self._pruned_at < ENGINE_PRUNE_EVERY_SECONDS
+        ):
             return
         try:
             device = self.daemon.home.worktrees_dir.stat().st_dev
@@ -576,7 +538,7 @@ class Cleanup:
         run_id = record.get("id")
         try:
             await self._remove_stacks(_paths(record))
-        except Exception:  # the engine never keeps a worktree
+        except Exception:
             log.exception("removing the stacks of a worktree failed", extra={"run_id": record.get("id")})
         if run_kinds.of(record.get("kind")).directory:
             for item in record.get("repos") or []:

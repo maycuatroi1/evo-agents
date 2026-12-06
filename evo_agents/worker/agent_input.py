@@ -1,9 +1,4 @@
-"""What the commands of a run's agent read (``evo_agents.worker.cli``): a text from a file or stdin, within a bound,
-an option of a decision and what else a question carries (``decision_extras``), the time and the event a wait wakes on (``wait_until``, ``payload_contains``), the evidence
-specs of a finding or a proposal (``evo_agents.hub.curator.review.parse_evidence``) and the code evidence checked against the
-run's worktrees (``attest``), and the draft plan, the promotion or the system change of a proposal from a YAML or
-JSON file (``plan_file``, ``promotion_file``, ``system_change_file``). A problem is a WorkerStateError, which the command prints as one ``error:``
-line."""
+"""What the commands of a run's agent read: texts, decision options, waits, evidence and proposal files."""
 
 from __future__ import annotations
 
@@ -70,7 +65,7 @@ def decision_extras(
     return extras
 
 
-RELATIVE = re.compile(r"^\+(\d{1,5})([mhd])$")  # +90m, +6h, +5d: a wait's time from now
+RELATIVE = re.compile(r"^\+(\d{1,5})([mhd])$")
 UNITS = {"m": "minutes", "h": "hours", "d": "days"}
 
 
@@ -152,7 +147,7 @@ def _mapping_file(source: str, what: str, limit: int, holds: str) -> dict:
         raise WorkerStateError(f"{source} is neither YAML nor JSON: {exc}") from None
     if not isinstance(found, dict):
         raise WorkerStateError(f"{source} holds no {what}: {holds}")
-    return json.loads(json.dumps(found, default=str))  # dates as text, as the hub keeps JSON
+    return json.loads(json.dumps(found, default=str))
 
 
 def plan_file(source: str) -> dict:

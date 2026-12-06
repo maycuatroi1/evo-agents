@@ -1,16 +1,4 @@
-"""What the worker does differently on the system it runs on, each system a class of its own (``of``).
-
-- ``MacOS``: launchd keeps the daemon (``service.Launchd``, ``selfupdate.supervisor.launchd``), the daemon makes power
-  assertions (``power.MacPower``), the keychain may hold Claude Code's login, and Playwright caches its browsers in
-  ~/Library/Caches.
-- ``Linux``: systemd keeps the daemon (``service.Systemd``, ``selfupdate.supervisor.systemd``), Chromium needs a display
-  and may need libraries unpacked beside it, and the clock that counts through a sleep is CLOCK_BOOTTIME.
-- ``Platform`` itself, any other system: no service manager and no power assertions this worker knows.
-
-``of`` reads ``sys.platform`` each time it is called, so a test that sets it gets that system's class. The services,
-supervisors and power assertions are imported only once a system's class is asked for them: this module imports
-nothing of the worker.
-"""
+"""What the worker does differently on each operating system, one class per system (``of``)."""
 
 from __future__ import annotations
 
@@ -23,10 +11,10 @@ from pathlib import Path
 class Platform:
     macos = False
     linux = False
-    keychain = False  # the macOS keychain may keep Claude Code's login
-    needs_display = False  # Chromium's window needs DISPLAY or WAYLAND_DISPLAY
-    locale = "C.UTF-8"  # the UTF-8 locale of a terminal UI whose environment names none
-    browser_system = "linux"  # the system Chrome's user agent names (``browser.chromium.PLATFORMS``)
+    keychain = False
+    needs_display = False
+    locale = "C.UTF-8"
+    browser_system = "linux"
 
     def __init__(self, name: str):
         self.name = name

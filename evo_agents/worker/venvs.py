@@ -1,23 +1,4 @@
-"""The Python environment the worker makes in a worktree of a plan run or a run of one step, for a repo that asks
-for one in its pyproject.toml, at the branch the run works on (``docs/workers.md``, The Python environment of a
-worktree):
-
-```
-[tool.evo-agents.worker]
-venv = true                                   # the worker makes <worktree>/.venv
-extras = ["test"]                             # the extras `uv sync` installs, --extra each
-groups = ["lint"]                             # dependency groups beyond uv's default ones, --group each
-requirements = ["deploy/plugins.txt"]         # requirement files installed after it, --no-deps, hashes checked
-```
-
-The daemon runs ``uv sync --frozen`` in the worktree once it is made, which installs the repo's own package in
-editable mode into ``<worktree>/.venv`` from its uv.lock, then ``uv pip install --no-deps -r`` of each requirement
-file, and puts ``<worktree>/.venv/bin`` first on the PATH of the agent and of the commands the daemon runs for the run
-(``runner.venv``). So ``python -m pytest`` and ``python -m <package>`` read the metadata of the branch being worked on,
-its entry points among them, not what the machine's own ``python`` has installed. ``evo-agents worker step`` runs the
-same commands again before a done step's verify, so an entry point or a dependency the step added is there too, and
-runs that verify with the step's repo's ``.venv/bin`` first. A repo that does not ask gets nothing of it.
-"""
+"""The Python environment the worker makes in a run's worktree for a repo that asks for one."""
 
 from __future__ import annotations
 
@@ -31,18 +12,17 @@ from dataclasses import dataclass
 from pathlib import Path
 
 VENV_DIR = ".venv"
-# What would make uv sync or install another environment than <worktree>/.venv: left out of uv's environment, and out
-# of the agent's once the run has a venv.
+# these make uv use an environment other than <worktree>/.venv
 FOREIGN = ("VIRTUAL_ENV", "UV_PROJECT_ENVIRONMENT")
-NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")  # an extra or a group, as uv takes it
-MAX_ITEMS = 32  # extras, groups or requirement files
+NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")
+MAX_ITEMS = 32
 
 
 @dataclass(frozen=True)
 class Wanted:
     extras: tuple[str, ...] = ()
     groups: tuple[str, ...] = ()
-    requirements: tuple[str, ...] = ()  # paths relative to the worktree
+    requirements: tuple[str, ...] = ()
 
     def commands(self, uv: str = "uv") -> list[list[str]]:
         sync = [uv, "sync", "--frozen"]
