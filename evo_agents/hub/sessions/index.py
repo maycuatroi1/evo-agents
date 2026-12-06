@@ -1,28 +1,5 @@
-"""The job hub.index_history: the words of every transcript and of every run that ended, in history_lines (schema
-0060), so a member and the Curator's Reviewer search a project's whole history with Postgres full-text search, no
-service besides Postgres (``evo_agents.hub.server.history.service.search`` reads it).
-
-Each line of a transcript, and each event of a run, is read into its entries as the history run reads them
-(``evo_agents.hub.sessions.excerpts``: what the person wrote, what the agent said, each tool call and its result, the errors of
-the model's API), each text within TEXT_CHARS, its start and its end. A row per entry keeps where it came (a
-transcript's session, file and line; a run's event seq), when, who, the text and its tsvector of the configuration
-``simple``: no stemming, since the history mixes Vietnamese, English and code.
-
-Each pass, every 5 minutes, takes up to PASS_ITEMS things, the latest first, and stops after PASS_SECONDS, leaving the
-rest to the next pass:
-
-- a transcript the hub holds (content not deleted) with parts it has not indexed: only those parts are read, since a
-  part never changes, from the blob store, a line at a time;
-- a run that ended SETTLE ago (``runs.TERMINAL_STATES``, a local run's ``ended``; not a history run, whose batches are
-  of other sessions), whose fingerprint (its log's hash and its count of events, as ``facet_job.run_fingerprint``)
-  differs from the one it was indexed at: its rows are written again from its log, else its events on the hub.
-
-The rows of one thing are written in one transaction with its progress (history_indexed), under the lock of its
-transcript's row, so a transcript whose content an admin or the retention deleted meanwhile gets no row
-(``evo_agents.hub.sessions.prune`` deletes its rows with its parts). A blob store that does not answer, or a blob
-that is missing, fails the attempt: the next waits RETRY_FIRST, twice as long after each failure up to RETRY_MAX. The
-job runs one pass at a time (the lock and the queueing lock of ``hub.index_history``).
-"""
+"""The job hub.index_history: the words of every transcript and of every run that ended, kept in history_lines for
+Postgres full-text search of a project's history."""
 
 from __future__ import annotations
 
@@ -48,21 +25,21 @@ from evo_agents.hub.tables import core as tables
 log = logging.getLogger(__name__)
 
 SOURCES = ("transcript", "run")
-TEXT_CHARS = 2000  # of one row's text: its start and its end
+TEXT_CHARS = 2000
 ROLE_CHARS = 200
-SETTLE = timedelta(minutes=2)  # a run this long ended is indexed: its last events have come
+SETTLE = timedelta(minutes=2)
 PASS_ITEMS = 100
 PASS_SECONDS = 240.0
 RETRY_FIRST = timedelta(minutes=5)
 RETRY_MAX = timedelta(days=1)
 ERROR_CHARS = 2000
-INSERT_ROWS = 500  # rows one INSERT writes
-CONFIG = "simple"  # the text search configuration of the rows and of the queries
+INSERT_ROWS = 500
+CONFIG = "simple"
 
 
 @dataclass(frozen=True)
 class Todo:
-    kind: str  # transcript or run
+    kind: str
     project_id: int
     transcript_id: int | None = None
     run_id: int | None = None
@@ -189,7 +166,7 @@ async def _read_run(engine: AsyncEngine, store, item: Todo, scratch: Path | None
             read = True
         except facet_job.Unavailable:
             if await asyncio.to_thread(store.has_blob, row.log_sha256):
-                raise  # the log is there but cannot be read now: try again later
+                raise
             collector = _RunCollector(collector.base)
             reader = _RunReader(collector)
     if not read:
@@ -303,7 +280,7 @@ async def index_history(
         work = _index_transcript if item.kind == "transcript" else _index_run
         try:
             written = await work(engine, store, item, moment, scratch)
-        except Exception as exc:  # one thing that cannot be read leaves the others their turn
+        except Exception as exc:
             if not isinstance(exc, facet_job.Unavailable):
                 log.exception("history not indexed", extra={"kind": item.kind, "run_id": item.run_id})
             await _failed(engine, item, f"{type(exc).__name__}: {exc}", moment)

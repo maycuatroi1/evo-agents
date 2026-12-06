@@ -1,28 +1,4 @@
-"""What a session's transcripts and a run's events say, read into a facet (``evo_agents.hub.sessions.facets.core``).
-
-- ``session_facet`` reads the transcript files of a session, its own (main) first and then its subagents', each a
-  Claude Code transcript or, when its first line is a ``session_meta``, a Codex rollout. A Claude Code transcript is
-  read as ``evo_agents.hub.sessions.digest`` reads it, and more: the hooks (the ``hook_*`` attachments, with their
-  ``durationMs``, and the ``stop_hook_summary`` lines), the skills (the Skill tool, and the ``invoked_skills``
-  attachments of the skills that came back into the context), the compactions with their trigger and size
-  (``compact_boundary``), the cost (the largest ``totalCostUSD`` of the ``cost-state`` lines of the main file), the
-  errors of the model's API (``api_error``), and the time of each call, from the line of its call to the line of its
-  result; in the main thread, the sources of its context (``facets.CONTEXT_SOURCES``): the files of the
-  ``instructions`` attachments (CLAUDE.md, AGENTS.md, a memory index), the blocks of ``mcp_instructions_delta``, the
-  ``skill_listing`` (a whole list unless ``isInitial`` is false, and whether the context already held one), the text
-  of hooks (``hook_additional_context`` and the content of ``hook_success``), and the text of each skill loaded (the
-  ``isMeta`` user line that starts with SKILL_TEXT, named by the Skill call of its ``sourceToolUseID``, else by its
-  directory) or brought back by a compaction (the content of ``invoked_skills``). What the person wrote counts in the
-  main thread only, a compaction's summary left out. A message of the model
-  counts once, with the usage of its last line, as in the digest. A Codex rollout is read through its items and token
-  counts, as the digest reads it; the usage of each of its threads (main and subagents) adds up.
-- ``run_facet`` reads the events of a run (``docs/workers.md``, "Event kinds"), from its log or from the hub: its tool
-  calls and their results, named as the run's tool figures name them (``tool_name``), the owner's messages as the
-  person's turns, and the compactions the runtime's raw output says; the usage and the cost come from the run's own
-  ``usage``, as its worker reported it.
-
-Standard library only.
-"""
+"""What a session's transcripts (Claude Code or Codex) and a run's events say, read into a facet."""
 
 from __future__ import annotations
 
@@ -35,8 +11,8 @@ from evo_agents.hub.sessions import digest
 from evo_agents.hub.sessions.digest import USAGE_KEYS
 from evo_agents.hub.sessions.facets.core import Tally, count, timestamp
 
-MAIN = "main"  # the session's own transcript (evo_agents.hub.sessions.transcripts.MAIN)
-NAMED_BY_TITLE = "claude-code"  # the runtime whose title of a call is its tool's name (server.runs.routes.tool_stats)
+MAIN = "main"
+NAMED_BY_TITLE = "claude-code"
 UNNAMED = "unknown"
 ENDED = ("completed", "failed")
 HOOK_TYPES = frozenset(
@@ -46,11 +22,9 @@ CODEX_TOKENS = {
     "cached_input_tokens": "cache_read_input_tokens",
     "cache_write_input_tokens": "cache_creation_input_tokens",
 }
-# The keys of a run's usage its worker reports (evo_agents.worker.runtimes.common): the largest context of one request,
-# and what the first request read from the cache and wrote to it.
 PEAK_CONTEXT = "peak_context_tokens"
 FIRST_REQUEST = ("first_request_cache_read_input_tokens", "first_request_cache_creation_input_tokens")
-SKILL_TEXT = "Base directory for this skill:"  # how Claude Code starts the text of a skill it loads, then its directory
+SKILL_TEXT = "Base directory for this skill:"
 CLEAR = "<command-name>/clear</command-name>"
 
 
@@ -103,9 +77,9 @@ class FacetReader(ABC):
 class ClaudeReader(FacetReader):
     def __init__(self, tally: Tally):
         super().__init__(tally)
-        self.usage: dict[str, dict] = {}  # message id: the usage of its last line
-        self.contexts: dict[str, int] = {}  # message id of the main thread: the tokens of its context
-        self.skill_calls: dict[str, str] = {}  # id of a Skill call: the skill it loads
+        self.usage: dict[str, dict] = {}
+        self.contexts: dict[str, int] = {}
+        self.skill_calls: dict[str, str] = {}
 
     def read(self, line: dict, file: str, number: int) -> None:
         kind = line.get("type")
@@ -328,7 +302,7 @@ def session_facet(files: Iterable[tuple[str, Iterable[tuple[int, object]]]], run
                 reader = CodexReader(tally, file) if digest.is_codex(line) else claude
             reader.add(line, file, number)
         if reader is not None and reader is not claude:
-            reader.close()  # a Codex rollout's thread ends with its file; the Claude Code threads add up to the end
+            reader.close()
         tally.files.append({"file": file, "lines": last})
     claude.close()
     return tally.body()

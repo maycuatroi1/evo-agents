@@ -1,19 +1,5 @@
-"""Deleting the content of session transcripts, for an admin of the project (``evo_agents.hub.server.runs.routes.transcripts``)
-and for the retention (the job hub.prune_transcripts of ``evo_agents.hub.worker``).
-
-``drop`` deletes the parts of the transcripts a condition selects and marks their rows deleted, keeping the rows, so a
-backfill that asks the hub learns the transcript is gone and does not send it again (``evo_agents.hub.sessions.sync``).
-The project's blobs of kind transcript that no part of the project names any longer lose their ``blobs`` row, and
-``blob_gc.forget`` records each one nothing refers to for deletion, in the same transaction, holding the blob lock
-exclusively (``evo_agents.hub.blobs.gc``); ``blob_gc.delete_pending`` then deletes the objects, here when the store
-answers, else at the next pass of hub.prune_kg_artifacts (hourly).
-
-``prune_transcripts`` drops the transcripts that got no part for ``days`` days (EVO_HUB_TRANSCRIPT_DAYS, 365 by
-default), and the blobs of kind transcript a project has held for longer than STALE_AFTER that no part of it names: the
-upload of a part the hub then did not record (another member's transcript, one deleted meanwhile). The words indexed
-for search go with the content (``evo_agents.hub.sessions.index.drop_transcripts``); nothing else computed from
-transcripts is touched.
-"""
+"""Deleting the content of session transcripts, for an admin of the project and for the retention job
+hub.prune_transcripts; the rows stay, marked deleted, so a backfill does not send them again."""
 
 from __future__ import annotations
 
