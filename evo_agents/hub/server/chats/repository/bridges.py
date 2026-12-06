@@ -18,7 +18,7 @@ def _live_session(codes):
     return exists().where(
         t.c.id == codes.c.token_id,
         t.c.user_id == codes.c.user_id,
-        t.c.kind == "web",  # security.WEB
+        t.c.kind == "web",
         t.c.revoked_at.is_(None),
         t.c.expires_at > func.now(),
     )

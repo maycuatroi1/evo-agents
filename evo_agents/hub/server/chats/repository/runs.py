@@ -108,7 +108,7 @@ def _continue_run(previous: int, values: dict):
     r = tables.runs
     values = {"timeout_s": rules.TIMEOUT_MIN * 60, **values}
     copied = tuple(name for name in CONTINUED if name not in values)
-    pin = [] if "pinned_worker_id" in values else [r.c.worker_id.label("pinned_worker_id")]  # values may unpin it
+    pin = [] if "pinned_worker_id" in values else [r.c.worker_id.label("pinned_worker_id")]
     source = select(
         *(r.c[name] for name in copied),
         *pin,

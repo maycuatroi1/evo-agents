@@ -105,7 +105,7 @@ async def give_grant(
         levels = ", ".join(ladder)
         raise HTTPException(422, f"max-level must be a level of project {project} ({levels}), not {body.max_level}")
     made_id = await repository.add_login(conn, login)
-    if made_id is not None:  # a login that never signed in: its seat at the root comes with its row
+    if made_id is not None:
         await org_store.place_user(conn, made_id)
     grantee_id, grantee = await repository.user_of_login(conn, login)
     created = await repository.put_grant(conn, grantee_id, project_id, body.role, body.max_level, user.user_id)
@@ -123,7 +123,7 @@ async def grant(engine: AsyncEngine, user, project: str, login: str, body: Grant
 
 
 async def take_back_leases(conn: AsyncConnection, user, project_id: int, member_id: int, by: str) -> list[int]:
-    from evo_agents.hub.server import lease_ending  # through runs and projects it imports this module
+    from evo_agents.hub.server import lease_ending
 
     return await lease_ending.end_member_leases(
         conn, user_id=member_id, project_id=project_id, actor_id=user.user_id, token_id=user.token_id, by=by

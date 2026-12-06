@@ -1,19 +1,4 @@
-"""The candidate opportunities of an ``evo-intake/2`` result (plan opportunity-intake, criterion a3): how each is checked
-and what the hub proposes for it. The put of an intake (``evo_agents.hub.server.intake.service``) calls these in its
-transaction, so a refusal here writes nothing.
-
-A candidate is a new opportunity or ``matches`` an opportunity of the project (``O-3``):
-
-- a match adds lines of evidence only, proposed as evidence of that opportunity (a lines-only proposal of @builder);
-- a new one says statement, beneficiary and leverage, each with its basis (a quote of a source, or inferred), and may
-  say window_until, window_note and answers (the problems it answers; a problem of another project needs a grant of
-  the writer who puts the result on it). It needs a line of demand (``intakes.DEMAND_SIGNALS``) or an answers code, and
-  a line of leverage (``intakes.LEVERAGE_SIGNALS``), unless ``confirmed_by``, a member of the project, stands for it.
-  A window_until needs a line of signal window.
-
-Each becomes a pending proposal of @builder, kind ``opportunity``, with no chat; a new opportunity takes the next free
-code, the codes of one put following each other. A writer approves them like any proposal.
-"""
+"""Checking and proposing the candidate opportunities of an ``evo-intake/2`` result."""
 
 from __future__ import annotations
 
@@ -31,13 +16,13 @@ from evo_agents.hub.server.opportunities.models import ProjectOpportunityWrite
 from evo_agents.hub.server.project_registry.models.projects import ProjectAccess
 from evo_agents.hub.server.security import Principal
 
-OPTIONAL = ("window_until", "window_note", "answers")  # what a new opportunity may say besides its texts
+OPTIONAL = ("window_until", "window_note", "answers")
 
 
 class Candidate:
     def __init__(self, at: int, raw: dict, lines: list[lines_of.OpportunityEvidenceWrite], held):
         self.at, self.raw, self.lines, self.held = at, raw, lines, held
-        self.code: str | None = None  # the code of the opportunity, once given
+        self.code: str | None = None
 
     @property
     def new(self) -> bool:
@@ -139,7 +124,6 @@ async def _new(
         body = ProjectOpportunityWrite.model_validate(_sets(raw))
     except ValidationError as exc:
         return [f"{name} {'.'.join(map(str, e['loc']))}: {e['msg']}" for e in exc.errors()]
-    # the answers: the problems must exist, and a problem of another project needs the writer's grant on it
     return [f"{name}: {why}" for why in (await project_opportunities.values(conn, user, access, body, None))[1]]
 
 

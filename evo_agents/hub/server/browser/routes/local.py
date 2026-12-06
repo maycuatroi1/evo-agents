@@ -1,20 +1,4 @@
-"""A browser identity logged in on the worker's own machine, outside any run: /v1/worker/browser-identities (plan
-agent-browser, criterion a9).
-
-The owner of a machine with a screen runs ``evo-agents worker browser login <identity>`` there: Chromium opens with the
-identity's profile, the owner signs in and closes the window, and the command sends the profile back. Both routes
-answer the worker's token alone, in the name of the member who owns the worker, who must hold the role the identity
-asks (writer for their own or the project's, admin for an agent's) on its project.
-
-POST .../login opens the identity: it names it by project, owner kind and name, and creates it, held by this worker,
-when it has none and says its domains. An identity of another worker, held by a run, disabled, or with a login session
-waiting is 409. The answer is the lease of a run's identity (``browser_leases.BrowserProfileLease``) with the profile
-opened, and the audit row is browser_identity.lease with " local" in its target.
-
-PUT .../{identity}/profile takes the profile back as the next version, as a run's save does (413 past
-MAX_ARCHIVE_BYTES, 422 for an archive that is not one, 409 for a save that lost or while a run holds the identity), and
-sets the identity active on this worker. The audit row is browser_identity.save.
-"""
+"""A browser identity logged in on the worker's own machine, outside any run."""
 
 from __future__ import annotations
 

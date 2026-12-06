@@ -15,7 +15,7 @@ from evo_agents.hub.server.project_registry.service.access import project_access
 from evo_agents.hub.server.project_registry.service.projects import project_view
 from evo_agents.hub.server.security import Principal, holds
 
-MAX_NAMED_RUNS = 20  # the active runs a refusal to archive names; it counts the rest
+MAX_NAMED_RUNS = 20
 
 
 class Archived(autonomy_hold.Stopped):

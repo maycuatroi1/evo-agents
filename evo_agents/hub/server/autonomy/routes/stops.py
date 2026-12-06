@@ -1,21 +1,4 @@
-"""The stop of autonomy S4 (plan autonomy-levels, criterion a11), under /v1/autonomy/stops.
-
-- POST /v1/autonomy/stops: stop the runs of a person (``login``), of everyone with a live seat in a unit or a unit
-  below it (``unit``), or of the whole hub (``all``). A person stops their own, a lead those of the units they lead
-  and below, a hub admin anyone and the hub (``org.stop_refusal``); the agent of a run never does. The stop cancels
-  every run of the principals it covers that has not ended, as ``hub run cancel`` does: a queued or parked run, or one
-  in review, at once; a held run is asked to stop, and its worker stops it at its next heartbeat. It takes back their
-  leases (``lease_ending.end_leases``; the GitHub tokens are revoked once the stop is written). Until it is lifted,
-  the hub queues no run of those principals, the runs it makes itself included (``autonomy.service.hold``). It writes
-  the audit row ``autonomy.stop`` and tells each person whose runs it stopped (the notice ``autonomy``). A second stop
-  of the same scope while one holds is refused (409).
-- POST /v1/autonomy/stops/lift: lift the stop that holds for that scope, which the same people may do; it writes
-  ``autonomy.stop.lift`` and tells the same people. No stop holding there is a 404.
-- GET /v1/autonomy/stops/preview: what a stop of that scope would cancel now, for the web's confirmation; the same
-  people may read it, and it writes nothing.
-
-A local run is only recorded by the hub, which neither cancels it nor holds it.
-"""
+"""The routes of the autonomy stop S4: stop, lift and preview."""
 
 from __future__ import annotations
 

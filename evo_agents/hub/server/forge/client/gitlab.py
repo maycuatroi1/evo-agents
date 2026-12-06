@@ -1,24 +1,4 @@
-"""The hub's calls to GitLab, made with a project's forge secret (``evo_agents.hub.server.forge.service.secrets``):
-read a project's merge settings and protected branches, the head of a branch, the merge base of two commits, a merge
-request, its diff and commits, who labeled it and the role of a member, and the pipelines and jobs of a commit, open and
-rebase a merge request, merge it with the sha the hub checked, comment on it, play or retry a job, retry a pipeline, and
-revert commits onto a branch of their own with a merge request of them (plan gitlab-merge-queue, criteria a3 to a5);
-and list the merge requests updated since a time, which the Loop reads for what a plan run merged
-(``loop.github_merges``).
-
-GitLab's REST API v4 is at ``https://<host>[:port]/api/v4`` of the origin's host (``models.gitlab.project_of``), and a
-project is named by its path, URL-encoded (``group%2Frepo``). The token travels in the PRIVATE-TOKEN header of each
-request alone: never in a URL, a log line, an error or a repr. A ``GitLab`` holds it for as long as its ``async with``
-block, which the hub opens right after it opened the secret and leaves once its calls are made.
-
-Every call has a timeout (GITLAB_TIMEOUT_SECONDS), never follows a redirect, and makes one log line with the method,
-the path and the status. GitLab not answering, answering 5xx or 429, redirecting, or answering JSON the hub cannot use
-raises ``GitLabUnavailable``; any other 4xx raises ``GitLabRefused`` with its status. Merging raises ``ShaMismatch``
-(409: the head moved since the hub checked it) or ``NotMergeable`` (405, 406, 422), and a revert GitLab cannot make
-(nothing to revert, a conflict) ``RevertRefused`` with GitLab's error code. Their messages are safe to show and to log
-(``evo_agents.hub.server.forge.models.gitlab`` holds them and the shapes read). Lists are read page by page (PER_PAGE
-items each) up to MAX_PAGES pages; a longer list is ``GitLabUnavailable``, never a part of it.
-"""
+"""The hub's calls to GitLab, made with a project's forge secret."""
 
 from __future__ import annotations
 
@@ -52,11 +32,10 @@ log = logging.getLogger(__name__)
 
 GITLAB_TIMEOUT_SECONDS = 30.0
 PER_PAGE = 100  # the most GitLab gives in one page
-MAX_PAGES = 100  # 10 000 files of a diff, jobs of a pipeline or merge requests of a list
-MAX_MESSAGE_CHARS = 200  # of GitLab's own message, repeated in an error
+MAX_PAGES = 100
+MAX_MESSAGE_CHARS = 200
 TOKEN_HEADER = "PRIVATE-TOKEN"
-MERGE_REFUSALS = (405, 406, 422)  # GitLab will not merge the merge request as it is
-# What a GitLab message repeated in an error may hold: printable text on one line.
+MERGE_REFUSALS = (405, 406, 422)
 _SAFE_MESSAGE = re.compile(rf"[^\x00-\x1f\x7f]{{1,{MAX_MESSAGE_CHARS}}}")
 _ERROR_CODE = re.compile(r"[a-z_]{1,64}")
 

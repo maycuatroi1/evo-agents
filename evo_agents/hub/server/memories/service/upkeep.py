@@ -1,26 +1,4 @@
-"""The index of an agent's memories in the prompt of its runs, and their upkeep (plan agent-profile-workspace,
-criterion a3).
-
-The index: the prompt of a run under an agent profile that is not its project's default ends with the memories of that
-profile, newest first: each one's name, id, type, description and a stale mark, at most INDEX_BYTES and within the room
-the prompt of the run's kind leaves under MAX_PROMPT_BYTES (``with_index``). It lists only what the agent of the run
-could open with memory_get: a memory neither deleted nor archived, whose label the run's owner reads through the
-agent's sink (``AGENT_SINK``) and whose audience, if it names one, the agent of the run holds as memory_get judges it
-(``kg_audience.agent_audience``: for a chat run what both people it is cleared for hold, so a memory a chat run wrote,
-which carries ``chat:<id>``, is listed in the next runs of that chat and in runs of people in it). The hub notes the
-audiences the index lists as shown to the run (``runs.repository.audience``), so what the run writes carries them. A profile
-without such a memory, and the default profile, leave the prompt as it was.
-
-The upkeep, the daily job ``hub.memory_upkeep`` (``upkeep``): an agent's memory nobody opened for EXPIRE_AFTER (the
-agent of a run opening it with memory_get, ``core.opened``; a new revision counts too) is archived: out of the
-index and of the searches and listings of runs (``repository.namespace_condition``), still shown to members, until a
-writer of its project restores it (POST /v1/memories/{id}/restore, ``evo-agents hub memory restore``). An agent's
-memory that cites code as the Reviewer's evidence does (``code:REPO:PATH[:LINE]``, ``review.parse_evidence``) is stale
-while the project's latest knowledge graph has no file at one of those paths, read as the person who owns the memory
-(``changes.service.tiers.impact_as_owner``); a project without a graph, or whose graph cannot be read now, keeps the
-marks it had. A memory the Curator promoted into a shared one (``promotion``) is out of the index, and the job leaves it
-alone.
-"""
+"""The index of an agent's memories in its runs' prompts, and their daily archiving and staleness marks."""
 
 from __future__ import annotations
 
@@ -51,9 +29,9 @@ from evo_agents.schema.policy import audience_below
 
 log = logging.getLogger(__name__)
 
-EXPIRE_AFTER = timedelta(days=30)  # an agent's memory nobody opened for this long is archived
+EXPIRE_AFTER = timedelta(days=30)
 CITATION = re.compile(r"\bcode:[A-Za-z0-9][A-Za-z0-9._-]*:[^\s`'\"<>()\[\]{}|,;]+")
-TRAILING = ".:"  # punctuation a sentence leaves after a citation
+TRAILING = ".:"
 
 
 def _size(lines: list[str]) -> int:
@@ -78,7 +56,7 @@ async def memory_index(conn: AsyncConnection, run_id: int, room: int = INDEX_BYT
         if not access.visible(memory.label, AGENT_SINK):
             continue
         named = label_audience(memory.label)
-        if named:  # read once, at the first memory that names an audience, as memory_get does
+        if named:
             held = await agent_audience(conn, run.owner_id, run_id, run.kind) if held is None else held
             if not audience_below(named, held):
                 continue

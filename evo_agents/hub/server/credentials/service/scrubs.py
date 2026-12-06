@@ -1,21 +1,4 @@
-"""Scrub a leaked value from what the hub keeps of a project: ``evo-agents hub secret scrub`` (docs/credentials.md).
-
-``start`` is POST /v1/projects/{project}/secret-scrubs, for an admin of the project only. In one transaction it
-replaces the value with ``***`` in the run events, the runs' titles and texts, the chat messages, the inbox, the
-notices, the decisions and the answers of the project (``repository.scrubs.FIELDS``): the value itself, its URL-encoded
-and URL-decoded forms and each line of 16 characters or more of a value of several lines (``log.registered_forms``),
-as they read in text and in JSON. In the same transaction it queues a build of the project's graph, when the project
-has one, so the next snapshot holds the masked texts; writes the audit row, with the counts by kind and the first 8
-hex digits of the value's SHA-256, never the value; and queues the job hub.secret_scrub_scan with the value sealed in
-the scrub's row. The value is registered with the hub's log while the request runs, so no line of it is logged.
-
-The job (``scan``) reads every part of the project's transcripts from the blob store and keeps the ids of the sessions
-whose lines hold a form of the value; the parts themselves are not rewritten (a chain of hashes holds them), so ``hub
-sessions delete`` deletes those sessions. The sealed value leaves the row when the scan ends, done or failed. ``show``
-is GET /v1/projects/{project}/secret-scrubs/{id}, which the CLI reads until the scan ended.
-
-What a scrub replaced cannot be put back: that is its purpose.
-"""
+"""Scrub a leaked value from what the hub keeps of a project: `evo-agents hub secret scrub`."""
 
 from __future__ import annotations
 

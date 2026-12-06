@@ -1,23 +1,13 @@
-"""Whether two questions of agents ask the same thing (``same_question``): the hub merges an open decision with a new
-one that asks what it asks (``twins``), and an answer rule answers a later question like the one it was set on
-(``rules``). No model reads them: the words are compared.
-
-A question is read as words, casefolded, without the words any question has (``STOPWORDS``) and a plural's last s.
-A word with a digit or a ``-``, ``/``, ``.`` or ``_`` inside, such as ``UC-ORD-7``, ``northwind-mobile`` or
-``NODE_AUTH_TOKEN``, names a thing (an identifier); the others say what is asked of it. Two questions that each name
-things ask the same thing when they name two of them alike, or one alike and their other words overlap by at least
-``WITH_ONE``; naming none alike, they do not. Questions naming nothing, or one naming nothing, ask the same when their
-words overlap by at least ``WITHOUT``. The overlap is the Jaccard index of the sets of words.
-"""
+"""Whether two questions of agents ask the same thing, by comparing their words."""
 
 from __future__ import annotations
 
 import re
 from dataclasses import dataclass
 
-WITH_ONE = 0.2  # the overlap of the words of two questions that name one thing alike
-WITH_TWO = 0.05  # of two that name two or more things alike
-WITHOUT = 0.5  # of two of which one, or both, name nothing
+WITH_ONE = 0.2
+WITH_TWO = 0.05
+WITHOUT = 0.5
 
 STOPWORDS = frozenset(
     """

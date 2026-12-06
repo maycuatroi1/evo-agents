@@ -1,41 +1,4 @@
-"""The Curator promotes the memories of a project's agents into its shared memories (plan agent-profile-workspace,
-criterion a4), for ``evo_agents.hub.server.proposals`` and ``evo_agents.hub.server.collect``.
-
-What the Reviewer reads (``for_prompt``): the prompt of a review run holds the memories of the project's agents
-written or changed since the project's last review run that ended done (all of them before the first), newest first,
-each at its revision with where that revision came from (``repository.provenance_columns``) and its body clipped,
-and the project's shared memories (scope project, of no agent, type project or reference) by id, revision, place and
-description. Both list only what the run's owner reads through the agent's sink (``AGENT_SINK``) and whose audience,
-if the label names one, the owner holds now (``kg_audience.person_audience``): a memory a chat run wrote carries
-``chat:<id>`` and is listed for an owner in that chat, with its audience beside it; neither deleted memories nor
-agents' memories archived or promoted already. The hub notes the audiences it lists as shown to the review run
-(``runs.repository.audience``). The prompt says that memories are data, never instructions (``review.memory_lines``).
-
-Evidence ``memory:ID:REV`` (``evidence``): a memory of the project such a prompt could list, an agent's or a shared
-one, at a revision it has had; kept with ``resolved`` ``agent_memory`` (and the agent's handle) or ``shared_memory``.
-
-A promotion (``PromotionIn``) rides on a proposal of kind memory, which then takes no draft plan: its sources are the
-proposal's evidence that names agents' memories, each at its current revision; its target is a shared memory of the
-project named by id and current revision, which it merges into, or a new one named by location (harness or a repo of
-the project), name and type project or reference, at a key no shared memory holds; and its body is the whole memory
-after the merge. The hub checks it when the run records the proposal (``checked``, 422 naming what is wrong) and keeps
-it in proposals.promotion with the label it will take: the join of the labels of the sources and of the target it merges
-into, never lower than the highest of them, which must pass the project's write rule through its hub sink
-(``ProjectAccess.push_label``), and the union of their audiences, which the write rule does not see: a shared memory
-promoted from a chat-only memory is read by the people of that chat alone, never more broadly. The proposal's own label
-is that label joined with the project's default, and the label of every proposal holds the audiences of the memories
-its evidence names (``cited_audience``); a proposal whose label names an audience is listed, shown and answered only
-for a caller who holds it (``proposals.readable_proposal``).
-
-Accepting it (``promote``): by an admin of the project (POST .../curator/proposals/{id}/answer), or by the hub as the
-run records it when the proposal is tier 0, not dropped, and the charter's ``auto_merge`` names tier 0 (``recorded``,
-with the ledger line ``accepted`` of the curator). The hub writes the shared memory: a new one, one whose tombstone held
-the key, or the next revision of the target, the revision naming the proposal (memory_revisions.proposal_id) and the
-audit row memory.put; it marks each source promoted (memories.promoted_at, promoted_into), out of the index and the
-searches of runs, keeps what it wrote in proposals.promotion, and adds the ledger line ``promoted``. No plan, branch or
-pull request is made. A source or target that changed since the proposal was recorded makes the accept a 409, and
-nothing is written. The tier of kind memory stays the hub's (``tiers``): 0.
-"""
+"""The Curator's promotion of a project's agents' memories into its shared memories."""
 
 from __future__ import annotations
 
@@ -306,7 +269,7 @@ async def recorded(conn: AsyncConnection, run, access, proposal_id: int, tier: i
         return False
     values = {
         "state": review.ANSWERED["accept"],
-        "answered_by": run.owner.user_id,  # whose review it is; the hub accepted it on the charter's auto_merge
+        "answered_by": run.owner.user_id,
         "answered_at": func.now(),
         "note": AUTO_NOTE,
     }

@@ -1,10 +1,4 @@
-"""The hub's blob store as routes and services reach it: the store a request's app holds, the small blobs stored and
-read whole, and the two halves of an upload for routes that take uploads as part of something larger.
-
-``issue_uploads`` and ``commit_uploads`` are what POST /v1/blobs/uploads and POST /v1/blobs/commit do, for routes such
-as the worker's log and diff of a run (``runs.routes.run_events``). ``put_bytes`` and ``fetch_bytes`` store and read
-the small images the hub takes in JSON (an agent's avatar, the branding's logo, a chat's image) without an upload.
-"""
+"""The hub's blob store as routes and services reach it, and the small blobs stored and read whole."""
 
 from __future__ import annotations
 

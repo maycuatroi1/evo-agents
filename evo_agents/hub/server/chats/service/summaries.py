@@ -1,19 +1,4 @@
-"""The list of a person's chats (GET /v1/chats, ``chats.routes.chats.list_chats``) with what the web draws for each: its
-kind, its image, the agent of a direct chat, the faces of a group chat and its last message.
-
-A group chat shows the image its members set (``chats.service.images``); without one, the web draws ``faces``: at most
-``chats.FACES`` members other than the reader, in the order they were added, an agent with its colour and avatar, a
-person with their GitHub avatar. A direct chat shows its agent (``direct_agent``), deleted or not. ``last_message`` is
-the latest message of the chat's main line: of a group chat, the latest that starts no thread; of a direct chat, the
-latest of all, since the web shows a direct chat's answers under the message they answer. It carries its author and its
-text as one short line without markdown (``chats.preview``); a message whose label the reader does not clear keeps its
-author and time and leaves its text out (``hidden``), as the messages a reader may not read are left out elsewhere.
-
-A work chat (``chats.WORK``) carries the work of its trace (``work``: its system, title, status and what it waits for,
-``work_status.briefs``). The list takes the same few queries however many chats the person is in: the chats, their
-members, their last messages, the agents among them, the projects and grants the labels of those messages name, and
-the traces of the work chats among them.
-"""
+"""The list of a person's chats with what the web draws for each."""
 
 from __future__ import annotations
 

@@ -1,29 +1,4 @@
-"""Projects: registering a harness's project, the projects a caller sees, and a caller's access to one of them.
-
-PUT /v1/projects/{project} takes what ``evo-agents hub project register`` read in a harness: the ladder (levels and
-locations) and the sinks of its knowledge.yaml, the default label of its memories and plans (the harness
-source's), its repos, and where the harness and the repos sit relative to a workspace. Registering a new project
-needs a hub admin, or a member holding an unused right to register one, which an accepted invite link gives
-(``evo_agents.hub.server.identity.routes.invites``): in the same transaction the project is created, the member gets the admin role at
-its highest level, and the right is marked used. Registering it again, to bring the hub up to date with its harness,
-needs a hub admin or the admin role on the project. The same body twice changes nothing and writes no audit row. A
-change replaces the sinks and repos in the same transaction and adds one audit row naming the project, never what it
-holds; a change that drops a level some grant reaches is refused until the grant is changed. A new project gets its
-default agent profile (``profile_store.ensure_default``), whose handle is the project's name; a name that is the
-handle of another project's agent is refused (409), since @<name> would name both.
-
-GET /v1/projects lists the projects the caller holds a grant on, all of them for a hub admin, with the caller's
-role and max level, the archived ones (``evo_agents.hub.server.project_registry.routes.project_archive``) only with ``archived`` true;
-GET /v1/projects/{project} is one of them, archived or not. A project that is not registered and one the caller cannot
-see get the same 404.
-
-``project_access`` is where the routes for memories, plans, skills and the knowledge graph start: the project's
-rules (``evo_agents.hub.access``) and the caller's grant, with the read and write rules applied through them. A hub
-admin without a grant manages a project but reads and pushes nothing in it. The agent of a run, on the hub's /mcp
-with its worker's token (``Principal.scope``), sees the run's project alone, every other one answering as a project
-that is not registered, and there uses its owner's grant capped by the scope (``scoped_grant``): the lower role and
-the lower level of the two.
-"""
+"""Registering a project, the projects a caller sees, and their access to one."""
 
 from __future__ import annotations
 

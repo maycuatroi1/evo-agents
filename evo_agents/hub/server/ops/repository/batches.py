@@ -1,27 +1,4 @@
-"""The queue of a project's operations events (plan hub-steward, criterion a7): it gathers the operations events of
-the project by cause, so that one short run of the Orchestrator of the project's default system reads a batch of them
-instead of a person reading each in the Inbox.
-
-Config. The queue reads its config from the key ``ops`` of the spec of the project's default system (``ops_config``:
-enabled, debounce_minutes, max_items, plan_stall_minutes, plan_idle_hours, quiet_workers; ``system_spec.ops_of``); a project without one, or whose spec has no ``ops``,
-has its queue off. The first pass after the queue is turned on puts its cursor (ops_cursors) at the newest event of the
-project, so the queue never reads what happened before; a pass while it is off drops the cursor.
-
-Queue. Each pass (``take``, in the reaper's pass every minute) reads the project's hub_events past its cursor, as the
-Loop does, and keeps the operations events (``hub_events.OPS``). An event a rule of tier 0 handles (``Rule``, the
-rules a later step passes in) goes no further; an event that tells of nothing to do (``cause_of`` gives None: a run
-parked for an answer, whose ``decision.opened`` is the item, a worker whose health came back ok, and one whose only
-fault is the login of a runtime its runs do not use or that the hub leases them an account of: ``idle_logins``) goes
-nowhere. Any other becomes an item of the open batch of its cause key (``cause_key``: kind, cause, and the worker or
-the plan, as ``inbox.fold_same_cause`` folds failed runs, or the machine for a worker's low disk alone, which the
-workers of one machine share; the plan of ``plan.stalled``, the worker a ``run.queued_long`` run waits for, the agent
-of ``mention.refused``, the plugin of ``work.stuck``, whose cause is the state it reported), which the first item opens and which closes ``debounce_minutes`` after it opened, or at once when it holds ``max_items`` pending items. An item tier 0 handled
-before its batch closed leaves it (``settle``), and so does a run.ended item whose run came back before it closed (a
-run lost while its worker was silent and given back, or retried); a batch that closes with no pending item left is ``empty`` and opens
-no run, one with some is ``ready`` for the step that opens the Orchestrator's run. Nothing here calls a model.
-
-SQLAlchemy Core on ``evo_agents.hub.tables.core``; nothing here imports ``evo_agents.hub.server``.
-"""
+"""The queue of a project's operations events, gathered into batches by cause."""
 
 from __future__ import annotations
 
@@ -41,20 +18,16 @@ from evo_agents.hub.machines import LOGGED_IN
 from evo_agents.hub.system import spec as system_spec
 from evo_agents.hub.tables import core as tables
 
-BATCH_STATES = ("open", "ready", "empty", "running", "done")  # 0240; running and done are the run's (a later step)
+BATCH_STATES = ("open", "ready", "empty", "running", "done")
 CLOSED = ("ready", "empty", "running", "done")
 ITEM_STATES = ("pending", "handled")
-# The variables of a hub account that log each runtime in: a run leased one authenticates with it, whatever the
-# machine's own login is. opencode reads the key of each provider it knows from that provider's variable (zhipu-glm
-# sets ZHIPU_API_KEY). A provider account, reached through the gateway, logs every runtime of the gateway in.
 LEASE_VARS: dict[str, tuple[str, ...]] = {
     "claude-code": ("CLAUDE_CODE_OAUTH_TOKEN", "ANTHROPIC_API_KEY"),
     "codex": ("OPENAI_API_KEY",),
     "opencode": ("ZHIPU_API_KEY", "ZAI_API_KEY", "OPENROUTER_API_KEY", "ANTHROPIC_API_KEY", "OPENAI_API_KEY"),
 }
 LEASE_ENV_VARS = tuple(sorted({name for names in LEASE_VARS.values() for name in names}))
-LEASE_DAYS = 7  # the days a run that took such an account speaks for its worker
-# The kinds whose event names a run, which ``cause_of`` skips when the run is one of an ops thread.
+LEASE_DAYS = 7
 RUN_KINDS = (
     hub_events.RUN_ENDED,
     hub_events.RUN_PARKED,
@@ -62,7 +35,6 @@ RUN_KINDS = (
     hub_events.RUN_QUEUED_LONG,
     hub_events.RUN_STUCK,
 )
-# The failure causes of the worker's machine, not of the work: their runs gather by worker, not by plan.
 WORKER_CAUSES = (
     "checkout",
     "worker_stopped",
@@ -77,11 +49,9 @@ WORKER_CAUSES = (
     "missing_tool",
     "os_permission",
 )
-REFUSED_QUIET_MINUTES = 240  # a refused mention of one agent for one reason opens no new batch this soon after the last
-TAKE_LIMIT = hub_events.MAX_READ  # events one pass reads of a project
+REFUSED_QUIET_MINUTES = 240
+TAKE_LIMIT = hub_events.MAX_READ
 
-# A rule of tier 0: given the connection, the project and an operations event, True when it handled the event, which
-# then becomes no item.
 Rule = Callable[[AsyncConnection, int, hub_events.HubEvent], Awaitable[bool]]
 
 
@@ -322,7 +292,7 @@ class OpsConfig:
     debounce_minutes: int = system_spec.OPS["debounce_minutes"][0]
     max_items: int = system_spec.OPS["max_items"][0]
     plan_stall_minutes: int = system_spec.OPS["plan_stall_minutes"][0]
-    quiet_workers: tuple[int, ...] = ()  # workers whose queued runs write no run.queued_long
+    quiet_workers: tuple[int, ...] = ()
     plan_idle_hours: int = system_spec.OPS["plan_idle_hours"][0]
 
 
@@ -366,8 +336,7 @@ async def enqueue(conn: AsyncConnection, project_id: int, config: OpsConfig, eve
             subject=cause.subject,
             closes_at=closes_at,
         )
-        # the predicate a literal, not a parameter: once psycopg prepares the insert (its fifth run on a connection),
-        # a generic plan of ``WHERE state = $1`` matches no partial index and every insert raises
+        # A literal, not a parameter: psycopg's prepared generic plan of `state = $1` matches no partial index.
         .on_conflict_do_nothing(index_elements=["project_id", "key"], index_where=b.c.state == literal_column("'open'"))
         .returning(b.c.id)
     )
@@ -394,7 +363,7 @@ async def enqueue(conn: AsyncConnection, project_id: int, config: OpsConfig, eve
     return batch_id
 
 
-ENDED = ("failed", "lost", "cancelled")  # the states of a run whose run.ended item still tells of something to do
+ENDED = ("failed", "lost", "cancelled")
 
 
 async def _recovered(conn: AsyncConnection, batch_id: int) -> int:

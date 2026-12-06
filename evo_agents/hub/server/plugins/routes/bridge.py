@@ -1,22 +1,4 @@
-"""The hub's own check of what a plugin's page asks through the bridge of the web (docs/plugins.md, Pages).
-
-An isolated plugin's page runs in a sandboxed frame and reaches the hub only through the bridge evo-plugin/1 of the
-web, which answers each request by calling the hub with the viewer's session. The web names the plugin it calls for in
-the header PLUGIN_HEADER, and the hub checks that call again, as it arrives, on top of the viewer's own access:
-
-- a call with the header reaches only the reads of ``bridge_reads`` (GET, by the route's handler) and the routes of
-  the plugin itself under /v1/x/<plugin>/ (``routes.extension``, which check that the project enables it);
-- a read of ``bridge_reads`` needs the plugin installed on the hub, turned on, enabled in the project the route names,
-  and the permission it needs in what the project granted that the installed version still asks for
-  (``plugin_calls.effective_grant``, as the extension points check it);
-- the records of the plugin itself (``plugin_api.routes.records.members``), read or written, need the permission ``records:use``
-  as a read does, and only under the plugin's own name: a page reaches no other plugin's records;
-- anything else is a 403, before the route runs.
-
-The web checks the same before it calls, from what it read of the plugin a moment ago; the hub's check is of now, so a
-page left open after the plugin was disabled, removed, turned off, or upgraded to ask for less gets nothing more. The
-check is a dependency of every route of the app (``create_app``): a request without the header costs a header lookup.
-"""
+"""The hub's own check of what a plugin's page asks through the bridge of the web (``docs/plugins.md``, Pages)."""
 
 from __future__ import annotations
 
@@ -74,7 +56,7 @@ async def bridge_gate(connection: HTTPConnection) -> None:
     path = connection.url.path
     if path.startswith(PLUGIN_ROUTES):
         if path.startswith(f"{PLUGIN_ROUTES}{plugin}/"):
-            return  # the plugin's own route, which checks that the project enables it
+            return
         raise _refused(f"a page of plugin {plugin} reaches only its own routes under {PLUGIN_ROUTES}{plugin}/")
     endpoint = connection.scope.get("endpoint")
     needs = bridge_reads().get(endpoint) if connection.scope.get("method") == "GET" else None  # pyright: ignore[reportArgumentType]

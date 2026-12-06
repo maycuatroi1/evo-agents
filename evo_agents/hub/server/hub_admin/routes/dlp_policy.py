@@ -1,13 +1,4 @@
-"""A project's data loss prevention policy, its routes, and its enforcement before a model call leaves the hub
-(``evo_agents.hub.dlp``, ``docs/hub.md``, section "Data loss prevention").
-
-GET /v1/projects/{p}/dlp-policy gives a reader the policy and its counts; PUT sets it, for the project's admin; POST
-/v1/projects/{p}/dlp/inspect gives a reader what the policy makes of a text, as a quick check that counts nothing.
-
-``enforce`` applies the policy of a run's project to the body of a model call, for the gateway route and the hub
-runtime: it gives the body to send, or raises ``Blocked``, and counts in dlp_counts what it redacted or blocked, by
-rule kind. A log line names the kinds and their counts, never a matched value, and so does a refusal.
-"""
+"""The routes of a project's data loss prevention policy."""
 
 from __future__ import annotations
 

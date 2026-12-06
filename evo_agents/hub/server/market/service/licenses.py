@@ -1,25 +1,4 @@
-"""Buying a paid plugin from its seller (plan plugin-market, criterion a7): the buyer's side of
-``evo_agents.hub.server.seller``.
-
-- GET /v1/market/hub: the hub's stable id, ``hub_`` and 32 hex digits, made the first time it is asked for
-  (``hub_identity``); a seller's licence names it, and the seller serves the bundle to that hub alone;
-- POST /v1/market/{source}/{plugin}/buy (hub admins): order a paid plugin of a market for ``months`` months from the
-  seller the market lists for it, with a contact. The order carries the hub's id and address; the seller answers its
-  number, the total and how to pay it (a bank transfer), which the hub shows. The order's secret is sealed with the
-  hub's key (EVO_HUB_SECRETS_KEY, 503 without one). A signer the hub does not trust for the publisher yet is a 409
-  unless the admin confirms it (``trust_publisher``), as an install from a market is;
-- GET /v1/market/licenses (hub admins): the hub's orders and licences, never their secrets or tokens;
-- POST /v1/market/licenses/check (hub admins): check now what the job hub.market_licenses checks every hour.
-
-``check_licenses`` asks each seller about the hub's open orders. A paid one carries its licence, which the hub checks
-offline against the keys the market's index lists for the seller, for this hub and plugin, and keeps. A plugin a
-licence covers today is then downloaded from the seller with that licence, checked as any bundle is, and installed as
-the admin who ordered it; one turned off when its licence lapsed is turned on again. REMIND_DAYS before the last
-licence of an installed plugin ends, the hub admins get a notice ``market_license_expiring``; GRACE_DAYS after it ends
-the plugin is turned off on the whole hub, its config kept (``plugins.disabled_reason`` starting LAPSED), and a
-notice ``plugin_disabled`` says so; a renewal turns it on again. ``POST /v1/plugins/{name}/install`` refuses a bought
-plugin no licence covers. Every licence received or lapsed is audited.
-"""
+"""Buying a paid plugin from its seller and keeping its licences."""
 
 from __future__ import annotations
 
@@ -281,7 +260,7 @@ async def _install(hub: Installing, transport, hub_ref: str, row, done: Checked)
         plugin = await find(conn, row.plugin, lock=True)
         if plugin is not None and plugin.installed_version is not None:
             if plugin.disabled_reason is None or not plugin.disabled_reason.startswith(LAPSED):
-                return  # running, or turned off for another reason that a hub admin settles
+                return
             placer = await _placer(conn, row)
             await set_installed(conn, placer, plugin, plugin.installed_version, upgrade=False)  # pyright: ignore[reportArgumentType]
             done.installed.append(row.plugin)

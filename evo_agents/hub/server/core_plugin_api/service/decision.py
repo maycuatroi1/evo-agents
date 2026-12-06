@@ -1,22 +1,4 @@
-"""What a core plugin that sends a project's text out reads and writes (API 1.6, the review queue's ``rules`` 1.7): why a run failed, the open items of
-the knowledge graph's review queue, what people corrected in their sessions, and the rules the project accepted, and,
-in return, the cause of a failed run, a decision on the graph and the dismissal of a review item.
-
-The plugin declares the sinks it sends text through in its manifest (key ``egress``, ``Plugin.egress``). Every text
-read names one, or the plugin's only one, and returns only the items whose label the project's policy lets that sink
-read: the sink is one the project declares in knowledge.yaml ``policy.sinks`` (and does not close), and its clearance
-covers the item's label under ``Policy.allows``, the rule ``evo_agents.hub.curator.judges.codex_cleared`` applies to Codex. An
-item without a readable label counts as the highest of the project. A project without the sink gets an empty result
-that says why, and a plugin that declares no egress is refused, for the writes too. Text is redacted
-(``evo_agents.hub.redact``) and cut before it leaves. The review queue is read through the sink's own ceiling, as the
-tools of the graph read through a sink: a node above its clearance is not there.
-
-The writes act as the plugin, never as a member: a decision or a dismissal names the plugin as its actor
-(migration 0174) and the audit row names it. A cause is changed only when the hub guessed it (a worker's cause is never
-overwritten), the run's event says by which plugin, model and confidence and from which cause, and the cause stays
-a guess. Writers undo each of them from the web and the CLI (``evo_agents.hub.server.kg_decisions``,
-``kg_review`` and ``run_cause``). Private to ``core_plugin_api``.
-"""
+"""What a core plugin that sends a project's text out reads and writes, cleared per egress sink (API 1.6 and 1.7)."""
 
 from __future__ import annotations
 
@@ -507,7 +489,7 @@ async def decide_graph(
         target=f"{project} decision={number} action={action} plugin={plugin.id}",
         project_id=project_id,
     )
-    if not propose:  # the active decisions changed: the next build applies them
+    if not propose:
         await queue_if_configured(JobQueue.in_transaction(), conn, project_id, project)
     return DecisionTaken(number, kind, state, rev + 1)
 

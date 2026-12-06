@@ -13,13 +13,13 @@ from pydantic import BaseModel, Field
 from evo_agents.hub.server.errors import ErrorBody
 from evo_agents.hub.server.systems.models.work_status import WorkStatus, WorkWaiting
 
-MAX_ID = 2**63 - 1  # bigint
-MAX_TRACES = 200  # traces a list or the metrics read at most
-MAX_WINDOW_TRACES = 2000  # traces the spread of a window reads at most, the newest first
+MAX_ID = 2**63 - 1
+MAX_TRACES = 200
+MAX_WINDOW_TRACES = 2000
 MAX_DAYS = 365
 MAX_HOURS = 24 * 30
-RESUME = "evo.resume_of_run_id"  # the attribute of an invoke_agent span of a run that goes on in a session
-SHOWN_ATTRIBUTES = ("gen_ai.",)  # the attributes a reader without a grant on a span's project still sees
+RESUME = "evo.resume_of_run_id"
+SHOWN_ATTRIBUTES = ("gen_ai.",)
 
 TraceId = Annotated[int, Path(ge=1, le=MAX_ID)]
 READ_REFUSALS: dict[int | str, dict[str, Any]] = {403: {"model": ErrorBody}, 404: {"model": ErrorBody}}

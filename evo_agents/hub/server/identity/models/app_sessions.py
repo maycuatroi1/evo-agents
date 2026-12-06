@@ -6,14 +6,14 @@ from datetime import datetime
 
 from pydantic import BaseModel, Field
 
-HOST_PREFIX = "app:"  # the host of an app session's tokens row: app:<name>
+HOST_PREFIX = "app:"
 SECRET_PREFIX = "evk_"
 SECRET_BYTES = 32
 SIGNATURE_HEADER = "X-Evo-App-Signature"
 TIMESTAMP_HEADER = "X-Evo-App-Timestamp"
-WINDOW = 300  # seconds a signature lives either side of the hub's clock
+WINDOW = 300
 APP_NAME = r"^[a-z][a-z0-9-]{1,38}$"  # starts with a letter: ``_<app>`` is never the ``_<id>`` of auth's move_aside
-HANDLE = r"^[A-Za-z0-9][A-Za-z0-9-]{0,59}$"  # the login part the app asks for; with ``_<app>``, 100 characters at most
+HANDLE = r"^[A-Za-z0-9][A-Za-z0-9-]{0,59}$"
 REFUSED = "the app's signature does not hold: sign the request with the app's secret"
 
 

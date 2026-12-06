@@ -14,9 +14,9 @@ from evo_agents.hub.server.runs.models import AccountName
 from evo_agents.hub.server.runs.models.placement import HubPlaced
 
 REASON_CHARS = 600
-OLD_VALUE_CHARS = 300  # how much of the old verify or what the Decision line keeps, to undo the edit by
-OLD_VALUES_CHARS = 2400  # how much of them all it keeps when one call edits many steps, shared out among them
-MAX_EDITS = 50  # steps one call may edit
+OLD_VALUE_CHARS = 300
+OLD_VALUES_CHARS = 2400
+MAX_EDITS = 50
 STEP_REASON_CHARS = 300
 Reason = Annotated[str, Field(min_length=1, max_length=REASON_CHARS, description="why, for the Decision: line")]
 

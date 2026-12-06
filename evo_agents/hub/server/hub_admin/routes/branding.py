@@ -1,20 +1,4 @@
-"""The branding of the hub (criterion a11 of plan hub-agent-plugins; ``evo_agents.hub.branding``).
-
-- GET /v1/branding, without a credential, since the sign-in page shows it: the product's name, the URLs of the logo
-  and the favicon, and the colours set for each theme, null or empty for what is unset, where the web keeps its own.
-  GET /v1/branding/logo and /v1/branding/favicon serve the images; their URLs carry a part of the image's SHA-256, so
-  a browser may keep them, and an image that is not set is a 404.
-- GET and POST /v1/admin/branding, GET .../versions and POST .../rollback: the layer, for hub admins, versioned as
-  ``hub_admin.service.settings`` keeps it. A write that would leave a pair of web/DESIGN.md under its contrast, in either theme, is
-  refused (422) naming the pair, its colours and its ratio; a colour is kept in lower case.
-- PUT /v1/admin/branding/logo and /favicon: a PNG, JPEG or WebP image (the favicon may also be an ICO) of at most
-  MAX_IMAGE_BYTES, as base64 in JSON and checked by its first bytes. The hub stores it in the blob store as a blob of
-  kind branding-image that it holds itself, then writes the next version with the image set. A write that unsets logo
-  or favicon brings back the web's own mark or favicon.
-
-The images served are kept in this process by their SHA-256 (at most CACHED of them), so the public routes do not
-reach the blob store on every request.
-"""
+"""The hub's branding routes."""
 
 from __future__ import annotations
 

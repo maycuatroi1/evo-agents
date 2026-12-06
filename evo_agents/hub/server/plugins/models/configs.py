@@ -12,7 +12,7 @@ from evo_agents.hub.server.base.models import StrictModel
 from evo_agents.hub.server.credentials.models.sealing import plugin_config_aad
 from evo_agents.plugins import config as plugin_config
 
-MAX_FIELDS = 200  # fields one write sets or unsets
+MAX_FIELDS = 200
 NO_KEY = (
     "this hub keeps no secrets: it needs EVO_HUB_SECRETS_KEY, the key that seals them; ask its operator to set it "
     "(docs/credentials.md); nothing changed"

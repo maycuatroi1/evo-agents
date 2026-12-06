@@ -14,7 +14,7 @@ from evo_agents.hub.server.srs.repository.store import DocumentRow, VersionRow
 from evo_agents.hub.tables import core as tables
 
 WITHDRAWN = "withdrawn"
-LAST_STATES = ("superseded", WITHDRAWN)  # a version in one never changes state again
+LAST_STATES = ("superseded", WITHDRAWN)
 
 
 async def submit_version(conn: AsyncConnection, version_id: int) -> None:
@@ -147,7 +147,7 @@ async def resolve_thread(
     c = tables.srs.comments
     held = and_(c.c.id == comment_id, c.c.document_id == doc.id)
     above = (await conn.execute(select(c.c.parent_id).where(held))).scalar()
-    if above is not None:  # an answer: its thread is its root's
+    if above is not None:
         comment_id = above
         held = and_(c.c.id == comment_id, c.c.document_id == doc.id)
     if reopen:

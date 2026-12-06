@@ -1,58 +1,5 @@
-"""Which of its owner's accounts a run gets for each variable (``docs/credentials.md``, section "Accounts"), chosen in
-the transaction of ``credentials.lease_credentials`` that leases them, while the run's row is locked.
-
-``choose_accounts`` takes the env secrets the run may be leased (``share_leases``: the owner's, bound to the run's
-project on any of their workers or on this one, live and not past their end, and those other members shared with the
-owner that their shares lend now; for a run of the Curator only those its charter lists) and gives back one for each
-variable:
-
-0. the secret a share for this run alone lends (``share_leases.for_run``): the value an admin of the project gave for
-   it in answer to its credential request, which comes before any other for its variable;
-1. the account the run took already (run_accounts), the one its owner picked when dispatching it among them, or the
-   one the run it resumes took, while it is still one of those secrets: a run keeps its account on every ask for its
-   leases, whatever happened to the account since, except one it keeps from the run it resumes, not picked by hand,
-   that cools now (``left_cooling``: the run waited for an account, and takes the one ready); else the secret of a
-   lease the run holds for that variable. A
-   shared account picked by hand is one of them only while its share lends it: meanwhile the next tiers choose;
-2. else among the accounts bound to this worker (for a run of the Curator: the accounts its charter lists), then
-   among the others bound to the project, by the strategy of the owner's policy for the project
-   (``evo_agents.hub.accounts.pick``), skipping each account its owner paused or that cools down; then, the same way,
-   among the accounts shared with the owner (how ``shared``): the owner's own come first;
-3. else, when every account of the owner's left cools down, the one whose cooldown ends first, and a ``system`` event
-   of the run says so; when every account is paused, none, and an event says that.
-
-The accounts of an agent profile (``agent_accounts``) come in the same list, and ``credentials.survey_run`` leaves out
-of it every secret of the dispatcher for a variable the agent has an account for on this worker, so a variable's group
-is the agent's or the member's, never both. An agent's accounts are chosen by DEFAULT_POLICY (its strategy, cooldown,
-failover and ``max_failovers``), and those of an account pool by the pool's strategy and quota-pacing thresholds
-(``pools``, DEFAULT_POLICY for the rest), by the same tiers (all of them are bound to this worker), and fail over among
-the agent's accounts alone. Every account of the agent for a variable past its end (``ended``): the run gets none for
-it, and an event says so.
-
-Quota-pacing weighs the usage windows of each account (``accounts.last_usage``), its weekly budget's window replacing
-the ``seven_day`` one where the owner set one (``budgets``).
-
-Each event names an account by its secret's id, never its name: the run's log is read by every reader of the project.
-
-Two runs asking at once cannot take the same turn of a rotation: before it reads them, the ask creates the accounts
-rows of the secrets it weighs (none existing) and locks them, in the order of their ids, until it commits.
-
-``fail_over`` is what the hub does when a run's account hits its usage limit (``rate_limits``): the account cools down
-until the reset its runtime gave, else for the policy's ``cooldown_seconds``; then, unless the account was picked by
-hand, the policy turns failover off or the run failed over ``max_failovers`` times already, the run takes the next
-ready account by the same tiers and strategy, its run_accounts row moves to it and counts one more failover. With no
-account ready it stays and stops, and the answer says when the first one is ready again.
-
-An OAuth account whose refresh the token endpoint refused (``refresh``: the refresh token was revoked or has ended)
-needs a new sign-in: ``mark_relogin`` puts it in a cooldown that lasts ``RELOGIN_SPAN``, with the reason
-``RELOGIN_REASON``, and ``fail_over_relogin`` moves the runs that held it to another account as ``fail_over`` does.
-The member ends the cooldown by running ``evo-agents hub account oauth-login`` again
-(``repository.choice.clear_relogin``).
-
-Any other cooldown ends when the owner resumes the account (``evo-agents hub account resume``,
-``repository.choice.end_cooldown``): a usage limit that reset early, or a token renewed after a refused one, needs no
-wait and no new sign-in.
-"""
+"""Which of its owner's accounts a run gets for each variable, and its failover (``docs/credentials.md``, section
+"Accounts")."""
 
 from __future__ import annotations
 
@@ -175,7 +122,7 @@ def _decide(
 
 
 async def _ended_event(conn: AsyncConnection, run: Run, env_var: str) -> None:
-    from evo_agents.hub.server.runs.service.state import write_event  # it imports the routes that import this module
+    from evo_agents.hub.server.runs.service.state import write_event
 
     handle = getattr(run, "profile", None)
     text = f"every account of agent @{handle} for {env_var} has ended: the run gets none, and not its dispatcher's"
@@ -206,19 +153,19 @@ async def choose_accounts(
     states = await _lock_accounts(conn, ids) if ids else {}
     kept = await repository.kept(conn, run.id)
     for env_var in await repository.left_cooling(conn, run.id) if kept else ():
-        kept.pop(env_var, None)  # it waited for an account: the one ready now, not the one it left cooling
+        kept.pop(env_var, None)
     member = await repository.account_policy(conn, run.owner_id, run.project_id)
     chosen: list[Secret] = []
     for env_var in sorted(set(by_var) | set(ended)):
-        if env_var not in by_var:  # every account of the agent for it has ended, and the dispatcher's is not leased
+        if env_var not in by_var:
             await _ended_event(conn, run, env_var)
             continue
-        owned = follows_default(by_var[env_var][0])  # an agent's or a pool's accounts, never by a member's policy
+        owned = follows_default(by_var[env_var][0])
         context = (await _policy_of(conn, run, by_var[env_var][0], member), run.curator is not None and not owned)
         choice = _decide(env_var, by_var[env_var], states, kept.get(env_var), held, context)
         if choice.note is not None:
             from evo_agents.hub.server.runs.service.state import (
-                write_event,  # it imports the routes that import this module
+                write_event,
             )
 
             await write_event(conn, run.id, {"text": choice.note, "env_var": env_var, "secret_id": _id(choice)})
@@ -238,7 +185,7 @@ def _why_not(how: str | None, policy: dict, failovers: int, whose: str = "its ow
     if how == "manual":
         return "its account was picked by hand"
     if not policy["failover"]:
-        policy_of = "the owner's" if whose == "its owner's" else whose  # the words a member's run always had
+        policy_of = "the owner's" if whose == "its owner's" else whose
         return f"{policy_of} policy turns failover off"
     if failovers >= policy["max_failovers"]:
         return f"it failed over {failovers} times, the most {whose} policy allows"
@@ -251,7 +198,7 @@ async def fail_over(
     resets_at, reason = limit
     own = [s for s in secrets if s.kind == "env" and s.env_var == env_var]
     held = next((s for s in own if s.id == current), None)
-    owned = held is not None and follows_default(held)  # an agent's accounts: DEFAULT_POLICY, a pool's: its own
+    owned = held is not None and follows_default(held)
     policy = (
         await _policy_of(conn, run, held)
         if held is not None and owned

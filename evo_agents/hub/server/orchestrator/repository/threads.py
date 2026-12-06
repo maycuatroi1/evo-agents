@@ -14,9 +14,8 @@ from evo_agents.hub.runs import core as runs
 from evo_agents.hub.system import context as system_context
 from evo_agents.hub.tables import core as tables
 
-# the states of a run that should move: a run that waits for an answer, parked or waiting, is quiet by design
 MOVING_STATES = ("queued", "leased", "running", "verifying")
-RECOVERABLE = (triage_rules.FAILED, triage_rules.STALE)  # the rules whose thread a later done run of its agent closes
+RECOVERABLE = (triage_rules.FAILED, triage_rules.STALE)
 
 
 async def login(conn: AsyncConnection, user_id: int) -> str:

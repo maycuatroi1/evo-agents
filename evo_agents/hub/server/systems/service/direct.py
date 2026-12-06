@@ -1,14 +1,4 @@
-"""Work a direct chat hands an agent system (``docs/hub.md``, Direct chats and Work chats). A person's message in a
-direct chat, Home's included, that mentions agents the chat does not have goes, for each of them that is in an agent
-system (``system_traces.system_for``), to the system's entry agent instead of to the agent: in the person's direct
-chat with the entry agent (this chat when it is the entry agent's), as the person's message there, whose run opens a
-trace (``system_traces.join``). That trace's work chat (``work_chats.open_work``) gets a copy of the message on its
-main line, and the entry agent hands the work on from there; the agents named are not woken. The mention of each
-keeps the entry agent's run, or why it made none.
-
-An agent of no system, or of a system with no entry agent, still opens the group of the thread (``chats.service.groups``),
-and a group a thread opened before is left as it is: only the agents of no system go to it.
-"""
+"""Work a direct chat hands an agent system, through its entry agent (``docs/hub.md``, Direct chats and Work chats)."""
 
 from __future__ import annotations
 

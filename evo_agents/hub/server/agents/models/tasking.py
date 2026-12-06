@@ -2,4 +2,4 @@
 
 from __future__ import annotations
 
-HUB = "hub"  # profile runs_on of an agent whose turns the hub takes (profiles.RUNS_ON)
+HUB = "hub"

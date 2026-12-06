@@ -1,6 +1,5 @@
 """The job of the night shift: ``fire_schedules`` (the job hub.fire_schedules) and the gate it and the other jobs of the
-night queue their runs through (``gate_of``). The package's docstring says what the job does; ``repository.shift``
-reads the schedules due."""
+night queue their runs through (``gate_of``); docs/curator.md, The night shift, says what the job does."""
 
 from __future__ import annotations
 
@@ -142,8 +141,8 @@ async def _outside_window(conn: AsyncConnection, due, *, quiet: bool, any_hour: 
 
 
 async def gate_of(conn: AsyncConnection, due, *, figures_first=False, any_hour=False, beside=False, on_demand=False):
-    from evo_agents.hub.server.collect import Gate, ensure_figures  # it queues runs through this module
-    from evo_agents.hub.server.outcomes import check_circuit  # it pauses through this module
+    from evo_agents.hub.server.collect import Gate, ensure_figures
+    from evo_agents.hub.server.outcomes import check_circuit
 
     found = await store.lock_schedule(conn, due.id)
     if found is None:
@@ -201,21 +200,21 @@ async def project_gate(conn: AsyncConnection, project_id: int):
 
 
 async def _fire(conn: AsyncConnection, due, *, curator_app: bool) -> str:
-    from evo_agents.hub.server.changes.service.shift import (  # it queues runs through this module
+    from evo_agents.hub.server.changes.service.shift import (
         queue_builder,
         queue_judge,
     )
-    from evo_agents.hub.server.collect import queue_review  # it queues runs through this module
-    from evo_agents.hub.server.evolve.service.runs import queue_evolve  # it queues runs through this module
-    from evo_agents.hub.server.history.service.runs import queue_history  # it queues runs through this module
-    from evo_agents.hub.server.probes.service.runs import queue_probe  # it queues runs through this module
-    from evo_agents.hub.server.replays.service import queue_replay  # it queues runs through this module
+    from evo_agents.hub.server.collect import queue_review
+    from evo_agents.hub.server.evolve.service.runs import queue_evolve
+    from evo_agents.hub.server.history.service.runs import queue_history
+    from evo_agents.hub.server.probes.service.runs import queue_probe
+    from evo_agents.hub.server.replays.service import queue_replay
 
     word, gate = await gate_of(conn, due, any_hour=True)
     if gate is None:
         return word
     infra = await infra_of(conn, due, due.now)
-    if infra.hub is not None:  # every kind of run uses the hub
+    if infra.hub is not None:
         return "infra"
     gate = replace(gate, avoid=infra.avoid)
     body, held = due.body, bool(infra.avoid)
@@ -229,16 +228,15 @@ async def _fire(conn: AsyncConnection, due, *, curator_app: bool) -> str:
         return "builder"
     if not infra.holds(body, "replay") and await queue_replay(conn, due, gate) is not None:
         return "replay"
-    if not gate.inside:  # the night's plans wait for the window
+    if not gate.inside:
         return "infra" if held else "outside"
     night, duty, budget = gate.night, gate.duty, gate.budget
     plan, why = (None, "held off") if infra.holds(body, "plan") else await _next_plan(conn, gate.access, body, duty)
     if plan is None:
-        # the probes queue after every other kind of the night
         if not infra.holds(body, "probe") and await queue_probe(conn, due, gate) is not None:
             return "probe"
         if not infra.holds(body, "evolve") and await queue_evolve(conn, due, gate) is not None:
-            return "evolve"  # the run of an evolution an owner started, which waited for the gate
+            return "evolve"
         if held:
             log.info(
                 "night shift holds off a failing dependency",
@@ -249,7 +247,7 @@ async def _fire(conn: AsyncConnection, due, *, curator_app: bool) -> str:
         return "no_plan"
     try:
         run_id = await _queue(conn, due, night, duty, plan, budget)
-    except IntegrityError:  # a dispatch of the plan got in first, though the plan's lock is held: try next minute
+    except IntegrityError:  # another dispatch of the plan won the race: try next minute
         return "no_plan"
     log.info(
         "night shift queued a run",
@@ -266,7 +264,7 @@ async def fire_schedules(engine: AsyncEngine, *, curator_app: bool, now: datetim
         try:
             async with engine.begin() as conn:
                 outcomes[await _fire(conn, row, curator_app=curator_app)] += 1
-        except Exception:  # one schedule failing leaves the others their turn
+        except Exception:
             log.exception("a schedule failed", extra={"project": row.project, "schedule_id": row.id})
             outcomes["failed"] += 1
     return dict(sorted(outcomes.items()))

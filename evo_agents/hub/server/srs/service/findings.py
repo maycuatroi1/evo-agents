@@ -1,36 +1,4 @@
-"""The conflicts @ba finds in a document, and the gate a version's approval goes through (criteria a4 and a5 of plan
-srs-conflicts-and-tasks).
-
-A finding (srs_findings) is one conflict of a document: the version it was found on, the item it is about (none for
-the whole document), its kind (duplicate, contradiction, kg_conflict, overlap), its level (info, advisory, decide), the
-sources that show it, a summary, and its status: open, resolved or waived. Without a source there is no conflict: a
-finding names at least one, and the hub looks each up before it writes anything: a code some item of the project holds
-(a use case's, or any coded item's, of any document), the id of a node of the project's knowledge graph on the hub,
-or a path a File or Document node of that graph carries (``repo:path``, or the path alone), the graph read as the
-agent of the run reads it (``plugin_calls.CoreContext.graph_refs``). A finding carries the label of its document, and
-keeps the author emails of the newest commits of the files its sources name, as that lookup found them
-(``commit_authors``): whom its settle chat invites (``settle``). No route returns them.
-
-The agent of a run of @ba writes them with the tool srs__finding (``agent``): it records one, resolves or waives an
-open one, and reopens one settled at most REOPEN_HOURS ago. A resolution says how it was settled and names either
-the member who settled it (with the link of the chat message) or, settled from the graph, the sources that settled it,
-which may also be a later version of the document; a waiver says why. An admin of the project waives an open finding
-with a reason (``routes``, ``evo-agents hub srs waive``), and every member with a grant reads them
-(``evo-agents hub srs findings``). An archived document takes none of these writes (``store.writable``).
-
-``approval_hold`` is the gate of an approval (``reviews.review``): a version is not approved while its document has an
-open finding of level decide, whatever version it was found on, or while @ba's review of the version's current round
-(srs_versions.review_run_id, ``auto_review``) is queued or running. A review that failed, was cancelled or was lost
-holds nothing, nor does a round no review was handed for; a request for changes is never held. The refusal names each
-open finding with its chat link: the first message of the settle chat it is settled in while it is open (``settle``
-sets it when it opens the chat), the message that settled it once one did.
-
-The approval of one use case (``reviews.review_use_case``) goes through the same gate narrowed to it (``Case``): only
-the open findings of level decide about the use case, a business rule under it, or no item at all (the whole document)
-hold it, and @ba's review of the version's round or of the round of the use case's revision sent on its own. A finding
-about another use case, or about a section, a screen, an NFR or a CBR, holds that use case's approval no more: it still
-holds the version's.
-"""
+"""The conflicts @ba finds in a document, and the gate a version's or a use case's approval goes through."""
 
 from __future__ import annotations
 
@@ -59,13 +27,13 @@ from evo_agents.hub.tables.areas.srs import (
 )
 
 RESOLVED, WAIVED = "resolved", "waived"
-DECIDE = "decide"  # the level whose open findings hold approval
-REOPEN_HOURS = 24  # how long after it was settled a finding may be reopened
-MIN_OPTIONS, MAX_OPTIONS, MAX_OPTION_CHARS = 2, 4, 300  # the choices of a finding, when it has any
-OPTION_KEYS = "ABCD"  # how the reviewer sees the choices, in their order
-SHOWS = ("node", "code", "path")  # the kinds of source that show a conflict; a version of the document only settles one
+DECIDE = "decide"
+REOPEN_HOURS = 24
+MIN_OPTIONS, MAX_OPTIONS, MAX_OPTION_CHARS = 2, 4, 300
+OPTION_KEYS = "ABCD"
+SHOWS = ("node", "code", "path")
 LINK = re.compile(r"^(https?://|/)\S+$")
-ACTIONS = {  # what srs__finding takes for each action: (required, also allowed)
+ACTIONS = {
     "record": (("kind", "level", "summary", "sources"), ("version", "item", "options")),
     "resolve": (("finding", "resolution"), ("settled_by", "chat_link", "sources")),
     "waive": (("finding", "resolution"), ("settled_by", "chat_link")),
@@ -228,9 +196,9 @@ class NewFinding:
     level: str
     summary: str
     sources: list[Source]
-    version: int | None = None  # the latest when None
-    item: str | None = None  # a code, an alias or a key; the whole document when None
-    options: tuple[str, ...] = ()  # the choices members pick from, in their order (A, B, ...); none when empty
+    version: int | None = None
+    item: str | None = None
+    options: tuple[str, ...] = ()
 
 
 async def record(
@@ -273,7 +241,7 @@ async def record(
 class Settling:
     status: str
     resolution: str
-    settled_by: int | None = None  # a member; None when settled from the graph, or waived by @ba
+    settled_by: int | None = None
     sources: list[Source] = field(default_factory=list)
     chat_link: str | None = None
 

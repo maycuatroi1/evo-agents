@@ -1,20 +1,4 @@
-"""The quota a provider account has left, read from its provider and kept as the account's last usage
-(``docs/credentials.md``, section "Provider accounts"; the providers, their APIs and windows: ``evo_agents.hub.quota``,
-``QUOTA_APIS``: Z.ai's Coding Plan and Kimi Code).
-
-``fetch`` calls GET ``<origin><path>`` of the provider's ``QuotaApi`` with the account's key (a Bearer token or
-``x-api-key``), the origin being the scheme, host and port of its base URL. It checks the URL again and calls the
-address it checked, with the host name in the Host header and in TLS, follows no redirect, waits at most TIMEOUT_S
-seconds and reads at most MAX_BODY_BYTES, as ``probe`` does. ``repository.quota.keep`` stores what it read in
-``accounts.last_usage`` and ``last_usage_at``, replacing the last usage whole: the provider's answer is all of it. A
-window used up (100%) is a limit: the account cools down until that window resets (reason ``quota_reason``), so no
-run takes it before; a later read with room again ends that cooldown, and no other.
-
-``refresh`` reads and keeps the quota of one account whose key it opens (a member's or an agent's); POST
-/v1/provider-accounts/{name}/quota and the route of an agent's provider account call it, ``GatewaySync`` every
-``gateway.models.sync.QUOTA_INTERVAL`` seconds and after a sweep took back the keys of runs that ended (``refresh_all``). An error is made
-for a member to read: no answer, the status and what the endpoint said (``probe.sanitized``), never the key.
-"""
+"""The quota a provider account has left, read from its provider and kept as its last usage."""
 
 from __future__ import annotations
 

@@ -1,7 +1,4 @@
-"""What the routes of ``/v1/workers`` check and decide: the worker a caller owns (404 for any other, as for an id the
-hub never gave out), making a worker and its token, listing and showing workers, drain, Update now, Install
-browser, who may dispatch to a worker, its settings, and its revocation (``end_worker``), which a token's revocation
-does too (``evo_agents.hub.server.identity.routes.tokens``)."""
+"""What the routes of /v1/workers check and decide."""
 
 from __future__ import annotations
 
@@ -85,7 +82,7 @@ async def create_worker(
         **host.model_dump(include={"hostname", "os", "arch", "agent_version"}),
     }
     worker_id = await store.insert_worker(conn, values, project_ids)
-    if worker_id is None:  # another registration took the name meanwhile
+    if worker_id is None:
         raise Conflict(name_taken(name))
     return issued, worker_id
 
@@ -131,7 +128,7 @@ async def set_drain(engine: AsyncEngine, user: Principal, worker_id: int, drain:
             )
         if revoked_at is not None:
             raise Conflict(revoked(worker_id, revoked_at))
-        if (drained_at is not None) != drain:  # drained already, or not drained: nothing changes, nothing is audited
+        if (drained_at is not None) != drain:
             await store.set_drained(conn, worker_id, drain)
             action = audit.WORKER_DRAIN if drain else audit.WORKER_UNDRAIN
             await Auditor(conn, None, user).record(action, target(worker_id, name, owner))
@@ -164,9 +161,7 @@ async def set_dispatch_from(engine: AsyncEngine, user: Principal, worker_id: int
             raise Forbidden(f"only {owner}, who owns worker {worker_id}, may set who dispatches to it")
         if revoked_at is not None:
             raise Conflict(revoked(worker_id, revoked_at))
-        if (
-            await store.dispatch_from(conn, worker_id) != value
-        ):  # the value it has already: nothing changes or is audited
+        if await store.dispatch_from(conn, worker_id) != value:
             await store.set_dispatch_from(conn, worker_id, value)
             action = audit.WORKER_DISPATCH_FROM
             await Auditor(conn, None, user).record(action, f"{target(worker_id, name, owner)} dispatch_from={value}")
@@ -179,7 +174,7 @@ def wanted_settings(body: WorkerUpdate) -> dict:
     for field in ("labels", "taints", "plugins"):
         if field in wanted:
             wanted[field] = unique(wanted[field])
-    if "projects" in wanted:  # the projects a worker serves are a set: their order says nothing
+    if "projects" in wanted:
         wanted["projects"] = sorted(set(wanted["projects"]))
     return wanted
 
@@ -195,13 +190,13 @@ async def update(engine: AsyncEngine, user: Principal, worker_id: int, body: Wor
         projects = await project_store.served(conn, worker_id)
         now = {**await store.settings(conn, worker_id), "projects": list(projects)}
         changed = {field: value for field, value in wanted.items() if value != now[field]}
-        if changed:  # the values it has already: nothing changes, nothing is audited
+        if changed:
             if "name" in changed and await store.name_taken(conn, owner_id, changed["name"], besides=worker_id):
                 raise Conflict(name_taken(changed["name"]))
             if "projects" in changed:
                 await serve(conn, user, worker_id, name, projects, changed["projects"])
             columns = {field: value for field, value in changed.items() if field != "projects"}
-            if columns and not await store.set_settings(conn, worker_id, columns):  # another worker took the name
+            if columns and not await store.set_settings(conn, worker_id, columns):
                 raise Conflict(name_taken(changed["name"]))
             changes = " ".join(f"{field}={shown(now[field])}->{shown(value)}" for field, value in changed.items())
             await Auditor(conn, None, user).record(audit.WORKER_UPDATE, f"{target(worker_id, name, owner)} {changes}")
@@ -234,7 +229,6 @@ async def end_worker(
     actor_id, actor_token = (None, None) if actor is None else (actor.user_id, actor.token_id)
     await store.revoke(conn, worker_id, token_id)
     released = await release_runs(conn, worker_id, f"its worker {name} {why}")
-    # The runs it released gave theirs back as they moved; this takes the rest, of runs that left it otherwise.
     await lease_ending.end_leases(
         conn, worker_id=worker_id, actor_id=actor_id, token_id=actor_token, by="worker-revoked"
     )

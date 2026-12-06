@@ -1,24 +1,4 @@
-"""Bridges of group chats to groups of a core plugin's channel (``docs/chat-bridges.md``): POST
-/v1/chats/{id}/bridges/code and DELETE /v1/chats/{id}/bridges/{bridge_id}, and the queries ``core_plugin_api``'s
-``bridge_*`` functions go through.
-
-A chat admin (an admin of every project of the chat's agents, as setting its level needs) makes a one-time code from a
-web session for a kind of channel a core plugin contributes, once every one of those projects enables that plugin and
-grants it chats:read and chats:write. A machine token cannot make one, so a token that leaked cannot bridge a chat to a
-group of its own. The plugin redeems the code from the group (``bridge_link``) while that session lives and the person
-who made it is still a chat admin; a group bridges one chat at a time. A bridge comes off from the web or the CLI (a
-chat admin), from the group (the plugin, ``via`` bot) or by a hub admin; each link and unlink is audited. The same
-people pause a bridge or make it active again, and set the bound on the turns of bots in one thread of its group
-(PATCH /v1/chats/{id}/bridges/{bridge_id}, ``change_bridge``, audited as chat.bridge_set): a paused bridge sends
-nothing of the chat out (``core_plugin_api``'s ``bridge_message`` reads None), while what its group writes still comes
-in; the bound is the key ``bot_turns`` of the bridge's state, which the group's own command sets too.
-
-What a bridge carries: a message of the chat goes out (``chat_bridge_events``) when the sink of kind channel of the
-bridge's kind allows its label in every project the label names (``chats.service.access.channel_cleared``), its text
-redacted and with the files its author attached alone, never a run's outputs; a message of the group comes in as the
-member the plugin finds for its sender, through the code of POST /v1/chats/{id}/messages, with ``via`` the bridge's
-kind. ``chat_bridge_messages`` maps the ids both ways, so a reply threads in the group and in the chat.
-"""
+"""Bridges of group chats to groups of a core plugin's channel (docs/chat-bridges.md)."""
 
 from __future__ import annotations
 
@@ -68,7 +48,7 @@ async def _granted(conn: AsyncConnection, plugin: str, project_id: int) -> bool:
 
 
 async def _bridgeable(conn: AsyncConnection, user: Principal, chat: ChatAccess, kind: str) -> str:
-    if chat.kind not in (chats.GROUP, chats.WORK):  # a work chat is a group chat the hub opened
+    if chat.kind not in (chats.GROUP, chats.WORK):
         raise HTTPException(409, f"chat {chat.chat_id} is not a group chat: only a group chat is bridged")
     if not chat.projects:
         raise HTTPException(409, f"chat {chat.chat_id} has no agents: no project's sink could let its messages out")

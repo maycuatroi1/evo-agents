@@ -79,7 +79,7 @@ async def _create(conn: AsyncConnection, user: Principal, access: ProjectAccess,
     may_create(access, body.owner)
     identity_id = await insert_identity(conn, user, access, create, worker.id)
     row = await identities_repository.row(conn, identity_id)
-    assert row is not None  # inserted just now
+    assert row is not None
     return row
 
 

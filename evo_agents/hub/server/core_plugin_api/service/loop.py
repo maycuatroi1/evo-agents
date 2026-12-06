@@ -1,8 +1,4 @@
-"""Reads and helpers of API 1.3 added while the core plugins of evo-agents moved onto the API (plan plugin-market,
-step 5): the audit of what a job or a member did in a project, the run behind a session, notices to a project's
-admins with their details, the goals of a project measured, the test cards of its canvas claims, the plugin's own work
-items of its Loop, the agent types a project enabled, the member a run acts for and a batch of signal values. Private
-to ``core_plugin_api``, which exports each name of ``__all__``."""
+"""Reads and helpers of API 1.3: audit, runs, admin notices, goals, canvas claims, Loop work items and signals."""
 
 from __future__ import annotations
 

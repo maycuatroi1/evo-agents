@@ -1,30 +1,4 @@
-"""The ops threads of a project's default system (plan hub-steward, criteria a8 to a10): what the hub does, with no
-model call, with a batch of the ops queue (``evo_agents.hub.server.ops.repository.batches``) that closed with items left, in the pass of
-the queue (``ops.service.queue.ops_pass``) after it closed the batches whose time came.
-
-Threads. For each ``ready`` batch the hub opens a thread (``orchestrator.open_ops``, rule ops, key ``ops:batch:<id>``)
-in the ops chat ``Ops: <slug>`` of the project's default system, as the person who owns the system (who wrote it),
-and mentions the system's Orchestrator (the profile of its orchestrator node) with a summary of the batch: each item,
-its cause, a diagnosis, and the command of ``evo-agents hub inbox`` that shows it; no transcript. One thread a
-batch, so a new session a batch; the Orchestrator runs by its profile (a worker's runtime or the hub's) under the
-autonomy card of the system's owner, the person at the origin of its work. The batch is then ``running``, its run
-and thread kept. A batch whose cause key closed ``RECURRING_TIMES`` batches in ``RECURRING_DAYS`` days is
-``recurring``: the summary asks the Orchestrator to fix the system (a finding for the Curator, or a task) rather than
-run the work again. In the
-thread the Orchestrator acts by the ops actions (``ops.service.actions``) and the frame of ``orchestrator_actions``, with at
-most one decision of the owner a batch.
-
-Cap and breaker. The runs of the ops threads of a default system spend at most ``limits.ops_daily_usd`` in 24 hours
-(``system_spec.limit_of``; 0, the default, sets no cap): at the cap the hub opens no thread, keeps the batch ``ready``, and sends the project's owner
-one ``ops_cap`` notice a day. A system whose ops are paused (``agent_systems.ops_paused_at``) keeps its batches
-``ready`` too. A running batch is ``done`` once the runs of its thread ended; when the last of them failed of its
-agent (a cause other than the machine's, ``ops_queue.WORKER_CAUSES``), the system counts it (``ops_failures``), and
-at ``BREAKER_FAILURES`` in a row its ops pause (``system_store.set_paused``) and the owner gets an ``ops_paused``
-notice; ``evo-agents hub system ops resume`` resumes them. A run done sets the count back to 0.
-
-Digest. Once a day, the project's owner gets an ``ops_digest`` notice of what tier 0 and the Orchestrator handled
-since the last one (24 hours at most), and what waits on a person and why; none on a day with nothing.
-"""
+"""The ops threads of a project's default system: opening, settling, the cost cap, the breaker and the digest."""
 
 from __future__ import annotations
 
@@ -137,8 +111,6 @@ async def open_batch(conn: AsyncConnection, system: OpsSystem, batch) -> str:
         await savepoint.rollback()
         raise
     if opened is None or opened.run_id is None:
-        # No run took the thread (the lead's pool has no free slot, say): the thread and its refusal go, and the
-        # batch stays ready for the next pass instead of settling done with its items unread.
         await savepoint.rollback()
         return "refused"
     await savepoint.commit()
@@ -230,7 +202,7 @@ async def threads_pass(engine: AsyncEngine) -> dict[str, int]:
         try:
             async with engine.begin() as conn:
                 did.update(await project_pass(conn, project_id))
-        except Exception:  # one project's failure leaves the others their pass
+        except Exception:
             log.exception("ops threads pass failed", extra={"project_id": project_id})
     return dict(did)
 

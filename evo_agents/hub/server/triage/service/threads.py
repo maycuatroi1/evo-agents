@@ -1,49 +1,4 @@
-"""The thread a failed run opens in the triage chat (``evo_agents.hub.tables.areas.triage``), with no model call.
-
-When a run of kind step, plan or author ends ``failed``, ``open_thread`` finds or makes the triage chat of its project
-("Triage: <project>"), one for all its plans and its runs with no plan, with the run's owner and the project's default
-agent in it, and writes the first message of the thread: what the hub knows of the failure (state, cause and whether the
-hub guessed it, error, plan and step, repo and branch, the last verify, links to the run's page, log and diff, and who
-could run it again: ``runs.service.candidates``) and, last, the mention of the agent, which starts a chat run for the
-owner at hop 1 (``chats.service.runs.hand_work``: the writer role and a worker of the owner decide, and a refusal is said in
-the thread). A run has one thread: ``run_triage`` holds it, so a second call finds it. Review, judge,
-chat and local runs open none, so the failure of a chat run of triage starts no triage. The switch of a project is
-``projects.triage_enabled``; the hub's ``chats`` feature must be on. The first message names the plan and the step, so
-each thread says which plan it is about.
-
-Everyone in the project's chat clears its label, which holds the project's default label (``chats.service.access``), so they read
-by grant what is labelled at or below it, as the project's runs on no plan are. A plan whose label is not at or below it
-(a higher level or location, a label that names another project or cannot be read), or that is no longer on the hub,
-keeps a chat of its own, "Triage: <plan>", as every plan had before (``triage.service.chats.apart``): there its failures reach the owners of
-its runs, who could read the plan when they dispatched them. So does a run whose owner the project's chat cannot take
-(an agent of another project invited into it brings a label they do not clear, or the chat is full); a run with no plan
-then opens no thread. The triage chats each plan had before stay as they are, with their threads.
-
-A run the hub stopped on a usage limit or a refused login (cause ``rate_limit`` or ``account_auth``, an ``account_event``
-stop in its log) while no account of its owner for that variable is ready for the project gets the thread and the facts,
-and no agent: the chat run of the agent would take the same accounts (``accounts.service.choice``) and fail at once. The thread
-says when the first of them is ready again.
-
-A run that failed for a program its worker lacks (``triage_rules.lacks_program``) and that no other worker is left to
-take (``runs.service.reroute``) has its agent put on a worker it was tried on, its owner's own before a shared one
-(``triage.service.facts.install_worker``), so the agent installs the program on that machine and runs the run again from there.
-
-A run that stops moving gets a thread too, once (``run_triage`` holds it): one running or verifying that has written
-no event for STALE_MINUTES while its worker still heartbeats, which each pass of the reaper finds (``open_stale``), with
-the cause ``stale``; and one the reaper failed on its last attempt (cause ``lease_lost``), as any failed run. The first
-message of both adds the diagnosis (``triage.service.facts.diagnosis``): the last event, the worker and its last heartbeat, the lease and
-the attempt. The agent of a stale run's thread may ask its worker to stop it (``triage.service.actions``, ``triage/cancel``).
-
-``on_failed`` does it in a savepoint of the caller's transaction: whatever goes wrong inside (a label the owner does
-not clear, a full chat, a database error) rolls back to it and leaves the run failed with the notice it always had.
-
-``project_thread`` is the hub's thread of something that is no failed run, a release cycle that stopped
-(``releases.service.cycles``): the hub writes it in the project's triage chat, with its owner put in it, and mentions no agent,
-since the owner decides. ``asking_thread`` is the same thread with the project's default agent mentioned, and
-``tell_thread`` adds the hub's message to the thread a failed run opened: the triage of a work item of the Loop that
-failed twice (``loop.stall``). ``asking_reply`` adds the hub's message to a thread ``asking_thread`` opened and mentions
-the agent again: a proposal of the Curator open again after a defer (``curator.service.threads``).
-"""
+"""The thread a failed or stale run opens in its project's triage chat, with no model call."""
 
 from __future__ import annotations
 
@@ -111,7 +66,7 @@ async def on_failed(conn: AsyncConnection, found: RunStep) -> Thread | None:
 
 
 async def orchestrated(conn: AsyncConnection, found: RunStep, *, stale: bool) -> Thread | None:
-    from evo_agents.hub.server.orchestrator.service import threads as orchestrator  # it opens its chat here
+    from evo_agents.hub.server.orchestrator.service import threads as orchestrator
 
     if await thread_of(conn, found.run_id) is not None:
         return None
@@ -275,7 +230,7 @@ async def on_stale(conn: AsyncConnection, found: RunStep) -> Thread | None:
     try:
         async with conn.begin_nested():
             return await open_thread(conn, found, stale=True)
-    except Exception as exc:  # a thread is a help: nothing inside it may stop the reaper's pass
+    except Exception as exc:
         log.warning(
             "stale triage thread not opened",
             extra={"run_id": found.run_id, "error": f"{type(exc).__name__}: {exc}"},
@@ -289,7 +244,7 @@ async def open_stale(engine: AsyncEngine, batch: int = STALE_BATCH) -> int:
     opened = 0
     for run_id in found:
         async with engine.begin() as conn:
-            if not await store.lock_stale(conn, run_id):  # it moved, wrote an event or has a thread now
+            if not await store.lock_stale(conn, run_id):
                 continue
             thread = await on_stale(conn, await run_step(conn, run_id))
             opened += thread is not None

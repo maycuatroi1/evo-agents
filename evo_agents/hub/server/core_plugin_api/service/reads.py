@@ -1,8 +1,4 @@
-"""The hub's data as a core plugin reads it (API 1.3): members, runs, grants, plans and their steps, decisions,
-signals, goals, canvas claims, tasks and SRS. Each read names a project that enables the plugin (404 otherwise, with
-the words of ``plugin_config``) and returns frozen values, newest first where an order matters. The rows carry their
-sensitivity label: what a reader may see of them is the plugin's to check, with ``project_access`` and ``restricted``,
-as the hub's routes do. Private to ``core_plugin_api``."""
+"""The hub's data as a core plugin reads it (API 1.3), for a project that enables the plugin."""
 
 from __future__ import annotations
 

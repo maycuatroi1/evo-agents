@@ -1,20 +1,4 @@
-"""The evolve runs of the Curator on the hub: an evolution of a harness in a repo (target ``git``) or of an agent's
-configuration in an agent system (target ``agent_config``), its tasks, its run, its claim and its end
-(``evo_agents.hub.curator.evolve`` holds the model, ``evo_agents.hub.server.evolve.routes`` the routes).
-
-An evolution is a row of curator_evolve_runs. When it starts (``start``), the hub picks its tasks once: light replay
-tasks of the ``select`` split and active probes of the paths it evolves (``evolve.light_tasks``); a task of the holdout
-split is never read. Its run (``queue_run``) is a run of kind evolve, as the night shift's other runs: as the schedule's
-owner, placed on the worker or the pool on duty, with the caps of the night and the cost cap of the charter's
-``evolve.budget``, at most one active run of the kind a project (runs_active_evolve_key). While the night shift's gate
-is shut the evolution stays queued, with why, and the night shift queues its run later (``queue_evolve``); the night
-shift never starts an evolution of its own.
-
-The claim of the run hands its worker the evolution's id and the run's own key (``evolve_claim``), whose SHA-256 alone
-the hub keeps in curator_evolve_runs.evolve_key; the worker reads its inputs and posts its arms, candidates and report
-with that key alone (``evolve.EVOLVE_KEY_HEADER``). A run that ends before its report fails its evolution, with why
-(``evolve_ended``).
-"""
+"""Starting an evolution, queueing its run, and its claim and end."""
 
 from __future__ import annotations
 
@@ -115,11 +99,11 @@ def _values(due, gate, row, runtime: str, model: str | None, budget: dict) -> di
         "mode": "headless",
         "approval": "auto",
         "timeout_s": budget["max_seconds"] + curator.BUDGET_GRACE_SECONDS,
-        "max_attempts": 1,  # an evolution that ends short fails with why: its owner starts another
+        "max_attempts": 1,
         "schedule_id": due.id,
         "schedule_night": gate.night,
         "budget": budget,
-        **({"repos": [{"repo": row.repo, "branch": None}]} if row.repo else {}),  # agent_config works in no repo
+        **({"repos": [{"repo": row.repo, "branch": None}]} if row.repo else {}),
     }
 
 

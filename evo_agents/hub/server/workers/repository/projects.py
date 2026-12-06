@@ -13,7 +13,7 @@ from evo_agents.hub.server.runs.service.kg_duties import kept_by
 from evo_agents.hub.server.security import holds
 from evo_agents.hub.tables import core as tables
 
-NIGHT_SHIFT = "night_shift"  # the kind of schedule the charter of a project's Curator keeps on one worker
+NIGHT_SHIFT = "night_shift"
 WRITER_ROLES = [role for role in ROLES if holds(role, "writer")]
 
 

@@ -1,7 +1,4 @@
-"""The routes of what a review run writes, and of a member's own session that records the same way, and of the
-night's figures (``evo_agents.hub.server.proposals.service.record`` says what each does): POST
-/v1/worker/runs/{id}/findings and .../proposals, POST /v1/projects/{p}/curator/findings and .../proposals, and GET
-.../curator/figures."""
+"""The routes of what a review run or a member's session records, and the night's figures."""
 
 from __future__ import annotations
 

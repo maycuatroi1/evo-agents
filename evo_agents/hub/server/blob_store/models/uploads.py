@@ -13,8 +13,8 @@ from evo_agents.hub.server.base.models import PROJECT_NAME, Sha256
 
 MAX_ITEMS = 1000
 UNAVAILABLE = "the blob store did not answer; nothing was committed and the uploads are kept, try again shortly"
-GLOBAL = "(global)"  # the hub as the holder of blobs in logs and audit rows; no project name has parentheses
-GLOBAL_KINDS = frozenset({"skill-bundle", "plugin-bundle"})  # what the hub holds outside any project: skills, plugins
+GLOBAL = "(global)"  # no project name has parentheses
+GLOBAL_KINDS = frozenset({"skill-bundle", "plugin-bundle"})
 
 ProjectField = Annotated[str, Field(pattern=PROJECT_NAME)]
 
@@ -63,7 +63,7 @@ class Committed(BaseModel):
 @dataclass(frozen=True)
 class Holder:
     project_id: int | None
-    name: str  # the project's, or GLOBAL
+    name: str
 
 
 @dataclass(frozen=True)

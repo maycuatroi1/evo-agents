@@ -1,5 +1,5 @@
 """The refusals that keep the Curator's plans as the hub made them, and what a run of the Curator gets, its judge
-run's key and prompt included (``evo_agents.hub.server.changes.service.job`` describes the design)."""
+run's key and prompt included (``docs/curator.md`` describes the design)."""
 
 from __future__ import annotations
 
@@ -32,9 +32,9 @@ async def plan_write_refusal(
     change = await change_of_plan(conn, project_id, plan_id)
     if change is None:
         return None
-    from evo_agents.hub.server.changes.service import repos as change_repos  # it reads the changes of this module
+    from evo_agents.hub.server.changes.service import repos as change_repos
 
-    allowed = await change_repos.repo_names(conn, change)  # the change's own repo, or each of a change in several
+    allowed = await change_repos.repo_names(conn, change)
     why = (
         f"plan {plan_id} is the Curator's: it works on {change.branch} of {', '.join(allowed)} alone, never on another branch "
         "or repo and least of all on a default branch, and a write of it changes the status, done_at, evidence and "
@@ -80,7 +80,7 @@ async def curator_policy(
     }
     role = roles.get(kind, "builder")
     change = None if kind == "review" else await change_of_plan(conn, project_id, plan_id)
-    if change is None and (role == "builder" or (role == "judge" and not plan_id)):  # no plan: the merge queue's
+    if change is None and (role == "builder" or (role == "judge" and not plan_id)):
         return None
     charter = await charter_of(conn, project_id)
     secret = charter.get("git_secret")
@@ -119,7 +119,7 @@ async def _left_protected(
             left.append(glob)
             continue
         scoped = tiers.split_target(glob)
-        if scoped is not None and "/" not in scoped[0]:  # repo:path
+        if scoped is not None and "/" not in scoped[0]:
             if scoped not in listed:
                 left.append(glob)
             continue
@@ -133,9 +133,9 @@ async def _left_protected(
 
 
 async def run_curator(conn: AsyncConnection, project_id: int, view) -> dict | None:
-    from evo_agents.hub.server.changes.service import repos as change_repos  # it reads the changes of this module
-    from evo_agents.hub.server.probes.service.runs import probe_claim  # it reads the changes of this module
-    from evo_agents.hub.server.replays.service import replay_claim  # it reads the changes of this module
+    from evo_agents.hub.server.changes.service import repos as change_repos
+    from evo_agents.hub.server.probes.service.runs import probe_claim
+    from evo_agents.hub.server.replays.service import replay_claim
 
     policy = await curator_policy(conn, project_id, view.kind, view.plan_id or None)
     if policy is None:
@@ -143,7 +143,7 @@ async def run_curator(conn: AsyncConnection, project_id: int, view) -> dict | No
     found, change = {"role": policy.role, "protected_paths": list(policy.protected)}, None
     if policy.change_id is not None:
         change = await store.change_row(conn, policy.change_id)
-        if policy.role == "judge" and change.judge_run_id == view.id:  # in several repos: the one it judges
+        if policy.role == "judge" and change.judge_run_id == view.id:
             change = await change_repos.in_focus(conn, change)
         found.update(
             change_id=change.id,
@@ -157,9 +157,9 @@ async def run_curator(conn: AsyncConnection, project_id: int, view) -> dict | No
             found["judge_key"] = await issue_judge_key(conn, change.id)
         if policy.role == "replay":
             found.update(await replay_claim(conn, change, view.id))
-    if policy.role == "probe":  # a run of a plugin's probe has no change
+    if policy.role == "probe":
         found.update(await probe_claim(conn, change, view.id))
-    if policy.role == "evolve":  # an evolution has no change while it runs
+    if policy.role == "evolve":
         from evo_agents.hub.server.evolve.service.runs import (
             evolve_claim,  # it imports the runs service, which imports this
         )
@@ -176,10 +176,10 @@ async def issue_judge_key(conn: AsyncConnection, change_id: int) -> str:
 
 async def judge_prompt(conn: AsyncConnection, view) -> str:
     project_id = await store.run_project_id(conn, view.id)
-    from evo_agents.hub.server.changes.service import repos as change_repos  # it reads the changes of this module
+    from evo_agents.hub.server.changes.service import repos as change_repos
 
     change = await change_of_plan(conn, project_id, view.plan_id)
-    if change is not None and change.judge_run_id == view.id:  # in several repos: the one it judges
+    if change is not None and change.judge_run_id == view.id:
         change = await change_repos.in_focus(conn, change)
     if change is None:
         return judge.build_judge_prompt(

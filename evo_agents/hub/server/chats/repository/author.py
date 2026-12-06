@@ -115,7 +115,6 @@ async def decision_open(conn: AsyncConnection, run_id: int) -> bool:
 
 
 async def ask_finish(conn: AsyncConnection, run_id: int) -> bool:
-    # as runs.service.controls.ask_once writes it, which this layer may not import: it reaches the chats' service
     r = tables.runs
     ask = (
         update(r)

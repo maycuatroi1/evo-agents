@@ -1,12 +1,4 @@
-"""What the hub reads of GitLab and the errors its client raises (``evo_agents.hub.server.forge.client.gitlab``).
-
-``project_of`` names where GitLab serves a repo's project: its REST API v4 at ``https://<host>[:port]/api/v4`` of the
-origin's host, and the project's path. ``Fields`` reads one object of GitLab's JSON, a required field missing or of
-another type being ``GitLabUnavailable``; each dataclass reads itself from it. GitLab not answering, answering 5xx or
-429, redirecting, or answering JSON the hub cannot use is ``GitLabUnavailable``; any other 4xx is ``GitLabRefused``
-with its status. Merging raises ``ShaMismatch`` (409) or ``NotMergeable`` (405, 406, 422), and a revert GitLab cannot
-make ``RevertRefused``. Their messages are safe to show and to log.
-"""
+"""What the hub reads of GitLab and the errors its client raises."""
 
 from __future__ import annotations
 
@@ -43,8 +35,8 @@ class RevertRefused(GitLabRefused):
 
 @dataclass(frozen=True)
 class GitLabProject:
-    api_url: str  # https://host[:port]/api/v4
-    path: str  # group/subgroup/repo
+    api_url: str
+    path: str
 
 
 def project_of(origin: str) -> GitLabProject | None:
@@ -98,7 +90,7 @@ class ProjectSettings:
     id: int
     path: str
     default_branch: str | None
-    merge_method: str | None  # merge, rebase_merge or ff
+    merge_method: str | None
     only_allow_merge_if_pipeline_succeeds: bool
     allow_merge_on_skipped_pipeline: bool
 
@@ -139,8 +131,8 @@ class Pipeline:
     id: int
     sha: str
     ref: str | None
-    status: str  # created, pending, running, success, failed, canceled, skipped, manual, scheduled ...
-    source: str | None  # push, merge_request_event, web, api ...
+    status: str
+    source: str | None
     web_url: str | None
 
     @classmethod
@@ -153,7 +145,7 @@ class Job:
     id: int
     name: str
     stage: str | None
-    status: str  # manual while it waits to be played; success, failed, running ...
+    status: str
     pipeline_id: int | None
     allow_failure: bool
     web_url: str | None
@@ -179,22 +171,22 @@ class MergeRequest:
     project_id: int
     title: str
     description: str
-    state: str  # opened, closed, locked, merged
+    state: str
     draft: bool
     source_branch: str
     target_branch: str
     source_project_id: int | None
     target_project_id: int | None
-    sha: str | None  # the head of its source branch
+    sha: str | None
     merge_commit_sha: str | None
     labels: tuple[str, ...]
-    author: str | None  # the author's username
+    author: str | None
     web_url: str | None
     head_pipeline: Pipeline | None
     detailed_merge_status: str | None
     rebase_in_progress: bool
     merge_error: str | None
-    created_at: str | None = None  # ISO 8601, as GitLab writes it
+    created_at: str | None = None
     merged_at: str | None = None
 
     @classmethod
@@ -234,7 +226,7 @@ class FileDiff:
     new_file: bool
     renamed_file: bool
     deleted_file: bool
-    cut: bool = False  # GitLab left the patch out (too_large or collapsed): what changed cannot be read
+    cut: bool = False
 
     @classmethod
     def read(cls, f: Fields) -> FileDiff:
@@ -254,7 +246,7 @@ class Commit:
     id: str
     title: str
     parent_ids: tuple[str, ...]
-    message: str = ""  # the whole message, the title its first line
+    message: str = ""
 
     @classmethod
     def read(cls, f: Fields) -> Commit:
@@ -266,7 +258,7 @@ class LabelEvent:
     user_id: int | None
     username: str | None
     label: str | None
-    action: str  # add, remove
+    action: str
 
     @classmethod
     def read(cls, f: Fields) -> LabelEvent:

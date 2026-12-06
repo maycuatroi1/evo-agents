@@ -32,7 +32,7 @@ def project_query(project_id: int):
             pp.c.records_level,
         )
         .join_from(p, v, (v.c.plugin_id == p.c.id) & (v.c.version == p.c.installed_version))
-        .where(or_(p.c.project_id.is_(None), p.c.project_id == project_id))  # one installed for another is not seen
+        .where(or_(p.c.project_id.is_(None), p.c.project_id == project_id))
         .outerjoin(e, (e.c.plugin_id == p.c.id) & (e.c.project_id == project_id))
         .outerjoin(pp, (pp.c.plugin_id == p.c.id) & (pp.c.project_id == project_id))
         .outerjoin(enabler, enabler.c.id == pp.c.enabled_by)

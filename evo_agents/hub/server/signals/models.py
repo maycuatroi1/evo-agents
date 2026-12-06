@@ -24,9 +24,9 @@ from evo_agents.hub.tables.areas.signals import (
     MAX_UNIT_CHARS,
 )
 
-SINK_HEADER = "X-Evo-Sink"  # evo_agents.hub.server.plans.SINK_HEADER
+SINK_HEADER = "X-Evo-Sink"
 PRINTABLE = r"^[^\x00-\x1f\x7f]+$"
-PRINTABLE_OR_EMPTY = r"^[^\x00-\x1f\x7f]*$"  # a unit or a source of a key, which may be empty
+PRINTABLE_OR_EMPTY = r"^[^\x00-\x1f\x7f]*$"
 DEFAULT_LIMIT = 100
 MAX_LIMIT = 1000
 TOO_LARGE = f"a batch of signals is at most {signals.MAX_BATCH_BYTES // 1024} KiB of request"

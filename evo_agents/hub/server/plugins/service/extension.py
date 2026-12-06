@@ -61,7 +61,7 @@ def not_enabled(plugin: str, project: str) -> HTTPException:
 
 async def enabled_for(conn, user: Principal, plugin: str, project: str) -> tuple[ProjectAccess, object]:
     access = await project_access(conn, user, project)
-    if access.role is None:  # a hub admin without a grant reads the store, not a project's plugins
+    if access.role is None:
         raise HTTPException(404, not_found(project))
     row = await enabled_in(conn, plugin, access.project_id)
     if row is None:

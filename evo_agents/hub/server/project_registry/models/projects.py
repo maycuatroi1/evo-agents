@@ -29,7 +29,7 @@ class Clearance(BaseModel):
 
 class Sink(BaseModel):
     id: Name
-    kind: Literal[SINK_KINDS]  # the kinds of knowledge.schema.json  # pyright: ignore[reportInvalidTypeForm]
+    kind: Literal[SINK_KINDS]  # pyright: ignore[reportInvalidTypeForm]
     clearance: Clearance
 
 

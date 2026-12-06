@@ -1,15 +1,4 @@
-"""The agent of a run with a browser asks a person to sign in (plan agent-browser, criterion a8):
-POST /v1/worker/runs/{run}/browser-login, which ``evo-agents worker browser login`` calls.
-
-For a run that waits for its owner (RESUME_KINDS) it stores a decision of category ``login`` with the options done and
-skip, whose context carries the reason, the page and the link to the live view of the run's browser, and notifies the
-dispatcher in the Inbox and on Telegram as any decision does. The worker's daemon moves the run to waiting when the
-agent's turn ends, keeping its slot and its browser; the answer reaches the agent through its inbox, and a Done also
-makes the daemon save the browser's profile to the identity before the agent goes on.
-
-A run that cannot wait (a step run) gets no decision: the identity is set needs_login, its owner is told, and the run
-fails with the reason, so the person logs the identity in and dispatches it again.
-"""
+"""The agent of a run with a browser asks a person to sign in."""
 
 from __future__ import annotations
 

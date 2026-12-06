@@ -1,7 +1,4 @@
-"""Receiving an upload and taking it back: the hub streams the request's body into a temporary file while it counts
-and hashes it (413 past MAX_FILE_BYTES), puts it in the blob store and records it for its run or chat, the check of
-who may upload run before the bytes are read and again in the transaction that records them; the uploader takes back
-an upload no message holds (404 for anyone else's, 409 for one sent)."""
+"""Receiving an upload into the blob store and taking back an unsent one."""
 
 from __future__ import annotations
 
@@ -83,7 +80,9 @@ async def _upload(request: Request, user: Principal, name: str, check, **target)
             async with UnitOfWork(engine) as conn:
                 await check(conn)
                 await blob_gc.lock_shared(conn)
-                if await blob_gc.revive(conn, [sha256]):  # its object may be gone: put it back before the row commits
+                if await blob_gc.revive(
+                    conn, [sha256]
+                ):  # the blob's object may be gone: put it back before the row commits
                     await asyncio.to_thread(store.put_file, sha256, path, replace=True)
                 kept = await repository.record(conn, user.user_id, found, **target)
         except BlobStoreUnavailable:

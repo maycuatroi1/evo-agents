@@ -1,23 +1,4 @@
-"""Shares of secrets and accounts: GET and POST /v1/secrets/{name}/shares, DELETE /v1/shares/{id}
-(``docs/credentials.md``; the rules and the terms warning are ``evo_agents.hub.credentials.shares``).
-
-POST /v1/secrets/{name}/shares shares the caller's own secret ``name``, an account being an env secret, with one
-member (``grantee_kind`` user and ``login``), a unit of the org chart that is live, neither archived nor in a cohort
-that ended (unit and ``unit``), or everyone (all). ``projects`` are some of the projects the secret is bound to now.
-``level``, ``budget_usd``, ``usage_ceiling_pct``, ``max_running`` and ``expires_at`` bound what its use may be; each
-is left out for none. A secret of kind forge is never shared (422), nor is one with a live share to the same grantee
-already (409). A personal subscription token (``credential_class`` subscription) is shared only with ``terms_ack``
-true: without it the answer is 409 whose message holds TERMS_WARNING word for word; with it the share keeps
-terms_ack_at and the audit gets a row share.terms_ack holding the warning, after share.create.
-
-GET /v1/secrets/{name}/shares lists the shares of the caller's secret, revoked ones too, newest first; GET
-/v1/secrets and GET /v1/accounts give the live ones of each (``share_views``). DELETE /v1/shares/{id} revokes a share:
-its secret's owner may, and a hub admin may revoke anyone's; a revoked share stays, with revoked_at and revoked_by.
-Only the owner creates a share, a hub admin included: the routes read the caller's own secrets.
-
-Each write adds audit rows share.create, share.terms_ack or share.revoke (``audit``), which name the secret by id; no
-row, log line or answer holds a value.
-"""
+"""Shares of secrets and accounts: GET and POST /v1/secrets/{name}/shares, DELETE /v1/shares/{id}."""
 
 from __future__ import annotations
 
@@ -158,7 +139,7 @@ def checked(body: ShareWrite) -> None:
 
 async def create(engine: AsyncEngine, user: Principal, name: str, body: ShareWrite) -> CredentialShare:
     async with UnitOfWork(engine) as conn:
-        secret = await _own_secret(conn, user, name, lock=True)  # one write of a secret's shares at a time
+        secret = await _own_secret(conn, user, name, lock=True)
         if secret.kind == FORGE_KIND:
             raise Unprocessable("a secret of kind forge is never shared: only the hub uses it")
         credential = credential_class(secret.kind, secret.env_var)

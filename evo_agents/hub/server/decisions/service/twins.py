@@ -1,22 +1,4 @@
-"""Decisions that ask what an open one asks already (plan decisions-without-owner-waits, a3): no two open decisions of
-a project ask a person the same thing. A credential request asks the same as an open one of the project for the same
-variable asked of the same person; any other question, as an open one of the same category whose words ask the same
-(``likeness``). The later decision is kept, merged into the first (``decisions.merged_into``): its run waits on it as
-on any other, but nobody is told of it, the autopilot and the reminders leave it alone, and nobody answers it but
-through the first one. When the first is answered, by a person, the autopilot or a rule, each decision merged into it
-takes the same answer (``answer_twins``): the option of the same key, the same words, by the same person through the
-same channel, in its run's inbox, a parked run resumed. A credential request whose answer gave the owner's secret for
-the variable has that secret bound to the project on its run's worker too, as the owner's answer does
-(``resolver.bind``). A run that asks again what it asked already asks anew, as before.
-
-The answer takes the locks of the first decision; those of a merged one it takes only when nobody holds them (a run
-row, a plan's lock), and leaves the rest to the reaper (``twins_pass``), which hands the answer on later. The reaper
-makes one decision ask the person itself when the one it was merged into ended unanswered (its run cancelled or
-ended), the others merged into it then, and tells the person asked.
-
-A credential request that asks for the owner's hub account, a wait, an approval, a decision of the hub's own and one
-of a local session are never merged: each asks its person itself.
-"""
+"""Decisions merged into an open one that asks the same thing, and the answer handed on to them."""
 
 from __future__ import annotations
 
@@ -43,7 +25,7 @@ from evo_agents.hub.server.runs.service.views import plan_lock_key
 
 log = logging.getLogger("evo_agents.hub.server.decisions")
 
-GIVES_SECRET = (credential_requests.VALUE, credential_requests.FOUND)  # answers that leave the owner a secret for it
+GIVES_SECRET = (credential_requests.VALUE, credential_requests.FOUND)
 
 
 def merges(kind: str, body: DecisionAsk) -> bool:
@@ -144,7 +126,7 @@ async def answer_twin(conn: AsyncConnection, twin_id: int, primary_id: int, sour
     await card_moved(conn, twin_id)
     text = answer_message(twin_id, row.category, row.question, chosen, words)
     inbox_run, ended = run_id, None
-    if chosen is not None and resume.ends_run(chosen):  # an option that ends the run ends this one too
+    if chosen is not None and resume.ends_run(chosen):
         who = source.answered_login or "the hub"
         ended = await resume.end_by_answer(conn, None, run_id, run_state, twin_id, chosen, who)
     elif await resume.resumes(conn, run_id, run_state, kind):

@@ -1,19 +1,4 @@
-"""The agent systems of a project (``docs/hub.md``, Agent systems; ``evo_agents.hub.system.spec``).
-
-- GET /v1/projects/{p}/systems: its systems, by slug.
-- GET .../systems/{slug}[?revision=N]: one, its spec at the revision (the latest by default), each pinned node with
-  the latest version of its profile, and what is wrong in it now.
-- GET .../systems/{slug}/revisions: its revisions, the newest first.
-- PUT .../systems/{slug} {spec, if_revision}: creates it (no ``if_revision``, or 0) or stores the spec as its next
-  revision (``if_revision`` its revision now; 409 ``revision_conflict`` otherwise, with the system as the hub holds
-  it); a spec with an error is 422 with the problems as ``detail``, nothing written; a spec the hub holds already adds
-  no revision.
-- POST .../systems/validate {spec}: what is wrong in a spec, written nowhere.
-- DELETE .../systems/{slug}: deletes it with its revisions; its profiles, graphs and runs stay.
-
-A read opens the connection and hands the request to ``service.systems``, which says who may do what; a change hands
-it the app's engine, and the service opens the transaction.
-"""
+"""The agent systems of a project (``docs/hub.md``, Agent systems)."""
 
 from __future__ import annotations
 

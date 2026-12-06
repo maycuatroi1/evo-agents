@@ -27,9 +27,9 @@ async def answer(state, user: Principal, sink: str, owner: tuple, name: str, arg
         label = await session_label(conn, owner[1], kept)
     data = reading.model_dump(mode="json", exclude={"text"})
     data["summary"] = f"{len(reading.messages)} message(s) of chat {reading.chat_id}"
-    data["label"] = label  # what the reading reveals, as a kg_* result says it
+    data["label"] = label
     result = state.kg_handles.call(_Answer(sink, name, reading.text, data, kept), owner, name, {})
     read_meta = {"project": owner[1], "label": label, "results_read": len(reading.messages)}
     for block in result.get("content") or []:
-        block.setdefault("_meta", {})[READ_META] = read_meta  # the text block: what ``kg.sessions`` reads
+        block.setdefault("_meta", {})[READ_META] = read_meta
     return result

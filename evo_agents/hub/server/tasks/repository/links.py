@@ -1,8 +1,4 @@
-"""The queries of what a task links to (tasks_links) and of what the links point at: the SRS item holding a code
-(``srs_item``), a plan of the project (``plan``, ``plans``), a run of it (``run_in``, ``runs``, ``step_runs``), the
-links of a task as kept (``held``, ``rows``, ``step_links``, ``srs_codes``), and a link kept or dropped (``insert_link``,
-``delete_link``).
-"""
+"""The queries of what a task links to and of what the links point at."""
 
 from __future__ import annotations
 
@@ -13,7 +9,7 @@ from evo_agents.hub.server.tasks.models.rows import Target
 from evo_agents.hub.tables import core as tables
 from evo_agents.hub.tables.areas.srs import code_key
 
-STEP_RUNS = 3  # the latest runs of a linked step a link shows
+STEP_RUNS = 3
 
 
 async def srs_item(conn: AsyncConnection, project_id: int, code: str):

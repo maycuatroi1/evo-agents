@@ -1,24 +1,4 @@
-"""The agent types of plugins in a project (``evo_agents.hub.tasks.runs``; ``docs/plugins.md``, section Agent types):
-GET /v1/projects/{p}/agent-types, the agent types the plugins the project enabled contribute, each with how the
-project enabled it; PUT .../agent-types/{plugin}/{name}, an admin of the project enables one or changes how; DELETE
-.../agent-types/{plugin}/{name}, an admin turns it off.
-
-Enabling a type the first time creates its agent profile in the project from the type's template: the handle, name,
-description, instructions and permissions it names, the agent packs of the plugin it names attached at the version the
-project runs (``agent_packs.pinned``), and its environment, when it names one, as the only one its runs may take; and
-the agent's own pool, ``agent-<handle>``, where its runs go (``profile_store.create_pool``). A
-handle is unique on the hub and a core plugin's type is enabled in many projects, so the profile takes the handle the
-admin names (``handle``), else the template's, else ``<template's>-<project>`` when another agent, deleted ones
-included, or a project holds the template's (``_handle``); none of them free refuses it (409), as does a plugin the
-project did not enable or that is turned off. Enabling it again keeps that profile, which the project's admins edit as
-any other, and changes the rest: the member whose name its runs go under (``run_as``, a writer or an admin of the
-project) and the cap of what its task runs may cost in ``task_runs.BUDGET_HOURS`` (``daily_usd``). Turning it off keeps the row and the profile: the plugin's
-tasks are refused until an admin enables it again. Every member of the project reads the list.
-
-Each change is audited in the project: agent-type.enable, its target ``<project>/plugin:<plugin> agent-type:<name>``
-then `` @<handle> run-as=<login> daily-usd=<cap>``, and agent-type.disable; the profile it creates
-adds its agent.create.
-"""
+"""The agent types the enabled plugins of a project contribute, and how the project enables each."""
 
 from __future__ import annotations
 
@@ -208,7 +188,7 @@ async def _create_profile(
             f"agent meanwhile: {NOTHING}"
         )
     await write_version(conn, profile_id, 1, values, user.user_id)
-    await create_pool(conn, profile_id, handle, access.project_id, user.user_id)  # its runs go to its own pool
+    await create_pool(conn, profile_id, handle, access.project_id, user.user_id)
     await Auditor.of(conn, user, access).record(audit.AGENT_CREATE, f"{access.name}/@{handle} v1")
     return profile_id
 
@@ -251,12 +231,12 @@ async def enable(
             else await _create_profile(conn, user, access, plugin, item, hub, body.handle)
         )
         values = {"profile_id": profile_id, "run_as": run_as, "daily_usd": body.daily_usd}
-        if body.min_run_usd is not None:  # none: keep the floor already set
+        if body.min_run_usd is not None:
             values["min_run_usd"] = body.min_run_usd
         values |= {"enabled_by": user.user_id, "disabled_at": None}
         await repository.put_type(conn, access.project_id, enabled.id, name, values)
         row = await repository.enabled_type(conn, access.project_id, enabled.id, name)
-        assert row is not None  # written just above, in this transaction
+        assert row is not None
         said = f" @{row.handle} run-as={row.run_as} daily-usd={body.daily_usd}"
         if body.min_run_usd is not None:
             said += f" min-run-usd={body.min_run_usd}"
@@ -275,5 +255,5 @@ async def disable(engine: AsyncEngine, user: Principal, project: str, plugin: st
         await repository.turn_off(conn, row.id)
         await Auditor.of(conn, user, access).record(audit.AGENT_TYPE_DISABLE, _target(access, plugin, name))
         row = await repository.enabled_type(conn, access.project_id, enabled.id, name)
-        assert row is not None  # locked above, in this transaction
+        assert row is not None
         return _view(plugin, item, row, await type_spend(conn, row.id))

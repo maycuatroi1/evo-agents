@@ -11,8 +11,8 @@ from evo_agents.hub.server.base.models import LOGIN_NAME, StrictModel
 from evo_agents.hub.server.notifications.models import TITLE_CHARS
 
 PERMISSION = "notifications:send"
-NOTICE = "plugin_notice"  # evo_agents.hub.runs.core.NOTICE_KINDS
-ROLE_WORDS = {"admins": "admin", "writers": "writer", "members": "reader"}  # the lowest role each word reaches
+NOTICE = "plugin_notice"
+ROLE_WORDS = {"admins": "admin", "writers": "writer", "members": "reader"}
 MAX_TO = 100
 MAX_KEY_CHARS = 200
 TOPIC = r"^[a-z0-9][a-z0-9._-]{0,63}$"

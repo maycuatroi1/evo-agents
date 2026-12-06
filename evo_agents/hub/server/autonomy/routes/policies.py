@@ -1,17 +1,4 @@
-"""The routes of the autonomy policy of a project (plan gitlab-merge-queue, criterion a2; the keys in
-``evo_agents.hub.autonomy.core``). Table autonomy_policies, schema 0079.
-
-- GET /v1/projects/{project}/policy: the policy now, for a member with a grant on the project: the keys its newest
-  revision sets (``policy``) and every key at that value or its default (``effective``), each repo of the project
-  included. Revision 0 is a project that never had one: every repo off, as the hub was before the policy.
-- GET .../policy/revisions, newest first, each with the keys whose value it changed; GET .../revisions/{revision},
-  one of them whole; GET .../policy/compare?from=N&to=M, the keys whose value differs between two revisions.
-- PUT .../policy: the next revision, for an admin of the project. The body is the whole policy, as the admin writes
-  it; a body equal to the newest revision writes nothing (``changed`` false). ``if_revision`` other than the revision
-  now is 409. The agent of a run never writes it: @builder proposes a change (proposal kind ``policy``,
-  ``evo_agents.core_plugins.builder.proposals``), which an admin approves, and the hub writes it through
-  ``autonomy.service.policies.write``.
-"""
+"""The routes of a project's autonomy policy and its revisions."""
 
 from __future__ import annotations
 

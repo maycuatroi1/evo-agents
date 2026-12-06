@@ -1,16 +1,4 @@
-"""Group chats a direct chat opens (``docs/hub.md``, Direct chats). A direct chat holds one person and one agent for
-good; a mention there of an agent it does not have, by its person (``chats.service.messages.deliver_message``) or by its
-agent (``evo-agents worker chat mention``, ``chats.service.agents.mention``), opens a group chat of that person, the
-direct chat's agent and the agents mentioned, and the work goes on there. The group keeps the first message of the
-direct chat's thread it came from (``chats.opened_from_message_id``, unique), so a later mention in that thread adds to
-the same group instead of opening another.
-
-Each agent goes in with the checks of adding it to a chat (``chats.service.members.addable_agent`` for the person, then
-``put_agent``: writer on its project, not deleted, a name no person has, the people clearing its project's label); one
-that fails is left out with why, and when none goes in no group is made. The person adds them: the members' events
-name them, or the direct chat's agent when its run asked. Opening one is audited as chat.create in the direct agent's
-project, naming the direct chat and the thread.
-"""
+"""Group chats a direct chat opens (docs/hub.md, Direct chats)."""
 
 from __future__ import annotations
 
@@ -78,7 +66,7 @@ async def open_from(
     run_id: int | None = None,
 ) -> Opened:
     lead = await by_id(conn, await store.direct_profile_id(conn, direct.chat_id))
-    assert lead is not None  # a direct chat's agent stays, deleted or not
+    assert lead is not None
     opened = Opened(lead=lead.handle)
     wanted = []
     for handle in dict.fromkeys(handles):
@@ -96,7 +84,7 @@ async def open_from(
         made = await _make(conn, person, lead, root, title, run_id)
         found = (made, title) if made is not None else await store.found(conn, root)
         opened.made = made is not None
-    assert found is not None  # made now, or by the request that made it first
+    assert found is not None
     opened.chat_id, opened.title = found
     chat = await chat_access(conn, person, opened.chat_id)
     if opened.made and lead.deleted_at is None:
@@ -115,7 +103,7 @@ async def open_from(
         target = f"chat:{opened.chat_id} opened from chat:{direct.chat_id} message:{root}"
         actor = {"actor_id": person.user_id, "token_id": person.token_id}
         await audit.record(conn, **actor, action=audit.CHAT_CREATE, target=target, project_id=lead.project_id)
-        if run_id is not None:  # the agent opened it: the person hears of it as of any chat an agent makes
+        if run_id is not None:
             await notice_added(conn, await _as_agent(conn, opened.chat_id, lead, person), person.user_id)
     log.info(
         "group chat from a direct chat",
@@ -125,8 +113,8 @@ async def open_from(
 
 
 async def _as_agent(conn: AsyncConnection, chat_id: int, lead: Profile, person: Principal) -> ChatAccess:
-    from evo_agents.hub.server.chats.service.runs import agent_access  # it imports the messages, which import this
+    from evo_agents.hub.server.chats.service.runs import agent_access
 
     found = await agent_access(conn, chat_id, lead, person.user_id)
-    assert found is not None  # the lead went in with the group
+    assert found is not None
     return found

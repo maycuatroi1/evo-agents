@@ -1,15 +1,4 @@
-"""The quarantine of a worker that loses runs (plan runs-survive-bad-machines, criterion a2; docs/workers.md,
-Quarantine), read off the runs table each time: nothing stores it.
-
-A loss is a run of the worker whose lease ran out: lost, or failed on its last attempt for that (``failure_cause``
-lease_lost, or the reaper's error, which an older row carries without a cause). A worker that loses
-QUARANTINE_LOSSES runs within QUARANTINE_WINDOW_SECONDS claims no new run until QUARANTINE_SECONDS after
-the last of them. A loss counts for none when it was the hub's: at least two workers, and more than half of the workers
-that held runs then, lost runs within HUB_LOSS_WINDOW_SECONDS of it (a deploy of the hub, its network going down).
-
-Each read looks at the newest QUARANTINE_SCAN_RUNS runs of a worker alone, along ``runs_worker_idx``. The claim
-reads one worker (``quarantine_of``): one query, and a second over the workers that held runs lately only when the
-worker lost enough runs to be quarantined."""
+"""The quarantine of a worker that loses runs, read off the runs table."""
 
 from __future__ import annotations
 
@@ -24,20 +13,17 @@ from evo_agents.hub.runs import core as runs
 from evo_agents.hub.runs import remote_failures
 from evo_agents.hub.tables import core as tables
 
-# The thresholds (docs/workers.md, Quarantine): QUARANTINE_LOSSES losses within QUARANTINE_WINDOW_SECONDS
-# quarantine a worker for QUARANTINE_SECONDS after the last, unless the hub lost runs of most workers within
-# HUB_LOSS_WINDOW_SECONDS.
 QUARANTINE_LOSSES = 2
 QUARANTINE_WINDOW_SECONDS = 3600
 QUARANTINE_SECONDS = 1800
 HUB_LOSS_WINDOW_SECONDS = 600
 QUARANTINE_SCAN_RUNS = 200
 LOST_CAUSE = "lease_lost"
-REAPER_ERROR = "stopped extending the lease"  # what the reaper writes of a run whose lease ran out
+REAPER_ERROR = "stopped extending the lease"
 WINDOW = timedelta(seconds=QUARANTINE_WINDOW_SECONDS)
 LASTS = timedelta(seconds=QUARANTINE_SECONDS)
 HUB_WINDOW = timedelta(seconds=HUB_LOSS_WINDOW_SECONDS)
-LOOK_BACK = LASTS + WINDOW + HUB_WINDOW  # the oldest loss that can still bear on a quarantine now
+LOOK_BACK = LASTS + WINDOW + HUB_WINDOW
 LEASE = timedelta(seconds=runs.LEASE_SECONDS)
 
 

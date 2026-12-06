@@ -1,19 +1,4 @@
-"""What the owner's answer to the decision of a stopped release cycle does (``service.cycles.ask_owner`` asks it;
-``decisions.answer_decision`` answers it as any decision, and hands the option here).
-
-- ``continue``: the cycle is open again and goes on from where it stopped: a release branch that waits on its CI
-  before the tag gets that CI dispatched or followed again from now, or its fix run when it was red; the CI of its
-  newest tag is followed again from now when it was pending, running or overdue; a red newest tag gets a new fix
-  run; a cycle with no tag of its own yet gets a new cut run (``service.cycles.go_on``). Nothing is queued while a release run of the cycle is active, nor
-  while the branch a refused landing left is not settled (``service.cycles.left_behind``): ``service.settle`` tags a
-  merge of it a person made, or deletes it and then queues the run.
-- ``close``: the cycle is closed, its reason kept.
-- ``pause``: the schedule is paused as ``evo-agents hub release pause`` pauses it (its queued release runs cancelled),
-  and the cycle closed with that reason.
-
-The answer needs the admin role on the project, as the schedule does; a cycle no longer stopped takes no answer (409).
-The hub says what it did in the cycle's thread of the triage chat.
-"""
+"""What the owner's answer to the decision of a stopped release cycle does."""
 
 from __future__ import annotations
 

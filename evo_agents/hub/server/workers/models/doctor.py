@@ -8,7 +8,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
-NOTICE = "worker_doctor"  # runs.NOTICE_KINDS
+NOTICE = "worker_doctor"
 MAX_FINDINGS = 100
 MAX_DETAIL_CHARS = 2000
 CODE_PATTERN = r"^[a-z][a-z0-9-]{0,62}$"

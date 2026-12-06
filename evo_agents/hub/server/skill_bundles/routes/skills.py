@@ -1,43 +1,4 @@
-"""Skills: versions of skill directories whose bundles live in the blob store, for ``hub skills sync`` to write into
-the skills directories of every runtime.
-
-A skill is global (a hub admin publishes it) or belongs to a project (the members of the project read it; publishing
-follows the write rule of ``evo_agents.hub.access``: the writer role, and a hub sink that clears the project's default
-label). A global skill has an audience: ``everyone`` signed in reads it, or hub ``admins`` alone (a project skill is
-always ``everyone``, its project's grants deciding). Whoever is not a hub admin never sees an ``admins`` skill: the
-list leaves it out, and asking for it or its bundle is a 404, the same as for a skill that does not exist. The agent
-of a run reads what the run's owner reads: the admins skills when the owner is a hub admin. Publishing a new global
-skill sets its audience, ``everyone`` by default; publishing a version with an audience changes it, and PUT
-/v1/skills/global/{name}/audience changes it alone (both for a hub admin). Every change adds one audit row,
-``skill:global/<name> audience=<was>-><is>``. Asking about a project skill without a grant on the project is a
-403, the same whether the project exists or not; a hub admin without a grant reads nothing there either, and the
-agent of a run (``Principal.scope``) reads the global skills and those of the run's project alone. Names are unique in
-their scope ignoring case, since a name is a directory name on every machine.
-
-A version records the bundle's SHA-256, size and key (blobs/sha256/<sha256>), the name and description of its
-SKILL.md, who published it and when, and optionally the repo and commit it was built from. The bytes stay in the
-blob store. Publishing happens in four calls: POST /v1/blobs/uploads for the bundle (kind skill-bundle, held by the
-project, or by the hub itself for a global skill; over 10 MiB is refused there before any URL is issued), the PUT to
-the presigned URL, POST /v1/blobs/commit, then POST .../versions here. That last call creates a version only for a
-bundle the holder has committed, so the hub read the bytes back and hashed them, and only after reading the bundle
-again from the blob store and checking it as ``evo_agents.hub.skills.read_bundle`` does (a well-formed tar.gz whose
-SKILL.md names this skill); a bundle not committed, or another SHA-256 or size, is a 422 that creates nothing. The
-same bundle as the latest version changes nothing. Every new version adds one audit row naming the skill,
-``skill:global/<name>`` or ``skill:project/<project>/<name>``, never its content.
-
-GET /v1/skills lists the skills the caller sees with their latest version; GET .../{name} is one skill with every
-version; GET .../{name}/bundle hands out a presigned GET of one version's bundle, after the read check, together with
-the SHA-256 the client checks the bytes against. The URL makes the blob store answer as a download named
-``<name>-v<version>.tar.gz``, so a browser sent to it saves the file (the web navigates there and never fetches it,
-so the bucket needs no CORS). The read check comes before the blob store is asked for: without a grant the answer is
-403 whether the store is configured or not. Routes exist twice: under /v1/skills/global/ and under
-/v1/skills/projects/{project}/.
-
-The daemon of a worker pool node syncs the global skills with its worker token, which reads nothing under /v1/skills:
-GET /v1/worker/skills lists the global skills its owner reads (the admins ones too when the owner is a hub admin),
-and GET /v1/worker/skills/global/{name}/bundle hands out a bundle of one as above. These read skills alone, never
-anything of a run, and answer 403 to a worker that is not a live pool node.
-"""
+"""The routes of global and project skills, for ``hub skills sync`` and worker pool nodes."""
 
 from __future__ import annotations
 
@@ -76,7 +37,7 @@ router = APIRouter(prefix="/v1/skills", tags=["skills"], responses={401: {"model
 worker_router = APIRouter(prefix="/v1/worker/skills", tags=["worker protocol"], responses={401: {"model": ErrorBody}})
 
 
-_writable = service.writable  # the place a caller publishes into, as tests/hub/test_mcp.py asks for it
+_writable = service.writable
 
 
 def audiences(request: Request, user: Principal) -> tuple[str, ...]:

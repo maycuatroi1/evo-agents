@@ -1,27 +1,4 @@
-"""Sealing of the values the hub keeps for runs: AES-256-GCM under EVO_HUB_SECRETS_KEY (``docs/credentials.md``).
-
-A sealed value is the ciphertext with its 16-byte tag, the 12 random bytes of nonce drawn for it, and the key_id of
-the key that sealed it: the first 8 hex digits of the key's SHA-256, which names the key without giving it away. The
-associated data binds a value to where it belongs, ``secret:{owner_id}:{name}:{kind}`` for a member's secret,
-``agent-secret:{profile_id}:{name}`` for an env secret an agent profile owns (never of the member form, so a sealed
-value copied between the two kinds of row does not open) and ``lease:{id}`` for a token the hub leased, ``plugin-config:{plugin}:{layer}:{project}:{profile}:{field}`` for a
-secret field of a plugin's config, and ``browser-identity:{id}:{version}`` for the data key of one version of a browser
-identity's profile (``evo_agents.hub.server.browser.service.profiles``), and ``market-source:{id}`` for the GitHub token of a
-market source (``evo_agents.hub.market_refresh``), and ``auth-app:{name}`` for the secret of a first-party app that
-signs members in (``evo_agents.hub.server.identity.routes.app_sessions``), and ``secret-transfer:{token}`` for the
-private key of a transfer of a secret to this hub, so a sealed value copied into another row, or to another version,
-does not open there. The key is 32 bytes in base64url, read by ``evo_agents.hub.config.core``; it never
-reaches the database, a log line or an error. ``Sealer.seal`` and ``Sealer.open`` take text; ``seal_bytes`` and
-``open_bytes`` take bytes, such as a data key, in the same form.
-
-A transfer of a secret between two hubs (``evo_agents.hub.server.credentials.service.transfers``) seals to a key
-of the other hub instead: ``transfer_keypair`` draws the X25519 key pair of one transfer, ``seal_to`` seals a value to
-its public key with a key pair of its own drawn for that one value (X25519, HKDF-SHA256, AES-256-GCM), and ``open_from``
-opens it with the private key alone.
-
-Without the key the hub keeps no secrets: ``Sealer.from_config`` answers None, a route that writes a secret answers
-503 and a run asking for its leases gets none, with ``HubConfig.credentials_missing`` as the reason.
-"""
+"""Sealing of the values the hub keeps for runs: AES-256-GCM under EVO_HUB_SECRETS_KEY (docs/credentials.md)."""
 
 from __future__ import annotations
 
@@ -41,14 +18,12 @@ from cryptography.hazmat.primitives.kdf.hkdf import HKDF
 if TYPE_CHECKING:
     from evo_agents.hub.config.core import HubConfig
 
-KEY_BYTES = 32  # AES-256
-NONCE_BYTES = 12  # drawn anew for every value sealed
-TAG_BYTES = 16  # at the end of the ciphertext
+KEY_BYTES = 32
+NONCE_BYTES = 12
+TAG_BYTES = 16
 KEY_ID_CHARS = 8
-TRANSFER_KEY_BYTES = 32  # an X25519 public or private key, raw
-TRANSFER_INFO = b"evo-agents secret transfer v1"  # the HKDF info of a transfer, before its token and both public keys
-# The hub's sealer while it serves a request (``app.RequestContext`` sets it from ``app.state.sealer``), for code a
-# request reaches without the app, such as a chat message whose value becomes a secret (``chats.service.secrets``).
+TRANSFER_KEY_BYTES = 32
+TRANSFER_INFO = b"evo-agents secret transfer v1"
 CURRENT: ContextVar[Sealer | None] = ContextVar("hub_sealer", default=None)
 
 
@@ -159,7 +134,7 @@ def open_from(private_key: bytes, sealed: dict, token: str, aad: bytes) -> bytes
         recipient = _raw(private.public_key())
         key = _transfer_key(private.exchange(X25519PublicKey.from_public_bytes(epk)), token, epk, recipient)
         return AESGCM(key).decrypt(nonce, ciphertext, aad)
-    except (KeyError, TypeError, ValueError, InvalidTag):  # ValueError: bad base64, a key or nonce of a wrong length
+    except (KeyError, TypeError, ValueError, InvalidTag):
         raise Unsealable(
             "the sealed value of this transfer does not open: it was sealed to another key or altered"
         ) from None
@@ -189,7 +164,7 @@ class Sealer:
     def open(self, sealed: Sealed, aad: bytes) -> str:
         try:
             return self.open_bytes(sealed, aad).decode()
-        except UnicodeDecodeError:  # bytes sealed as bytes, never as text
+        except UnicodeDecodeError:
             raise _altered(sealed) from None
 
     def seal_stored(self, value: str, aad: bytes) -> dict:
@@ -212,7 +187,7 @@ class Sealer:
             raise Unsealable(f"sealed under key {sealed.key_id}, and the hub's key is {self.key_id}")
         try:
             return self._aead.decrypt(bytes(sealed.nonce), bytes(sealed.ciphertext), aad)
-        except (InvalidTag, ValueError):  # ValueError: a nonce of a length AES-GCM does not take
+        except (InvalidTag, ValueError):
             raise _altered(sealed) from None
 
 

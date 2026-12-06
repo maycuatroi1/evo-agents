@@ -1,25 +1,4 @@
-"""What the hub tells the owner of an open opportunity as its window closes (plan opportunity-intake, criterion a4),
-without the plugin pm.
-
-``remind`` is the job ``hub.opportunity_deadlines``, every hour in the hub's worker. For each opportunity whose newest
-revision is open and has a ``window_until``, on the UTC date of the pass, the owner gets one notice
-(``opportunity_window``, on the web and every channel of theirs) at the first milestone it reached:
-
-- ``due_14``: 14 days or fewer are left, more than 3;
-- ``due_3``: 3 days or fewer are left, the date itself included;
-- ``past``: the date passed and the opportunity is still open; the notice asks to close it as captured or missed, or to
-  move the window.
-
-Each milestone is sent once per value of ``window_until``: the notice's details name the code, the date and the
-milestone, and a pass looks them up before it sends, under the opportunity's row lock. A revision that moves the date
-makes a new value, so the milestones count again; one that closes the opportunity ends the reminders. A pass that finds
-an opportunity at a later milestone than the one it last told (the hub was down, or the window was set 5 days before
-its end) sends the later one alone: an earlier milestone is never sent late. The hub never changes the status of an
-opportunity: the reminder only asks the owner to.
-
-``closing`` is what ``hub opportunity list --closing-within DAYS`` reads: the open opportunities whose window ends
-within DAYS days of today, one already past included, the nearest end first.
-"""
+"""Reminding owners as an opportunity's window closes."""
 
 from __future__ import annotations
 
@@ -37,8 +16,8 @@ from evo_agents.hub.tables import core as tables
 
 log = logging.getLogger(__name__)
 
-NOTICE = "opportunity_window"  # runs.NOTICE_KINDS
-FAR, NEAR = 14, 3  # days left at the first and the second milestone
+NOTICE = "opportunity_window"
+FAR, NEAR = 14, 3
 MILESTONES = ("due_14", "due_3", "past")
 
 
@@ -144,7 +123,7 @@ async def remind(engine: AsyncEngine, *, today: date | None = None) -> dict:
                 reached = await _remind_one(conn, row.id, names.get(row.project_id, ""), day)
             if reached:
                 sent[reached] += 1
-        except Exception:  # one opportunity failing leaves the others their reminders
+        except Exception:
             log.exception("an opportunity reminder failed", extra={"opportunity": row.id})
             sent["failed"] += 1
     if sent:

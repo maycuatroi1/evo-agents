@@ -1,8 +1,4 @@
-"""Bridges of group chats to groups of the plugin's channel through the API (1.5): the code a chat admin makes,
-linking, finding and unlinking a bridge, the state it keeps, what goes out to its group and what comes in from it: a
-linked member's message (``bridge_send``), or a guest's (1.8, ``bridge_guest``), a sender who linked no account.
-Private to ``core_plugin_api``; ``evo_agents.hub.server.chats.service.bridges`` holds the rules and
-``chats.repository.bridges`` the queries, ``docs/chat-bridges.md`` the contract."""
+"""Bridges of group chats to groups of the plugin's channel (API 1.5, guests 1.8; ``docs/chat-bridges.md``)."""
 
 from __future__ import annotations
 
@@ -187,7 +183,7 @@ async def bridge_set_state(conn: AsyncConnection, plugin: Plugin, bridge_id: int
 async def _going_out(conn: AsyncConnection, plugin: Plugin, bridge_id: int, message_id: int):
     own_plugin(plugin)
     row = await _own_bridge(conn, plugin.id, bridge_id)
-    if row.paused_at is not None:  # a chat admin paused the bridge: nothing goes out until it is active again
+    if row.paused_at is not None:
         return None
     found = await message_rows(conn, row.chat_id, [message_id]) if isinstance(message_id, int) else []
     if not found:
@@ -219,7 +215,7 @@ async def _going_out(conn: AsyncConnection, plugin: Plugin, bridge_id: int, mess
         thread_root_id=root,
         author_kind=author_kind,
         author=author,
-        body=chat_secrets.kept_text(message.body, {}),  # a value of one stored before chats kept them masked
+        body=chat_secrets.kept_text(message.body, {}),
         run_id=message.run_id,
         via=message.via,
         reply_to=reply_to,

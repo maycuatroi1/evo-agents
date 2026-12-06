@@ -1,19 +1,4 @@
-"""The agent of a chat run reads the knowledge graph and the memories of another project (``evo-agents worker agent
-read``, ``chat_runs.READ_COMMAND``): POST /v1/worker/runs/{run}/agent/reads. ``docs/hub.md`` (Agents across projects)
-is the design.
-
-The route takes the worker token of the worker that holds a chat run (404 for a run it does not hold, 422 for a run of
-another kind or for the run's own project, which the evo-hub tools read). It reads as the person at the origin of the
-chain (``chats.service.agents.agent_run``) with that person's grant on the project read, through that project's hub sink, as
-the hub holds it; 404 when that person holds no grant there, as for a project that is not registered.
-
-Then the one check of ``cross_labels``: what the hub sink of the run's project does not let in is left out, and the
-answer says how many items were and why. kg_search and kg_context read twice: once whole within the person's
-clearance, to count what the check leaves out, then within the ceiling the check gives, which is what the agent gets,
-cut at the graph's own limit (``kg.tool_result``'s ``narrow`` and ``whole``). memory_search and memory_get read as the
-memory routes do and leave out the memories the check refuses; a memory of another project or a personal one is
-refused as not found. The audience of what is shown is noted as the run's (``runs.repository.audience``), as the evo-hub tools do.
-"""
+"""The agent of a chat run reads the knowledge graph and memories of another project."""
 
 from __future__ import annotations
 
@@ -123,7 +108,7 @@ async def _memories(request: Request, origin: Principal, gate: cross_labels.Gate
     if body.memory_id is None:
         raise Unprocessable("memory_get needs memory_id")
     memory = await memories.shown(request.app.state.engine, origin, body.memory_id, sink)
-    if memory.project != project:  # a personal memory, or one of another project: not this read's
+    if memory.project != project:
         raise NotFound(f"no memory {body.memory_id} of project {project} that you can see")
     why = gate.why(memory.label)
     if why is not None:

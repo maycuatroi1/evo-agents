@@ -1,12 +1,4 @@
-"""The routes of notifications. Each passes the request's parts to the service.
-
-``router``: a member reads their own notifications: GET /v1/me/notifications, GET /v1/me/notifications/count, GET
-/v1/me/notifications/attention and POST /v1/me/notifications/read and /unread (``service.reads``). ``worker_router``: POST /v1/worker/runs/{id}/notices takes a notice
-from the worker holding a plan run (``service.notices``). ``admin_router``: PUT and DELETE
-/v1/admin/users/{login}/channels/{kind}, a hub admin's link of a member's channel (``service.admin_channels``).
-``project_router``: GET and PUT /v1/projects/{project}/notification-defaults, the tiers a project's members get on
-their chat channels until they choose one, which an admin of the project sets (``service.channel_tiers``).
-"""
+"""The routes of notifications."""
 
 from __future__ import annotations
 

@@ -1,18 +1,4 @@
-"""What the hub's store of plugins does as the api starts.
-
-A core plugin that comes with the hub's image (``register_core_plugins``, as the api starts) is recorded as a version
-of signature kind ``image``, published and installed by nobody, which the store neither installs, upgrades nor removes
-(409): the image does. It is recorded only when the hub's schema has every table it owns. One that projects enable
-(``Manifest.per_project``) is then enabled per project as any other, and its install is audited; one that runs hub-wide
-(Telegram) is listed here and nowhere in a project (``service.grants``), with no audit row: it ran
-before the store listed it, and nobody did anything.
-
-``disable_incompatible`` runs as the api starts: an installed plugin whose version no longer runs on this release
-(the hub was upgraded past its ``engines``) is turned off with the reason, an audit row and a notice
-``plugin_disabled`` to every hub admin who has signed in, and the hub serves on. Installing it again, or upgrading it
-to a version that runs, turns it back on. A core plugin of the image is not among them: the image loads it only on a
-release it runs on, and records it as it starts.
-"""
+"""What the hub's store of plugins does as the api starts: record core plugins, turn off incompatible ones."""
 
 from __future__ import annotations
 
@@ -83,7 +69,7 @@ async def _record_image_plugin(conn: AsyncConnection, plugin) -> bool:
             extra={"plugin": manifest.id, "tables": missing},
         )
         return False
-    builtin = bool(getattr(plugin, "builtin", False))  # a feature of the hub (plugin_calls.BUILTIN)
+    builtin = bool(getattr(plugin, "builtin", False))
     await repository.add_plugin(conn, manifest.id, manifest.publisher, builtin=builtin)
     await repository.set_builtin(conn, manifest.id, builtin)
     row = await repository.find(conn, manifest.id, lock=True, builtin=True)
@@ -95,7 +81,7 @@ async def _record_image_plugin(conn: AsyncConnection, plugin) -> bool:
     await repository.put_image_version(conn, values)
     if row.installed_version != manifest.version or row.disabled_reason is not None:  # pyright: ignore[reportOptionalMemberAccess]
         await repository.set_installed(conn, row.id, manifest.version, None)  # pyright: ignore[reportOptionalMemberAccess]
-        if manifest.per_project() and not builtin:  # hub-wide, or a feature of the hub: nobody installed anything
+        if manifest.per_project() and not builtin:
             target = f"plugin:{manifest.id}@{manifest.version} via={IMAGE}"
             await audit.record(conn, actor_id=None, token_id=None, action=audit.PLUGIN_INSTALL, target=target)
     return True

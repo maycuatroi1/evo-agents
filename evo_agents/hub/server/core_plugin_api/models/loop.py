@@ -8,9 +8,9 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
 
-PLUGIN_NOTICE = "plugin_notice"  # the hub's notice kind of what a plugin tells a project's admins
+PLUGIN_NOTICE = "plugin_notice"
 ACTIVE = "active"
-MAX_POINTS = 1000  # the most values one push takes
+MAX_POINTS = 1000
 
 
 @dataclass(frozen=True)
@@ -18,7 +18,7 @@ class GoalMeasure:
     """An active goal of a project with a metric, and the value of its signal at a time: ``reached`` is None when
     nothing measured it."""
 
-    code: str  # G-<number>
+    code: str
     statement: str
     metric: Mapping[str, Any]
     metric_text: str

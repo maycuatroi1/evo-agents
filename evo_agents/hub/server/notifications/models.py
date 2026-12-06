@@ -1,10 +1,4 @@
-"""The models of notifications: the limits and the reasons the outbox writes, the notification as a channel's class
-sends it (Outgoing) and the delivery it prepares for (Sending), the exceptions a class raises (RetryAfter,
-Undeliverable, ChannelGone), a member's channel (Found), the hub's tiers of chat channels (DEFAULT_NOW, DEFAULT_OFF),
-and the shapes of the API: a worker's notice (NoticeIn), a notification as a member reads it (Notification) and the
-list, the count and the read of them, a hub admin's link of a member's channel, and the tiers of a kind on a chat
-channel (ChannelTier, ChannelTierChoice) as a member's settings and a project's defaults hold them. They import no
-other layer of the package."""
+"""The models of notifications: limits, reasons, a channel's outgoing message, its errors and the API's shapes."""
 
 from __future__ import annotations
 
@@ -24,16 +18,15 @@ from evo_agents.hub.server.runs.models import LINE, MAX_ID, OBJECT_NAME
 from evo_agents.hub.tables.areas.push import CHANNEL_TIERS
 from evo_agents.plugins.manifest import CHANNEL_KIND
 
-WEB = "web"  # the channel every member has, without a row: a delivery whose channel_id is NULL
-# The tokens.kind of a web session, security.WEB: a copy, as security imports the routes of runs and, through them,
-# the service of notifications (tests/hub/test_notifications.py checks the two are the same)
+WEB = "web"
+# a copy of security.WEB: security imports this package through the routes of runs
 WEB_SESSION = "web"
-TITLE_CHARS = 200  # notifications.title, as schema 0010 bounds it
-MAX_ERROR_CHARS = 2000  # notification_deliveries.last_error
-MAX_EXTERNAL_ID_CHARS = 200  # notification_deliveries.external_id, as schema 0015 bounds it
-DELIVERY_BATCH = 500  # deliveries one pass of the job takes
-SEND_TIMEOUT_SECONDS = 30.0  # a channel's send that takes longer counts as failed
-BACKOFF_SECONDS = 60  # after the first failed try; doubled after each next one
+TITLE_CHARS = 200
+MAX_ERROR_CHARS = 2000
+MAX_EXTERNAL_ID_CHARS = 200
+DELIVERY_BATCH = 500
+SEND_TIMEOUT_SECONDS = 30.0
+BACKOFF_SECONDS = 60
 BACKOFF_MAX_SECONDS = 3600
 
 NO_GRANT = "the member holds no grant on the notification's project any more"
@@ -41,21 +34,20 @@ SESSION_ENDED = "the web session that linked this channel ended (signed out, rev
 DECISION_CLOSED = "the decision was answered or closed before its push went out"
 ITEM_CLOSED = "the decision or proposal was closed before its message went out"
 SUPERSEDED = "a newer notice of the same document replaced it before it went out"
-DECISION_WINDOW = timedelta(minutes=30)  # a channel's delivery of a decision, or its edit, is tried this long
-EDIT_BATCH = 500  # first deliveries one sweep of queue_edits gives an edit
-# Why a message went without its notification's content: notification_deliveries.withheld
+DECISION_WINDOW = timedelta(minutes=30)
+EDIT_BATCH = 500
 WITHHELD = ("label", "default_label", "project")
 
 
 MAX_LIST = 200
-COUNT_TTL = 60.0  # seconds the cache keeps a member's count; a write of what it is read from drops it before
+COUNT_TTL_SECONDS = 60.0
 MAX_OFFSET = 100_000
 MAX_READ_IDS = 500
-MAX_QUERY_CHARS = 200  # the words GET /v1/me/notifications searches the titles and bodies for
+MAX_QUERY_CHARS = 200
 
 
-MAX_CONFIG_BYTES = 16 * 1024  # a channel's config, or its state, as JSON
-RESERVED_KEYS = ("disabled_reason", "disabled_at", "state")  # what the hub, not a link, writes into a channel's config
+MAX_CONFIG_BYTES = 16 * 1024
+RESERVED_KEYS = ("disabled_reason", "disabled_at", "state")
 STATE = "state"
 NOT_YOURS = "the hub has nothing by that for you to answer: it is not of a project you hold a grant on, or not there"
 RESTRICTED_ANSWER = "answer this on the hub: its project keeps its decisions and proposals off this channel"
@@ -66,10 +58,9 @@ FROM_SESSION = (
 NO_USER = "the hub has no user {login}"
 LABELLED_ANSWER = "answer this on the hub: the label {label} of decision {decision_id} keeps it off this channel"
 ANSWERABLE = ("decision", "proposal")
-# Why a message goes without its notification's content (``extra["restricted_by"]``, notification_deliveries.withheld)
-BY_LABEL = "label"  # the decision's label sits above the clearance of the channel's sink, or of its plugin
-BY_DEFAULT_LABEL = "default_label"  # a decision without a label: its project keeps it off, by the hub sink as before
-BY_PROJECT = "project"  # a proposal or a notice its project keeps off, or a decision or proposal of no project
+BY_LABEL = "label"
+BY_DEFAULT_LABEL = "default_label"
+BY_PROJECT = "project"
 
 
 @dataclass(frozen=True)
@@ -96,7 +87,7 @@ class Outgoing:
     link: str | None
     created_at: datetime
     proposal_id: int | None = None
-    extra: dict | None = None  # what a channel's ``prepare`` read besides the notification
+    extra: dict | None = None
 
 
 OUTGOING = tuple(field.name for field in dataclasses.fields(Outgoing) if field.name != "extra")
@@ -270,9 +261,6 @@ class ChannelUnlinked(BaseModel):
     unlinked: bool = Field(description="whether the member had a channel of the kind")
 
 
-# The kinds whose hub default on a chat channel is now for each notification of them. A decision is now when it is
-# asked of the member, a release when it went wrong (any event but published), and a notice whose details ask
-# something (``runs.REPORT_ASK``); every other kind is digest, but those of DEFAULT_OFF.
 DEFAULT_NOW = (
     "author_waiting",
     "run_failed",
@@ -282,17 +270,13 @@ DEFAULT_NOW = (
     runs.MACHINE_STOPPED_NOTICE,
     "browser_needs_login",
 )
-DEFAULT_OFF = (runs.MENTION_BRIDGE_NOTICE, runs.AUTONOMY_DECISION_CATEGORY)  # the hub default is off
-# The kinds whose notifications no chat channel gets by its tiers: Today's push goes to devices alone, and a channel's
-# digest is sent to that channel itself
+DEFAULT_OFF = (runs.MENTION_BRIDGE_NOTICE, runs.AUTONOMY_DECISION_CATEGORY)
 NOT_ON_CHANNELS = ("today", runs.CHANNEL_DIGEST_NOTICE)
-RECENT_DAYS = 10  # the window of a member's counts of notifications by kind (``recent_counts``)
-# The notices due at once on a chat channel that name the same piece of work (details.group) within this window of the
-# first go out as one message at its end (``service.coalesce``), unless the member turned ``coalesce`` off
+RECENT_DAYS = 10
 COALESCE_WINDOW = timedelta(minutes=10)
-MAX_GROUP_CHARS = 200  # of a details.group the hub gathers notices by; a longer one is not a group
-MAX_CHANNEL_CHOICES = 2000  # the tiers one PUT names: about 70 kinds on each of a few channels
-NOTIFICATION_KIND = r"^[a-z][a-z0-9_]{0,63}$"  # decision, proposal, or a kind of notice of the hub or a core plugin
+MAX_GROUP_CHARS = 200
+MAX_CHANNEL_CHOICES = 2000
+NOTIFICATION_KIND = r"^[a-z][a-z0-9_]{0,63}$"
 CHANNEL_TIER = (
     "now: sent to the channel at once; digest: kept for the channel's digest at the member's digest times; off: not "
     "sent there. The Inbox gets every notification whatever its tier"

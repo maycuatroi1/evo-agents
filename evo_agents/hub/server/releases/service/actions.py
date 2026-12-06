@@ -1,22 +1,5 @@
-"""What the hub reads of GitHub Actions for a release tag, and the one thing it does there, with the workers' App
-(evo-agents-workers): the run of the schedule's workflow for the tag, its jobs and the logs of those that failed, and,
-for a failure of the infrastructure alone, the failed jobs run again (``evo_agents.hub.releases.ci`` describes what it
-makes of them).
-
-Each read takes one token of the App's installation on the repo with actions read (``pulls.SERVER_PERMISSIONS``, use
-``ci``), the run again one with actions write (use ``rerun``); each is revoked after it. An installation that does not
-grant actions yet is ``NoActions``, before any token is asked: its text starts with ``actions_permission`` and says
-that a member of the account accepts the App's new permissions on the installation's page. The run of a tag is the
-latest run of the workflow for the tag's commit pushed as that tag (GET .../actions/workflows/{workflow}/runs with
-head_sha and event push, its head_branch the tag), or, once known, that run by its id (GET .../actions/runs/{id}),
-which follows a run again; its jobs are those of its latest attempt (GET .../actions/runs/{id}/jobs, filter latest). A
-job's log is the redirect GET .../actions/jobs/{id}/logs answers, read without the token and only its last
-LOG_TAIL_BYTES kept (``GitHubClient.tail_of``); a log GitHub no longer keeps, or that cannot be read, is left out and
-the job's name and failed step stand for it. POST .../actions/runs/{id}/rerun-failed-jobs runs the failed jobs again; POST
-.../actions/workflows/{workflow}/dispatches runs a schedule's pre-tag workflow on a release branch (``dispatch``).
-
-GitHub failing is ``GitHubUnavailable``, refusing a ``GitHubRefused``, as ``evo_agents.hub.server.merge.service.pulls`` raises them.
-"""
+"""What the hub reads of GitHub Actions for a release tag, and the reruns of jobs failed by infrastructure
+(``docs/releases.md``, sections Following the CI and The GitHub App)."""
 
 from __future__ import annotations
 
@@ -120,7 +103,7 @@ async def tag_run(
     path = _path("repos", owner, repo, "actions", "workflows", workflow, "runs")
     params = {"head_sha": commit, "event": event, "per_page": RUNS_PAGE}
     response = await _call(app, token, "GET", path, doing, params=params)
-    if response.status_code == 404:  # GitHub knows no such workflow yet
+    if response.status_code == 404:
         return None
     if response.status_code != 200:
         raise _refused(response, doing, owner, repo)

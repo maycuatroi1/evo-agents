@@ -32,7 +32,7 @@ async def measurable(conn: AsyncConnection, project_id: int) -> list:
         select(
             pr,
             c.c.plan_id.label("plan_id"),
-            func.coalesce(c.c.repo, pr.c.repo).label("change_repo"),  # a plugin's probe: the files go in its repo
+            func.coalesce(c.c.repo, pr.c.repo).label("change_repo"),
             c.c.branch.label("change_branch"),
             pl.c.name.label("plugin"),
         )

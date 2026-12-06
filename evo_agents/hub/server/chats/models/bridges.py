@@ -29,8 +29,6 @@ NOT_GRANTED = (
 GROUP_TAKEN = "that group is bridged to a chat already: unbridge it there first"
 NO_BRIDGE = "chat {chat} has no bridge {bridge}"
 BRIDGE_STATES = ("active", "paused")
-# The key of a bridge's state that bounds the turns of bots in one thread of its group, which a chat admin sets here and
-# the group with the channel's own command (the Telegram plugin's /botturns): 0 for no bound, at most MAX_BOT_TURNS.
 BOT_TURNS_KEY = "bot_turns"
 MAX_BOT_TURNS = 1000
 NOT_BRIDGE_ADMIN = "changing a bridge of chat {chat} needs the admin role on every project of its agents: {names}"

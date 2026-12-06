@@ -1,30 +1,4 @@
-"""The models of decisions (``evo_agents.hub.server.decisions`` is the design): what an agent asks, what every view of
-a decision shows, an answer, and the limits of the routes that read them.
-
-Besides its question and options, a question may carry why the agent recommends its option (``recommended_reason``,
-only with ``recommended``), whether the act it asks about can be undone (``reversible``) and how (``undo``, only when
-it can), and the refs of what it rests on (``evidence``, each in a form of ``evo_agents.hub.decision_asks``); a ref in
-no such form is 422. A decision asked without them shows null and an empty list.
-
-A decision of category credential may carry a request (``credential_request``, ``evo_agents.hub.credentials.requests``):
-the variable the run needs, the name of the secret that keeps its value and whether it asks for the owner's account on
-the hub. Such a decision takes no options of the agent's: the hub gives it those of ``credential_requests.options``.
-The answer to it may carry the variable's value (``AnswerIn.secret``), which no view of the decision, no error and no
-message ever shows.
-
-A decision of category merge may carry the approval it asks for (``approval``, ``evo_agents.hub.approval_heads``):
-the pull request, its head and the hash of its scope. Its answer opens the gate of the agent's merge for that head and
-scope alone; the person asked reads what it is bound to under the context.
-
-A question may carry a label (``label``): a level of its project's ladder, at most the level the grant of the run's
-owner reaches (``service.asks.checked_label``, 422 otherwise). Every view shows the effective label (``label``: the
-decision's own, else the project's default label's level) and whether the agent gave it (``label_given``). The
-channels of core plugins send a decision by that label (``notifications.service.member_channels.prepare``), and
-``channel_deliveries`` says for each channel whether its message went, why not, or how it failed (``service.channels``).
-
-A wait (category wait) shows what it waits for in ``waiting_on`` (``evo_agents.hub.server.waiting_on``), every other
-decision null there.
-"""
+"""The models of decisions: what an agent asks, what a view of a decision shows, and an answer."""
 
 from __future__ import annotations
 
@@ -43,11 +17,11 @@ from evo_agents.hub.server.outputs.models import RunOutput
 from evo_agents.hub.server.runs.models import LINE, MAX_ID
 from evo_agents.hub.server.waiting_on import WaitingOn
 
-LABEL_CHARS = 200  # an option's label, one line
-MAX_LABEL_CHARS = 64  # a decision's label, a level of its project's ladder (decisions.label, 0265)
-DESCRIPTION_CHARS = 1000  # an option's description
-MAX_OPTIONS_BYTES = 16 * 1024  # all the options of a decision as JSON, as schema 0010 bounds them
-MAX_LIST = 200  # decisions a page of the list holds at most
+LABEL_CHARS = 200
+MAX_LABEL_CHARS = 64
+DESCRIPTION_CHARS = 1000
+MAX_OPTIONS_BYTES = 16 * 1024
+MAX_LIST = 200
 MAX_OFFSET = 100_000
 
 DecisionId = Annotated[int, Path(ge=1, le=MAX_ID)]

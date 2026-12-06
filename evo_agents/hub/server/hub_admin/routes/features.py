@@ -1,17 +1,4 @@
-"""Which features of the hub are on (criterion a11 of plan hub-agent-plugins; ``evo_agents.hub.features``).
-
-- GET /v1/features, for anyone signed in: each feature core declares, the layers it may be set on and whether it is
-  on for the hub, then the values of the layer of each project that sets something, among the projects the caller
-  holds a grant on (every one for a hub admin). The web reads it to leave out of its menus what is off: a feature is
-  on in a project when the project's values say so, else as the hub has it.
-- GET and POST /v1/admin/features, GET .../versions and POST .../rollback: the hub's own layer, for hub admins.
-- The same under /v1/admin/projects/{project}/features: a project's layer, for hub admins.
-
-A write turns features on (true) or off (false) and unsets others, which then follow the layer below
-(``hub_admin.service.settings.write_layer``); a feature turned on or off for the whole hub only (chats, market) has no project
-layer (422). The routes and the /mcp tools of a feature that is off answer 404 (``hub_admin.service.settings.FeatureGate``,
-``hub_admin.service.settings.require_tool``).
-"""
+"""The routes of the hub's features and their settings."""
 
 from __future__ import annotations
 

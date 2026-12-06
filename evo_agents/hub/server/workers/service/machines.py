@@ -1,7 +1,4 @@
-"""The machines of the workers a member lists (GET /v1/machines): the workers they see, as GET /v1/workers shows them
-(``service.workers.listed``) and not revoked, grouped by their machine's key (``evo_agents.hub.machines.key``), with
-the newest figures their heartbeats gave and the states ``machines.states`` gives; and one machine with its samples
-over a range (GET /v1/machines/{key})."""
+"""The machines of the workers a member lists, grouped by machine key."""
 
 from __future__ import annotations
 

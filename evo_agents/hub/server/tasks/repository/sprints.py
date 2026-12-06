@@ -1,7 +1,4 @@
-"""The queries of a project's sprints (tasks_sprints): the sprints read (``sprints``, ``sprint``, ``states``), the
-active one beside a sprint (``active_other``), a sprint kept or changed (``insert_sprint``, ``update_sprint``), and the
-unfinished tasks of a closing sprint moved (``move_tasks``).
-"""
+"""The queries of a project's sprints."""
 
 from __future__ import annotations
 

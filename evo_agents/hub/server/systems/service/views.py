@@ -1,12 +1,4 @@
-"""The reads of the traces of an agent system (``docs/hub.md``, Agent systems: reading a trace): who reads which trace,
-and what the routes of ``routes.traces`` give.
-
-A trace follows its chat's audience: a member of the system's project reads a trace whose chat they are in (and whose
-label they clear), or one with no chat left. A span of a run in another project shows its content (its reason, its
-message and the attributes the hub adds) only to a member with a grant on that project; the others see that it ran,
-on which node, and its numbers. Content stays where it is: a span names its message and run, which their own routes
-show.
-"""
+"""The reads of the traces of an agent system."""
 
 from __future__ import annotations
 

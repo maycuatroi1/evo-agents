@@ -1,17 +1,4 @@
-"""The outputs of a run as its readers and its machines reach them: the project's switch of tool images, listing,
-showing and deleting the outputs of a run, and the run a worker or a member's local session sends outputs to
-(``Reach``, for ``store.issue`` and ``store.record``).
-
-Readers of a run (``views.readable_run``: a local run is its member's alone) list its outputs, oldest first (``source``
-and ``after`` filter them), and read one. The run's dispatcher, or an admin of the project, deletes one: it goes from
-the run, from the questions and chat messages that carried it, and its bytes go when nothing refers to them any longer
-(``output_prune``); the run's log gets a ``system`` event naming it (``outputs_deleted``), each chat whose message
-carried it a ``message_changed`` event, and the audit trail ``run.output_delete``.
-
-Any member reads the project's switch of the images taken out of tools' results (on unless an admin turned it off) and
-the limits; an admin of the project switches it (audit ``settings.outputs``). Off, the hub refuses outputs of source
-tool (409), and the machines send none.
-"""
+"""Listing, showing and deleting a run's outputs, and the project's switch of tool images."""
 
 from __future__ import annotations
 
@@ -116,7 +103,7 @@ async def delete(
         run = await store_repository.locked_run(conn, run_id)
         if run.dispatched_by != user.user_id and not holds(access.role, "admin"):
             raise Forbidden(f"only who dispatched run {run_id}, or an admin of {access.name}, deletes its outputs")
-        await blob_gc.lock_exclusive(conn)  # after the run's row, as recording takes them
+        await blob_gc.lock_exclusive(conn)  # lock order: after the run's row, as recording takes them
         gone = await _one(conn, access.name, run_id, output_id)
         messages = await views_repository.carried_by(conn, output_id)
         await store_repository.drop_output(conn, output_id)
@@ -136,7 +123,7 @@ def worker_reach(user: Principal, run_id: int) -> Reach:
     async def reach(conn: AsyncConnection) -> Target:
         project = (await claimed_run(conn, user, run_id))[4]
         target = await target_of(conn, run_id, project)
-        if target.kind == "question":  # nothing but its answer leaves a question run
+        if target.kind == "question":
             raise NotFound(NO_QUESTION_OUTPUTS.format(run=run_id))
         return target
 

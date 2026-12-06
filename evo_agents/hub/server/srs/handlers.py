@@ -1,12 +1,4 @@
-"""The plugin's own handlers of the events the hub delivers to it, each in a transaction of its own:
-
-- ``review_ended``, the contribution ``reviews``: when @ba's review of a version ends, its settle chat
-  (``service.settle``) and the reviewers that wait for it;
-- ``on_version_approved``, the contribution ``approvals``: the tasks of an approved version (``service.auto_tasks``);
-- ``on_use_case_approved``, the contribution ``releases``: the tasks of a released use case.
-
-``service.events`` says what each event carries and when the hub delivers it.
-"""
+"""The plugin's own handlers of the events the hub delivers to it, each in a transaction of its own."""
 
 from __future__ import annotations
 

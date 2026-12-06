@@ -1,17 +1,4 @@
-"""The projects a worker serves (``tables.worker_projects``): who may name them, and how its owner changes them in place
-with PATCH /v1/workers/{id} (``evo_agents.hub.server.workers.routes.workers``).
-
-A worker serves the projects of its pairing or registration, each one its owner held the writer role on then
-(``writable``: 404 for a project they cannot see, 403 below writer). Its owner changes them in place by giving the whole
-list (``serve``), in the transaction of the PATCH that holds the worker's row locked, which the claims of its daemon
-lock too: a project added needs the writer role again; one it serves already stays whatever role its owner holds on it
-now, as a worker keeps serving a project after a grant changes and claims skip that project's runs meanwhile; and
-dropping one is 409, naming why and changing nothing, while a run of that project in an active state
-(``runs.ACTIVE_STATES``) is held by the worker or pinned to it, or while the charter of that project's Curator puts its
-night shift on duty there (a schedule ``night_shift``) (``still_needed``). The worker keeps its id, its token, its
-other settings and its secret bindings, which name the worker and not a project. Its daemon learns the list from
-``settings.projects`` of its next heartbeat answer.
-"""
+"""The projects a worker serves: who may name them and how its owner changes them."""
 
 from __future__ import annotations
 

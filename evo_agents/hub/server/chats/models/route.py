@@ -6,9 +6,9 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-RUN_AS = "run_as"  # the type's chat runs go to the workers of its run_as
-MENTIONER = "mentioner"  # the default: to the workers of the person who mentioned the agent
-CHAT_RUNS = (MENTIONER, RUN_AS)  # plugin.schema.json, $defs.agent_type.chat_runs
+RUN_AS = "run_as"
+MENTIONER = "mentioner"
+CHAT_RUNS = (MENTIONER, RUN_AS)
 
 
 @dataclass(frozen=True)

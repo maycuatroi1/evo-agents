@@ -1,24 +1,4 @@
-"""Account pools: ``/v1/projects/{p}/account-pools``, where an admin of the project (or of the hub) keeps a named set
-of accounts for the agents of the project, and ``PUT /v1/projects/{p}/agents/{handle}/account-pool`` (in
-``agent_profiles``) attaches one to an agent (plan agent-dedicated-pools, criterion a4; ``docs/credentials.md``).
-
-A pool lists accounts, each a secret of kind env (a Claude account is the env account of CLAUDE_CODE_OAUTH_TOKEN) or
-provider: an account of the admin's own, which ``PUT .../accounts`` names by its name, or an account of an agent of the
-project, which it names with ``agent``. A pool holds a name once. An agent has one account pool, and one pool may serve
-many agents. A run of an agent in pool mode leases the model accounts of that pool alone, chosen by weight, priority
-and cooldown as any account is (``choice``): when none is usable the run waits in the queue
-(``repository.pool_runs.claim_gate``), and nothing of its dispatcher's or of the node's login stands in
-(``credentials.survey_run``).
-
-A pool has a policy of its own: the strategy its accounts are chosen by (round-robin by default; quota-pacing among
-them, ``evo_agents.hub.accounts.pick``) and the two thresholds of quota-pacing, which ``PATCH .../account-pools/{pool}``
-sets. The rest (cooldown, failover) is DEFAULT_POLICY's. Each account shows its last usage with the window of its
-weekly budget (``budgets``), as quota-pacing weighs it.
-
-Reading and changing a pool need the admin role on the project or on the hub: a pool names the accounts of its
-members. A pool that an agent uses cannot be deleted (409). Each change adds one audit row in the project
-(``account-pool.*``), whose target names the pool by its id and an account by its id, never a name or a value.
-"""
+"""Account pools of a project and the pool an agent is attached to."""
 
 from __future__ import annotations
 

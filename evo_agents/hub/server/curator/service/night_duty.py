@@ -1,14 +1,4 @@
-"""Where the night shift's runs go: the pool of the project's default agent.
-
-Each pass of the night shift reads the duty now (``on_duty``): the nodes of the default agent's pool that are ready to
-take a run now (live, online, serving the project, not draining, taking runs dispatched by the hub, ready by their
-doctor report, and with no taint of their own beyond the pool's). A pool with no such node waits, and says so. A run
-of the night shift goes there by the selector pool=<name>, tolerating the pool's taints: any ready node of the pool
-that fits it claims it (``Duty.columns``).
-
-A KG run of a project fed by uploads alone (``kg_duty``) goes to the same pool when it has a ready node, else to the
-shared KG pool when that may take it (``kg_shared_pool.for_project``), which then serves the project.
-"""
+"""Where the night shift's runs go: the pool of the project's default agent."""
 
 from __future__ import annotations
 
@@ -42,7 +32,7 @@ class Duty:
     nodes: tuple[Pinned, ...]
     pool: str
     tolerations: tuple[str, ...] = ()
-    shared: bool = False  # the shared KG pool's, for a KG run (``kg_duty``)
+    shared: bool = False
 
     @property
     def where(self) -> str:

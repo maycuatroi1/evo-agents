@@ -1,11 +1,4 @@
-"""The values every layer of the plugin tasks shares: the refusal each raises (``TasksError``), the plugin's effective
-config in a project (``Settings``) and how a task is named (``number_of``), who writes (``Writer``), what a write
-gives (``TaskInput``, ``TaskChanges``, ``LinksIn``, ``SprintInput``), what a list keeps (``Filters``), and what a
-member reads through (``sink_of``, ``visible``).
-
-A task carries a label (the project's default, or one an admin set), and it is read under that label: through the
-sink X-Evo-Sink names, else the project's hub sink, as plans are read (``ProjectAccess.visible``).
-"""
+"""The values every layer of the plugin tasks shares."""
 
 from __future__ import annotations
 
@@ -18,12 +11,12 @@ from evo_agents.hub.server.tasks import FINISHED
 from evo_agents.hub.tables.areas.tasks import PEOPLE_ROLES
 
 PLUGIN = "tasks"
-SRS = "srs"  # the plugin whose items a task links to, while the project enables it
-REF = re.compile(r"^(?:([A-Za-z][A-Za-z0-9]{0,9})-)?([1-9][0-9]{0,8})$")  # T-42, or 42
-SINK_HEADER = "X-Evo-Sink"  # evo_agents.hub.server.plans.SINK_HEADER
-SLOTS = PEOPLE_ROLES[1:]  # the roles of a task beside its assignees: ba, qa, dev
+SRS = "srs"
+REF = re.compile(r"^(?:([A-Za-z][A-Za-z0-9]{0,9})-)?([1-9][0-9]{0,8})$")
+SINK_HEADER = "X-Evo-Sink"
+SLOTS = PEOPLE_ROLES[1:]
 MAX_LISTED = 2_000
-MAX_DEPTH = 50  # of a chain of parents
+MAX_DEPTH = 50
 
 
 class TasksError(Exception):
@@ -101,8 +94,8 @@ class Filters:
 
 @dataclass
 class LinksIn:
-    use_cases: list[str] = field(default_factory=list)  # codes of SRS items
-    steps: list[str] = field(default_factory=list)  # plan#step
+    use_cases: list[str] = field(default_factory=list)
+    steps: list[str] = field(default_factory=list)
     runs: list[int] = field(default_factory=list)
     pulls: list[str] = field(default_factory=list)
 

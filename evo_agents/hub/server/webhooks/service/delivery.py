@@ -1,16 +1,4 @@
-"""The delivery of a project's outbound webhooks, the job hub.deliver_webhooks (``evo_agents.hub.webhook_events``,
-``docs/hub.md``, section "Outbound webhooks").
-
-``deliver`` is a pass. It claims one due delivery with ``FOR UPDATE SKIP LOCKED`` and moves it CLAIM_SECONDS ahead in
-a short transaction (``repository.claim``), tries it with no transaction open, writes the try, and claims the next, up
-to BATCH a pass; it starts no try after PASS_SECONDS. A try takes TIMEOUT at most, so a delivery claimed is not due
-again before its try is written, and two passes at once never send it twice.
-
-A try checks the webhook's URL again (``public_endpoint.host_refusal``), resolves its host and refuses it unless every
-address it resolves to is public (``public_endpoint.public_addresses``), as DNS may change after the write. The POST
-goes to the first address checked, with the host name in the Host header and in TLS (``accounts.service.probe.pinned_url``),
-so a second answer of the resolver cannot send it elsewhere. No redirect is followed.
-"""
+"""Delivering webhook outbox rows, the job hub.deliver_webhooks."""
 
 from __future__ import annotations
 
@@ -86,7 +74,7 @@ async def _try(
         return None, "the hub keeps no secrets key (EVO_HUB_SECRETS_KEY): it cannot sign", False
     try:
         secret = sealer.open_stored(row.sealed_secret, webhook_aad(row.webhook_id))
-    except Exception:  # Unsealable, under a key the hub no longer has
+    except Exception:
         return None, "the webhook's secret cannot be opened", True
     body = _body(row)
     timestamp = str(int(time.time()))

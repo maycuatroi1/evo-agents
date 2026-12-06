@@ -47,7 +47,7 @@ async def _checked_proposal(conn: AsyncConnection, access: ProjectAccess, propos
 
 async def _gate(conn: AsyncConnection, project_id: int):
     from evo_agents.hub.server.curator.repository.shift import due_schedules
-    from evo_agents.hub.server.curator.service.shift import gate_of  # it imports the routes of the night shift
+    from evo_agents.hub.server.curator.service.shift import gate_of
 
     due = await evolutions.due_schedule(conn, due_schedules(None), project_id)
     if due is None:
@@ -62,7 +62,7 @@ async def _checked(conn: AsyncConnection, access: ProjectAccess, body: EvolveSta
         raise Conflict(f"the charter of project {access.name} does not enable evolve: nothing was started")
     if body.target == "git":
         await _checked_git(conn, access, body, settings.evolvable_paths)
-    elif body.system_id is not None and body.agent is not None:  # EvolveStart holds both for target agent_config
+    elif body.system_id is not None and body.agent is not None:
         await system_curation.evolve_target(conn, access.project_id, body.system_id, body.agent)
     await _checked_proposal(conn, access, body.proposal_id)
     return settings

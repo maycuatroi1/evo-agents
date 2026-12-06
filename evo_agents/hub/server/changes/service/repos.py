@@ -1,22 +1,4 @@
-"""The Curator's changes that work in several repos (``evo_agents.hub.server.changes.service.job`` describes those of one).
-
-An accepted proposal whose draft and paths name several repos of the project, each on GitHub, becomes one plan in them
-all (``judge.curator_repos_plan``), ordered owner before consumer by the project's seams (``project_seams``: the
-``owned_by`` and ``consumed_by`` edges of the Seam nodes the project's knowledge graph read from contracts.yaml, and
-the draft's own ``seams_touched``), the draft's order kept where no seam says otherwise. Its change has a row of
-curator_change_repos per repo in that order (``record_repos``), with the repos merged before it (``depends_on``: the
-owners of the seams it consumes, or the repo before it when no seam names one); the change's own repo is the first.
-
-The night shift's Builder waits until the hub checked the ruleset of each of its repos (``ruleset_waits``) and runs
-the plan in them all. Once it is built, the job ``curator.changes`` opens a pull request of the change's branch in
-each repo (``open_pulls``), each read for signs and its tier on its own; the change waits for its Judge once none
-waits for its pull request. A judge run judges one repo at a time, in plan order (``next_to_judge``): it reads that
-repo's pull request and the verify of that repo's steps alone, and its verdict lands on that repo's row
-(``judged_repo``); the change is judged once every repo is, passed when every repo passed. The job then writes each
-repo's check run and merges the pull request of each repo the Judge passed, as for one repo, but only once those of its
-owners are merged (``judge.merge_waits``); the change is merged when every repo is. A repo whose branch changes nothing
-gets no pull request: its row is closed, and its consumers do not wait for it.
-"""
+"""The Curator's changes that work in several repos, ordered owner before consumer by the project's seams."""
 
 from __future__ import annotations
 
@@ -45,7 +27,7 @@ from evo_agents.hub.server.forge.service.protection import ruleset_wait
 
 log = logging.getLogger(__name__)
 
-LANDED = ("merged", "closed")  # a repo whose consumers no longer wait: merged, or its branch changes nothing
+LANDED = ("merged", "closed")
 MOVED = "moved"
 REPO_FIELDS = ("repo", "branch", "forge", "pr_number", "pr_url", "head_sha", "verdict", "passed", "check_run_id")
 
@@ -309,7 +291,7 @@ async def merge_repos(engine: AsyncEngine, app, curator_app, change, reader: cha
             states[row.repo] = "merged"
         elif outcome == "wait" and why:
             waiting.append(why)
-        else:  # left open, paused, waiting for the gate K5 (its reason written), or moved
+        else:
             return outcome
     return await _waits(engine, change, waiting)
 
@@ -356,7 +338,7 @@ async def _merge_repo(engine: AsyncEngine, app, curator_app, change, row, charte
 async def _record_repo_merge(conn: AsyncConnection, change, view, merged: str, read, act: dict) -> str:
     from evo_agents.hub.server.changes.service import job
 
-    if await job_store.locked_state(conn, change.id) != "judged":  # an agent or a person moved it meanwhile
+    if await job_store.locked_state(conn, change.id) != "judged":
         return MOVED
     await store.set_row(conn, view.repo_row_id, state="merged", merged_at=func.now(), merge_sha=merged, reason=None)
     if all(row.state in LANDED for row in await repos_of(conn, change.id)):

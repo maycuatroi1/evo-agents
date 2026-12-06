@@ -1,9 +1,4 @@
-"""Reading the tasks of a project as a member sees them: the tasks a list keeps (``tasks``), one task (``task``), a
-task whole (``task_detail``), the answer of a list (``items``), the sprints and the members a task may name.
-
-A task is read under its label, through the sink X-Evo-Sink names, else the project's hub sink (``models.values.
-visible``). A task the member cannot see answers the 404 of one that does not exist.
-"""
+"""Reading the tasks of a project as a member sees them."""
 
 from __future__ import annotations
 

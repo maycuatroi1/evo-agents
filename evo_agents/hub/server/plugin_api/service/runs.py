@@ -1,7 +1,4 @@
-"""What an isolated plugin reads of the task runs of its own agent types (``routes.runs``), granted ``runs:dispatch``
-in the project (``service.access.granted``). A run is one of these when it is a task run in the project of an agent
-type the plugin contributes, each attempt of a task by its own id (the ``run_id`` of task.result); any other run is a
-404, as is an output of another run."""
+"""What an isolated plugin reads of the task runs of its own agent types."""
 
 from __future__ import annotations
 

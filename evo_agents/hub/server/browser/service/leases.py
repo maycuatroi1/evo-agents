@@ -1,9 +1,4 @@
-"""What a run's worker may do with the profiles of the run's browser identities: lease one with its profile opened,
-save it back as the next version, and say it needs a new login (see ``routes.leases``).
-
-Every answer is in the dispatcher's name, with the worker's token, in the audit log: these rows are written with
-``audit.record`` itself, since their actor is not the caller's principal.
-"""
+"""Leasing a run's browser identity profiles to its worker and saving them back."""
 
 from __future__ import annotations
 
@@ -64,7 +59,7 @@ async def usable_identity(conn: AsyncConnection, user: Principal, run_id: int, i
     identity = await identities_repository.row(conn, identity_id, lock=True)
     if identity is None or identity_id not in (run.browser_identities or ()) or identity.deleted_at is not None:
         raise NotFound(f"run {run_id} has no browser identity {identity_id}, or it was deleted")
-    login = run.kind == browser_login.KIND  # a login session may take the identity to its worker
+    login = run.kind == browser_login.KIND
     if identity.held_by_run != run_id or (identity.worker_id != worker_id and not login):
         raise Conflict(
             f"run {run_id} does not hold browser identity {identity_id} on this worker: another run holds it"
@@ -77,7 +72,6 @@ async def usable_identity(conn: AsyncConnection, user: Principal, run_id: int, i
 
 
 async def _record(conn: AsyncConnection, user: Principal, found: Found, action: str, extra: str = "") -> None:
-    # in the name of the run's dispatcher with the worker's token: no Principal's, so not an Auditor
     await audit.record(
         conn,
         actor_id=found.dispatched_by,

@@ -1,7 +1,4 @@
-"""The evidence of a record in the database: ``EvidenceStore`` reads and writes the lines of a table that numbers them
-within the record they show (``problem_evidence`` by ``problem_id``, schema 0137; ``opportunity_evidence`` by
-``opportunity_id``, schema 0143, through the store of ``evo_agents.hub.server.opportunity_evidence.repository``), each
-read with the record's number and the logins of who added and who confirmed it."""
+"""``EvidenceStore``: the lines of evidence of a problem or an opportunity."""
 
 from __future__ import annotations
 
@@ -15,9 +12,9 @@ from evo_agents.hub.tables import core as tables
 
 @dataclass(frozen=True)
 class EvidenceStore:
-    table: Table  # the lines: problem_evidence
-    head: Table  # the records they show: problems
-    noun: str  # "problem": the column ``<noun>_id`` of a line, and the label of the record's number when read
+    table: Table
+    head: Table
+    noun: str
 
     @property
     def key(self):

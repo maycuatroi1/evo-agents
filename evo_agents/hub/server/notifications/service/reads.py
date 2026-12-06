@@ -1,11 +1,4 @@
-"""What a member reads of their own notifications: the list (open decisions and proposals first, then newest first;
-filtered by unread, kind, project, run and words of the title or body, a page at a time), the count (the unread ones,
-and the decisions and the proposals still waiting for an answer, for the bell, which every page of the web asks every
-10 seconds: the hub's cache keeps it COUNT_TTL seconds and drops it when a transaction that wrote a notification, a
-decision, a proposal or a grant commits, ``cache.watch``), and the mark of a read (by ids, or all), audited as
-notification.read with the ids, never the text. A notification of a project the member no longer holds a grant on is
-not shown. Answering a decision reads its notification too (``decisions``). A notification of kind proposal is a tier
-2 proposal of the Curator in the member's Inbox (``proposals``), and answering it reads it too."""
+"""What a member reads of their own notifications: the list, the count and marking them read."""
 
 from __future__ import annotations
 
@@ -15,7 +8,7 @@ from datetime import datetime
 from evo_agents.hub import cache
 from evo_agents.hub.server import audit
 from evo_agents.hub.server.notifications.models import (
-    COUNT_TTL,
+    COUNT_TTL_SECONDS,
     Attention,
     NotificationCount,
     NotificationList,
@@ -65,7 +58,7 @@ async def notification_count(engine, hub_cache, user_id: int) -> NotificationCou
             return dict((await conn.execute(listing.counts(user_id))).one()._mapping)
 
     key = f"notifications:count:{user_id}"
-    return NotificationCount(**await hub_cache.fetch(cache.HUB, key, COUNT_TTL, load))
+    return NotificationCount(**await hub_cache.fetch(cache.HUB, key, COUNT_TTL_SECONDS, load))
 
 
 async def attention(engine, user_id: int, since: datetime | None) -> Attention:

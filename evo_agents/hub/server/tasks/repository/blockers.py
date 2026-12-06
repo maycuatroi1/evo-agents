@@ -1,11 +1,4 @@
-"""The queries of a task's blockers: which tasks are blocked (``open_manual``, ``open_decisions``, ``blocked``, which
-the list of tasks filters by too), the blockers set by hand and not cleared (``manual_rows``, ``manual_row``), the open
-decisions of a task's runs (``decision_rows``), and a blocker set or changed (``insert``, ``update``).
-
-A task is blocked while it has a blocker not cleared in tasks_blockers, or while a decision of a run that belongs to it
-is open. A run belongs to a task when the task links it, or when the run is of a plan step the task links (the run's
-plan_id and step_key are the link's). The second kind is never a row: answering the decision ends it.
-"""
+"""The queries of a task's blockers."""
 
 from __future__ import annotations
 

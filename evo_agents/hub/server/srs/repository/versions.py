@@ -1,12 +1,4 @@
-"""Writing a version of a document: its row, the texts of its items, its new items and codes, the rows of each item
-as the version has it and their links, and the revisions of its use cases (``revisions.record``).
-
-``VersionStore`` is the write, a ``VersionedStore`` (``evo_agents.hub.server.base.versions``) on the document's
-latest version, which the caller read under the document's row lock (``store.document`` with ``lock``). srs merges a
-save made on an older version into the latest (``service.edits.edited``, which answers 409 with both texts of an
-item that changed since), so ``check`` refuses no base; a save whose content is the latest's (``unchanged``) writes
-nothing. ``service.writes.write_version`` checks the content and answers what the store did.
-"""
+"""Writing a version of a document: its row, items, codes, texts, links and use case revisions."""
 
 from __future__ import annotations
 

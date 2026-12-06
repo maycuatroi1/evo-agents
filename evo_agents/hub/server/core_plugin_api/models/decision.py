@@ -8,12 +8,12 @@ from typing import Any
 
 from evo_agents.hub.kg.sources import decisions as kg_decisions
 
-MAX_TEXT_CHARS = 2000  # a sanitized text of one item: an error, a turn, a summary, a snippet
-MAX_EVENT_TAIL = 20  # the events of a run's log a failure's detail carries, the last ones
-MAX_EVENT_CHARS = 400  # the text of one of them
-MAX_TAIL_BYTES = 8 * 1024  # all of them together
-MAX_READ_ITEMS = 500  # the most items one read returns
-MAX_FACETS = 2000  # the sessions of the time range a read of corrections looks through
+MAX_TEXT_CHARS = 2000
+MAX_EVENT_TAIL = 20
+MAX_EVENT_CHARS = 400
+MAX_TAIL_BYTES = 8 * 1024
+MAX_READ_ITEMS = 500
+MAX_FACETS = 2000
 MAX_REASON_CHARS = kg_decisions.MAX_REASON_CHARS
 NO_SINK = "project {project} declares no sink {sink} in its policy, or it clears no level its ladder knows"
 NO_RUN = "project {project} has no run {run}"

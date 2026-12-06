@@ -1,13 +1,4 @@
-"""Saving edits: the changes a member made to the items of a version they opened (``base``), applied to the latest
-version of the document, which the next version is built on.
-
-A change edits an item (its title, body, the steps of a business rule, its links), drops it (with its subtree), or adds
-one under a parent and after a sibling. When an item a change touches changed between the version the member opened
-and the latest one, the save is a conflict (409) whose detail holds both texts, and the member merges by hand; edits of
-different items merge. A use case's and a screen's fields are read again from the body; a table row's code, title and
-fields from its line. ``retiring`` turns codes into the changes that drop their items, for an admin who retires items
-by their codes rather than by their keys.
-"""
+"""Saving edits: the changes a member made to a version they opened, applied to the document's latest version."""
 
 from __future__ import annotations
 
@@ -22,7 +13,7 @@ from evo_agents.hub.server.srs.models.template import ROW_KINDS, code_key, tidy
 from evo_agents.hub.server.srs.repository.store import Snapshot
 from evo_agents.hub.tables.areas.srs import ITEM_KINDS, REF_RELS
 
-KEPT_FIELDS = {  # the fields an item's heading or place holds, which editing its body leaves
+KEPT_FIELDS = {
     "business_rule": ("steps", "step_label", "dash"),
     "section": ("tail",),
     "glossary": ("tail",),
@@ -47,7 +38,7 @@ class Change:
     title: str | None = None
     body: str | None = None
     steps: list[str] | None = None
-    refs: list[tuple[str, str]] | None = None  # (rel, the code or key of the item it links to)
+    refs: list[tuple[str, str]] | None = None
     retire: bool = False
     new: NewItem | None = None
 

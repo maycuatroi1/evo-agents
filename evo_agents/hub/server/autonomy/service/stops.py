@@ -1,8 +1,4 @@
-"""The stop of autonomy S4 (plan autonomy-levels, criterion a11): who may stop or lift the runs of a person, a unit
-and those below it, or the hub (``org.stop_refusal``); writing a stop, which cancels the runs of the principals it
-covers and ends their leases, and lifting it, each audited and told to those people; and what a stop would cancel
-now. The routes are ``autonomy.routes.stops``; what a stop holds is ``autonomy.service.hold``.
-"""
+"""The autonomy stop S4: who may stop or lift whose runs, and what a stop cancels."""
 
 from __future__ import annotations
 
@@ -27,7 +23,7 @@ from evo_agents.hub.server.runs.service.state import move_run
 from evo_agents.hub.server.security import Principal
 
 log = logging.getLogger(__name__)
-BY = "autonomy-stop"  # how the audit rows of the leases a stop ends name it
+BY = "autonomy-stop"
 
 
 def stop_set(scope: str, login: str | None, unit: str | None) -> StopSet:
@@ -128,7 +124,7 @@ async def _view(conn: AsyncConnection, stop_id: int, **extra) -> StopView:
 
 
 async def stop(conn: AsyncConnection, user: Principal, body: StopSet) -> StopView:
-    await org_store.lock(conn)  # two stops, or a stop and a change of the chart, take turns
+    await org_store.lock(conn)
     user_id, unit, chart, day = await subject(conn, body, user)
     if await _live(conn, body.scope, user_id, unit) is not None:
         raise Conflict(f"a stop of {body.scope} {body.login or body.unit or ''} holds already".rstrip())
@@ -165,7 +161,7 @@ async def revoke(state, run_ids: list[int]) -> None:
     for run_id in run_ids:
         try:
             await lease_ending.revoke_tokens(state.engine, state.sealer, lease_ending.revoker(state), run_id=run_id)
-        except Exception as exc:  # the token ends at its expiry; the next pass of the reaper tries again
+        except Exception as exc:
             log.warning("tokens of a stopped run not revoked", extra={"run_id": run_id, "error": str(exc)[:200]})
 
 

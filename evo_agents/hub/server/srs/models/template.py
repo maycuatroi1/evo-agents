@@ -1,13 +1,4 @@
-"""The template of a document: which headings and table rows are which kind of item, and what a code looks like.
-
-``srs-basic`` is the only template of this release. It reads the common headings of an SRS (an Approval Page, a
-Revision History, numbered sections, use cases, business rules, screens, a table of common business rules and one of
-non-functional requirements) and holds no content of any client. A project replaces the pattern of a kind of code in
-the plugin's config (``code_patterns``); the headings stay the template's.
-
-A code is compared in its normalized form (``code_key``): runs of whitespace as one space, case folded, so ``UC ORD-1``
-and ``uc  ord-1`` are one code. It is shown as written, whitespace tidied (``tidy``).
-"""
+"""The template of a document: which headings and table rows are which kind of item, and what a code looks like."""
 
 from __future__ import annotations
 
@@ -25,10 +16,9 @@ CODE_PATTERNS = {
     "nfr": r"^NFR-[A-Z]+-\d+$",
     "cbr": r"^CBR \d+$",
 }
-ROW_KINDS = ("cbr", "nfr")  # an item that is a row of a table, not a heading
+ROW_KINDS = ("cbr", "nfr")
 SCREEN_PREFIX = "SCR-"
 
-# Headings, as their text reads once the leading #s are gone.
 USE_CASE = re.compile(r"^(?P<code>UC\s+[^\s:]+)\s*:\s*(?P<title>.+)$")
 BUSINESS_RULE = re.compile(
     r"^(?:(?P<label>Steps?\s*\((?P<steps>[^)]*)\)[^:]*?)\s*:\s*)?"
@@ -41,7 +31,7 @@ NUMBERED = re.compile(r"^\d+(?:\.\d+)*\.?\s+\S")
 NAMED_SECTION = re.compile(r"^(?:actors?\b|site\s+map\b|open\s+items?\b|pending\s+points?\b)", re.IGNORECASE)
 GLOSSARY = re.compile(r"\b(?:glossary|definitions?|terms|abbreviations|acronyms)\b", re.IGNORECASE)
 CBR_SECTION = re.compile(r"common\s+business\s+rules", re.IGNORECASE)
-ANCHOR = re.compile(r"^<!--\s*srs:\s*(?P<code>[^<>]+?)\s*-->$")  # the code of a screen, written after its heading
+ANCHOR = re.compile(r"^<!--\s*srs:\s*(?P<code>[^<>]+?)\s*-->$")
 UNNUMBERED = re.compile(r"^\d+(?:\.\d+)*\.?\s+")
 
 
@@ -64,7 +54,7 @@ class Heading:
     title: str
     code: str | None = None
     fields: tuple[tuple[str, object], ...] = ()
-    known: bool = True  # False for a heading the template does not name, kept as a section
+    known: bool = True
 
 
 @dataclass(frozen=True)

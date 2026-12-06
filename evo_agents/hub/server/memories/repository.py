@@ -1,10 +1,4 @@
-"""The memories in the database: tables memories and memory_revisions, the agent profiles whose namespaces they are
-in, and what the Curator's promotion and the daily upkeep read and write of them.
-
-The statements are built once, or once per shape, with bind parameters: the reads and writes of memories run on every
-pull and push of every session, and building a statement on each call cost more than its round trip (docs/hub.md,
-Data access). A shape is the set of filters a request gives (``reach``).
-"""
+"""The SQL of memories and memory_revisions, including what promotion and upkeep read and write."""
 
 from __future__ import annotations
 
@@ -60,7 +54,7 @@ def state_columns() -> tuple:
     return m.c.read_at, m.c.archived_at, m.c.stale_at, m.c.promoted_at, m.c.promoted_into
 
 
-FRESH = {"archived_at": None, "stale_at": None, "promoted_at": None, "promoted_into": None}  # what a new revision sets
+FRESH = {"archived_at": None, "stale_at": None, "promoted_at": None, "promoted_into": None}
 
 _OPENED = (
     update(tables.memories)
@@ -109,14 +103,13 @@ _WRITTEN = (
     .distinct()
     .where(tables.memory_revisions.c.run_id == bindparam("run_id", type_=BigInteger))
     .limit(MAX_RUN_WRITES + 1)
-)  # the memories run :run_id wrote
+)
 
 
 async def written_by_run(conn: AsyncConnection, run_id: int) -> set[int]:
     return set((await conn.execute(_WRITTEN, {"run_id": run_id})).scalars())
 
 
-# memory_revisions column: (parameter of the revision row, its type)
 COLUMNS = {
     "run_id": ("prov_run", BigInteger),
     "profile_id": ("prov_profile", BigInteger),
@@ -250,7 +243,7 @@ _GRANTED = (
     .join_from(tables.grants, tables.projects, tables.projects.c.id == tables.grants.c.project_id)
     .where(tables.grants.c.user_id == bindparam("user_id", type_=BigInteger))
     .order_by(tables.projects.c.name)
-)  # the names of the projects :user_id holds a grant on
+)
 
 
 async def granted_projects(conn: AsyncConnection, user_id: int) -> list[str]:
@@ -332,8 +325,7 @@ async def insert_memory(conn: AsyncConnection, values: dict) -> int:
     return (await conn.execute(insert(m).values(**values).returning(m.c.id))).scalar_one()
 
 
-# The next revision of memory :memory_id, written by :writer_id. The parameters name no column of memories: an
-# UPDATE would take a parameter named after a column as a value to set.
+# Parameters name no column of memories: an UPDATE takes a parameter named after a column as a value to set.
 CHANGED = (
     update(tables.memories)
     .values(
@@ -364,8 +356,6 @@ async def change(
     await conn.execute(CHANGED, params)
 
 
-# The revision row of memory :written_id as it now is, by :actor, with its provenance; the parameters name no column
-# of memory_revisions.
 REVISION = insert(tables.memory_revisions).from_select(
     ["memory_id", "revision", "type", "label", "body", "deleted", "actor_id", *COLUMNS],
     select(
@@ -509,7 +499,7 @@ _INDEX_RUN = (
     .join(tables.projects, tables.projects.c.id == tables.runs.c.project_id)
     .join(tables.users, tables.users.c.id == tables.runs.c.dispatched_by)
     .where(tables.runs.c.id == bindparam("run_id", type_=BigInteger), ~tables.agent_profiles.c.is_default)
-)  # the profile of run :run_id, when not its project's default, its project and the person who dispatched it
+)
 
 INDEXED = (
     select(
@@ -528,7 +518,7 @@ INDEXED = (
     )
     .order_by(tables.memories.c.updated_at.desc(), tables.memories.c.id.desc())
     .limit(INDEX_ROWS)
-)  # the memories of profile :profile_id an index may list, newest first
+)
 
 
 async def index_run(conn: AsyncConnection, run_id: int):
@@ -543,7 +533,7 @@ _LIVE = (
     tables.memories.c.profile_id.is_not(None),
     ~tables.memories.c.deleted,
     tables.memories.c.promoted_at.is_(None),
-)  # the memories of agents, neither deleted nor promoted
+)
 
 _ARCHIVED = (
     update(tables.memories)
@@ -555,7 +545,7 @@ _ARCHIVED = (
         < bindparam("cutoff", type_=DateTime(timezone=True)),
         tables.memories.c.updated_at < bindparam("cutoff", type_=DateTime(timezone=True)),
     )
-)  # the memories of agents nobody opened or wrote since :cutoff, archived at :now
+)
 
 _CITING = select(
     tables.memories.c.id,

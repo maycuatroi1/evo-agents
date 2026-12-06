@@ -1,7 +1,4 @@
-"""The shapes of the weekly report of the Curator's probes (``evo_agents.hub.server.probes.service.report`` builds
-it): a week of results (``ProbeWeek``), the changes without a probe (``ProbeUnprobed``), the fix proposals
-(``ProbeFix``) and the replacement probes (``ProbeReplacement``) of the report (``ProbeWeekly``), with the limits and the
-words of the report."""
+"""The shapes of the weekly report of the Curator's probes."""
 
 from __future__ import annotations
 
@@ -14,8 +11,8 @@ from evo_agents.hub.curator import probes
 
 WEEK = timedelta(days=7)
 DEFAULT_WEEKS = 2
-MAX_UNPROBED = 50  # the changes without a probe a report names, the newest first
-MAX_NOTICE_LISTED = 10  # the flagged probes and the changes without a probe the notice's body names
+MAX_UNPROBED = 50
+MAX_NOTICE_LISTED = 10
 NOT_YET = "not measured yet this week"
 NO_RUN = "no probe run measured it this week"
 NOT_PLACED = (

@@ -1,7 +1,4 @@
-"""The routes of the Curator's changes (``evo_agents.hub.server.changes.service.job`` describes the design): what a
-judge run reads and the verdict it posts, with the run's own key (``service.judge``), the list of a project's changes,
-an admin's close of a change with no pull request, and the drop of a change by its own Builder before its
-pull request opens (``service.manage``)."""
+"""The routes of the Curator's changes: a judge run's inputs and verdict, and the list, close and drop of a change."""
 
 from __future__ import annotations
 

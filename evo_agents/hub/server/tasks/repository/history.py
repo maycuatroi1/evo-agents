@@ -1,7 +1,4 @@
-"""The queries of a task's history (tasks_events) and comments (tasks_comments): a row of the history kept
-(``record``, or ``record_delivered`` for a row of the hub written once for each delivery of an event), the history
-and the comments of a task read (``events``, ``comments``), and a comment kept (``add_comment``).
-"""
+"""The queries of a task's history and comments."""
 
 from __future__ import annotations
 

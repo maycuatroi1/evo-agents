@@ -126,7 +126,7 @@ async def install(
     )
     async with state.engine.begin() as conn:
         row = await repository.find(conn, name, lock=True)
-        check_state(row, upgrade=upgrade, target=target.version)  # as it stands now, after the checks
+        check_state(row, upgrade=upgrade, target=target.version)
         await set_installed(conn, user, row, target.version, upgrade=upgrade)
         result = await plugin(conn, name, state.hub_version)
     log.info("plugin upgraded" if upgrade else "plugin installed", extra={"plugin": name, "version": target.version})
@@ -157,7 +157,7 @@ async def backend_of(engine: AsyncEngine, name: str) -> BackendStatus:
 
 
 async def instance_place(conn: AsyncConnection, name: str, *, lock: bool = False):
-    row = await repository.find(conn, name, lock=lock, builtin=True)  # the hub's layer of a feature's config too
+    row = await repository.find(conn, name, lock=lock, builtin=True)
     if row is None or row.installed_version is None:
         raise HTTPException(404, f"no plugin {name} is installed on this hub: see `evo-agents hub plugin list`")
     version = await repository.installed_version_row(conn, row)

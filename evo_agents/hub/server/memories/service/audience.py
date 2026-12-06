@@ -1,19 +1,4 @@
-"""The audience of memories (``evo_agents.schema.policy``): a memory derived from chat messages carries the audience of
-those chats, and every read of memories gives one only to a reader whose audience holds it (criterion a6 of plan
-chat-history-in-kg).
-
-A memory's label holds its audience under the key ``audience``, sorted principals, as a kg/1 label does; a memory
-without one passes this rule for every reader, and one that cannot be read passes it for none. The reader's audience is
-the one ``kg_audience.reader_audience`` computes from the database at that read, as for the knowledge graph: the chats a
-person is in and clears the label of now, and their grants; for the agent of a chat run what both people it is cleared
-for hold; for the agent of another run its owner's. ``Reader`` reads it at the first memory of a request that names an
-audience, since most name none and the reads of memories run on every pull and push (docs/hub.md, Data access).
-
-A write only keeps or raises an audience (``raised``): what the memory held, what the writer says it read (a Claude
-Code session's record, sent by ``evo-agents hub mcp`` and by ``hub memory push``), and for the agent of a run what the
-hub noted it was shown (``runs.repository.audience``). Lowering one is PUT /v1/memories/{id}/audience, an admin's of the memory's
-project alone (``core.lower_audience``).
-"""
+"""The audience a memory's label carries, checked on every read and only ever raised by a write."""
 
 from __future__ import annotations
 

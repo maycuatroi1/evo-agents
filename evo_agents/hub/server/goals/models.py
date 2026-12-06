@@ -20,8 +20,7 @@ from evo_agents.hub.tables.areas.srs import MAX_ITEM_TITLE_CHARS
 from evo_agents.hub.tables.areas.srs import SLUG as SRS_SLUG
 
 MAX_REVISION = 2**31 - 1
-NUMBER_KIND = "number"  # tables.areas.signals.KINDS: the kind of key a metric names
-# goals.FIELDS whose change makes the open proposals of the Loop's brainstorms of the goal stale
+NUMBER_KIND = "number"
 BRAINSTORMED_FOR = ("statement", "metric")
 ALIAS = re.compile(goals.ALIAS)
 GoalRef = Annotated[

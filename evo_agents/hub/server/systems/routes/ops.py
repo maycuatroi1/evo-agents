@@ -1,21 +1,4 @@
-"""The default system of a project and the ops of a system (plan hub-steward, criteria a7 and a11; ``docs/hub.md``,
-Agent systems).
-
-- GET /v1/projects/{p}/default-system: the project's default system (``slug`` null when it has none), its ``ops`` and
-  ``limits``.
-- PUT /v1/projects/{p}/default-system {slug}: make that system the default, and no other (admin; audited as
-  ``system.default``).
-- GET /v1/projects/{p}/systems/{slug}/ops: the ops of a system: its spec's ``ops`` (``system_spec.ops_of``), its
-  ``limits.ops_daily_usd``, whether they are paused, and the batches of the project's queue by state when it is the
-  default.
-- POST .../systems/{slug}/ops/pause {reason} and .../ops/resume: pause or resume them (admin; audited as
-  ``system.ops-pause`` and ``system.ops-resume``). Paused, the queue still gathers; a closed batch opens no thread.
-- GET .../systems/{slug}/ops/batches[?state=&limit=]: the batches of the project's queue, the newest first; empty for
-  a system that is not the default.
-
-A read opens the connection and hands the request to ``service.ops``; a change hands it the app's engine, and the
-service opens the transaction. Every member of the project reads; changing needs the admin role on it.
-"""
+"""The default system of a project and the ops of a system."""
 
 from __future__ import annotations
 

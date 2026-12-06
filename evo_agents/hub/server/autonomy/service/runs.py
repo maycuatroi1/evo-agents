@@ -1,29 +1,4 @@
-"""The principal of a run and the snapshot of its autonomy (plan autonomy-levels, criteria a4, a5 and a7).
-
-Principal: the person a run acts for, whose effective autonomy (``autonomy_levels.effective`` over the sources
-``org.autonomy_sources`` lists) bounds it. ``stamp`` sets it, with the snapshot, on every run ``insert_run`` queues:
-
-- a step, plan, author or task run: the member who dispatched it (a task run's dispatcher is its agent type's run_as);
-- a chat run: the person who wrote the message that mentions the agent (``chats.service.runs``); for an agent type with a
-  run_as, also run_as, the run bounded by both (``For.also``), so an intern who mentions an agent run as their lead
-  still has the intern's modes; for a message of an agent, the principal of that agent's run, within its snapshot
-  (``For.within``); for a message of the hub (a triage thread), as for a run the hub makes;
-- a run the hub makes on its own (``HUB_KINDS``: the night shift's, the release cycle's, and a triage chat's): the
-  sponsor of the live seat of the run's agent profile, and the dispatcher as before when the profile holds none; the
-  Loop's runs act for the owner of the work item's goal (``loop.dispatch``).
-
-A next attempt and a resumed run copy both from the run before them; a local run has neither.
-
-Snapshot: runs.autonomy (``autonomy_levels.snapshot``) as the hub computed it when it queued the run, over the run's
-repos (each repo's project policy, the strictest of them) and its agent profile. Every gate takes the stricter of the
-snapshot and the value now (``recheck``): a lower level reaches a running run at its next gate, a higher one only the
-runs queued after it. A recheck that comes out stricter is written back, so the snapshot only tightens.
-
-Claim (criterion a7): a worker takes a run only when its name is among the workers the snapshot allows and the host or
-an environment it takes among its environments (``claim_clause``), and a run with a class below auto
-(``autonomy_levels.restricted``) only on a daemon that says ``runs.AUTONOMY``, on claude-code. ``claim_fits`` asks the
-same of the recheck at the claim. A run without a snapshot is claimed as before.
-"""
+"""The principal of a run, the snapshot of its autonomy, and the claim rules that follow from it."""
 
 from __future__ import annotations
 
@@ -45,7 +20,7 @@ from evo_agents.hub.server.autonomy.repository.levels import newest_pref
 from evo_agents.hub.tables import core as tables
 from evo_agents.plugins.run_environments import HOST
 
-HUB_KINDS = (*runs.CURATOR_KINDS, "release")  # the kinds of run the hub makes on its own
+HUB_KINDS = (*runs.CURATOR_KINDS, "release")
 
 
 @dataclass(frozen=True)
@@ -54,7 +29,7 @@ class For:
     also: tuple[int, ...] = ()
     within: int | None = None
     hub: bool = False
-    repos: tuple[str, ...] = ()  # repos the run will name, set after its insert (a chat run's)
+    repos: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)

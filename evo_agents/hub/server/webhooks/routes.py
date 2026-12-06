@@ -1,12 +1,4 @@
-"""The outbound webhooks of a project, for its admin (``evo_agents.hub.webhook_events``, ``docs/hub.md``, section
-"Outbound webhooks"). Each passes the request's parts to ``service.hooks``.
-
-GET /v1/projects/{p}/webhooks lists them; POST adds one, an https URL and the events it takes, and answers its signing
-secret, in that answer alone; PATCH changes its URL, events or switch; POST .../rotate-secret gives it a new secret,
-in that answer alone; DELETE removes it with its outbox; GET .../deliveries lists its latest deliveries. Each route is
-the admin's of the project: a webhook's URL may hold a receiver's key. The secret is sealed under EVO_HUB_SECRETS_KEY
-(``webhook_events.webhook_aad``), and no answer but those two, no log line and no audit row holds it.
-"""
+"""The admin routes of a project's outbound webhooks."""
 
 from __future__ import annotations
 

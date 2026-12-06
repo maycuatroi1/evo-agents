@@ -1,7 +1,4 @@
-"""What the first message of a thread says of its run (``triage.service.threads`` is the design): the head (state,
-cause, error, plan and step, repo and branch, the last verify, links), why no agent is asked when no account is ready,
-who could run it again, the projects its error names, the diagnosis of a run that stopped moving, the chain of
-automatic reruns that led to it, and the worker its agent installs a missing program on."""
+"""What the first message of a triage thread says of its run."""
 
 from __future__ import annotations
 
@@ -75,7 +72,7 @@ async def no_account(conn: AsyncConnection, found: RunStep) -> str | None:
                 account_state(
                     r.paused_at,
                     r.cooldown_until,
-                    None if r.oauth_sealed is not None else r.expires_at,  # an OAuth token is renewed at lease time
+                    None if r.oauth_sealed is not None else r.expires_at,
                     now,
                 ),
                 r.cooldown_until,

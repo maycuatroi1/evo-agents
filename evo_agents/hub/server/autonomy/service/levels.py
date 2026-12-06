@@ -1,14 +1,4 @@
-"""The autonomy levels on the hub (plan autonomy-levels, criteria a2 and a3): a person's own preference as the table
-autonomy_prefs holds it, every write a new revision with its ``autonomy.pref_set`` audit row, and the effective
-autonomy of a person, alone or running an agent profile on a repo, from the seven sources ``org.autonomy_sources``
-lists (``autonomy_levels.effective``).
-
-A preference above the ceilings is stored as it is: the effective level is the lowest of the sources, so the ceiling
-still decides. Who sees whose autonomy is ``org.view_refusal``: the person, a lead of a unit above them, a hub admin.
-
-A person's run reach, ``users.run_reach``, is the set of ``runs.service.access_rules.REACH_GROUPS`` the tokens of their runs
-that run as them reach; they read and set their own alone, each change with its ``run_access.reach`` audit row.
-"""
+"""A person's autonomy preference, effective autonomy and run reach."""
 
 from __future__ import annotations
 
@@ -58,7 +48,7 @@ async def write_pref(conn: AsyncConnection, user: Principal, body: PrefSet) -> P
     problem = autonomy_levels.overrides_problem(body.classes)
     if problem is not None:
         raise Unprocessable(f"{problem}; nothing changed")
-    await lock(conn)  # two writes of one person's preference take turns
+    await lock(conn)
     before = await store.newest_pref(conn, user.user_id)
     previous = None if before is None else before.level
     kept = {} if before is None or body.reset else dict(before.overrides)
@@ -75,7 +65,7 @@ async def write_pref(conn: AsyncConnection, user: Principal, body: PrefSet) -> P
 
 
 def _no_run_reach(user: Principal) -> None:
-    if user.acts_for_run is not None:  # a run's token never gets here (run_access_rules); the agent on /mcp neither
+    if user.acts_for_run is not None:
         raise Forbidden("the agent of a run never reads or changes what its owner's runs reach")
 
 

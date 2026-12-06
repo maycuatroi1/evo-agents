@@ -1,13 +1,4 @@
-"""How the outputs of runs read (``evo_agents.hub.outputs``): the outputs of a run, of questions and of chat messages,
-each as a ``models.RunOutput`` with the URL its reader fetches the bytes from.
-
-An output's ``url`` is a path of this hub that answers its bytes to whoever may read what listed it: the run's
-readers for the outputs of a run (GET /v1/projects/{p}/runs/{id}/outputs/{oid}/content), the decision's readers for
-the outputs a question carries (GET /v1/projects/{p}/decisions/{id}/outputs/{oid}/content), and the chat's members
-who read the message for those a chat message carries (GET /v1/chats/{id}/outputs/{oid}/content). ``?download=true``
-asks for it as an attachment (``content``). A notification lists the outputs of its decision with the decision's URLs,
-and a notice of a run's files (``runs.OUTPUT_NOTICE``) those its details name with the run's (``by_notification``).
-"""
+"""How the outputs of runs read, each with the URL of its bytes."""
 
 from __future__ import annotations
 
@@ -51,7 +42,7 @@ def _named(details) -> list[int]:
 
 
 async def by_notification(conn: AsyncConnection, notifications: list) -> dict[int, list[RunOutput]]:
-    asked: dict[str, list] = defaultdict(list)  # the notifications of decisions, by project
+    asked: dict[str, list] = defaultdict(list)
     noticed = []
     for item in notifications:
         if item.project is None:

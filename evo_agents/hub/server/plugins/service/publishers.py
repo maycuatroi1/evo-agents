@@ -1,11 +1,4 @@
-"""The publishers whose signed plugin bundles the hub accepts (plan plugin-market, criterion a6): those the operator
-lists in EVO_HUB_PLUGIN_PUBLISHERS, and the signers hub admins trusted from the web or the CLI as they installed from a
-market or a GitHub release (``plugin_publishers``, 0154). The hub accepts the union of both
-(``service.store.trusted_publishers``). EVO_HUB_PLUGIN_PUBLISHERS_LOCKED=true refuses a write (409, with the reason),
-and a core publisher (EVO_HUB_PLUGIN_CORE_PUBLISHERS) takes no signer from here: its signers run Python in the hub's
-processes, so only the operator names them. Writes are audited as plugin.publisher.add and plugin.publisher.remove,
-naming ``publisher:<id> signer:<signer>``.
-"""
+"""The publishers whose signed plugin bundles the hub accepts: the operator's and those hub admins trusted."""
 
 from __future__ import annotations
 

@@ -1,12 +1,4 @@
-"""The forges a repo of a project lives on, as one interface (Strategy): GitHub and GitLab, each a ``Forge`` whose
-attributes say what the hub does with a change, a repo or a merge there, so that a caller asks the forge instead of
-comparing its name.
-
-``name`` is the value the column curator_changes.forge holds (``forge_named`` finds the forge of it); ``forge_of``
-finds the forge that hosts an origin: GitHub for one on github.com, else GitLab when ``project_of`` names a project
-of it (it names one for a github.com origin too, so GitHub is asked first). ``FORGES`` is the registry, by name.
-Nothing here does I/O.
-"""
+"""The forges a repo lives on, GitHub and GitLab, behind one interface."""
 
 from __future__ import annotations
 
@@ -19,12 +11,12 @@ from evo_agents.hub.server.forge.models.gitlab import GitLabProject, project_of
 
 
 class Forge(ABC):
-    name: ClassVar[str]  # "github" or "gitlab", as curator_changes.forge holds it
-    built_state: ClassVar[str]  # the state a Curator change takes once its Builder's plan is done
-    request: ClassVar[str]  # what a change asks to merge there: "pull request" or "merge request"
-    advanced_by_app: ClassVar[bool]  # the hub's job opens, reads and merges its changes' requests with its GitHub App
-    waits_on_rulesets: ClassVar[bool]  # a Builder runs there once a ruleset of each repo keeps the Curator's App off
-    pushes_with_git_secret: ClassVar[bool]  # a Builder pushes there with the owner's git secret the charter names
+    name: ClassVar[str]
+    built_state: ClassVar[str]
+    request: ClassVar[str]
+    advanced_by_app: ClassVar[bool]
+    waits_on_rulesets: ClassVar[bool]
+    pushes_with_git_secret: ClassVar[bool]
 
     @abstractmethod
     def hosts(self, origin: str | None) -> bool: ...

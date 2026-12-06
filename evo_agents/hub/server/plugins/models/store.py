@@ -16,13 +16,13 @@ from evo_agents.plugins.manifest import PLUGIN_ID, TIERS, Manifest
 from evo_agents.plugins.signing import MAX_SIGNATURE, SIGNATURE_KINDS
 
 STATES = ("available", "installed", "disabled")
-NOTICE = "plugin_disabled"  # evo_agents.hub.runs.core.NOTICE_KINDS
+NOTICE = "plugin_disabled"
 ADMIN_PAGE = "/admin/plugins"
-MAX_REASON_CHARS = 2000  # plugins.disabled_reason
-PLUGIN_NAME = PLUGIN_ID  # a manifest's id
-VERSION = r"^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-[0-9A-Za-z.-]{1,40})?$"  # compat.PLUGIN_VERSION
+MAX_REASON_CHARS = 2000
+PLUGIN_NAME = PLUGIN_ID
+VERSION = r"^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-[0-9A-Za-z.-]{1,40})?$"
 UNAVAILABLE = "the blob store did not answer; nothing changed, try again shortly"
-IMAGE = "image"  # plugin_versions.signature_kind of a core plugin that comes with the hub's image
+IMAGE = "image"
 FROM_IMAGE = (
     "plugin {name} is a core plugin of the hub's image: it is installed, upgraded and removed with the image, not "
     "through the store; nothing changed"

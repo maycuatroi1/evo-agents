@@ -75,7 +75,7 @@ def picked_cooling():
 
 def claim_gate():
     from evo_agents.hub.server.agents.repository import (
-        placement as agent_placement,  # it reads this module's neighbours: imported when used
+        placement as agent_placement,
     )
 
     r, ra = tables.runs, tables.run_accounts

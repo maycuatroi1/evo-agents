@@ -1,27 +1,4 @@
-"""Recording the outputs of runs (``evo_agents.hub.outputs``) and tying them to questions and chat messages; the routes
-are ``outputs.routes``'s, the bytes ``content``'s.
-
-A machine sends outputs in two calls, as the run's log goes (``run_events``): ``issue`` hands out the presigned PUTs
-of the blobs of kind run-output the project does not hold yet (``blob_store.service.store.issue_uploads``), ``record`` commits those
-uploads (``store.commit_uploads``) and records the outputs, those whose bytes the project held already (an item with
-no ``upload_id``) included. Both hold the run's limits against what it holds (MAX_RUN_OUTPUTS outputs and
-MAX_RUN_BYTES, a SHA-256 the run holds counting once; 413 naming the limit) and refuse an output of source tool when
-the project's switch is off (409). ``record`` writes the rows holding the run's row lock and the blob lock shared, so a
-deletion of the blob cannot slip in between finding it held and the row that refers to it (``blob_gc``): an item whose
-bytes the project no longer holds then is 409, to upload again. A file the run holds already (the same SHA-256) is the
-output it is, with the source of the two that is kept longer (``outputs.KEPT_ORDER``) and the caption and tool call
-it had, or these when it had none. Each call that adds or changes outputs writes one ``system`` event in the run's log
-naming them (``outputs``: their ids), which wakes the run's streams.
-
-An output sent ``interactive`` is an interactive answer (``outputs.check_interactive``, checked by ``OutputIn`` so that
-whatever records outputs here holds the same rule: HTML of at most ``outputs.MAX_INTERACTIVE_BYTES``, else 422); a file
-the run holds sent again marked takes the mark, and one sent again unmarked keeps it.
-
-A question carries the outputs of its run that its ``output_ids`` name (``link_decision``), and a chat message of a
-run's agent those its ``output_ids`` name (``link_message``), never one of source tool there (422). A chat run's
-outputs that it sent or left in its outputs directory go under its messages besides: under the next message it posts,
-and once it ended, under its last one (``attach_leftovers``), whose chat gets a ``message_changed`` event.
-"""
+"""Recording the outputs of runs and tying them to questions and chat messages."""
 
 from __future__ import annotations
 
@@ -58,7 +35,7 @@ NOT_HELD = (
     "project {project} does not hold the bytes of {sha256} (any more): ask for an upload of them "
     "(POST .../output-uploads) and record the output with its upload_id"
 )
-NAMES_IN_EVENT = 5  # names of the outputs a system event of the run's log shows
+NAMES_IN_EVENT = 5
 
 Reach = Callable[[AsyncConnection], Awaitable[Target]]
 
@@ -164,7 +141,7 @@ def _merged(row, item: OutputIn) -> dict:
         changed["caption"] = item.caption
     if row.tool_call_id is None and item.tool_call_id is not None:
         changed["tool_call_id"] = item.tool_call_id
-    if item.interactive and not row.interactive:  # checked against the item, whose bytes are the row's
+    if item.interactive and not row.interactive:
         changed["interactive"] = True
     return changed
 
@@ -202,7 +179,7 @@ async def record(request: Request, user: Principal, reach: Reach, batch: OutputB
     items = _distinct(batch.outputs)
     sizes = {item.sha256: item.size for item in items}
     engine = request.app.state.engine
-    async with UnitOfWork(engine) as conn:  # the refusals before any upload is read
+    async with UnitOfWork(engine) as conn:
         target = await reach(conn)
         await _check_sources(conn, target, {item.source for item in items})
         refusal = await _over_limits(request, conn, target, sizes)

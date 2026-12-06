@@ -14,7 +14,7 @@ from evo_agents.hub.tables import core as tables
 
 async def mark_asked(conn: AsyncConnection, child: int, run_id: int, wait_id: int) -> None:
     r, d = tables.runs, tables.decisions
-    held = exists().where(d.c.id == r.c.spawned_wait_id, d.c.state == "open")  # a wait it answers already stays
+    held = exists().where(d.c.id == r.c.spawned_wait_id, d.c.state == "open")
     await conn.execute(
         update(r).values(spawned_by_run_id=run_id, spawned_wait_id=wait_id).where(r.c.id == child, ~held)
     )

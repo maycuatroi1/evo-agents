@@ -14,8 +14,7 @@ from evo_agents.hub.server.base.models import StrictModel
 from evo_agents.hub.tables.areas.credentials import SCRUB_STATES
 
 MIN_SCRUB_CHARS = 8  # a shorter value would mask ordinary words across the project
-SHA256_PREFIX_CHARS = 8  # what the audit and the scrub's row keep of the value's SHA-256
-# The kinds of rows a scrub masks, in the order it reports them (``repository.scrubs.FIELDS``).
+SHA256_PREFIX_CHARS = 8
 KINDS = ("run_events", "runs", "chat_messages", "inbox", "notifications", "decisions", "answers")
 TOO_SHORT = f"a value to scrub has at least {MIN_SCRUB_CHARS} characters: a shorter one would mask ordinary words"
 

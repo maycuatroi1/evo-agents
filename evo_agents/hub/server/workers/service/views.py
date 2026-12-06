@@ -35,8 +35,8 @@ def worker(row) -> Worker:
     fields["red_networks"] = red_networks(row._mapping.get("place_networks"))
     fields |= {"ready": placed.ready, "ready_reason": placed.unready}
     now = fields.pop("now")
-    fields["features"] = list(fields["features"] or ())  # NULL: its daemon said none
-    fields["labels"] = list(dict.fromkeys(fields["labels"]))  # its own, then its pool's
+    fields["features"] = list(fields["features"] or ())
+    fields["labels"] = list(dict.fromkeys(fields["labels"]))
     report, since = fields.pop("self_update"), fields.pop("self_update_since")
     fields["self_update"] = None if report is None else {**report, "since": since}
     update_now.shown(fields)

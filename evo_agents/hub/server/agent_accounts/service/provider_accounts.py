@@ -1,20 +1,4 @@
-"""The provider accounts of an agent: an API key of a model provider that the agent's runs reach through the gateway,
-under /v1/projects/{project}/agents/{handle}/provider-accounts (``docs/credentials.md``, section "Provider accounts").
-
-They are a member's provider accounts (``provider_accounts``) owned by an agent profile instead: a secret of kind
-provider with ``profile_id`` set, sealed under ``agent_provider_aad`` of the profile and the name, and a row of
-``provider_accounts``. An admin of the project writes them, as the agent's other accounts (``agent_accounts.service.accounts``): PUT
-creates or replaces one whole, PATCH changes what it is given and keeps the id, so weight, priority, rotation, runs
-and shares go on, DELETE deletes it softly. The key is given by ``value`` only: an agent has no env secret of a
-member to copy. ``workers`` are those of an agent's account: one or more, the caller's own or shared ones serving the
-project. Every member of the project reads them, without the key, and may have the hub read the quota a Z.ai or Kimi
-Code one has left (POST .../{name}/quota, ``accounts.service.quota``), which it keeps as the account's last usage.
-
-The name space is that of the agent's accounts: a name an env account of the agent holds answers 409, as a PUT of
-an env account answers 409 for a provider account's name. The agent counts both against MAX_ACCOUNTS_PER_AGENT. Each
-write adds one audit row, provider-account.put, .set or .delete, whose target names the project, the agent, the
-secret's id, the provider and the host of the base URL; no route, log line, audit row or error holds the key.
-"""
+"""The provider accounts of an agent: model provider API keys its runs reach through the gateway."""
 
 from __future__ import annotations
 
@@ -178,7 +162,7 @@ async def delete(request: Request, user: Principal, project: str, handle: str, n
 
 
 async def quota(request: Request, user: Principal, project: str, handle: str, name: str) -> ProviderQuota:
-    sealer_of(request)  # 503 without EVO_HUB_SECRETS_KEY
+    sealer_of(request)
     async with request.app.state.engine.begin() as conn:
         row = await _own(conn, await _readable(conn, user, project, handle), name, handle)
     return await refresh_for(request, row.id)

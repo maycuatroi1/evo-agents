@@ -1,24 +1,4 @@
-"""What the hub finds for a credential request (``evo_agents.hub.credentials.requests``) before it asks anyone: the run's
-owner may hold the credential already (plan hub-attention-runtime, criterion a2; ``docs/credentials.md``, "A run that
-asks for a credential").
-
-``look`` reads, for a request that names a variable, the owner's live secrets of kind env that set it, and what the
-lease of the run (``survey.survey_run``: its project, its worker, its agent profile, the Curator's charter, K7 of
-its principal) makes of each:
-
-- ``leased``: the run is leased it now, so the hub answers the request itself (``decisions.ask``): the decision is
-  answered by nobody (``answered_by`` NULL, as a wait the hub wakes), with the option FOUND naming the secret, its answer
-  goes to the run's inbox, so the worker takes the run's leases again as when the owner answers, and the owner gets a
-  notice of kind ``autonomy`` instead of a decision in their Inbox;
-- ``bindable``: it is not bound to the run's project on the run's worker, and nothing else keeps it from the run. When
-  K12 of the run's principal is auto (``k12``) the hub binds it there (``bind``, the audit row ``secret.bind``)
-  and answers as above; else the decision goes to the owner, offering FOUND, which binds it when they choose it
-  (``answers.give``);
-- ``withheld``: the rest, which the run is not leased whatever it is bound to: the decision's context names them.
-
-A request that also asks for the owner's hub account is never answered by the hub: the account is the owner's to give.
-Nothing here reads a secret's value: ``look`` and ``bind`` read and write names, ids and bindings alone (criterion a6).
-"""
+"""What the hub finds for a credential request before it asks anyone."""
 
 from __future__ import annotations
 
@@ -56,7 +36,7 @@ def _proposed(request: dict) -> str:
 async def look(conn: AsyncConnection, user: Principal, run_id: int, request: dict | None) -> Found | None:
     if request is None or request.get("env_var") is None:
         return None
-    from evo_agents.hub.server.credentials.service import survey as lease_survey  # it reads runs through routes
+    from evo_agents.hub.server.credentials.service import survey as lease_survey
 
     try:
         worker_id, survey = await lease_survey.survey_run(conn, user, run_id, lock=False)

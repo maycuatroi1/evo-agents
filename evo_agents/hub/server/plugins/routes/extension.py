@@ -1,31 +1,4 @@
-"""The routes plugins contribute, under /v1/x/<plugin>/ (``docs/plugins.md``, section Extension points).
-
-Every route of a plugin is a project's: /v1/x/<plugin>/<project>/... answers a member who holds a grant on the
-project while the plugin is installed on the hub, turned on, and enabled by the project; otherwise it answers 404, as
-for a project the caller cannot see, so a plugin's routes are not there for a project that did not enable it. The hub
-authenticates the caller first (``security.Authenticate``), as for every other path under /v1.
-
-- A core plugin's route names a FastAPI APIRouter (``python``), which the hub includes at /v1/x/<plugin> when it
-  creates the app (``include``), with the check above as a dependency of every route: each of its paths starts with
-  ``/{project}``. Its handlers run in this process and use the hub's own dependencies for the caller. A core plugin
-  that kept the routes it had before it was one (Telegram) names the prefix its router goes under instead
-  (``prefix``); those routes check their callers themselves, and no project enables them. A core plugin's webhook,
-  which a service outside the hub calls without a credential of the hub, goes under the public prefix
-  ``/v1/hooks/<its own id>/`` (``security.HOOKS_PREFIX``) and checks the service's secret itself. A router with a path
-  under /v1/hooks/ that is not its own plugin's is left out, logged, as one that does not load; the one webhook
-  outside it is Telegram's, ``/v1/telegram/webhook``, a named exception of ``security.PUBLIC_PATHS``.
-- An isolated plugin's route answers /v1/x/<plugin>/<project>/<name> and every path below it, with the methods it
-  declares (GET when it declares none, else 405). The hub hands the request to the plugin's backend through the plugin
-  host (method ``route`` of plugin/1): the method, the path below the route, the query, the body in base64 (at most
-  MAX_BODY bytes), only the request headers of FORWARDED_HEADERS (never the caller's credential or cookies), and the
-  caller (login, project, role on it). The backend's answer is checked against plugin/1, then served from the hub's
-  origin with only the response headers of ANSWERED_HEADERS: a content type outside SAFE_TYPES becomes
-  application/octet-stream to download, never a page, and every answer carries ``nosniff`` and a sandboxing
-  Content-Security-Policy, so a backend can set no cookie and run no script on the hub's origin. A backend that is
-  down or past ROUTE_TIMEOUT is a 503, its error or an answer plugin/1 does not allow a 502.
-
-The proxy is left out of the OpenAPI document: what a plugin's route takes and answers is the plugin's own.
-"""
+"""The routes plugins contribute, under /v1/x/<plugin>/ (``docs/plugins.md``, Extension points)."""
 
 from __future__ import annotations
 

@@ -1,12 +1,4 @@
-"""Which run holds a browser identity: the one a worker holds, from its claim until it leaves the held states.
-
-A run dispatched with identities (``runs.browser_identities``) is claimed only while none of them is held
-(``runs.service.browsers.claim_gate``); ``follow`` is what ``runs.service.state.move_run`` does with them on every move, in
-the mover's transaction. The move to ``leased`` (the claim) gives the run its identities still free and live
-(``browser_identities.held_by_run``, with ``last_used_at``), and any move out of ``runs.HELD_STATES`` (the run ends,
-waits in review, is parked or lost, the reaper's moves included) takes back every identity the run holds, so the
-next run of one may be claimed. An identity deleted meanwhile is left as it is: the lease of its profile refuses it.
-"""
+"""Which run holds a browser identity."""
 
 from __future__ import annotations
 

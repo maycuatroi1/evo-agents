@@ -23,16 +23,16 @@ NOT_SELLING = (
     "this hub does not sell plugins yet: its operator sets EVO_HUB_SELLER_ID and EVO_HUB_SELLER_KEY (`evo-agents hub "
     "market seller-key` makes the key)"
 )
-PUBLISHER = r"^[a-z0-9][a-z0-9-]{0,62}$"  # evo_agents.plugins.signing.PUBLISHER_ID
+PUBLISHER = r"^[a-z0-9][a-z0-9-]{0,62}$"
 MONTH = r"^[0-9]{4}-(0[1-9]|1[0-2])$"
 ORDER_NUMBER = Annotated[str, Path(pattern=f"^{tables_seller.ORDER_NUMBER}$", description="ORD-YYYY-NNNN")]
 ListingPlugin = Annotated[str, Path(pattern=PLUGIN_ID, description="the listed plugin's id")]
-MAX_PRICE = Decimal("99999999.99")  # market_listings.usd_per_hub_month, numeric(10, 2)
+MAX_PRICE = Decimal("99999999.99")
 SIGNAL_SOURCE = "market"
-SIGNAL_INGEST_KEY = "seller"  # the project's ingest key the seller's signals come through, made on first use
+SIGNAL_INGEST_KEY = "seller"
 ACTIVE_LICENSES = "market.active_licenses"
 REVENUE = "market.revenue_usd_month"
-ORDER_TTL = timedelta(days=30)  # an order left open this long is cancelled: nobody is paying it
+ORDER_TTL = timedelta(days=30)
 SIGNAL_KEYS = (
     (ACTIVE_LICENSES, "licences", "the licences of this hub's plugins that cover today"),
     (REVENUE, "USD", "the revenue of the orders paid this month, in UTC"),

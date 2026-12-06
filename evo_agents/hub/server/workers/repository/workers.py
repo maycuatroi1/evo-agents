@@ -21,7 +21,7 @@ from evo_agents.hub.server.workers.repository.placement import all_labels, pool_
 from evo_agents.hub.server.workers.repository.placement import columns as placement_columns
 from evo_agents.hub.tables import core as tables
 
-SETTINGS = ("slots", "labels", "taints", "name", "plugins", "version_locked", "shared")  # PATCH's, but projects
+SETTINGS = ("slots", "labels", "taints", "name", "plugins", "version_locked", "shared")
 
 
 def listed(*where):

@@ -1,14 +1,4 @@
-"""Where the chat runs of an agent go when its agent type says so (``docs/plugins.md``, Agent types), and who a chat
-run works for.
-
-An agent type whose manifest declares ``chat_runs: run_as`` (RUN_AS) sends every chat run of its profile to a worker
-of the member the project enabled the type under (``run_as``), to the nodes of the agent's pool, whoever mentioned
-the agent: a member without a worker reaches it too. The run's row is dispatched by that member, whose
-credentials it leases and whose grant the agent's session on the hub's /mcp carries; the person who
-mentioned the agent stays the origin of the chain, read from the message that started the run (``origin``), and the
-hub's chat code acts for that person as before. Every other profile, and that one while its type or its plugin is
-turned off in the project, routes as it did: to a worker of the person who mentioned it (MENTIONER, the default).
-"""
+"""Where the chat runs of an agent go when its agent type says so (docs/plugins.md, Agent types)."""
 
 from __future__ import annotations
 

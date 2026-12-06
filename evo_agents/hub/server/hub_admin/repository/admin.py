@@ -36,9 +36,6 @@ from evo_agents.hub.server.hub_admin.models.admin import (
 from evo_agents.hub.server.paging import Paging
 from evo_agents.hub.tables import core as tables
 
-# The conditions on a row of tokens that the overview counts and GET /v1/admin/tokens?state= lists, so a count and the
-# list it links to agree. A token expires TOKEN_TTL after its last use, so with TOKEN_TTL at 90 days an unused token is
-# also an expired one that nobody revoked.
 _tokens = tables.tokens
 TOKEN_LIVE = and_(_tokens.c.revoked_at.is_(None), _tokens.c.expires_at > func.now())
 TOKEN_EXPIRING = and_(TOKEN_LIVE, _tokens.c.expires_at <= func.now() + timedelta(days=TOKEN_EXPIRING_DAYS))
@@ -194,8 +191,7 @@ def _grant_counts():
 
 def _failed_builds():
     projects, kg_builds = tables.projects, tables.kg_builds
-    # PostgreSQL's own aggregate_order_by: indexing Core's form renders array_agg(...)[1], which Postgres refuses
-    # without parentheses around the call.
+    # Core's form renders array_agg(...)[1] without the parentheses Postgres requires.
     last_id = array_agg(aggregate_order_by(kg_builds.c.id, kg_builds.c.finished_at.desc(), kg_builds.c.id.desc()))
     failed = (
         select(

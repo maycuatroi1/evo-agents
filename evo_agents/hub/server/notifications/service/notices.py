@@ -1,8 +1,4 @@
-"""The notices of the worker: POST /v1/worker/runs/{id}/notices takes a notice (``runs.NOTICE_KINDS``) from the
-worker holding a plan run: a title, a body, and the repo, branch and commits of a push or merge. It notifies the run's
-owner, links to the run's page and leaves a ``system`` event in the run's log. A run of one step sends no notice (404,
-as any run the worker does not hold). The hub sends ``plan_finished`` and ``run_failed`` itself when a plan run ends
-(``run_notices``)."""
+"""The notices a worker posts for the plan run it holds."""
 
 from __future__ import annotations
 

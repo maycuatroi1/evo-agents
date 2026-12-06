@@ -8,7 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 
 from evo_agents.hub.tables import core as tables
 
-OPEN = ("proposed", "active")  # the states of a decision that says something now
+OPEN = ("proposed", "active")
 
 
 async def decisions_of(conn: AsyncConnection, project_id: int) -> list:

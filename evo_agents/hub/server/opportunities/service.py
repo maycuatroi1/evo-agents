@@ -32,7 +32,7 @@ from evo_agents.hub.server.security import Principal
 
 log = logging.getLogger(__name__)
 
-OF = "an opportunity's"  # how the checks shared with the goals name what they check
+OF = "an opportunity's"
 NOUN = Noun("an opportunity", "the opportunities")
 READERS = ProjectScope("reader", NOUN)
 WRITERS = ProjectScope("writer", NOUN)
@@ -41,7 +41,7 @@ found = STORE.found
 lock = STORE.lock
 next_code = STORE.next_code
 refusal = WRITERS.refusal
-reader = READERS.check  # 404 without a grant (``project_access``), 403 for a hub admin without one
+reader = READERS.check
 writer = WRITERS.check
 
 
@@ -176,7 +176,7 @@ async def _resolved(
         if project is None:
             project_id = access.project_id
         elif user is None:
-            continue  # nobody to ask for a grant: the writer who approves is asked then
+            continue
         else:
             project_id = await _granted(conn, user, project)
         row = await repository.problem_of(conn, project_id, number) if project_id is not None else None

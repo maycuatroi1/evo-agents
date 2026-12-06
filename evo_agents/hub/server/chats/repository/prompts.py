@@ -25,9 +25,9 @@ async def chat_title_kind(conn: AsyncConnection, chat_id: int) -> tuple[str, str
 async def prompt_rows(conn: AsyncConnection, chat_id: int, root_id: int, *, direct: bool) -> tuple[list, list]:
     cm = tables.chat_messages
     thread = message_select().where(cm.c.chat_id == chat_id, or_(cm.c.id == root_id, cm.c.thread_root_id == root_id))
-    if direct:  # the latest turns: the messages of the threads before this one, the agent's answers in them too
+    if direct:
         earlier = func.coalesce(cm.c.thread_root_id, cm.c.id) < root_id
-    else:  # the chat before the thread: the messages that start no thread
+    else:
         earlier = cm.c.thread_root_id.is_(None) & (cm.c.id < root_id)
     limit = rules.DIRECT_MESSAGES if direct else rules.BEFORE_MESSAGES
     before = message_select().where(cm.c.chat_id == chat_id, earlier).order_by(cm.c.id.desc()).limit(limit + 1)

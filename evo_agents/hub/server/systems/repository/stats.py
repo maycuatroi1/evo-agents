@@ -1,16 +1,4 @@
-"""The numbers of each trace of an agent system, read from the database for its spread (``docs/hub.md``, Agent systems:
-the spread of traces; ``system_context.trace_row`` and ``distribution``). Read only: nothing here changes the budget,
-the hops, the loop rule or off_design.
-
-``numbers`` reads, for a batch of traces at once: the runs of each trace and of the tree they spawned
-(``spawned_by_run_id``), their cost and deepest hop, as ``system_traces.usage`` counts them for the budget; the asks
-and mentions the budget refused (``refused`` execute_tool spans whose reason starts with
-``system_context.BUDGET_REFUSAL``; an ask refused by the budget whose agent gave ``--reason`` keeps that reason
-instead, so it is not counted); the Orchestrator threads opened on the trace by rule; and the attempts to cross
-each edge: the turns handed over it (``invoke_agent`` spans that are no resume) and the asks and mentions refused on
-it, each off design or not. A refused span is off design when the spec of its revision has no edge for it, since a
-refusal by the budget stores off_design false.
-"""
+"""The numbers of each trace of an agent system, read for its spread."""
 
 from __future__ import annotations
 

@@ -1,26 +1,4 @@
-"""Traces of agent systems (``evo_agents.hub.tables.areas.traces``; ``docs/hub.md``, Agent systems): which system a chat
-run belongs to, the trace and spans its runs write, the brief of an ask, and the budget of a trace.
-
-A person's message to the entry agent of a system, in any chat (a direct chat on Home included), opens a trace: the
-run it hands is the trace's first ``invoke_agent`` span (``join``). A run goes into the trace of the run whose message
-woke it: an agent's mention or the question of an ask (``agent_asks``) is a message of the asking run, so the tree of
-a trace is the tree of ``spawned_by_run_id`` and of mentions. A run that goes on in a session (a parked run resumed,
-an inbox untaken, a reply in the thread) is a span of the same trace, under the same parent, marked as a resume. A run
-whose node the spec lacks is an external node (``system_context.external_node``) and its edge is off design; so is
-any edge the spec has no interacts edge for, with the reason the ask gave or none for a mention.
-
-The system of a run (``of_run``) is its trace's, at the revision the trace started under; for a run in no trace, the
-system whose entry agent it is, else the latest system of a trace in its chat that has its profile, else the first
-system of the project that has it (``system_for``). ``system_for`` also gives the version of a profile a new session
-pins (``chats.service.runs._pinned``).
-
-``execute_tool`` spans record what a run does through the hub: an ask (with the brief fields present), a mention, a
-forward, a query of a knowledge graph (``gen_ai.data_source.id``), and a refusal. Each write notifies CHANNEL with
-the system's id, which wakes the trace streams of that system (``routes.traces``); so does ``touch``, for a move
-of the trace's work that writes no span. Tokens and cost are not
-copied into spans: ``run_numbers`` reads them from run_spend when a trace is shown, and ``usage`` sums them over the
-trace's runs and the runs their tree spawned, for the budget (``budget_problem``).
-"""
+"""Traces of agent systems: which system a chat run belongs to, its spans, the brief of an ask and the budget."""
 
 from __future__ import annotations
 
@@ -41,13 +19,12 @@ from evo_agents.kg.sessions import READ_META
 
 log = logging.getLogger(__name__)
 
-CHANNEL = "evo_system_traces"  # notified with a system's id when a span of one of its traces is written
-ENDED_OK = ("done",)  # the end states of a run whose span is ok; the others are errors
-MAX_RESUMES = 50  # how far back the brief of a session is looked for
-KG_RESULTS = "evo.kg.results"  # the attribute of a kg span: how many results the query read (record_kg)
-# a ref of a brief that names a plan (plans.PLAN_ID), or one of its steps: plan:<id>/step:<key>, as the KG names a step
+CHANNEL = "evo_system_traces"
+ENDED_OK = ("done",)
+MAX_RESUMES = 50
+KG_RESULTS = "evo.kg.results"
 PLAN_REF = re.compile(r"plan:([a-z0-9][a-z0-9-]{0,99})(?:/step:([A-Za-z0-9][A-Za-z0-9._-]{0,99}))?")
-STEP_REF = re.compile(r"step:([A-Za-z0-9][A-Za-z0-9._-]{0,99})")  # a step of the one plan the other refs name
+STEP_REF = re.compile(r"step:([A-Za-z0-9][A-Za-z0-9._-]{0,99})")
 
 
 @dataclass(frozen=True)
@@ -194,7 +171,7 @@ async def join(conn: AsyncConnection, run_id: int, *, previous_id: int | None = 
     elif (
         message is not None
         and message.author_user_id is not None
-        and message.copied_from_id is None  # a copy from a work chat goes on in its trace (``work_chats``)
+        and message.copied_from_id is None
         and (entry := await _entry_system(conn, row.profile_id))
     ):
         held = entry
@@ -247,7 +224,7 @@ async def join(conn: AsyncConnection, run_id: int, *, previous_id: int | None = 
     log.info("run joined a trace", extra={"run_id": run_id, "trace_id": trace_id, "off_design": off})
     if RESUME not in attributes:
         from evo_agents.hub.server.orchestrator.service import (
-            threads as orchestrator,  # it opens threads through chat_runs, which joins runs here
+            threads as orchestrator,
         )
 
         await orchestrator.check_loop(conn, run_id)
@@ -310,7 +287,7 @@ async def record_tool(
     await notify(conn, membership.system.id)
     if status == "refused" and reason is not None and reason.startswith(system_context.BUDGET_REFUSAL):
         from evo_agents.hub.server.orchestrator.service import (
-            threads as orchestrator,  # it opens threads through chat_runs, which joins runs here
+            threads as orchestrator,
         )
 
         await orchestrator.on_budget(conn, membership, span_id, reason)
@@ -423,7 +400,7 @@ async def save_brief(conn: AsyncConnection, run_id: int, asked_by: int, brief: d
             break
     if found.get("goal"):
         from evo_agents.hub.server.orchestrator.service import (
-            threads as orchestrator,  # it opens threads through chat_runs, which joins runs here
+            threads as orchestrator,
         )
 
         await orchestrator.check_loop(conn, run_id)

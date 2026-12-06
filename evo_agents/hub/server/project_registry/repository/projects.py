@@ -29,8 +29,6 @@ def sinks_of(project_id) -> ScalarSelect:
     ).scalar_subquery()
 
 
-# Built once, as every request that names a project runs it (docs/hub.md, Data access): project :name, the grant
-# user :user_id holds on it, and its sinks, in one round trip.
 _ACCESS = (
     select(
         tables.projects.c.id,

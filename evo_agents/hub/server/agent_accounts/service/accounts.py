@@ -1,29 +1,4 @@
-"""The accounts of an agent: PUT, PATCH and DELETE /v1/projects/{p}/agents/{handle}/accounts/{name}, where an admin of the
-project gives an agent profile env secrets of its own, which the hub keeps sealed and never hands back
-(``docs/credentials.md``, section "Accounts of an agent").
-
-An account of an agent is a row of ``secrets`` that the profile owns (``secrets.profile_id``, no member owner, migration
-0104), kind env here, unique by name among the profile's live accounts; a provider account of the agent, kind provider,
-shares that name space and has its routes (``evo_agents.hub.server.agent_accounts.service.provider_accounts``), so these neither list
-nor change one, and a PUT of its name answers 409. It is bound to the profile's project and to
-at least one worker the admin names: a worker of the admin's own that is not revoked, or a shared worker of another
-member, and in both cases one that serves the project. Weight, priority and pause are those of any account
-(``evo_agents.hub.accounts``), kept in the ``accounts`` row of the secret.
-
-PUT creates the account, or replaces the one of that name whole, value included: the secret keeps its id, so its weight,
-priority, rotation and the runs that hold it go on. PATCH changes what it is given: ``value`` renews it (the same
-account, a new value), ``weight``, ``priority``, ``workers``, ``expires_at`` (null drops the end) and ``paused``. DELETE
-deletes it softly: the row stays for the leases and audit lines that name it, while its sealed value and bindings go and
-the leases of it not given back are marked revoked. Deleting the profile does the same to all its accounts
-(``retire_profile_accounts``). The default profile @<project> and a deleted profile take none (422); a writer or a
-reader who writes gets 403, and a hub admin without a grant on the project too.
-
-The value is sealed under the associated data of its profile and name (``sealing.agent_secret_aad``), which no member's
-secret has, so a sealed value copied between the two kinds of row does not open. Without EVO_HUB_SECRETS_KEY a write
-answers 503 and keeps nothing. Each write adds one audit row in the project, agent-account.put, .set or .delete, whose
-target names the agent and the account by its id (``<project>/@<handle> secret:<id>``), never a value or the account's
-name. No route, log line, audit row or error holds a value.
-"""
+"""Writing the env accounts of an agent profile: sealed secrets an admin gives the agent (``docs/credentials.md``)."""
 
 from __future__ import annotations
 

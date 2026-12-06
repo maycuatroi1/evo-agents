@@ -1,14 +1,4 @@
-"""The tokens of an account that signed in with OAuth (``docs/credentials.md``, section "Accounts"): what the hub keeps
-of them and how.
-
-``evo-agents hub account oauth-login`` runs Claude's OAuth sign-in on the member's machine and writes the result with
-PUT /v1/secrets/{name}: the access token is the secret's value, as a token of ``claude setup-token`` is, and the rest
-is ``OAuthTokens``, sent as the field ``oauth``. The hub keeps the whole set (access token, refresh token, when the
-access token ends, who the account is) as one JSON object sealed under the associated data ``account-oauth:{secret
-id}``, in the oauth_sealed, oauth_nonce and oauth_key_id columns of the account's row; so a set copied to another
-account's row does not open there. No column holds a token in plaintext, and no response, audit row or log line shows
-one: an account tells only that it is OAuth (``Account.auth``).
-"""
+"""The sealed tokens of an account that signed in with OAuth (``docs/credentials.md``, section "Accounts")."""
 
 from __future__ import annotations
 

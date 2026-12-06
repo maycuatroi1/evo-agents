@@ -18,7 +18,7 @@ from evo_agents.hub.server.project_registry.service.access import project_access
 from evo_agents.hub.server.runs.service.views import agent_reads, sees_unplanned, visible_plans
 from evo_agents.hub.server.security import MACHINE, Principal
 
-READERS = ProjectScope("reader", Noun("the Curator", "the Curator"))  # 403: "reading the Curator of project P needs..."
+READERS = ProjectScope("reader", Noun("the Curator", "the Curator"))
 
 
 async def history_access(conn: AsyncConnection, user: Principal, project: str, sink: str | None) -> ProjectAccess:

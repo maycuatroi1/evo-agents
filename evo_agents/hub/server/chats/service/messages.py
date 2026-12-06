@@ -1,23 +1,4 @@
-"""A person's message in a group chat (``chats.service.chats`` has the routes it comes by): its mentions, the work
-they hand the agents, and the hub's answer to what they refuse.
-
-The hub reads a message's mentions once (``chats.mention_names``) and keeps them with it: a name resolves among the
-chat's members only, a person by login, an agent by handle, a project's name to its default agent. A person mentioned
-gets the notice chat_mention. An agent mentioned that is not in the chat, or was deleted, reaches no one: the mention
-keeps why, and the hub answers in the message's thread, naming it. An agent mentioned gets the work: a chat run for the
-sender (``chats.service.runs.hand_mentions``, at most ``chat_runs.MAX_RUNS_PER_MESSAGE`` agents a message), and the
-mention keeps the run it made or woke, or why it made none, which the hub's answer names too. In a chat of one person,
-a message in a thread without a mention goes to the one agent whose session the sender has in that thread (the mention
-``via`` thread). In a group chat, a message that mentions no one and answers a message of an agent of the chat goes to
-that agent (``via`` reply), as a reply to the bot's message in a bridged group does; the run's inbox quotes the message
-it answers when another session of the agent wrote it. In a direct chat (``chats.service.direct``) a message whose
-mentions do not reach its agent goes to it all the same: in the thread of the sender's session with it as above, else
-``via`` direct, which for a message outside a thread starts a new session. In a settle chat (``chats.SETTLE``, which
-the hub opens) every message of a person whose mentions do not reach the chat's agent goes to it ``via`` settle, in the
-sender's session of the message's thread, a member who reads the agent's project alone included
-(``chats.service.runs.hand_work``). Elsewhere a message that mentions no agent makes no run and asks no model
-anything.
-"""
+"""A person's message in a group chat: its mentions, secrets and the work it hands."""
 
 from __future__ import annotations
 
@@ -168,7 +149,7 @@ async def deliver_message(
         root = replied.thread_root_id or replied.id
         answered = await _answered(conn, replied)
     answer = None
-    if body.from_answer is not None:  # a question asked from an interactive answer (``chats.service.answers``)
+    if body.from_answer is not None:
         answer = await chat_answers.answer_of(conn, chat, body.from_answer)
         root = chat_answers.thread_of(answer, root, body.reply_to)
         await chat_answers.refuse_too_many(conn, user.user_id)
@@ -185,9 +166,9 @@ async def deliver_message(
         via_bridge=via_bridge,
         from_output_id=body.from_answer,
     )
-    await attachment_store.hold_in_chat(conn, message_id, files)  # before hand_mentions, whose inboxes carry them
+    await attachment_store.hold_in_chat(conn, message_id, files)
     stored = await chat_secrets_service.keep(conn, chat, user, message_id, body.body)
-    body = body.model_copy(update={"body": stored})  # what follows reads no value: inboxes, titles, notices, copy
+    body = body.model_copy(update={"body": stored})
     if answer is not None:
         mention = await chat_answers.answer_mention(conn, chat, answer)
         if not any(found["profile_id"] == mention["profile_id"] for found in kept):
@@ -195,9 +176,9 @@ async def deliver_message(
     via = dispatch_credential(user.kind)
     message = direct_systems.Message(chat, message_id, root or message_id, body.body, via)
     to_systems = await direct_systems.to_systems(conn, message, user, kept)
-    routed = [mention for mention in kept if "run_id" in mention]  # the work went to a system's entry agent, or not
+    routed = [mention for mention in kept if "run_id" in mention]
     opened = await _open_group(conn, chat, user, root or message_id, [m for m in kept if "run_id" not in m])
-    if chat.kind == chats.DIRECT:  # once a group or a system took the agents named, the direct agent takes none
+    if chat.kind == chats.DIRECT:
         taken = opened is not None or any(mention["run_id"] is not None for mention in routed)
         kept += [] if taken else await _direct_agent(conn, chat, user, root, kept)
     elif chat.kind == chats.SETTLE:
@@ -208,7 +189,7 @@ async def deliver_message(
         chat,
         message_id,
         root or message_id,
-        None,  # pyright: ignore[reportArgumentType]  # hand_mentions sets the profile of each mention
+        None,  # pyright: ignore[reportArgumentType]
         user.user_id,
         user.login,
         via,
@@ -227,7 +208,7 @@ async def deliver_message(
     await _answered_and_noticed(conn, chat, user, (message_id, root or message_id, seq), said, people, body.body)
     target = f"chat:{chat.chat_id} message:{message_id}" + ("" if plugin is None else f" plugin:{plugin}")
     await audit.record(conn, actor_id=user.user_id, token_id=user.token_id, action=audit.CHAT_MESSAGE, target=target)
-    if opened is not None and opened.chat_id is not None:  # the person's words, where the agents they named are
+    if opened is not None and opened.chat_id is not None:
         group = await chat_access(conn, user, opened.chat_id)
         copy = ChatMessageIn(body=body.body, reply_to=None)
         handed = frozenset(mention["name"] for mention in routed)

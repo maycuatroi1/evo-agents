@@ -1,29 +1,4 @@
-"""The work chat of a trace of an agent system (``chats.WORK``; ``docs/hub.md``, Work chats): the one group chat where
-the agents of the system that the trace's work goes to answer, each in a thread of its own.
-
-The first hand-off of a trace opens it (``open_work``): an agent ask (``agent_asks``), an escalation or any other
-thread of the Orchestrator about a run of the trace (``orchestrator``), or the work the Orchestrator gives
-(``orchestrator_actions``). ``system_traces.work_chat_id`` names it; an advisory lock per trace, under which that
-column is read again, has concurrent hand-offs open one chat. Its creator is the person who opened the trace, with no
-notice; the coordinator (the system's entry agent) is put in it, and each agent the work goes to, as the hub's own
-flows put agents (``chats.service.members.put_agent``, sharing nothing). A trace with no hand-off has none.
-
-A hand-off (``hand_over``) puts the question as a message of the asking agent in the work chat: in the thread of the
-agent asked when it has one there, so its session, worktree and branch go on, else on the main line, where it opens
-that thread. An agent of another project than the system's, or one the chat cannot take (``chats.MAX_AGENTS``, or a
-label a member does not clear), gets the work in the direct chat of the person at the origin, as an ask outside a
-system does, and a line of the hub in the work chat names the agent, its project and the run. The coordinator asked
-answers in its one session, the thread of the trace's first message: the question goes on the main line and a copy of
-it into that thread.
-
-What the coordinator writes in that thread is copied onto the main line (``copy_out``), and a person's message on the
-main line that mentions no agent goes to the coordinator's session as a copy in that thread (``to_coordinator``); a
-copy names the message it copies (``chat_messages.copied_from_id``) and hands no work. The lines of the hub about a
-hand-off (asked, answered, refused, gave no answer, withheld, escalated) go to the work chat (``line_place``). A line
-that repeats a message of the work chat (the question an "asked" line shows, the answer an "answered" line shows) names
-it (``chat_messages.repeats_id``, the ``repeats`` of the chat API), so a page may fold it; a line in any other chat,
-and every line before revision 0270, names none.
-"""
+"""Opening a trace's work chat and handing work over in it."""
 
 from __future__ import annotations
 
@@ -120,7 +95,7 @@ async def open_work(conn: AsyncConnection, trace: Trace, person: Principal) -> i
         _, why = await put_in(conn, chat_id, coordinator)
         if why is not None:
             log.warning("coordinator not in the work chat", extra={"trace_id": trace.id, "why": why})
-    from evo_agents.hub.server.work_cards import post_card  # it reads the traces through this module
+    from evo_agents.hub.server.work_cards import post_card
 
     await post_card(conn, trace)
     log.info("work chat opened", extra={"trace_id": trace.id, "chat_id": chat_id})
@@ -129,7 +104,7 @@ async def open_work(conn: AsyncConnection, trace: Trace, person: Principal) -> i
 
 async def put_in(conn: AsyncConnection, chat_id: int, profile: Profile) -> tuple[ChatAccess | None, str | None]:
     from evo_agents.hub.server.triage.service.chats import (
-        as_member,  # triage hands work through chat_runs, as this module does
+        as_member,
     )
 
     nested = await conn.begin_nested()
@@ -215,10 +190,10 @@ async def _in_work(
 
 async def _to_root(conn: AsyncConnection, chat: ChatAccess, trace: Trace, asker: Asker, target: Profile, text: str):
     from evo_agents.hub.server.triage.service.chats import (
-        as_member,  # triage hands work through chat_runs, as this module does
+        as_member,
     )
 
-    assert trace.chat_id is not None and trace.root_id is not None  # the caller asks the coordinator there only
+    assert trace.chat_id is not None and trace.root_id is not None
     main_id, _ = await insert_message(
         conn, chat, text, thread_root_id=None, author_profile_id=asker.profile.id, run_id=asker.run_id
     )

@@ -1,19 +1,4 @@
-"""Where a run may go (plan worker-pools, criteria a2 and a3): the labels and taints of a worker, whether a node of a
-pool is ready, and how a run's selector and tolerations meet them. The claim (``runs.service.claims``), the rerun
-candidates, the machine of a chat run and the worker axis of a profile all read them from here, so each counts them
-the same way.
-
-- Labels: a worker's own, its pool's and pool=<name> (``node_labels``), and the ones the hub gives it from its
-  heartbeat (``auto_labels``): os=<os>, arch=<arch>, runtime=<name> for each runtime it has, and feature=browser when
-  it has one, and net=<name> for each network of a project it takes runs for that it reaches (``network_labels``).
-  All lowercased.
-- Taints: its own, which its owner sets (PATCH /v1/workers/{id}), and its pool's.
-- Ready: a worker of no pool always is. A node of a pool is while its newest doctor report is fresh (no older than
-  ``runs.DOCTOR_FRESH_SECONDS``, 48 hours) and has no high finding but those whose codes its pool accepts; a node that
-  is not takes no run, pinned or not.
-- A run goes to a worker whose labels hold its whole selector and each of whose taints it tolerates; a run pinned to
-  the worker by name goes there whatever its taints. A run with no selector on a worker with no taint goes as before.
-"""
+"""Where a run may go: a worker's labels and taints and how a run's selector meets them."""
 
 from __future__ import annotations
 
@@ -152,7 +137,7 @@ class Placement:
     taints: tuple[str, ...]
     auto: tuple[str, ...]
     unready: str | None
-    pool: str | None = None  # the pool it is a node of, which a profile's worker axis may name (pool:<name>)
+    pool: str | None = None
 
     @property
     def ready(self) -> bool:

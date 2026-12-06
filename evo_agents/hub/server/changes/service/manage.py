@@ -23,10 +23,10 @@ from evo_agents.hub.server.security import MACHINE, Principal, holds
 
 log = logging.getLogger(__name__)
 
-CLOSE = "curator.close"  # an admin closed a change with no pull request: "<project> change:<id> proposal:<id>"
+CLOSE = "curator.close"
 MAX_LIST = 200
-DROPPABLE = ("planned", "pr_pending")  # a change its Builder may drop: no pull request yet, no Judge
-CLOSABLE = ("open", *DROPPABLE)  # a change an admin may close by hand, when it has no pull request
+DROPPABLE = ("planned", "pr_pending")
+CLOSABLE = ("open", *DROPPABLE)
 
 
 async def list_changes(engine: AsyncEngine, user: Principal, project: str) -> ChangeList:
@@ -37,7 +37,7 @@ async def list_changes(engine: AsyncEngine, user: Principal, project: str) -> Ch
         from evo_agents.hub.server.runs.service.views import visible_plans
 
         readable = set(await visible_plans(conn, access, None))
-        through = plan_service.read_sink(access, None) or ""  # no hub sink: no sink lets it through
+        through = plan_service.read_sink(access, None) or ""
         shown = [
             Change(**{key: value for key, value in row._mapping.items() if key != "proposal_label"})
             for row in rows

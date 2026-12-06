@@ -1,12 +1,4 @@
-"""The tasks of a project as items of its knowledge graph (``read``, ``ticket_item``), which the plugin's source
-``backlog`` answers (``kg``).
-
-A task is the item ``plugin.tasks:ticket:<T-42>`` of kind ``ticket``, a Ticket node: its number and title, its
-description as its text, its label, the time it changed last, and as props its number, type, status, the status's
-group, priority, sprint, assignees and due date. It declares the edges of its links: it ``implements`` each coded item
-of the plugin srs it links to while the project enables srs, and each plan step it links to ``implements`` it
-(``plan:<plan>/step:<step>``). A run and a pull request are no nodes of the graph; their links are left out.
-"""
+"""The tasks of a project as items of its knowledge graph."""
 
 from __future__ import annotations
 
@@ -20,7 +12,7 @@ from evo_agents.hub.server.tasks.service.project import settings, srs_enabled
 from evo_agents.hub.tables.areas.srs import kg_node_id
 from evo_agents.kg.ids import utc_text
 
-TICKET = "ticket"  # the kind of a task's item, and the kind in its id: plugin.tasks:ticket:T-42
+TICKET = "ticket"
 
 
 def _edges(item_id: str, links: list) -> list[dict]:

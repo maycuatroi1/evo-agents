@@ -1,25 +1,4 @@
-"""Where a run of an agent goes (plan agent-dedicated-pools, criterion a2): a node of the agent's own pool, whoever
-dispatched it and whatever its kind.
-
-Every agent has the pool ``agent-<handle>`` (``profile_store.create_pool``). The hub, not the person who dispatches,
-places each run of an agent:
-
-- ``stamp`` gives the run the selector ``pool=agent-<handle>`` and the pool's taints as tolerations, in
-  ``runs.service.dispatch.insert_run`` where every kind of run is made (step, plan, author, rerun, chat, task,
-  question, triage, judge, the Curator's, loop, browser login, release).
-- ``claim_gate`` and ``home_run`` (``agents.repository.placement``) are the claim's side (``runs.service.claims``): a run of an agent is taken by a
-  node of its pool alone, which takes it whoever dispatched it; and a node of an agent's pool takes no run of another
-  agent. A node of the pool must be ready (``worker_placement``) as for any pool.
-- ``watch`` counts the nodes of the pool that are ready and online when a run queues; with none, the run waits and
-  the admins of the agent's project get one notice ``agent_pool_empty`` for each time the pool runs out of nodes
-  (``worker_pools.empty_notified_at``, cleared by ``recovered`` when a node is ready again).
-- ``ready_nodes`` lists them, for the machine of a chat run.
-
-A run with no agent, a ``local`` one, is no run of a pool. The one exception to both rules is the shared KG pool
-(``kg_shared_pool``): its ready nodes take the KG runs of a project with no repo whose default agent's pool has no ready
-node, when the project's creator owns that pool; such a run is stamped on it and tells no admin the agent's pool is
-empty.
-"""
+"""Where a run of an agent goes: a node of the agent's own pool."""
 
 from __future__ import annotations
 
@@ -79,7 +58,7 @@ async def watch(conn: AsyncConnection, home: Home) -> None:
         await repository.recovered(conn, home.pool_id)
         return
     if not await repository.mark_empty(conn, home.pool_id):
-        return  # the admins were told of this outage already
+        return
     await _notify_admins(conn, home)
 
 
@@ -89,7 +68,7 @@ async def recovered_by(conn: AsyncConnection, worker_id: int) -> None:
 
 async def _notify_admins(conn: AsyncConnection, home: Home) -> None:
     from evo_agents.hub.server.notifications.service.notifier import (
-        NOTIFIER,  # notifications import the claim, which imports this
+        NOTIFIER,
     )
 
     admins = await repository.admins(conn, home.project_id)

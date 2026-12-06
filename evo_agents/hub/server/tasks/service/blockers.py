@@ -1,13 +1,4 @@
-"""What a task waits on: its blockers, set and cleared by hand (``put``, ``change``) and read with the open decisions
-of its runs (``open_for``).
-
-A blocker is a flag beside a task's status, never a status. It names why (``reason``) and who or what the task waits
-for, in one of three forms: a member with a grant on the project, another task of the project (never the task itself),
-or a text for someone outside. A task has as many open blockers as it has rows not cleared; setting and clearing one
-are rows of the task's history (field ``blocker``). An open decision of a run that belongs to the task is a blocker
-too, read when asked (``repository.blockers``): the run's owner is who it waits for, the time the decision was asked
-is since, and answering it ends it. The caller holds the transaction and has checked the writer role.
-"""
+"""What a task waits on: blockers set by hand and the open decisions of its runs."""
 
 from __future__ import annotations
 
@@ -21,7 +12,7 @@ from evo_agents.hub.server.tasks.repository import tasks as task_rows
 from evo_agents.hub.server.tasks.service.project import members
 from evo_agents.hub.tables.areas.tasks import MAX_REASON_CHARS, MAX_WAITING_CHARS
 
-FIELD = "blocker"  # of the history of a task
+FIELD = "blocker"
 
 
 def _manual(config: Settings, row) -> BlockerRow:

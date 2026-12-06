@@ -1,13 +1,4 @@
-"""The networks of a project (plan workers-know-their-networks): a name, the host:port targets a worker's daemon probes
-with a TCP connection, and whether every run of the project needs it. A worker whose latest probe of every target of a
-network was green, and is at most five minutes old, has the label net=<name> (``workers.repository.placement``).
-
-- GET /v1/projects/{project}/networks: the networks, for anyone with a grant on the project.
-- PUT /v1/projects/{project}/networks/{name} {targets, default}: an admin of the project sets one, new or not.
-- DELETE /v1/projects/{project}/networks/{name}: an admin of the project deletes one.
-
-Anyone else gets 403 and nothing is written. Every write is audited as ``project.network``.
-"""
+"""The routes of a project's networks."""
 
 from __future__ import annotations
 

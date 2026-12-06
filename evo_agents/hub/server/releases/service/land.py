@@ -1,38 +1,4 @@
-"""How the hub lands a release run that is done (``evo_agents.hub.releases.runs``): the pull request of its branch
-release/<version> into the repo's default branch, merged with a merge commit, and the tag ``<prefix><version>`` made
-on that merge commit, all with the hub's own GitHub App (evo-agents-workers). A run's agent and its worker never push
-the default branch or a tag (``gitops.check_push``, kind release); the hub is the only one that merges and tags, so
-the version on a tag is always the one the bump wrote.
-
-``land_releases`` is one pass, made by the job ``hub.release_schedules`` after its checks (one pass at a time: the job
-holds its lock): each release run that is done, pushed its branch, waits to land and whose cycle is open gets
-``land``. The cycle's owner must still hold the admin role on the project (``owner_is_admin``), else nothing of the run
-lands. When the schedule has a pre-tag workflow, the branch's CI must pass first (``service.pretag.gate``: the hub
-dispatches that workflow on the branch, follows it, and queues a fix run of the branch when it fails); nothing
-below happens before. One token of the App's installation on the repo, for that repo alone with contents and pull_requests write
-(``pulls.with_token``, use ``merge``), serves the whole landing and is revoked after it. Before the pull request
-merges, the hub reads the version VERSION_FILE names on the default branch's tip and on the run's commit and the
-release tags (``service.github.read_refs``), and refuses (``release_runs.land_problem``) a version that is not
-greater, changes the major, is neither the next patch nor the next minor, whose tag exists, or that the branch does not
-name. Then: the pull request opened (or the one open found into the default branch), its number kept, its body naming
-the agent's Decision line with nothing GitHub acts on (``release_runs.inert``); its files read for signs of test
-hacking (``release_ci.release_signs``): a change with a sign that stops a fix (``release_ci.stopping``: a skip added
-but for importorskip and a skip on one platform with its reason, an assertion made always true) is never merged, and
-one with only a test or an assertion removed lands flagged (``_flag``: a comment on the pull request, the run's log
-and a notice of kind release to the cycle's owner); merged at the run's commit
-alone (``pulls.merge_pull``: GitHub refuses once the branch moved), the merge commit kept; and the tag made on it
-(``pulls.create_ref``), or found there already. Each part is kept as it is done, so a pass that GitHub failed goes on
-from there: a pull request merged already gives its merge commit, one closed without a merge is refused. A pull request
-the hub did not merge itself is the run's only when its head is the run's branch at the commit the run pushed and its
-base the default branch (``pull_problem``), and its files show no sign of test hacking either: else no tag is made.
-
-A refusal (``land_problem``, a pull request closed, GitHub refusing a call, a tag elsewhere) marks the run refused and
-stops the cycle with the reason (``service.cycles.stop_cycle``, cause refused, or hacking for signs of test hacking,
-whose pull request stays open); GitHub failing marks a try, and LAND_TRIES in a row count a retry of the cycle
-(``service.cycles.retry``, kind github: the tries start again, said in the cycle's thread) while it has one left,
-else mark the run failed and stop the cycle too (cause github). A run tagged is audited as release.tag, with the cycle's owner as actor and no token; its cycle
-stays open, and follows the tag (a row of release_tags) for the hub to watch its CI (``service.watch``).
-"""
+"""How the hub lands a done release run: merges its pull request and tags the merge commit (``docs/releases.md``)."""
 
 from __future__ import annotations
 

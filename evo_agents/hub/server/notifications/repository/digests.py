@@ -1,7 +1,4 @@
-"""The SQL of the digests of chat channels and of the notices gathered into one message (``service.channel_digests``,
-``service.coalesce``): the channels that hold deliveries kept for a digest, with what their member chose; the claim of
-a digest slot (notification_channels.digest_slot, schema 0301); the deliveries a digest takes, locked; the digest's
-notification and its delivery; and the deliveries another one carries (state carried, ``carried_by``)."""
+"""The SQL of chat-channel digests and of notices gathered into one message."""
 
 from __future__ import annotations
 

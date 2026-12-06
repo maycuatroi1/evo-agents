@@ -9,20 +9,20 @@ from datetime import timedelta
 from evo_agents.hub.curator import review
 
 WEEK = timedelta(days=7)
-OPEN = ("open", "deferred")  # the states of a fix proposal still to answer
-RESOLVED = "probe_report"  # how the hub found the probe evidence it adds
+OPEN = ("open", "deferred")
+RESOLVED = "probe_report"
 
 
 @dataclass
 class Assignment:
-    kind: str  # fix | replace
+    kind: str
     change_id: int
-    title: str  # the title of the change's proposal
-    repo: str  # the probe's repo
-    probe_id: int | None = None  # replace: the probe to replace
-    task: str | None = None  # replace: its task, clipped
-    results: list[dict] = field(default_factory=list)  # the probe evidence of both weeks, the older first
-    stale: list[str] = field(default_factory=list)  # replace: why it was stale, each week and model, the older first
+    title: str
+    repo: str
+    probe_id: int | None = None
+    task: str | None = None
+    results: list[dict] = field(default_factory=list)
+    stale: list[str] = field(default_factory=list)
 
     def prompt(self) -> dict:
         shown = sorted({(item["probe_id"], item["runtime"], item.get("model") or "") for item in self.results})

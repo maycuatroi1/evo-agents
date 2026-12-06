@@ -28,7 +28,7 @@ from evo_agents.hub.server.signals.models import (
 )
 
 NOUN = Noun("a signal", "the signals")
-READERS = ProjectScope("reader", NOUN)  # 404 without a grant (``project_access``), 403 for a hub admin without one
+READERS = ProjectScope("reader", NOUN)
 
 
 class KeysScope(ProjectScope):
@@ -127,7 +127,7 @@ async def add_key(scope: Scope, body: SignalKeyIn) -> SignalKey:
     await repository.add_key(conn, access.project_id, scope.user.user_id, values)
     await scope.auditor.record(audit.SIGNAL_KEY_ADD, f"{access.name} key={body.name}")
     row = await repository.key(conn, access.project_id, body.name)
-    assert row is not None  # written above
+    assert row is not None
     return SignalKey(**row._mapping)
 
 
@@ -156,7 +156,7 @@ async def create_ingest_key(scope: Scope, body: SignalIngestKeyIn) -> SignalInge
     key_id = await repository.add_ingest_key(conn, scope.user.user_id, values, signals.hash_token(token))
     await scope.auditor.record(audit.SIGNAL_INGEST_CREATE, f"{access.name} ingest:{key_id} name={body.name}")
     row = await repository.ingest_key(conn, access.project_id, key_id)
-    assert row is not None  # written above
+    assert row is not None
     return SignalIngestKeyIssued(**row._mapping, token=token)
 
 

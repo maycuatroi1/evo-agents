@@ -14,9 +14,7 @@ from evo_agents.hub.server.workers.models.doctor import CODE_PATTERN
 from evo_agents.hub.server.workers.models.workers import PROJECT_NAME
 
 POOL_NAME = r"^[A-Za-z0-9][A-Za-z0-9._-]{0,39}$"
-# The name in a path: an agent's pool is ``agent-<handle>``, up to 106 characters.
 POOL_PATH_NAME = r"^[A-Za-z0-9][A-Za-z0-9._-]{0,105}$"
-# A label or a taint of a pool: a word, or key=value; the keys the hub gives labels itself are not one's to set.
 POOL_LABEL = r"^[A-Za-z0-9][A-Za-z0-9._-]{0,39}(=[A-Za-z0-9][A-Za-z0-9._-]{0,59})?$"
 RESERVED_KEYS = ("pool", "os", "arch", "runtime", "feature")
 MAX_POOL_LABELS = 16

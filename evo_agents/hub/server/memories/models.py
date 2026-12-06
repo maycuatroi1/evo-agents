@@ -14,16 +14,16 @@ from evo_agents.hub.memory.files import MAX_BODY, SHARED_TYPES, body_problem, na
 from evo_agents.hub.server.errors import ErrorBody
 from evo_agents.kg.protocol import PRINCIPAL
 
-PUT = "memory.put"  # audit actions; the target is memory:<id>
+PUT = "memory.put"
 DELETE = "memory.delete"
-AUDIENCE = "memory.audience"  # an admin lowered the audience
-RESTORE = "memory.restore"  # a writer restored an archived memory
+AUDIENCE = "memory.audience"
+RESTORE = "memory.restore"
 DEFAULT_LIMIT = 100
 MAX_LIMIT = 500
 SEARCH_LIMIT = 50
-PAGE_BYTES = 4 * 1024 * 1024  # bodies in one page, past which it ends early
+PAGE_BYTES = 4 * 1024 * 1024
 SCAN_ROWS = 5000
-BATCH = 200  # rows read at a time while filtering by the read rule
+BATCH = 200
 MAX_REVISION = 2**31 - 1
 MAX_ID = 2**63 - 1
 LOCK_CLASS = 0x6D656D  # pg_advisory_xact_lock namespace serializing the writes of one memory key
@@ -32,21 +32,21 @@ MAX_REVISIONS = 200
 MAX_REQUEST = 6 * MAX_BODY + 64 * 1024  # a body escaped as JSON at worst (\u0001 for every byte), and the rest
 TOO_LARGE = f"a request is at most {MAX_REQUEST // 1024} KiB, a memory at most {MAX_BODY // 1024} KiB"
 
-SHARED = ("project", "reference")  # SHARED_TYPES, in the order the queries name them
+SHARED = ("project", "reference")
 OWNED = ("user", "feedback")
 
-MAX_RUN_WRITES = 5  # memories one run writes
-NONE, OWN, BOTH = "none", "own", "both"  # the namespaces a read reaches: no agent's, one agent's, or both
-LIVE = "live"  # what a run's agent reaches naming its own namespace: its memories less those archived or promoted
-AGENT_TYPES = ("project", "reference", "feedback")  # what an agent's memory may be
+MAX_RUN_WRITES = 5
+NONE, OWN, BOTH = "none", "own", "both"
+LIVE = "live"
+AGENT_TYPES = ("project", "reference", "feedback")
 
-PROMPT_ROWS = 40  # agents' memories in a review prompt, newest first
-SHARED_ROWS = 100  # shared memories in a review prompt
-BODY_BYTES = 1536  # each agent's memory's body in the prompt, at most
-PROMPT_SCAN_ROWS = 400  # memories read for a prompt before the read rule filters them
+PROMPT_ROWS = 40
+SHARED_ROWS = 100
+BODY_BYTES = 1536
+PROMPT_SCAN_ROWS = 400
 
-INDEX_BYTES = 4 * 1024  # the index of an agent's memories in a prompt, at most
-INDEX_ROWS = 200  # memories read for an index, newest first
+INDEX_BYTES = 4 * 1024
+INDEX_ROWS = 200
 
 PrincipalName = Annotated[str, Field(max_length=200, pattern=PRINCIPAL)]
 
@@ -124,7 +124,7 @@ class Conflict(ErrorBody):
     current: Memory | None = Field(description="the version the hub holds, when the caller may see it")
 
 
-Conflict.model_rebuild()  # its annotations name this module's models, not those of the module it is named by
+Conflict.model_rebuild()
 
 
 @dataclass(frozen=True)
@@ -132,7 +132,7 @@ class Row:
     memory: Memory
     owner_id: int
     project_id: int | None
-    profile_id: int | None = None  # the agent's namespace, None for none
+    profile_id: int | None = None
 
 
 class AudienceIn(BaseModel):

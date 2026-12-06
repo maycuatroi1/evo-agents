@@ -31,7 +31,7 @@ async def pinned_inside(conn: AsyncConnection, home: Home, worker_id: int) -> bo
 
 
 def _node_columns():
-    from evo_agents.hub.server.runs.service.worker_fit import OFFLINE  # worker_fit imports worker_placement
+    from evo_agents.hub.server.runs.service.worker_fit import OFFLINE
 
     w = tables.workers
     return [
@@ -81,8 +81,6 @@ async def admins(conn: AsyncConnection, project_id: int) -> list[int]:
     return list(found.scalars())
 
 
-# Aliases, since the claim reads both tables; built once, as an alias of the wide workers table cost each claim a third
-# of its time.
 _NODE, _HOME = tables.workers.alias("node"), tables.worker_pools.alias("home")
 
 

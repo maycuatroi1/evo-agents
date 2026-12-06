@@ -1,19 +1,4 @@
-"""K7 at the lease (plan autonomy-levels, criterion a6): a run is leased only the credentials K7 of its principal
-allows (``evo_agents.hub.server.credentials`` asks here). The runtime's own sign-in, an env secret of a model provider
-(``account_providers.category_of``), is no part of K7: every run that runs gets it.
-
-- auto (no condition), and a run without an autonomy snapshot: as before.
-- auto:run_branch: a GitHub token that writes only for a repo whose ruleset keeps the App off its default branch
-  (``pulls.check_ruleset``, as the Curator's Builder is checked), a token that reads for every other repo; a git secret
-  only for an origin on GitLab whose default branch no one may push to (gate 0 of the merge queue); no other env secret.
-- auto:test_secrets: as run_branch, and the env secrets labelled ``environment=test`` (``hub secret set
-  --environment test``).
-- deny: no credential that writes: a token that reads for each repo on GitHub, no git secret, no env secret but the
-  runtime's.
-
-A git secret refused leaves its repo to the App when it is on GitHub, else missing with the reason. Each reason names
-the class, the mode and the source, and a lease that withheld something writes the audit row ``autonomy.refused``.
-"""
+"""K7 at the lease: which credentials a run's principal lets it be leased."""
 
 from __future__ import annotations
 
@@ -191,7 +176,7 @@ async def _push_forbidden(engine: AsyncEngine, state, project_id: int, origin: s
 
 async def _ruleset_keeps_off(app: GitHubApp | None, owner: str, name: str) -> str | None:
     from evo_agents.hub.server.merge.service.pulls import (
-        check_ruleset,  # it reads runs through the routes that import this one
+        check_ruleset,
     )
 
     if app is None:

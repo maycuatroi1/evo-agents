@@ -1,21 +1,4 @@
-"""The senders of push devices: the classes ``notifications.service.channels.CHANNELS`` names for the kinds of
-push_devices, which the job hub.deliver_notifications hands each delivery to a device, as it hands a channel's to the
-channel's class.
-
-A sender's ``prepare`` reads what a push may carry of a notification (``push_payload``): whether its project is kept
-from Telegram by the hub sink's clearance (``notifications.service.member_channels``, with the clearance Telegram has),
-whether its member chose to hide details (``push.repository.hides_details``), and for a decision that is neither, its
-question and options. ``send`` builds the payload and hands it to ``deliver`` with the device's address and params as
-``config``; the route that sends a test push calls ``deliver`` itself. A device the push service no longer knows raises
-ChannelGone, which removes the device; a sender whose configuration is missing raises Undeliverable, so the delivery
-fails at once and the rest of the outbox goes on.
-
-WebPushChannel sends to a browser's subscription: the payload encrypted for it (RFC 8291), the hub's VAPID JWT
-(RFC 8292), a TTL of TTL_SECONDS and urgency high, to the subscription's endpoint, which must be a push service's
-(``webpush.endpoint_problem``). The push service's 404 or 410 says the subscription is gone; its 429 asks to wait;
-another 4xx fails the delivery; anything else is tried again. The senders of the hub's apps, APNs and FCM, are
-``native``'s.
-"""
+"""The Web Push sender of push devices, which the notification delivery job hands each delivery to."""
 
 from __future__ import annotations
 
@@ -43,9 +26,9 @@ from evo_agents.hub.server.notifications.service.member_channels import kept_fro
 from evo_agents.hub.server.push import repository, webpush
 from evo_agents.hub.tables.areas.push import KINDS, WEBPUSH
 
-TTL_SECONDS = 24 * 3600  # how long a push service keeps a push for a device that is offline
+TTL_SECONDS = 24 * 3600
 HTTP_TIMEOUT_SECONDS = 20.0
-MAX_REASON_CHARS = 200  # of a push service's answer, in a delivery's last_error
+MAX_REASON_CHARS = 200
 
 
 def device_config(address: str, params: dict | None) -> dict:
@@ -114,7 +97,7 @@ def outcome(answer: httpx.Response) -> str | None:
 
 class WebPushChannel(PushSender):
     kind = WEBPUSH
-    transport: ClassVar[httpx.AsyncBaseTransport | None] = None  # tests hand the push service in here
+    transport: ClassVar[httpx.AsyncBaseTransport | None] = None
 
     @classmethod
     def missing(cls, config) -> list[str]:

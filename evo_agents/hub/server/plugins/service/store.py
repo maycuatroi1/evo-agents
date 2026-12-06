@@ -1,24 +1,4 @@
-"""The hub's store of plugins: signed bundles by version in the blob store, which version is installed, and the
-check at every start that the installed ones still run on this release.
-
-A bundle reaches the store the way a global skill's does: POST /v1/blobs/uploads without a project (kind
-plugin-bundle, held by the hub itself, so for hub admins only), the PUT, POST /v1/blobs/commit, then publishing,
-which reads the committed bytes back from the blob store and checks them whole (``check_bundle``) before it records a
-version: a bundle ``evo_agents.plugins.bundle`` reads, whose manifest names the plugin of the route, with a signature
-of its publisher that ``evo_agents.plugins.signing`` accepts against EVO_HUB_PLUGIN_PUBLISHERS, a core plugin only
-from a publisher of EVO_HUB_PLUGIN_CORE_PUBLISHERS, and ``engines`` and ``plugin_api`` that this release runs
-(``evo_agents.plugins.compat``). Each refusal is a 422 whose message names its reason in parentheses (unsigned,
-malformed, altered, untrusted, invalid, incompatible) and what to do; a signature that cannot be checked here
-(Sigstore's trust root out of reach) is a 503 and records nothing.
-
-A plugin belongs to the publisher of its first version: a version of another publisher is a 409, as is a version
-number published already with other bytes; the same bytes again change nothing. A version is never changed.
-
-Installing or upgrading reads the version's bundle from the blob store again and checks it as publishing did, against
-the publishers and the release the hub has now: bytes in the store that are not the ones published are refused
-(altered), and so is a publisher the operator no longer trusts. Without a version, install takes the newest version
-that runs on this release and upgrade the newest above the installed one. Removing leaves every version in the store.
-"""
+"""The hub's store of plugins: signed bundles by version in the blob store, and which version is installed."""
 
 from __future__ import annotations
 
@@ -220,9 +200,8 @@ async def held_version(conn: AsyncConnection, name: str, sha256: str):
 async def record_version(conn: AsyncConnection, user: Principal, body: PluginPublishIn, checked: Checked) -> bool:
     manifest = checked.manifest
     await repository.add_plugin(conn, manifest.id, manifest.publisher)
-    row = await repository.find(
-        conn, manifest.id, lock=True, builtin=True
-    )  # versions of one plugin are written one at a time
+    # versions of one plugin are written one at a time
+    row = await repository.find(conn, manifest.id, lock=True, builtin=True)
     versions = await repository.version_rows(conn, row.id)  # pyright: ignore[reportOptionalMemberAccess]
     if from_image(versions):
         raise HTTPException(409, FROM_IMAGE.format(name=manifest.id))

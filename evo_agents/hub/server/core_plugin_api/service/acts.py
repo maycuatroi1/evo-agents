@@ -1,7 +1,4 @@
-"""What a member does from a core plugin's channel through the API: answer a decision or a proposal, open a direct
-chat, send and read messages, list the agents to talk to; and the plugin's source of chat history. Each function goes
-through the code the web route that does the same goes through, with its checks, and adds the feature and the grant
-the plugin needs. Private to ``core_plugin_api``."""
+"""What a member does from a core plugin's channel: answer decisions and proposals, chat, and chat history."""
 
 from __future__ import annotations
 
@@ -57,8 +54,7 @@ READS, WRITES = "chats:read", "chats:write"
 NOT_GRANTED = "project {project} does not grant plugin {plugin} {permission}: an admin of the project grants it"
 NO_PROJECT = "chat {chat} has no agent of a project, so no project granted plugin {plugin} {permission}"
 KEPT_OFF = "chat {chat} holds the work of project {project}, which keeps it off this channel: read it on the hub"
-# The 422 of an answer in words that ``redact`` would mask in part. A channel tells it from the other 422s by these
-# exact words (``docs/plugins.md``, answer_decision); they name no value.
+# a channel tells this 422 from the others by these exact words (docs/plugins.md, answer_decision)
 HOLDS_SECRET = (
     "the answer looks like it holds a secret (a token, a key or a password), so the hub kept none of it: "
     "answer again without it, and give a credential on the hub"

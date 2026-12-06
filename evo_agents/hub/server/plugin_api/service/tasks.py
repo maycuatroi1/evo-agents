@@ -1,10 +1,4 @@
-"""The tasks of a project an isolated plugin keeps (``routes.tasks``), granted ``tasks:write`` in a project that has
-the feature tasks on. Each call runs the code of a member's request (``evo_agents.hub.server.tasks``) in the name of the
-admin who granted the plugin its permissions (``service.access.acting``), who is the author of the task, of each
-change in its history and of each comment. A task the plugin makes carries the project's label, and its external key
-is ``<plugin>:<key>`` (tasks_items.external_key, unique in the project), so a plugin finds and changes only the tasks
-it made, and never a task an import or a member made; its ``external_ref`` names the plugin and the key. Creating or
-changing a task queues a build of the project's knowledge graph, as a member's request does."""
+"""The tasks of a project an isolated plugin keeps, under external keys ``<plugin>:<key>``."""
 
 from __future__ import annotations
 

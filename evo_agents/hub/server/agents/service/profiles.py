@@ -1,30 +1,4 @@
-"""The agent profiles of a project (``evo_agents.hub.profiles``): GET and POST /v1/projects/{p}/agents, GET, PATCH and
-DELETE .../agents/{handle}, GET .../agents/{handle}/versions, and PUT, DELETE and GET .../agents/{handle}/avatar.
-
-Every member of the project reads its profiles, soft-deleted ones included, since an old message keeps its author's
-name and avatar; someone without a grant gets the 404 of ``project_access``, a hub admin without one a 403. Creating,
-editing and deleting a profile, and its avatar, need the admin role on the project: a writer or a reader gets 403.
-
-A handle is unique on the hub, deleted profiles' included, and may not be the name of a project (409): @<project> is
-that project's default profile, which the registration of the project created and which can never be deleted; its
-permissions stay all and its instructions empty (422), while its name, description, colour, starters and avatar may
-change. A handle never changes. A profile attaches agent packs of plugins its project enabled, each pinned at a
-version of its plugin (``agent_packs.pinned``; the default profile attaches none). Its starters are at most
-``profiles.MAX_STARTERS`` questions of one line each, which the chat home offers (``chats.service.home``). ``runs_on`` says where its runs run, worker
-(the default) or hub; the hub only stores it so far. Every edit that
-changes something, the avatar and the packs included, raises the version by one and writes the version row; PATCH with
-``if_version`` other than the version now is 409, nothing changed. Deleting sets ``deleted_at``: the profile takes no
-new run, and reads as before; its accounts (``evo_agents.hub.server.agent_accounts``) are deleted in the same
-transaction.
-
-The avatar is a PNG, JPEG or WebP image of at most AVATAR_MAX_BYTES, sent as base64 in JSON and checked by its first
-bytes. The hub stores it in the blob store as a blob of kind agent-avatar that the project holds, and serves it back
-from GET .../avatar, whose URL (``icon_url``) carries a part of its SHA-256, so a browser may keep it. A profile
-without one has ``icon_url`` null: the web draws its initial on its colour.
-
-Each change adds one audit row in the project: agent.create, agent.update (naming the fields that changed) or
-agent.delete, its target ``<project>/@<handle> v<version>``, never a description, instructions or an image.
-"""
+"""The agent profiles of a project, their versions and avatars."""
 
 from __future__ import annotations
 

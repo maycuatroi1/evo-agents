@@ -1,31 +1,4 @@
-"""The CI of a release branch before the hub tags it: the schedule's pre-tag workflow (``pretag_workflow``, a workflow
-file such as ci.yml with the trigger workflow_dispatch), which must pass on release/<version> before the hub opens its
-pull request, merges it and tags the merge (``service.land``). A schedule without one lands as before.
-
-``gate`` is what ``service.land.land`` asks first of a release run done with its branch, while its cycle is open. It
-reads and keeps that CI on the run's row of release_runs (ci_*), in the steps the CI of a tag takes
-(``service.watch``, ``evo_agents.hub.release_ci``):
-
-- not dispatched yet: the hub dispatches the workflow on the branch with its GitHub App (``actions.dispatch``, the
-  token of use rerun, actions write) and begins to follow it (pending); an installation without actions write stops
-  the cycle with the problem ``actions_permission`` and tells the owner, GitHub refusing the dispatch (a workflow
-  without workflow_dispatch, or none of that name) stops it too (ci), and GitHub failing counts a try of the landing;
-- dispatched: the run of the workflow for the branch at the commit the run pushed (event workflow_dispatch), its jobs
-  and the logs of those that failed, as for a tag; passed once it completed with success, and the landing goes on in
-  the same pass;
-- failed of the infrastructure alone, run again fewer than INFRA_RERUNS times: its failed jobs run again;
-- failed otherwise: the failures kept; the cycle stops when a test id failed on the run this one fixes too
-  (same_test), else a fix run of the same branch is queued (``service.cycles.queue_run`` with ``fixes``): it starts at
-  the commit the run pushed, keeps the version, commits its fix on top and pushes the same branch, a fast-forward; the
-  run it fixes waits to land no more (``runs_repo.waiting``), and the fix run's own push is dispatched and followed in
-  its turn;
-- no run of the workflow NO_RUN_MINUTES after the dispatch: the hub dispatches it again on the next pass, as a retry of
-  the cycle (``service.cycles.retry``, kind no_run); once those are used up, or for a run going MAX_RUN_HOURS, the
-  cycle stops (timeout); a run that ended cancelled, or red with no job failed, stops it too (ci).
-
-What the owner's continue does then is ``service.cycles.go_on``. The CI of the tag the hub makes after (release.yml,
-the gate of PyPI) is followed as before.
-"""
+"""The pre-tag CI of a release branch, which must pass before the hub lands it."""
 
 from __future__ import annotations
 
@@ -53,7 +26,7 @@ from evo_agents.infra.times import instant
 
 log = logging.getLogger(__name__)
 
-EVENT = "workflow_dispatch"  # the event of the runs the hub dispatches
+EVENT = "workflow_dispatch"
 
 
 async def _event(conn, run_id: int, body: dict) -> None:
@@ -260,11 +233,11 @@ async def gate(
 ) -> str | None:
     if not row.pretag_workflow or row.ci_state == "passed":
         return None
-    if row.ci_state == "failed":  # its fix not queued yet: another release run was active
+    if row.ci_state == "failed":
         return await _fix(engine, row)
     if row.ci_state is None:
         return await _dispatch(engine, app, where, row)
-    if row.ci_state not in release_ci.WATCHED:  # timeout: the cycle stopped, and its owner's continue moves it
+    if row.ci_state not in release_ci.WATCHED:
         return "waiting"
     read = await read_ci(
         app,

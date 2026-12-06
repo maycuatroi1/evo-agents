@@ -136,7 +136,7 @@ def _charter_goals(body: dict) -> list[tuple[str, str]]:
     for goal in body.get("goals") or []:
         alias = goal.get("id") if isinstance(goal, dict) else None
         if isinstance(alias, str) and ALIAS.fullmatch(alias):
-            text = str(goal.get("what") or "").strip()[: goals.MAX_STATEMENT_CHARS] or alias  # as long as a goal's
+            text = str(goal.get("what") or "").strip()[: goals.MAX_STATEMENT_CHARS] or alias
             listed_goals.append((alias, text))
     return listed_goals
 
@@ -154,9 +154,9 @@ async def adopt_charter_goals(conn: AsyncConnection, project_id: int, project: s
     if not wanted or not await _missing_aliases(conn, project_id, wanted):
         return 0
     await STORE.lock(conn, project_id)
-    missing = await _missing_aliases(conn, project_id, wanted)  # another reader may have made them meanwhile
+    missing = await _missing_aliases(conn, project_id, wanted)
     number, rank = await STORE.next_number(conn, project_id), await STORE.next_rank(conn, project_id)
-    auditor = Auditor(conn, project_id)  # the hub makes them: no actor
+    auditor = Auditor(conn, project_id)
     for offset, (alias, text) in enumerate(missing):
         values = {
             "statement": text,
@@ -305,7 +305,7 @@ async def _values(
     ids, said = await _aims(conn, access, body, held)
     problems += said
     metric = body.metric.model_dump(exclude_none=True) if body.metric is not None else None
-    if body.metric is not None and body.metric.key == BACKLOG_METRIC:  # the hub computes it: no key of the registry
+    if body.metric is not None and body.metric.key == BACKLOG_METRIC:
         if body.srs_document is None:
             problems.append(f"metric.key: {BACKLOG_METRIC} counts the backlog of an SRS document; name srs_document")
     elif body.metric is not None:
@@ -332,7 +332,7 @@ async def check(conn: AsyncConnection, access: ProjectAccess, ref: str, body: Pr
     held = await found(conn, access.project_id, ref)
     if held is None:
         await STORE.number_of_new(conn, access, ref)
-    return (await _values(conn, access, body, held, writer_id=0))[1]  # the writer only owns a new goal by default
+    return (await _values(conn, access, body, held, writer_id=0))[1]
 
 
 async def write(

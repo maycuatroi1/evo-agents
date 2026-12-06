@@ -9,15 +9,15 @@ from evo_agents.hub import hub_events
 from evo_agents.hub.runs import core as runs
 from evo_agents.hub.server.systems.models.traces import SystemRef
 
-CAP_NOTICE, PAUSED_NOTICE, DIGEST_NOTICE = "ops_cap", "ops_paused", "ops_digest"  # runs.NOTICE_KINDS
-RECURRING_TIMES, RECURRING_DAYS = 3, 7  # a cause key that closed this many batches in these days is recurring
-BREAKER_FAILURES = 2  # ops runs in a row failed of their agent that pause a system's ops
-CAP_HOURS = 24  # the window of limits.ops_daily_usd, and of the ops_cap notice
-DIGEST_HOURS = 24  # the most a digest tells of
-ITEMS_SHOWN = 30  # items a summary names
-STEPS_SHOWN = 10  # ready steps a plan.stalled item names
+CAP_NOTICE, PAUSED_NOTICE, DIGEST_NOTICE = "ops_cap", "ops_paused", "ops_digest"
+RECURRING_TIMES, RECURRING_DAYS = 3, 7
+BREAKER_FAILURES = 2
+CAP_HOURS = 24
+DIGEST_HOURS = 24
+ITEMS_SHOWN = 30
+STEPS_SHOWN = 10
 DIAGNOSIS_CHARS = 300
-KEY = "ops:batch:{id}"  # orchestrator_threads.key of a batch's thread
+KEY = "ops:batch:{id}"
 ACTIONS_LINE = (
     "Act with `evo-agents worker ops rerun|redeliver|answer-wait|curator-resume|read|finding|priority|plan-dispatch` "
     "(on the hub runtime, the tool ops_action), give work to an agent with `evo-agents worker triage reassign`, and "
@@ -36,7 +36,7 @@ class OpsSystem:
     paused: bool
     failures: int
     owner: int
-    lead: str | None  # the profile of its orchestrator node
+    lead: str | None
 
 
 @dataclass(frozen=True)
@@ -81,7 +81,7 @@ def item_line(row) -> str:
         message = f", message #{payload['message_id']}" if payload.get("message_id") is not None else ""
         what = f"@{payload.get('handle') or row.subject} refused, reason {row.cause}{message}"
         shown = "evo-agents hub inbox"
-    else:  # plan.stalled names its plan, mention.refused its agent, in the subject alone
+    else:
         what = f"{row.kind} of {row.subject}: {row.cause}"
         shown = "evo-agents hub inbox"
     return f"- {row.kind}, cause {row.cause}: {what}. Next: `{shown}`"

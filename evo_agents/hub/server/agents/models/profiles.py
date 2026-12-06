@@ -15,7 +15,7 @@ from evo_agents.hub import profiles
 from evo_agents.hub.server.agents.models.packs import PinnedPack, Pins
 from evo_agents.hub.server.base.models import StrictModel
 from evo_agents.hub.server.errors import ErrorBody
-from evo_agents.hub.server.signals.models import PRINTABLE  # the regex of projects.PRINTABLE, in a leaf module
+from evo_agents.hub.server.signals.models import PRINTABLE
 
 AVATAR_KIND = "agent-avatar"
 AVATAR_MAX_BYTES = 512 * 1024

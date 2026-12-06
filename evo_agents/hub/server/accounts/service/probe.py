@@ -1,18 +1,4 @@
-"""Test connection and Fetch models of a provider account: the hub calls the endpoint with the key and says what it
-answered, never the key.
-
-``probe`` checks the base URL again (``public_endpoint``), resolves its host and calls the first address it checked,
-with the host name in the Host header and in TLS (SNI and the certificate's name), so a resolver that answers
-otherwise on the second ask cannot turn the call to a private address. It asks the models path of the format first
-(GET {base_url}/models: a Bearer key for openai and openai-responses, x-api-key with anthropic-version for anthropic,
-x-goog-api-key for gemini). An endpoint without that path (404 or 405) gets the smallest request of its format with
-``model``: a completion of one token. It follows no redirect, waits at most TIMEOUT_S seconds and reads at most
-MAX_BODY_BYTES of the answer.
-
-The result says whether the endpoint took the key, the models it listed, and an error made for a member to read: the
-status and at most MAX_ERROR_CHARS of what the endpoint said, on one line, with the key and the bearer of any
-Authorization blotted out. No exception, log line or result holds the key.
-"""
+"""Test connection and Fetch models of a provider account, never showing its key."""
 
 from __future__ import annotations
 

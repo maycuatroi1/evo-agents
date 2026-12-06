@@ -32,7 +32,7 @@ from evo_agents.hub.server.security import Principal
 
 log = logging.getLogger(__name__)
 
-OF = "a problem's"  # how the checks shared with the goals name what they check
+OF = "a problem's"
 NOUN = Noun("a problem", "the problems")
 READERS = ProjectScope("reader", NOUN)
 WRITERS = ProjectScope("writer", NOUN)
@@ -41,7 +41,7 @@ found = STORE.found
 lock = STORE.lock
 next_code = STORE.next_code
 refusal = WRITERS.refusal
-reader = READERS.check  # 404 without a grant (``project_access``), 403 for a hub admin without one
+reader = READERS.check
 writer = WRITERS.check
 
 
@@ -208,7 +208,7 @@ async def check(conn: AsyncConnection, access: ProjectAccess, ref: str, body: Pr
     held = await found(conn, access.project_id, ref)
     if held is None:
         await STORE.number_of_new(conn, access, ref)
-    return (await _values(conn, access, body, held, writer_id=0))[1]  # the writer only owns a new problem by default
+    return (await _values(conn, access, body, held, writer_id=0))[1]
 
 
 async def write(

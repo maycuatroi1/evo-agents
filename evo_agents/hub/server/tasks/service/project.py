@@ -1,12 +1,4 @@
-"""The project a request about tasks is in: the plugin's effective config there (``settings``: the prefix of a task's
-number, the statuses with their groups, the types, and the status ``on_steps_done`` moves a task to), whether it
-enables srs too (``srs_enabled``), who may read and write its tasks (``reader``, ``writer``, ``opened``,
-``writer_of``), the members a task may name (``members``), and the build of its knowledge graph a write queues
-(``graph_changed``).
-
-A config whose statuses or types repeat a key, or whose ``on_steps_done`` names no status, is a 409: an admin of the
-project fixes it.
-"""
+"""The project a request about tasks is in: its config, access and members."""
 
 from __future__ import annotations
 

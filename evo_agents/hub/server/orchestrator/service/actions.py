@@ -1,27 +1,4 @@
-"""What the Orchestrator of an agent system does in a thread the hub opened to it (``orchestrator``), beyond the frame of
-``triage.service.actions``, and the route an agent escalates by (``docs/workers.md``, Escalation; ``docs/hub.md``, The
-Orchestrator).
-
-The routes (``routes``) take the worker token of the worker that holds the chat run; the hub runtime's tools call the same code
-(``hub_runtime.tools``). The three actions are the Orchestrator's alone: the chat run is in a thread of ``orchestrator_threads``
-(404 for any other) and its agent is the Orchestrator the agent of the thread escalates to (403 for any other):
-
-- POST /v1/worker/runs/{id}/triage/answer: answer the thread. An escalation's wait is answered with the text, which
-  wakes the asking run; a thread with no wait hands the text to the agent it is about, at the hop of the work.
-- POST /v1/worker/runs/{id}/triage/reassign: give the work to another agent node of the system (never the Orchestrator,
-  never the agent the thread is about, ``triage_rules.reassign_problem``), at the hop of the work: the work keeps its
-  hop. An escalation's wait goes with it, so the end of that agent's run answers the asking run; so it is never an
-  agent whose run waits on the asking run (``wait_cycles.upstream_handles``), which would close a cycle of waits.
-- POST /v1/worker/runs/{id}/triage/ask-owner: ask the person at the origin of the work a decision of category triage;
-  the Orchestrator's run waits for it as a chat run's decision does, and still answers an escalation when it ends.
-
-Each posts a ``Decision:`` line in the thread in the Orchestrator's name and writes an audit row
-(``orchestrator.answer``, ``orchestrator.reassign``, ``orchestrator.ask_owner``); answer and reassign close the thread,
-and a closed thread refuses both (409).
-
-- POST /v1/worker/runs/{id}/escalate: the agent of a chat run asks the Orchestrator of its system
-  (``orchestrator.escalate``); the run parks on its wait and holds no worker.
-"""
+"""What the Orchestrator does in a thread the hub opened to it, and an agent's escalation."""
 
 from __future__ import annotations
 
@@ -62,13 +39,13 @@ from evo_agents.hub.system import context as system_context
 
 log = logging.getLogger(__name__)
 
-CLOSING = ("answer", "reassign")  # the outcomes that close a thread
+CLOSING = ("answer", "reassign")
 
 
 @dataclass(frozen=True)
 class Frame:
     run: AgentRun
-    thread: Any  # the row of orchestrator_threads, locked
+    thread: Any
     lead: str
     spec: dict
 
@@ -90,7 +67,7 @@ async def frame_of(conn: AsyncConnection, run: AgentRun) -> Frame:
         )
     if thread.outcome in CLOSING:
         raise Conflict(f"thread #{thread.id} is closed: its Orchestrator chose {thread.outcome} already")
-    assert member is not None  # a lead is read off a member alone
+    assert member is not None
     return Frame(run, thread, lead, member.spec)
 
 
@@ -126,7 +103,7 @@ async def audited(conn: AsyncConnection, frame: Frame, action: str, tail: str) -
 
 async def _close(conn: AsyncConnection, frame: Frame, outcome: str) -> None:
     if frame.thread.rule == triage_rules.OPS and frame.thread.outcome == "ask_owner":
-        outcome = "ask_owner"  # the decision of the batch stays recorded: one a batch
+        outcome = "ask_owner"
     close = outcome in CLOSING and frame.thread.rule != triage_rules.OPS
     await rows.set_outcome(conn, frame.thread.id, outcome, close=close)
 

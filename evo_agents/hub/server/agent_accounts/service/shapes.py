@@ -1,7 +1,4 @@
-"""The shapes of the accounts of an agent: what a PUT and a PATCH of an account or a provider account take, and what
-reads as an account. They hold a worker's name (``worker_models``), an account's figures (``accounts.service.views``) and a
-provider account's ``ModelsFrom`` (``accounts.service.providers``), modules of the hub that reach this service, so they are here
-and not in the models."""
+"""The request and answer shapes of an agent's accounts, kept here because they import service-level models."""
 
 from __future__ import annotations
 

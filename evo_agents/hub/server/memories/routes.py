@@ -1,11 +1,4 @@
-"""The routes of /v1/memories: each reads the request, hands it to the service (``service.core``, ``service.upkeep.restore``) and
-answers what it returns.
-
-A request is read up to MAX_REQUEST bytes before FastAPI parses it (``BoundedRoute``). A write the service finds
-stale (``core.Stale``) is answered with the 409 ``Conflict``, which carries the version the hub holds when the
-caller may see it. ``restore_router`` holds POST /v1/memories/{id}/restore, which the app includes with the account
-routes, before ``router``.
-"""
+"""The routes of /v1/memories: read the request, call the service, answer what it returns."""
 
 from __future__ import annotations
 

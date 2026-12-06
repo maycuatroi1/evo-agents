@@ -1,14 +1,4 @@
-"""The agents a person may chat with, for the chat home of the web: GET /v1/me/chat-agents.
-
-The list holds every agent of every project the caller holds a grant on that they may give work to and that takes
-work, by the rules a mention in a chat and an agent asking another agent share (``agent_tasking``): it takes work while
-it is not deleted and has a pool of its own (``takes_work``), and the caller may give it work while they hold writer on
-its project, and admin for an agent that takes work from the admins alone (``task_refusal``). A settle chat's agent,
-which any member of its project may give work in that chat, is listed only by those rules, since the home opens a
-direct chat, never a settle chat. Each agent comes with what the home shows of it (name, description, colour, avatar,
-starters), the caller's direct chat with it when there is one, and when the caller last wrote in that chat; the ones
-written to last come first, then by project, the default agent of a project first, then by handle.
-"""
+"""The agents a person may chat with, for the web's chat home: GET /v1/me/chat-agents."""
 
 from __future__ import annotations
 

@@ -7,7 +7,7 @@ from datetime import datetime
 from pydantic import BaseModel, Field
 
 NO_STORE = {"Cache-Control": "no-store"}
-USER_RETRIES = 3  # a sign-in racing another sign-in of the same new account looks again
+USER_RETRIES = 3
 
 
 class AuthConfig(BaseModel):

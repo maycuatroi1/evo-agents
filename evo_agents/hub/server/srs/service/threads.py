@@ -1,19 +1,4 @@
-"""Threads of comments anchored to a passage of an item, the people told of an answer, and @ba asked to answer.
-
-- ``anchor``: whether the passage a thread is anchored to (its ``quote``) is still in its item in a version: the item's
-  text (title, fields, steps, body) and the quote compared once Markdown marks, table bars and runs of white space are
-  left out (``plain``). ``found`` when it is, ``changed`` when the words changed or the version has no such item; a
-  thread on a whole item, a version or the document has no anchor. The web finds the passage in what it draws, the
-  hub in the Markdown, so the two agree on what a reader selected.
-- ``threads``: the threads of a document as roots with their answers, oldest first, those of an item and the items under
-  it, or those open or resolved.
-- ``told``: after a comment, the notice ``srs_comment`` to everyone in its thread (the author of each comment but an
-  agent's, and the member who resolved it), the members it names (``@login``) and the author of the item's revision (a
-  use case's, or the version's for another item), never its own author; its link opens the thread on the item.
-- ``asked``: a comment of a member that names ``@ba`` hands @ba a task run that reads the thread (``srs__read`` with
-  ``thread``) and answers it in that thread (``srs__comment`` with ``parent_id``). The run keeps the comment
-  (``ask_run_id``). An agent's comment asks nothing, and no agent resolves or reopens a thread.
-"""
+"""Threads of comments anchored to a passage of an item, the people told of an answer, and @ba asked to answer."""
 
 from __future__ import annotations
 
@@ -37,10 +22,10 @@ from evo_agents.hub.server.srs.repository.store import PLUGIN, DocumentRow
 log = logging.getLogger(__name__)
 
 FOUND, CHANGED = "found", "changed"
-NOTICE = "srs_comment"  # evo_agents.hub.runs.core.NOTICE_KINDS: a comment reached a thread the member is in
+NOTICE = "srs_comment"
 ASKED = re.compile(rf"(?<![\w@./-])@{BA}\b", re.IGNORECASE)
 NAMED = re.compile(r"(?<![\w@./-])@([A-Za-z0-9][A-Za-z0-9_.-]{0,38})")
-QUOTED_CHARS = 160  # of a passage, in a notice and a task
+QUOTED_CHARS = 160
 
 
 def _text(value) -> Iterable[str]:
@@ -217,7 +202,7 @@ async def asked(
 ) -> int | None:
     if comment.run_id is not None or not ASKED.search(comment.body):
         return None
-    # Imported here: task_dispatch's own imports go round a cycle when it is the first module of the server loaded.
+    # imported here: task_dispatch's imports go round a cycle when it is the first server module loaded
     from evo_agents.hub.server.runs.service.task_dispatch import hand_own_task
 
     title = f"@{BA} answers a thread of {doc.slug} ({thread.root.item_code or doc.slug})"

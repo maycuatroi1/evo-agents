@@ -1,30 +1,5 @@
-"""The moves of a release cycle that the check, the landing, the watch of its CI and its owner's answer share
-(``evo_agents.hub.releases.core`` describes the cycle, ``evo_agents.hub.releases.ci`` why it stops).
-
-``queue_run`` queues the next run of an open cycle, a cut, the fix of a red tag or the fix of a release branch whose
-CI failed before its tag (``service.pretag``), dispatched as the cycle's owner,
-pinned to no worker, with no cost cap (``releases.run_budget``). Audited as release.dispatch, with the owner as actor
-and no token. ``go_on`` is the next move of a cycle that goes on (the owner's continue, or ``releases.service.settle`` once the
-branch a refused landing left is settled), and ``left_behind`` the run whose branch must be settled first.
-
-``stop_cycle`` is the one way a cycle stops: open, it becomes stopped with the cause (``release_ci.STOP_CAUSES``) and
-the reason, and the hub asks its owner what next (``ask_owner``): a decision of category release on the cycle's last
-run, whose three options are to go on, to close the cycle, or to pause the schedule
-(``releases.service.answer`` does the one chosen), notified to the owner on their channels; and a thread of the hub's in the
-project's triage chat (``triage.project_thread``) that says why, the tags with their workflow runs, the cost and the
-decision. The decision is the cycle's: the end of the run it hangs on leaves it open
-(``runs.OUTLIVING_DECISION_CATEGORIES``). A stopped cycle moves no further until the owner answers, and no check opens
-another cycle while it is there, unless a newer tag made outside it supersedes it (``releases.service.check.supersede``) or it
-waits on no open decision any more (``releases.service.check.close_unanswerable``). Asking happens in a savepoint: a thread or a decision that cannot be made leaves the cycle stopped, saying so in
-the log.
-
-``retry`` is the hub's own answer to a cause with a machine answer (``release_ci.RETRY_KINDS``): counted on the cycle,
-AUTO_RETRIES times per kind at most, and said in the cycle's thread of the triage chat (the one its last stop or retry
-opened, else a new one); once a kind has none left, the caller stops the cycle. ``queue_again`` queues a release run
-that lost its worker, or whose push was refused, once more, as it was.
-
-``notify_release`` sends the owner a notice of kind release: a version published, or a CI the hub cannot read.
-"""
+"""The moves of a release cycle that the check, the landing, the CI watch and the owner's answer share
+(``docs/releases.md``, sections One cycle and When a cycle stops)."""
 
 from __future__ import annotations
 
@@ -164,7 +139,7 @@ async def retry(conn: AsyncConnection, cycle_id: int, kind: str, text: str) -> b
     try:
         async with conn.begin_nested():
             await _say(conn, cycle_id, said)
-    except Exception as exc:  # the retry holds even when the hub cannot write the thread
+    except Exception as exc:
         log.warning("release retry not said", extra={"cycle_id": cycle_id, "error": f"{type(exc).__name__}: {exc}"})
     return True
 
@@ -194,7 +169,7 @@ async def stop_cycle(conn: AsyncConnection, cycle_id: int, reason: str, cause: s
     try:
         async with conn.begin_nested():
             await ask_owner(conn, cycle_id)
-    except Exception as exc:  # the stop holds even when the hub cannot ask
+    except Exception as exc:
         log.warning("release stop not asked", extra={"cycle_id": cycle_id, "error": f"{type(exc).__name__}: {exc}"})
     return True
 

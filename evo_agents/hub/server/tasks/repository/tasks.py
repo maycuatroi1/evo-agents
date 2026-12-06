@@ -1,9 +1,4 @@
-"""The queries of the tasks of a project (tasks_items, tasks_people): the tasks a list keeps (``tasks``, with
-``Filters``), every task (``all_tasks``), one task (``task``), the people in each slot (``people``), the members a task
-may name (``project_members``, ``members``) and the levels of their grants (``grant_levels``), and a task kept or
-changed (``insert_task``, ``update_task``, ``replace_people``). Whether a member sees a task is the service's to say:
-these read every row of the project.
-"""
+"""The queries of the tasks of a project; whether a member sees a task is the service's to say."""
 
 from __future__ import annotations
 

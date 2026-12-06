@@ -66,7 +66,7 @@ async def token_page(engine: AsyncEngine, user, login, kind, state: str, cursor:
 
 async def revoke_any_token(engine: AsyncEngine, user, token_id: int):
     async with UnitOfWork(engine) as conn:
-        worker = await lock_worker_of_token(conn, token_id)  # before the token's row
+        worker = await lock_worker_of_token(conn, token_id)  # lock order: the worker's row before the token's
         owner = await repository.revoke_token(conn, token_id)
         if owner is None:
             row = await repository.token_revoked_at(conn, token_id)
@@ -76,6 +76,6 @@ async def revoke_any_token(engine: AsyncEngine, user, token_id: int):
         target = f"{audit.token_target(token_id)} login={owner}"
         action = audit.TOKEN_REVOKE
         await audit.record(conn, actor_id=user.user_id, token_id=user.token_id, action=action, target=target)
-        await run_access.token_revoked(conn, user, token_id)  # a run's token: the run no longer runs as its owner
+        await run_access.token_revoked(conn, user, token_id)
         released = await workers.end_worker(conn, user, *worker, token_id) if worker else 0
     return worker, released

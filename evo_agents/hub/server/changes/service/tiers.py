@@ -1,47 +1,4 @@
-"""The tier a change of the Curator gets on the hub besides what its kind and its paths give (``evo_agents.hub.tiers``):
-what the project's knowledge graph knows of those paths, and what the pull request really does to knowledge.yaml.
-
-``graph_view`` reads ``kg_impact`` of some paths in the project's latest graph through the project's hub sink: the files
-their edits reach, and those it has no file for (``unmatched``). A proposal reads it as its review run's owner
-(``evo_agents.hub.server.proposals``); the job curator.changes and a judge run's verdict read it as the owner of the
-project's night shift (``impact_as_owner``), from the snapshot of the hub's tables (``GraphReader``).
-
-``unknown_paths`` says, of each path, why the graph cannot tell what editing it reaches, which ``tiers.tier_of`` makes
-at least tier 1: a path it has no file for; one the latest successful measure of the graph's health
-(``evo_agents.hub.server.kg.routes.health``, its sources' ``off``) found missing from the graph, older in it than on the
-default branch, or deleted from that branch, or a path of a source whose list of those the measure cut; and every path
-while the graph of a project that has one cannot be read. A project without a graph on the hub gets none of these: its
-tier stays what its kind and its paths give, as before the graph.
-
-``pull_facts`` gathers, for a pull request, what the graph says of the paths it changes and, for a change of kind
-``kg_source``, what it does to each knowledge.yaml at the root of its repo, read with the workers' App (contents: read)
-at the pull request's merge base and at its head and compared key by key (``knowledge_diff.classify``); a file it cannot
-read is kept as None, which the tier rules take as at least tier 1. ``retier`` gives the change's proposal its tier
-again from the paths its diff touches with those facts: it only ever raises it, with the reasons, and a path the
-charter protects still makes it tier 3. The pull request's knowledge.yaml facts stay on the change
-(curator_changes.knowledge, schema 0057): a judge run of the change reads them (``judge_knowledge``), runs the checks
-they name besides the plan's verify (``knowledge_diff.judge_checks``), and its verdict, whose paths give the tier again,
-is judged against them; on GitLab, where the hub reads no pull request, a knowledge.yaml of a change of kind
-``kg_source`` counts as not read.
-
-``pull_facts`` also reads what the diff breaks for each protected file, or one of ``tiers.HARD_PATHS``, the graph says
-it reaches (``read_api``, ``tier_of``'s ``api``): such a Python file of the pull request's repo at its head, and each
-Python file of the diff it imports from at the merge base and at the head (``api_surface.reached_api``). A reached file
-the hub cannot read that way (another repo's, a file GitHub refuses or does not hold, more than API_READS files to
-read) counts as breaking, tier 3; a reached file that is no Python uses no name of the diff. These facts are not kept:
-a judge run's verdict (``verdict_facts``) has the diff's paths and reads no file, so its reached files stay at most
-tier 2 there, and the job reads them again from GitHub before it merges (``evo_agents.hub.server.changes.service.job``).
-
-``retier`` also gives the tier the change merges with: tier 0 when its kind is one of ``tiers.REPLAY_KINDS``, the
-diff edits a harness alone (``replay.harness_only``) and its replays won at the head of its pull request
-(``replay_verdict``, ``replay.verdict``), unless a rule made it tier 3 (``tiers.replay_tier``); the proposal keeps the
-tier its rules gave. A change made tier 3 by harness files the charter lists in ``evolve.evolvable_paths`` alone
-(``tiers.Tier.evolvable``) merges at tier 0 too when that diff edits a harness alone, the Judge passed it (``judged``:
-the change is judged and passed, or ``judged`` says the verdict being recorded passed) and its replays won.
-``merge_tier`` is what the job takes a judged change at before it reads GitHub again: its proposal's tier, or 0 when
-its replays won (for a tier 3 proposal, only when the Judge passed it and its paths are evolvable ones alone), with why
-it waits for its owner otherwise.
-"""
+"""The tier a Curator change gets from the knowledge graph and from what its pull request does to knowledge.yaml."""
 
 from __future__ import annotations
 
@@ -65,11 +22,11 @@ from evo_agents.hub.server.security import Principal
 
 log = logging.getLogger(__name__)
 
-GRAPH_DEPTH = 2  # hops of kg_impact a change's paths are followed
-CACHE = "tiers"  # the directory of the hub's kg data (``kg_root``) the job's graphs are fetched into
+GRAPH_DEPTH = 2
+CACHE = "tiers"
 UNREADABLE = "of the project could not be read now"
-VERDICT_GRAPH_WAIT = 15.0  # seconds a judge's verdict waits for the graph, well inside the worker's 30 s timeout
-API_READS = 40  # Python files of a diff read at both ends for the API rule; with more, the reached files count unread
+VERDICT_GRAPH_WAIT_SECONDS = 15.0  # well inside the worker's 30 s request timeout
+API_READS = 40
 
 
 @dataclass(frozen=True)
@@ -294,7 +251,7 @@ async def read_api(
     found: dict = dict.fromkeys(reached)
     here = [path for name, path in reached if name == repo]
     edited = sorted({path for path in paths if api_surface.module_of(path) is not None})
-    if not edited:  # a diff of no Python file breaks no name
+    if not edited:
         return {key: [] for key in reached}
     if not here:
         return found
@@ -341,7 +298,7 @@ async def pull_facts(
 
 async def verdict_facts(engine: AsyncEngine, change, paths: list[str], reader: GraphReader) -> PullFacts:
     named = named_paths(change.repo, paths)
-    impacted, unknown, kind, _ = await _graph_facts(engine, change, named, reader, wait=VERDICT_GRAPH_WAIT)
+    impacted, unknown, kind, _ = await _graph_facts(engine, change, named, reader, wait=VERDICT_GRAPH_WAIT_SECONDS)
     stored = change.knowledge if isinstance(change.knowledge, dict) else {}
     return PullFacts(tuple(paths), impacted, unknown, stored if kind == tiers.KNOWLEDGE_KIND else None)
 

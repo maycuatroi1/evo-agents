@@ -1,38 +1,4 @@
-"""The Orchestrator of an agent system, as the triage of the agents it orchestrates (plan multi-agent-systems, step 5;
-``docs/hub.md``, The Orchestrator): the thread the hub opens to it, with no model call, and the escalation an agent
-asks of it.
-
-An agent of a system that the system's Orchestrator orchestrates (an ``orchestrates`` edge to its node,
-``system_context.lead_of``) has the Orchestrator for its triage: when its run or its turn fails (``on_turn_failed``
-for a chat run, ``on_run`` from ``triage.on_failed`` and ``triage.on_stale`` for a run of ``triage.KINDS``), when it
-escalates (``escalate``), and when a rule of progress matches its trace (``triage_rules``):
-
-- loop: the agent received the same work ``triage_rules.LOOP_COUNT`` times in one trace, the same goal of a brief or
-  the same normalized text (``check_loop``, when a run joins a trace and when an ask keeps its brief);
-- idle: an open trace wrote no span for longer than its idle limit, ``limits.idle_minutes_hub`` for runs of the hub
-  runtime and ``limits.idle_minutes_worker`` otherwise (``open_idle``, each pass of the reaper);
-- rounds: a turn of the hub runtime used its tool rounds without a final answer (``on_rounds``);
-- budget: the trace refused an ask or a mention for its budget (``on_budget``, when that refusal is written).
-
-A failed or stale thread with no outcome closes, with none, once a later run of its agent in the same trace ended done
-and the Orchestrator's run on it, if any, ended (``close_recovered``, each pass of the reaper): the work went on, so the
-trace no longer shows failed for it.
-
-The thread is in the work chat of the run's trace (``work_chats.placed``, which opens it), the Orchestrator and the
-person at the origin of the work put in it; for a run of no trace, or an Orchestrator the work chat cannot take, it is
-in the system's ops chat ("Ops: <slug>", ``agent_systems.ops_chat_id``), made the first time with the system's creator
-in it, and a line of the hub in the work chat says where it went. Its first message is the
-hub's: the rule, the agent, its run and trace, and the spans that show it, then the mention of the Orchestrator,
-which hands it the work at the hop of the work it is about: an escalation adds no hop. The message carries the run it
-is about, so the Orchestrator's run joins that run's trace under its span. ``orchestrator_threads`` keeps the thread;
-its ``key`` makes a rule open one thread (one a failed run, a turn out of rounds, an idle or over-budget trace, an agent
-in a loop of a trace), and an escalation opens one each time. A thread of a run of ``triage.KINDS`` is a triage thread
-too (``run_triage``), so the Orchestrator has the frame of ``triage.service.actions`` there, and three actions beyond it
-(``orchestrator_actions``): answer, reassign, ask the owner.
-
-An agent no Orchestrator orchestrates keeps the triage it had, and an agent of no system the same. Each check runs in a
-savepoint and logs what went wrong: a thread is a help and never undoes what it is about.
-"""
+"""The threads the hub opens to an Orchestrator about the agents it orchestrates, with no model call."""
 
 from __future__ import annotations
 
@@ -74,13 +40,13 @@ from evo_agents.hub.system import context as system_context
 log = logging.getLogger(__name__)
 
 OPS_TITLE = "Ops: {slug}"
-IDLE_BATCH = 50  # idle traces one pass of the reaper opens a thread for at most
-EVIDENCE_SHOWN = 20  # span ids the first message names
+IDLE_BATCH = 50
+EVIDENCE_SHOWN = 20
 ACTIONS_LINE = (
     "Act with `evo-agents worker triage answer|reassign|ask-owner` (the hub runtime's tools orchestrator_answer, "
     "orchestrator_reassign, orchestrator_ask_owner); each posts a `Decision:` line in this thread."
 )
-_OPENING = contextvars.ContextVar("orchestrator_opening", default=False)  # no rule checks while a thread opens
+_OPENING = contextvars.ContextVar("orchestrator_opening", default=False)
 
 
 @dataclass(frozen=True)
@@ -90,7 +56,7 @@ class Opened:
     root_id: int
     run_id: int | None
     refusal: str | None = None
-    kind: str = chats.GROUP  # chats.WORK for a thread in the work chat of its trace (``work_chats``)
+    kind: str = chats.GROUP
 
 
 @dataclass(frozen=True)
@@ -102,7 +68,6 @@ class Origin:
 
 async def _person(conn: AsyncConnection, user_id: int) -> Principal:
     login = await rows.login(conn, user_id)
-    # no token (None), as the hub's other machine principals: Principal types token_id int
     return Principal(user_id, login, False, cast(int, None), MACHINE, "")
 
 
@@ -129,13 +94,13 @@ async def _made(conn: AsyncConnection, system: SystemRef, creator: Principal) ->
     chat_id = await rows.add_chat(conn, title, creator.user_id)
     await add_member(conn, chat_id, user_id=creator.user_id, added_by=creator.user_id)
     await member_event(conn, chat_id, "member_added", person_author(creator.login), creator.login)
-    tokenless = dataclasses.replace(creator, token_id=cast(int, None))  # the chat is the hub's: no token made it
+    tokenless = dataclasses.replace(creator, token_id=cast(int, None))
     await Auditor(conn, system.project_id, tokenless).record(audit.CHAT_CREATE, f"chat:{chat_id}")
     return chat_id
 
 
 async def ops_chat(conn: AsyncConnection, system: SystemRef, person: Principal, lead: Profile) -> ChatAccess:
-    from evo_agents.hub.server.triage.service.chats import as_member  # triage opens these threads through this module
+    from evo_agents.hub.server.triage.service.chats import as_member
 
     row = await rows.ops_row(conn, system.id)
     chat_id = row.ops_chat_id
@@ -262,7 +227,7 @@ async def open_ops(
 
 async def _thread_chat(conn: AsyncConnection, ask: Ask, person: Principal, lead: Profile) -> ChatAccess:
     from evo_agents.hub.server.work_chats import (
-        service as work_chats,  # it hands work through chat_runs, as this module does
+        service as work_chats,
     )
 
     trace = None
@@ -324,7 +289,7 @@ async def on_draft(conn: AsyncConnection, run_id: int, lines: list[str], key: st
 
 
 async def on_run(conn: AsyncConnection, found: RunStep, lines: list[str], *, stale: bool) -> Opened | None:
-    from evo_agents.hub.server.triage.models.threads import STALE_CAUSE  # triage calls this module
+    from evo_agents.hub.server.triage.models.threads import STALE_CAUSE
 
     rule = triage_rules.STALE if stale else triage_rules.FAILED
 
@@ -432,11 +397,11 @@ async def open_idle(engine: AsyncEngine, batch: int = IDLE_BATCH) -> int:
     return opened
 
 
-RECOVER_BATCH = 50  # threads one pass of the reaper closes at most
+RECOVER_BATCH = 50
 
 
 async def close_recovered(engine: AsyncEngine, batch: int = RECOVER_BATCH) -> int:
-    from evo_agents.hub.server import work_cards  # it reads threads through work_status, as this module writes them
+    from evo_agents.hub.server import work_cards
 
     async with engine.connect() as conn:
         found = await rows.recovered_threads(conn, batch)
@@ -454,7 +419,7 @@ async def close_recovered(engine: AsyncEngine, batch: int = RECOVER_BATCH) -> in
                     await hub_reply(conn, row.chat_id, row.root_message_id, line)
                 await work_cards.refresh(conn, row.trace_id)
                 closed += 1
-        except Exception as exc:  # one thread never stops the pass
+        except Exception as exc:
             log.warning(
                 "orchestrator thread not closed", extra={"thread": row.id, "error": f"{type(exc).__name__}: {exc}"}
             )
@@ -463,7 +428,7 @@ async def close_recovered(engine: AsyncEngine, batch: int = RECOVER_BATCH) -> in
 
 async def _escalated(conn: AsyncConnection, run: AgentRun, row, found, lead: str, said: str, brief: dict):
     from evo_agents.hub.server.agents.service.asks import (
-        open_wait,  # it hands work through chat_runs, as this module does
+        open_wait,
     )
 
     shown = system_context.brief_text(brief)
@@ -478,7 +443,7 @@ async def _escalated(conn: AsyncConnection, run: AgentRun, row, found, lead: str
         await nested.rollback()
         return None, None, (opened.refusal if opened else None) or f"@{lead} is no agent the hub can hand work to"
     target = await by_handle(conn, lead)
-    assert target is not None  # open_thread handed the work to this agent
+    assert target is not None
     wait_id = await open_wait(conn, row, run, target, opened.run_id)
     await rows.set_wait(conn, opened.thread_id, wait_id)
     await system_traces.save_brief(conn, opened.run_id, run.run_id, brief)
@@ -492,7 +457,7 @@ def _own_span(found: system_traces.Membership) -> tuple[int, ...]:
 
 async def escalate(conn: AsyncConnection, sealer, run: AgentRun, body: EscalateIn, row) -> Escalated:
     chat = await chat_run(conn, run.run_id)
-    assert chat is not None  # only a chat run escalates (hand_work)
+    assert chat is not None
     said = await mask_values(conn, sealer, run.profile.id, body.question)
     said = await mask_run(conn, sealer, run.run_id, said)
     found = await system_traces.of_run(conn, run.run_id)
@@ -522,7 +487,7 @@ async def escalate(conn: AsyncConnection, sealer, run: AgentRun, body: EscalateI
     else:
         shown = f"escalation: {refusal}"
     from evo_agents.hub.server.work_chats import (
-        service as work_chats,  # it hands work through chat_runs, as this module does
+        service as work_chats,
     )
 
     await work_chats.say(conn, run.run_id, (chat.chat_id, chat.root_id), runs.clip(shown, 4000))

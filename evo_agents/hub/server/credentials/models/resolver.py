@@ -12,7 +12,7 @@ class Found:
     env_var: str
     project: str
     leased: list[str] = field(default_factory=list)
-    bindable: list[tuple[int, str]] = field(default_factory=list)  # (id, name)
+    bindable: list[tuple[int, str]] = field(default_factory=list)
     withheld: list[str] = field(default_factory=list)
 
     @property

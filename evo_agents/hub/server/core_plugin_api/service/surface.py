@@ -1,16 +1,4 @@
-"""The surface of the API of core plugins as JSON, and the rule that says which version a change of it takes.
-
-``surface`` describes each name of ``__all__`` but API_VERSION: a function by its signature (each parameter's name,
-kind, annotation as written and default), a dataclass by its fields, a pydantic model by its fields, a TypedDict by
-its keys, an error by its bases, a class by its attributes and methods, an ``Annotated`` alias by what it annotates, a
-constant by its value.
-``tests/plugins/golden/core-plugin-api.json`` holds the surface of the version the hub serves, and
-``tests/plugins/test_core_plugin_api_surface.py`` compares the two with ``required_version``: a surface that only adds
-(a name, a keyword with a default, a field with a default, a key that is not required, a value of a Literal) takes the
-next minor version; one that removes or changes anything the next major version, minor 0.
-
-Private to ``core_plugin_api``: ``python -m evo_agents.hub.server.core_plugin_api surface`` prints it.
-"""
+"""The surface of the API of core plugins as JSON, and the rule that says which version a change of it takes."""
 
 from __future__ import annotations
 
@@ -22,7 +10,7 @@ import typing
 from typing import Annotated
 
 API = "evo_agents.hub.server.core_plugin_api"
-LEFT_OUT = ("API_VERSION",)  # the version is the surface's own key, not one of its names
+LEFT_OUT = ("API_VERSION",)
 
 
 def _default(value) -> str | None:
@@ -93,7 +81,7 @@ def describe(value) -> dict:
             "keys": {name: _annotation(hint) for name, hint in sorted(hints.items())},
             "required": sorted(value.__required_keys__),
         }
-    if isinstance(value, type) and hasattr(value, "model_fields"):  # a pydantic model, such as ErrorBody
+    if isinstance(value, type) and hasattr(value, "model_fields"):
         fields = {
             name: {"annotation": _annotation(item.annotation), "required": item.is_required()}
             for name, item in value.model_fields.items()

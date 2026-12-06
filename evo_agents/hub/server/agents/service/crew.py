@@ -1,11 +1,4 @@
-"""GET /v1/projects/{p}/runs/{id}/crew, read lazily by the run page: the run that asked a run, the runs it asked with
-their outcome, its trace and the open threads of the Orchestrator about it.
-
-It reads as the trace page does (``systems.service.views``): a run of another project shows its agent, state and
-outcome, and its goal and what is left only to a member with a grant on that project, when the label of the run passes
-what this project's hub sink lets in (``asks.withheld_from``). The trace and the work chat show when the caller reads
-the chat the trace was opened in or the work chat.
-"""
+"""The crew of a run: the run that asked it, the runs it asked, its trace and the Orchestrator's threads about it."""
 
 from __future__ import annotations
 

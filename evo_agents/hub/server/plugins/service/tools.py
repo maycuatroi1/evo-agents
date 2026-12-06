@@ -1,21 +1,4 @@
-"""The MCP tools plugins contribute, on the hub's /mcp beside its own (``evo_agents.hub.server.mcp.core``,
-``docs/plugins.md``, section Extension points).
-
-A plugin's tool is named ``<plugin>__<tool>`` (``plugin_calls.NAMESPACE``): the namespace keeps it apart from the
-hub's tools and from another plugin's. It is listed, and answers, in a session whose project enabled the plugin, for
-a caller who holds a grant there, while the plugin is installed and turned on. For the agent of a run, the run's agent
-profile decides too: a tool axis of mode ``all`` lets the plugins' tools through, an allowlist only those of the
-plugins it names as ``mcp:<plugin>``; the agent of a judge run or a replay run gets no plugin's tool at all
-(``mcp_tools.RUN_TOOLS``). Anywhere else, the tool is not there: tools/list leaves it out and a call answers a tool
-error saying so.
-
-Its description and input schema are those its installed version's manifest gives, which the plugin's publisher
-signed; a backend cannot change them at run time, only a new version, signed and upgraded to by a hub admin, can.
-Arguments are checked against the schema before the plugin sees them; the plugin gets the tool's name, the arguments
-and the caller (login, project, role there) as plugin/1's ``tool`` params, and its result, checked against plugin/1,
-becomes the tool's result. A core plugin's tool may look node ids and paths up in the project's knowledge graph on the
-hub as the caller reads it (``CoreContext.graph_refs``).
-"""
+"""The MCP tools plugins contribute, named ``<plugin>__<tool>`` on the hub's /mcp (``docs/plugins.md``)."""
 
 from __future__ import annotations
 

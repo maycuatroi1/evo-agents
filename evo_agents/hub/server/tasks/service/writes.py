@@ -1,14 +1,4 @@
-"""Keeping tasks: a new task (``create``), a change of one (``edit``), its people, its links, sprints and comments.
-Every change of a task is a row of its history (``repository.history.record``), with the member who made it, or the
-hub (no actor) and why. A new task and a change of its status emit ``tasks.status`` too (``announce``,
-``evo_agents.hub.tasks.status``). A member a write puts in a slot of a task is told (``notices``), in the same
-transaction, unless they made the write themselves.
-
-A task's status is a key of the config's statuses and its type one of its types; its people hold a grant on the
-project; its sprint is one of the project's that is not closed; its parent is another task of the project, never one
-below it. A target of a link is one the member sees (``links``). The caller holds the transaction and has checked
-the writer role; a refusal raises TasksError, and the transaction writes nothing.
-"""
+"""Keeping tasks: creating and changing them, with a history row for every change."""
 
 from __future__ import annotations
 
@@ -254,7 +244,7 @@ async def edit(conn: AsyncConnection, writer: Writer, row: TaskRow, changes: Tas
         await _unlink(conn, writer, row.id, changes.unlink)
         await _add_links(conn, writer, row.id, targets)
         await task_rows.update_task(conn, row.id, {})
-    if "status" in found:  # with the links and parent the edit leaves
+    if "status" in found:
         old, new, _ = found["status"]
         await announce(conn, writer, row.id, old, new, task_status.EDIT)
     await notices.tell(conn, writer, told)

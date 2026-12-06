@@ -11,12 +11,12 @@ from evo_agents.hub.runs import core as runs
 
 KINDS = triage_rules.KINDS
 ERROR_CHARS = 1200
-SHOWN = 3  # candidates of each sort the message names
-STALE_MINUTES = 45  # a run running or verifying with no event this long, while its worker heartbeats, opens a thread
-STALE_STATES = ("running", "verifying")  # the held states a stale run is in: a waiting or interactive run is not stuck
-STALE_CAUSE = "stale"  # the cause run_triage holds for the thread of a stale run
-STALE_BATCH = 50  # stale runs one pass of the reaper opens a thread for at most; the next pass takes the rest
-EVENT_CHARS = 300  # how much of the last event the diagnosis quotes
+SHOWN = 3
+STALE_MINUTES = 45
+STALE_STATES = ("running", "verifying")
+STALE_CAUSE = "stale"
+STALE_BATCH = 50
+EVENT_CHARS = 300
 
 
 @dataclass(frozen=True)

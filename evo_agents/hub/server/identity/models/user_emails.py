@@ -6,14 +6,14 @@ from datetime import datetime
 
 from pydantic import BaseModel, Field
 
-MAX_ID = 2**63 - 1  # bigint
-MAX_BODY_CHARS = 1000  # an address with spaces around it still fits; email_problem holds the real bound
+MAX_ID = 2**63 - 1
+MAX_BODY_CHARS = 1000
 
 
 class UserEmail(BaseModel):
     id: int
-    email: str  # as it was written
-    login: str  # the member it belongs to
+    email: str
+    login: str
     created_at: datetime
 
 

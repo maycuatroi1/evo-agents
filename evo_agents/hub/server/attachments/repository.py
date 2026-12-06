@@ -1,7 +1,4 @@
-"""The rows of the files people attach to messages (``evo_agents.hub.attachments``): recording an upload, locking the
-uploads a message names, tying them to the message, listing the files of messages, and finding the file a reader asks
-for. Every query of the package on attachments and run_inbox_attachments is here.
-"""
+"""The SQL of attachments and run_inbox_attachments."""
 
 from __future__ import annotations
 

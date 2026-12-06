@@ -1,30 +1,4 @@
-"""The digest of a chat channel: the job hub.channel_digests, every minute, which ``brief.send_channel_digests`` runs,
-as the summary push of Today (``digests.service.today``) is the pattern of a job at a member's local time.
-``docs/notifications.md`` (Digests, gathering and quiet hours of chat channels) is the design.
-
-A notification of the digest tier on a chat channel (``channel_tiers``) is a delivery in state digest, which the job of
-deliveries never takes. A pass reads the channels that hold such deliveries. For each, in a transaction of its own, it
-takes the member's local time in their time zone (EVO_HUB_WEB_TIME_ZONE until they choose one; UTC, logged, for a zone
-Postgres no longer knows) and the slot due then: the latest of their ``digest_times`` (DEFAULT_DIGEST_TIMES until they
-choose others) that opened today at most DIGEST_GRACE ago, none on a Saturday or a Sunday while ``digest_skip_weekend``
-holds (the default). A slot is claimed on the channel (``notification_channels.digest_slot``) before anything is read,
-so a second pass or a second hub worker sends nothing for it, and a slot the hub missed for longer than DIGEST_GRACE
-leaves what waits for the next one.
-
-The claimed slot takes the channel's deliveries kept for its digest, at most DIGEST_ITEMS, oldest first, locked: one
-of a project the member holds no grant on any more fails with NO_GRANT, and one of a decision or proposal closed since
-fails with ITEM_CLOSED; the others become one notification of the
-notice ``channel_digest`` to the member, of no project, read already (the Inbox holds each notification it gathers),
-its title how many it gathers, its body one line a kind of notification under each project with how many and their
-short codes (``text``), its link the Inbox, and one delivery on that channel alone, due now. Each delivery it takes is
-then carried by that one (state carried, ``carried_by``), so no later digest takes it again. A slot with nothing left
-sends nothing. The digest goes out as any delivery does: the member's quiet hours hold it on a channel they hold
-(``push.service.tiers.held_until``), and the channel's class renders it as a notice. A channel turned off fails what
-waits for its digest, as the job of deliveries fails what waits for it.
-
-``text`` is the body, and ``member_channels.prepare`` writes it again for the channel it goes to: a project the
-channel's clearance keeps off (``member_channels.kept_from``) shows its kinds and counts without codes.
-"""
+"""The digest of a chat channel: the job hub.channel_digests, sent at the member's local time."""
 
 from __future__ import annotations
 
@@ -47,12 +21,12 @@ from evo_agents.hub.tables.areas.push import DEFAULT_DIGEST_TIMES
 
 log = logging.getLogger(__name__)
 
-DIGEST_GRACE = timedelta(hours=3)  # a slot the hub could not send this long after it opened leaves it to the next
-DIGEST_ITEMS = 1000  # deliveries one digest takes; the rest wait for the next slot
-CODES = 5  # short codes a line names; the rest it counts
+DIGEST_GRACE = timedelta(hours=3)
+DIGEST_ITEMS = 1000
+CODES = 5
 INBOX = "/inbox"
 TITLE = "Digest: {count} notification{s}"
-NO_PROJECT = "Hub"  # the heading of the notifications of no project
+NO_PROJECT = "Hub"
 TURNED_OFF = "the channel was turned off before its digest went out"
 WORDS = {"decision": "Decisions", "proposal": "Proposals of the Curator"}
 
@@ -205,7 +179,7 @@ async def send(engine: AsyncEngine, *, config=None, now: datetime | None = None)
         try:
             async with engine.begin() as conn:
                 outcomes[await _digest(conn, row, now, config, zones)] += 1
-        except Exception:  # one channel failing leaves the others their digest
+        except Exception:
             log.exception("a channel digest failed", extra={"login": row.login, "channel": row.kind})
             outcomes["failed"] += 1
     return dict(sorted(outcomes.items()))

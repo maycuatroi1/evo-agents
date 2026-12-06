@@ -1,15 +1,4 @@
-"""The images of a project's documents (``evo_agents.hub.server.docs``), kept in the hub's own blob store.
-
-A writer uploads an image as the body of a request, at most MAX_IMAGE_BYTES: the hub streams it into a temporary file
-while it counts and hashes it, takes it only when its first bytes are those of a PNG, JPEG, WebP or GIF image (never
-SVG, which can carry a script), puts it in the blob store unless the store has it, and records it for the project
-(``docs_images``, ``repository.record_image``) once by its SHA-256, holding the blob lock shared so a deletion of the
-same bytes cannot run between the two (``evo_agents.hub.blobs.gc``). The row refers to the blob, and nothing drops it.
-
-A reader of a document gets an image a version of it shows from the hub's origin (``serve``): its media type as
-recorded, ``nosniff``, a Content-Security-Policy that runs nothing, ``Cross-Origin-Resource-Policy: same-origin``, its
-SHA-256 as ETag (304 for If-None-Match), streamed from the blob store as it reads it.
-"""
+"""The images of a project's documents, kept in the hub's blob store and served from its origin."""
 
 from __future__ import annotations
 
@@ -31,7 +20,7 @@ from evo_agents.hub.tables.areas.docs import MAX_IMAGE_BYTES
 
 log = logging.getLogger(__name__)
 
-SNIFFED = 16  # the bytes ``media_type`` reads
+SNIFFED = 16
 CACHE = "private, max-age=86400"
 UNAVAILABLE = "the blob store did not answer; nothing was kept, upload the image again shortly"
 KINDS = "PNG, JPEG, WebP or GIF"
@@ -87,7 +76,9 @@ async def upload(request: Request, user_id: int, check) -> tuple[dict, bool]:
             async with UnitOfWork(engine) as conn:
                 project_id = await check(conn)
                 await blob_gc.lock_shared(conn)
-                if await blob_gc.revive(conn, [sha256]):  # its object may be gone: put it back before the row commits
+                if await blob_gc.revive(
+                    conn, [sha256]
+                ):  # the blob's object may be gone: put it back before the row commits
                     await asyncio.to_thread(store.put_file, sha256, path, replace=True)
                 added = await repository.record_image(conn, project_id, user_id, found)
         except BlobStoreUnavailable:

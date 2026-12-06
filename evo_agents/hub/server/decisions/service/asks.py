@@ -32,12 +32,10 @@ from evo_agents.hub.server.runs.service.plan_runs import held_plan_run
 from evo_agents.hub.server.runs.service.state import write_event
 from evo_agents.hub.server.security import Principal
 
-log = logging.getLogger("evo_agents.hub.server.decisions")  # the name its log lines have always had
+log = logging.getLogger("evo_agents.hub.server.decisions")
 
-MAX_OPEN_DECISIONS = 20  # a run's agent asks at most this many before one is answered
+MAX_OPEN_DECISIONS = 20
 
-# The kinds of run whose agent the hub holds to asking for a credential with a credential request, and to doing on its
-# own what its autonomy card leaves to it: the agents that follow a plan or write one. A chat run asks triage alone, and a local run asks on a route of its own (runs.routes.local).
 CREDENTIAL_GATED_KINDS = ("plan", "author")
 
 
@@ -100,7 +98,6 @@ async def store_decision(
         )
     key = await _step_of_run(conn, run_id, row, body.step_key)
     await checked_label(conn, run_id, body.label)
-    # A credential request asks the run's owner for what is theirs alone to give: a value, their account.
     asked = row.dispatched_by if body.credential_request is not None else await principals.asked_of(conn, run_id)
     rule = primary = None
     if wake is None and not quiet:

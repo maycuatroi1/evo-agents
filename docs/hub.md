@@ -549,6 +549,8 @@ holds, and members read it as before, but the hub starts nothing for it:
 `hub project list` leaves archived projects out; `--archived` lists them too, with when they were archived.
 `hub project unarchive demo` makes it live again, and its night shift, Loop and plugins' jobs go on as they are set.
 Each change is audited as `project.archive` or `project.unarchive`; archiving an archived project changes nothing.
+The check on a new run takes the project's row `FOR KEY SHARE` and archiving takes it `FOR UPDATE`, so a run inserted
+while the project is archived is either seen by the archive (409) or refused.
 
 ### Copying a project to another hub
 

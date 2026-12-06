@@ -1,7 +1,4 @@
-"""The files of messages, as the run's messages (``run_events``) and the chat's (``chats``) take them: ``take`` checks,
-with each row locked, that every id a message names is an upload of its sender, for that very run or chat, that no
-message holds yet; the message then holds them (``hold_in_inbox``, ``hold_in_chat``) in the transaction that writes it,
-and ``of_inbox`` lists the files of a run's messages."""
+"""Tying the uploads a message names to that message."""
 
 from __future__ import annotations
 

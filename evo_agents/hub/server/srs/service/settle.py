@@ -1,42 +1,4 @@
-"""The settle chat of a version (criterion a7 of plan srs-conflicts-and-tasks): when @ba's review of a version ends with
-findings of level decide of its document still open, the hub opens a chat where members settle them with @ba.
-
-The plugin's events contribution ``reviews`` takes the event task.result of the task runs of its agent type, which the
-hub delivers to a core plugin without the grant runs:dispatch, at least once (``evo_agents.hub.plugin.events``), after
-the run's end is committed: nothing here can undo that end. ``handlers.review_ended`` opens the chat when the run is the review
-of a version's current round (srs_versions.review_run_id), whatever it ended as, while the version is in review, its
-document is not archived, the hub's feature chats is on, the agent type ba is on with its profile, and the document has
-a finding of level decide open. It asks no model. A version has one chat: srs_settle_chats holds it, and a lock of the
-version makes a second delivery, or a second call, find the first's. ``repository.settle`` reads and writes the rows.
-
-The chat is of kind settle (``evo_agents.hub.chats.SETTLE``) with @ba as its agent: every message of a person wakes it
-without an @, from a member who only reads the project too, on a worker of the type's run_as as every run of @ba
-(``evo_agents.hub.server.chats.service.runs``), within the chat's budget and hops. Its creator is the version's author,
-or the type's run_as when the author holds no grant that clears the chat's label any more. The hub invites by rule
-(``_invited``):
-
-- the author of the version;
-- the members the plugin's config names in the roles ba, qa and dev;
-- the people behind the sources of the open findings: for a code, or the node of a coded item, the author of the
-  latest version of the document that holds the item; for the node of a plan or of one of its steps
-  (``plan:<id>``), the member who wrote the plan on the hub (its first revision); for a file or a document of the
-  graph, the authors of its newest commits, whose emails the finding keeps (``findings.looked_up``) and the hub turns
-  into logins (``user_emails.logins_of_emails``);
-- the assignees of the tasks linked to the items the findings are about, and to the use case a business rule of them
-  sits under.
-
-Someone with no account on the hub, no grant on the project, or a grant that does not clear the chat's label, and
-anyone past the chat's limit of people (``chats.MAX_PEOPLE``), is named in the first message with why, and not added.
-The first message lists the findings, who was invited and who was not, and ends with the mention of @ba, whose chat
-run acts for the type's run_as, as any run a message of the hub wakes; a refusal is said in the thread. Each open finding of level decide then carries the link of
-that message as its chat link (``findings.approval_hold`` names it) until the message that settles it replaces it.
-
-In the chat @ba sums the conflicts up, the sources, the choices and whom it asks what (its skill srs-settle). Anyone
-in the chat settles: @ba writes the line "Đã chốt: ..." with who settled and when, records the resolution, the member
-and the link of the message on the finding (srs__finding), and proposes the next version as the author of the version
-the chat is for (``repository.settle.proposer``). An objection within 24 hours of the settling reopens the finding; later, srs__finding
-refuses to reopen it.
-"""
+"""The settle chat of a version: where members settle with @ba the findings of level decide its review left open."""
 
 from __future__ import annotations
 
@@ -74,8 +36,8 @@ from evo_agents.hub.tables.areas.srs import KG_NODE_KINDS
 
 log = logging.getLogger(__name__)
 
-HUB = "the hub"  # who adds the people of a settle chat, as its notices say
-SETTLED = "Đã chốt"  # the line @ba writes once a finding is settled
+HUB = "the hub"
+SETTLED = "Đã chốt"
 _PLAN_NODE = re.compile(r"^plan:([^/]+)(?:/step:.+)?$")
 _ITEM_NODE = re.compile(rf"^({'|'.join(sorted({kind.lower() for kind in KG_NODE_KINDS.values()}))}):(.+)$")
 
@@ -203,7 +165,7 @@ async def _invited(conn: AsyncConnection, version: SettleVersion, deciding: list
     found.add(await _login(conn, version.author_id), f"the author of version {version.number}")
     try:
         roles = (await store.project_settings(conn, version.project_id, version.project)).roles
-    except SrsError:  # a config whose code patterns do not compile names no one the chat can use
+    except SrsError:
         roles = {}
     for role in ("ba", "qa", "dev"):
         for login in roles.get(role) or []:
@@ -271,7 +233,7 @@ async def _invite(
         else:
             try:
                 await put_person(conn, creator, by_hub, row.id, row.login)
-            except HTTPException as exc:  # refused before anything is written: a login that is the agent's handle
+            except HTTPException as exc:
                 left.append(f"{row.login} ({why}): {exc.detail}")
                 continue
             invited.append(f"{row.login} ({why})")

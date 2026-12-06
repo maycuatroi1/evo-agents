@@ -1,18 +1,4 @@
-"""The refresh of an OAuth account's access token at lease time (``docs/credentials.md``, section "Accounts").
-
-An access token of Claude's OAuth lives about eight hours. When a run asks for its credentials, ``refresh_due`` looks at
-each OAuth account it may be leased: one whose access token ends within ``REFRESH_WINDOW`` (or has ended) is traded at
-the token endpoint for a new one, with its refresh token. Anthropic rotates the refresh token at every use, so the new
-set (access token, refresh token, end) is stored whole before anything is leased: the sealed set of the account and the
-value of its secret, which is what a lease hands out as ``CLAUDE_CODE_OAUTH_TOKEN``, change in one transaction. A token
-that is still good is leased as it is, with no call out.
-
-The secret's row is locked for the whole refresh, so runs of one account that lease close together refresh once: the
-ones that wait read the set the first stored and find it good. A refresh that fails leaves the set as it was (a token
-that has not ended is still leased; one that has is not) and logs why, without a token; a refresh the endpoint refuses (the
-refresh token is revoked or ended) marks the account as needing a new sign-in (``choice.mark_relogin``), and
-``refresh_due`` names it so the lease moves the run to another account.
-"""
+"""The refresh of an OAuth account's access token at lease time."""
 
 from __future__ import annotations
 
@@ -32,7 +18,7 @@ from evo_agents.hub.server.credentials.models.sealing import Sealer, Unsealable,
 
 log = logging.getLogger("evo_agents.hub.accounts")
 
-REFRESH_WINDOW = timedelta(minutes=5)  # a token with less left than this is refreshed before it is leased
+REFRESH_WINDOW = timedelta(minutes=5)
 
 
 def is_due(expires_at: datetime | None, now: datetime) -> bool:

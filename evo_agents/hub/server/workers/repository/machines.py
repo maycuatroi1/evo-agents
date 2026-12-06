@@ -1,8 +1,4 @@
-"""The samples of machines a machines view reads (``tables.machine_samples``): the pressures of the last minutes, which
-say whether a machine's CPU is saturated, and the samples of one machine over a range in buckets. Each reads only the
-rows of the owners given, those of the workers the caller lists on the machine: a hostname two members share, or a key
-a member forges, shows no one the figures of another's workers. And the stops of machines (``tables.machine_stops``)
-the notice machine_stopped tells."""
+"""The SQL of machine samples: recent pressures and one machine's samples over a range."""
 
 from __future__ import annotations
 

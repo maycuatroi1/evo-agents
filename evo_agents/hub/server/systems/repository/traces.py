@@ -190,7 +190,6 @@ async def save_brief(conn: AsyncConnection, run_id: int, asked_by: int, brief: d
     await conn.execute(
         statement.on_conflict_do_update(
             index_elements=[b.c.run_id],
-            # a new brief is new work: no outcome of the work before it
             set_={"brief": brief, "asked_by_run_id": asked_by, "outcome": None, "outcome_left": None},
         )
     )

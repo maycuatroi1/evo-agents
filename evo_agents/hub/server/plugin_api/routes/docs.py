@@ -1,15 +1,4 @@
-"""The documents of a project an isolated plugin saves with its token (``docs/plugins.md``, section Permissions),
-granted ``docs:write`` in a project that has the feature docs on (``service.docs``):
-
-- POST /v1/plugin-api/projects/{p}/docs/images: upload an image for the project's documents, the image's bytes as the
-  body, as a member's POST /v1/x/docs/{p}/images does (a PNG, JPEG, WebP or GIF image of at most 10 MiB, kept once by
-  its SHA-256);
-- PUT .../docs/documents/{slug}: save the next version of a document whose slug starts with ``<plugin>-``, or create it
-  at version 1, as a member's PUT does: its title, Markdown body and summary, and the images it shows, each by the
-  name its Markdown gives it and the SHA-256 an upload answered.
-
-A refusal is the hub's error body; nothing is written.
-"""
+"""The documents and images of a project an isolated plugin saves with its token, granted ``docs:write``."""
 
 from __future__ import annotations
 

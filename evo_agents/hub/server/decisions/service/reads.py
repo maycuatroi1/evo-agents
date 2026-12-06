@@ -1,11 +1,4 @@
-"""Reading decisions: who may read one (``GRANTED`` lists a project's, ``READERS`` read one), the list of a project's
-decisions a page at a time (``page``) and every view of one (``decision_view``), with the outputs it carries, where
-its message stands on each channel (``channels``) and what a wait waits for (``waiting_on``).
-
-A decision is read by the readers of its run, as ``views.readable_run`` reads it: the readers of its plan
-(``views.visible_plans``), and for an author run that has put no plan, those who read the project's runs on no plan
-(``views.sees_unplanned``); a local run's decisions are its owner's alone.
-"""
+"""Reading decisions: who may read one, a project's list and every view of one."""
 
 from __future__ import annotations
 
@@ -32,7 +25,6 @@ class Granted(ProjectScope):
         return None
 
 
-# A decision is read with the plans of its run: a refusal names the plans, as the routes of plans do.
 NOUN = Noun("a decision", "the plans")
 GRANTED = Granted("reader", NOUN)
 READERS = ProjectScope("reader", NOUN)
@@ -96,7 +88,7 @@ async def visible(
     conn: AsyncConnection, user: Principal, access: ProjectAccess, decision_id: int, sink: str | None
 ) -> None:
     found = await repository.run_of(conn, access.project_id, decision_id)
-    if found is None or (found.kind == "local" and found.dispatched_by != user.user_id):  # a local run is its owner's
+    if found is None or (found.kind == "local" and found.dispatched_by != user.user_id):
         raise _no_decision(access.name, decision_id)
     if found[0] is None:
         seen = sees_unplanned(access, sink)

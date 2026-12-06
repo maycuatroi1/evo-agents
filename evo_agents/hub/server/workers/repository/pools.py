@@ -230,8 +230,6 @@ async def revoke_token(conn: AsyncConnection, token_id: int) -> None:
 
 async def take_token(conn: AsyncConnection, token_hash: str):
     t, p = tables.worker_join_tokens, tables.worker_pools
-    # a node of an agent's pool is the token creator's worker: an admin of the agent's project, while the member who
-    # created the agent may hold no grant on it any more
     owner = case((p.c.agent_id.is_(None), p.c.owner_id), else_=t.c.created_by).label("owner_id")
     statement = (
         select(t.c.id, p.c.id.label("pool_id"), p.c.name, owner, p.c.slots)

@@ -1,4 +1,4 @@
-"""The SQL of the release schedules (``evo_agents.hub.releases.core``): each with its project, its owner's and pauser's
+"""The SQL of the release schedules (``docs/releases.md``, section The schedule): each with its project, its owner's and pauser's
 logins and its local time, the moment of its next check, the time zones Postgres knows, the project's repos on GitHub,
 and setting, pausing and resuming one."""
 

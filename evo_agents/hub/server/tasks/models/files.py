@@ -1,9 +1,4 @@
-"""The ``evo-tasks/1`` JSON an import reads once (``TasksFile``: its people, its sources' statuses mapped to the
-project's, its sprints and its tasks with their slots and links, use cases named by code), and what reading it against
-a project found (``Plan``: the tasks as they will be kept, ``Planned``, and the ``Problem`` of each, an error that
-stops the import or a warning of what it leaves out). ``evo_agents.hub.server.tasks.service.imports`` reads and
-applies it.
-"""
+"""The ``evo-tasks/1`` JSON an import reads, and what reading it against a project found."""
 
 from __future__ import annotations
 
@@ -125,8 +120,8 @@ class Planned:
 class Plan:
     tasks: list[Planned] = field(default_factory=list)
     sprints: list[SprintInput] = field(default_factory=list)
-    sprint_names: dict[str, str] = field(default_factory=dict)  # key -> name
-    skipped: list[tuple[str, int]] = field(default_factory=list)  # key -> number of the task imported before
+    sprint_names: dict[str, str] = field(default_factory=dict)
+    skipped: list[tuple[str, int]] = field(default_factory=list)
     problems: list[Problem] = field(default_factory=list)
 
     @property

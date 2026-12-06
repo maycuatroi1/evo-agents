@@ -15,11 +15,11 @@ from pydantic import ValidationError
 from evo_agents.hub.server.core_plugin_api.models.types import Clearance, EgressSink, Member, Plugin, Refused, Session
 from evo_agents.hub.server.security import Principal
 
-_PLUGINS: dict[str, Plugin] = {}  # plugin id: the handle plugin() gave
+_PLUGINS: dict[str, Plugin] = {}
 _SESSIONS: weakref.WeakSet[Session] = weakref.WeakSet()
 _ADMINS: weakref.WeakSet[Session] = weakref.WeakSet()
 _MEMBERS: weakref.WeakSet[Member] = weakref.WeakSet()
-_PRINCIPALS: weakref.WeakKeyDictionary[Session, Principal] = weakref.WeakKeyDictionary()  # as the hub checks them
+_PRINCIPALS: weakref.WeakKeyDictionary[Session, Principal] = weakref.WeakKeyDictionary()
 
 
 def issue_plugin(plugin_id: str, kinds: tuple[str, ...], egress: tuple[EgressSink, ...] = ()) -> Plugin:

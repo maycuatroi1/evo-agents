@@ -1,24 +1,4 @@
-"""Who is in a group chat (``evo_agents.hub.chats``): PUT and DELETE /v1/chats/{id}/people/{login} and
-/v1/chats/{id}/agents/{handle}, and the checks creating a chat makes too (``chats.service.messages``).
-
-Any member adds a person or an agent. Adding an agent of project P needs the writer role on P; a deleted agent is
-refused (409), and an agent the caller cannot see is the 404 of one that does not exist. Adding a person needs them to
-clear the chat's label, and adding an agent needs every person in the chat to clear the label it takes the chat to
-(``chats.service.access``): otherwise 409 names who does not, and why. A person who is a writer on P and clears P's part
-by their own grant shares that part with whom it would pass (``share_part``): adding an agent of P, with the people of
-the chat; adding a person, with them, for each project of the chat's agents they are a writer on; creating a chat, with
-the people it starts with. So a member of P brings people outside P into a chat with P's agent, and only the parts the
-one adding cannot share still refuse. The hub's own flows (triage, settle, the Orchestrator) and the agents of runs
-share nothing: they add only whom the label clears. A chat holds no person and agent of the same name, so that @name
-names one member (409), at most ``chats.MAX_PEOPLE`` people and ``chats.MAX_AGENTS`` agents. Adding someone already in
-the chat changes nothing. A person added gets the notice chat_added.
-
-A person leaves a chat, or its creator removes them; any member removes an agent. Each change is audited (chat.add,
-chat.remove; for an agent in its project) and is an event of the chat's stream.
-
-The members of a direct chat (``chats.service.direct``) never change: adding or removing anyone there, its person
-leaving included, is refused (409, ``refuse_direct``), and a group chat is made for more people or agents.
-"""
+"""Who is in a group chat: adding and removing people and agents."""
 
 from __future__ import annotations
 

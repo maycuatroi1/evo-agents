@@ -1,7 +1,4 @@
-"""What a run may be leased (``service.leases`` asks here, and so do ``service.resolver``, ``rate_limits`` and the
-account rules): the run a worker holds, its owner's secrets for its project, those lent to it, its agent's pool
-accounts, the GitHub tokens it holds, narrowed by its profile, the Curator's charter and K7 of its principal, and which
-git secret or GitHub token answers for each of its repos (see ``service.leases``)."""
+"""What a run may be leased: the run, its owner's secrets, those lent to it and its agent's pool."""
 
 from __future__ import annotations
 
@@ -51,24 +48,24 @@ class LeaseRun:
     kind: str
     project_id: int
     project: str
-    plan_id: str | None  # None for a review run
+    plan_id: str | None
     step_key: str | None
     owner_id: int
     owner: str
     repos: tuple[str, ...]
     owner_github_id: int | None
-    curator: CuratorPolicy | None = None  # a run of the Curator: what its charter lets it have
-    profile_id: int | None = None  # the agent profile it went under, at profile_version; None before schema 0030
+    curator: CuratorPolicy | None = None
+    profile_id: int | None = None
     profile_version: int | None = None
-    profile: str | None = None  # its handle
-    profile_default: bool = False  # the project's default profile, which the audit leaves unnamed
-    credentials: dict | None = None  # its credential axis at that version
-    profile_project_id: int | None = None  # the project of the profile: where its accounts are bound
-    principal_id: int | None = None  # who it acts for (runs.principal_id); None for a local run or one before 0113
-    as_owner: bool = False  # its owner lets it call the hub as them (``runs.service.access``)
-    reads: tuple[str, ...] = ()  # the repos of a plan run it only reads (its plan's context_repos, ``runs.READ_ONLY``)
-    account_pool_id: int | None = None  # its profile's account pool (``account_pools``)
-    account_pool: str | None = None  # that pool's name
+    profile: str | None = None
+    profile_default: bool = False
+    credentials: dict | None = None
+    profile_project_id: int | None = None
+    principal_id: int | None = None
+    as_owner: bool = False
+    reads: tuple[str, ...] = ()
+    account_pool_id: int | None = None
+    account_pool: str | None = None
 
     @property
     def agent_owned(self) -> bool:
@@ -116,14 +113,14 @@ class LeaseSecret:
     username: str | None
     sealed: Sealed
     expires_at: datetime | None
-    on_worker: bool  # bound to this worker, not to any worker of its owner
-    owner_id: int | None  # the member who owns it; None for an agent's account
-    share_id: int | None = None  # the share another member lent it under (``share_leases``); None for the run's owner's
-    for_run: bool = False  # that share is for this run alone: an admin gave its value for it (``credential_answers``)
-    for_project: bool = False  # that share is for everyone on the project: its read secret, taken last (``choose``)
-    agent: str | None = None  # the handle of the agent profile that owns it (``agent_accounts``); None: a member's
-    profile_id: int | None = None  # that profile
-    pool: str | None = None  # the account pool it is leased from (``account_pools``); None: not from one
+    on_worker: bool
+    owner_id: int | None
+    share_id: int | None = None
+    for_run: bool = False
+    for_project: bool = False
+    agent: str | None = None
+    profile_id: int | None = None
+    pool: str | None = None
 
     @property
     def lease_name(self) -> str:
@@ -135,7 +132,7 @@ class LeaseSecret:
 @dataclass(frozen=True)
 class HeldToken:
     id: int
-    origins: frozenset[str]  # what it answers for, normalized
+    origins: frozenset[str]
     expires_at: datetime
     sealed: Sealed
 
@@ -143,20 +140,20 @@ class HeldToken:
 @dataclass
 class Survey:
     run: LeaseRun
-    origins: dict[str, str | None]  # repo -> origin as registered, in the run's order
+    origins: dict[str, str | None]
     secrets: list[LeaseSecret]
     tokens: list[HeldToken]
-    places: dict[str, RepoOrigin] = field(default_factory=dict)  # repo -> where its origin and path come from
+    places: dict[str, RepoOrigin] = field(default_factory=dict)
     env: list[LeaseSecret] = field(default_factory=list)
-    ended: tuple[str, ...] = ()  # variables whose accounts of the agent all ended: leased from no one
-    git: dict[str, LeaseSecret] = field(default_factory=dict)  # repo -> the secret that answers for its origin
-    github: dict[str, tuple[str, str]] = field(default_factory=dict)  # repo -> (owner, repo) on github.com
-    missing: dict[str, str] = field(default_factory=dict)  # repo -> why nothing covers its origin
-    k7: Choice | None = None  # K7 of the run's principal now (lease_autonomy); None for a run without a snapshot
-    read_only: dict[str, str] = field(default_factory=dict)  # repo on github.com -> why K7 gives it a token that reads
-    withheld: list[str] = field(default_factory=list)  # what K7 kept from the run, for the audit row
-    refused: list[Refusal] = field(default_factory=list)  # the shares that lent the run nothing, and why
-    leased: dict[int, LeaseSecret] = field(default_factory=dict)  # lease id -> the secret leased under it
+    ended: tuple[str, ...] = ()
+    git: dict[str, LeaseSecret] = field(default_factory=dict)
+    github: dict[str, tuple[str, str]] = field(default_factory=dict)
+    missing: dict[str, str] = field(default_factory=dict)
+    k7: Choice | None = None
+    read_only: dict[str, str] = field(default_factory=dict)
+    withheld: list[str] = field(default_factory=list)
+    refused: list[Refusal] = field(default_factory=list)
+    leased: dict[int, LeaseSecret] = field(default_factory=dict)
 
     def reusable(self) -> bool:
         if self.read_only:
@@ -166,7 +163,7 @@ class Survey:
 
 
 def run_repos(kind: str, repo: str | None, repos) -> tuple[str, ...]:
-    if kind != "step":  # a plan run's repos, or a review run's
+    if kind != "step":
         names = [entry.get("repo") for entry in repos or [] if isinstance(entry, dict)]
     else:
         names = [repo]
@@ -188,7 +185,7 @@ async def held_run(conn: AsyncConnection, worker_id: int, run_id: int, *, lock: 
         raise Forbidden(ended)
     from evo_agents.hub.server.changes.service.policy import (
         curator_policy,
-    )  # it reads runs through the routes that import this one
+    )
 
     return LeaseRun(
         curator=await curator_policy(conn, row.project_id, row.kind, row.plan_id),
@@ -237,27 +234,25 @@ async def survey_run(
         conn, own_secrets(run.owner_id, run.project_id, worker_id, lock=lock, refreshable=refreshable)
     )
     refused: list[Refusal] = []
-    if run.curator is None and not run.release:  # their charter and their runtime's login are their own
+    if run.curator is None and not run.release:
         shared, refused = await shared_secrets(conn, run, worker_id, lock=lock, refreshable=refreshable)
         rows += shared
     allowed = allowed_secrets(run.curator)
     rows = [row for row in rows if leasable(run, allowed, row)]
-    if run.curator is None and not run.release:  # what an earlier run of its chain held, whatever narrowed it since
+    if run.curator is None and not run.release:
         held = {row.id for row in rows}
         for row in await repository.rows(conn, carried_secrets(run, worker_id, lock=lock, refreshable=refreshable)):
             if row.id not in held:
                 held.add(row.id)
                 rows.append(row)
-    if run.command:  # no model is called: no model account of the owner's, a share's or a pool's
+    if run.command:
         rows = [row for row in rows if not (row.kind == "env" and row.env_var in MODEL_ENV_VARS)]
     else:
-        rows += await kg_pool_logins(conn, run, worker_id, rows, lock=lock, refreshable=refreshable)  # no charter's
+        rows += await kg_pool_logins(conn, run, worker_id, rows, lock=lock, refreshable=refreshable)
     lending = [row.share_id for row in rows if getattr(row, "share_id", None) is not None]
-    k7 = await lease_autonomy.k7(conn, run.id, lending)  # a share's level holds the run from the lease that lends it
+    k7 = await lease_autonomy.k7(conn, run.id, lending)
     accounts = []
-    if (
-        run.pooled and not run.command
-    ):  # the account pool's accounts alone: no model account of the dispatcher's or a share's
+    if run.pooled and not run.command:
         rows = [row for row in rows if not (row.kind == "env" and row.env_var in MODEL_ENV_VARS)]
         if run.account_pool_id is not None:
             accounts = [
@@ -305,7 +300,7 @@ async def survey_run(
             pool=run.account_pool if run.pooled else None,
         )
         for row in accounts
-        if refreshable or not row.ended  # one that ended may be refreshed before the leases (``refresh_due``)
+        if refreshable or not row.ended
     ]
     tokens = [
         HeldToken(
@@ -355,13 +350,11 @@ def choose(survey: Survey) -> None:
             survey.missing[repo] = f"project {survey.run.project} lists no origin for {repo}"
             continue
         on_github = github_repo(origin)
-        if survey.run.curator is not None and on_github is not None:  # the Curator's App, never a member's secret
+        if survey.run.curator is not None and on_github is not None:
             survey.github[repo] = on_github
             continue
         covering = [secret for secret in git if matches(secret.url_prefix, origin)]  # pyright: ignore[reportArgumentType]
         if covering:
-            # the owner's own first, then one shared with them, then the project's read secret, then the longest
-            # prefix; a stable sort keeps this worker's first, then the name
             first = sorted(
                 covering,
                 key=lambda s: (s.share_id is not None, s.for_project, -len(normalize_origin(s.url_prefix))),  # pyright: ignore[reportArgumentType]

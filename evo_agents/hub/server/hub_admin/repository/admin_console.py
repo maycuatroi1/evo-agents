@@ -30,7 +30,7 @@ def _trail(actor, action, project, since, until, after: tuple[datetime, int] | N
         trail.outerjoin(users, users.c.id == trail.c.actor_id).outerjoin(projects, projects.c.id == trail.c.project_id)
     )
     if actor is not None:
-        named = users.alias("named_user")  # the actor's row, apart from the users joined for every row's login
+        named = users.alias("named_user")
         actor_id = select(named.c.id).where(func.lower(named.c.login) == func.lower(actor)).scalar_subquery()
         query = query.where(trail.c.actor_id == actor_id)
     if action is not None:
@@ -65,7 +65,6 @@ def _actions():
 
 
 _tokens = tables.tokens
-# What each ``state`` of GET /v1/admin/tokens keeps; ``any`` keeps every token.
 TOKEN_FILTERS = {
     "active": TOKEN_LIVE,
     "revoked": _tokens.c.revoked_at.is_not(None),

@@ -12,9 +12,9 @@ from pydantic import BaseModel, Field, field_validator, model_validator
 
 from evo_agents.hub.kg.sources.decisions import MAX_REASON_CHARS, MAX_REF_CHARS
 
-Kind = Literal["deprecate", "merge", "link"]  # kg_decisions.KINDS
-State = Literal["proposed", "active", "rejected", "undone", "orphan"]  # kg_decisions.STATES and ORPHAN
-Step = Literal["accept", "reject", "undo"]  # the keys of kg_decisions.TRANSITIONS
+Kind = Literal["deprecate", "merge", "link"]
+State = Literal["proposed", "active", "rejected", "undone", "orphan"]
+Step = Literal["accept", "reject", "undo"]
 Ref = Annotated[str, Field(min_length=1, max_length=MAX_REF_CHARS)]
 MAX_REV = 2**31 - 1
 

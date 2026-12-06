@@ -1,4 +1,4 @@
-"""A write of a Curator change (``evo_agents.hub.server.changes.service.job`` describes the design): its values set,
+"""A write of a Curator change (``docs/curator.md`` describes the design): its values set,
 and a move to another state written to its proposal's ledger."""
 
 from __future__ import annotations

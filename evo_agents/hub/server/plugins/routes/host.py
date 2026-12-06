@@ -1,25 +1,4 @@
-"""The plugin host as the hub's api sees it: the api's client to it, the secret the two share, the routes the host
-calls, and the backend status an admin reads.
-
-The backends of isolated plugins run in the plugin host, ``evo-agents hub plugin-host``, a service of its own that
-holds none of the hub's variables (``docs/plugins.md``). The api reaches it at ``config.plugin_host_url`` and the two
-authenticate each other with ``config.plugin_host_token``, the shared secret, compared in constant time; without both,
-the api runs no backend and ``PluginHostClient.call`` fails at once with ``PluginHostUnavailable``, which the extension
-points turn into a 503.
-
-- ``PluginHostClient.call`` (``evo_agents.hub.plugin.calls``, where the job worker reaches it too) proxies one
-  plugin/1 method to a backend and returns its result, or raises within ``timeout``: ``PluginHostUnavailable`` when
-  the host or the backend is down, ``PluginCallError`` for the backend's error. The timeout is the api's own, so a
-  hung backend never holds an api request open past it.
-- the host calls the routes under ``HOST_ROUTES``, ``/internal/plugin-host/``, each authenticated by the shared secret
-  (``host_caller``). They are outside /v1, which is all the reverse proxy in front of the hub sends to the api, so only
-  a service on the stack's network reaches them; they are not in the OpenAPI document either. ``GET .../plugins``
-  gives the host every installed isolated plugin with a backend and its ``initialize`` payload, the config decrypted
-  (``service.tokens.backend_payload``), and mints nothing; ``POST .../plugins/{name}/token`` mints the token of the
-  backend the host is about to start, revoking the plugin's older ones; ``GET .../plugins/{name}/bundle`` gives the
-  bundle; ``POST .../status`` is where the host reports each backend's state, which the hub keeps in
-  ``plugin_backends`` (0036) for an admin to read with ``GET /v1/plugins/{name}/backend``.
-"""
+"""The plugin host as the hub's api sees it: its client, the shared secret, the routes the host calls, the status."""
 
 from __future__ import annotations
 

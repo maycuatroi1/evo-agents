@@ -1,20 +1,4 @@
-"""The profiles of browser identities: sealed per version, kept two at a time, opened only for the version they are.
-
-A profile reaches the hub as an archive of a Chromium profile without its caches, which holds the cookies of the
-identity's sites in what is in effect plain text (Chromium on Linux encrypts them under a fixed key). The hub never
-puts it in the bucket as it is: ``seal_profile`` draws a fresh 32-byte data key for every version, encrypts the
-archive under it with AES-256-GCM (associated data ``browser-profile:{id}:{version}``), and seals the data key under
-EVO_HUB_SECRETS_KEY with ``sealing.browser_identity_aad``, so a sealed key copied to another identity or version does
-not open there, nor a blob moved to another row. The blob is FORMAT, the 12-byte nonce, then the ciphertext and its
-tag; its kind is browser-profile, its limit ``KIND_LIMITS[KIND]``.
-
-``save_profile`` puts the blob, then in one transaction holding the blob lock exclusively (``blob_gc``) checks that
-the identity is live, still at the version the caller started from and, for a run, still held by it; it makes the
-new version current, keeps the one it replaces as the previous one, records for deletion the one before that, and
-writes the audit row. A save that loses records its own blob for deletion instead and raises ``ProfileConflict``.
-``retire_profiles`` drops both versions of an identity being deleted, keys first. Nothing here logs a key, an archive
-or a domain.
-"""
+"""The profiles of browser identities: sealed per version, kept two at a time, opened only for their version."""
 
 from __future__ import annotations
 
@@ -123,7 +107,7 @@ async def save_profile(
         if refusal is not None:
             await repository.forget(conn, (profile.sha256, profile.size))
         else:
-            assert row is not None  # _refusal refuses a missing row
+            assert row is not None
             saved = {"version": version, "chromium_version": chromium_version, **_columns("", profile)}
             stamps = {"last_saved_at": func.now(), "last_saved_by": actor_id, "updated_at": func.now()}
             if login_worker_id is not None:
@@ -131,7 +115,6 @@ async def save_profile(
             await repository.write(conn, identity_id, {**repository.shifted(VERSION_COLUMNS), **saved, **stamps})
             await repository.forget(conn, (row.previous_sha256, row.previous_size))
             target = f"{row.project} browser-identity:{identity_id} version={version}"
-            # in the name of ``actor_id`` (a run's dispatcher) with ``token_id`` (the worker's): no Principal's
             await audit.record(
                 conn,
                 actor_id=actor_id,

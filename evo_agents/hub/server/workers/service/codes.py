@@ -11,7 +11,7 @@ from evo_agents.hub import cache
 from evo_agents.hub.server.security import keyed_digest
 from evo_agents.hub.server.workers.models.codes import (
     JOIN_REFUSALS,
-    JOIN_WINDOW,
+    JOIN_WINDOW_SECONDS,
     MAX_JOIN_CLIENTS,
     NO_SECRET,
     PAIRING_PURPOSE,
@@ -33,7 +33,7 @@ class RefusalLimit(cache.LocalWindow):
     def __init__(
         self,
         limit: int = JOIN_REFUSALS,
-        window: float = JOIN_WINDOW,
+        window: float = JOIN_WINDOW_SECONDS,
         max_clients: int = MAX_JOIN_CLIENTS,
         clock=time.monotonic,
     ):

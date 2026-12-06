@@ -1,24 +1,4 @@
-"""The cron jobs an agent of a chat thread sets up (plan hub-ideas-from-orca, step 12; ``docs/hub.md``, Cron jobs),
-and the quiet end of a run a fire started.
-
-An agent asks for a job of kind agent with ``evo-agents worker cron create`` (POST
-/v1/worker/runs/{id}/cron-jobs) or the hub tool ``cron_create``: a name, a cron, a time zone and a prompt. The job's
-agent is the run's own and its threads go in the run's chat. The request goes through the checks of any job
-(``jobs.checked``: the cron reads, the zone is known, no finer than every 15 minutes, the prompt fits); a refusal is
-a 422 with the reason, so the agent can fix it and ask again. Then, in the run's thread:
-
-- when the run's dispatcher lets their runs reach ``runs`` (``users.run_reach``) and is a writer of the project, the
-  job is made at once, owned by them and audited ``cron.create`` as theirs, and the hub posts a "Created cron job"
-  card;
-- otherwise the hub posts a "Proposed cron job" card, an offer (``cron_offers``, audited ``cron.offer``). It holds
-  what the agent wrote and nothing changes it after: no route edits an offer. A writer of the project in the chat
-  presses Create, which makes exactly that job, owned by them, since what it starts runs under their grant; or Edit,
-  which makes a job of their own through the job dialog and links it (``dismiss`` with ``job``); or Dismiss. An offer
-  makes one job, a thread holds one open offer at most, and an offer lapses EXPIRY after it was made.
-
-A run a cron job's fire started whose final answer ends with NO_REPLY posts nothing in the thread: its fire is
-``quiet`` (``quiet_reply``, which ``chats.service.runs.agent_reply`` asks).
-"""
+"""Cron jobs an agent of a chat thread creates or offers, and the quiet end of a fired run."""
 
 from __future__ import annotations
 
@@ -63,7 +43,7 @@ def next_fires(expr: str, tz: str, count: int = NEXT_FIRES) -> list[datetime]:
         for _ in range(count):
             after = cron.next_fire(expr, tz, after)
             found.append(after)
-    except Exception:  # a zone this hub lost: shown without fires, never fired
+    except Exception:
         return []
     return found
 
@@ -94,7 +74,7 @@ async def _make(conn: AsyncConnection, access: ProjectAccess, user: Principal, n
     revision = await cron_store.write(conn, access.project_id, name, fields, user.user_id, None)
     await Auditor.of(conn, user, access).record(audit.CRON_CREATE, f"{access.name} cron={name} revision={revision}")
     job = await cron_store.one(conn, access.project_id, name)
-    assert job is not None  # written in this transaction
+    assert job is not None
     return job.id
 
 
@@ -114,7 +94,7 @@ async def create(conn: AsyncConnection, run: AgentRun, body: CronCreateIn) -> Cr
         chat_id=found.chat_id,
         prompt=prompt,
     )
-    fields = await jobs.checked(conn, access, owner, put)  # 422 with the reason, before anything is written
+    fields = await jobs.checked(conn, access, owner, put)
     if await cron_store.one(conn, access.project_id, name) is not None:
         raise Unprocessable(f"project {project} has a cron job {name} already: choose another name")
     now = datetime.now(UTC)
@@ -194,7 +174,7 @@ async def _changed(conn: AsyncConnection, offer) -> None:
 async def _card(conn: AsyncConnection, user: Principal, offer) -> CronCard:
     shown = await cards(conn, user.user_id, [offer.message_id]) if offer.message_id is not None else {}
     card = shown.get(offer.message_id)
-    assert card is not None  # the offer's card message is posted with it
+    assert card is not None
     return card
 
 

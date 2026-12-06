@@ -50,7 +50,7 @@ async def follow(conn: AsyncConnection, cycle_id: int, tag: str, commit: str) ->
 async def follow_tagged(conn: AsyncConnection, cycle_id: int, tag: str, commit: str, run_id: int) -> None:
     t = tables.release_tags
     followed = upsert(t).values(cycle_id=cycle_id, tag=tag, commit=commit, run_id=run_id)
-    await conn.execute(  # a watch that saw the tag before this pass followed it as a person's: it is the run's
+    await conn.execute(
         followed.on_conflict_do_update(constraint="release_tags_cycle_id_tag_key", set_={"run_id": run_id})
     )
 

@@ -10,10 +10,10 @@ from pydantic import BaseModel, Field, model_validator
 from evo_agents.hub.server.base.models import LOGIN_NAME, PROJECT_NAME
 
 PREFIX = "evn_"
-TOKEN_BYTES = 32  # 256 random bits
+TOKEN_BYTES = 32
 DEFAULT_DAYS = 7
 MAX_DAYS = 30
-PAGE = "/invite/"  # the web's page of a link: EVO_HUB_PUBLIC_URL + PAGE + its token
+PAGE = "/invite/"
 JOIN, REGISTER = "join", "register"
 OPEN, ACCEPTED, REVOKED, EXPIRED = "open", "accepted", "revoked", "expired"
 ASK_AGAIN = "ask a hub admin for a new link; nothing was granted"

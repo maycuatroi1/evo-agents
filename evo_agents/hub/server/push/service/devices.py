@@ -1,10 +1,4 @@
-"""What the routes of push do with a member's devices, bound to the token they called with: add one (a browser's Web
-Push subscription, an APNs token with its topic and environment, or an FCM token; one the caller has is refreshed, one
-another member had moves to the caller; at most ``models.MAX_DEVICES``, else 409), list those that reach them, remove
-one, and push a test notification to one now. A device its push service no longer knows is removed on a test, and a
-kind whose sender is off answers 503. Adding and removing are audited as push_device.add and push_device.remove,
-naming the device's id and kind, never its endpoint or token. ``push_config`` says what a client needs to subscribe.
-"""
+"""Adding, listing, removing and testing a member's push devices."""
 
 from __future__ import annotations
 
@@ -137,7 +131,7 @@ async def try_device(engine, config, user: Principal, device_id: int) -> PushTes
                 await _record(conn, user, audit.PUSH_DEVICE_REMOVE, device.id, device.kind)
         log.info("push device gone on a test", extra={"login": user.login, "kind": device.kind})
         return PushTestResult(sent=False, removed=True, error=_said(exc))
-    except Exception as exc:  # whatever the push service or the network did is the answer, not a 500
+    except Exception as exc:
         log.info("test push not sent", extra={"login": user.login, "kind": device.kind}, exc_info=True)
         return PushTestResult(sent=False, removed=False, error=_said(exc))
     async with engine.begin() as conn:

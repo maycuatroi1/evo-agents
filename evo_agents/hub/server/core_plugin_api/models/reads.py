@@ -2,6 +2,6 @@
 
 from __future__ import annotations
 
-MAX_ROWS = 5000  # the most rows one read returns
+MAX_ROWS = 5000
 NO_PLAN = "project {project} has no plan {plan}"
 NO_DOCUMENT = "project {project} has no SRS document {document}"

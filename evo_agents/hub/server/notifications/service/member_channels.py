@@ -1,23 +1,4 @@
-"""The members' channels of core plugins: linking and unlinking a channel; the one-time codes a channel is linked with
-(channel_link_codes, schema 0063); what a member may answer from a channel; and what a channel's class reads of a
-notification. ``notifications.repository.channels`` holds their SQL (the member a channel of a kind speaks for, found
-by its config, and the state a channel keeps among it). The API of core plugins
-(``evo_agents.hub.server.core_plugin_api``) builds on both, and ``docs/plugins.md`` (The core plugin API) is the
-design.
-
-A channel is a row of notification_channels: one member, one kind, the config its plugin stores (a chat's ids, say),
-and the web session that linked it (``token_id``). It speaks for its member only while that session lives: the same
-member's web session, neither revoked nor expired (``live_session``). Linking takes a live session and replaces the
-member's channel of that kind; ``unique_on`` names the config keys that identify a chat, so a chat speaks for one
-member and another member's link to it goes. Unlinking deletes the channel, whose deliveries go with it.
-
-A hub admin may link a member's channel instead (``admin_link``), for a member who does not reach the hub's web: the
-row keeps no session and names the admin (``linked_by``, schema 0268), and it speaks for its member until it is
-unlinked or linked again (``channel_live``). The member's own link from the web takes its place.
-
-These rules came from the Telegram channel (the core plugin telegram, ``evo_core_plugins.telegram`` of
-evo-agents-core-plugins), which reaches them through the API like any other core plugin.
-"""
+"""The members' channels of core plugins: linking, link codes and what a member answers from one."""
 
 from __future__ import annotations
 
@@ -251,13 +232,13 @@ async def prepare(
     if sending is not None and sending.edit_of is not None:
         told["edit"] = {"delivery_id": sending.edit_of, "external_id": sending.edit_external_id, "state": None}
     restricted, by = await _restriction(conn, notification, told, level, location, below)
-    if notification.notice_kind == runs.CHANNEL_DIGEST_NOTICE:  # of no project: each project's lines by its own rule
+    if notification.notice_kind == runs.CHANNEL_DIGEST_NOTICE:
         kept = set()
         for project in channel_digests.projects_of(notification.details):
             if kept_from(await channels.rules_of(conn, project), level, location, below):
                 kept.add(project)
         notification = dataclasses.replace(notification, body=channel_digests.text(notification.details, kept))
-    if notification.kind == "decision":  # the title and the body repeat the question
+    if notification.kind == "decision":
         notification = dataclasses.replace(
             notification, title=redact(notification.title), body=_redacted(notification.body)
         )

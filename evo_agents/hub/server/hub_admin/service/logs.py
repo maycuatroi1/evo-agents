@@ -1,8 +1,4 @@
-"""The log files of the hub's services for a hub admin (``evo_agents.hub.server.hub_admin.routes.admin``, GET
-/v1/admin/logs): each read adds a ``logs.read`` audit row naming the service, the window and the text searched for,
-then reads the files (``evo_agents.hub.log_files.read``) off the event loop. Every line goes through the hub's
-masking again (``evo_agents.hub.log.scrub``), which knows the secrets registered since the line was written, and the
-text searched for is matched against the masked line, so a search never tells whether a secret is there."""
+"""The hub services' log files for a hub admin: audited, masked again, and searched in the masked text only."""
 
 from __future__ import annotations
 
@@ -33,8 +29,6 @@ def matcher(grep: str | None):
     needle = (grep or "").casefold()
 
     def keep(text: str) -> str | None:
-        # masking only replaces text with the mask, so a line without the needle stays without it, unless the needle
-        # holds a character of the mask
         if needle and MASK[0] not in needle and needle not in text.casefold():
             return None
         masked = scrub(text)

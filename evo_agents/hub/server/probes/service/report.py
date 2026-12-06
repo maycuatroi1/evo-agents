@@ -1,33 +1,4 @@
-"""The weekly report of the Curator's probes (plan correction-recurrence, criterion a4): what each probe run of the ISO
-weeks found (``service.runs`` queues them, ``evo_agents.hub.curator.probes`` holds their shape, ``models.report`` the report's).
-
-For each week (its Monday, in the charter's time zone), each probe and each runtime and model: the sessions and the
-failed sessions of arm on and of arm off, their 1 - pass^k (``probes.recurrence``), the status (``probes.status_of``:
-holds, recurring, not_reproduced, stale, unmeasured) and the status of the week before. An active probe of a merged
-change that has no row of the week on a model of the charter is unmeasured too. Each week adds up its statuses and its
-sessions, and what its probe runs cost (the usage of the project's runs of kind probe whose night falls in the week)
-against the charter's probes.budget_usd, and where the arms of each result ran (``arms_at``: ``tip``, the tip of the
-default branch, or ``change``, the change's own commits when its diff no longer came off the tip; null without a
-session). The report also names the merged changes that have no active probe (``unprobed``, plan
-probes-measure-both-arms, criterion a4): each whose proposal changes a file a probe arm places (``probes.probe_paths``),
-whatever its evidence, its reason saying whether it was born of a correction (its proposal's evidence cites
-``corrections`` of the night's figures, ``ledger.cites_corrections``), and each born of a correction that places no
-such file, as a probe cannot measure it; each with why, the fix proposals of recurring probes with their state (``fixes``) and the probes written in
-place of probes not reproduced or stale (``replacements``), those still open or made since the oldest week shown
-(``service.fixes`` says when a review run is asked for them).
-
-GET /v1/projects/{p}/curator/probe-report (reader, ``routes.report``, ``weekly``) answers it for ``weeks`` weeks, the newest first: the week of
-``week`` (a day; default today in the charter's time zone, the week in progress, whose ``complete`` is false) and those
-before it; the probes and changes whose label the caller's grant reaches through the sink X-Evo-Sink
-names (else the project's hub sink). `evo-agents hub curator probe report` prints it, and the MCP tool
-curator_probe_report gives it to a review run (``evo_agents.hub.server.probes.mcp``). No part of it holds a probe's verify.
-
-``send`` is the weekly notice: on Monday, at the charter's brief_at in its time zone (``curator.brief_due``), the morning
-brief's job (``brief.send_briefs``) tells the owner of the night shift's schedule of a project whose charter runs
-probes the report of the ISO week that just ended, as a notice curator_probe_report on the web and on every channel of
-theirs, Telegram included. The notice names its week in ``details``; under the schedule's row lock, a week told is not
-told again.
-"""
+"""The weekly report of the Curator's probes and its notice."""
 
 from __future__ import annotations
 
@@ -149,7 +120,7 @@ async def _week_results(
             continue
         for week in weeks:
             if probe.created_at.date() >= week + WEEK:
-                continue  # made after the week
+                continue
             for runtime, model in models:
                 key = (probe.id, runtime, model)
                 if key not in found[week]:

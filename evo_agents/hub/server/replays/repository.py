@@ -18,7 +18,7 @@ async def replayable(conn: AsyncConnection, project_id: int) -> list:
         .where(
             c.c.project_id == project_id,
             c.c.state.in_(replay.REPLAY_STATES),
-            c.c.passed.is_not(False),  # the Judge or the hub's detector failed it: no replay gives it its merge
+            c.c.passed.is_not(False),
             c.c.builder_run_id.is_not(None),
             c.c.branch.is_not(None),
             c.c.plan_id.is_not(None),

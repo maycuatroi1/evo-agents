@@ -1,14 +1,4 @@
-"""The routes of the plugin tasks, under /v1/x/tasks/<project>/ for a member with a grant on a project that enabled
-it (the hub checks both first, ``evo_agents.hub.server.plugins.service.extension``; a project that did not enable it answers 404).
-
-Readers read: the config as tasks are written against it, the tasks (by status, sprint, the caller's own or an
-assignee's), a task whole with its links as they are now, its history and comments, the sprints, the members a task
-may name. Writers create and change tasks, link and unlink them, set their people, block and unblock them, comment, keep sprints and import
-``evo-tasks/1`` JSON once.
-Reads go through the sink X-Evo-Sink names, else the project's hub sink. A refusal is the hub's error body, with an
-import's problems in ``detail``. Creating, changing or importing tasks queues a build of the project's knowledge graph,
-whose tickets they are. Each route runs what ``service.requests`` does in one transaction.
-"""
+"""The routes of the plugin tasks, under /v1/x/tasks/<project>/."""
 
 from __future__ import annotations
 

@@ -37,7 +37,7 @@ from evo_agents.hub.server.runs.models import RunId
 from evo_agents.hub.server.security import CurrentUser
 from evo_agents.hub.sessions import transcripts as local
 
-SINK_HEADER = "X-Evo-Sink"  # evo_agents.hub.server.plans.SINK_HEADER
+SINK_HEADER = "X-Evo-Sink"
 
 router = APIRouter(prefix="/v1/projects", tags=["curator"], responses={401: {"model": ErrorBody}})
 worker_router = APIRouter(prefix="/v1/worker", tags=["worker protocol"], responses={401: {"model": ErrorBody}})

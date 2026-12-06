@@ -1,14 +1,4 @@
-"""The room the caller's model accounts have left, GET /v1/me/capacity (``docs/credentials.md``, section "Accounts").
-
-A **pool** here is the accounts of one provider that the caller may lease: their own, and those another member lends
-them through a live share for every run (the clauses ``list_shared`` reads). Claude and other env accounts of a
-variable make one pool each; the provider accounts of a gateway (Z.ai among them) one pool per provider. For each
-pool the answer names the account a run would favour, the one with the most room (the lowest of its two windows'
-use), by its Session (five-hour) and Weekly (seven-day) windows, how many accounts are ready and how many cool down,
-and when that account's usage was stored. It reads what is stored (``accounts.last_usage``, an account's weekly
-budget as its seven-day window) and calls no provider. No account name is in it: a member shared with sees a pool, not
-who owns what.
-"""
+"""The room the caller's model accounts have left, GET /v1/me/capacity."""
 
 from __future__ import annotations
 

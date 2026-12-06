@@ -1,14 +1,4 @@
-"""A record of a project kept as revisions: a row of a head table (``goals``) that holds the record's number in the
-project and its newest revision, and a row of its revisions table (``goal_revisions``) for each revision.
-
-``RevisionedStore.revise`` is the write, a Template Method: it holds the advisory lock of the project's records until
-the transaction ends, so writes of one project wait for each other; reads the record as it is now (``found``);
-answers 409 when the writer wanted another revision than the one now (``if_revision``; 0 for a new record only);
-takes the number of a new record (``number_of_new``: the next one); asks the caller for the values of the next
-revision, which raises the 422 of a wrong write; writes nothing when they are what the record holds already
-(``stored``); and otherwise writes the next revision (``insert``, then ``inserted`` for the rows a revision holds
-besides its own). A subclass names its tables, its noun and its codes, and reads its records.
-"""
+"""The store of a project's record kept as revisions: a head table and a revisions table."""
 
 from __future__ import annotations
 
@@ -44,11 +34,11 @@ def at_revision(what: str, now: int, wanted: int | None) -> None:
 
 
 class RevisionedStore(ABC):
-    lock_name: ClassVar[str]  # "goals": the advisory lock is "<lock_name>:<project id>"
-    noun: ClassVar[str]  # "goal", as a refusal names one
+    lock_name: ClassVar[str]
+    noun: ClassVar[str]
     head: ClassVar[Table]
     revisions: ClassVar[Table]
-    key: ClassVar[str]  # the column of the revisions table naming the head's id: "goal_id"
+    key: ClassVar[str]
 
     @abstractmethod
     def code(self, number: int) -> str: ...

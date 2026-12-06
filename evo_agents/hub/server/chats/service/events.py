@@ -1,7 +1,4 @@
-"""The events of a group chat as its members read them (``chats.routes.events`` has the design): the page of events
-after a seq, with the messages they carry as their reader sees them, and the streams of the api process, woken by
-CHANNEL (``chats.repository.store``).
-"""
+"""The events of a group chat as its members read them."""
 
 from __future__ import annotations
 

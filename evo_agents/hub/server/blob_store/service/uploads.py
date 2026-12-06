@@ -102,7 +102,7 @@ async def issue_uploads(
         ]
         if needed:
             await repo.add_uploads(conn, access.project_id, user.user_id, needed)
-    expires_at = datetime.now(UTC) + UPLOAD_TTL  # taken before signing, so never later than the URLs
+    expires_at = datetime.now(UTC) + UPLOAD_TTL
 
     def sign() -> list[UploadTicket]:
         return [
@@ -140,7 +140,7 @@ async def commit_uploads(
     await _sealed(store, engine, access, user, ids, uploads)
     if inspect is not None:
         await _inspected(store, engine, ids, uploads, inspect)
-    async with UnitOfWork(engine) as conn:  # the blobs the hub records already: only those are looked for first
+    async with UnitOfWork(engine) as conn:
         held = await repo.recorded_anywhere(conn, [upload.sha256 for upload in uploads])
     written = await _unavailable_as_503(asyncio.to_thread(store.publish_all, uploads, held))
     access, blobs, added = await _record_blobs(store, engine, user, project, ids, uploads)
@@ -211,7 +211,7 @@ async def _inspected(store: BlobStore, engine: AsyncEngine, ids: list[str], uplo
     try:
         await inspect(uploads)
     except BlobStoreUnavailable:
-        raise HTTPException(503, UNAVAILABLE) from None  # the uploads stay, so the same commit can be sent again
+        raise HTTPException(503, UNAVAILABLE) from None
     except Exception:
         await _drop_uploads(store, engine, ids)
         raise
@@ -222,9 +222,8 @@ async def _record_blobs(
 ):
     async with UnitOfWork(engine) as conn:
         access = await holder(conn, user, project, "committing")  # the grant may have changed while the bytes were read
-        blobs = list({upload.sha256: upload for upload in reversed(uploads)}.values())  # the first upload of a hash
-        # A blob found held above may have lost its object to a deletion since (evo_agents.hub.blobs.gc): copy those
-        # sealed bytes again, while the lock keeps any deletion out until the rows are written.
+        blobs = list({upload.sha256: upload for upload in reversed(uploads)}.values())
+        # a held blob may have lost its object to blobs.gc since: copy it again while the lock keeps deletions out
         revived = await repo.revived(conn, [b.sha256 for b in blobs])
         if revived:
             await _unavailable_as_503(asyncio.to_thread(store.publish_all, [b for b in blobs if b.sha256 in revived]))

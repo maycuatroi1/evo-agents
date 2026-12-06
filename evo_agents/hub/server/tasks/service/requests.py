@@ -1,7 +1,4 @@
-"""What each route of the plugin tasks does in its transaction (``routes``): the member's access opened and checked
-first, then the read or the write, then the answer as its model. A write that changes the tasks queues a build of
-the project's knowledge graph on ``jobs``, whose tickets they are.
-"""
+"""What each route of the plugin tasks does in its transaction."""
 
 from __future__ import annotations
 

@@ -1,8 +1,4 @@
-"""A message stored in a group chat and handed on: to the plugins of its projects (``plugin_events``), to the
-builds of the graphs that hold its chats (``kg_sources.reads_chats``, ``kg_build_queue.queue_if_configured``) and
-to the chat's bridges (``chat_bridge_events``). ``chats.repository.store`` writes its rows; this layer queues the
-builds, which the repository may not import (a build that halts sends notices).
-"""
+"""A message stored in a group chat and handed on to plugins, bridges and streams."""
 
 from __future__ import annotations
 
@@ -48,7 +44,7 @@ async def insert_message(
     by = "person" if author_user_id is not None else "agent" if author_profile_id is not None else "hub"
     by = "guest" if guest_name is not None else by
     said = {"chat_id": chat.chat_id, "message_id": message_id, "seq": seq, "thread_root_id": thread_root_id, "by": by}
-    for project in chat.projects:  # the projects of its agents, its label's: a chat of people alone belongs to none
+    for project in chat.projects:
         await plugin_events.emit(conn, "chat.message", project.id, {**said, "run_id": run_id})
         if await kg_sources.reads_chats(conn, project.id):
             await queue_if_configured(JobQueue.in_transaction(), conn, project.id, project.name)
