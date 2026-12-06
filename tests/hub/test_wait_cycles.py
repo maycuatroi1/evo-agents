@@ -67,7 +67,7 @@ def test_a_chain_of_resumed_runs_is_followed_to_its_last_run():
 from tests.hub import pg  # noqa: E402
 
 if pg.DSN:
-    from sqlalchemy import select, update
+    from sqlalchemy import func, select, update
 
     from evo_agents.hub.tables import core as tables
     from tests.hub.live import sql
@@ -81,6 +81,9 @@ if pg.DSN:
         reply,
     )
     from tests.hub.test_system_orchestrator import escalated, lead_run, led_desk
+
+    def sql_now():
+        return func.now()
 
     def breaks(client) -> int:
         return client.portal.call(wait_cycles.break_cycles, client.app.state.engine)
@@ -124,3 +127,34 @@ if pg.DSN:
         d = tables.decisions
         awaited = sql(hub_db, select(d.c.awaits_run_id).where(d.c.id == made["decision_id"]))
         assert awaited == [(made["run_id"],)], "the wait still awaits the Orchestrator's run"
+
+    def answers_ended(client) -> int:
+        return client.portal.call(wait_cycles.answer_ended, client.app.state.engine)
+
+    def test_the_reaper_answers_a_wait_whose_asked_run_ended_and_left_it_open(client, hub, hub_db):
+        # the case of 2026-12-04: run #17188 of @ea-dev ended done, and wait #2869 of @ea-lead's run stayed open
+        studio, fixer, _lead, parent = led_desk(client, hub)
+        asked = in_chats(client, studio, parent, "agent/asks", {"handle": "fixer", "body": "Fix the retry loop."})
+        assert asked.status_code == 201, asked.text
+        child, ask_wait = asked.json()["run_id"], asked.json()["decision_id"]
+        assert claim(client, fixer)["id"] == child
+        moved(client, fixer, child, "running", session_id="sess-fix")
+        reply(client, studio, parent, "Asked the fixer.")
+        moved(client, studio, parent, "waiting")
+        reply(client, fixer, child, "Fixed: the loop backs off, capped at five tries.")
+        assert answers_ended(client) == 0, "the fixer's run still runs"
+
+        r, d, e = tables.runs, tables.decisions, tables.run_events
+        missed = update(r).values(state="done", finished_at=sql_now() - wait_cycles.ENDED_GRACE * 2)
+        sql(hub_db, missed.where(r.c.id == child))  # its end, as if its move had not answered the wait
+        recent = update(r).values(finished_at=sql_now())
+        sql(hub_db, recent.where(r.c.id == child))
+        assert answers_ended(client) == 0, "inside the grace, the end's own answer may still come"
+
+        sql(hub_db, update(r).values(finished_at=sql_now() - wait_cycles.ENDED_GRACE * 2).where(r.c.id == child))
+        assert answers_ended(client) == 1
+        state, answer = sql(hub_db, select(d.c.state, d.c.answer_text).where(d.c.id == ask_wait))[0]
+        assert state == "answered" and "capped at five tries" in answer, answer
+        said = [row[0] for row in sql(hub_db, select(e.c.body).where(e.c.run_id == parent, e.c.kind == "system"))]
+        assert any(str(body.get("text", "")).startswith("The reaper answered wait") for body in said), said
+        assert answers_ended(client) == 0, "once"

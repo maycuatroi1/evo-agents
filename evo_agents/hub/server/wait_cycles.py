@@ -16,6 +16,11 @@ session (#4573, going on as #4982) already waited on #4574 (wait #1118) and aske
 - ``break_cycles``, on each pass of the reaper (``runs.service.reaper.recover_runs``): each cycle of the graph is broken once,
   at the run below, the one whose hop is the deepest (``to_answer``): its wait is answered with the last message of
   the run it awaits (``agent_asks.last_reply``), which wakes it, and both runs get an event saying why.
+- ``answer_ended``, on each pass of the reaper before ``break_cycles``: an open wait whose awaited chain ended (its last
+  run done, failed or cancelled, at least ENDED_GRACE ago) is answered as that run's end would have answered it
+  (``agent_asks.answer_asker``). The end answers it in the same transaction (``chats.service.runs.chat_run_moved``);
+  on 2026-12-04 that missed eight waits of runs that ended between 05:36 and 07:15 UTC, and their askers stayed
+  parked two days until the owner answered them by hand.
 """
 
 from __future__ import annotations
@@ -23,8 +28,9 @@ from __future__ import annotations
 import logging
 from collections.abc import Iterable
 from dataclasses import dataclass
+from datetime import timedelta
 
-from sqlalchemy import and_, or_, select
+from sqlalchemy import and_, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
 from evo_agents.hub.runs import core as runs
@@ -33,6 +39,8 @@ from evo_agents.hub.tables import core as tables
 log = logging.getLogger(__name__)
 
 MAX_CHAIN = 200  # runs of one chain of resumed runs the graph follows, a bound on a corrupt chain
+ENDED_GRACE = timedelta(minutes=2)  # past the end of an awaited run, its unanswered wait is the reaper's to answer
+ENDS = ("done", "failed", "cancelled")  # a lost run's next attempt, or itself, answers (chat_run_moved)
 
 
 @dataclass(frozen=True)
@@ -233,3 +241,69 @@ async def break_cycles(engine: AsyncEngine) -> int:
             broken += 1
             log.info("wait cycle broken", extra={"decision_id": edge.wait_id, "run_id": woke})
     return broken
+
+
+# A wait whose awaited run ended
+
+
+async def _ended(conn: AsyncConnection, ids: Iterable[int]) -> dict[int, tuple[str, str]]:
+    """(state, agent handle) of each run of ``ids`` that ended in ENDS at least ENDED_GRACE ago, as an agent's run."""
+    r, p = tables.runs, tables.agent_profiles
+    query = (
+        select(r.c.id, r.c.state, p.c.handle)
+        .join_from(r, p, p.c.id == r.c.profile_id)
+        .where(r.c.id.in_(list(ids)), r.c.state.in_(ENDS), r.c.finished_at <= func.now() - ENDED_GRACE)
+    )
+    return {row.id: (row.state, row.handle) for row in (await conn.execute(query)).all()}
+
+
+async def _answer_ended(conn: AsyncConnection, wait_id: int) -> int | None:
+    """Answer wait ``wait_id`` when the last run of the chain it awaits still ended, in the caller's transaction, as
+    that run's end does (``agent_asks.answer_asker``), the awaited run locked first as its move locks it; the run it
+    woke."""
+    from evo_agents.hub.server.agents.service import (
+        asks as agent_asks,  # they hand work through the routes that import this
+    )
+    from evo_agents.hub.server.runs.service.state import write_event
+
+    edges, _ = await graph(conn)
+    now = next((e for e in edges if e.wait_id == wait_id), None)
+    if now is None:  # answered or moved since the read
+        return None
+    r = tables.runs
+    await conn.execute(select(r.c.id).where(r.c.id == now.awaited).with_for_update())
+    found = (await _ended(conn, [now.awaited])).get(now.awaited)
+    if found is None:
+        return None
+    state, handle = found
+    woke = await agent_asks.answer_asker(conn, now.awaited, state, handle)
+    if woke is not None:
+        text = (
+            f"The reaper answered wait #{wait_id}: run #{now.awaited} of @{handle}, which it awaited, ended {state} "
+            "and its end left the wait open."
+        )
+        await write_event(conn, woke, {"text": text, "wait_missed": {"wait": wait_id, "run": now.awaited}})
+    return woke
+
+
+async def answer_ended(engine: AsyncEngine) -> int:
+    """Answer each open wait of an ask whose awaited chain ended (``_ended``) and left it open, each in a transaction
+    of its own; how many runs woke."""
+    async with engine.begin() as conn:
+        edges, _ = await graph(conn)
+        if not edges:
+            return 0
+        ended = await _ended(conn, {e.awaited for e in edges})
+    woken = 0
+    for edge in edges:
+        if edge.awaited not in ended:
+            continue
+        async with engine.begin() as conn:
+            woke = await _answer_ended(conn, edge.wait_id)
+        if woke is not None:
+            woken += 1
+            log.warning(
+                "ended run's wait answered late",
+                extra={"decision_id": edge.wait_id, "run_id": woke, "awaited": edge.awaited},
+            )
+    return woken

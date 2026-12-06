@@ -418,7 +418,8 @@ async def recover_runs(
     (``run_waits.wake_waits``, after ``workflow_waits.poll`` and ``poll_pulls`` read at GitHub the workflow runs
     and pull requests they name with ``github_app``), the waits for a network wake or hand their run over
     (``run_waits.wake_network_waits``), a run that waited ``decision_wait`` for an answer, or waits only for a time or an
-    event of the hub, is parked, each cycle of runs that wait on each other is broken at the run below
+    event of the hub, is parked, a wait whose asked run ended and left it open is answered
+    (``wait_cycles.answer_ended``), each cycle of runs that wait on each other is broken at the run below
     (``wait_cycles.break_cycles``), a decision nobody answered is answered by the project's autopilot
     (``autopilot.autopilot_pass``) or reminded to its person and the project's backup answerers
     (``reminders.remind_pass``), and one parked for
@@ -451,6 +452,7 @@ async def recover_runs(
     await run_waits.resume_answered(engine, batch)  # a run parked in the pass its wait woke, the answer untaken
     from evo_agents.hub.server import wait_cycles  # it wakes waits through run_waits
 
+    await wait_cycles.answer_ended(engine)  # an asked run that ended and left its asker's wait open
     await wait_cycles.break_cycles(engine)  # two runs that wait on each other: the one below gets the other's answer
     from evo_agents.hub.server.decisions.service import autopilot, reminders, twins  # they resume runs through this
 
