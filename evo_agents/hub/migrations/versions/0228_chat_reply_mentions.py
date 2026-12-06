@@ -1,16 +1,4 @@
-"""A reply to an agent's message wakes it: chat_mentions.via takes ``reply``.
-
-Revision ID: 0228
-Revises: 0227
-Create Date: 2026-11-09
-
-In a group chat, a person's message that mentions no one and answers a message an agent of the chat wrote is work for
-that agent (``evo_agents.hub.chats``): the mention that hands it the work reaches it ``via`` reply
-(chat_mentions_via_check).
-
-Going back reads a mention ``via`` reply as ``via`` thread, how a message without an @ reached the agent of the
-sender's session in a thread before.
-"""
+"""A reply to an agent's message wakes it: chat_mentions.via takes ``reply``."""
 
 import sqlalchemy as sa
 from alembic import op
@@ -21,7 +9,7 @@ branch_labels = None
 depends_on = None
 
 VIA_0213 = ("login", "handle", "project", "thread", "direct", "settle", "answer")
-VIA = (*VIA_0213, "reply")  # evo_agents.hub.chats.VIA
+VIA = (*VIA_0213, "reply")
 
 col = sa.column
 

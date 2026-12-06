@@ -1,26 +1,5 @@
-"""The knowledge graph on Postgres: corpus items, memo, nodes, edges, text rows, provenance, asked rows, review rows, embeddings,
-heads, branches.
-
-Revision ID: 0248
-Revises: 0247
-Create Date: 2026-11-15
-
-Plan kg-centralized-on-hub, step 2 (criterion a3, ``evo_agents.hub.tables_kg.graph_tables``). A build writes a
-project's graph to these tables instead of a graph.sqlite blob: kg_corpus_items holds each item of its sources with its
-row hash, kg_memo_entries what an extractor made of a row hash, kg_nodes, kg_edges, kg_text_rows, kg_provenance (units,
-where-provenance and derivations), kg_asked (what agents asked before they read a node, a store's node_asked) and
-kg_embeddings (the rows of a store's node_vec), kg_review_rows (its clusters and review items) the graph of each branch (branch_id 0 is main, another a kg_branches id),
-and kg_graph_heads the build, content hash, summary, vector model and weight of an asked match each branch is at. kg_branches and kg_branch_ops hold the draft branches of a graph and their operations. The tables
-start empty: the next build of a project fills them, and the worker's recovery pass queues that build for each project
-whose newest build came before them (``evo_agents.hub.kg_build_queue._fill_headless``).
-
-A build keeps its graph in these tables and uploads no graph file, so a succeeded build may hold no artifact:
-kg_builds_artifact_check now only keeps an artifact off a build that did not succeed, and kg_builds_check1 no longer
-asks a succeeded build for an artifact size.
-
-Going back drops them, and fails a succeeded build that holds no artifact and none was pruned from (it has no graph
-the earlier revision can read), as 0008's going back does to a pruned one.
-"""
+"""The knowledge graph on Postgres: corpus items, memo, nodes, edges, text rows, provenance, asked rows, review rows,
+embeddings, heads, branches."""
 
 import sqlalchemy as sa
 from alembic import op
@@ -201,7 +180,7 @@ def _heads_and_branches() -> None:
 
 _SUCCEEDED = col("status") == "succeeded"
 _COUNTED = sa.and_(col("content_hash").is_not(None), col("nodes").is_not(None), col("edges").is_not(None))
-_CHECKS = {  # name: (since this revision, before it)
+_CHECKS = {
     "kg_builds_artifact_check": (
         sa.or_(_SUCCEEDED, sa.and_(col("artifact_sha256").is_(None), col("artifact_pruned_at").is_(None))),
         _SUCCEEDED == sa.or_(col("artifact_sha256").is_not(None), col("artifact_pruned_at").is_not(None)),

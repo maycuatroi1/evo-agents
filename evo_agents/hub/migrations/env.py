@@ -1,13 +1,4 @@
-"""Alembic environment of the hub schema.
-
-Run only through ``evo_agents.hub.migrate``, which passes a connection already inside a transaction and
-holding the migration lock; the ``alembic`` command line and offline (``--sql``) mode are not supported.
-Revisions live in ``versions/``, named ``NNNN_name.py`` with ``revision = "NNNN"``; 0001 to 0011 are hand-written
-SQL. Autogenerate compares the database with ``evo_agents.hub.tables.core`` (types and server defaults included) and
-leaves procrastinate's tables to procrastinate, and the tables of core plugins to their own chains: those the hub's
-older revisions made (``owned.PLUGIN_OWNED_TABLES``) and those of the installed core plugins' own metadata
-(``evo_agents.hub.plugin.schema``), with their version tables, ``alembic_version_<id>``.
-"""
+"""Alembic environment of the hub schema, run only through ``evo_agents.hub.migrate``."""
 
 from alembic import context
 
@@ -22,11 +13,11 @@ if connection is None or context.is_offline_mode():
     raise RuntimeError("hub migrations run through `evo-agents hub migrate`, not the alembic command")
 
 applied = config.attributes.get("applied")
-limit_revision(connection)  # lock_timeout and statement_timeout of every revision (migrate.REVISION_TIMEOUTS)
+limit_revision(connection)
 
 
 def record(ctx, step, heads, run_args) -> None:
-    limit_revision(connection)  # the next revision starts with the same limits, whatever this one set
+    limit_revision(connection)
     if applied is not None and step.up_revision_id:
         applied.append(step.up_revision_id)
 
@@ -62,8 +53,7 @@ context.configure(
     compare_type=True,
     compare_server_default=True,
     on_version_apply=record,
-    # tests that move a database along many revisions commit each one on its own, on a connection outside a
-    # transaction: one transaction holding the whole chain takes thousands of locks
+    # one transaction over the whole chain would take thousands of locks
     transaction_per_migration=bool(config.attributes.get("transaction_per_migration")),
 )
 with context.begin_transaction():

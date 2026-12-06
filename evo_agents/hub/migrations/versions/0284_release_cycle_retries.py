@@ -1,17 +1,4 @@
-"""The retries a release cycle made on its own before it stops to ask its owner.
-
-Revision ID: 0284
-Revises: 0283
-Create Date: 2026-12-03
-
-Plan release-tags-green, step 4. release_cycles gains retries: a JSON object of how many times the hub queued a run
-again or followed or dispatched a workflow again, per cause it has a machine answer for (a run that lost its worker,
-a push of release/<version> refused, GitHub failing while landing, no run of the workflow 30 minutes on), so that
-a cycle stops for its owner only once a cause used up its retries; an empty object, as on every row this revision
-finds, for none.
-
-Going back drops the column and its check.
-"""
+"""The retries a release cycle made on its own before it stops to ask its owner."""
 
 import sqlalchemy as sa
 from alembic import op

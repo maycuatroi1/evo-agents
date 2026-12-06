@@ -1,19 +1,4 @@
-"""Provider accounts: an API key of a model provider with the endpoint it calls and the models it serves.
-
-Revision ID: 0151
-Revises: 0150
-Create Date: 2026-10-25
-
-A provider account is a row of secrets of the new kind provider, whose sealed value is the API key, and a row of
-provider_accounts: provider, the id of its entry in the catalog; base_url, an https root; api_format, one of FORMATS;
-models, a JSON array of names. A secret of kind provider has no env_var, url_prefix or username, which the checks of
-0011 and 0080 already say of a kind they do not name; an agent profile may own one as well as an env secret
-(secrets_profile_env_check widened). FORMATS is a copy of ``evo_agents.hub.provider_accounts.API_FORMATS`` as of this
-revision, never an import, so a later change to it takes a new revision.
-
-Going back drops provider_accounts and deletes the secrets of kind provider, with their bindings, accounts rows and
-shares (ON DELETE CASCADE); it refuses while a run or a lease names one of them, as 0150's hub would not know it.
-"""
+"""Provider accounts: an API key of a model provider with the endpoint it calls and the models it serves."""
 
 import sqlalchemy as sa
 from alembic import op
@@ -28,7 +13,7 @@ KINDS = ("env", "git", "forge", "provider")
 KINDS_0080 = ("env", "git", "forge")
 FORMATS = ("openai", "anthropic", "openai-responses", "gemini")
 KIND_CHECK = "secrets_kind_check"
-ENV_CHECK = "secrets_profile_env_check"  # 0104: a profile's secret is kind env; from here env or provider
+ENV_CHECK = "secrets_profile_env_check"
 FORMAT_CHECK = "provider_accounts_api_format_check"
 URL_CHECK = "provider_accounts_base_url_check"
 MODELS_CHECK = "provider_accounts_models_check"

@@ -1,23 +1,4 @@
-"""What Today keeps of a member, and the notice of their summary push (plan hub-mobile-phase-0, criterion a7).
-
-Revision ID: 0158
-Revises: 0157
-Create Date: 2026-10-25
-
-The names below are copies of ``evo_agents.hub.runs`` as of this revision, never imports, so a later change to them
-takes a new revision. Every statement is an Alembic operation on SQLAlchemy Core expressions.
-
-today_marks holds one row a member Today knows of: ``seen_at``, the moment up to which the member saw what changed
-(GET /v1/me/today counts from it; POST /v1/me/today/seen moves it forward only), and ``digest_on``, the local day of
-the member's last summary push, so the job ``hub.today_digest`` sends at most one a day. A member's row goes with the
-member, and a member without one saw nothing yet.
-
-notifications.notice_kind takes ``today``, the summary push itself: a notice of no project that goes to the member's
-push devices alone. The check keeps what 0153 made of it, one of the hub's kinds as of 0144 or a name of a core
-plugin's kind (NAME), and adds ``today``, which has no ``_`` and so is no plugin's name.
-
-Going back deletes the notices of the kind, puts the check of 0153 back and drops the table.
-"""
+"""What Today keeps of a member, and the notice of their summary push."""
 
 import sqlalchemy as sa
 from alembic import op
@@ -28,8 +9,8 @@ branch_labels = None
 depends_on = None
 
 TABLE = "today_marks"
-NOTICE = "today"  # evo_agents.hub.runs.NOTICE_KINDS
-NOTICE_KINDS_0144 = (  # the hub's kinds as 0144 set them, which the check of 0153 keeps beside NAME
+NOTICE = "today"
+NOTICE_KINDS_0144 = (
     "push_default_branch",
     "merge_default_branch",
     "plan_finished",
@@ -58,7 +39,7 @@ NOTICE_KINDS_0144 = (  # the hub's kinds as 0144 set them, which the check of 01
     "opportunity_window",
 )
 NOTICE_KINDS = (*NOTICE_KINDS_0144, NOTICE)
-NAME = "^[a-z][a-z0-9]*_[a-z0-9_]+$"  # a core plugin's kind of notification, its table prefix first
+NAME = "^[a-z][a-z0-9]*_[a-z0-9_]+$"
 CHECK = "notifications_notice_kind_check"
 
 col = sa.column

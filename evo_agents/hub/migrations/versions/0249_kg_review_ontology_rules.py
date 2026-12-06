@@ -1,20 +1,4 @@
-"""A dismissal of the review queue's five ontology rules.
-
-Revision ID: 0249
-Revises: 0248
-Create Date: 2026-11-15
-
-The names below are copies of ``evo_agents.kg.review`` as of this revision, never imports, so a later change to them
-takes a new revision. Every statement is an Alembic operation on SQLAlchemy Core expressions.
-
-The review queue gains the rules a project's ontology states (``evo_agents.kg.ontology_rules``, plan
-kg-centralized-on-hub, criterion a2): ``wrong_endpoint``, ``cardinality``, ``cycle``, ``duplicate_key`` and
-``missing_prop``. kg_review_dismissals_check (0199) takes them among the rules a dismissal names, so a writer can
-dismiss such an item; its other bounds are as 0141 wrote them.
-
-Going back deletes the dismissals of those rules (the next build lists their items again, with nobody to dismiss
-them on a hub of that revision) and restores the check of 0199.
-"""
+"""A dismissal of the review queue's five ontology rules."""
 
 import sqlalchemy as sa
 from alembic import op

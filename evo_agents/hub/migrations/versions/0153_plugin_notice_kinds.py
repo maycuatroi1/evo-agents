@@ -1,18 +1,5 @@
-"""Core plugins add kinds of notification: notifications.notice_kind takes the hub's kinds and any name of a plugin's.
-
-Revision ID: 0153
-Revises: 0152
-Create Date: 2026-10-25
-
-A core plugin declares the kinds of notification it sends in its manifest (extension point ``notice_kinds``), each
-named with the plugin's table prefix (``northwind_ledger_overdue``), and sends them through the core plugin API
-(``core_plugin_api.notify``), which checks the kind against the manifest of the installed plugin. The check of the
-column keeps the shape only: one of the hub's kinds as of 0144, or a name of the form NAME, a lower-case word, ``_``,
-then lower-case letters, digits and ``_``. The names below are copies of ``evo_agents.hub.runs`` as of this revision,
-never imports. Every statement is an Alembic operation on SQLAlchemy Core expressions.
-
-Going back deletes the notices of every kind the hub's list lacks and puts the check of 0144 back.
-"""
+"""Core plugins add kinds of notification: notifications.notice_kind takes the hub's kinds and any name of a
+plugin's."""
 
 import sqlalchemy as sa
 from alembic import op
@@ -22,7 +9,7 @@ down_revision = "0152"
 branch_labels = None
 depends_on = None
 
-NOTICE_KINDS_0144 = (  # notifications_notice_kind_check as 0144 set it, and no migration since changed it
+NOTICE_KINDS_0144 = (
     "push_default_branch",
     "merge_default_branch",
     "plan_finished",
@@ -50,7 +37,7 @@ NOTICE_KINDS_0144 = (  # notifications_notice_kind_check as 0144 set it, and no 
     "curator_probe_report",
     "opportunity_window",
 )
-NAME = "^[a-z][a-z0-9]*_[a-z0-9_]+$"  # a plugin's kind of notification, its table prefix first
+NAME = "^[a-z][a-z0-9]*_[a-z0-9_]+$"
 CHECK = "notifications_notice_kind_check"
 col = sa.column
 

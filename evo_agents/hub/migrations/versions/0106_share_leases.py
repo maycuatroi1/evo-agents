@@ -1,23 +1,4 @@
-"""Leases under a credential share: credential_leases.principal_id and share_id, run_accounts.how "shared".
-
-Revision ID: 0106
-Revises: 0105
-Create Date: 2026-10-22
-
-The names below are copies of ``evo_agents.hub.tables_accounts`` and ``evo_agents.hub.accounts`` as of this revision,
-never imports, so a later change to them takes a new revision. Every statement is an Alembic operation on SQLAlchemy
-Core expressions.
-
-credential_leases gains principal_id, the member a lease was made for (plan credential-sharing, criterion a4): the
-member who dispatched the run, since runs.principal_id of plan autonomy-levels is not in the schema yet. Each lease
-there is now gets its run's dispatched_by. share_id names the share a lease of another member's secret was made
-under (``evo_agents.hub.server.share_leases``), null for a lease of the principal's own secret or of a GitHub token;
-the leases under a share are looked up by it (credential_leases_share_idx). Both keys set null
-when their row goes, which a users row merged at sign-in and a share never does. run_accounts.how takes "shared",
-for an account a run took under a share.
-
-Going back moves each "shared" choice to "pool", the tier it would have come from, and drops the two columns.
-"""
+"""Leases under a credential share: credential_leases.principal_id and share_id, run_accounts.how "shared"."""
 
 import sqlalchemy as sa
 from alembic import op

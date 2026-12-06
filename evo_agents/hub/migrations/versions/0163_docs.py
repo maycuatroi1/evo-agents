@@ -1,20 +1,4 @@
-"""The tables of the feature docs: a project's documents, Markdown with images, each save a version.
-
-Revision ID: 0163
-Revises: 0162
-Create Date: 2026-10-26
-
-The names below are copies of ``evo_agents.hub.tables_docs`` as of this revision, never imports, so a later change to
-them takes a new revision. Every statement is an Alembic operation on SQLAlchemy Core expressions.
-
-docs_documents holds a project's documents by slug, with the title and number of the latest version and the label each
-carries; docs_versions each save of one, never changed after; docs_images the images uploaded for a project's
-documents, once each by SHA-256, with their media type and size; docs_version_images the images a version shows, by
-the name its Markdown gives each. The feature is off in every project until a layer of the features turns it on.
-
-Going back drops the four tables. The blobs of the images stay in the blob store, which nothing deletes then: no row
-of 0162 refers to them, and the collection of unreferenced blobs reads only what a deletion recorded.
-"""
+"""The tables of the feature docs: a project's documents, Markdown with images, each save a version."""
 
 import sqlalchemy as sa
 from alembic import op
@@ -36,7 +20,7 @@ MAX_IMAGE_NAME_CHARS = 200
 MAX_IMAGE_BYTES = 10 * 1024 * 1024
 
 col = sa.column
-TABLES = ("docs_version_images", "docs_images", "docs_versions", "docs_documents")  # in the order going back drops them
+TABLES = ("docs_version_images", "docs_images", "docs_versions", "docs_documents")
 
 
 def _key(table: str, columns: list[str], target: str, fields: list[str], *, ondelete: str):

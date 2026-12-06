@@ -1,23 +1,4 @@
-"""The stops of machines, and the notice machine_stopped a member may turn off.
-
-Revision ID: 0279
-Revises: 0278
-Create Date: 2026-12-01
-
-Plan worker-machine-health, step 3. The names below are copies of ``evo_agents.hub.runs`` as of this revision, never
-imports, so a later change to them takes a new revision.
-
-machine_stops holds one row a machine and owner while the machine takes no run (disk low, offline past 15 minutes,
-held back for want of memory for 10), opened when the job hub.machine_notices sent its owner the notice
-machine_stopped and deleted when the stop ends, so the next stop is told again
-(``evo_agents.hub.server.workers.service.machine_notices``). The table starts empty: the first pass after the deploy
-tells each owner of the machines stopped then.
-
-notification_mutes takes machine_stopped beside run_outputs. notifications.notice_kind takes it already: it has a
-``_`` and so passes the check of 0153 as a name of a core plugin's kind.
-
-Going back deletes the mutes of the kind, puts the check of 0090 back and drops the table.
-"""
+"""The stops of machines, and the notice machine_stopped a member may turn off."""
 
 import sqlalchemy as sa
 from alembic import op
@@ -28,8 +9,8 @@ branch_labels = None
 depends_on = None
 
 TABLE = "machine_stops"
-NOTICE = "machine_stopped"  # evo_agents.hub.runs.MACHINE_STOPPED_NOTICE
-MUTABLE_0090 = ("run_outputs",)  # evo_agents.hub.runs.MUTABLE_NOTICE_KINDS as 0090 set it
+NOTICE = "machine_stopped"
+MUTABLE_0090 = ("run_outputs",)
 CHECK = "notification_mutes_check"
 
 col = sa.column

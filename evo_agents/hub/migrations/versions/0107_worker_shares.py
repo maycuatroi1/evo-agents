@@ -1,21 +1,4 @@
-"""Shared workers narrowed to units of the org chart: worker_shares.
-
-Revision ID: 0107
-Revises: 0106
-Create Date: 2026-10-22
-
-The names below are copies of ``evo_agents.hub.tables_org`` as of this revision, never imports, so a later change to
-it takes a new revision. Every statement is an Alembic operation on SQLAlchemy Core expressions.
-
-worker_shares holds the units of the org chart a shared worker is narrowed to (plan credential-sharing, criterion
-a5): the worker, the unit, who added the row and when. A shared worker with no row takes the runs of every member
-holding writer on a project it serves, as before; one with rows takes, besides its owner's, only those of a member
-whose live primary seat is in one of those units or below one (``evo_agents.hub.server.runs.service.worker_fit``).
-Who may write is the service's (``evo_agents.hub.server.workers.service.shares``).
-
-Going back turns ``shared`` off on every worker that has a row, so no worker narrowed to a unit is shared with every
-writer once the rows are gone, then drops the table.
-"""
+"""Shared workers narrowed to units of the org chart: worker_shares."""
 
 import sqlalchemy as sa
 from alembic import op

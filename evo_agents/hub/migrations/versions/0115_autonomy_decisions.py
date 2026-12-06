@@ -1,21 +1,4 @@
-"""The categories of a decision for each class of action that takes ask, and the person a decision is asked of.
-
-Revision ID: 0115
-Revises: 0114
-Create Date: 2026-10-22
-
-The names below are copies of ``evo_agents.hub.runs`` as of this revision, never imports, so a later change to them
-takes a new revision. Every statement is an Alembic operation on SQLAlchemy Core expressions.
-
-Each class of action that takes ask has a category of decision of its own (plan autonomy-levels, criterion a12):
-decisions.category takes ``merge`` (K5), ``credential`` (K8) and ``access`` (K12), beside deploy (K6), delete_data and
-live_migration (K9), external_send (K10) and spend_money (K11), which keep their meaning. decisions gains asked_of,
-the person the decision goes to: the person an intern reports to for a run whose principal is an intern, the sponsor
-for a run the hub made on its own, the principal for any other; NULL for a decision asked before, which its run's
-owner answers as before.
-
-Going back deletes the decisions of the three categories, puts the check of 0114 back and drops the column.
-"""
+"""The categories of a decision for each class of action that takes ask, and the person a decision is asked of."""
 
 import sqlalchemy as sa
 from alembic import op
@@ -25,7 +8,7 @@ down_revision = "0114"
 branch_labels = None
 depends_on = None
 
-CATEGORIES_0114 = (  # decisions_category_check as 0114 set it
+CATEGORIES_0114 = (
     "deploy",
     "delete_data",
     "live_migration",
@@ -39,8 +22,8 @@ CATEGORIES_0114 = (  # decisions_category_check as 0114 set it
     "loop",
     "autonomy",
 )
-NEW = ("merge", "credential", "access")  # evo_agents.hub.autonomy_card.CLASS_CATEGORIES of K5, K8 and K12
-CATEGORIES = (*CATEGORIES_0114, *NEW)  # evo_agents.hub.runs.SHOWN_DECISION_CATEGORIES
+NEW = ("merge", "credential", "access")
+CATEGORIES = (*CATEGORIES_0114, *NEW)
 
 col = sa.column
 

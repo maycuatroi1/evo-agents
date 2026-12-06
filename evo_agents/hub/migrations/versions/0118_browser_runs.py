@@ -1,21 +1,4 @@
-"""Browser runs: runs.browser and workers.browser.
-
-Revision ID: 0118
-Revises: 0117
-Create Date: 2026-10-23
-
-A run dispatched with browser gets a Chromium of its own on its worker, started by the daemon for its agent (plan
-agent-browser, criterion a3); runs.browser says so, false for every run before this revision and for one dispatched
-without it. workers.browser is what the worker's last heartbeat said of its Chromium (version, headless or with a
-screen, how many browsers at once, whether it runs sandboxed), an object as
-``evo_agents.hub.server.runs.models.browser.BrowserReport`` describes it; NULL when that heartbeat said nothing of one,
-as an older daemon or one without Chromium does. The hub hands a browser run only to a worker whose heartbeat lists
-the feature browser, and no more of them at once than its report allows. Every statement is an Alembic operation on
-SQLAlchemy Core expressions, as ``evo_agents.hub.tables`` describes the tables.
-
-Going back drops both columns, which is the schema that schema 0117 runs on: a run asks for no browser, and the
-heartbeat neither takes nor keeps one.
-"""
+"""Browser runs: runs.browser and workers.browser."""
 
 import sqlalchemy as sa
 from alembic import op

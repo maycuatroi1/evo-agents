@@ -1,29 +1,4 @@
-"""The Curator's morning brief, and the Telegram channel: its one-time link codes and the messages it sent.
-
-Revision ID: 0015
-Revises: 0014
-Create Date: 2026-10-08
-
-``evo_agents.hub.server.brief`` and ``evo_agents.hub.server.telegram`` describe the design; the lists and bounds below
-are copies of their constants as of this revision, never imports, so a later change to them takes a new revision.
-Every statement is an Alembic operation on SQLAlchemy Core expressions, as ``evo_agents.hub.tables`` describes the
-tables.
-
-notifications.notice_kind takes a fifth value, 'curator_brief': the morning brief of a project's Curator, which the hub
-sends its schedule's owner at the charter's brief_at.
-
-curator_briefs holds one brief per project and local day of the charter's time zone: the night it reports on, the
-member it went to, what it said (a JSON object), and the notification that carried it.
-
-telegram_links holds the one-time codes a member links a Telegram chat with: the SHA-256 of the code (never the code),
-the member, when it was made, when it expires (10 minutes later) and when it was used.
-
-notification_deliveries.external_id is the id a channel's service gave the message it sent, such as Telegram's
-message_id, so a reply to that message finds its notification.
-
-Going back deletes the briefs' notifications, drops the two tables and the column, and puts the check of 0014 back,
-which is the schema that schema 0014 runs on.
-"""
+"""The Curator's morning brief, and the Telegram channel: its one-time link codes and the messages it sent."""
 
 import sqlalchemy as sa
 from alembic import op
@@ -35,11 +10,11 @@ branch_labels = None
 depends_on = None
 
 NOTICE_KINDS_0014 = ("push_default_branch", "merge_default_branch", "plan_finished", "run_failed")
-NOTICE_KINDS = (*NOTICE_KINDS_0014, "curator_brief")  # evo_agents.hub.runs.NOTICE_KINDS
-CODE_HASH_CHARS = 64  # a SHA-256 in hex
-LINK_SECONDS = 600  # evo_agents.hub.telegram.LINK_SECONDS
+NOTICE_KINDS = (*NOTICE_KINDS_0014, "curator_brief")
+CODE_HASH_CHARS = 64
+LINK_SECONDS = 600
 MAX_EXTERNAL_ID_CHARS = 200
-MAX_BRIEF_BYTES = 64 * 1024  # evo_agents.hub.server.brief.MAX_BRIEF_BYTES
+MAX_BRIEF_BYTES = 64 * 1024
 
 col = sa.column
 

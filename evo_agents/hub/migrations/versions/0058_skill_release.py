@@ -1,21 +1,4 @@
-"""The Curator's changes of a harness whose replays won: the ledger's line of the global skill the hub publishes.
-
-Revision ID: 0058
-Revises: 0057
-Create Date: 2026-10-20
-
-``evo_agents.hub.tiers.replay_tier``, ``evo_agents.hub.replay.verdict`` and ``evo_agents.hub.server.releases.service.skill_release``
-describe the design; the list below is a copy of ``ledger.ACTIONS`` as of this revision, never an import, so a later
-change to it takes a new revision. Every statement is an Alembic operation on SQLAlchemy Core expressions.
-
-curator_ledger.action takes a fifteenth value, 'skill_release': the hub published a version of a global skill from the
-merge commit of a change of the Curator whose replays won, or published the version before it again after the change's
-figures got worse, or says why it published none. A merge's verdict of its replays and the skill it releases live in
-the details of its line 'merged', which need no column.
-
-Going back deletes the lines 'skill_release' and puts back the check of 0018, which is the schema that schema 0057 runs
-on; the versions of the skills the hub published stay, as any version does.
-"""
+"""The Curator's changes of a harness whose replays won: the ledger's line of the global skill the hub publishes."""
 
 import sqlalchemy as sa
 from alembic import op
@@ -42,7 +25,7 @@ ACTIONS_0057 = (
     "outcome",
 )
 NEW_ACTIONS = ("skill_release",)
-ACTIONS = (*ACTIONS_0057, *NEW_ACTIONS)  # evo_agents.hub.ledger.ACTIONS
+ACTIONS = (*ACTIONS_0057, *NEW_ACTIONS)
 
 col = sa.column
 

@@ -1,33 +1,4 @@
-"""The Curator's ledger, the revert the hub proposes, and the circuit breaker of the night shift.
-
-Revision ID: 0018
-Revises: 0017
-Create Date: 2026-10-08
-
-``evo_agents.hub.ledger``, ``evo_agents.hub.server.ledger`` and ``evo_agents.hub.server.outcomes`` describe the design;
-the lists and bounds below are copies of their constants as of this revision, never imports, so a later change to them
-takes a new revision. Every statement is an Alembic operation on SQLAlchemy Core expressions, as
-``evo_agents.hub.tables`` describes the tables.
-
-curator_ledger holds the lines of each proposal's ledger, which the hub only adds to: what happened (action), who did
-it (actor: the hub's own code, an agent of a run of the Curator with its run, or a member), in words (what), and when
-it applies the change, the commit, the commits of the default branch before and after, the figures (those that set
-the proposal off, or its outcome), the Judge's verdict, the pull request, when it merged, the outcome of a merged
-change (one per change, curator_ledger_outcome_key) and other details. A line goes with its proposal and its project.
-
-proposals.kind takes a twenty-first value, 'revert', and proposals.revert_of names the proposal whose merged change a
-revert proposal undoes (only a revert names one).
-
-schedules.pause_reason says why the hub paused a schedule (its circuit breaker), which it does without a member:
-paused_at is set while it is paused, with paused_by (a member paused it) or pause_reason (the hub did), and both are
-NULL while it runs.
-
-notifications.notice_kind takes a sixth value, 'curator_paused': the circuit breaker paused the night shift.
-
-Going back drops the ledger, deletes the revert proposals and the notices curator_paused, keeps a schedule the hub
-paused paused as its owner's pause, drops the two columns and puts the checks of 0017 back, which is the schema that
-schema 0017 runs on.
-"""
+"""The Curator's ledger, the revert the hub proposes, and the circuit breaker of the night shift."""
 
 import sqlalchemy as sa
 from alembic import op
@@ -39,7 +10,7 @@ branch_labels = None
 depends_on = None
 
 NOTICE_KINDS_0017 = ("push_default_branch", "merge_default_branch", "plan_finished", "run_failed", "curator_brief")
-NOTICE_KINDS = (*NOTICE_KINDS_0017, "curator_paused")  # evo_agents.hub.runs.NOTICE_KINDS
+NOTICE_KINDS = (*NOTICE_KINDS_0017, "curator_paused")
 CHANGE_KINDS_0017 = (
     "docs",
     "memory",
@@ -62,9 +33,9 @@ CHANGE_KINDS_0017 = (
     "credentials",
     "curator_rules",
 )
-CHANGE_KINDS = (*CHANGE_KINDS_0017, "revert")  # evo_agents.hub.tiers.CHANGE_KINDS
-ACTORS = ("curator", "agent", "user")  # evo_agents.hub.ledger.ACTORS
-ACTIONS = (  # evo_agents.hub.ledger.ACTIONS
+CHANGE_KINDS = (*CHANGE_KINDS_0017, "revert")
+ACTORS = ("curator", "agent", "user")
+ACTIONS = (
     "proposed",
     "dropped",
     "accepted",
@@ -80,8 +51,8 @@ ACTIONS = (  # evo_agents.hub.ledger.ACTIONS
     "closed",
     "outcome",
 )
-OUTCOMES = ("keep", "revert", "unclear")  # evo_agents.hub.ledger.OUTCOMES
-MAX_WHAT_CHARS = 2000  # evo_agents.hub.ledger.MAX_WHAT_CHARS
+OUTCOMES = ("keep", "revert", "unclear")
+MAX_WHAT_CHARS = 2000
 MAX_REASON_CHARS = 2000
 MAX_URL_CHARS = 2000
 SHA = r"^[0-9a-f]{40}([0-9a-f]{24})?$"
@@ -113,7 +84,6 @@ def upgrade() -> None:
     op.drop_constraint("notifications_notice_kind_check", "notifications", type_="check")
     _notice_kinds(NOTICE_KINDS)
 
-    # proposals: the revert the hub proposes
     op.drop_constraint("proposals_kind_check", "proposals", type_="check")
     _proposal_kinds(CHANGE_KINDS)
     op.add_column("proposals", sa.Column("revert_of", sa.BigInteger(), nullable=True))
@@ -124,7 +94,6 @@ def upgrade() -> None:
         "proposals_revert_of_check", "proposals", sa.or_(col("revert_of").is_(None), col("kind") == "revert")
     )
 
-    # schedules: paused by the hub's circuit breaker, with why
     op.add_column("schedules", sa.Column("pause_reason", sa.Text(), nullable=True))
     op.create_check_constraint("schedules_pause_reason_check", "schedules", _line("pause_reason", MAX_REASON_CHARS))
     op.drop_constraint("schedules_paused_check", "schedules", type_="check")
@@ -139,7 +108,6 @@ def upgrade() -> None:
         ),
     )
 
-    # the ledger
     op.create_table(
         "curator_ledger",
         sa.Column("id", sa.BigInteger(), sa.Identity(always=True), nullable=False),
@@ -236,7 +204,7 @@ def downgrade() -> None:
     op.drop_constraint("proposals_revert_of_fkey", "proposals", type_="foreignkey")
     op.drop_column("proposals", "revert_of")
     reverts = sa.select(proposals.c.id).where(proposals.c.kind == "revert")
-    op.execute(proposals.delete().where(proposals.c.duplicate_of.in_(reverts)))  # dropped as repeats of one
+    op.execute(proposals.delete().where(proposals.c.duplicate_of.in_(reverts)))
     op.execute(proposals.delete().where(proposals.c.kind == "revert"))
     op.drop_constraint("proposals_kind_check", "proposals", type_="check")
     _proposal_kinds(CHANGE_KINDS_0017)

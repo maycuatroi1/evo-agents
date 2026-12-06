@@ -1,22 +1,4 @@
-"""The CI a release schedule runs on a release branch before the hub tags it.
-
-Revision ID: 0283
-Revises: 0282
-Create Date: 2026-12-03
-
-Plan release-tags-green, step 3. release_schedules gains pretag_workflow: the file name of a workflow the hub
-dispatches on release/<version> once a cut or fix run pushed it, and whose run must succeed before the hub opens the
-pull request, merges it and tags the merge; null, as on every row this revision finds, for none.
-
-release_runs gains the CI of that branch at the commit the run pushed (ci_state, pending, running, passed, failed or
-timeout, null before the hub dispatched it; when it began to follow it, ci_since; the workflow run, its link, attempt,
-start, the hub's runs again of its failed jobs and the attempt the last one followed; the failures it read, a JSON
-object; what kept it from reading) and fixes_run: the run whose red branch a fix run continues, on the same branch and
-version. The names below are copies of ``evo_agents.hub.releases`` and ``evo_agents.hub.release_ci`` as of this
-revision, never imports.
-
-Going back drops the columns, their checks and the foreign key.
-"""
+"""The CI a release schedule runs on a release branch before the hub tags it."""
 
 import sqlalchemy as sa
 from alembic import op
@@ -32,9 +14,9 @@ RUNS = "release_runs"
 SCHEDULE_CHECK = f"{SCHEDULES}_pretag_workflow_check"
 RUN_CHECK = f"{RUNS}_ci_check"
 FIXES = f"{RUNS}_fixes_run_fkey"
-WORKFLOW = r"^[A-Za-z0-9._-]{1,100}\.ya?ml$"  # evo_agents.hub.releases.WORKFLOW
-CI_STATES = ("pending", "running", "passed", "failed", "timeout")  # evo_agents.hub.release_ci.CI_STATES
-MAX_URL_CHARS = 500  # evo_agents.hub.release_runs.MAX_URL_CHARS
+WORKFLOW = r"^[A-Za-z0-9._-]{1,100}\.ya?ml$"
+CI_STATES = ("pending", "running", "passed", "failed", "timeout")
+MAX_URL_CHARS = 500
 
 col = sa.column
 

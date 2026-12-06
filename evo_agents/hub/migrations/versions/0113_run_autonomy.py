@@ -1,16 +1,4 @@
-"""Run autonomy: the principal of a run and the snapshot of its effective autonomy.
-
-Revision ID: 0113
-Revises: 0112
-Create Date: 2026-10-22
-
-runs gains two columns (plan autonomy-levels, criterion a4): principal_id, the person the run acts for, and autonomy,
-the snapshot of that person's effective autonomy the hub took when it queued the run: the level, each class K1 to K12
-with its mode, source, detail and condition, the environments and the workers allowed (null: no limit), when it was
-taken. A run queued before this revision, and a local run, has neither: it is claimed and gated as before.
-
-Every statement is an Alembic operation on SQLAlchemy Core expressions. Going back drops both columns.
-"""
+"""Run autonomy: the principal of a run and the snapshot of its effective autonomy."""
 
 import sqlalchemy as sa
 from alembic import op

@@ -1,23 +1,5 @@
-"""The records an isolated plugin keeps on the hub: plugin_records, the leases of its calls and the permission records:use.
-
-Revision ID: 0169
-Revises: 0168
-Create Date: 2026-10-27
-
-The names below are copies of ``evo_agents.hub.tables_plugin_records`` and ``evo_agents.plugins.manifest`` as of this
-revision, never imports, so a later change to them takes a new revision. Every statement is an Alembic operation on
-SQLAlchemy Core expressions.
-
-plugin_records holds the records of an isolated plugin in Postgres, one row for each (project, plugin, collection,
-key): a JSON object, its revision, the level of the project's ladder it carries, the writer as its audience when
-the plugin asked for that, who wrote and last wrote it and when. plugin_record_leases holds the SHA-256 of the
-delegation the hub gives a backend for one call it serves, with the person the call is for, the run and sink the call
-reads through and the highest level that person's grant reached, until it expires. project_plugins gains
-``records_level``, the highest level a call with no caller (a job, an event) touches records at in that project, which
-the admin who enables the plugin sets; and its permissions take ``records:use``.
-
-Going back drops both tables, which loses the records, takes the permission out of every grant and drops the column.
-"""
+"""The records an isolated plugin keeps on the hub: plugin_records, the leases of its calls and the permission
+records:use."""
 
 import sqlalchemy as sa
 from alembic import op
@@ -33,7 +15,7 @@ LEASES = "plugin_record_leases"
 COLLECTION = r"^[a-z][a-z0-9_-]{0,62}$"
 MAX_KEY_CHARS = 200
 NEW_PERMISSION = "records:use"
-PERMISSIONS_0092 = (  # project_plugins.permissions as 0092 set it
+PERMISSIONS_0092 = (
     "runs:read",
     "runs:dispatch",
     "chats:read",
@@ -46,7 +28,7 @@ PERMISSIONS_0092 = (  # project_plugins.permissions as 0092 set it
     "srs:read",
     "tasks:read",
 )
-PERMISSIONS = (*PERMISSIONS_0092, NEW_PERMISSION)  # evo_agents.plugins.manifest.PERMISSIONS
+PERMISSIONS = (*PERMISSIONS_0092, NEW_PERMISSION)
 
 col = sa.column
 

@@ -1,19 +1,4 @@
-"""The stop of autonomy S4: autonomy_stops.
-
-Revision ID: 0116
-Revises: 0115
-Create Date: 2026-10-23
-
-The names below are copies of ``evo_agents.hub.tables_org`` as of this revision, never imports, so a later change to
-them takes a new revision. Every statement is an Alembic operation on SQLAlchemy Core expressions.
-
-autonomy_stops holds every stop of autonomy (plan autonomy-levels, criterion a11), never deleted: its scope (login, a
-person; unit, a unit and every unit below it; all, the whole hub), the person or the unit it names, the reason, who
-stopped and when, and who lifted it and when (NULL while it holds). While a stop holds, the hub queues no run whose
-principal it covers.
-
-Going back drops autonomy_stops; the stops and their history are lost.
-"""
+"""The stop of autonomy S4: autonomy_stops."""
 
 import sqlalchemy as sa
 from alembic import op
@@ -23,7 +8,7 @@ down_revision = "0115"
 branch_labels = None
 depends_on = None
 
-SCOPES = ("login", "unit", "all")  # evo_agents.hub.server.autonomy_stops.SCOPES
+SCOPES = ("login", "unit", "all")
 MAX_REASON_CHARS = 1000
 
 col = sa.column

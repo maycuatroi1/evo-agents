@@ -1,21 +1,5 @@
 """When the hub reminded the person a decision is asked of, when a person reversed an answer the hub gave in their
-place, and the hub's answers in a person's place answered by nobody.
-
-Revision ID: 0292
-Revises: 0291
-Create Date: 2026-12-04
-
-Plan decisions-without-owner-waits, step 1. decisions gains reminded_at, when the hub reminded the person asked and
-asked the project's backup answerers (``decisions.escalate_after_hours`` of its policy), and reversed_at, when a
-person reversed the answer the hub gave in their place. Both are NULL on every row this revision finds: no decision
-was reminded or reversed before it. decisions_answerer_check, which 0177 made to let a wait and a credential request
-the hub answered be answered by nobody, takes a decision answered through the autopilot or a rule too
-(answered_via autopilot or rule): every row this revision finds holds the narrower check already. The names below are
-copies of 0177's, never imports.
-
-Going back gives each decision the hub answered in a person's place the person it was asked of, else the owner of its
-run, as the one who answered it, puts 0177's check back, and drops both columns.
-"""
+place, and the hub's answers in a person's place answered by nobody."""
 
 import sqlalchemy as sa
 from alembic import op

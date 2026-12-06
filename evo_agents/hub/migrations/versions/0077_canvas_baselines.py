@@ -1,28 +1,4 @@
-"""Baselines of the core plugin canvas, the hub's events for the Loop, and three events plugins may take.
-
-Revision ID: 0077
-Revises: 0076
-Create Date: 2026-10-21
-
-The names below are copies of ``evo_agents.hub.tables_canvas``, ``evo_agents.hub.tables_signals``,
-``evo_agents.hub.hub_events``, ``evo_agents.hub.plugin_events``, ``evo_agents.plugins.manifest`` and
-``evo_agents.hub.runs`` as of this revision, never imports, so a later change to them takes a new revision. Every
-statement is an Alembic operation on SQLAlchemy Core expressions.
-
-canvas_baselines holds the baselines of a canvas, numbered within it: a weekly one (its ISO week once per canvas, when
-it was due and in which time zone) or one a writer opens at once for a claim (``push``); proposed, approved with a
-snapshot, or expired. canvas_baseline_items holds one claim of a baseline: what it asks, the members who may not decide
-it, and the decision. canvas_claim_revs.baseline_id names the baseline whose decision wrote a rev.
-
-hub_events is the hub's log of the events of each project, only ever added to, which the Loop reads by cursor: a kind
-of two to four dotted names, a payload object, and when.
-
-plugin_deliveries.kind takes canvas.claim, canvas.baseline and signal.posted; project_plugins.permissions takes
-canvas:read and signals:read; notifications.notice_kind takes canvas_baseline.
-
-Going back deletes the deliveries of the three events and the canvas_baseline notices, takes the two permissions out
-of every grant, puts the checks of 0076 back, and drops the column and the three tables.
-"""
+"""Baselines of the core plugin canvas, the hub's events for the Loop, and three events plugins may take."""
 
 import sqlalchemy as sa
 from alembic import op
@@ -37,7 +13,7 @@ STATUSES = ("assumption", "testing", "validated", "invalidated", "retired")
 BASELINE_KINDS = ("weekly", "push")
 BASELINE_STATUSES = ("proposed", "approved", "expired")
 ITEM_KINDS = ("status", "value_check", "overdue", "new")
-ASKED = ("status", "value_check")  # the kinds of item that ask for a status
+ASKED = ("status", "value_check")
 WEEK = r"^[0-9]{4}-W[0-9]{2}$"
 MAX_TIME_ZONE_CHARS = 64
 MAX_REASON_CHARS = 1_000
@@ -59,7 +35,7 @@ PERMISSIONS_0035 = (
 )
 NEW_PERMISSIONS = ("canvas:read", "signals:read")
 PERMISSIONS = (*PERMISSIONS_0035, *NEW_PERMISSIONS)
-NOTICE_KINDS_0071 = (  # notifications_notice_kind_check as 0067 set it
+NOTICE_KINDS_0071 = (
     "push_default_branch",
     "merge_default_branch",
     "plan_finished",
@@ -79,12 +55,12 @@ NOTICE_KINDS = (*NOTICE_KINDS_0071, *CANVAS_NOTICES)
 col = sa.column
 REV_KEY = "canvas_claim_revs_baseline_id_fkey"
 REV_CHECK = "canvas_claim_revs_baseline_check"
-INDEXES = (  # (index, table), dropped before the tables
+INDEXES = (
     ("canvas_baseline_items_claim_idx", "canvas_baseline_items"),
     ("canvas_baselines_status_idx", "canvas_baselines"),
     ("hub_events_project_idx", "hub_events"),
 )
-TABLES = ("canvas_baseline_items", "canvas_baselines", "hub_events")  # in the order going back drops them
+TABLES = ("canvas_baseline_items", "canvas_baselines", "hub_events")
 
 
 def _key(table: str, column: str, target: str, *, ondelete: str):
@@ -145,7 +121,6 @@ def _baseline_check():
         col("number") >= 1,
         col("kind").in_(BASELINE_KINDS),
         col("status").in_(BASELINE_STATUSES),
-        # a weekly baseline names its week, when it was due and in which zone; a writer opens one at once
         weekly == col("week").is_not(None),
         weekly == col("due_at").is_not(None),
         weekly == col("time_zone").is_not(None),
@@ -153,7 +128,6 @@ def _baseline_check():
         sa.or_(col("week").is_(None), col("week").regexp_match(WEEK)),
         sa.or_(col("time_zone").is_(None), sa.func.char_length(col("time_zone")).between(1, MAX_TIME_ZONE_CHARS)),
         _object("label"),
-        # approved holds when and its snapshot, a list of the claims; expired holds when
         approved == col("approved_at").is_not(None),
         approved == col("snapshot").is_not(None),
         sa.or_(col("snapshot").is_(None), sa.func.jsonb_typeof(col("snapshot")) == "array"),
@@ -197,14 +171,12 @@ def _item_check():
         col("from_status").in_(STATUSES),
         col("at_status").in_(STATUSES),
         col("claim_rev") >= 1,
-        # what each kind asks: a status, nothing yet (an overdue card), or assumption as it is (a new claim)
         sa.or_(sa.not_(kind.in_(ASKED)), sa.and_(col("to_status").is_not(None), col("to_status").in_(STATUSES))),
         sa.or_(kind != "overdue", col("to_status").is_(None)),
         sa.or_(kind != "new", col("to_status").is_not_distinct_from("assumption")),
         sa.or_(kind == "value_check", col("proposal_id").is_(None)),
         (kind == "overdue") == col("deadline").is_not(None),
         _object("label"),
-        # the decisions each kind takes; a new claim is included by the hub, every other decision is a member's
         sa.or_(
             decision.is_(None),
             sa.and_(kind.in_(ASKED), decision.in_(("accepted", "rejected", "deferred"))),
@@ -261,7 +233,6 @@ def upgrade() -> None:
     op.create_foreign_key(
         REV_KEY, "canvas_claim_revs", "canvas_baselines", ["baseline_id"], ["id"], ondelete="SET NULL"
     )
-    # only the decision on an item of a baseline names one
     op.create_check_constraint(
         REV_CHECK, "canvas_claim_revs", sa.or_(col("baseline_id").is_(None), col("change") == "baseline")
     )

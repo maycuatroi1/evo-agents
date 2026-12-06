@@ -1,29 +1,4 @@
-"""The words of a project's history for search, and the playbook of the Curator.
-
-Revision ID: 0060
-Revises: 0059
-Create Date: 2026-10-20
-
-``evo_agents.hub.history_index`` describes the index and ``evo_agents.hub.server.history_search`` how it is read;
-``evo_agents.hub.playbook`` describes the playbook and ``evo_agents.hub.server.playbook`` its routes. The values below
-are copies of their constants as of this revision, never imports, so a later change to them takes a new revision.
-Every statement is an Alembic operation on SQLAlchemy Core expressions, as ``evo_agents.hub.tables_sessions`` and
-``evo_agents.hub.tables_curator`` describe the tables.
-
-history_lines holds one row per entry of a line of a transcript (``source`` transcript: its transcript, session, file
-and line) or of an event of a run (``source`` run: its run and the event's seq in ``line``): when it came, who (the
-person, the agent, a call, a result, an error), its text within MAX_TEXT characters, and ``search``, the text's
-tsvector of the configuration ``simple``, which its GIN index reads. A row goes with its transcript, its run or its
-project. history_indexed holds how far each transcript (the parts read) and each run (the fingerprint it was read at)
-is in the index, and a failed attempt's count, error and the moment the next may come.
-
-curator_playbook holds the entries of a project's playbook: a lens or none, a lesson within MAX_PLAYBOOK_TEXT, its
-evidence, its counters of helpful and harmful, the project's default label, the runs that added and last changed it,
-and when and why it was retired. curator_playbook_deltas holds each delta: the entry, the run, the op, its evidence and
-its note.
-
-Going back drops the four tables, which is the schema that schema 0059 runs on.
-"""
+"""The words of a project's history for search, and the playbook of the Curator."""
 
 import sqlalchemy as sa
 from alembic import op
@@ -34,12 +9,12 @@ down_revision = "0059"
 branch_labels = None
 depends_on = None
 
-SOURCES = ("transcript", "run")  # evo_agents.hub.history_index.SOURCES
-MAX_TEXT = 2000  # evo_agents.hub.history_index.TEXT_CHARS
-MAX_ERROR = 2000  # evo_agents.hub.history_index.ERROR_CHARS
-OPS = ("add", "helpful", "harmful", "retire")  # evo_agents.hub.playbook.OPS
-MAX_PLAYBOOK_TEXT = 500  # evo_agents.hub.playbook.MAX_TEXT_CHARS
-MAX_NOTE = 1000  # evo_agents.hub.playbook.MAX_NOTE_CHARS
+SOURCES = ("transcript", "run")
+MAX_TEXT = 2000
+MAX_ERROR = 2000
+OPS = ("add", "helpful", "harmful", "retire")
+MAX_PLAYBOOK_TEXT = 500
+MAX_NOTE = 1000
 
 col = sa.column
 

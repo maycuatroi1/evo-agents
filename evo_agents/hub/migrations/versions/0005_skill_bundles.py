@@ -1,21 +1,4 @@
-"""Skills: bundles of global skills held by the hub itself, skill names unique ignoring case, bounds on versions.
-
-Revision ID: 0005
-Revises: 0004
-Create Date: 2026-10-04
-
-A global skill belongs to no project, so neither does its bundle: blobs and blob_uploads take a NULL project for a blob
-the hub holds itself, and only for kind skill-bundle (only a hub admin uploads one, see ``server/blobs.py``). The
-primary key of blobs becomes a unique constraint with NULLS NOT DISTINCT (Postgres 15 and later) on the same columns,
-so ``ON CONFLICT (project_id, sha256)`` keeps working and the hub holds one row per blob.
-
-Skill names are directory names on every machine, and macOS and Windows compare those ignoring case: two skills of one
-scope whose names differ only in case would land in the same directory, so the unique indexes compare lower(name).
-``synced`` and ``learned`` are directories other tools keep among the skills of a runtime, never a skill. A version's
-description and source repo are bounded like the API bounds them.
-
-The statements go through SQLAlchemy's text(): no percent signs, and no colon directly before a word.
-"""
+"""Skills: bundles of global skills held by the hub itself, skill names unique ignoring case, bounds on versions."""
 
 from alembic import op
 
@@ -25,8 +8,8 @@ branch_labels = None
 depends_on = None
 
 GLOBAL_KINDS = "('skill-bundle')"
-RESERVED = "('synced', 'learned')"  # as evo_agents.hub.skills.RESERVED_NAMES
-MAX_DESCRIPTION = 4096  # characters, as evo_agents.hub.skills.MAX_DESCRIPTION
+RESERVED = "('synced', 'learned')"
+MAX_DESCRIPTION = 4096
 MAX_SOURCE_REPO = 200
 
 UPGRADE = (
@@ -52,8 +35,7 @@ UPGRADE = (
     """,
 )
 
-# Going back drops what the old schema cannot hold: the hub's own blobs and uploads. The versions of global skills
-# keep their key, and the bundles stay in the bucket.
+# going back drops the hub's own blobs and uploads, which the old schema cannot hold
 DOWNGRADE = (
     "ALTER TABLE skill_versions DROP CONSTRAINT skill_versions_bounds",
     "ALTER TABLE skills DROP CONSTRAINT skills_name_reserved",

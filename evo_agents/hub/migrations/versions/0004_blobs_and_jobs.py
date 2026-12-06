@@ -1,26 +1,4 @@
-"""Blobs in the R2 bucket, the uploads waiting to be committed, and procrastinate's job queue.
-
-Revision ID: 0004
-Revises: 0003
-Create Date: 2026-10-04
-
-blobs says which project holds which blob, keyed by (project, sha256): a project reaches only the blobs it uploaded
-and the hub verified, whoever else holds the same bytes. The bytes are at blobs/sha256/<sha256> in the bucket, one
-object shared by every project holding them. created_by is NULL for a blob the hub made itself, such as a built kg.
-blob_uploads lists the uploads the hub issued a presigned PUT for and that are not committed yet; the worker removes
-rows older than 24 hours together with their objects.
-
-procrastinate's tables, types and functions come from the SQL of the release the hub-server extra pins
-(PROCRASTINATE_VERSION), vendored next to this file in ../sql/ with its MIT license, so a fresh database gets the
-schema the code was tested with whatever release is installed. Upgrading procrastinate takes a new revision that
-runs the files of procrastinate/sql/migrations between the two releases, in order, the pre ones and the post ones
-together (the api and the worker migrate before they start, so no old code runs against the new schema), the new
-pin in pyproject.toml, and the new release's schema.sql vendored for tests/hub/test_worker.py to compare with.
-
-The hub's own statements go through SQLAlchemy's text(): no percent signs, and no colon directly before a word. The
-procrastinate SQL holds both and several statements in one string, so it goes to psycopg without parameters, on the
-same connection and in the same transaction.
-"""
+"""Blobs in the R2 bucket, the uploads waiting to be committed, and procrastinate's job queue."""
 
 from pathlib import Path
 
@@ -48,7 +26,7 @@ UPGRADE = (
         PRIMARY KEY (project_id, sha256)
     )
     """,
-    "CREATE INDEX blobs_sha256_idx ON blobs (sha256)",  # which projects hold a blob, for a later sweep of the bucket
+    "CREATE INDEX blobs_sha256_idx ON blobs (sha256)",
     f"""
     CREATE TABLE blob_uploads (
         upload_id uuid PRIMARY KEY,  -- the object is at uploads/<upload_id>
@@ -63,8 +41,7 @@ UPGRADE = (
     "CREATE INDEX blob_uploads_created_at_idx ON blob_uploads (created_at)",
 )
 
-# procrastinate's schema creates tables with their triggers and sequences, functions and types; its functions return
-# the tables' row types and its triggers call its functions, so they go in this order.
+# procrastinate's functions return its tables' row types and its triggers call its functions: drop in this order
 DROP_PROCRASTINATE = r"""
 DO $$
 DECLARE

@@ -1,21 +1,4 @@
-"""The intakes of a project: one reading of vague context by a member's session.
-
-Revision ID: 0138
-Revises: 0137
-Create Date: 2026-10-24
-
-The names below are copies of ``evo_agents.hub.tables_intake`` and ``evo_agents.hub.intakes`` as of this revision,
-never imports, so a later change to them takes a new revision. Every statement is an Alembic operation on SQLAlchemy
-Core expressions.
-
-intakes holds one row per intake of a project (plan problem-intake, criterion a2), numbered within the project (the
-code I-<number>, 1 and up): the member who asked for it, the list of sources the session read (a JSON array, never raw
-content), a note (1 to MAX_NOTE_CHARS, or NULL), its status (STATUSES) and, exactly when it is done, the result the
-session put (``evo-intake/1``), what the hub made of it, who put it and when. A project's intakes go with it, and a
-member an intake names is not deleted under it. No other table changes.
-
-Going back drops the table.
-"""
+"""The intakes of a project: one reading of vague context by a member's session."""
 
 import sqlalchemy as sa
 from alembic import op

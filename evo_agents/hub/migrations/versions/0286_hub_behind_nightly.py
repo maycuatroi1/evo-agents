@@ -1,16 +1,4 @@
-"""Whether the hub runs behind the tag nightly, and the notice its hub admins get after 24 hours of it.
-
-Revision ID: 0286
-Revises: 0285
-Create Date: 2026-12-04
-
-Plan customer-hub-ops-from-cli, step 4. hub_nightly gains version, the package version at the commit nightly points to
-(``evo_agents.hub.nightly``), behind_since, when the hub began to run behind it, and behind_told_at, when its hub admins
-were told (``evo_agents.hub.server.health``); all three NULL on the row this revision finds, which the next read of
-nightly fills. notifications.notice_kind takes hub_behind already: it has a ``_`` and so passes the check of 0153.
-
-Going back deletes the notices hub_behind and drops the three columns.
-"""
+"""Whether the hub runs behind the tag nightly, and the notice its hub admins get after 24 hours of it."""
 
 import sqlalchemy as sa
 from alembic import op
@@ -21,7 +9,7 @@ branch_labels = None
 depends_on = None
 
 TABLE = "hub_nightly"
-NOTICE = "hub_behind"  # evo_agents.hub.runs.HUB_BEHIND_NOTICE
+NOTICE = "hub_behind"
 
 
 def upgrade() -> None:

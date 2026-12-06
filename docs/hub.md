@@ -5595,6 +5595,12 @@ Alembic's operations (`op.create_check_constraint(...)`, `op.create_index(...)`)
 care, then run `ruff format` on it. `tests/hub/test_schema_metadata.py` checks that the migrated schema and
 `tables.py` agree.
 
+The environment `evo_agents/hub/migrations/env.py` runs only through `evo_agents.hub.migrate`, which passes a
+connection inside a transaction that holds the migration lock: the `alembic` command line and offline (`--sql`) mode
+are refused. Autogenerate compares types and server defaults, and leaves out procrastinate's tables and those of core
+plugins: the tables the hub's older revisions made (`evo_agents.hub.migrations.owned.PLUGIN_OWNED_TABLES`), the
+tables of the installed core plugins' own metadata, and their version tables `alembic_version_<id>`.
+
 ## Deploying
 
 GitHub Actions (`.github/workflows/images.yml`) builds two images. A push to a branch builds both and pushes

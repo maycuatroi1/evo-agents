@@ -1,33 +1,4 @@
-"""Paid plugins: the hub's stable id, what a seller lists, sells and pays out, and the licences a buying hub holds.
-
-Revision ID: 0159
-Revises: 0158
-Create Date: 2026-10-25
-
-The names below are copies of ``evo_agents.hub.tables_seller``, ``evo_agents.plugins.license`` and
-``evo_agents.plugins.market`` as of this revision, never imports. Every statement is an Alembic operation on
-SQLAlchemy Core expressions.
-
-hub_identity holds one row at most: the id a hub gives a seller when it buys a plugin, which the licence names, made
-the first time the hub needs it (plan plugin-market, criterion a7). A database cloned from another keeps its id.
-
-On a seller's hub (the feature seller), market_listings holds a plugin a publisher signed in with GitHub sells, at a
-price in USD per hub per month, draft until its first bundle, then listed or withdrawn; market_bundles each version of
-its signed bundle, held in the blob store and never on a public release. market_orders holds what a buying hub
-ordered: its number ORD-YYYY-NNNN, the hub's id and contact, the months and the price, the hash of the secret the
-buyer reads it with, and its state: open, then paid with the invoice number and the licence it issued (its id, from,
-until, the key that signed it and the token), or cancelled; who closed it and when exactly when it is not open.
-market_payouts holds the share of a month's revenue a seller admin marked paid out to a publisher.
-
-On a buying hub, market_purchases holds each order it placed with a seller: the seller and plugin as the market's index
-named them, the number, the order's secret sealed with the hub's key, its state as the seller last answered and the
-licence it received, checked against the index's keys, with when the hub reminded its admins it ends.
-
-The rows of a user are not deleted under them; a listing with orders is not deleted; a purchase outlives the market
-source it came from.
-
-Going back drops the six tables.
-"""
+"""Paid plugins: the hub's stable id, what a seller lists, sells and pays out, and the licences a buying hub holds."""
 
 import sqlalchemy as sa
 from alembic import op
@@ -38,15 +9,15 @@ down_revision = "0158"
 branch_labels = None
 depends_on = None
 
-HUB_ID = "^hub_[0-9a-f]{32}$"  # evo_agents.hub.tables_seller.HUB_ID
-PLUGIN = "^[a-z][a-z0-9-]{0,62}$"  # a manifest's id
-PUBLISHER = "^[a-z0-9][a-z0-9-]{0,62}$"  # evo_agents.plugins.signing.PUBLISHER_ID
-SIGNER = "^(sigstore|ed25519):[^[:space:]]+$"  # what follows ID= in EVO_HUB_PLUGIN_PUBLISHERS
+HUB_ID = "^hub_[0-9a-f]{32}$"
+PLUGIN = "^[a-z][a-z0-9-]{0,62}$"
+PUBLISHER = "^[a-z0-9][a-z0-9-]{0,62}$"
+SIGNER = "^(sigstore|ed25519):[^[:space:]]+$"
 VERSION = "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)(-[0-9A-Za-z.-]{1,40})?$"
 SHA256 = "^[0-9a-f]{64}$"
-ORDER = "^ORD-[0-9]{4}-[0-9]{4,}$"  # evo_agents.hub.tables_seller.ORDER_NUMBER
-LICENSE = "^lic_[0-9a-f]{16}$"  # evo_agents.plugins.license.LICENSE_ID
-KEY_ID = "^ed25519:[0-9a-f]{16}$"  # evo_agents.plugins.signing.key_id
+ORDER = "^ORD-[0-9]{4}-[0-9]{4,}$"
+LICENSE = "^lic_[0-9a-f]{16}$"
+KEY_ID = "^ed25519:[0-9a-f]{16}$"
 LISTING_STATES = ("draft", "listed", "withdrawn")
 ORDER_STATES = ("open", "paid", "cancelled")
 MAX_MONTHS = 36

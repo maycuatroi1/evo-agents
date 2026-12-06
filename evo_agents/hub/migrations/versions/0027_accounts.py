@@ -1,30 +1,5 @@
-"""Accounts: a member's env secrets as accounts a run picks among, the member's policy for each project, and the
-account each run took.
-
-Revision ID: 0027
-Revises: 0026
-Create Date: 2026-10-13
-
-``evo_agents.hub.accounts`` describes the design; the lists and bounds below are copies of its constants as of this
-revision, never imports, so a later change to them takes a new revision. Every statement is an Alembic operation on
-SQLAlchemy Core expressions, as ``evo_agents.hub.tables`` describes the tables.
-
-accounts holds, for an env secret its owner set something on or a run took, its weight (0 to 1000, 1 by default) and
-priority (0 to 1000, 0 by default), when its owner paused it, until when it cools down and why, when a run last took
-it, and its rotation, the place a stride scheduler gives it; a row goes with its secret. A secret without a row has
-the defaults, which is what every secret has after this revision: nothing that exists changes meaning.
-
-account_policies holds a member's policy for a project: strategy (round-robin, weighted-round-robin or fill-first),
-cooldown_seconds (60 seconds to 7 days), failover and max_failovers (0 to 20). A member without a row has
-round-robin, an hour, failover on and 3 failovers.
-
-run_accounts holds the account a run took for each variable, and how (manual, worker, charter, pool or cooling), so
-the run keeps it on every later ask for its leases; failovers counts the times the run moved to another one. A row
-goes with its run; a secret a run took is never deleted, only soft-deleted, so it keeps it.
-
-Going back drops the three tables, which is the schema that schema 0026 runs on: its runs take the first env secret
-by name for each variable, as before.
-"""
+"""Accounts: a member's env secrets as accounts a run picks among, the member's policy for each project, and the account
+each run took."""
 
 import sqlalchemy as sa
 from alembic import op
@@ -34,8 +9,8 @@ down_revision = "0026"
 branch_labels = None
 depends_on = None
 
-STRATEGIES = ("round-robin", "weighted-round-robin", "fill-first")  # evo_agents.hub.accounts.STRATEGIES
-CHOICES = ("manual", "worker", "charter", "pool", "cooling")  # evo_agents.hub.accounts.CHOICES
+STRATEGIES = ("round-robin", "weighted-round-robin", "fill-first")
+CHOICES = ("manual", "worker", "charter", "pool", "cooling")
 MAX_WEIGHT = 1000
 MAX_PRIORITY = 1000
 MIN_COOLDOWN_SECONDS = 60

@@ -1,21 +1,5 @@
 """The tasks of an approved SRS version: what the hub did to a project's tasks when a version of a BA document was
-approved while the project enabled the plugin tasks.
-
-Revision ID: 0071
-Revises: 0070
-Create Date: 2026-10-21
-
-srs_approval_tasks holds one row a version of the core plugin srs (``evo_agents.core_plugins.srs.auto_tasks``): the
-version approved before it that it was compared with, the member whose approval made it approved, the task run of @ba
-that splits the frame tasks into child tasks (whom the tool tasks__create of that run acts for: one run a row) and
-what was done (``outcome``: the frame tasks made, the tasks commented on and cancelled, why no run was handed). The
-row makes the work idempotent by version: a second call, such as an event delivered twice, finds it and does nothing.
-
-The names below are copies of ``evo_agents.hub.tables_srs`` as of this revision, never imports, so a later change to
-it takes a new revision. Every statement is an Alembic operation on SQLAlchemy Core expressions.
-
-Going back drops srs_approval_tasks; the tasks it made stay, as any task does.
-"""
+approved while the project enabled the plugin tasks."""
 
 import sqlalchemy as sa
 from alembic import op

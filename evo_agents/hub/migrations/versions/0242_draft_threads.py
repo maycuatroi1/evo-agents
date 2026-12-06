@@ -1,15 +1,6 @@
-"""The rule ``draft`` of orchestrator_threads: the thread the hub opens to the Orchestrator of an agent about a draft pull
-request of its run's branch the hub could not settle once the run's trace ended (``evo_agents.hub.server.merge.service.draft_pulls``).
-
-Revision ID: 0242
-Revises: 0241
-Create Date: 2026-11-12
-
-The names below are copies of ``evo_agents.hub.tables_orchestrator`` as of this revision, never imports, so a later
-change to it takes a new revision.
-
-Going back puts the rules back; a thread of rule ``draft`` goes first.
-"""
+"""The rule ``draft`` of orchestrator_threads: the thread the hub opens to the Orchestrator of an agent about a draft
+pull request of its run's branch the hub could not settle once the run's trace ended
+(``evo_agents.hub.server.merge.service.draft_pulls``)."""
 
 import sqlalchemy as sa
 from alembic import op

@@ -1,21 +1,5 @@
 """The ops threads of a project's default system: the rule ``ops`` of orchestrator_threads, the thread of a batch, and
-the breaker of a system's ops.
-
-Revision ID: 0241
-Revises: 0240
-Create Date: 2026-11-12
-
-The names below are copies of ``evo_agents.hub.tables_orchestrator``, ``tables_ops`` and ``tables_systems`` as of this
-revision, never imports, so a later change to them takes a new revision.
-
-orchestrator_threads takes the rule ``ops`` (plan hub-steward, criterion a8): the thread the hub opens to the
-Orchestrator of a project's default system for a batch of the ops queue that closed with items left. ops_batches gains
-the thread opened for it (``thread_id``, cleared when the thread goes) and whether its cause key came back often
-(``recurring``, criterion a10). agent_systems gains ``ops_failures``: how many ops runs in a row failed of their agent,
-which pauses the system's ops at two (criterion a9).
-
-Going back drops the new columns and puts the rules back; a thread of rule ``ops`` goes first.
-"""
+the breaker of a system's ops."""
 
 import sqlalchemy as sa
 from alembic import op

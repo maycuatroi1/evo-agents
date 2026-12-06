@@ -1,18 +1,4 @@
-"""Account pools: named sets of accounts that an admin attaches to agents.
-
-Revision ID: 0191
-Revises: 0190
-Create Date: 2026-11-02
-
-account_pools and account_pool_members are new (plan agent-dedicated-pools, criterion a4). An account pool belongs to
-a project and has a name (1 to 40 characters, unique in the project in any case). Its members are secrets of kind env
-or provider, whoever owns them: a member's own account that an admin added, or an account of an agent. A secret is in
-a pool once. agent_profiles.account_pool_id names the one account pool of an agent, NULL for none; many agents may
-name the same pool, and the foreign key restricts deleting a pool in use. A secret row that is removed leaves its pools
-(the foreign key cascades); one deleted softly stays listed and is never used (``deleted_at``).
-
-Only tables, one column and indexes are added. Going back drops the column and the two tables.
-"""
+"""Account pools: named sets of accounts that an admin attaches to agents."""
 
 import sqlalchemy as sa
 from alembic import op

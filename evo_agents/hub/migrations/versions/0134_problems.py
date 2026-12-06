@@ -1,30 +1,4 @@
-"""The problems of a project, kept as revisions, the problem a goal answers, and @builder's proposals of one.
-
-Revision ID: 0134
-Revises: 0133
-Create Date: 2026-10-24
-
-The names below are copies of ``evo_agents.hub.tables_problems``, ``evo_agents.hub.problems`` and
-``evo_agents.hub.tables_settings`` as of this revision, never imports, so a later change to them takes a new revision.
-Every statement is an Alembic operation on SQLAlchemy Core expressions.
-
-problems holds one row per problem of a project (plan problem-oriented-hub, criterion a1): its number (the code
-P-<number>, 1 and up, unique in the project) and its newest revision. problem_revisions holds every revision of each
-problem, which the hub only inserts: the statement, who is hurt, when it happens and how they cope today (each 1 to
-MAX_TEXT_CHARS, not blank), the metric (an object or NULL), the rank (1 to MAX_RANK), the owner, the status (STATUSES)
-with its reason (1 to MAX_REASON_CHARS) exactly when it is solved or dropped, the writer's note (1 to MAX_NOTE_CHARS,
-or NULL), who wrote it and when. A project's problems go with the project; a member a revision names is not deleted
-under it.
-
-goal_revisions gains problem_id (criterion a2): the problem of the goal's project the revision answers, or NULL. Its
-foreign key takes no action of its own, so the check waits for the end of the statement: deleting a project deletes
-its goals and its problems in one statement. builder_proposals.kind takes ``problem``: @builder proposes a problem or
-a change of one, which a writer of the project approves before the hub writes it as the problem's next revision. No
-other column of an older table changes.
-
-Going back deletes the proposals of kind problem and their Inbox notices, puts the check of 0091 back on
-builder_proposals, drops goal_revisions.problem_id and both tables: the goals of 0133 answer no problem.
-"""
+"""The problems of a project, kept as revisions, the problem a goal answers, and @builder's proposals of one."""
 
 import sqlalchemy as sa
 from alembic import op
@@ -37,19 +11,19 @@ depends_on = None
 
 KINDS_0091 = ("branding", "features", "plugin_config", "agent", "policy", "goal")
 PROBLEM = "problem"
-KINDS = ("branding", "features", "plugin_config", "agent", "policy", PROBLEM, "goal")  # tables_settings.PROPOSAL_KINDS
-STATES = ("pending", "applied", "rejected", "failed", "rolled_back")  # evo_agents.hub.tables_settings.PROPOSAL_STATES
+KINDS = ("branding", "features", "plugin_config", "agent", "policy", PROBLEM, "goal")
+STATES = ("pending", "applied", "rejected", "failed", "rolled_back")
 MAX_SUMMARY_CHARS = 500
 MAX_ERROR_CHARS = 2000
 PROPOSAL_CHECK = "builder_proposals_check"
 NOTICE = "builder_proposal"
-PROBLEM_STATUSES = ("open", "solved", "dropped")  # evo_agents.hub.problems.STATUSES
+PROBLEM_STATUSES = ("open", "solved", "dropped")
 OPEN = "open"
-MAX_STATEMENT_CHARS = 2000  # evo_agents.hub.problems.MAX_STATEMENT_CHARS
-MAX_TEXT_CHARS = 2000  # evo_agents.hub.problems.MAX_TEXT_CHARS
-MAX_REASON_CHARS = 1000  # evo_agents.hub.problems.MAX_REASON_CHARS
-MAX_NOTE_CHARS = 1000  # evo_agents.hub.problems.MAX_NOTE_CHARS
-MAX_RANK = 10_000  # evo_agents.hub.problems.MAX_RANK
+MAX_STATEMENT_CHARS = 2000
+MAX_TEXT_CHARS = 2000
+MAX_REASON_CHARS = 1000
+MAX_NOTE_CHARS = 1000
+MAX_RANK = 10_000
 
 col = sa.column
 

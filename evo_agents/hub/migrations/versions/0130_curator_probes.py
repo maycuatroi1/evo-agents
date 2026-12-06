@@ -1,19 +1,5 @@
 """The probes of the Curator's proposals and changes: a task a session got wrong, from a base commit, and a one-line
-verify that exits 0 when an agent given it does not repeat the mistake (plan correction-recurrence, step 1).
-
-Revision ID: 0130
-Revises: 0129
-Create Date: 2026-10-23
-
-The names below are copies of ``evo_agents.hub.tables_curator`` and ``evo_agents.hub.probes`` as of this revision,
-never imports, so a later change to them takes a new revision. Every statement is an Alembic operation on SQLAlchemy
-Core expressions.
-
-curator_probes holds one row per probe: its project, the proposal it came with and the change accepting that proposal
-made (or the merged change a review run or an admin gave it), the repo, the base commit (null: the tip of the default
-branch when it was made), the task, the verify, its state (active or retired), its source (proposal, review or admin)
-and the label of what it was read from. Going back drops the table and the probes in it.
-"""
+verify that exits 0 when an agent given it does not repeat the mistake."""
 
 import sqlalchemy as sa
 from alembic import op

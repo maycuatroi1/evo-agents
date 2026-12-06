@@ -1,23 +1,4 @@
-"""The Curator promotes an agent's memories into the project's shared ones.
-
-Revision ID: 0103
-Revises: 0102
-Create Date: 2026-10-22
-
-Plan agent-profile-workspace, criterion a4 (``evo_agents.hub.server.memory_promotion`` describes the design). A
-proposal of kind memory may carry a promotion, which accepting it writes: proposals.promotion holds it (NULL for every
-proposal there is, and for any other). The revision of a shared memory it writes names the proposal
-(memory_revisions.proposal_id, a plain id kept as history, like run_id). An agent's memory it promoted takes
-memories.promoted_at, when, and memories.promoted_into, the shared memory it went into (NULL once that one is deleted);
-a promoted memory leaves the index and the searches of runs. The ledger of a proposal takes a sixteenth action,
-'promoted': the hub wrote the shared memory.
-
-The names below are copies of ``evo_agents.hub.tables_memory_agents`` and ``ledger.ACTIONS`` as of this revision, never
-imports, so a later change to them takes a new revision. Every statement is an Alembic operation.
-
-Going back deletes the ledger lines 'promoted', puts back the check of 0058 and drops the four columns; the shared
-memories a promotion wrote stay, as any memory does.
-"""
+"""The Curator promotes an agent's memories into the project's shared ones."""
 
 import sqlalchemy as sa
 from alembic import op
@@ -46,7 +27,7 @@ ACTIONS_0102 = (
     "skill_release",
 )
 NEW_ACTIONS = ("promoted",)
-ACTIONS = (*ACTIONS_0102, *NEW_ACTIONS)  # evo_agents.hub.ledger.ACTIONS
+ACTIONS = (*ACTIONS_0102, *NEW_ACTIONS)
 CHECK = "curator_ledger_action_check"
 
 col = sa.column

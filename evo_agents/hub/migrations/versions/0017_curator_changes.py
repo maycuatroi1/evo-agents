@@ -1,30 +1,4 @@
-"""The Curator's changes: the judge run, what an accepted proposal became, and the repos whose ruleset was checked.
-
-Revision ID: 0017
-Revises: 0016
-Create Date: 2026-10-08
-
-``evo_agents.hub.judge`` and ``evo_agents.hub.server.changes`` describe the design; the lists and bounds below are
-copies of their constants as of this revision, never imports, so a later change to them takes a new revision. Every
-statement is an Alembic operation on SQLAlchemy Core expressions, as ``evo_agents.hub.tables`` describes the tables.
-
-runs.kind takes a fourth value, 'judge', the Curator's Judge of one change: a run of the plan the change is, with repos
-as a plan run has, no step key or repo, that belongs to a schedule; a project has at most one judge run active at a
-time (runs_active_judge_key).
-
-curator_changes holds what an accepted proposal of tier 0 or 1 became: the plan on the hub, the one repo and the
-branch (``curator/...``) it works on, the forge (github or gitlab), all four null only for a change left open because
-its draft could not become a plan, the tier, where it stands (state, and why it stays open), its Builder's and its
-Judge's runs, the pull request (number, url, base branch, the head commit judged), the Judge's verdict and whether it
-passed, the check run the hub wrote, and the merge (when, and its commit).
-
-curator_repo_checks holds, per repo of a project, the last check of its ruleset: the GitHub repo, its default branch,
-whether a ruleset keeps the Curator's App off that branch and why, the rulesets read, when, and who asked (NULL: the
-hub's own check again).
-
-Going back deletes the judge runs, drops the two tables and the index, and puts the check of 0016 back, which is the
-schema that schema 0016 runs on.
-"""
+"""The Curator's changes: the judge run, what an accepted proposal became, and the repos whose ruleset was checked."""
 
 import sqlalchemy as sa
 from alembic import op
@@ -36,11 +10,11 @@ branch_labels = None
 depends_on = None
 
 KINDS_0016 = ("step", "plan", "review")
-KINDS = ("step", "plan", "review", "judge")  # evo_agents.hub.runs.RUN_KINDS
+KINDS = ("step", "plan", "review", "judge")
 ACTIVE = ("queued", "leased", "running", "interactive", "verifying", "waiting", "review", "parked")
 STATES = ("planned", "pr_pending", "judge_pending", "judging", "judged", "merged", "open", "closed")
-FORGES = ("github", "gitlab")  # evo_agents.hub.judge.FORGES
-BRANCH_PREFIX = "curator/"  # evo_agents.hub.judge.BRANCH_PREFIX
+FORGES = ("github", "gitlab")
+BRANCH_PREFIX = "curator/"
 MAX_REASON_CHARS = 2000
 MAX_NAME_CHARS = 255
 SHA = r"^[0-9a-f]{40}([0-9a-f]{24})?$"
@@ -57,7 +31,6 @@ def _line(name: str, most: int):
 
 
 def upgrade() -> None:
-    # runs: the judge run
     op.drop_constraint("runs_kind_check", "runs", type_="check")
     op.create_check_constraint("runs_kind_check", "runs", col("kind").in_(KINDS))
     op.create_check_constraint(
@@ -71,7 +44,6 @@ def upgrade() -> None:
         postgresql_where=sa.and_(col("kind") == "judge", col("state").in_(ACTIVE)),
     )
 
-    # the changes
     op.create_table(
         "curator_changes",
         sa.Column("id", sa.BigInteger(), sa.Identity(always=True), nullable=False),
@@ -146,7 +118,6 @@ def upgrade() -> None:
     )
     op.create_index("curator_changes_state_idx", "curator_changes", ["state", "id"])
 
-    # the repos whose ruleset was checked
     op.create_table(
         "curator_repo_checks",
         sa.Column("project_id", sa.BigInteger(), nullable=False),

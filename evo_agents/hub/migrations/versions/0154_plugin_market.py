@@ -1,27 +1,5 @@
-"""The plugin market: the GitHub repos a hub reads markets from, the publishers a hub admin trusted, install requests.
-
-Revision ID: 0154
-Revises: 0153
-Create Date: 2026-10-25
-
-The names below are copies of ``evo_agents.hub.tables_market`` and ``evo_agents.plugins.market`` as of this revision,
-never imports. Every statement is an Alembic operation on SQLAlchemy Core expressions.
-
-market_sources holds one row per market a hub reads (plan plugin-market, criterion a5): its repo OWNER/REPO, the ref
-and path of its index, a GitHub token sealed with the hub's key or NULL, whether it is the operator's default market
-(at most one row is), who added it and when, and what the last refresh kept: when it ran, the commit and ETag of the
-index, the error of the last refresh that failed, the index that read and the latest release of each of its plugins.
-The migration adds no row: the first refresh adds the default market.
-
-plugin_publishers holds the signers a hub admin trusted for a publisher (criterion a6), besides those of
-EVO_HUB_PLUGIN_PUBLISHERS: who added it and when, a note, and who removed it and when; one row per publisher and signer
-is in force at a time. market_install_requests holds a project admin's request that a hub admin install a plugin of a
-market, in state open, installed or declined, who decided it and when exactly when it is not open; one request per
-project, market and plugin is open at a time. The rows of a project and a market go with them; a member a row names is
-not deleted under it.
-
-Going back drops the three tables.
-"""
+"""The plugin market: the GitHub repos a hub reads markets from, the publishers a hub admin trusted, install
+requests."""
 
 import sqlalchemy as sa
 from alembic import op
@@ -32,11 +10,11 @@ down_revision = "0153"
 branch_labels = None
 depends_on = None
 
-REPO = "^[A-Za-z0-9_.-]{1,100}/[A-Za-z0-9_.-]{1,100}$"  # evo_agents.plugins.market.REPO
-PUBLISHER = "^[a-z0-9][a-z0-9-]{0,62}$"  # evo_agents.plugins.signing.PUBLISHER_ID
-SIGNER = "^(sigstore|ed25519):[^[:space:]]+$"  # what follows ID= in EVO_HUB_PLUGIN_PUBLISHERS
-PLUGIN = "^[a-z][a-z0-9-]{0,62}$"  # a manifest's id
-STATES = ("open", "installed", "declined")  # evo_agents.hub.tables_market.REQUEST_STATES
+REPO = "^[A-Za-z0-9_.-]{1,100}/[A-Za-z0-9_.-]{1,100}$"
+PUBLISHER = "^[a-z0-9][a-z0-9-]{0,62}$"
+SIGNER = "^(sigstore|ed25519):[^[:space:]]+$"
+PLUGIN = "^[a-z][a-z0-9-]{0,62}$"
+STATES = ("open", "installed", "declined")
 MAX_REF_CHARS = 255
 MAX_PATH_CHARS = 500
 MAX_ERROR_CHARS = 2000

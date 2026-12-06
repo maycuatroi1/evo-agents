@@ -1,27 +1,5 @@
 """Built graphs stop piling up in the bucket: a build reuses the artifact of the one before when its content did not
-change, the retention deletes the artifacts of older builds, and blob_deletions records the blobs being deleted.
-
-Revision ID: 0008
-Revises: 0007
-Create Date: 2026-10-05
-
-kg_builds.artifact_reused_from is the build whose upload made the artifact a build points at, when the build's content
-hash equalled that of the project's latest build still holding an artifact and nothing was uploaded; NULL when the
-build uploaded its own. kg_builds.artifact_pruned_at is when the retention took a succeeded build's artifact away. Its
-artifact_sha256 is NULL from then on, so no row names an object that is gone, while artifact_size, content_hash, nodes
-and edges keep describing the graph the build made. A succeeded build has exactly one of the two.
-
-blob_deletions holds every blob the hub decided to delete because nothing refers to it any longer (no blobs row of any
-holder, skill version, build artifact or run log): its hash, size and kind, when that was decided, and when its object
-was deleted (NULL until then). The row is written in the transaction that removed the last reference, and the object
-is deleted afterwards (``evo_agents.hub.blob_gc``), so a deletion that fails stays pending and is tried again. Writing
-a reference to a hash that has a row deletes the row, after writing the bytes again. Rows are kept for 30 days after
-their object went.
-
-Going back marks the pruned builds failed, since the older schema requires an artifact of every succeeded build.
-
-The statements go through SQLAlchemy's text(): no percent signs, and no colon directly before a word.
-"""
+change, the retention deletes the artifacts of older builds, and blob_deletions records the blobs being deleted."""
 
 from alembic import op
 
@@ -48,7 +26,6 @@ UPGRADE = (
     ALTER TABLE kg_builds ADD CONSTRAINT kg_builds_reused_check
         CHECK (artifact_reused_from IS NULL OR (status = 'succeeded' AND artifact_reused_from <> id))
     """,
-    # the graph a project's reads and the next build start from: its latest build that still holds an artifact
     "CREATE INDEX kg_builds_artifact_idx ON kg_builds (project_id, id DESC) WHERE artifact_sha256 IS NOT NULL",
     "CREATE INDEX kg_builds_artifact_sha256_idx ON kg_builds (artifact_sha256) WHERE artifact_sha256 IS NOT NULL",
     f"""

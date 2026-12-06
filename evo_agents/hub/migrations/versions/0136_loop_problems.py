@@ -1,22 +1,4 @@
-"""The problem a work item of the Loop goes from, and the kind discover: the engine rules/2.
-
-Revision ID: 0136
-Revises: 0135
-Create Date: 2026-10-24
-
-The names below are copies of ``evo_agents.hub.tables_loop`` and ``evo_agents.hub.server.loop.model`` as of this
-revision, never imports, so a later change to them takes a new revision. Every statement is an Alembic operation on
-SQLAlchemy Core expressions.
-
-loop_items gains ``problem_id`` (plan problem-oriented-hub, criterion a6): the problem of the project the work item's
-goal answered when the engine rules/2 made it, or NULL (every work item made before, and one whose goal answers none).
-Its key goes to problems with ON DELETE SET NULL, and an index holds the work items of each problem. loop_items.kind
-takes discover, of cycle business: the work of @strategist on a claim of the Problem cell in testing. The kinds,
-cycles and reasons of 0123 stand, so every row of the older revision still satisfies the new check.
-
-Going back deletes the work items of kind discover (their ledger rows go with them), puts the check of 0123 again and
-drops the index, the key and the column, and with them the problem of each work item.
-"""
+"""The problem a work item of the Loop goes from, and the kind discover: the engine rules/2."""
 
 import sqlalchemy as sa
 from alembic import op

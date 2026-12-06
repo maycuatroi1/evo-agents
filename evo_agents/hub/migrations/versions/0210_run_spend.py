@@ -1,18 +1,4 @@
-"""What each run spent: run_spend, its tokens and cost by agent session and model, and runs.spend_at.
-
-Revision ID: 0210
-Revises: 0209
-Create Date: 2026-11-06
-
-A worker reported a run's usage with the report that ended it, so a run that was running, waiting or parked, or that
-ended done because a new run resumed it, showed no tokens and no cost, and a run that went on in a session counted
-the earlier runs' spend of that session again. run_spend holds what each run spent itself, by session and model, as
-``evo_agents.hub.run_spend`` reads its usage reports, and ``spend_store.record`` writes it as they come. This revision
-adds the table and the column only: the job hub.record_spend takes in the runs before it (spend_at NULL), oldest
-first.
-
-Going back drops both.
-"""
+"""What each run spent: run_spend, its tokens and cost by agent session and model, and runs.spend_at."""
 
 import sqlalchemy as sa
 from alembic import op

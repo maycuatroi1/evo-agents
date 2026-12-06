@@ -1,30 +1,5 @@
 """Plugin projects: which projects enabled which installed plugin with which permissions granted, the versions of each
-layer of a plugin's config, a run's own layer, and the plugins a run ran with.
-
-Revision ID: 0035
-Revises: 0034
-Create Date: 2026-10-16
-
-``evo_agents.hub.tables_plugins`` describes the tables; the lists below are copies of ``evo_agents.plugins`` as of
-this revision, never imports, so a later change to them takes a new revision. Every statement is an Alembic operation
-on SQLAlchemy Core expressions.
-
-project_plugins holds one row per plugin a project enabled: the permissions of the plugin's manifest that an admin of
-the project granted (some of PERMISSIONS, each once), who enabled it and when, and who granted the permissions last
-and when. Turning a plugin off for the project deletes its row, and its grants with it.
-
-plugin_configs holds every version of each stored layer of a plugin's config, never changed: the layer (instance,
-the hub's own; project; agent, an agent profile of the project), the version (1 and up within the layer), the plain
-values it sets (an object), its secrets sealed under EVO_HUB_SECRETS_KEY (an object of field name to ciphertext,
-nonce and key_id, in base64), the version a rollback copied (below its own), who wrote it and when. A layer's
-current version is its highest.
-
-runs.plugin_config is a run's own layer, given when it was dispatched: an object of plugin name to the plain values
-it sets, NULL for none. run_plugins holds, per run and plugin enabled on its project when a worker claimed it, the
-version installed then and the digest of the effective config (sha256:<hex>), written again at a later claim.
-
-Going back drops the three tables and the column, which is the schema that schema 0034 runs on.
-"""
+layer of a plugin's config, a run's own layer, and the plugins a run ran with."""
 
 import sqlalchemy as sa
 from alembic import op
@@ -35,7 +10,7 @@ down_revision = "0034"
 branch_labels = None
 depends_on = None
 
-PERMISSIONS = (  # evo_agents.plugins.manifest.PERMISSIONS
+PERMISSIONS = (
     "runs:read",
     "runs:dispatch",
     "chats:read",

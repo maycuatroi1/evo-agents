@@ -1,17 +1,4 @@
-"""The named graphs of a project: kg_named_graphs.
-
-Revision ID: 0216
-Revises: 0215
-Create Date: 2026-11-07
-
-A project holds several named knowledge graphs (plan multi-agent-systems, step 1): each a name and a set of the
-project's sources (repos, uploads, connectors), one source in as many as it fits. The kg tools read one by narrowing
-the project's one shared build to its sources at query time (``evo_agents.kg.graph_scope``), so no other table, key,
-store or artifact of the graph changes. ``default``, every source, is implicit and has no row. This revision only adds
-the table; a project starts with no named graph.
-
-Going back drops it.
-"""
+"""The named graphs of a project: kg_named_graphs."""
 
 import sqlalchemy as sa
 from alembic import op
