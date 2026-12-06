@@ -4846,6 +4846,23 @@ evo-agents hub kg health --project demo            # each git source: commit rea
 evo-agents hub kg health --project demo --json     # the measures and the builds, newest first
 ```
 
+**How the worker builds.** A build of project P (job `hub.kg_build`, lock `kg:P`,
+`evo_agents/hub/kg/build/build.py`) runs in the worker's cache, `<data dir>/kg`. `harness/P/` holds a harness.yaml
+and P's knowledge.yaml and ontology.yaml (`kg_configs`), so the build loads P like any project, and
+`evo_agents.kg.build.verify_rows` on that harness with `EVO_KG_HOME=<data dir>/kg/home` checks a build's content hash
+by hand. `home/P/` holds P's corpus and its memo. The build first writes the items and cursors of the core plugins the
+project enables, only when they changed, then fetches each run of `kg_ingests` the corpus lacks, checks its log
+against its SHA-256 and merges it. The merge does not depend on order, so the runs of several machines in any order
+give one state, and a git source's cursor is that of its newest run. It fetches the blobs the live items need and
+builds the graph's rows in memory, its clustering started from the clusters the hub keeps. A build whose corpus state
+and inputs (the knowledge config, the code, the cursors) are those the kept graph was built from builds nothing and
+takes the kept rows (`skipped`). Two passes then change the rows and the content hash, in this order
+(`evo_agents/hub/kg/build/passes.py`): the asked index, from the project's newest search labels (`kg_query_labels`)
+and the holdout questions of its latest eval set, then the vectors. A build that succeeded starts a kg_init run and
+an entity map run in the transaction that keeps the graph, and once that commits, version 1 of the question set of a
+project that has none; none of these fails the build. A failure marks the build failed with a message that names no
+content. The cache can be deleted at any time: the next build fetches everything again and gets the same content hash.
+
 **Where the graph is kept.** A build uploads no graph file. It writes the graph's rows into the hub's tables (schema
 0248, `evo_agents/hub/kg/store/rows.py`): `kg_nodes`, `kg_edges`, `kg_text_rows`, `kg_embeddings`, `kg_provenance`,
 `kg_asked`, `kg_review_rows` and the corpus items in `kg_corpus_items`, each row keyed by project and branch (the main

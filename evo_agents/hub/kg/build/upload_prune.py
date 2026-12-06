@@ -18,9 +18,6 @@ log = logging.getLogger(__name__)
 
 
 async def remove_stale(store: BlobStore, engine: AsyncEngine, now: datetime) -> dict:
-    """Mark failed every upload still ``uploading`` and untouched for STALE_AFTER and abort its multipart upload, then
-    abort each multipart upload under ``kg-archives/`` started before that which no upload in flight names (one whose
-    row a rollback lost). An upload a client still sends parts to is touched by each call for URLs, so it stays."""
     u = tables.kg_uploads
     cutoff = now - STALE_AFTER
     async with engine.begin() as conn:

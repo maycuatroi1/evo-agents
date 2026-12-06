@@ -1,27 +1,4 @@
-"""The retention of built graphs: a project keeps the artifacts of its latest graphs, the others leave the bucket.
-
-A build whose content hash equals that of its project's latest build still holding an artifact points at that
-artifact instead of uploading another (``evo_agents.hub.kg.build.build``), so a new artifact means a new graph. ``prune``
-keeps, per project, the artifacts of its ``keep`` newest graphs: the distinct artifacts its latest succeeded builds
-point at, one shared by several builds counted once, so the newest, which the api reads, always stays. Every other
-artifact of the project goes, together with any kg-graph blob of the project no build points at. In one transaction
-holding the blob lock exclusively (``evo_agents.hub.blobs.gc``), the builds pointing at it get ``artifact_pruned_at``
-and lose ``artifact_sha256``, its ``blobs`` row (kind kg-graph) is deleted, and ``blob_gc.forget`` records it for
-deletion when nothing else refers to it. ``blob_gc.delete_pending`` then deletes the objects.
-
-Only kg-graph rows and build artifacts are dropped: run logs, source blobs and skill bundles are never touched, and
-an object any other row refers to stays. A queued or running build holds no artifact yet; one that finishes while a
-prune runs records its artifact holding the blob lock shared, so one waits for the other, and the artifact it reuses
-is its project's newest, which a prune keeps. A second run right after the first finds nothing to drop.
-
-With ``graph_files`` a project whose main graph the hub's tables hold (``kg_graph_heads``) keeps none of its
-artifacts: since the tables hold the graph the reads use, the graph files older builds uploaded are history alone. The
-worker's hourly run leaves it off.
-
-The worker prunes every hour (``hub.prune_kg_artifacts``) with EVO_HUB_KG_KEEP_ARTIFACTS (default 3). An admin prunes
-by hand with ``evo-agents hub kg prune`` (POST /v1/admin/kg/prune), and ``--dry-run`` answers the same report from a
-transaction that is rolled back.
-"""
+"""The retention of the graph files older builds uploaded: a project keeps its newest ones, the others leave the bucket."""
 
 from __future__ import annotations
 
@@ -44,9 +21,6 @@ MAX_KEEP = MAX_KG_KEEP_ARTIFACTS
 
 
 def _plan(project_id: int | None):
-    """The artifacts of each project (only ``project_id``'s when given), newest first: rank 1 is the one its reads
-    use. Then its kg-graph blobs no build points at, with no rank. Rows of (name, project_id, sha256, size, rank),
-    by project name."""
     builds, blobs, projects = tables.kg_builds, tables.blobs, tables.projects
     artifacts = select(
         builds.c.project_id,
@@ -75,34 +49,33 @@ def _plan(project_id: int | None):
 
 
 class UnknownProject(LookupError):
-    """The project to prune is not registered on the hub."""
+    pass
 
 
 @dataclass
 class ProjectPruned:
     project: str
-    artifacts: int = 0  # distinct artifacts of the project before, unreferenced kg-graph blobs included
+    artifacts: int = 0
     kept: int = 0
-    pruned: int = 0  # artifacts dropped
+    pruned: int = 0
     pruned_bytes: int = 0
-    builds: int = 0  # builds whose artifact was dropped
+    builds: int = 0
 
 
 @dataclass
 class PruneReport:
     dry_run: bool
     keep: int
-    graph_files: bool = False  # every artifact of a project whose graph the tables hold went, newest included
+    graph_files: bool = False
     projects: list[ProjectPruned] = field(default_factory=list)
-    deleted: int = 0  # objects deleted from the bucket by this run; for a dry run, those it would delete
+    deleted: int = 0
     deleted_bytes: int = 0
-    pending: int = 0  # blobs whose object still waits to be deleted after this run, as when the bucket failed
+    pending: int = 0
 
     def to_json(self) -> dict:
         return asdict(self)
 
     def summary(self) -> dict:
-        """What the worker's job returns: the totals, without one entry per project."""
         return {
             "dry_run": self.dry_run,
             "keep": self.keep,
@@ -121,7 +94,6 @@ def check_keep(keep: int) -> int:
 
 
 async def _in_tables(conn: AsyncConnection) -> set[int]:
-    """The projects whose main graph the hub's tables hold."""
     heads = tables.kg_graph_heads
     return set((await conn.execute(select(heads.c.project_id).where(heads.c.branch_id == 0))).scalars())
 
@@ -135,9 +107,6 @@ async def _drop(
     audit: bool,
     graph_files: bool = False,
 ) -> list[ProjectPruned]:
-    """Drop the references to the artifacts beyond ``keep`` (every one of a project whose graph the tables hold, with
-    ``graph_files``) and record the blobs left unreferenced, in ``conn``'s transaction, which holds the blob lock
-    exclusively."""
     from evo_agents.hub.server import audit as audit_trail
 
     builds, blobs, projects = tables.kg_builds, tables.blobs, tables.projects
@@ -150,7 +119,7 @@ async def _drop(
     rows = (await conn.execute(_plan(project_id))).all()
     held = await _in_tables(conn) if graph_files else set()
     found: dict[str, ProjectPruned] = {}
-    doomed: dict[tuple[int, str], dict[str, int]] = {}  # (project id, name) -> {sha256: size}
+    doomed: dict[tuple[int, str], dict[str, int]] = {}
     for name, pid, sha256, size, rank in rows:
         entry = found.setdefault(name, ProjectPruned(name))
         entry.artifacts += 1
@@ -200,16 +169,12 @@ async def prune(
     actor_id: int | None = None,
     token_id: int | None = None,
 ) -> PruneReport:
-    """Keep the artifacts of the ``keep`` newest graphs of ``project`` (every project when None) and delete the
-    others (see the module). ``actor_id`` and ``token_id`` name who asked, in the audit trail; None is the hub
-    itself. Raises ValueError for ``keep`` below 1, UnknownProject, and BlobStoreUnavailable when the bucket does
-    not delete: the builds are marked then, and the objects wait for the next run."""
     check_keep(keep)
     async with engine.connect() as conn, conn.begin() as transaction:
         await blob_gc.lock_exclusive(conn)
         projects = await _drop(conn, keep, project, actor_id, token_id, not dry_run, graph_files)
         waiting, waiting_bytes = await blob_gc.pending(conn)
-        if dry_run:  # what a run would do, written nowhere
+        if dry_run:
             await transaction.rollback()
     report = PruneReport(dry_run, keep, graph_files, projects)
     if dry_run:
