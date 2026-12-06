@@ -266,7 +266,6 @@ export function AppSidebar({ openGroups = NAV_GROUPS_OPEN }: { openGroups?: read
       group: item.group,
     };
   };
-  // The project's areas marked `top` (its systems and knowledge graph) follow Home, Today, Inbox and Chats.
   const homeLinks = [
     ...HOME_NAV.filter((item) => shown(item)).map(hubLink),
     ...(project ? PROJECT_NAV.filter((item) => item.top && shown(item, project)).map((item) => projectLink(item, project)) : []),

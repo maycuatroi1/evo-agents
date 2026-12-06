@@ -88,8 +88,6 @@ export function subtree(units: readonly OrgUnit[], slug: string): Set<string> {
   return new Set(units.filter((unit) => unit.slug === slug || isBelow(units, unit.slug, slug)).map((unit) => unit.slug));
 }
 
-// Rights, as `evo_agents.hub.org` gives them.
-
 export type Rights = {
   createUnder: (parent: OrgUnit) => boolean;
   editUnit: (unit: OrgUnit) => boolean;
@@ -115,8 +113,6 @@ export function rightsOf(viewer: OrgViewer, units: readonly OrgUnit[]): Rights {
     any: viewer.admin || led.length > 0,
   };
 }
-
-// Runs and people
 
 export type PersonRuns = { total: number; projects: { project: string; running: number }[] };
 

@@ -97,7 +97,7 @@ function subscribeCharacterKeys(listener: () => void) {
   const onStorage = (event: StorageEvent) => {
     if (event.key === CHARACTER_KEYS || event.key === null) listener();
   };
-  window.addEventListener("storage", onStorage); // another tab changed it
+  window.addEventListener("storage", onStorage);
   return () => {
     listeners.delete(listener);
     window.removeEventListener("storage", onStorage);

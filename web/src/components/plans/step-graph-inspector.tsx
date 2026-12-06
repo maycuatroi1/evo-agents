@@ -24,7 +24,6 @@ const HEADING = "text-[15px] leading-[22px] font-semibold text-pretty [overflow-
 
 export function InspectorPanel({ node, onClose, ...rest }: Omit<FrameProps, "onClosed">) {
   const t = useTranslations("plans.graph");
-  // Esc anywhere in the column closes it and puts the focus back on the step, as on the canvas.
   const onKeyDown = (event: KeyboardEvent<HTMLElement>) => {
     if (event.key !== "Escape" || !node) return;
     event.preventDefault();

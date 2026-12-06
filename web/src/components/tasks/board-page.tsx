@@ -39,7 +39,7 @@ import {
   type Viewer,
 } from "./model";
 
-const NO_SPRINT = "__none__"; // the sprint picker's value for the tasks of no sprint
+const NO_SPRINT = "__none__";
 
 function BoardSkeleton() {
   return (

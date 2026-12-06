@@ -145,7 +145,7 @@ function GrantSteps({
     if (pending) return;
     let grant: Grant;
     try {
-      grant = await write.mutateAsync({ login: name, project, role, maxLevel }); // resolves once the lists are fresh
+      grant = await write.mutateAsync({ login: name, project, role, maxLevel });
     } catch {
       return; // shown next to the button, from the mutation's state
     }

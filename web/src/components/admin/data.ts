@@ -69,8 +69,6 @@ export function searchOf(values: Record<string, string | number>): string {
   return text ? `?${text}` : "";
 }
 
-// Time
-
 function offsetAt(instant: number, timeZone: string): number {
   const parts = new Intl.DateTimeFormat("en-US", {
     timeZone,
@@ -99,8 +97,6 @@ export function nextDay(date: string): string {
   const [year, month, day] = date.split("-").map(Number);
   return new Date(Date.UTC(year, month - 1, day + 1)).toISOString().slice(0, 10);
 }
-
-// Users and projects
 
 export const adminKeys = {
   all: ["admin"] as const,
@@ -154,8 +150,6 @@ export function filterMembers(users: AdminUser[], filters: MemberFilters): Admin
       (!filters.project || user.grants.some((grant) => grant.project === filters.project)),
   );
 }
-
-// The audit trail
 
 export type AuditFilters = {
   actor: string;
@@ -227,8 +221,6 @@ export function auditHref(filters: Partial<AuditFilters>): Route {
   return `/admin/audit${searchOf(auditSearch(filters))}` as Route;
 }
 
-// Tokens
-
 export type TokenFilters = {
   login: string;
   kind: TokenKind | "";
@@ -284,8 +276,6 @@ export function tokenSearch(filters: Partial<TokenFilters>): Record<string, stri
 export function tokensHref(filters: Partial<TokenFilters>): Route {
   return `/admin/tokens${searchOf(tokenSearch(filters))}` as Route;
 }
-
-// Writes. Each one made with the session cookie carries the session's X-Evo-CSRF header, fetched just before it.
 
 export type GrantInput = { login: string; project: string; role: Role; maxLevel: string };
 

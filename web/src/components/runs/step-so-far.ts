@@ -72,7 +72,6 @@ export function stepSoFar({
     if (!running && since !== null && Date.parse(task.endedAt ?? task.startedAt) < since) continue;
     sources.add("subagent");
     if (running) {
-      // What it was handed, not its last tool call: the lanes below show that.
       now.push({ key: `a${task.id}`, text: task.name, source: "subagent", agent: { name: task.name, id: task.id } });
       at = newer(at, task.startedAt);
     } else {

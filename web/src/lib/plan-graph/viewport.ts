@@ -17,10 +17,8 @@ export function openingViewport(graph: Pick<PlanGraph, "nodes" | "width" | "heig
   const zoom = OPENING_MIN_ZOOM;
   const wide = graph.width * zoom;
   if (wide <= frame.width - 2 * padX) return { x: (frame.width - wide) / 2, y: padY, zoom };
-  // The plan's first step on the top row (nodes are in plan order), where a reader starts.
   const start = graph.nodes.find((node) => node.row === 0) ?? graph.nodes[0];
   const centred = frame.width / 2 - (start.x + start.width / 2) * zoom;
-  // Never past either side of the drawing.
   const x = Math.min(padX, Math.max(frame.width - padX - wide, centred));
   return { x, y: padY, zoom };
 }

@@ -21,7 +21,6 @@ export function SystemLegend({ kinds, showOptimizes, onShowOptimizes }: { kinds:
   const t = useTranslations("systems.designer");
   const present = EDGE_KINDS.filter((kind) => kinds.has(kind));
   if (!present.length) return null;
-  // On a phone only the toggle shows: with no Curator lines there is nothing to show there.
   const onlyKinds = !kinds.has("optimizes");
   return (
     <div

@@ -12,8 +12,6 @@ export function isWorkerView(value: string | null | undefined): value is WorkerV
   return (WORKER_VIEWS as readonly string[]).includes(value ?? "");
 }
 
-// The list's filters, kept in the URL.
-
 export type WorkerFilters = {
   status: WorkerView | null;
   q: string;
@@ -60,8 +58,6 @@ export function countByView(workers: Worker[]): Record<WorkerView, number> {
   for (const worker of workers) counts[workerView(worker)] += 1;
   return counts;
 }
-
-// The summary cards.
 
 export type WorkerSummary = Record<WorkerView, number> & {
   live: number;
@@ -172,8 +168,6 @@ export function readCheckouts(checkouts: Record<string, unknown>): CheckoutInfo[
     })
     .sort((a, b) => a.name.localeCompare(b.name));
 }
-
-// The registration form.
 
 export type LabelsInput = { labels: string[]; invalid: string[]; tooMany: boolean };
 

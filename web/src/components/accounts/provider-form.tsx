@@ -82,7 +82,6 @@ export function ProviderFormBody({
   const pending = write.pending;
   useEffect(() => onBusy(pending), [onBusy, pending]);
 
-  // The first free name, once the visitor's names are known, until the person types one.
   const suggested = target.kind === "add" && !named ? newProviderForm(target.entry, taken).name : null;
   const form = suggested === null ? draft : { ...draft, name: suggested };
 

@@ -87,8 +87,6 @@ export function policyRepos(effective: unknown): string[] {
   return isTree(repos) ? Object.keys(repos).sort((a, b) => a.localeCompare(b)) : [];
 }
 
-// The form
-
 export type KeyValues = Record<string, string>;
 export type PolicyForm = { global: KeyValues; repos: Record<string, KeyValues>; note: string };
 
@@ -113,8 +111,6 @@ export function policyForm(policy: { policy: Tree; effective: Tree }): PolicyFor
   }
   return { global, repos, note: "" };
 }
-
-// Checks
 
 export type Problem =
   | { code: "oneOf"; options: readonly string[] }
@@ -244,8 +240,6 @@ export function specOf(key: string): KeySpec | null {
 export function isDefault(spec: KeySpec, value: unknown): boolean {
   return same(value ?? null, spec.default);
 }
-
-// The page's state in its URL
 
 export type PolicyView = { revision: number | null; edit: boolean; from: number | null; to: number | null };
 

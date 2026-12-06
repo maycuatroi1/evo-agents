@@ -110,7 +110,7 @@ export const runsQuery = (api: ApiSource, project: string, query: RunQuery) =>
     queryKey: runKeys.list(project, query),
     queryFn: ({ signal }) =>
       call(api().GET("/v1/projects/{project}/runs", { params: { path: { project }, query: apiQuery(query) }, signal })),
-    placeholderData: keepPreviousData, // the last page stays on screen while the next filter or page loads
+    placeholderData: keepPreviousData,
     refetchInterval: refreshInterval,
   });
 
@@ -160,8 +160,6 @@ export const RUNS_SEGMENT = "runs";
 export function runsHref(project: string): Route {
   return projectHref(project, RUNS_SEGMENT);
 }
-
-// One run: its page, its log, the owner's controls and its diff.
 
 export const TERMINAL_STATES = ["done", "failed", "lost", "cancelled"] as const satisfies readonly RunState[];
 export const TAKEOVER_STATES = ["leased", "running"] as const satisfies readonly RunState[];

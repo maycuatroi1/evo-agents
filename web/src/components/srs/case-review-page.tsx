@@ -64,7 +64,6 @@ function CaseBody({ view, caseKey }: { view: CaseView; caseKey: string }) {
   const viewer = useSrsViewer(project);
   const login = viewer?.login ?? null;
   const config = useQuery({ ...srsConfigQuery(browserApi, project), retry: false });
-  // While @ba checks the version, its findings are read again until it ends, and once more as it ends.
   const reviewing = reviewHolds(version.review_run);
   const findings = useQuery({ ...srsOpenFindingsQuery(browserApi, project, slug), retry: false, refetchInterval: reviewing ? QUEUE_REFRESH_MS : false });
   const { refetch: refetchFindings } = findings;

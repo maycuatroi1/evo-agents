@@ -182,7 +182,6 @@ export function RunBrowserPanel({
     </Button>
   );
 
-  // Only trouble is said; the quiet states (connecting, waiting for the worker) are the placeholder in the screen.
   const message = ((): Message | null => {
     if (tooOld) return { tone: "error", text: t("tooOld", { hours: sessionCreatedAt && now !== null ? sessionHours(sessionCreatedAt, now) : 12 }), action: signInButton };
     if (!open) return null;

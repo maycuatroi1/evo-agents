@@ -65,14 +65,12 @@ export default function SigmaCanvas({
   const t = useTranslations("kg.explorer");
   const box = useRef<HTMLDivElement>(null);
   const sigma = useRef<Sigma<CanvasNode, CanvasEdge> | null>(null);
-  // The graph sigma draws now, and the layout and root it was laid out with.
   const drawn = useRef<{ graph: CanvasGraph | null; layout: CanvasLayout | null; root: string | null }>({ graph: null, layout: null, root: null });
   // What the reducers read: kept in refs so pointing at a node refreshes the canvas without a React render.
   const view = useRef<ViewState>({ hovered: null, hoveredEdge: null, selected, highlight, selectedEdge, allEdgeLabels, theme });
   const handlers = useRef({ onSelect, onActivate, onSelectEdge, describe });
   const tapped = useRef(false);
   const stopAnimation = useRef<(() => void) | null>(null);
-  // The labels canvas-labels.ts chose to show (null until the first drawing), and how to choose them again.
   const chosen = useRef<Set<string> | null>(null);
   const relabel = useRef<(stale?: boolean) => void>(() => {});
   const reduced = useMediaQuery("(prefers-reduced-motion: reduce)");
@@ -82,7 +80,6 @@ export default function SigmaCanvas({
     handlers.current = { onSelect, onActivate, onSelectEdge, describe };
   }, [onSelect, onActivate, onSelectEdge, describe]);
 
-  // One sigma for the life of the canvas.
   const edgeEvents = Boolean(onSelectEdge);
   useEffect(() => {
     const container = box.current;
@@ -127,7 +124,6 @@ export default function SigmaCanvas({
       chosen.current = chooseLabels(renderer, g, { ...view.current, font: view.current.theme.font });
       renderer.refresh();
     };
-    // Once a zoom or a pan settles, the labels with room show.
     renderer.getCamera().on("updated", () => {
       clearTimeout(settle);
       settle = setTimeout(() => relabel.current(), 90);
@@ -170,7 +166,6 @@ export default function SigmaCanvas({
     renderer.on("afterRender", () => {
       container.dataset.labels = String(renderer.getNodeDisplayedLabels().size);
     });
-    // The inspector opening or closing, the window or full screen: sigma follows the container's size.
     const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(() => relabel.current(true));
     observer?.observe(container);
     sigma.current = renderer;
@@ -187,7 +182,6 @@ export default function SigmaCanvas({
     };
   }, [edgeEvents]);
 
-  // The theme: the drawers, the fonts and the colours the reducers dim and light with.
   useEffect(() => {
     view.current.theme = theme;
     sigma.current?.setSettings({
@@ -200,7 +194,6 @@ export default function SigmaCanvas({
     });
   }, [theme]);
 
-  // A new graph, layout or root: the places the last graph had, then a layout when nodes came in or the layout changed.
   useEffect(() => {
     const renderer = sigma.current;
     if (!renderer) return;
@@ -237,7 +230,6 @@ export default function SigmaCanvas({
     });
   }, [graph, layout, root, reduced]);
 
-  // What the reducers read about the selection and the edge labels.
   useEffect(() => {
     Object.assign(view.current, { selected, highlight, selectedEdge, allEdgeLabels });
     relabel.current();

@@ -67,8 +67,7 @@ export function useRunSub(
                 ),
               })
             : plan || run.step_key === null
-            ? // The plan once, as its link; its title after it only when it says more than the id.
-              run.title && run.title !== run.plan_id
+            ? run.title && run.title !== run.plan_id
               ? t.rich("planSubTitled", { plan: run.plan_id, title: run.title, planLink })
               : t.rich("planSub", { plan: run.plan_id, planLink })
             : t.rich("sub", {

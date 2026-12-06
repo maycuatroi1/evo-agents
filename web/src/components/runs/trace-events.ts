@@ -40,8 +40,6 @@ export function messageText(body: Body): string | null {
   return contentText(body.content) ?? str(body.text) ?? contentText(body.message) ?? null;
 }
 
-// Tool calls.
-
 const KIND_ALIASES: Record<string, ToolKind> = { write: "edit", patch: "edit", bash: "execute", shell: "execute", grep: "search", glob: "search" };
 
 function toolKind(value: unknown): ToolKind {
@@ -181,8 +179,6 @@ export function applyUpdate(tool: ToolCall, body: Body, at: string): void {
     tool.ms = between(tool.startedAt, at);
   }
 }
-
-// Other kinds.
 
 export function planEntries(body: Body): PlanEntry[] {
   const list = Array.isArray(body.entries) ? body.entries : Array.isArray(body.items) ? body.items : [];

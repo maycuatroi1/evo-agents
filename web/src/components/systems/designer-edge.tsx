@@ -93,7 +93,6 @@ export function SystemEdge({ id, source, target, data }: EdgeProps<SystemFlowEdg
   if (!data || !from || !to) return null;
   const { path, middle, arrow } = floatingLine(from, to, data.bend ?? 0);
   const seen = data.observed;
-  // A line nothing crossed shows its dot, not a 0 (web/DESIGN.md, Observe).
   const counted = seen !== undefined && seen.count > 0;
   const ghost = data.ghost ?? null;
   const look = EDGE_LOOK[data.kind];

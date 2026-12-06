@@ -144,7 +144,6 @@ function DelegationCard({ node, ...props }: Shared & { node: Delegation }) {
   const [all, setAll] = useState(false);
   const first = node.asks[0];
   const last = node.asks.at(-1)!;
-  // The brief is what the asking agent wrote (the question on the main line); its goal stands in until it is read.
   const brief = node.question ? plainMentions(node.question.body, chatMentionMarks(props.chat)) : (first.brief ?? "");
   const long = brief.length > LONG_BRIEF || brief.split("\n").length > BRIEF_LINES;
   const updates = foldRepeats(node.thread);

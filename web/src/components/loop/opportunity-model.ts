@@ -42,8 +42,6 @@ export function parseAnswers(text: string): string[] {
   return [...new Set(text.split(/[\s,;]+/).filter(Boolean))];
 }
 
-// The form
-
 export type OpportunityForm = {
   statement: string;
   beneficiary: string;

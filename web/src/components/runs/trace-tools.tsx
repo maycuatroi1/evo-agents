@@ -104,11 +104,9 @@ function ToolDetails({
   const { running, failed } = toolState(tool);
   const now = useNow(running && active);
   const { arg } = toolLabel(tool);
-  // A call that sends files (SendUserFile, Artifact, `worker output`) reads as the files it sent, not as their paths.
   const files = (tool.id !== null && outputs?.index?.byCall.get(tool.id)) || [];
   const sends = files.length > 0 && sendsFiles(tool);
   const line = sends ? files.map((output) => baseName(output.name)).join(", ") : arg === null ? null : tool.kind === "execute" ? commandGist(arg) : worktreePath(arg);
-  // The folded line shows the argument as text; an address in it is a link in the Input once the row is open.
   const input = sends ? null : (tool.input ?? (arg && splitLinks(arg).some((piece) => piece.href) ? arg : null));
   const nothing = !sends && !tool.output && !tool.change && !input;
   const KindIcon = grouped?.icon ?? null;

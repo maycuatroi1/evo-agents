@@ -152,7 +152,7 @@ export const notificationsQuery = (api: ApiSource, query: InboxQuery) =>
           signal,
         }),
       ),
-    placeholderData: keepPreviousData, // the last page stays on screen while the next filter or page loads
+    placeholderData: keepPreviousData,
     refetchInterval: INBOX_REFRESH_MS,
   });
 

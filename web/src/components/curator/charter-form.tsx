@@ -48,7 +48,6 @@ export function CharterFormView({ project, charter }: { project: string; charter
   const zones = useMemo(() => (zone === null ? [] : timeZones()), [zone]);
   const activePlans = (plans.data ?? []).filter((plan) => plan.area === "active").map((plan) => plan.plan_id);
 
-  // A first charter: the visitor's own time zone, until typed.
   const resolved: CharterForm = {
     ...form,
     timezone: form.timezone || zone || "UTC",

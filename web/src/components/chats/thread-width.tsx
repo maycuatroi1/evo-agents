@@ -74,7 +74,6 @@ export function ThreadResizeHandle({
     if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId);
     setDragging(false);
   };
-  // The bar sits left of the thread: Left widens it, Right narrows it.
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     const moves: Record<string, number> = {
       ArrowLeft: share + THREAD_WIDTH.step,

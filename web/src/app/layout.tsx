@@ -38,8 +38,8 @@ export const viewport: Viewport = {
 export default async function RootLayout({ children }: { children: ReactNode }) {
   const locale = await getLocale();
   const [requestHeaders, branding] = await Promise.all([headers(), serverBranding()]);
-  const nonce = requestHeaders.get("x-nonce") ?? undefined; // set by src/proxy.ts for every page
-  const colors = brandingCss(branding?.colors); // the branding's colours over the tokens; none without branding
+  const nonce = requestHeaders.get("x-nonce") ?? undefined;
+  const colors = brandingCss(branding?.colors);
   return (
     <html lang={locale} suppressHydrationWarning>
       <head>{colors ? <style data-testid="hub-branding">{colors}</style> : null}</head>

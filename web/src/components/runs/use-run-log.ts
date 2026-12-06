@@ -102,7 +102,7 @@ export function useRunLog({ project, runId, knownLastSeq, describe, startAfter =
     let source: EventSource | null = null;
     let streamUsable = true;
     let errorsSinceOpen = 0;
-    let streaming = false; // the stream, not the reads of events, is what the page follows now
+    let streaming = false;
     let polling = false;
     let pollTimer: ReturnType<typeof setTimeout> | null = null;
     let retryTimer: ReturnType<typeof setTimeout> | null = null;
@@ -198,7 +198,7 @@ export function useRunLog({ project, runId, knownLastSeq, describe, startAfter =
           setStatus("failed");
           return;
         }
-        pollFailures += 1; // no answer, or a 5xx: try again, waiting longer each time
+        pollFailures += 1;
         setPollFailing(true);
         schedulePoll(Math.min(POLL_MS * 2 ** pollFailures, MAX_POLL_BACKOFF_MS));
       }

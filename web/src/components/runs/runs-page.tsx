@@ -116,7 +116,6 @@ function RunList({ project }: { project: string }) {
   const tStates = useTranslations("states.noResults");
   const viewer = useViewer();
   const [filters, setFilters] = useFilters();
-  // Live like the summary: while the hub cannot be reached the list keeps what it showed, and the top bar says so.
   const { state, stale } = usePagedQuery(runsQuery(browserApi, project, listQuery(filters)), null, { live: true });
   const caption = t("caption", { project });
   const inUse: ActiveFilter[] = [
@@ -234,11 +233,9 @@ function RunList({ project }: { project: string }) {
 export function RunsPage({ project, initialError }: { project: string; initialError: ApiErrorInfo | null }) {
   const t = useTranslations("runs");
   const canDispatch = useCanDispatch(project);
-  // The page's main query: the top bar says from it whether the page is current (every 5 seconds while a run is active).
   const summary = useHubQuery(runsSummaryQuery(browserApi, project), initialError, { live: true });
   const [dispatching, setDispatching] = useState(false);
   const dispatched = useDispatchedToast();
-  // D opens this page's Dispatch, the one its button opens.
   const dispatchKey = useDispatchShortcut(canDispatch ? () => setDispatching(true) : null);
 
   return (
@@ -258,7 +255,6 @@ export function RunsPage({ project, initialError }: { project: string; initialEr
       <QueryView state={summary} loading={<ListSkeleton metrics={4} />}>
         {(active) =>
           facetCount(active.counts, null) === 0 ? (
-            // No run in the project yet, in any state: how to start one.
             <EmptyState icon={Play} title={t("empty.title")}>
               {canDispatch ? (
                 <Button onClick={() => setDispatching(true)} data-testid="runs-empty-dispatch">

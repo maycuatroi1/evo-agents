@@ -48,13 +48,12 @@ function Refusal({ state, project }: { state: UploadPhase; project: string }) {
 export function NewProjectPage() {
   const t = useTranslations("kgUpload");
   const ids = useId();
-  // Once the hub created the project (it took the upload), a retry resumes the upload into it.
   const [created, setCreated] = useState<string | null>(null);
   const queryClient = useQueryClient();
   const onStarted = useCallback(
     (_: unknown, options: { project: string }) => {
       setCreated(options.project);
-      void queryClient.invalidateQueries({ queryKey: queryKeys.projects }); // the switcher lists it now
+      void queryClient.invalidateQueries({ queryKey: queryKeys.projects });
     },
     [queryClient],
   );

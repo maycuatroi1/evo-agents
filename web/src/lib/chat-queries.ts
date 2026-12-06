@@ -46,8 +46,6 @@ export function chatStreamPath(id: number, after: number): string {
   return `/v1/chats/${id}/stream?after=${after}&progress=true`;
 }
 
-// Writes, each with the session's X-Evo-CSRF header.
-
 export async function createChat(api: ApiClient, body: ChatCreate): Promise<Chat> {
   const headers = await csrfHeaders(api);
   return call(api.POST("/v1/chats", { body, headers }));

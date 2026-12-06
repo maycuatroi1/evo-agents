@@ -85,13 +85,11 @@ export function RunTerminalPanel({
   const { status, end, size, connect, disconnect, send, resize } = terminal;
   const shown: Shown = session > 0 && status === "idle" && !loadError ? "loading" : status;
   const busy = shown === "loading" || shown === "connecting" || shown === "waiting" || shown === "live";
-  // A run whose agent runs headless now is taken over when the terminal opens; an interactive one is attached to.
   const takeover = run.state !== "interactive" && run.mode === "headless";
   if (status === "live" && !sawOutput) setSawOutput(true);
   // After a session that printed something, its last screen stays (read-only); one refused before that shows the intro.
   const showScreen = session > 0 && !loadError && (shown !== "closed" || sawOutput);
 
-  // Once the agent's TUI answers, keys go to it.
   useEffect(() => {
     if (status === "live" && active) handle.current?.focus();
   }, [status, active]);

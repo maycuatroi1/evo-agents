@@ -25,8 +25,6 @@ export function rangeTicks(range: MachineRange): { ago: number; unit: "minutes" 
   return [7, 5, 3, 1, 0].map((ago) => ({ ago, unit: "days" as const }));
 }
 
-// The series of the Health card.
-
 export type ChartMetric = "cpu" | "memory" | "disk";
 export type ChartPoint = { at: number; value: number | null };
 
@@ -77,8 +75,6 @@ export function heldBackInRange(samples: readonly MachineSample[]): boolean {
 
 export const CPU_SATURATED_LINE = 90;
 
-// The disk: its thresholds, its trend and the note over the page.
-
 export const LOW_SOON_FACTOR = 1.5;
 
 export type DiskLines = { reserveGb: number; lowSoonGb: number; resumeGb: number | null };
@@ -112,8 +108,6 @@ export function diskTrend(samples: readonly MachineSample[], disk: MachineDetail
   return { changeGb, spanMs, reserveInMs: falling ? ((free - reserve) / -changeGb) * spanMs : null };
 }
 
-// Runtimes and logins, daemons.
-
 export type LoginRow = { runtime: string; ok: number; leased: number; signedOut: number; unknown: number; total: number };
 
 export function loginRows(logins: readonly MachineLoginCount[]): LoginRow[] {
@@ -129,8 +123,6 @@ export function loginRows(logins: readonly MachineLoginCount[]): LoginRow[] {
   }
   return [...rows.values()].sort((a, b) => a.runtime.localeCompare(b.runtime));
 }
-
-// What the header's actions reach.
 
 export function drainableWorkers(workers: readonly Worker[], viewer: { login: string; admin: boolean } | null): Worker[] {
   if (!viewer) return [];

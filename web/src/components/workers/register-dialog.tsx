@@ -88,7 +88,6 @@ function RegisterFlow({ write, onClose, onJoined }: { write: Write; onClose: () 
   const [tab, setTab] = useState("pairing");
   const failure = useWorkerFailure();
 
-  // One project to choose from: it is the one, unless the person has changed the choice.
   const chosen = !touchedProjects && form.projects.length === 0 && choices.length === 1 ? choices : form.projects;
   const current = { ...form, projects: chosen };
   const labels = parseLabels(form.labels).labels.slice(0, MAX_LABELS);

@@ -125,11 +125,11 @@ export function BrowserScreen({
     };
 
     let touch: Touch | null = null;
-    let pressed = 0; // mouse buttons held, from the person's down to their up
+    let pressed = 0;
 
     const onPointerDown = (event: PointerEvent) => {
       if (event.pointerType === "touch") {
-        if (touch !== null) return; // one finger drives; a second is ignored
+        if (touch !== null) return;
         event.preventDefault();
         touch = { id: event.pointerId, x: event.clientX, y: event.clientY, lastX: event.clientX, lastY: event.clientY, dragging: false };
         box.setPointerCapture(event.pointerId);
@@ -154,7 +154,7 @@ export function BrowserScreen({
         const picture = shown();
         const at = pointAt(touch.x, touch.y, true);
         if (header && at && picture.width > 0) {
-          const scale = header.width / picture.width; // page pixels a screen pixel covers
+          const scale = header.width / picture.width;
           const dx = (touch.lastX - event.clientX) * scale;
           const dy = (touch.lastY - event.clientY) * scale;
           wheel = { ...at, dx: (wheel?.dx ?? 0) + dx, dy: (wheel?.dy ?? 0) + dy, modifiers: 0 };
@@ -229,7 +229,7 @@ export function BrowserScreen({
     const keys = keysRef.current;
     if (!keys || !human) return;
     const out = (event: BrowserEvent) => handlers.current.send(event);
-    const down = new Map<string, KeyInput>(); // keys sent down, to send up
+    const down = new Map<string, KeyInput>();
     let lastKey = "";
     let composingNow = false;
     const clear = () => {

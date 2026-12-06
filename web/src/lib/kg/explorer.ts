@@ -37,8 +37,6 @@ export type ExplorerElement = {
 
 export type NodeLook = { tone: Tone };
 
-// -- Overview -----------------------------------------------------------------------------------------------------
-
 export const STRONG_LINKS = 3;
 
 export function clusterDiameter(size: number, largest: number): number {
@@ -127,8 +125,6 @@ export function linkedClusters(
     .sort((x, y) => y.weight - x.weight);
 }
 
-// -- Cluster ------------------------------------------------------------------------------------------------------
-
 export const CLUSTER_DRAWN = 600;
 
 export function nodeDiameter(degree: number, highest: number): number {
@@ -193,7 +189,6 @@ function memberElements(detail: ClusterDetail, hidden: ReadonlySet<string>): Clu
 function partElements(detail: ClusterDetail, hidden: ReadonlySet<string>): ClusterDrawing {
   const parts = detail.subclusters;
   const index = clusterIndex(parts);
-  // A member outside every part stands for itself; the others count in their part.
   const endOf = (member: MapNode) => (member.sub && index.has(member.sub) ? member.sub : member.id);
   const loose = detail.members.filter((member) => !(member.sub && index.has(member.sub))).slice(0, CLUSTER_DRAWN);
   const looseIds = new Set(loose.map((member) => member.id));

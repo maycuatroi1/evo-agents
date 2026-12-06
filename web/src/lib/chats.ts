@@ -129,8 +129,6 @@ export function handedAgents(text: string, chat: Pick<Chat, "agents">): ChatAgen
   });
 }
 
-// Pull requests an agent's message links.
-
 export type PullLink = { url: string; repo: string; number: number };
 
 const PULL = /https:\/\/github\.com\/([A-Za-z0-9-]+\/[A-Za-z0-9._-]+)\/pull\/([0-9]+)/g;
@@ -146,8 +144,6 @@ export function pullLinks(body: string): PullLink[] {
   }
   return links;
 }
-
-// The chat list.
 
 export function unreadTotal(chats: readonly Pick<ChatSummary, "unread">[]): number {
   return chats.reduce((sum, chat) => sum + chat.unread, 0);

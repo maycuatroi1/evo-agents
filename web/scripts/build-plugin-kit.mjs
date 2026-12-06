@@ -33,7 +33,7 @@ function topBlocks(css) {
         start = i + 1;
       }
     } else if (char === ";" && depth === 0) {
-      start = i + 1; // an @import
+      start = i + 1;
     }
   }
   return blocks;

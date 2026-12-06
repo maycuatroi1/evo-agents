@@ -66,7 +66,6 @@ export function WorkerSettings({ worker }: { worker: Worker }) {
   const failure = useWorkerFailure();
   const write = useWorkerWrite((api, body: WorkerUpdate) => updateWorker(api, worker.id, body));
   const projects = useQuery(projectsQuery(browserApi));
-  // A node's labels and taints show its pool's after its own: the form edits its own, known once the pool is read.
   const pool = useQuery({ ...poolQuery(browserApi, worker.pool ?? ""), enabled: Boolean(worker.pool) });
   const own = worker.pool ? (pool.data ? ownOf(worker, inheritedOf(pool.data)) : null) : ownOf(worker, null);
   const [edits, setEdits] = useState<Partial<Form> | null>(null);
@@ -123,12 +122,12 @@ export function WorkerSettings({ worker }: { worker: Worker }) {
     if (!sameLabels(plugins.plugins, worker.plugins)) body.plugins = plugins.plugins;
     if (!sameLabels(form.projects, [...worker.projects].sort())) body.projects = form.projects;
     if (Object.keys(body).length === 0) {
-      setEdits(null); // what was typed is what the hub holds already
+      setEdits(null);
       return;
     }
     let saved: Worker;
     try {
-      saved = await write.mutateAsync(body); // resolves once the worker queries were reloaded
+      saved = await write.mutateAsync(body);
     } catch (error) {
       // a 409 about the name or about a project the worker still needs is said at its field, not twice
       if (isApiError(error) && error.status === 409 && body.name !== undefined && /worker named/i.test(error.info.message)) {

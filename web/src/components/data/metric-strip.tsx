@@ -54,7 +54,6 @@ function MetricCell({ metric }: { metric: Metric }) {
     <div
       className={cn(
         "flex min-w-0 flex-col gap-0.5 bg-card px-4 py-3",
-        // A cell with a page: its label's link covers it, so a click or tap anywhere in the cell opens the page.
         href && "group/metric relative transition-colors hover:bg-accent",
       )}
       data-testid={`summary-${metric.id}`}

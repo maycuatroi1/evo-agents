@@ -104,7 +104,7 @@ export default function TrendChart({ kind, rows, series, format, tick, share = f
     const held = datum ? byAt.get(String(datum.at)) : undefined;
     if (!datum || !held) return null;
     const values = Object.fromEntries(keys.map((key) => [key, typeof held[key] === "number" ? held[key] : null]));
-    const ordered = kind === "bars" ? [...series].reverse() : series; // the top of the stack first, as the column reads
+    const ordered = kind === "bars" ? [...series].reverse() : series;
     const lines: TooltipLine[] = ordered.map((item) => ({
       key: item.key,
       label: item.label,

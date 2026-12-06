@@ -244,7 +244,6 @@ export function RunGroup({
 }) {
   const t = useTranslations("inbox.group");
   const ids = useId();
-  // A run's row opens by itself when one of its notices would: what asks something of the reader is never folded away.
   const [open, setOpen] = useState(() => entry.notifications.some(opensByItself));
   const newest = entry.notifications[0];
   const unreadIds = entry.notifications.filter((notification) => notification.read_at === null).map((notification) => notification.id);

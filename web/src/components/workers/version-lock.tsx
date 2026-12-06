@@ -20,7 +20,7 @@ export function VersionLockSwitch({ worker }: { worker: Worker }) {
   const change = async (locked: boolean) => {
     if (write.isPending) return;
     try {
-      await write.mutateAsync(locked); // resolves once the worker queries were reloaded
+      await write.mutateAsync(locked);
     } catch (error) {
       const failed = failure(error);
       if (failed.status === 404 || failed.status === 409) {

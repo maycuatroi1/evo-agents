@@ -16,11 +16,11 @@ import { signInAgainOn401, useDocumentRefresh } from "./hooks";
 import { caseHref } from "./links";
 
 export type UseCaseLine = {
-  label: string; // UC ORD-1 r3
-  state: SrsUseCase["state"] | null; // where its review stands in the version shown, when it is to review there
-  approved: number | null; // the revision the approved baseline holds
-  review: boolean; // it waits for a review the viewer can open
-  submit: boolean; // a writer may send it to review on its own
+  label: string;
+  state: SrsUseCase["state"] | null;
+  approved: number | null;
+  review: boolean;
+  submit: boolean;
 };
 
 export function useCaseLine(
@@ -61,7 +61,7 @@ export function UseCaseStatus({
   shown: SrsVersion;
   latest: SrsVersion | null;
   writer: boolean;
-  onReview?: boolean; // shown on the use case's own review: no link to it
+  onReview?: boolean;
 }) {
   const t = useTranslations("srs.useCaseLine");
   const refresh = useDocumentRefresh(project, slug);

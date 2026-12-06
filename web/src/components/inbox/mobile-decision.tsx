@@ -296,7 +296,6 @@ function ScreenDecision({
     if (active === null || active === document.body || active === contentRef.current) headingRef.current?.focus();
   }, [access, headingRef, contentRef]);
 
-  // A wait asks nobody anything: its panel, with Go on now and Stop waiting for the owner, is the screen.
   if (isWait(decision)) {
     return (
       <ScreenScroll id={decision.id}>

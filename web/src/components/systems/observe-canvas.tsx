@@ -175,7 +175,6 @@ export function ObserveCanvas({ spec, observed, agents, selected, onSelect, labe
         source: edge.from,
         target: edge.to,
         focusable: false,
-        // The Curator's lines stay undrawn unless asked, or while one of their ends has the focus.
         hidden: edge.kind === "optimizes" && !showOptimizes && !focus?.lines.has(id),
         data: {
           kind: edge.kind,

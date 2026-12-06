@@ -14,8 +14,6 @@ export function isOpenState(state: string): boolean {
   return (TERMINAL_OPEN_STATES as readonly string[]).includes(state);
 }
 
-// Who sees the tab.
-
 export type TerminalWorker = { id: number; owner: string; allow_web_terminal: boolean };
 
 export function terminalAccess(
@@ -38,8 +36,6 @@ export function sessionTooOld(createdAt: string | null | undefined, now: number 
 export function sessionHours(createdAt: string, now: number): number {
   return Math.max(0, Math.floor((now - Date.parse(createdAt)) / 3_600_000));
 }
-
-// The wire.
 
 export function terminalUrl(location: Pick<Location, "protocol" | "host">, project: string, runId: number): string {
   const scheme = location.protocol === "https:" ? "wss:" : "ws:";
@@ -87,8 +83,6 @@ export function outputPayload(data: unknown): Uint8Array | null {
   return bytes[0] === FRAME_OUTPUT ? bytes.subarray(1) : null;
 }
 
-// How a session ended.
-
 export const CLOSE_NORMAL = 1000;
 export const CLOSE_GOING_AWAY = 1001;
 export const CLOSE_UNSUPPORTED = 1003;
@@ -102,7 +96,7 @@ export const CLOSE_BUSY = 4409;
 export const CLOSE_UPGRADE = 4426;
 
 export type CloseKind =
-  | "closed" // the person pressed Disconnect
+  | "closed"
   | "ended" // the worker's end left, or the session ended there
   | "shutdown"
   | "protocol"

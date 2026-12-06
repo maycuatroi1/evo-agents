@@ -46,7 +46,6 @@ export function TracePage({ project, slug, id }: { project: string; slug: string
   const trace = useQuery(systemTraceQuery(browserApi, project, slug, id));
   const spans = useMemo(() => trace.data?.spans ?? [], [trace.data]);
   const running = spans.some((span) => span.status === "running");
-  // The clock ticks while a span runs, so its bar grows; an ended trace needs none.
   const now = useNow(running) ?? 0;
   const bars = useMemo(() => waterfall(spans, now), [spans, now]);
   const agents = useMemo(() => byAgent(spans), [spans]);

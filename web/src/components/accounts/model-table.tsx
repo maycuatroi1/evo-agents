@@ -34,7 +34,6 @@ export function ModelTable({
         meta: { primary: true },
         cell: (info) => {
           const account = info.row.original;
-          // A provider account's weight and priority always show: its card is where they are changed.
           const ranked = shared.has(account.env_var) || Boolean(account.gateway);
           return <AccountCell account={account} ranked={ranked} shared={account.shares.length > 0} />;
         },

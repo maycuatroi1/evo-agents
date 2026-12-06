@@ -7,8 +7,6 @@ import type { ApiSource } from "@/lib/queries";
 
 type Schemas = components["schemas"];
 
-// The decisions a plan run's agent asks its owner (docs/notifications.md); the inbox answers them.
-
 export type Decision = Schemas["Decision"];
 export type DecisionList = Schemas["DecisionList"];
 

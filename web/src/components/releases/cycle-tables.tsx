@@ -44,7 +44,7 @@ function TagDetail({ tag }: { tag: ReleaseTag }) {
 
 export function TagsTable({ project, cycle, repo }: { project: string; cycle: ReleaseCycle; repo: string | null }) {
   const t = useTranslations("releases.tags");
-  const phone = useIsMobile(); // a phone lists the tags as rows, so what failed follows the list
+  const phone = useIsMobile();
   const columns = useMemo(() => {
     const helper = dataTableColumns<ReleaseTag>();
     return helper.columns([

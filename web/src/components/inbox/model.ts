@@ -153,7 +153,6 @@ export function groupInbox(notifications: readonly Notification[], timeZone: str
     const unread = notification.read_at === null ? 1 : 0;
     day.total += 1;
     day.unread += unread;
-    // A notification of no run stands alone: a key no other one shares.
     const runKey = notification.run_id !== null ? `${key}/${notification.project ?? ""}#${notification.run_id}` : `${key}/id${notification.id}`;
     const found = runs.get(runKey);
     if (found) {

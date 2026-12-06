@@ -49,12 +49,10 @@ export function useAttentionBadge(): void {
   useEffect(() => {
     if (inbox) void queryClient.invalidateQueries({ queryKey: notificationKeys.attention });
   }, [inbox, queryClient]);
-  // And while it stays open, whatever the hub answered is seen too.
   useEffect(() => {
     if (inbox) writeInboxSeen();
   }, [inbox, dataUpdatedAt]);
 
-  // A push of a decision, through the service worker: read again at once.
   useEffect(() => {
     const worker = navigator.serviceWorker;
     if (!worker) return;
@@ -84,7 +82,6 @@ export function useAttentionBadge(): void {
     void setAppBadge(count);
   }, [count]);
 
-  // The "seen" of another tab of this browser counts here too.
   useEffect(() => {
     const onStorage = (event: StorageEvent) => {
       if (event.key === INBOX_SEEN_KEY) void queryClient.invalidateQueries({ queryKey: notificationKeys.attention });

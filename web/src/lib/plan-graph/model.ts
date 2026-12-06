@@ -50,7 +50,6 @@ function asKeys(steps: readonly PlanStep[], positions: Set<number>): string[] {
 
 export function dependencyGraph(steps: readonly PlanStep[]): DependencyGraph {
   const byKey = keyIndex(steps);
-  // depends_on per step, each key once and in its order, resolved to a position (-1 for a key no step has).
   const declared = steps.map((step) => [...new Set(step.dependsOn)].map((key) => ({ key, at: byKey.get(key) ?? -1 })));
 
   const cycle = steps.map(() => new Set<string>());
@@ -77,7 +76,6 @@ export function dependencyGraph(steps: readonly PlanStep[]): DependencyGraph {
     }
   }
 
-  // What each step waits for along the entries that close no cycle: the plan's shape as a DAG.
   const acyclic = declared.map((entries, at) =>
     entries.filter((entry) => entry.at >= 0 && !cycle[at].has(entry.key)).map((entry) => entry.at),
   );

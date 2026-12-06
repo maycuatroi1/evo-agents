@@ -37,8 +37,6 @@ export const allAgentAccountsQuery = (api: ApiSource) =>
     refetchInterval: 30_000,
   });
 
-// Writes, each with the session's X-Evo-CSRF header.
-
 type Target = { project: string; handle: string; name: string };
 
 export async function putAgentAccount(api: ApiClient, { project, handle, name }: Target, body: AgentAccountWrite) {

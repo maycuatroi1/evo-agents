@@ -15,8 +15,6 @@ export const shareChartQuery = (api: ApiSource) =>
     staleTime: 60_000,
   });
 
-// Writes, each with the session's X-Evo-CSRF header.
-
 export async function createShare(api: ApiClient, name: string, body: ShareWrite): Promise<CredentialShare> {
   const headers = await csrfHeaders(api);
   return call(api.POST("/v1/secrets/{name}/shares", { params: { path: { name } }, body, headers }));

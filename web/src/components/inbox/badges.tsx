@@ -71,23 +71,15 @@ export const CATEGORY_ICON: Record<DecisionCategory, LucideIcon> = {
   spend_money: Wallet,
   architecture: Boxes,
   scope: Target,
-  // The categories of the classes of autonomy K5, K8 and K12 at ask: a merge, a credential, a grant or a policy.
   merge: GitMerge,
   credential: KeyRound,
   access: ShieldCheck,
-  // What the agent of a local Claude Code session asks that is none of the above.
   question: MessageCircleQuestionMark,
-  // What the agent of a chat run asks while it triages a failed run.
   triage: MessageSquare,
-  // What a stopped release cycle asks its owner: go on, close it, or pause the schedule.
   release: Tags,
-  // What the Loop asks a person after a work item failed a third time: retry it, drop it, or take it over.
   loop: IterationCw,
-  // What the agent of a run with a browser asks when a page wants a sign-in: Done, or Skip.
   login: LogIn,
-  // What the hub asks the principal of a run before it merges, deploys or releases for it (K5, K6 at ask).
   autonomy: ShieldQuestionMark,
-  // What the agent of a plan run opens to wait for a time or an event of the hub, which the hub answers itself.
   wait: Hourglass,
 };
 
@@ -154,7 +146,6 @@ export const NOTICE_LOOK: Record<NoticeKind, { icon: LucideIcon }> = {
   srs_adopt: { icon: ListTree },
   rule_proposed: { icon: Gavel },
   channel_digest: { icon: Newspaper },
-  // A core plugin's kind the web names (inbox.noticeKind): the feature tasks tells a member a task was assigned to them.
   tasks_assigned: { icon: ClipboardList },
 };
 

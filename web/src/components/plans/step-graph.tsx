@@ -32,7 +32,6 @@ function Graph({ project, planId, steps, acceptance, matching }: StepGraphProps)
   const criteria = useMemo(() => planCriteria(acceptance), [acceptance]);
   const [asked, select] = useSelectedStep();
   const [ready, setReady] = useState(false);
-  // The step whose box gets the focus back when the inspector closes.
   const last = useRef<string | null>(null);
 
   const current = graph.nodes.find((node) => node.key === asked) ?? null;
@@ -89,7 +88,6 @@ function Graph({ project, planId, steps, acceptance, matching }: StepGraphProps)
     if (selected) last.current = selected;
   }, [selected]);
 
-  // A link to a selected step opens the graph with that step in view.
   const revealed = useRef(false);
   useEffect(() => {
     if (!ready || revealed.current) return;

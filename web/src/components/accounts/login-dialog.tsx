@@ -140,7 +140,6 @@ function LoginFormBody({
         .sort(),
     [projects.data],
   );
-  // The one project a member may bind is picked for them.
   const onlyProject = projectChoices.length === 1 ? projectChoices[0] : null;
   const [autoPicked, setAutoPicked] = useState(false);
   if (onlyProject && !autoPicked) {

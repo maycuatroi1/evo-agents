@@ -19,7 +19,6 @@ export const entityGraphQuery = (api: ApiSource, project: string, limit: number,
     queryFn: ({ signal }) =>
       call(api().GET("/v1/kg/{project}/entity-graph", { params: { path: { project }, query: { limit, code } }, signal })),
     staleTime: 60_000,
-    // A new limit keeps the last graph on screen until its answer comes.
     placeholderData: (previous) => previous,
   });
 

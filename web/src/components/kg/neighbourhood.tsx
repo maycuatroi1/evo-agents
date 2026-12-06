@@ -192,7 +192,6 @@ export function NeighbourhoodSection({
   initialError: ApiErrorInfo | null;
 }) {
   const t = useTranslations("kg.graph");
-  // The groups the reader opened, for this node and these steps only: another node starts with every group closed.
   const at = `${id}\u0000${hops}`;
   const [opened, setOpened] = useState<{ at: string; keys: readonly string[] }>({ at, keys: NODE_PAGE_GROUPING.open });
   const keys = opened.at === at ? opened.keys : NODE_PAGE_GROUPING.open;

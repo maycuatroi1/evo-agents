@@ -119,7 +119,6 @@ export function AdminTokens({ initialError }: { initialError: ApiErrorInfo | nul
     ...(view.kind ? [{ label: t("kind"), value: t(`kinds.${view.kind}`) }] : []),
     ...(view.state !== "active" ? [{ label: t("state"), value: stateText(view.state) }] : []),
   ];
-  // The number of results, while they fit on one page; otherwise the pager under the list says which page this is.
   const count =
     state.status === "success" && view.cursor === "" && state.data.next_cursor === null
       ? t("count", { count: state.data.items.length })

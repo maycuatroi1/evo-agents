@@ -9,7 +9,6 @@ import { cn } from "@/lib/utils";
 
 export function useTimes() {
   const format = useFormatter();
-  // A phone's row is narrow: its times drop the seconds, which the tooltip keeps.
   const mobile = useIsMobile();
   return (at: string) => {
     const date = new Date(at);

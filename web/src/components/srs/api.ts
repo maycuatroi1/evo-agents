@@ -130,8 +130,6 @@ export const srsConfigQuery = (api: ApiSource, project: string) =>
       ),
   });
 
-// Writes, each with the session's CSRF header
-
 export async function exportMarkdown(api: ApiClient, project: string, slug: string, version: number) {
   return call(
     api.GET("/v1/x/srs/{project}/documents/{slug}/export", { params: { path: { project, slug }, query: { version } } }),

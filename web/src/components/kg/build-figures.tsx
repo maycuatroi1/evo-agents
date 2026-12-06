@@ -29,7 +29,6 @@ export function median(values: readonly number[]): number | null {
 export function buildRecord(builds: readonly KgBuild[]) {
   const finished = builds.filter((build) => build.status === "succeeded" || build.status === "failed");
   const succeeded = finished.filter((build) => build.status === "succeeded");
-  // Oldest first, as a series reads.
   const runs = succeeded
     .map((build) => buildDurations(build, null).run)
     .filter((run): run is number => run !== null)

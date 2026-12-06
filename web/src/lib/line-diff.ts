@@ -129,7 +129,6 @@ export function diffLines(before: string, after: string): DiffLine[] {
       k++;
       continue;
     }
-    // A changed block: all its removed lines, then all its added lines.
     let dels = 0;
     let adds = 0;
     while (k < script.length && script[k] !== "same") {

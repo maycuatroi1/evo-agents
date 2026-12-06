@@ -1,7 +1,5 @@
 import { HELD_STATES, MAX_QUERY, type RunKind, type RunQuery, RUNS_PAGE, RUN_STATES, type RunState, type StateCounts } from "./queries";
 
-// The list's facets, kept in the URL. Each one is a set of states the API filters by (?state= repeated).
-
 export const RUN_FACETS = ["running", "active", "idle", "review", "done", "ended"] as const;
 export type RunFacet = (typeof RUN_FACETS)[number];
 
@@ -22,7 +20,6 @@ export function isRunFacet(value: string | null | undefined): value is RunFacet 
   return (RUN_FACETS as readonly string[]).includes(value ?? "");
 }
 
-// local: the sessions on people's machines; judge: the Judges of merge checks and of the Curator's changes
 export const KIND_FILTERS = ["local", "judge"] as const satisfies readonly RunKind[];
 export type KindFilter = (typeof KIND_FILTERS)[number];
 

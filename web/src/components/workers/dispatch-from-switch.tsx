@@ -18,7 +18,7 @@ export function DispatchFromSwitch({ worker }: { worker: Worker }) {
   const change = async (webOnly: boolean) => {
     if (write.isPending) return;
     try {
-      await write.mutateAsync(webOnly ? "web" : "any"); // resolves once the worker queries were reloaded
+      await write.mutateAsync(webOnly ? "web" : "any");
     } catch (error) {
       notifyFailure(t("failed", { name: worker.name }), failure(error));
       return;

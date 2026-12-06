@@ -37,7 +37,6 @@ export function useFollow(count: number, firstKey: number | null, tick = 0) {
       opened.current = true;
       element.scrollTo({ top: element.scrollHeight });
     } else if (before.firstKey !== firstKey && before.firstKey !== null) {
-      // An older page went in above: keep what the visitor was reading in place.
       element.scrollTo({ top: before.top + (element.scrollHeight - before.height) });
     } else if (near.current) {
       element.scrollTo({ top: element.scrollHeight });

@@ -39,7 +39,6 @@ export function SearchField({
   const input = useRef<HTMLInputElement>(null);
   const [draft, setDraft] = useState(value);
   const [committed, setCommitted] = useState(value);
-  // The query typed and not committed yet: the timer of its pause, and the page (its path) it was typed on.
   const pending = useRef<{ timer: ReturnType<typeof setTimeout>; page: string } | null>(null);
   const slash = useSearchShortcut(input, shortcut);
 

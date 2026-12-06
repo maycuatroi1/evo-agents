@@ -106,7 +106,6 @@ function Conversation({ page, useUnder, agentPanels, headSlots, slots }: { page:
   const chatId = page.chat.id;
   const { data: chat = page.chat } = useQuery({ ...chatQuery(browserApi, chatId), initialData: page.chat, staleTime: 30_000 });
   const onMembers = useCallback(() => void queryClient.invalidateQueries({ queryKey: chatKeys.one(chatId) }), [queryClient, chatId]);
-  // Another member changed the chat's image: the head shows it now, and the list once it reads the chats again.
   const onImage = useCallback(
     (imageUrl: string | null) => {
       queryClient.setQueryData<Chat>(chatKeys.one(chatId), (held) => (held ? { ...held, image_url: imageUrl } : held));
@@ -116,7 +115,6 @@ function Conversation({ page, useUnder, agentPanels, headSlots, slots }: { page:
   );
   const live = useChatFeed({ chatId, page, me, onMembers, onImage });
 
-  // Opened to write (an agent's avatar or its Chat button): the composer takes the focus, and the address drops it.
   const compose = params.get(COMPOSE_PARAM);
   useEffect(() => {
     if (compose !== null) urlWith({ [COMPOSE_PARAM]: null });
@@ -137,7 +135,6 @@ function Conversation({ page, useUnder, agentPanels, headSlots, slots }: { page:
     [chat.agents],
   );
   const opener = useRef<HTMLElement | null>(null);
-  // The thread's place: a column the visitor widens or narrows beside the chat, or the whole view to work in it.
   const frame = useRef<HTMLDivElement | null>(null);
   const threadWidth = useThreadWidth();
   const [threadFull, setThreadFull] = useState(false);
@@ -181,7 +178,6 @@ function Conversation({ page, useUnder, agentPanels, headSlots, slots }: { page:
     opener.current?.focus();
   };
 
-  // A direct chat's Reply: the composer answers that message, in its thread, and takes the focus each time.
   const authorLabel = useAuthorLabel();
   const [replying, setReplying] = useState<GroupMessage | null>(null);
   const [replyFocus, setReplyFocus] = useState(0);
@@ -189,7 +185,6 @@ function Conversation({ page, useUnder, agentPanels, headSlots, slots }: { page:
     setReplying(message);
     setReplyFocus((count) => count + 1);
   };
-  // A quote shows the message it names where it sits in the line, marked; one older than the page, in its thread.
   const showQuote = (quote: Quote) => {
     const target = quote.message;
     const element = target ? document.getElementById(`message-${target.id}`) : null;
@@ -214,7 +209,6 @@ function Conversation({ page, useUnder, agentPanels, headSlots, slots }: { page:
   const under = useUnder(live.feed, ended);
   const direct = chat.kind === "direct";
   const agentName = chat.agents[0]?.name ?? chat.title;
-  // An open document takes the column beside the chat: the thread opens in its sheet meanwhile.
   const threadColumn = wide && doc === null;
   const panel =
     thread !== null ? (

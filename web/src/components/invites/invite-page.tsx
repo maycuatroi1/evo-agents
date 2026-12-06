@@ -39,7 +39,7 @@ function Accepted({ invite, hubUrl, pairing, justAccepted }: AcceptedProps) {
   const t = useTranslations("invite");
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
-    if (justAccepted) heading.current?.focus(); // the Accept button is gone: say what happened, from the top
+    if (justAccepted) heading.current?.focus();
   }, [justAccepted]);
   const tRoles = useTranslations("roles");
   const role = invite.role === "admin" || invite.role === "writer" || invite.role === "reader" ? tRoles(invite.role) : tRoles("none");

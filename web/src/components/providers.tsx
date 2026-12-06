@@ -14,7 +14,6 @@ import { makeQueryClient } from "@/lib/query-client";
 
 function browserQueryClient(): QueryClient {
   const client = makeQueryClient();
-  // A session that expired or was revoked while the page was open: go and sign in again.
   const cache = new QueryCache({
     onError: (error) => {
       if (isApiError(error) && error.kind === "unauthorized") window.location.assign(LOGIN_PATH);

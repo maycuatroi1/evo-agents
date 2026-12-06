@@ -23,7 +23,7 @@ import type { SrsItem } from "./api";
 import { kgNodeId } from "./model";
 import { planStepOf, shortChange, type TraceRef, traceOf } from "./trace-model";
 
-const STEPS_READ = 8; // plan steps whose own edges are read for their commits
+const STEPS_READ = 8;
 const STEP_STATES: ReadonlySet<string> = new Set<StepStatus>(["pending", "in_progress", "blocked", "done"]);
 
 function Group({ icon: Icon, title, empty, children, count }: { icon: typeof Ticket; title: string; empty: string; children: ReactNode; count: number }) {

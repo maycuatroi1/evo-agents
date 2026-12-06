@@ -23,7 +23,6 @@ export function ProviderDialog({
 }) {
   const [picked, setPicked] = useState<CatalogProvider | null>(null);
   const [busy, setBusy] = useState(false);
-  // A new opening starts from the catalog again: what was picked goes with the closing.
   const change = (next: boolean) => {
     if (!next) setPicked(null);
     onOpenChange(next);

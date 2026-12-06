@@ -153,8 +153,6 @@ export const policyCompareQuery = (api: ApiSource, project: string, from: number
       call(api().GET("/v1/projects/{project}/policy/compare", { params: { path: { project }, query: { from, ...(to === null ? {} : { to }) } }, signal })),
   });
 
-// Writes: each fetches the session's CSRF header first, as every write of the web does.
-
 export async function answerSample(api: ApiClient, project: string, sampleId: number, result: SampleResult, note: string | null) {
   const headers = await csrfHeaders(api);
   return call(

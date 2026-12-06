@@ -232,8 +232,6 @@ export function stepRepos(steps: readonly PlanStep[]): string[] {
   return [...new Set(steps.map((step) => step.repo).filter((repo): repo is string => repo !== null))].sort();
 }
 
-// Revisions and their diff
-
 export function comparedPair(
   revisions: readonly Pick<PlanRevision, "revision">[],
   from: number | null,

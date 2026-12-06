@@ -68,8 +68,6 @@ export function firstItem(items: readonly SrsItem[]): SrsItem | null {
   return reading.find((item) => item.body.trim() !== "" || CODED_KINDS.has(item.kind)) ?? reading[0] ?? items[0] ?? null;
 }
 
-// Versions
-
 export function shownNumber(doc: Pick<SrsDocument, "versions" | "approved_version" | "latest_version">, asked: number | null) {
   if (asked !== null && doc.versions.some((version) => version.number === asked)) return asked;
   return doc.approved_version ?? doc.latest_version;
@@ -152,8 +150,6 @@ export function mayDecide(owners: readonly string[], viewer: Viewer): boolean {
   return owners.length === 0 || viewer.role === "admin" || owners.some((owner) => owner.toLowerCase() === login);
 }
 
-// The plugin's config: roles and the approval policy
-
 export type Policy = { required: ReviewRole[]; optional: ReviewRole[] };
 type ConfigField = { name: string; value?: unknown };
 
@@ -190,8 +186,6 @@ export function slots(policy: Policy, version: SrsVersion): Slot[] {
   const slot = (role: ReviewRole, required: boolean) => ({ role, required, by: approvals.find((r) => r.role === role) ?? null });
   return [...policy.required.map((role) => slot(role, true)), ...policy.optional.map((role) => slot(role, false))];
 }
-
-// Comments
 
 export type Thread = { root: SrsComment; replies: SrsComment[] };
 

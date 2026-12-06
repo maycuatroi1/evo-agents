@@ -72,7 +72,6 @@ export function BuildHistory({
   empty?: ReactNode;
 }) {
   const t = useTranslations("kg.history");
-  // Builds of a graph that holds chats hide their totals: the columns go when no row has a figure for them.
   const sized = builds.some((build) => build.nodes !== null || build.edges !== null);
   const columns = useMemo(() => {
     const helper = dataTableColumns<KgBuild>();

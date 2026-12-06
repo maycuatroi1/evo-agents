@@ -144,7 +144,7 @@ export function applyEvents(feed: Feed, events: readonly ChatEvent[], me: string
     } else if (event.kind === "member_added" || event.kind === "member_removed") {
       members = true;
     } else if (event.kind === "image_changed" && event.image) {
-      image = event.image; // the latest of the batch is the image now
+      image = event.image;
     }
   }
   return { feed: next, members, image };

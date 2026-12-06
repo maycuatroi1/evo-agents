@@ -41,8 +41,6 @@ export const workersQuery = (api: ApiSource) =>
     queryFn: ({ signal }) => call(api().GET("/v1/workers", { params: { query: { revoked: false } }, signal })),
   });
 
-// Writes, each with the session's X-Evo-CSRF header.
-
 export async function createIdentity(api: ApiClient, project: string, body: BrowserIdentityCreate): Promise<BrowserIdentity> {
   const headers = await csrfHeaders(api);
   return call(api.POST("/v1/projects/{project}/browser-identities", { params: { path: { project } }, headers, body }));

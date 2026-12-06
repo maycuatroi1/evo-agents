@@ -38,7 +38,6 @@ export function NightStrip({ project, status }: { project: string; status: Curat
           label: night.in_window ? t("runsTonight") : t("runsLast"),
           icon: Activity,
           live: night.active_run_id !== null,
-          // Running only while a run of the night shift is in flight; the runs that ended are a plain count.
           tone: night.active_run_id !== null ? "running" : undefined,
           value: night.runs,
           meta:

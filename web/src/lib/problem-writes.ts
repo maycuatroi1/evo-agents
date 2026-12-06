@@ -31,8 +31,6 @@ export function nextProblemCode(problems: readonly Pick<ProjectProblem, "number"
   return `P-${problems.reduce((highest, problem) => Math.max(highest, problem.number), 0) + 1}`;
 }
 
-// Writes: a writer of the project; each fetches the session's CSRF header first, as every write of the web does.
-
 export async function writeProblem(api: ApiClient, project: string, code: string, body: ProblemWrite) {
   const headers = await csrfHeaders(api);
   return call(api.PUT("/v1/projects/{project}/problems/{ref}", { params: { path: { project, ref: code } }, body, headers }));

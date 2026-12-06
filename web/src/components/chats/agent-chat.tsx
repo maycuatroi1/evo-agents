@@ -84,7 +84,6 @@ export function AgentChat({
     setError(null);
     onPick(next);
   };
-  // The chat's head names the agent: the bar over it would say it twice.
   const barFrame = frame === "start" || page.isError;
   const bar = barFrame && (picker || actions !== undefined || back !== undefined);
 

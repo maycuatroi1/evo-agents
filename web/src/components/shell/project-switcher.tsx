@@ -230,7 +230,6 @@ export function ProjectSwitcher() {
               field.current?.focus();
             }}
             onEscapeKeyDown={(event) => {
-              // The first Escape in a field that holds text empties it; the next one closes the switcher.
               if (query && document.activeElement === field.current) {
                 event.preventDefault();
                 setQuery("");

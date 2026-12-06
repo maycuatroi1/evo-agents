@@ -261,7 +261,7 @@ function DeleteSecret({ secret, open, onOpenChange }: { secret: Secret | null; o
   const confirm = async () => {
     if (!secret) return;
     try {
-      await write.mutateAsync(secret.name); // resolves once the list shows the hub's new state
+      await write.mutateAsync(secret.name);
     } catch (error) {
       const failed = failure(error, { 404: t("notFound") });
       if (failed.status === 404) {

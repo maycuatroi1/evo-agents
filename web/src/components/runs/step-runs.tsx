@@ -30,7 +30,6 @@ export function StepRuns({ project, planId, stepKey }: { project: string; planId
   const runsOptions = runsQuery(browserApi, project, stepRunsQuery(planId, stepKey));
   const runs = useQuery(runsOptions);
   const live = hasActiveRuns(runs.data);
-  // The step's runs are the work in progress on its page: the top bar follows them while one is active.
   useLiveQuery(runsOptions, true);
   const ready = useQuery({
     ...readyStepsQuery(browserApi, project, planId),
@@ -41,9 +40,7 @@ export function StepRuns({ project, planId, stepKey }: { project: string; planId
   const dispatched = useDispatchedToast();
   const readiness = ready.data?.steps.find((step) => step.key === stepKey) ?? null;
   const isReady = readiness?.ready === true;
-  // While the plan has a plan run, every step is that run's: Run this step stays locked, and says which run holds it.
   const planRun = ready.data?.plan_run ? { planId: ready.data.plan_id, run: ready.data.plan_run } : null;
-  // D runs this step while it is ready; otherwise D opens the project's Dispatch, as on the project's other pages.
   const dispatchKey = useDispatchShortcut(canDispatch && isReady ? () => setDispatching(true) : null);
 
   return (

@@ -97,7 +97,6 @@ function codeSpans(text: string, found: [number, number][]): void {
     while (i < text.length && text[i] === "`") i++;
     runs.push([start, i - start]);
   }
-  // For each run, the index of the next run of the same length.
   const next = new Int32Array(runs.length).fill(-1);
   const lastOf = new Map<number, number>();
   for (let r = runs.length - 1; r >= 0; r--) {
@@ -162,7 +161,6 @@ export function markedMarkdown(before: string, after: string, budget: Budget = n
   const oldRegions = regions(oldLines);
   const newRegions = regions(newLines);
 
-  // Regions of both versions in one numbering, joined in groups through the lines they keep.
   const shift = oldRegions.list.length;
   // Union-find by size with path halving, iterative: thousands of chained regions neither recurse nor go quadratic.
   const parent = Int32Array.from({ length: shift + newRegions.list.length }, (_, index) => index);
@@ -198,7 +196,6 @@ export function markedMarkdown(before: string, after: string, budget: Budget = n
   }
   const touchedGroups = new Set([...touched].map(find));
 
-  // A group of one table on each side whose header and delimiter rows stay is marked row by row.
   const sameAt = new Map<number, number>();
   for (const line of lines) if (line.kind === "same") sameAt.set((line.oldNo ?? 0) - 1, (line.newNo ?? 0) - 1);
   const members = new Map<number, number[]>();
@@ -252,7 +249,6 @@ export function markedMarkdown(before: string, after: string, budget: Budget = n
     }
   };
 
-  // Changed lines outside any marked region, waiting for the end of their block to be paired.
   let dels: string[] = [];
   let adds: string[] = [];
   const flush = () => {
@@ -287,7 +283,6 @@ export function markedMarkdown(before: string, after: string, budget: Budget = n
       flush();
       if (oldMode === "blocks") emitBlocks(find(a));
       if (newMode === "blocks") emitBlocks(find(b + shift));
-      // A kept line outside the new version's marked blocks still shows.
       if (line.kind === "same" && newMode !== "blocks") out.push(line.text);
       else if (line.kind === "add" && newMode !== "blocks") adds.push(line.text);
       continue;

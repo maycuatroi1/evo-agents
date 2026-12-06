@@ -122,8 +122,6 @@ export const baselineQuery = (api: ApiSource, project: string, slug: string, num
       ),
   });
 
-// Writes, each with the session's CSRF header
-
 export async function createCanvas(api: ApiClient, project: string, body: CanvasIn) {
   const headers = await csrfHeaders(api);
   return call(api.POST("/v1/x/canvas/{project}/canvases", { params: { path: { project } }, body, headers }));

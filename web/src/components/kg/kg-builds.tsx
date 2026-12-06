@@ -26,7 +26,6 @@ import { KgHeader } from "./kg-header";
 import { OptimizeButton } from "./optimize-button";
 import { useNow } from "./use-now";
 
-// The graph's shape loads on demand, with its own read (GET /v1/kg/{project}/shape).
 const Shape = dynamic(() => import("./graph-shape").then((module) => module.GraphShapeSection));
 
 const BuildActivity = dynamic(() => import("./build-activity").then((module) => module.BuildActivity));
@@ -125,7 +124,6 @@ function Overview({ project, data, graphError }: { project: string; data: KgBuil
 
 export function KgBuildsPage({ project, errors }: { project: string; errors: KgBuildsErrors }) {
   const tStates = useTranslations("states");
-  // Builds in progress are the page's live work: the top bar follows their query while it polls.
   const builds = useHubQuery(kgBuildsQuery(browserApi, project), errors.builds, { live: true });
   if (builds.status === "error" && builds.error.status === 404) {
     return (

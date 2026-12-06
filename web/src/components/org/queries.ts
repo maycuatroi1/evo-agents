@@ -77,8 +77,6 @@ export const stopPreviewQuery = (api: ApiSource, target: StopSet) =>
     staleTime: 0,
   });
 
-// Writes, each with the session's X-Evo-CSRF header.
-
 export type OrgWrite =
   | { kind: "createUnit"; body: UnitCreate }
   | { kind: "editUnit"; slug: string; body: UnitEdit }

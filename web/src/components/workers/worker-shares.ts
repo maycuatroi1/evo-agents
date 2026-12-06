@@ -27,8 +27,6 @@ export function doctorVerdict(entry: Pick<WorkerShares, "doctor_at" | "doctor_hi
   return { state: "ok" };
 }
 
-// Writes, each with the session's X-Evo-CSRF header.
-
 export async function addWorkerUnit(api: ApiClient, id: number, slug: string): Promise<WorkerShares> {
   const headers = await csrfHeaders(api);
   return call(api.PUT("/v1/org/workers/{worker_id}/units/{slug}", { params: { path: { worker_id: id, slug } }, headers }));

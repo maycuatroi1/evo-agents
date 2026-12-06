@@ -66,13 +66,11 @@ export function ChatHome({
   const params = useSearchParams();
   const [wanted, setWanted] = useState<string | null>(() => params.get(AGENT_PARAM));
   const [task, setTask] = useState<number | null>(() => taskOf(params.get(TASK_PARAM)));
-  // Under 768 px the rail and the main pane take turns: a task named in the address opens on its own.
   const [view, setView] = useState<"rail" | "main">(() => (taskOf(params.get(TASK_PARAM)) === null ? "rail" : "main"));
   const [compose, setCompose] = useState(0);
   const main = useRef<HTMLElement>(null);
   const state = useHubQuery({ ...chatAgentsQuery(browserApi), enabled: chatsOn }, initialError);
 
-  // New task: the direct chat's composer takes the focus once the pane draws it.
   useEffect(() => {
     if (compose === 0) return;
     let frames = 0;

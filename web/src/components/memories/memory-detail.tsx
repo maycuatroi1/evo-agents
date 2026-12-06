@@ -95,7 +95,6 @@ function Detail({
 }) {
   const t = useTranslations("memories");
   const viewing = revision !== null && revision !== memory.revision ? revision : null;
-  // The project's first location restricts nothing; badges leave it out. Without the project they show it all.
   const project = useHubQuery({
     ...projectQuery(browserApi, scope.kind === "project" ? scope.project : ""),
     enabled: scope.kind === "project",

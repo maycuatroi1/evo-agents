@@ -76,7 +76,7 @@ export const memorySearchQuery = (
       const query = { ...scopeQuery(scope), ...agentQuery(agent), q, limit: SEARCH_LIMIT, ...(location ? { location } : {}) };
       return (await call(api().GET("/v1/memories/search", { params: { query }, signal }))).items;
     },
-    placeholderData: keepPreviousData, // the last results stay while the next query runs, instead of a skeleton
+    placeholderData: keepPreviousData,
   });
 
 export const memoryQuery = (api: ApiSource, id: number) =>

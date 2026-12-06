@@ -34,7 +34,6 @@ function importGraph() {
   return graph;
 }
 
-// Strongly connected components with more than one file (or a file importing itself), by Tarjan's algorithm.
 function cycles(graph) {
   const index = new Map();
   const low = new Map();
@@ -71,7 +70,6 @@ function cycles(graph) {
   return found;
 }
 
-// One closed path through a component, for the message: the shortest way from its first file back to itself.
 function cyclePath(graph, component) {
   const members = new Set(component);
   const start = component[0];
@@ -100,7 +98,6 @@ function git(...args) {
   return result.status === 0 ? result.stdout.trim() : null;
 }
 
-// The baseline on main, or a string saying why there is none to compare with.
 function mainBaseline() {
   const ref = process.env.STRUCTURE_BASE_REF || "origin/main";
   const commitOf = () => git("rev-parse", "--verify", "--quiet", `${ref}^{commit}`);

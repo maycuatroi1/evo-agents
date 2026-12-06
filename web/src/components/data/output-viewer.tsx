@@ -38,7 +38,6 @@ export function OutputViewer<F extends ViewedFile>({ outputs, openId, onOpenChan
   const current = index >= 0 ? outputs[index] : null;
   if (current && current !== last) setLast(current);
   const output = current ?? last;
-  // An image's zoom belongs to the image shown: another output starts fitted.
   const [zoomOf, setZoomOf] = useState({ id: -1, zoom: 1 });
   const zoom = output && zoomOf.id === output.id ? zoomOf.zoom : 1;
   const setZoom = (next: number) => output && setZoomOf({ id: output.id, zoom: next });

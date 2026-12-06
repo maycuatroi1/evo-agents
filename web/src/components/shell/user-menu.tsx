@@ -79,7 +79,7 @@ export function UserMenu() {
       window.location.assign(LOGIN_PATH);
     } catch (error) {
       if (isApiError(error) && error.kind === "unauthorized") {
-        window.location.assign(LOGIN_PATH); // already signed out
+        window.location.assign(LOGIN_PATH);
         return;
       }
       setFailed(true);

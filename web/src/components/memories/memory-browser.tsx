@@ -105,7 +105,6 @@ function Memories({
   const [read, setFilters] = useFilters();
   const filters = scope.kind === "project" ? read : { ...read, agent: null }; // a personal memory has no agent
   const searching = filters.q.length > 0;
-  // One of the two runs: the whole list, or the search (narrowed to a location on the server).
   const list = useHubQuery(
     { ...memoryListQuery(browserApi, scope, filters.agent), enabled: !searching },
     searching ? null : initialError,
@@ -169,7 +168,6 @@ function MemoryList({
   const items = state.status === "success" ? state.data.items : null;
   const agents = useAgentOptions(isProject ? scope.project : null, filters.agent, t("facets.shared"));
 
-  // No memory at all and no filter (an agent's list is a filter: its empty table keeps the facet to go back): the page says what memories are, without a toolbar over nothing.
   if (items !== null && items.length === 0 && !isFiltered(filters)) {
     return (
       <>

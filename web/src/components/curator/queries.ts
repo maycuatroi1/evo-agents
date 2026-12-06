@@ -141,7 +141,7 @@ export const proposalsQuery = (api: ApiSource, project: string, query: ProposalQ
           signal,
         }),
       ),
-    placeholderData: keepPreviousData, // the last page stays on screen while the next filter or page loads
+    placeholderData: keepPreviousData,
     refetchInterval: CURATOR_IDLE_MS,
   });
 
@@ -223,8 +223,6 @@ export const transcriptLinesQuery = (api: ApiSource, project: string, session: s
       ),
     staleTime: Infinity, // the lines a part holds never change
   });
-
-// Writes, each with the session's X-Evo-CSRF header.
 
 export async function pauseCurator(api: ApiClient, project: string): Promise<CuratorStatus> {
   const headers = await csrfHeaders(api);

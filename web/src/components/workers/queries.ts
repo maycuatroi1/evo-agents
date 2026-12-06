@@ -112,8 +112,6 @@ export const poolTokensQuery = (api: ApiSource, name: string) =>
     refetchInterval: 30_000,
   });
 
-// Writes, each with the session's X-Evo-CSRF header.
-
 export async function createPool(api: ApiClient, body: PoolRequest): Promise<Pool> {
   const headers = await csrfHeaders(api);
   return call(api.POST("/v1/worker-pools", { body, headers }));

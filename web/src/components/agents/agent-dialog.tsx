@@ -93,7 +93,6 @@ function AgentForm({
   const creating = agent === null;
 
   useEffect(() => onPending(pending), [pending, onPending]);
-  // The picked image, shown before it is sent; its object URL is let go once another is picked or the form closes.
   const preview = useMemo(() => (file ? URL.createObjectURL(file) : null), [file]);
   useEffect(() => () => (preview ? URL.revokeObjectURL(preview) : undefined), [preview]);
 

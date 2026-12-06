@@ -219,7 +219,6 @@ export function useAnswerForm(
     if (answer.isPending || credential.pending) return;
     const found = answerProblem(option, text, isHubDecision(decision), optionWaits(decision, option));
     setProblem(found);
-    // Focus goes where the answer needs work: the first option, or the field (`AnswerFields` gives them these ids).
     if (found === "empty" || found === "option") return document.getElementById(`${ids}-options`)?.querySelector<HTMLInputElement>("input")?.focus();
     if (found === "long" || found === "waits") return document.getElementById(`${ids}-text`)?.focus();
     if (credential.blocks(option, text) || credential.send(option, text)) return;
@@ -312,7 +311,6 @@ export function DecisionCard({
   const parksAt = useParksAt(decision, knownParksAt);
   const level: HeadingLevel = where === "inbox" ? 2 : 3;
   const open = decision.state === "open";
-  // A wait asks nobody anything: its panel says what it waits for instead (web/DESIGN.md, The wait panel).
   if (isWait(decision)) {
     return <WaitCard decision={decision} where={where} headingRef={headingRef} flush={flush} parkedAt={parkedAt ?? null} inThread={inThread} onAnswered={onAnswered} onConflict={onConflict} />;
   }

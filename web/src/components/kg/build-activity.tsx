@@ -19,7 +19,6 @@ export type Activity =
 
 export function buildActivity(builds: readonly KgBuild[]): Activity {
   const running = builds.find((build) => build.status === "running");
-  // Newest first: the oldest queued build is the next to run.
   const queued = builds.filter((build) => build.status === "queued");
   if (running) return { kind: "running", build: running, waiting: queued.length };
   const next = queued.at(-1);

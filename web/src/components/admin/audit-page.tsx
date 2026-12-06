@@ -166,7 +166,6 @@ export function AdminAudit({ initialError }: { initialError: ApiErrorInfo | null
     ...(view.from ? [{ label: t("from"), value: view.from }] : []),
     ...(view.to ? [{ label: t("to"), value: view.to }] : []),
   ];
-  // The number of results, while they fit on one page; otherwise the pager under the list says which page this is.
   const count =
     state.status === "success" && view.cursor === "" && state.data.next_cursor === null
       ? t("count", { count: state.data.items.length })

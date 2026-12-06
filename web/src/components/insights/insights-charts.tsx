@@ -292,7 +292,6 @@ export function TokensChart({ rows, label }: ChartProps) {
   const tooltip = (props: TooltipContentProps) => {
     const row = rowOf(props);
     if (!row) return null;
-    // Top of the stack first, as the column reads from the top.
     const lines: TooltipLine[] = [...TOKEN_SERIES]
       .reverse()
       .map((key) => ({ id: key, series: key, label: t(key), value: format.count(row[key]), mark: "bar" }));

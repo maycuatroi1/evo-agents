@@ -127,7 +127,6 @@ export function ThisBrowser({ config: state, devices, className }: { config: Con
       try {
         subscription = await subscribe(config!.vapid_public_key!);
       } catch (caught) {
-        // A DOMException (AbortError, NotAllowedError) says why in its message.
         const message = typeof caught === "object" && caught !== null && "message" in caught ? String(caught.message) : String(caught);
         setError({ text: t("enableFailed"), detail: t("subscribeFailed", { message }), requestId: null, status: 0 });
         return;

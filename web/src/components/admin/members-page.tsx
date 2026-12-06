@@ -32,7 +32,6 @@ import { GrantDialog, type GrantPreset } from "./grant-dialog";
 import { useUrlView } from "./url-state";
 import { When } from "./when";
 
-// On a phone the login (a link to the member's page) and the grants are what matters; the rest is a tap away.
 const NARROW_HIDDEN = {
   active_tokens: "hidden md:table-cell",
   last_seen: "hidden lg:table-cell",
@@ -166,7 +165,6 @@ function MembersTable({ users, onGrant }: { users: AdminUser[]; onGrant: (login:
       initialSorting={[{ id: "login", desc: false }]}
       columnClassNames={NARROW_HIDDEN}
       testId="members-table"
-      // On a phone: the login opening the member's page (grants, tokens and Grant access are there), and their access.
       mobile={(user) => ({
         title: user.login,
         titleText: user.login,

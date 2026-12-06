@@ -63,8 +63,6 @@ export const policiesQuery = (api: ApiSource) =>
     queryFn: ({ signal }) => call(api().GET("/v1/account-policies", { signal })),
   });
 
-// Writes, each with the session's X-Evo-CSRF header.
-
 export async function changeAccount(api: ApiClient, name: string, body: AccountChange): Promise<Account> {
   const headers = await csrfHeaders(api);
   return call(api.PATCH("/v1/accounts/{name}", { params: { path: { name } }, body, headers }));

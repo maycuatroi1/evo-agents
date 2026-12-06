@@ -93,7 +93,6 @@ export function TracePreview({
 }) {
   const t = useTranslations("runs.detail.preview");
   const id = useId();
-  // The main agent's rows: a subagent's own are in its profile.
   const items = useMemo(() => groupByIntent(buildTrace(eventsOfAgent(events, null))), [events]);
   const calls = countCalls(items);
   const recent = useMemo(

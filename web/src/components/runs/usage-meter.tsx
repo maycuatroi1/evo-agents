@@ -44,12 +44,10 @@ export function UsageMeter({ run, events }: { run: Pick<Run, "usage" | "state" |
   const figures = usage?.figures ?? null;
   const total = figures ? totalTokens(figures) : 0;
   const share = figures ? shares(figures) : null;
-  // A part that is there but rounds to 0.0 % says so, rather than 0 %.
   const percent = (part: UsagePart) =>
     figures && share && figures[part] > 0 && share[part] < 0.1 ? t("tiny") : format.number(share?.[part] ?? 0, { maximumFractionDigits: 1 });
 
   const reportedAny = figures !== null && share !== null;
-  // Before the first report, or when none came, no card: the page shows what there is.
   if (!reportedAny) return null;
 
   return (

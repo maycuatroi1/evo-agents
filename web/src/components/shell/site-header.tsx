@@ -70,7 +70,6 @@ function useCrumbs(): Crumb[] {
     pluginPage ? decodeURIComponent(parts[4] ?? "") : undefined,
   );
   if (parts[0] === "p" && parts[1] && pluginPage) {
-    // A plugin's page names itself as its menu item does, after the project.
     const project = decodeURIComponent(parts[1]);
     const crumbs: Crumb[] = [{ label: project, href: projectHref(project) }];
     const page: Crumb = { label: pageTitle ?? itemLabel(parts[4] ?? parts[3] ?? "") };
@@ -84,7 +83,6 @@ function useCrumbs(): Crumb[] {
   if (parts[0] === "p" && parts[1]) {
     const project = decodeURIComponent(parts[1]);
     const section = PROJECT_NAV.find((item) => item.segment !== "" && item.segment === parts[2]);
-    // The kit's trail starts at the project (Home and the other projects are in the sidebar and the switcher).
     const crumbs: Crumb[] = [{ label: project }];
     if (section) {
       crumbs[0].href = projectHref(project);
@@ -95,11 +93,8 @@ function useCrumbs(): Crumb[] {
           label: itemLabel(parts[3]),
           href: parts[4] ? projectHref(project, `${section.segment}/${parts[3]}`) : undefined,
         });
-        // An agent goes by its handle, as everywhere else: @handle.
         if (section.segment === "agents") crumbs[2].label = `@${itemLabel(parts[3])}`;
-        // A run's diff is the one page below an item that names itself in the trail.
         if (section.segment === "runs" && parts[4] === "diff" && !parts[5]) crumbs.push({ label: t("runDiff") });
-        // The Curator's pages name themselves (Proposals, History, Charter), and a proposal is #id below Proposals.
         const curatorPage = section.segment === "curator" && Object.hasOwn(CURATOR_CRUMBS, parts[3]) ? CURATOR_CRUMBS[parts[3]] : undefined;
         if (curatorPage) {
           crumbs[2].label = t(curatorPage);
@@ -107,23 +102,19 @@ function useCrumbs(): Crumb[] {
         }
         const mergePage = section.segment === "merge-queue" && Object.hasOwn(MERGE_QUEUE_CRUMBS, parts[3]) ? MERGE_QUEUE_CRUMBS[parts[3]] : undefined;
         if (mergePage) crumbs[2].label = t(mergePage);
-        // A work item of the Loop goes by its number under the Loop: /loop/items/12 is #12.
         if (section.segment === "loop" && parts[3] === "items" && parts[4]) crumbs[2] = { label: itemLabel(parts[4]) };
       }
     }
     return crumbs;
   }
   if (parts[0] === "admin") return adminCrumbs(parts.slice(1), t("admin"), tAdmin);
-  // The visitor's own settings, which the user menu opens: Settings, then the page.
   const settingsPage = parts[0] === "settings" && Object.hasOwn(SETTINGS_CRUMBS, parts[1] ?? "") ? SETTINGS_CRUMBS[parts[1]] : undefined;
   if (settingsPage) return [{ label: t("groups.settings") }, { label: tMenu(settingsPage) }];
   const hub = [...HOME_NAV, ...HUB_NAV].find((item) => item.href !== "/" && parts[0] === item.href.slice(1));
-  // The pools live under Workers: Workers, Pools, then the pool by its name.
   if (hub && parts[0] === "workers" && parts[1] === "pools") {
     const pools = { label: t("pools"), href: parts[2] ? "/workers/pools" : undefined };
     return [{ label: t(hub.label), href: hub.href }, pools, ...(parts[2] ? [{ label: itemLabel(parts[2]) }] : [])];
   }
-  // A machine lives under Workers: Workers, then the machine by its hostname once its page has read it.
   if (hub && parts[0] === "workers" && parts[1] === "machines" && parts[2]) {
     return [{ label: t(hub.label), href: hub.href }, { label: named ?? itemLabel(parts[2]) }];
   }

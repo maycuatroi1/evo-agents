@@ -212,7 +212,6 @@ export function useChatFeed({
     };
   }, [chatId, apply]);
 
-  // What the page shows while it is in view is read: tell the hub, and drop the chat's unread count in the list.
   const lastSeq = feed.lastSeq;
   const told = useRef(page.chat.last_read_seq);
   useEffect(() => {

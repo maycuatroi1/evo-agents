@@ -56,7 +56,6 @@ export function useRunOutputs({
   const active = isActiveState(run.state);
   const query = useQuery(runOutputsQuery(browserApi, run.project, run.id, active));
 
-  // The hub's notes of outputs recorded or deleted: one more than the page knew reads the outputs again.
   const notes = useMemo(() => events.reduce((count, event) => count + (isOutputNote(event) ? 1 : 0), 0), [events]);
   const known = useRef<number | null>(null);
   useEffect(() => {
@@ -67,7 +66,6 @@ export function useRunOutputs({
   const outputs = query.data?.outputs;
   const index = useMemo(() => (outputs ? buildOutputIndex(outputs, events) : null), [outputs, events]);
 
-  // The viewer moves through the list it was opened on, as the hub holds it now (a deleted file leaves it).
   const [listIds, setListIds] = useState<readonly number[]>([]);
   const list = useMemo(() => {
     const byId = index?.byId;

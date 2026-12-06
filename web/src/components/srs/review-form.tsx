@@ -72,7 +72,6 @@ export function ReviewForm({
   const [busy, setBusy] = useState(false);
   const [missingNote, setMissingNote] = useState(false);
   const [refused, setRefused] = useState<WriteFailure | null>(null);
-  // Locked, Approve is never the one taken; it is again once the lock goes, unless the reviewer picked the other.
   const chosen: Decision = lock && decision === "approve" ? "request_changes" : decision;
 
   const submit = async (event: FormEvent) => {

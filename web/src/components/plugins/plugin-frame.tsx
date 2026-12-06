@@ -104,7 +104,6 @@ export function PluginFrame({
     };
     const host: Host = {
       context,
-      // A page's own frame never gets less than its least height; a panel shrinks to nothing.
       resize: (next) => setHeight(panel ? next : Math.max(next, FRAME_HEIGHT.min)),
       minHeight: panel ? 0 : FRAME_HEIGHT.min,
       granted: () => grantOf(client, project, plugin.name),

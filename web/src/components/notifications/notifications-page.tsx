@@ -43,9 +43,7 @@ function PageSkeleton() {
 }
 
 function Settings({ settings, config, devices }: { settings: NotificationSettings; config: ConfigState; devices: DevicesState }) {
-  // A member with no chat channel linked has nothing to set for the channels: their cards stay out.
   const hasChannels = (settings.channel_tiers ?? []).length > 0;
-  // Without push's own tiers on the left, the lock screen and the notices move there to keep the columns even.
   const lockScreen = <LockScreenCard settings={settings} className="order-4 lg:order-none" />;
   const notices = <NoticesCard settings={settings} className="order-6 lg:order-none" />;
   return (

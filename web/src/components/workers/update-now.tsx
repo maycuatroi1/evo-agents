@@ -68,7 +68,7 @@ function Controls({ worker, offer }: { worker: Worker; offer: UpdateNowOffer }) 
   const run = async () => {
     if (write.isPending || blocked) return;
     try {
-      await write.mutateAsync(ask); // resolves once the worker queries were reloaded
+      await write.mutateAsync(ask);
     } catch (error) {
       const failed = failure(error, { 409: t("refused") });
       if (failed.status === 404 || failed.status === 409) {

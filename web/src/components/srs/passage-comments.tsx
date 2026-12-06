@@ -118,14 +118,12 @@ export function usePassageComments({
   const [places, setPlaces] = useState<Map<number, Range | null>>(new Map());
   const signature = threads.map(({ root }) => `${root.id}:${root.resolved_at ?? ""}`).join(",");
 
-  // Find each passage again once the text is drawn, and whenever the threads change.
   useEffect(() => {
     const frame = requestAnimationFrame(() => setPlaces(located(container, threads)));
     return () => cancelAnimationFrame(frame);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- threads is rebuilt each render; its signature says when it changed
   }, [container, signature, version, itemKey]);
 
-  // Highlight the passages of open threads, the active one apart.
   useEffect(() => {
     const css = registry();
     if (!css) return;
@@ -142,7 +140,6 @@ export function usePassageComments({
     // eslint-disable-next-line react-hooks/exhaustive-deps -- as above
   }, [places, active, signature]);
 
-  // Scroll to the thread a link names.
   useEffect(() => {
     if (!focus || !comments.data) return;
     document.getElementById(`srs-passage-thread-${focus}`)?.scrollIntoView({ block: "center" });

@@ -33,8 +33,6 @@ export const secretsQuery = (api: ApiSource) =>
     queryFn: ({ signal }) => call(api().GET("/v1/secrets", { signal })),
   });
 
-// Writes, each with the session's X-Evo-CSRF header.
-
 export async function putSecret(api: ApiClient, name: string, body: SecretWrite): Promise<SecretWritten> {
   const headers = await csrfHeaders(api);
   return call(api.PUT("/v1/secrets/{name}", { params: { path: { name } }, body, headers }));

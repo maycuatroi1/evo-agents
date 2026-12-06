@@ -85,7 +85,6 @@ export function TelegramDialog({
   const status = useQuery({ ...telegramQuery(browserApi, open && pending), enabled: open });
   const view: TelegramView | null = status.data ? telegramView(status.data, link, now) : null;
 
-  // The chat got linked while the link waited: say so once, and forget the link.
   const announced = useRef<string | null>(null);
   useEffect(() => {
     if (view !== "linked" || link === null || announced.current === link.url) return;

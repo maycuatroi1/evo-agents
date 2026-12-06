@@ -57,14 +57,11 @@ export function DocPanel({
   const markdown = textKind(latest?.file ?? { name, media_type: "" }) === "markdown";
   const changeMode: DocMode = markdown ? "tracked" : "lines";
 
-  // The version shown (null: the latest) and the one it is compared with (null: the one right before it).
   const [shownKey, setShownKey] = useState<string | null>(null);
   const [baseKey, setBaseKey] = useState<string | null>(null);
-  // The view the reader picked; until then a document with an earlier version shows its changes.
   const [picked, setPicked] = useState<DocMode | null>(null);
   const [reloaded, setReloaded] = useState(false);
   const [seenLatest, setSeenLatest] = useState<string | null>(latestKey);
-  // A new version came while the panel is open: it moves to it and shows what changed against the one shown.
   if (latestKey !== seenLatest) {
     setSeenLatest(latestKey);
     if (latestKey !== null && seenLatest !== null && versions.some((version) => version.key === seenLatest)) {

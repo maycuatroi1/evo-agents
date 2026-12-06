@@ -107,7 +107,6 @@ function SkillsTable({ skills, place, repos }: { skills: Skill[]; place: SkillPl
       initialSorting={[{ id: "name", desc: false }]}
       columnClassNames={NARROW_HIDDEN}
       testId="skills-table"
-      // On a phone: the skill's name opening it, its latest version, and what it is for.
       mobile={(skill) => ({
         title: skill.name,
         titleText: skill.name,

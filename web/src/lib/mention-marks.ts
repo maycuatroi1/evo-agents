@@ -64,7 +64,6 @@ export function plainMentions(text: string, marks: readonly MentionMark[]): stri
 
 type MdNode = { type: string; value?: string; children?: MdNode[]; data?: Record<string, unknown> };
 
-// Where a name is not a mention: code, a link's or an image's text, raw HTML (shown as text).
 const LEFT = new Set(["code", "inlineCode", "link", "linkReference", "image", "imageReference", "html", "definition"]);
 
 // A value of a chat message the hub kept as the sender's secret, named in its place (evo_agents/hub/chat_secrets.py).

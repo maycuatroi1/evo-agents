@@ -25,7 +25,7 @@ export function adminCrumbs(rest: string[], adminLabel: string, sectionLabel: (s
   const crumbs: Crumb[] = [{ label: adminLabel, href: "/admin" }, { label: sectionLabel(section) }];
   if ((section === "members" || section === "plugins") && item) {
     crumbs[1].href = `/admin/${section}`;
-    crumbs.push({ label: decodeURIComponent(item) }); // the current page: no link
+    crumbs.push({ label: decodeURIComponent(item) });
   }
   return crumbs;
 }

@@ -11,8 +11,6 @@ import {
   TAKEOVER_STATES,
 } from "./queries";
 
-// The stepper.
-
 export const PHASES = ["queued", "leased", "running", "verifying", "review", "done"] as const;
 export type Phase = (typeof PHASES)[number];
 
@@ -89,8 +87,6 @@ export function stepperModel(run: StepperRun, moves: readonly RunMove[]): Steppe
   };
 }
 
-// The timeline: the stepper with the time spent between its phases.
-
 export type PhaseTone = "done" | "current" | "queued" | "waiting" | "review" | "success" | "failed" | "ended" | "todo";
 
 export type TimelinePhase = {
@@ -156,8 +152,6 @@ export function timelineModel(run: TimelineRun, moves: readonly RunMove[], now: 
   return { phases, ended };
 }
 
-// The owner's controls.
-
 export type Ask = "offer" | "asked" | "none";
 
 export type RunControls = {
@@ -215,8 +209,6 @@ export function runControls(run: ControlRun, viewer: RunViewer | null): RunContr
   };
 }
 
-// Facts.
-
 export function utf8Bytes(text: string): number {
   return new TextEncoder().encode(text).length;
 }
@@ -272,8 +264,6 @@ export function readVerify(value: unknown): VerifyResult[] {
 export function shortSha(sha: string): string {
   return sha.slice(0, 7);
 }
-
-// The chat of an author run.
 
 type ChatState = Pick<RunChat, "status" | "state">;
 

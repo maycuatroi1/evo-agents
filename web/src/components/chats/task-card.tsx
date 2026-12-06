@@ -16,7 +16,6 @@ export function TaskCard({ work, onOpen }: { work: WorkCard; onOpen: (chatId: nu
   const money = useMoney();
   const time = useWorkTime();
   const id = useId();
-  // Before its first hand-off the work has no chat of its own yet: the card says how it goes, and opens nothing.
   const chatId = work.work_chat_id;
   return (
     <section

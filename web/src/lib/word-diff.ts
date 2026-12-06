@@ -34,7 +34,6 @@ export function diffWords(before: string, after: string, budget: Budget = newBud
   if (middle === null) return null;
   const script: DiffKind[] = [...new Array<DiffKind>(head).fill("same"), ...middle, ...new Array<DiffKind>(tail).fill("same")];
 
-  // Runs of the script: an unchanged run of words, or a changed run with its removed and added text.
   type Run = { same: string } | { del: string; add: string };
   const runs: Run[] = [];
   let i = 0;
@@ -60,7 +59,6 @@ export function diffWords(before: string, after: string, budget: Budget = newBud
     runs.push({ del, add });
   }
 
-  // A run of white space alone between two changed runs joins them.
   const joined: Run[] = [];
   for (let k = 0; k < runs.length; k++) {
     const run = runs[k];

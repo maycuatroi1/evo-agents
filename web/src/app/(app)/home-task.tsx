@@ -45,7 +45,6 @@ export function HomeTask({ chatId }: { chatId: number }) {
 
 function HomeTaskLine(props: ChatLineProps) {
   const chatId = props.chat.id;
-  // The card HomeTask reads: shared, so this reads nothing more.
   const work = useQuery(workCardQuery(browserApi, chatId));
   const card = work.data ?? null;
   const project = card?.system.project ?? null;

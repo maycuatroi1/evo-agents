@@ -132,7 +132,6 @@ export function layoutPlanGraph(steps: readonly PlanStep[], sizes: GraphSizes = 
   const byRow = new Map<number, GraphNode[]>();
   for (const node of nodes) byRow.set(node.row, [...(byRow.get(node.row) ?? []), node]);
 
-  // A lane through `row` at `x`, moved beside the step in the way should dagre's lane ever touch one.
   const lane = (row: number, x: number): number => {
     const boxes = byRow.get(row) ?? [];
     let at = x;
@@ -171,7 +170,6 @@ export function layoutPlanGraph(steps: readonly PlanStep[], sizes: GraphSizes = 
     });
   });
 
-  // A lane may run left of the leftmost step: shift everything so the drawing starts at x 0.
   const lanes = [...drawn.values()].flat();
   const shift = Math.min(0, ...lanes.map((p) => p.x));
   if (shift < 0) {

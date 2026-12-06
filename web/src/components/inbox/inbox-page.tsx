@@ -96,13 +96,11 @@ export function InboxPage({ initialError }: { initialError: ApiErrorInfo | null 
   const t = useTranslations("inbox");
   const { filters, href, replace, push } = useInboxUrl();
   const viewer = useInboxViewer();
-  // The page's main query: the top bar says from it whether the Inbox is current (every 10 seconds).
   const { state, stale } = usePagedQuery(notificationsQuery(browserApi, inboxQuery(filters)), initialError, { live: true });
   const count = useQuery(notificationCountQuery(browserApi));
   const markRead = useMarkRead();
   const markUnread = useMarkUnread();
   const readFailure = useReadFailure();
-  // What is being marked read: one notification (its id), all of them, or the unread ones of a run's row (its key).
   const [reading, setReading] = useState<ReadMarker | null>(null);
   const list: NotificationList | null = state.status === "success" ? state.data : null;
   const selected = filters.decision;

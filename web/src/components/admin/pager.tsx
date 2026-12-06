@@ -36,7 +36,7 @@ function PageButton({ unavailable, onClick, ...props }: ComponentProps<typeof Bu
 
 export function Pager({ label, page, count, hasNext, canGoBack, atStart, busy, onNext, onPrevious, onFirst }: PagerProps) {
   const t = useTranslations("admin.pager");
-  if (atStart && !hasNext && !busy) return null; // one page: nothing to turn
+  if (atStart && !hasNext && !busy) return null;
   return (
     <nav aria-label={t("label", { what: label })} className="flex flex-wrap items-center justify-between gap-3" data-testid="pager">
       <p className="flex items-center gap-2 text-sm text-muted-foreground" aria-live="polite" aria-atomic="true">

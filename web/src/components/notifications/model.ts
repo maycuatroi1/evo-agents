@@ -30,8 +30,6 @@ export function tierBody(kind: TierKind, choice: TierChoice): NotificationSettin
   return { tiers: [{ kind, tier: choice === DEFAULT_CHOICE ? null : choice }] };
 }
 
-// The schedule
-
 export const TIME_OF_DAY = /^([01][0-9]|2[0-3]):[0-5][0-9]$/;
 export const TIME_ZONE = /^[A-Za-z][A-Za-z0-9_+-]*(\/[A-Za-z0-9_+-]+)*$/;
 export const MAX_TIME_ZONE_CHARS = 64;

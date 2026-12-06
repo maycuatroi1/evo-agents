@@ -131,7 +131,6 @@ function MachineNeed({ item, workers }: { item: MachineNeedItem; workers: Worker
       disk.totalGb === null
         ? t("diskFigureNoTotal", { free: gb(disk.freeGb) })
         : t("diskFigure", { free: gb(disk.freeGb), total: gb(disk.totalGb, 0) });
-    // What the cleanup command would free, when its daemon says (web/DESIGN.md, Machine page).
     const unused = dockerUnusedGb(machine.disk);
     figure = unused !== null && unused >= 0.1 ? `${free} ${t("dockerKeeps", { unused: gb(unused) })}` : free;
   } else if (state === "held_memory" && memory) {

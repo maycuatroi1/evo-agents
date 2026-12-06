@@ -1,7 +1,3 @@
-// Removes what the comment rules of AGENTS.md always remove from web sources: JSDoc and block comments, runs of two
-// or more `//` lines, and every comment of a test. Lone one-line comments are left for a reader to judge. Rerunning
-// it changes nothing.
-// Usage: node scripts/strip-comments.mjs [--check] PATH...
 import { readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { parseArgs } from "node:util";

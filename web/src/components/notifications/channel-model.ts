@@ -122,8 +122,6 @@ export function withPending(cell: TierCell, pending: ChannelTierValue | null): T
   return pending === null ? cell : { ...cell, tier: pending, chosen: true };
 }
 
-// Digest times
-
 export type DigestProblem = "time" | "twice" | "none";
 
 export function digestProblem(times: readonly string[]): DigestProblem | null {
@@ -150,8 +148,6 @@ export function nextDigestTime(times: readonly string[]): string {
   const candidate = `${String(hour).padStart(2, "0")}${last.slice(2)}`;
   return hour > 23 || times.includes(candidate) ? NEW_DIGEST_TIME : candidate;
 }
-
-// Quiet channels, projects
 
 export function quietChannelChoices(tiers: readonly ChannelTier[]): string[] {
   return [PUSH_CHANNEL, ...channelsOf(tiers).filter((channel) => channel !== PUSH_CHANNEL)];

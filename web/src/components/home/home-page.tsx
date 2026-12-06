@@ -142,7 +142,6 @@ function MissionControl({ overview, viewer, today }: { overview: Overview; viewe
 export function HomePage({ initialError, todayError = null }: { initialError: ApiErrorInfo | null; todayError?: ApiErrorInfo | null }) {
   const t = useTranslations("home");
   const { data: me } = useQuery(whoamiQuery(browserApi));
-  // The page's main query: the top bar says from it whether Today is current.
   const state = useHubQuery({ ...overviewQuery(browserApi), refetchInterval: homeRefreshInterval }, initialError, { live: true });
   const today = useHubQuery(todayQuery(browserApi), todayError);
   return (

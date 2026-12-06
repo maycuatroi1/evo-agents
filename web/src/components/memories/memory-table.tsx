@@ -74,7 +74,6 @@ export function MemoryTable({
         cell: (info) => {
           const row = info.row.original;
           const { title, description } = memoryTitle(row.name, row.body);
-          // One line under the title: what the memory is about, or its file name when the title is not the name.
           const sub = description ?? (title !== row.name ? <span className="font-mono">{row.name}</span> : null);
           return (
             <CellMain sub={sub} subTitle={description ?? row.name}>
@@ -123,7 +122,7 @@ export function MemoryTable({
           </div>
         ),
       }),
-    ]).filter((column) => scope.kind === "project" || column.id !== "label"); // a personal memory has no label
+    ]).filter((column) => scope.kind === "project" || column.id !== "label");
   }, [t, format, scope, unrestricted, agent]);
 
   return (
@@ -136,7 +135,6 @@ export function MemoryTable({
       initialSorting={ranked ? [] : [{ id: "updated", desc: true }]}
       columnClassNames={NARROW_HIDDEN}
       testId="memories-table"
-      // On a phone: the memory's title opening it, its type (or, for an agent's, where it stands), and what it is about.
       mobile={(row) => {
         const { title, description } = memoryTitle(row.name, row.body);
         return {

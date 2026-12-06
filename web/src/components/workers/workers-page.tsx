@@ -22,7 +22,6 @@ import { Summary, WorkerList } from "./workers-list";
 
 export function WorkersPage({ initialError }: { initialError: ApiErrorInfo | null }) {
   const t = useTranslations("workers");
-  // The page's main query: the top bar says from it whether the page is current (every 10 seconds).
   const state = useHubQuery(workersQuery(browserApi), initialError, { live: true });
   const machines = useHubQuery(machinesQuery(browserApi), initialError);
   const [view] = usePageView();
@@ -58,7 +57,6 @@ export function WorkersPage({ initialError }: { initialError: ApiErrorInfo | nul
       />
       <QueryView state={state} loading={<ListSkeleton metrics={4} />}>
         {(workers) =>
-          // No live worker: the Workers list's empty state (Register, Show revoked), not a Machines view with nothing in it.
           view === "workers" || live === 0 ? (
             <div className="flex flex-col gap-6">
               {workers.length > 0 ? <Summary summary={summarize(workers)} /> : null}

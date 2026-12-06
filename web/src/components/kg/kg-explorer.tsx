@@ -64,7 +64,6 @@ export function KgExplorer({ project, errors }: { project: string; errors: KgExp
   const [hiddenKinds, setHiddenKinds] = useState<ReadonlySet<string>>(new Set());
   const [chosen, setChosen] = useState<ExplorerLayout>("force");
   const layout = SCOPE_LAYOUTS[scope.kind].includes(chosen) ? chosen : "force";
-  // Builds in progress are the page's live work: the top bar follows their query while it polls.
   const builds = useHubQuery(kgBuildsQuery(browserApi, project), errors.builds, { live: true });
   const graph = useHubQuery(kgGraphQuery(browserApi, project), errors.graph);
   const summary = useHubQuery({ ...kgClusterSummaryQuery(browserApi, project), enabled: !choosing && view === "clusters" }, null);

@@ -185,7 +185,6 @@ export function WorkList({ project, slug, name, traces, failed, onRetry, login, 
           titleText: titleOf(trace),
           href: selectHref(trace.id) as never,
           status: <WorkStatusPill status={trace.status} />,
-          // Only what there is: the agent it is at and what it waits for drop out when none, then its runs and cost.
           meta: [
             trace.agent ? t("mobileAt", { agent: agentName(trace.agent, names) }) : null,
             trace.waiting ? t("mobileWaits", { waiting: waitingText(trace.waiting) ?? "" }) : null,

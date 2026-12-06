@@ -164,7 +164,6 @@ export function InteractiveAnswer({ chatId, output, className }: { chatId: numbe
             </Button>
           </div>
         ) : (
-          // The height the page asked is the frame's own; the border sits outside it.
           <div className="relative w-full" style={{ height }}>
             {near ? (
               <iframe

@@ -83,7 +83,7 @@ export function InviteSummary({ token, invite, hubName, loginReady, onAccepted }
     mutationFn: () => acceptInvite(browserApi(), token),
     onSuccess: onAccepted,
     onError: (error) => {
-      if (isApiError(error) && error.kind === "unauthorized") window.location.assign(signInHref(token)); // session ended
+      if (isApiError(error) && error.kind === "unauthorized") window.location.assign(signInHref(token));
     },
     onSettled: () =>
       Promise.all([
@@ -94,7 +94,7 @@ export function InviteSummary({ token, invite, hubName, loginReady, onAccepted }
   });
   const leave = useMutation({
     mutationFn: () => signOut(browserApi()),
-    onSuccess: () => window.location.assign(invitePath(token)), // the same page, signed out
+    onSuccess: () => window.location.assign(invitePath(token)),
   });
 
   const acceptError = (error: unknown): WriteFailure => {

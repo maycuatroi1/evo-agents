@@ -84,7 +84,6 @@ function TaskRow({ chat, section, href, active, onOpen }: { chat: ChatSummary; s
   const title = railTitle(work.title);
   const unread = work.status === "done" ? 0 : chat.unread;
   const lineId = useId();
-  // A task whose run at work went quiet says so in the attention tone (components/status/liveness.ts).
   const liveness = useRunLiveness({ state: work.status === "running" && work.last_event_at ? "running" : work.status, last_event_at: work.last_event_at });
   const quiet = liveness?.kind === "quiet" ? Math.floor(liveness.ms / 60_000) : null;
   const tStatus = useTranslations("status");

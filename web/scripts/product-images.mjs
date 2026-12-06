@@ -12,7 +12,7 @@ const manifestFile = path.join(webDir, "src", "components", "product", "images.j
 
 export const PAGES = { "kg-entities": 52, "project-plugins": 52, "agent-system": 52, "plan-run": 52 };
 const SCHEMES = ["light", "dark"];
-const SIDEBAR = 240; // the 1440 px shots' sidebar, cut off: the page shows the work, not the hub's navigation
+const SIDEBAR = 240;
 const PHONE_HEIGHT = 600;
 
 const MARK = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="6 6 36 36" width="44" height="44"><g fill="#09090b">
@@ -30,7 +30,7 @@ const sha256 = (buffer) => createHash("sha256").update(buffer).digest("hex");
 
 async function ogImage(read) {
   const panelWidth = OG.width - 2 * OG.margin;
-  const panelHeight = OG.height - OG.panelTop; // the panel runs off the bottom edge, as a window would
+  const panelHeight = OG.height - OG.panelTop;
   const radius = 10;
   const shotHeight = panelHeight - OG_SOURCE.pad;
   const shot = await sharp({ create: { width: panelWidth, height: panelHeight, channels: 3, background: "#ffffff" } })

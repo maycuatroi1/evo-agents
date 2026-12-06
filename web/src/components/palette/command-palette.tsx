@@ -296,7 +296,6 @@ function PaletteBody({ onChoose, shortcuts }: { onChoose: (target: Target) => vo
     };
   };
 
-  // Actions: only what the grants allow, each opening the dialog its page opens (Rerun reruns, as Home's does).
   const { runPlans, newPlans, revisions, dispatches, registers } = useDialogActions({ plansByProject, grants, scoped, scope });
   const reruns: Entry[] = failed
     ? [
@@ -324,7 +323,6 @@ function PaletteBody({ onChoose, shortcuts }: { onChoose: (target: Target) => vo
     ...take(registers),
   ];
 
-  // Runs: the hub's search of the project once something is typed; else, and across every project, the overview's.
   const runs = remote
     ? (found.data?.runs ?? []).filter((run) => run.project === scope).map(runEntry)
     : take(overviewRuns(overview.data, scope).map(runEntry));

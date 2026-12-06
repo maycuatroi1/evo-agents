@@ -266,7 +266,6 @@ export function charterBody(form: CharterForm): { body: CharterWrite; errors: nu
   const reviewDays = note<number>("reviewDays", wholeNumber(form.reviewDays, LIMITS.reviewDays));
   const replayTasks = note<number>("replayTasks", wholeNumber(form.replayTasks, LIMITS.replayTasks));
   const probeK = note<number>("probeK", wholeNumber(form.probeK, LIMITS.probeK));
-  // A week's probes are not a night's spending, so their budget is not held against the night's.
   const probeBudget = note<number | null>("probeBudget", dollars(form.probeBudget, true, false, LIMITS.probeBudgetUsd));
   const nightPlans = note<string[]>("nightPlans", listOf(form.nightPlans, LIMITS.nightPlans, 100, (line) => PLAN_ID.test(line), "planId"));
   const protectedPaths = note<string[]>(

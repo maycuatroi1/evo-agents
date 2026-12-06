@@ -109,8 +109,8 @@ export function RunLogCard({
     if (!element) return;
     const top = element.scrollTop;
     const atEnd = element.scrollHeight - top - element.clientHeight <= END_SLACK;
-    if (follow && !atEnd && top < lastTop.current - 2) setFollow(false); // the person scrolled up
-    else if (!follow && atEnd && top > lastTop.current) setFollow(true); // and back down to the end
+    if (follow && !atEnd && top < lastTop.current - 2) setFollow(false);
+    else if (!follow && atEnd && top > lastTop.current) setFollow(true);
     lastTop.current = top;
   };
 

@@ -1,13 +1,13 @@
 import { httpsLink } from "@/lib/https-link";
 
 export const BRIDGE = "evo-plugin/1";
-export const PLUGIN_HEADER = "X-Evo-Plugin"; // names the plugin of every call the bridge makes to the hub
-export const MAX_PARAMS_BYTES = 64 * 1024; // what one request may carry, as JSON
+export const PLUGIN_HEADER = "X-Evo-Plugin";
+export const MAX_PARAMS_BYTES = 64 * 1024;
 export const MAX_ROUTE_BODY_BYTES = 1024 * 1024;
-export const MAX_ROUTE_FILE_BYTES = 16 * 1024 * 1024; // a Blob the page sends to its plugin's route, or gets back
-export const MAX_IN_FLIGHT = 16; // requests of one page answered at once; more wait for none and are refused
+export const MAX_ROUTE_FILE_BYTES = 16 * 1024 * 1024;
+export const MAX_IN_FLIGHT = 16;
 export const FRAME_HEIGHT = { min: 240, max: 4000, initial: 560 };
-export const KIT = 1; // the version of the UI kit the hub serves at /v1/plugin-ui/kit/<KIT>/ (evo-ui.css, evo-ui.js)
+export const KIT = 1;
 export const MAX_TOAST_CHARS = 500;
 export const MAX_NAVIGATE_CHARS = 2048;
 export const TOAST_TONES = ["info", "success", "error"] as const;

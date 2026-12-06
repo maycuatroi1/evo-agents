@@ -51,7 +51,6 @@ export function RunDecisions({
 
   const kept = new Set(settledHere.map((decision) => decision.id));
   const open = active ? (decisions.data?.decisions ?? []).filter((decision) => !kept.has(decision.id)) : [];
-  // In the order the agent asked them; those answered here after them.
   const shown = [...[...open].sort((a, b) => a.id - b.id), ...settledHere];
   if (shown.length === 0 && !(active && waitingState)) return null;
 
@@ -115,7 +114,6 @@ export function RunDecisions({
           ))}
         </ol>
       ) : decisions.isSuccess ? null : (
-        // Read again every 5 seconds; a decision answered meanwhile leaves the list empty, and the note above suffices.
         <p className="text-sm text-muted-foreground" data-testid="run-decisions-loading">
           {decisions.isError ? t("failed") : t("loading")}
         </p>

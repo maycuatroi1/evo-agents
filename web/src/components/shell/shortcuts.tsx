@@ -113,7 +113,6 @@ export function ShortcutsProvider({ children }: { children: ReactNode }) {
         if (target.href !== here) router.push(target.href);
         return;
       }
-      // Plans, Runs and the Curator are a project's: the one the sidebar shows (useSelectedProject).
       if (project === null) {
         notify({ id: "shortcuts-need-project", tone: "info", text: t("needProject.title"), description: t("needProject.text") });
         return;

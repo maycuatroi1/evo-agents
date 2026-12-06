@@ -75,7 +75,7 @@ export function GetStarted({ invite, hubUrl, pairing }: Props) {
   const project = invite.project;
   const typed = name.trim();
   const invalid = typed !== "" && !PROJECT_NAME.test(typed);
-  const next = register ? 5 : 4; // the step after the plugins, and after the harness of a register link
+  const next = register ? 5 : 4;
 
   return (
     <section aria-labelledby={`${ids}-title`} className="flex flex-col gap-5" data-testid="invite-get-started">

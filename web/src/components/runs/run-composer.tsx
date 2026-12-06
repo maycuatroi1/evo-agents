@@ -175,7 +175,6 @@ function MessageForm({
   const [sent, setSent] = useState(false);
   const [answer, setAnswer] = useState<RunMessage | null>(null);
   const field = useRef<HTMLTextAreaElement>(null);
-  // A click on a diff's line number puts "File: path, Line: N" here, on a line of its own (composer-insert.tsx).
   const register = use(InsertContext)?.register;
   useEffect(() => {
     if (!register) return;

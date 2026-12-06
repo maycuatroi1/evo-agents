@@ -141,8 +141,6 @@ export const baselineQuery = (api: ApiSource, project: string, ref: string) =>
     queryFn: ({ signal }) => call(api().GET("/v1/projects/{project}/goals/{ref}/baseline", { params: { path: { project, ref } }, signal })),
   });
 
-// Writes: an admin of the project alone; each fetches the session's CSRF header first, as every write of the web does.
-
 export function runPageHref(project: string, id: number): Route {
   return `/p/${encodeURIComponent(project)}/runs/${id}` as Route;
 }

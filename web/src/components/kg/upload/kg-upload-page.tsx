@@ -142,7 +142,6 @@ function UploadList({ project, error }: { project: string; error: ApiErrorInfo |
   const list = uploads.status === "success" ? uploads.data.uploads : [];
   const anyBuilt = list.some((upload) => upload.build_id != null);
   const init = useQuery({ ...kgInitRunsQuery(browserApi, project, list.some(uploadMoving)), enabled: anyBuilt });
-  // The newest upload shows its pipeline: its links name the pipeline's own kg_init run (the same read, cached once).
   const newest = list[0];
   const flow = useQuery({ ...kgPipelineQuery(browserApi, project, newest?.id ?? 0), enabled: newest != null });
   return (
@@ -180,7 +179,6 @@ export function KgUploadPage({ project, errors }: { project: string; errors: KgU
   const upload = useUpload();
   const { state } = upload;
   const records = usePending(project, live);
-  // The upload this page is sending is not one left unfinished.
   const inFlight = state.phase === "sending" || state.phase === "completing" ? state.started.id : null;
   const pending = records.filter((record) => record.id !== inFlight);
   return (

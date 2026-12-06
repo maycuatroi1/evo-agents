@@ -35,7 +35,6 @@ type Show = "active" | "deleted";
 
 function AgentsTable({ project, agents, deleted }: { project: string; agents: Agent[]; deleted: boolean }) {
   const t = useTranslations("agents.list");
-  // Chat opens the visitor's direct chat with an agent: for one who writes to the project, on the active agents.
   const chat = useCanChat(project) && !deleted;
   const columns = useMemo(() => {
     const helper = dataTableColumns<Agent>();

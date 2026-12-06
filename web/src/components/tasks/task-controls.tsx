@@ -11,7 +11,7 @@ import { sprintChoices, statusOf } from "./model";
 
 export type EditTask = (task: Pick<Task, "ref" | "number">, change: TaskEdit, done?: string) => Promise<TaskDetail | null>;
 
-const MANY = "__many__"; // the assignee select's value while a task has more than one
+const MANY = "__many__";
 
 function useWrite() {
   const [busy, setBusy] = useState(false);

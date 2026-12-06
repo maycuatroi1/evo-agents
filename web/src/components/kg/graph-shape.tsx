@@ -43,7 +43,6 @@ function ShapeTable({ rows, caption, id }: { rows: ShapeRow[]; caption: string; 
         header: () => t("columns.count"),
         sortFn: "basic",
         meta: { numeric: true },
-        // The bar is for the eye, against the largest count; the figure says the number.
         cell: (info) => (
           <span className="inline-flex items-center justify-end gap-2.5">
             <span className="hidden h-1.5 w-24 overflow-hidden rounded-full bg-muted sm:block" aria-hidden="true">

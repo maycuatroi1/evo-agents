@@ -86,8 +86,6 @@ export const taskQuery = (api: ApiSource, project: string, ref: string) =>
       call(api().GET("/v1/x/tasks/{project}/tasks/{ref}", { params: { path: { project, ref } }, signal })),
   });
 
-// Writes, each with the session's CSRF header
-
 export async function createTask(api: ApiClient, project: string, body: TaskIn) {
   const headers = await csrfHeaders(api);
   return call(api.POST("/v1/x/tasks/{project}/tasks", { params: { path: { project } }, body, headers }));

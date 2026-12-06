@@ -13,7 +13,6 @@ import { PROJECT_NAME } from "@/lib/queries";
 
 type Props = { params: Promise<{ project: string; plugin: string; page: string; rest?: string[] }> };
 
-// A segment of the sub path a page may have after its name, which the page reads as `location.path` of its context.
 const SUB_SEGMENT = /^[A-Za-z0-9._~!$&'()*+,;=:@-]{1,200}$/;
 const MAX_SUB_SEGMENTS = 16;
 

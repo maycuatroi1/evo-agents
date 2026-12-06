@@ -49,7 +49,6 @@ function Designer({ project, system, slots }: DesignerProps) {
   const [testing, setTesting] = useState(false);
   const [building, setBuilding] = useState(false);
   const [showing, setShowing] = useState(true);
-  // While the Builder panel is open, the newest proposal of @builder for this system, drawn over the saved revision.
   const proposals = useQuery({ ...systemProposalsQuery(browserApi, project), enabled: building, refetchInterval: building ? 3000 : false });
   const proposal = useMemo(() => (building ? proposalFor(proposals.data, system.slug) : null), [building, proposals.data, system.slug]);
   const diff = useMemo(() => (proposal ? specDiff(specOf(system.spec), proposal.spec) : null), [proposal, system.spec]);
@@ -61,7 +60,6 @@ function Designer({ project, system, slots }: DesignerProps) {
   const placed = useMemo(() => placeProblems(designer.problems), [designer.problems]);
   const errors = designer.problems.filter((problem) => problem.level === "error").length;
 
-  // Leaving the page with unsaved changes asks first.
   useEffect(() => {
     if (!dirty) return;
     const warn = (event: BeforeUnloadEvent) => event.preventDefault();

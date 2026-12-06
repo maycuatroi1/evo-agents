@@ -131,7 +131,6 @@ export function taskLine(card: Pick<WorkCard, "asks" | "status" | "coordinator">
     } else if (!nested.has(message.id)) run.push(message);
   }
   flush();
-  // A hand-off whose question the feed does not hold yet still shows, after the line.
   for (const node of tree) if (!node.question) items.push({ kind: "delegation", delegation: node });
   return { items, answer: answer?.id ?? null };
 }

@@ -140,9 +140,6 @@ export function proseOutsideTables(body: string): string {
   return kept.join("\n").replace(/\n{3,}/g, "\n\n").trim();
 }
 
-// Codes inside text
-
-// What opens a block at the start of a cell's text: a list item, a heading, a quote, a fence, a thematic break.
 const BLOCK_START = /^(?:[-+*](?=\s|$)|#{1,6}(?=\s|$)|>|`{3,}|~{3,}|([-*_])(?:\s*\1){2,}\s*$)/;
 const ORDERED_START = /^(\d{1,9})([.)])(?=\s|$)/;
 
@@ -177,8 +174,6 @@ export function splitCodes(line: string, items: readonly SrsItem[]): CodePart[] 
   if (at < line.length) parts.push(line.slice(at));
   return parts;
 }
-
-// A unified diff of an item's text
 
 export type DiffLine = { kind: "context" | "added" | "removed"; text: string; old: number | null; new: number | null };
 export type DiffHunk = { oldStart: number; newStart: number; lines: DiffLine[] };

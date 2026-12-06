@@ -82,7 +82,6 @@ export default function StepTable({ steps, context }: { steps: PlanStep[]; conte
       columnClassNames={{ repo: "hidden md:table-cell", depends: "hidden lg:table-cell", done_at: "hidden xl:table-cell" }}
       testId="steps-table"
       empty={t("noMatch")}
-      // On a phone: the step's title opening its page, its status, and its key with the repo it changes.
       mobile={(step) => ({
         title: stepLabel(step) || step.key,
         titleText: stepLabel(step) || step.key,

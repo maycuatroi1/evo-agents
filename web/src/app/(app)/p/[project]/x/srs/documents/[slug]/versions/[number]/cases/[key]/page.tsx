@@ -25,7 +25,6 @@ async function names(params: Props["params"]) {
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const t = await getTranslations("srs.meta");
   const found = await names(params);
-  // The tab names the use case by its code, as the page does; its key until the version is read.
   const api = await serverApi();
   const client = getQueryClient();
   const shown = srsDocumentQuery(() => api, found.project, found.slug, found.number);

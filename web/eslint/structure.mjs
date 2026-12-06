@@ -35,7 +35,6 @@ function literalGlob(file) {
   return file.replace(/[\\*?[\]{}()!+@]/g, "\\$&");
 }
 
-// Lines as max-lines counts them: every line, without the empty one after a final line break.
 function lineCount(sourceCode) {
   const { lines } = sourceCode;
   return lines.length > 1 && lines.at(-1) === "" ? lines.length - 1 : lines.length;
@@ -53,7 +52,6 @@ export function resolveImport(fromFile, specifier) {
 
 const coreMaxLines = builtinRules.get("max-lines");
 
-// The core max-lines rule with a message that says how to get under the budget.
 const maxLinesRule = {
   ...coreMaxLines,
   meta: {
@@ -68,7 +66,6 @@ const maxLinesRule = {
   },
 };
 
-// Flags a baseline entry the file no longer needs: an import it dropped, or a frozen length above its length now.
 const baselineRule = {
   meta: {
     type: "problem",

@@ -42,7 +42,7 @@ export function PoolSettings({ pool }: { pool: Pool }) {
     }
     const body = poolChanges(pool, read.pool);
     if (!body) {
-      setEdits(null); // what was typed is what the hub holds already
+      setEdits(null);
       return;
     }
     try {

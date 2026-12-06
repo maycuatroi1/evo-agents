@@ -39,10 +39,8 @@ export function useStatusLine(run: Run, wait = false, liveness: Liveness | null 
   const now = useNow(isActiveState(run.state));
   const ms = stateDuration(run, now);
   const duration = ms !== null ? gap(ms) : run.run_seconds > 0 ? gap(run.run_seconds * 1000) : "0s";
-  // A run on a wait asks nobody: its line says how long it waits, not that it waits for an answer.
   const key = wait && (run.state === "waiting" || run.state === "parked") ? (`waitState.${run.state}` as const) : (`state.${run.state}` as const);
   const worker = run.worker ?? t("worker");
-  // A run whose worker went quiet: "Running on <worker>, no event for 34m", in whole minutes.
   const quiet = liveness?.kind === "quiet" && QUIET_STATES.has(run.state) ? liveness : null;
   const sentence = quiet
     ? t(`quiet.${run.state as QuietState}`, { worker, duration: gap(Math.floor(quiet.ms / 60_000) * 60_000) })
@@ -78,7 +76,6 @@ export function RunHeader({
   const plan = run.kind === "plan";
   const { pending, counts, current } = usePlanProgress(run);
   return (
-    // The controls wrap under the line when the width leaves them no room, so the page never scrolls sideways.
     <header className="flex min-w-0 flex-wrap items-start gap-x-3 gap-y-2" data-testid="run-header">
       <h1 className="sr-only">
         {tRun("title")} #{run.id}

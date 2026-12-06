@@ -108,7 +108,6 @@ function DispatchForm({
   const me = useQuery(whoamiQuery(browserApi));
   const workersState = useQuery(workersQuery(browserApi));
 
-  // The plans a run can come from: the active ones, and the plan the dialog was opened on.
   const choices = (plans.data ?? [])
     .filter((summary) => summary.area === "active" || summary.plan_id === presetPlan)
     .map((summary) => ({ id: summary.plan_id, title: summary.title }));
@@ -133,7 +132,6 @@ function DispatchForm({
   const [browser, setBrowser] = useState("");
   const [asMe, setAsMe] = useState(false);
 
-  // The workers of the visitor's for the project, then those the agent lets claim the runs, and the one found for them.
   const own = me.data && workersState.data ? dispatchWorkers(workersState.data, me.data.login, project) : [];
   const mine = agentWorkers(own, agents.agent);
   const model = readModel(modelText, runtime, gateway.map((item) => item.model));

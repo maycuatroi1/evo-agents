@@ -95,7 +95,6 @@ const CuratorBuildDialog = dynamic(() => import("./curator-build-dialog").then((
 
 export function usePlanActivity(project: string, planId: string, enabled = true) {
   const query = useQuery({ ...runsQuery(browserApi, project, planActiveRunsQuery(planId)), enabled });
-  // The trace of a system the plan was handed to: polled often while it runs, seldom otherwise.
   const ready = useQuery({
     ...readyStepsQuery(browserApi, project, planId),
     enabled,
@@ -173,7 +172,6 @@ export function RunPlanButton({
       {t("button")}
     </Button>
   );
-  // On a Curator's plan it asks the hub for the plan's Builder now, by the Curator's rules, instead of a plan run.
   const dialog = !opened ? null : isCuratorPlan(planId) ? (
     <CuratorBuildDialog project={project} planId={planId} open={open} onOpenChange={setOpen} onDispatched={onDispatched} />
   ) : (
@@ -230,7 +228,6 @@ export function PlanRunBanner({ project, run, steps }: { project: string; run: R
   const decisions = useQuery({ ...openDecisionsQuery(browserApi, project, run.id), refetchInterval: LIVE_REFRESH_MS });
   const open = decisions.data?.decisions ?? [];
   const latest = open[0] ?? null;
-  // A run whose open decisions are all waits asks nobody: neutral, its pill says what it waits for, no Answer button.
   const waits = (phase === "waiting" || phase === "parked") && onlyWaits(open);
   const now = useNow(phase === "waiting" || phase === "parked");
   const done = steps.filter((step) => step.group === "done").length;

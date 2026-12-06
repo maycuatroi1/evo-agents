@@ -39,8 +39,6 @@ export const poolsQuery = (api: ApiSource) =>
     queryFn: ({ signal }) => call(api().GET("/v1/worker-pools", { signal })),
   });
 
-// The write, with the session's X-Evo-CSRF header.
-
 export async function putAccountToken(api: ApiClient, name: string, body: SecretWrite): Promise<SecretWritten> {
   const headers = await csrfHeaders(api);
   return call(api.PUT("/v1/secrets/{name}", { params: { path: { name } }, body, headers }));

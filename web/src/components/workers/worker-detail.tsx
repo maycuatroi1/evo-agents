@@ -55,7 +55,6 @@ import { WorkerSharing } from "./worker-sharing";
 
 export function WorkerDetail({ id, initialError }: { id: number; initialError: ApiErrorInfo | null }) {
   const t = useTranslations("workers.detail");
-  // The page's main query: the top bar says from it whether the page is current (every 10 seconds).
   const state = useHubQuery(workerQuery(browserApi, id), initialError, { live: true });
   if (state.status === "error" && state.error.status === 404) {
     return <NotFoundState title={t("notFoundTitle")} description={t("notFoundDescription")} />;
@@ -295,7 +294,7 @@ function WorkerActions({ worker, isOwner }: { worker: Worker; isOwner: boolean }
 
   const run = async (action: WorkerAction) => {
     try {
-      await write.mutateAsync(action); // resolves once the worker queries were reloaded
+      await write.mutateAsync(action);
     } catch (error) {
       const failed = failure(error);
       if (action === "undrain" || failed.status === 404 || failed.status === 409) {

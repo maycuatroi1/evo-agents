@@ -23,7 +23,7 @@ export function SharedSwitch({ worker, locked = null, className }: { worker: Wor
   const change = async (shared: boolean) => {
     if (write.isPending || (shared && lock)) return;
     try {
-      await write.mutateAsync(shared); // resolves once the worker queries were reloaded
+      await write.mutateAsync(shared);
     } catch (error) {
       notifyFailure(t("failed", { name: worker.name }), failure(error));
       return;

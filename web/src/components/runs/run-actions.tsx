@@ -236,7 +236,6 @@ export function RunActions({
       },
     });
   }
-  // At most one solid control and one outline one, in the kit's order; the rest, Cancel last, in the menu.
   const solid = actions.find((action) => action.id === "approve" || action.id === "handback") ?? null;
   // A phone takes over from a computer: there Take over is in the menu.
   const outline = actions.find((action) => action !== solid && ((action.id === "takeover" && !mobile) || action.id === "diff" || action.id === "rerun")) ?? null;

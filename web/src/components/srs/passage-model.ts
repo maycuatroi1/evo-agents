@@ -1,6 +1,6 @@
 import type { SrsComment } from "./api";
 
-export const CONTEXT_CHARS = 40; // of the text kept before and after a passage
+export const CONTEXT_CHARS = 40;
 export const MAX_QUOTE_CHARS = 2_000; // evo_agents.hub.tables.areas.srs.MAX_QUOTE_CHARS
 
 export type FlatText = { text: string; at: { node: Text; offset: number }[] };
@@ -10,7 +10,7 @@ const BLOCKS = "p,li,td,th,dd,dt,h1,h2,h3,h4,h5,h6,div,tr,blockquote,pre,caption
 export function flatten(root: Node): FlatText {
   const at: FlatText["at"] = [];
   let text = "";
-  let space = true; // drop leading white space, and every run after the first space
+  let space = true;
   let lastBlock: Element | null = null;
   let lastNode: Text | null = null;
   const walker = root.ownerDocument!.createTreeWalker(root, 4 );

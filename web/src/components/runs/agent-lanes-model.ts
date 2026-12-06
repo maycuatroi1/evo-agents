@@ -105,7 +105,6 @@ export function buildLanes(
   const running = (task: RunTask) => active && task.status === "running";
   const lanes: Lane[] = [];
 
-  // Waiting: the main agent has a foreground sub-agent out.
   const waits = merge(
     agents
       .filter((task) => !task.background)

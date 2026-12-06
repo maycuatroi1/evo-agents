@@ -61,8 +61,6 @@ export function grantTotal(grants: { admins: number; writers: number; readers: n
   return grants.admins + grants.writers + grants.readers;
 }
 
-// Diagnostics
-
 export const TABLE_AREAS = [
   "access",
   "projects",

@@ -113,7 +113,7 @@ export function useGotoEntries({
   const tNav = useTranslations("nav");
   const tRoles = useTranslations("roles");
   const current = useCurrentProject();
-  const shown = useNavShown(); // a page whose feature a hub admin turned off is not offered
+  const shown = useNavShown();
   const projectPages: Entry<OpenTarget>[] =
     scope === null
       ? []
@@ -124,7 +124,6 @@ export function useGotoEntries({
             icon: item.icon,
             label: <span className="truncate">{label}</span>,
             text: label,
-            // G P and G R go to the plans and runs of the page's project.
             shortcut: scope === current ? NAV_SHORTCUTS[item.label] : undefined,
             target: { kind: "page", href: projectHref(scope, item.segment) },
           };

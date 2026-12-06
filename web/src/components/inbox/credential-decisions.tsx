@@ -59,7 +59,6 @@ export function useCredentialAnswer(decision: Decision, handlers: AnswerHandlers
   const t = useTranslations("inbox.credential");
   const request = credentialRequest(decision);
   const [problem, setProblem] = useState<ValueProblem>(null);
-  // The field is emptied as the answer goes; after a refusal it says to paste the value again.
   const [forgotten, setForgotten] = useState(false);
   const write = useAnswerWithSecret(decision, handlers);
   return {

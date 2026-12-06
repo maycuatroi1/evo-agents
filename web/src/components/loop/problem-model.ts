@@ -22,8 +22,6 @@ export function statusCounts(problems: readonly Pick<ProjectProblem, "status">[]
   return counts;
 }
 
-// The metric
-
 export function windowOf(metric: Pick<ProblemMetric, "window_days">): number {
   return metric.window_days ?? DEFAULT_WINDOW_DAYS;
 }
@@ -63,8 +61,6 @@ export function aggregateOf(points: readonly MetricPoint[], aggregate: ProblemAg
     }
   }
 }
-
-// The form
 
 export type ProblemForm = {
   statement: string;

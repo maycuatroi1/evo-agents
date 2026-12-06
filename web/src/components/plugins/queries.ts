@@ -6,8 +6,6 @@ import type { ApiError } from "@/lib/api/errors";
 import { type PluginConfigLayer, pluginKeys } from "@/lib/plugin-queries";
 import type { ApiSource } from "@/lib/queries";
 
-// The store, for hub admins
-
 export const pluginsQuery = (api: ApiSource) =>
   queryOptions({
     queryKey: pluginKeys.storeList,

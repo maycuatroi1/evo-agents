@@ -63,11 +63,9 @@ export const endedCyclesQuery = (api: ApiSource, project: string, offset = 0) =>
           signal,
         }),
       ),
-    placeholderData: keepPreviousData, // the page shown stays on screen while the next one loads
+    placeholderData: keepPreviousData,
     refetchInterval: RELEASES_IDLE_MS,
   });
-
-// Writes, each with the session's X-Evo-CSRF header.
 
 export async function pauseRelease(api: ApiClient, project: string): Promise<ReleaseStatus> {
   const headers = await csrfHeaders(api);

@@ -144,7 +144,6 @@ export function buildTrace(events: readonly TraceEvent[]): TraceItem[] {
         break;
       }
       case "usage_update":
-        // A turn (or a step) ended; its figures go to the usage card.
         close();
         break;
       default: {

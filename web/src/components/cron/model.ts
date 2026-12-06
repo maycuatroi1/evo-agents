@@ -83,8 +83,6 @@ export function knownTimeZones(): string[] {
   return typeof intl.supportedValuesOf === "function" ? intl.supportedValuesOf("timeZone") : [];
 }
 
-// The form
-
 export const NAME_PATTERN = /^[a-z0-9][a-z0-9-]{0,62}$/;
 export const DEFAULT_TIMEOUT = 30;
 export const MAX_TIMEOUT = 240;

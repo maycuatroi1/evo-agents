@@ -64,7 +64,6 @@ function SheetBody({ target, headingRef }: { target: ProposalTarget; headingRef:
   const [action, setAction] = useState<ProposalAction | null>(null);
   const shown = proposal.data ?? located.data?.proposal ?? null;
 
-  // Once the proposal is read, its heading takes focus, as a decision's question does in its sheet.
   const ready = shown !== null;
   useEffect(() => {
     if (ready) headingRef.current?.focus();

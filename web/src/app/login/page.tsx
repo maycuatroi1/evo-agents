@@ -35,7 +35,7 @@ async function signedIn(): Promise<boolean> {
     await call((await serverApi()).GET("/v1/auth/whoami"));
     return true;
   } catch {
-    return false; // expired, revoked or API down: stay here
+    return false;
   }
 }
 
@@ -54,7 +54,7 @@ export default async function LoginPage() {
     availability(),
     serverBranding(),
   ]);
-  const name = branding?.name ?? tApp("name"); // the hub's branding names the product when it sets a name
+  const name = branding?.name ?? tApp("name");
 
   return (
     <main className="grid min-h-svh lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">

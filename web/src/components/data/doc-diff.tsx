@@ -16,7 +16,6 @@ const ROW: Record<DiffKind, string> = { same: "", add: "bg-success-soft", del: "
 const SIGN: Record<DiffKind, string> = { same: " ", add: "+", del: "−" };
 const SIGN_TONE: Record<DiffKind, string> = { same: "text-muted-foreground", add: "text-success", del: "text-danger" };
 const TEXT: Record<DiffKind, string> = { same: "", add: "", del: "text-danger line-through decoration-danger" };
-// The words of a paired line that differ: a stronger tint than the row's.
 const WORD: Record<DiffKind, string> = { same: "", add: "rounded-xs bg-success-solid/25", del: "rounded-xs bg-danger-solid/20" };
 
 type Block = { kind: "lines"; start: number; end: number } | { kind: "fold"; start: number; end: number };

@@ -65,7 +65,6 @@ export function TranscriptExcerpt({
   const found = lines.data;
   const atStart = found.first <= 1;
   const atEnd = found.last >= found.lines;
-  // The next stretch starts right after the last line shown, the one before ends right before the first.
   const clamp = (value: number) => Math.min(Math.max(1, value), Math.max(1, found.lines));
   const earlier = () => setCenter(clamp(found.first - 1 - after));
   const later = () => setCenter(clamp(found.last + 1 + before));

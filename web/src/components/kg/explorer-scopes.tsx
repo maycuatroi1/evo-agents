@@ -72,8 +72,6 @@ export function NotFound({ text, navigate }: { text: string; navigate: (scope: S
   );
 }
 
-// -- Overview ------------------------------------------------------------------------------------------------------
-
 export function OverviewScope({ project, hiddenKinds, layout, onLayout, search, shared, navigate, summary }: ScopeProps) {
   const t = useTranslations("kg.explorer");
   const [selection, setSelection] = useState<Selection>(null);
@@ -151,8 +149,6 @@ export function OverviewScope({ project, hiddenKinds, layout, onLayout, search, 
     />
   );
 }
-
-// -- Cluster -------------------------------------------------------------------------------------------------------
 
 export function ClusterScope({ id, project, hiddenKinds, layout, onLayout, search, shared, navigate, summary }: ScopeProps & { id: string }) {
   const t = useTranslations("kg.explorer");

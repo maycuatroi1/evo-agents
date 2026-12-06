@@ -2,7 +2,7 @@ import { BRAND_TOKENS, type BrandToken, THEMES, type Theme } from "@/lib/hub-set
 
 export const MAX_NAME = 60;
 export const HEX = /^#[0-9a-fA-F]{6}$/;
-const CONTROL = /[\u0000-\u001f\u007f]/; // the control characters a name may not hold
+const CONTROL = /[\u0000-\u001f\u007f]/;
 
 type Ground = "canvas" | "surface" | "surface-selected";
 export type PaletteToken = BrandToken | Ground;

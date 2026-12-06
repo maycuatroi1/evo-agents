@@ -16,7 +16,6 @@ export function isMemoryType(value: string): value is MemoryType {
   return (MEMORY_TYPES as readonly string[]).includes(value);
 }
 
-// The hub's FRONTMATTER: a block between two --- lines at the very start.
 const FRONTMATTER = /^---[ \t]*\r?\n([\s\S]*?\r?\n)?---[ \t]*(?:\r?\n|$)/;
 const FIELD = /^([A-Za-z0-9_-]+):[ \t]*(.*)$/;
 

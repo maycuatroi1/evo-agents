@@ -71,10 +71,10 @@ function StepCell({ run, showProject }: { run: Run; showProject: boolean }) {
   const ended = run.state === "failed" || run.state === "lost" || run.state === "cancelled";
   const plan = run.kind === "plan" || run.step_key === null;
   const repos = run.repos?.length ?? 0;
-  const authorNew = run.kind === "author" && !run.plan_id; // an author run of a new plan: no plan to link to yet
-  const chat = run.kind === "chat"; // a turn of an agent in a group chat: no plan, the run's page is where it leads
-  const task = run.kind === "task"; // a turn of a plugin's agent type on a task: no plan, its page is where it leads
-  const local = run.kind === "local"; // a member's own Claude Code session: no plan, its page is where it leads
+  const authorNew = run.kind === "author" && !run.plan_id;
+  const chat = run.kind === "chat";
+  const task = run.kind === "task";
+  const local = run.kind === "local";
   const localLine = { project: run.project, machine: run.machine ?? "", account: localAccount(run), plan: run.plan_id || "none", step: run.step_key || "none" };
   const where = session
     ? t("session.line", { person: run.dispatched_by, agent: run.profile ?? run.project })
@@ -214,7 +214,6 @@ export function RunsTable({
   const t = useTranslations("runs");
   const tRuntime = useRuntimeName();
   const mobile = useMobileRun(variant, grouped);
-  // The sessions open, by their first run: a session keeps its place and stays open as new turns arrive.
   const [open, setOpen] = useState<ReadonlySet<number>>(() => new Set());
   const baseId = useId();
   const sessionOf = useCallback(

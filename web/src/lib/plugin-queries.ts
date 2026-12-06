@@ -35,8 +35,6 @@ export const pluginKeys = {
   effective: (project: string, name: string) => ["projects", project, "plugins", "one", name, "effective"] as const,
 };
 
-// A project's plugins, for its members
-
 export const projectPluginsQuery = (api: ApiSource, project: string) =>
   queryOptions({
     queryKey: pluginKeys.projectList(project),
@@ -50,8 +48,6 @@ export const projectPluginQuery = (api: ApiSource, project: string, name: string
     queryFn: ({ signal }) =>
       call(api().GET("/v1/projects/{project}/plugins/{name}", { params: { path: { project, name } }, signal })),
   });
-
-// Where things are
 
 export function projectPluginsHref(project: string): Route {
   return `/p/${encodeURIComponent(project)}/plugins` as Route;

@@ -151,7 +151,7 @@ export function TokensTable({ tokens, caption, showLogin = true, onNotice, testI
   const confirm = async () => {
     if (!target) return;
     try {
-      await write.mutateAsync(target.id); // resolves once the lists show the hub's new state
+      await write.mutateAsync(target.id);
     } catch (error) {
       const failed = failure(error, { 404: tRevoke("notFound"), 409: tRevoke("conflict") });
       if (failed.status === 404 || failed.status === 409) {

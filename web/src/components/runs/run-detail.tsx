@@ -75,7 +75,7 @@ function RunPage({ run }: { run: Run }) {
   const viewer = useRunViewer(run.project);
   const controls = runControls(run, viewer);
   const terminal = useRunTerminalTab(run, viewer);
-  const browser = useLiveTab(browserAccess(run, viewer)); // the Browser tab, for the dispatcher of a run with one
+  const browser = useLiveTab(browserAccess(run, viewer));
   const authoring = run.kind === "author";
   const [sessionTab, setSessionTab] = useSessionTab({ terminal: terminal !== null, browser: browser !== null }, authoring ? "chat" : "trace");
 
@@ -98,7 +98,6 @@ function RunPage({ run }: { run: Run }) {
   const outputs = useRunOutputs({ run, viewer, events: log.events, onShowInTrace: showInTrace });
   const traceOutputs = useMemo(() => ({ index: outputs.index, open: outputs.open }), [outputs.index, outputs.open]);
   const working = run.state === "running" && log.status !== "ended";
-  // The run's subagents and background commands, read once for the panel, the trace and a subagent's profile.
   const { tasks: runTaskList, profile, viewed, openAgent, openMain, showCall } = useRunAgents(log.events, showInLive, setReveal);
   const tasks = <AgentLanes events={log.events} tasks={runTaskList} working={working} onShow={showCall} onOpen={openAgent} onOpenMain={openMain} />;
   const [frozenAt, setFrozenAt] = useState<number | null>(null);
@@ -122,7 +121,6 @@ function RunPage({ run }: { run: Run }) {
   // The same query as the decisions' column (one request): "Asked you" links to the card of a decision still open.
   const decisions = useQuery({ ...openDecisionsQuery(browserApi, run.project, run.id), enabled: (plan || authoring || browser !== null) && active, refetchInterval: LIVE_REFRESH_MS });
   const openIds = useMemo(() => (decisions.data?.decisions ?? []).map((decision) => decision.id).join(","), [decisions.data]);
-  // A step report's branch and commits link to the run's repo on that branch: its own repo, or the plan run's repo of it.
   const webOf = useRepoWeb(run.project);
   const { repo, repos } = run;
   const webOfBranch = useCallback(
@@ -218,7 +216,6 @@ function RunPage({ run }: { run: Run }) {
     </div>
   );
 
-  // The phases show only while the run waits for a worker, or when it ended before running: the status line says the rest.
   const showTimeline = run.state === "queued" || run.state === "leased" || (!active && !run.started_at);
 
   const overview = mobile && !screen;

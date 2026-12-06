@@ -11,7 +11,6 @@ const COMMIT = /^[0-9a-f]{7,64}$/i;
 
 function forgeOf(host: string, segments: readonly string[]): Forge | null {
   if (host === "github.com") return segments.length === 2 ? "github" : null;
-  // As the Curator's links do (curator/model.ts, codeUrl): a host whose name says gitlab, gitlab.com or a company's.
   return /gitlab/.test(host) ? "gitlab" : null;
 }
 

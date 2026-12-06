@@ -78,7 +78,6 @@ export function RunAccounts({ run }: { run: Run }) {
   const active = isActiveState(run.state);
   const query = useQuery(runAccountsQuery(browserApi, run.project, run.id, active));
   const taken = query.data ?? [];
-  // Most runs take no account: the card shows once the hub says this one took some, or could not say.
   if (!query.isError && taken.length === 0) return null;
 
   return (

@@ -19,8 +19,6 @@ export function machinePills(machine: Pick<Machine, "states">): { shown: Machine
   return { shown: machine.states.slice(0, MAX_PILLS), more: Math.max(machine.states.length - MAX_PILLS, 0) };
 }
 
-// The meters: the figure first, the bar a hint. Grey while fine, amber with words once a person is needed.
-
 export type MeterLook = "quiet" | "warning";
 
 export type CpuMeter = { pct: number; load5: number | null; cores: number | null; pressure: number | null; look: MeterLook };
@@ -60,7 +58,6 @@ export function memoryMeter(machine: Pick<Machine, "states" | "memory">): Memory
   const memory = machine.memory;
   const pct = memory?.used_pct;
   if (!memory || typeof pct !== "number") return null;
-  // Amber only while its daemon holds runs back: a full bar with no stall stays grey.
   const held = machine.states.includes("held_memory") || memory.held === true;
   const total = gb(memory.total_mb);
   const available = gb(memory.available_mb);
@@ -94,8 +91,6 @@ export function diskMeter(machine: Pick<Machine, "states" | "disk">): DiskMeter 
 export function slotsPct(machine: Pick<Machine, "slots">): number {
   return machine.slots.total > 0 ? clampPct((100 * machine.slots.held) / machine.slots.total) : 0;
 }
-
-// Needs you: one item per machine in a state a person acts on, then each worker that cannot update itself.
 
 export type NeedAction = "cleanup" | "revoke" | "open-machine" | "open-worker";
 
@@ -156,8 +151,6 @@ export function needItems(data: Machines, workers: readonly Worker[] = []): Need
   return items;
 }
 
-// The metric strip of the Machines view.
-
 export type MachineMetrics = {
   total: number;
   online: number;
@@ -197,8 +190,6 @@ export function machineMetrics(machines: readonly Machine[]): MachineMetrics {
   return { total: machines.length, online, offline: machines.length - online, longestOffline, held, slots, busy, lowestDisk, mostMemory };
 }
 
-// The fleet line of the sidebar and its dot.
-
 export type FleetLook = "attention" | "running" | "danger" | "none";
 export type MachineFleet = { total: number; online: number; needYou: number; runs: number };
 
@@ -218,8 +209,6 @@ export function fleetLook(fleet: MachineFleet): FleetLook {
   if (fleet.needYou > 0) return "attention";
   return fleet.runs > 0 ? "running" : "none";
 }
-
-// The Machines view's filters and search, kept in the URL with the view itself.
 
 export const PAGE_VIEWS = ["machines", "workers"] as const;
 export type PageView = (typeof PAGE_VIEWS)[number];

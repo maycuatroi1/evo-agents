@@ -68,7 +68,6 @@ export function PolicyFormView({ project, policy }: { project: string; policy: A
   const [problems, setProblems] = useState<PolicyProblems | null>(null);
   const [error, setError] = useState<WriteFailure | null>(null);
   const repos = Object.keys(form.repos);
-  // Where each repo lives and whether the project still lists it; every repo counts as listed until the project is read.
   const listed = projectInfo.data?.repos ?? null;
   const facts: Record<string, RepoFacts & { branch: string | null }> = {};
   for (const repo of repos) {

@@ -40,8 +40,6 @@ function isProposalState(value: string | null | undefined): value is ProposalSta
   return (PROPOSAL_STATES as readonly string[]).includes(value ?? "");
 }
 
-// Where the night shift stands
-
 export type CuratorLook = CuratorState | "off";
 
 export function curatorLook(status: Pick<CuratorStatus, "charter" | "state">): CuratorLook {
@@ -58,8 +56,6 @@ export function curatorRights(
   const owner = viewer !== null && (status?.schedules ?? []).some((schedule) => schedule.owner === viewer.login);
   return { charter: admin, answer: admin, pause: (status?.schedules.length ?? 0) > 0 && (admin || owner) };
 }
-
-// The proposals' filters
 
 const MAX_PAGE = 2000;
 
@@ -114,8 +110,6 @@ export function proposalListQuery(filters: ProposalFilters): ProposalQuery {
   };
 }
 
-// Answers
-
 export function isAnswerable(proposal: Pick<Proposal, "state">): boolean {
   return proposal.state === "open" || proposal.state === "deferred";
 }
@@ -141,8 +135,6 @@ export function answerBody(action: ProposalAction, note: string, days: string) {
     ...(action === "defer" ? { defer_days: Number(days) } : {}),
   };
 }
-
-// Evidence: where each piece leads; the forge's addresses and a digest's entry are in evidence-model.ts
 
 export { codeUrl, digestEntry, type EvidenceView, type RepoInfo, webBase } from "./evidence-model";
 
@@ -191,15 +183,11 @@ export function evidenceView(raw: Record<string, unknown>, project: string, repo
   return { kind: "other", text: JSON.stringify(raw) };
 }
 
-// The charter's page
-
 export function readCharterView(source: ParamSource): { revision: number | null; edit: boolean } {
   const text = source.get("revision") ?? "";
   const revision = /^[1-9][0-9]{0,8}$/.test(text) ? Number(text) : null;
   return { revision, edit: source.get("edit") === "1" && revision === null };
 }
-
-// Nights
 
 export type NightOutcome = "active" | "failed" | "done" | "empty";
 

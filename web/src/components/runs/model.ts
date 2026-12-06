@@ -12,8 +12,6 @@ import {
   type StepReadiness,
 } from "./queries";
 
-// A run's timing.
-
 export type RunTiming = {
   startedAt: string | null;
   durationMs: number | null;
@@ -168,7 +166,6 @@ export type ModelProblem = "line" | "long" | "runtime";
 export function readModel(text: string, runtime: RequestedRuntime, gateway: readonly string[] = []): { model: string | null; problem: ModelProblem | null } {
   const model = text.trim();
   if (!model) return { model: null, problem: null };
-  // The API's LINE pattern: one line, without control characters.
   if (/[\u0000-\u001f\u007f]/.test(model)) return { model, problem: "line" };
   if ([...model].length > MAX_MODEL_CHARS) return { model, problem: "long" };
   // A provider's model (`gateway`) runs through the hub's model gateway, which picks the runtime for any.

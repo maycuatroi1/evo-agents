@@ -58,8 +58,6 @@ export const gatewayStateQuery = (api: ApiSource) =>
     staleTime: 60_000,
   });
 
-// Writes, each with the session's X-Evo-CSRF header.
-
 export async function putProviderAccount(api: ApiClient, name: string, body: ProviderWrite) {
   const headers = await csrfHeaders(api);
   return call(api.PUT("/v1/provider-accounts/{name}", { params: { path: { name } }, body, headers }));

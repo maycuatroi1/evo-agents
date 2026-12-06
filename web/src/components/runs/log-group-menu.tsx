@@ -48,7 +48,6 @@ export function GroupMenu({
           type="button"
           variant="outline"
           className={cn("min-w-0 shrink-0", group !== null && "border-brand bg-surface-selected text-foreground")}
-          // "Show: Tools" to a screen reader; the group's name and icon on screen.
           aria-label={t("groupMenu", { group: shown.label })}
           data-testid="log-group-menu"
           data-group={group ?? "all"}

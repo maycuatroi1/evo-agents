@@ -43,8 +43,6 @@ export function agentHref(project: string, handle: string): Route {
   return `${agentsHref(project)}/${encodeURIComponent(handle)}` as Route;
 }
 
-// Writes, each with the session's X-Evo-CSRF header.
-
 export async function createAgent(api: ApiClient, project: string, body: AgentCreate): Promise<Agent> {
   const headers = await csrfHeaders(api);
   return call(api.POST("/v1/projects/{project}/agents", { params: { path: { project } }, body, headers }));

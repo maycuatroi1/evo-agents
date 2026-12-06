@@ -253,7 +253,6 @@ export function RunResult({ run }: { run: Run }) {
   const diffstat = readDiffstat(run.diffstat);
   const named = useNewTabLabel();
   const webOf = useRepoWeb(run.project);
-  // The repo the commit is in: the run's own, or the one repo of a plan run.
   const repo = run.repo ?? (run.repos?.length === 1 ? run.repos[0].repo : null);
   const branch = run.branch ?? (run.repos?.length === 1 ? (run.repos[0].branch ?? null) : null);
   const web = webOf(repo);
@@ -261,7 +260,6 @@ export function RunResult({ run }: { run: Run }) {
   const branchHref = branchUrl(web, branch);
   const nothing = !run.error && verify.length === 0 && !run.commit_sha && !diffstat && !run.evidence && !run.diff_sha256;
 
-  // Nothing to show yet, or ever: no card, as a page shows what there is.
   if (nothing) return null;
 
   return (

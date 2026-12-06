@@ -50,8 +50,6 @@ export function usableAgents(agents: readonly Agent[]): Agent[] {
     .sort((a, b) => Number(b.is_default) - Number(a.is_default) || a.handle.localeCompare(b.handle));
 }
 
-// Dispatching under an agent: what the browser can tell before the hub refuses.
-
 export type AgentProblem =
   | { kind: "deleted" }
   | { kind: "runtime"; runtime: string; allow: string[] }
