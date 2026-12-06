@@ -34,12 +34,34 @@ guards the PyPI wheel.
   dict, help text, docs wording or UI copy. Assert the keys and the behavior a caller depends on.
 - No new end-to-end spec for a UI change unless the flow cannot be reached any other way.
 - Before you merge into main, run `python scripts/drift_check.py --fix`: in one `pytest -n auto` command it runs the
-  global tests that turn a release tag red (CLI contract, raw SQL, structure, schema metadata, test hygiene) and the
+  global tests that turn a release tag red (CLI contract, raw SQL, structure, comments, schema metadata, test
+  hygiene) and the
   tests that import a module you changed (not those of a module over 30 test files import, such as the app factory:
   the tag runs those), fits its workers to the run's memory limit, checks every import, and prints its time (under 3
   minutes). `--base` names the commit the change started from (`origin/main`, or a tag); `--fix` writes the golden CLI
   contract again first.
 - Run the tests of what you changed, by node id. Delete a test that only restated what you changed on purpose.
+
+## Comments and docstrings
+
+The code says what it does; a comment says only why, and only when the code cannot.
+
+- Keep tool directives (`noqa`, `type: ignore`, `pyright:`, `pragma`, `fmt:`, `eslint-disable`, `@ts-expect-error`)
+  and a one-line comment that gives a reason the code cannot: a workaround for an outside bug with its link, a
+  constraint of a protocol or a third-party API, a security or concurrency invariant.
+- Keep the docstrings a tool reads: FastAPI route functions and Pydantic models (they become the OpenAPI
+  descriptions and `web/src/lib/api/schema.d.ts`), the public names of `evo_agents/hub/server/core_plugin_api` and
+  `evo_agents/plugins` that plugins outside this repo import, and the docstring of a module that reads its `__doc__`.
+  A module docstring has at most 3 lines.
+- Delete comments that restate the code, section banners, history references (migration numbers, PRs, runs, dates),
+  commented-out code, docstrings of internal functions and classes, and the comments and docstrings of tests. Move
+  the design a long module docstring holds to `docs/*.md` only when it is still true and not there yet.
+- Rename instead of commenting: an internal name whose unit or meaning needs a comment says it
+  (`SWEEP_SETTLE_SECONDS`). Public names (commands, routes, columns, config keys) stay.
+- `python -m tests.comments check` holds each file to max(its number in `tests/comments_baseline.json`, 2)
+  comments that are not directives, no docstring outside these rules beyond the baseline, and a module docstring of 3
+  lines; `tests/test_comments.py` runs it, and the baseline only shrinks (`python -m tests.comments tighten`).
+  `python scripts/strip_comments.py [--check] PATH...` deletes what a machine can decide.
 
 ## Migrations
 
