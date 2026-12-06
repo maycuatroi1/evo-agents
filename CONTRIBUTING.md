@@ -35,9 +35,15 @@ python -m pytest -q
 ```
 
 Before you merge into main, run `python scripts/drift_check.py --fix` as well. The release tag is the only CI, and
-this command runs what turns a tag red: the global tests (CLI contract, raw SQL, structure, schema metadata, test
-hygiene), the tests of the modules you changed (against `--base`, `origin/main` by default) and an import of every
+this command runs what turns a tag red: the global tests (CLI contract, raw SQL, structure, comments, schema metadata,
+test hygiene), the tests of the modules you changed (against `--base`, `origin/main` by default) and an import of every
 module, in one `pytest -n auto` command that prints its time. `--fix` writes the golden CLI contract again first.
+
+Comments and docstrings follow [AGENTS.md](AGENTS.md#comments-and-docstrings). `python -m tests.comments check`
+holds each file to `tests/comments_baseline.json`, `python -m tests.comments report --json [PATH...]` counts comment
+lines, disallowed docstrings and long module docstrings, and `python -m tests.comments tighten` lowers the baseline
+after you delete some. `python scripts/strip_comments.py --check PATH...` lists what the rules let a machine delete;
+without `--check` it deletes it.
 
 Hub database tests need a test Postgres instance and `EVO_HUB_TEST_DSN`; see
 [tests/hub/pg.py](tests/hub/pg.py) for the test database setup. Tests that need unavailable optional dependencies or
