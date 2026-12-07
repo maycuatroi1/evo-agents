@@ -107,6 +107,7 @@ class KnowledgeGraph(Section):
     kg_upload_max_bytes: int
     kg_warm_bytes: int | None
     kg_files_dir: Path | None
+    kg_process: bool
 
 
 @dataclass(frozen=True)

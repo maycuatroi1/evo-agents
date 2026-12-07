@@ -317,6 +317,12 @@ def _file_report(build_id: int) -> dict | None:
 HubSession.tools = Session.tools.with_(HubStatus)
 
 
+@dataclass
+class Lent:
+    handles: dict[str, tuple]
+    given: Counter
+
+
 class Handles:
     def __init__(self, ttl: float = HANDLE_TTL, limit: int = MAX_HANDLES):
         self.ttl = ttl
@@ -326,30 +332,37 @@ class Handles:
         self._given: dict[tuple, tuple[float, Counter]] = {}
 
     def call(self, session: Session, owner: tuple, name: str, arguments: dict) -> dict:
+        lent = self.lend(owner, name, arguments)
+        session.handles, session.given = lent.handles, lent.given
+        result = session.call(name, arguments)
+        self.take_back(owner, name, arguments, Lent(session.handles, session.given))
+        return result
+
+    def lend(self, owner: tuple, name: str, arguments: dict) -> Lent:
         handle = arguments.get("handle") if name == "kg_more" else None
         with self._lock:
             mine = self._owned.get(owner, {})
             now = time.monotonic()
             for key in [key for key, (made, *_) in mine.items() if now - made > self.ttl]:
                 del mine[key]
-            if isinstance(handle, str) and handle in mine:
-                session.handles[handle] = mine[handle]
+            lent = {handle: mine[handle]} if isinstance(handle, str) and handle in mine else {}
             for key in [key for key, (made, _) in self._given.items() if now - made > self.ttl]:
                 del self._given[key]
-            session.given = Counter(self._given.get(owner, (0.0, Counter()))[1])
-        result = session.call(name, arguments)
+            return Lent(lent, Counter(self._given.get(owner, (0.0, Counter()))[1]))
+
+    def take_back(self, owner: tuple, name: str, arguments: dict, lent: Lent) -> None:
+        handle = arguments.get("handle") if name == "kg_more" else None
         with self._lock:
             mine = self._owned.setdefault(owner, {})
-            if isinstance(handle, str) and handle not in session.handles:
+            if isinstance(handle, str) and handle not in lent.handles:
                 mine.pop(handle, None)
-            mine.update(session.handles)
+            mine.update(lent.handles)
             for key in sorted(mine, key=lambda k: mine[k][0])[: max(len(mine) - self.limit, 0)]:
                 del mine[key]
             if not mine:
                 del self._owned[owner]
-            if session.given and (owner in self._given or len(self._given) < self.limit):
-                self._given[owner] = (time.monotonic(), session.given)
-        return result
+            if lent.given and (owner in self._given or len(self._given) < self.limit):
+                self._given[owner] = (time.monotonic(), lent.given)
 
 
 class WholeSession(HubSession):
@@ -399,12 +412,40 @@ class ReadScope:
         named_graphs: dict[str, frozenset[str]] | None = None,
     ) -> dict:
         with reading(self.project, self.snapshot) as (opened, graph):
-            if tuning is not None:
-                opened.tuning = tuning
-            session = self.session(opened, graph, WholeSession if whole else HubSession)
-            session.explorer = Explorer() if explore else None
-            session.named_graphs = dict(named_graphs or {})
+            session = self._asking(opened, graph, explore, tuning, whole, named_graphs)
             return handles.call(session, owner, tool, arguments)
+
+    def answer_lent(
+        self,
+        lent: Lent,
+        tool: str,
+        arguments: dict,
+        explore: bool = False,
+        tuning: kg_settings.Tuning | None = None,
+        whole: bool = False,
+        named_graphs: dict[str, frozenset[str]] | None = None,
+    ) -> tuple[dict, Lent]:
+        with reading(self.project, self.snapshot) as (opened, graph):
+            session = self._asking(opened, graph, explore, tuning, whole, named_graphs)
+            session.handles, session.given = lent.handles, lent.given
+            result = session.call(tool, arguments)
+            return result, Lent(session.handles, session.given)
+
+    def _asking(
+        self,
+        opened: SnapshotView,
+        graph: BuiltGraph,
+        explore: bool,
+        tuning: kg_settings.Tuning | None,
+        whole: bool,
+        named_graphs: dict[str, frozenset[str]] | None,
+    ) -> HubSession:
+        if tuning is not None:
+            opened.tuning = tuning
+        session = self.session(opened, graph, WholeSession if whole else HubSession)
+        session.explorer = Explorer() if explore else None
+        session.named_graphs = dict(named_graphs or {})
+        return session
 
     def mentioning(self, codes: list[str]) -> dict[str, list[Evidence]]:
         with reading(self.project, self.snapshot) as (opened, graph):

@@ -22,14 +22,20 @@ from sqlalchemy.dialects.postgresql import JSONB  # noqa: E402
 
 from evo_agents.hub import jobs  # noqa: E402
 from evo_agents.hub.kg.serve import coordinator as kg_coordinator  # noqa: E402
+from evo_agents.hub.kg.serve.files import Held  # noqa: E402
+from evo_agents.hub.kg.serve.graph import BuiltGraph, Handles, ReadScope  # noqa: E402
+from evo_agents.hub.kg.serve.process import KgProcess  # noqa: E402
 from evo_agents.hub.kg.store import branches as kg_branches  # noqa: E402
 from evo_agents.hub.kg.store import files as kg_files  # noqa: E402
 from evo_agents.hub.kg.store.rows import MAIN, GraphStore  # noqa: E402
 from evo_agents.hub.tables import core as tables  # noqa: E402
 from evo_agents.kg import branch_ops  # noqa: E402
 from evo_agents.kg.buildfile import layout  # noqa: E402
+from evo_agents.kg.buildfile.provenance import RowsProvenance  # noqa: E402
+from evo_agents.kg.buildfile.view import BuildFile  # noqa: E402
 from evo_agents.kg.buildfile.write import write  # noqa: E402
 from evo_agents.kg.snapshot.core import Snapshot  # noqa: E402
+from evo_agents.schema.policy import Label  # noqa: E402
 from tests.hub.live import add_project  # noqa: E402
 from tests.hub.test_kg import (  # noqa: E402
     PROJECT,
@@ -43,6 +49,7 @@ from tests.hub.test_kg import (  # noqa: E402
     tool_ok,
 )
 from tests.hub.test_kg_postgres_build import build, make_engine, project_id, read_back  # noqa: E402
+from tests.kg import test_build_file_golden as golden  # noqa: E402
 from tests.kg.test_snapshot_fast import graph  # noqa: E402
 
 procrastinate_jobs = table(
@@ -408,3 +415,68 @@ def test_the_files_of_builds_replaced_are_let_go_though_their_readers_were_froze
     finally:
         gc.enable()
         gc.unfreeze()
+
+
+def answered_alike(here: dict, there: dict | None) -> bool:
+    def masked(result: dict) -> str:
+        return golden.HANDLE.sub("<handle>", json.dumps(golden.said(result), sort_keys=True))
+
+    return there is not None and masked(there) == masked(here)
+
+
+def test_reads_the_kg_process_answers_match_the_api_s_own_for_every_reader_and_go_on_when_it_ends(
+    tmp_path, monkeypatch
+):
+    found = golden.generated(tmp_path, None, monkeypatch)
+    rows = dataclasses.replace(found.rows, vectors=(), vector_info=None)
+    built = BuildFile.open(
+        write(rows, tmp_path / "files"),
+        build=found.build,
+        summary=rows.summary,
+        units={r[0]: tuple(r) for r in rows.units},
+        provenance=RowsProvenance.of_rows(rows),
+    )
+    held, graph_of = Held(found.build, built), BuiltGraph(found.build, None, None, rows.content_hash, 0, 0, golden.WHEN)
+    calls = [("kg_search", {"query": q, "limit": 10}) for q in found.queries[:8]] + golden.tool_calls(found)
+    readers = [r for r in found.readers if r.name in ("full", "ceiling", "audience", "audience-walk")]
+
+    def scope_of(reader) -> ReadScope:
+        ceiling = Label(*reader.clearance, "U", frozenset({found.project}), reader.audience)
+        snapshot = (held.view(reader.audience), graph_of)
+        return ReadScope(found.project, found.policy, ceiling, reader.sink, [graph_of], snapshot)
+
+    async def there(process: KgProcess, handles: Handles, reader, tool: str, arguments: dict) -> dict:
+        deadline = time.monotonic() + 60
+        while (
+            said := await process.answer(
+                scope_of(reader), handles, (1, found.project), tool, arguments, False, found.tuned(reader)
+            )
+        ) is None:
+            assert time.monotonic() < deadline, "the kg process never answered"
+            await asyncio.sleep(0.05)
+        return said
+
+    async def run() -> None:
+        process, ours, theirs = KgProcess(workers=2), Handles(), Handles()
+        try:
+            for reader in readers:
+                for tool, arguments in calls:
+                    asked = ((1, found.project), tool, arguments, False, found.tuned(reader))
+                    here = await asyncio.to_thread(scope_of(reader).answer, ours, *asked)
+                    said = await there(process, theirs, reader, tool, arguments)
+                    assert answered_alike(here, said), (reader.name, tool, arguments)
+            assert process.answered >= len(readers) * len(calls) and process.pid is not None
+            reader, (tool, arguments) = readers[2], calls[0]
+            asked = ((1, found.project), tool, arguments, False, found.tuned(reader))
+            assert process._child is not None
+            process._child.kill()
+            while process.ready:
+                await asyncio.sleep(0.01)
+            assert await process.answer(scope_of(reader), theirs, *asked) is None
+            here = await asyncio.to_thread(scope_of(reader).answer, ours, *asked)
+            assert answered_alike(here, await there(process, theirs, reader, tool, arguments))
+            assert process.starts == 2
+        finally:
+            await process.close()
+
+    asyncio.run(run())

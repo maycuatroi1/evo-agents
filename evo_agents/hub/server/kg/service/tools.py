@@ -161,12 +161,19 @@ async def tool_result(
             snapshot = branch.view(ceiling.audience if ceiling is not None else frozenset()), graphs[0]
         else:
             snapshot = await snapshot_view(state, access.project_id, graphs, ceiling)
+    scope, owner = ReadScope(project, rules.policy, ceiling, sink, graphs, snapshot), (user.user_id, project)
+    process = getattr(state, "kg_process", None)
     try:
-        with pacing(busy=requests_waiting):
-            scope = ReadScope(project, rules.policy, ceiling, sink, graphs, snapshot)
-            result = await kg_pool.run(
-                scope.answer, state.kg_handles, (user.user_id, project), tool, arguments, explore, tuning, whole, named
+        result = None
+        if process is not None:
+            result = await process.answer(
+                scope, state.kg_handles, owner, tool, arguments, explore, tuning, whole, named
             )
+        if result is None:
+            with pacing(busy=requests_waiting):
+                result = await kg_pool.run(
+                    scope.answer, state.kg_handles, owner, tool, arguments, explore, tuning, whole, named
+                )
     except GraphUnavailable as exc:
         raise HTTPException(503, str(exc)) from None
     if run_id is not None and narrow is None:

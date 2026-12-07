@@ -17,6 +17,9 @@ class Provenance:
     def of(self, elem_id: str) -> tuple[Wheres, Derivations]:
         return (), ()
 
+    async def read(self, elem_id: str) -> tuple[Wheres, Derivations]:
+        return self.of(elem_id)
+
 
 class RowsProvenance(Provenance):
     def __init__(self, wheres: Iterable[tuple], derivations: Iterable[tuple]):

@@ -31,6 +31,7 @@ from evo_agents.kg.buildfile import layout
 
 if TYPE_CHECKING:
     from evo_agents.hub.config.core import HubConfig
+    from evo_agents.hub.kg.serve.process import KgProcess
 
 log = logging.getLogger(__name__)
 
@@ -66,27 +67,27 @@ def memory_limit() -> int | None:
     return None
 
 
-def resident() -> int:
+def resident(pid: int | str = "self") -> int:
     try:
-        return int(Path("/proc/self/statm").read_text().split()[1]) * os.sysconf("SC_PAGE_SIZE")
+        return int(Path(f"/proc/{pid}/statm").read_text().split()[1]) * os.sysconf("SC_PAGE_SIZE")
     except (OSError, ValueError, IndexError):
         return 0
 
 
-def anonymous() -> int | None:
+def anonymous(pid: int | str = "self") -> int | None:
     try:
-        lines = Path("/proc/self/status").read_text().splitlines()
+        lines = Path(f"/proc/{pid}/status").read_text().splitlines()
     except OSError:
         return None
     found = next((line.split()[1] for line in lines if line.startswith("RssAnon:")), None)
     return None if found is None else int(found) * 1024
 
 
-def mapped_bytes(path: str | None) -> int | None:
+def mapped_bytes(path: str | None, pid: int | str = "self") -> int | None:
     if not path:
         return None
     try:
-        text = Path("/proc/self/smaps").read_text()
+        text = Path(f"/proc/{pid}/smaps").read_text()
     except OSError:
         return None
     total, inside = 0, False
@@ -179,8 +180,10 @@ class FileCoordinator:
         files: GraphFiles | None = None,
         packer: Packer | None = None,
         warm_bytes: int | None = None,
+        process: KgProcess | None = None,
     ):
         self.engine, self.files, self.packer, self.warm_bytes = engine, files, packer, warm_bytes
+        self.process = process
         self._listener = listener
         self._held: dict[int, Held] = {}
         self._branches: dict[tuple[int, str], tuple[tuple, Held]] = {}
@@ -422,6 +425,8 @@ class FileCoordinator:
             if built is None:
                 continue
             found = Held(head.build_id, built, _now())
+            if self.process is not None:
+                await self.process.opened(built, wait=held is not None)
             same = held is not None and held.file.core is built.core
             how = PACKED if pack_s is not None else SAME_FILE if same else OPENED
             self._keep(project_id, found)
@@ -573,6 +578,7 @@ class FileCoordinator:
             "awaiting": None if awaited is None else awaited[0],
             "lingering": self.lingering(),
             "opens": [dict(entry) for entry in reversed(tuple(self._opens.get(project_id, ())))],
+            "process": None if self.process is None else self.process.report(None if held is None else held.file),
         }
 
     def project_of(self, build_id: int | None) -> int | None:
@@ -604,6 +610,8 @@ class FileCoordinator:
         for task in tasks:
             task.cancel()
         await asyncio.gather(*tasks, return_exceptions=True)
+        if self.process is not None:
+            await self.process.close()
 
 
 async def shared(
