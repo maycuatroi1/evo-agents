@@ -4,6 +4,7 @@ import asyncio
 import dataclasses
 import gc
 import json
+import os
 import time
 from pathlib import Path
 
@@ -99,6 +100,27 @@ def test_the_head_s_file_is_packed_from_postgres_once_and_older_files_go_after_t
     later = time.time() + kg_files.PRUNE_GRACE_SECONDS + 1
     assert files.prune(project, second.content_hash, now=later) == [Path(packed.path).name]
     assert not Path(packed.path).exists() and Path(newer.path).exists()
+
+
+def test_a_just_written_head_leaves_only_itself_once_the_old_files_pass_the_grace(hub_db, tmp_path):
+    project = add_project(hub_db, "prunes")
+    files = kg_files.GraphFiles(tmp_path / "kg-files")
+    keep(hub_db, project, graph(files=5, per_file=2, calls=10))
+    head = pack(hub_db, files, project)
+    old = time.time() - kg_files.PRUNE_GRACE_SECONDS - 60
+    strays = [files.directory(project) / name for name in ("sha256-gone.v1.kgcore", "sha256-gone.v9.kgcore.tmp")]
+    branch_stray = files.branch_directory(project) / "sha256-draft.v1.kgcore"
+    files.branch_directory(project).mkdir(parents=True)
+    for path in [*strays, branch_stray]:
+        path.write_bytes(b"x")
+        os.utime(path, (old, old))
+    fresh = files.directory(project) / "sha256-fresh.v1.kgcore"
+    fresh.write_bytes(b"x")
+    again = pack(hub_db, files, project)
+    assert not again.written and sorted(again.pruned) == sorted(p.name for p in [*strays, branch_stray])
+    assert sorted(p.name for p in files.directory(project).iterdir()) == sorted(
+        ["branches", fresh.name, Path(head.path).name]
+    )
 
 
 def test_hub_kg_pack_writes_the_head_s_file_from_postgres(hub_db, tmp_path):

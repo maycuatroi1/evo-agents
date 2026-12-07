@@ -100,6 +100,7 @@ class GraphFiles:
                     return None
                 written = again or not self.holds(project_id, content_hash)
                 fetched = await graph.fetch() if written else None
+                live = await self.open_branch_names(conn, project_id, content_hash)
         path = self.path(project_id, content_hash)
         if fetched is not None:
             rows = await assemble_graph(fetched)
@@ -107,27 +108,46 @@ class GraphFiles:
             path = await asyncio.to_thread(write, rows, path.parent)
             del rows
             give_back()
-        pruned = await asyncio.to_thread(self.prune, project_id, content_hash)
+        pruned = await asyncio.to_thread(self.prune, project_id, content_hash, None, live)
         seconds = round(time.monotonic() - started, 3)
         packed = Packed(project_id, content_hash, str(path), path.stat().st_size, written, seconds, pruned)
         log.info("kg file packed" if written else "kg file already there", extra=packed.to_json())
         return packed
 
-    def prune(self, project_id: int, content_hash: str, now: float | None = None) -> list[str]:
+    def prune(
+        self, project_id: int, content_hash: str, now: float | None = None, branches: frozenset[str] = frozenset()
+    ) -> list[str]:
         directory, kept = self.directory(project_id), layout.file_name(content_hash)
-        try:
-            head_written = (directory / kept).stat().st_mtime
-        except FileNotFoundError:
+        if not (directory / kept).exists():
             return []
         before = (time.time() if now is None else now) - PRUNE_GRACE_SECONDS
-        if head_written > before:
-            return []
         pruned = []
-        for path in sorted(directory.iterdir()):
-            if path.name != kept and path.is_file() and path.stat().st_mtime < before:
-                path.unlink(missing_ok=True)
-                pruned.append(path.name)
+        for folder, keep in ((directory, {kept}), (self.branch_directory(project_id), branches)):
+            try:
+                entries = sorted(folder.iterdir())
+            except FileNotFoundError:
+                continue
+            for path in entries:
+                if path.name in keep or not path.is_file():
+                    continue
+                try:
+                    if path.stat().st_mtime < before:
+                        path.unlink(missing_ok=True)
+                        pruned.append(path.name)
+                except FileNotFoundError:
+                    continue
         return pruned
+
+    async def open_branch_names(self, conn: AsyncConnection, project_id: int, content_hash: str) -> frozenset[str]:
+        from evo_agents.hub.kg.store.branches import BranchStore
+
+        store = BranchStore(conn, project_id)
+        names = set()
+        for branch in await store.branches("open"):
+            ops = await store.open_ops(branch.name)
+            if ops:
+                names.add(self.target(project_id, content_hash, ops)[1].name)
+        return frozenset(names)
 
     def branch_directory(self, project_id: int) -> Path:
         return self.directory(project_id) / BRANCHES
@@ -158,14 +178,16 @@ class GraphFiles:
                 packed_hash, path = self.target(project_id, content_hash, ops)
                 written = not layout.current(path, packed_hash)
                 fetched = await graph.fetch() if written else None
+                live = await self.open_branch_names(conn, project_id, content_hash)
         if fetched is not None:
             rows = branch_rows(await assemble_graph(fetched), ops)
             del fetched
             path = await asyncio.to_thread(write, rows, path.parent)
             del rows
             give_back()
+        pruned = await asyncio.to_thread(self.prune, project_id, content_hash, None, live)
         seconds = round(time.monotonic() - started, 3)
-        packed = Packed(project_id, packed_hash, str(path), path.stat().st_size, written, seconds)
+        packed = Packed(project_id, packed_hash, str(path), path.stat().st_size, written, seconds, pruned)
         log.info("kg branch file packed" if written else "kg branch file already there", extra=packed.to_json())
         return packed
 
