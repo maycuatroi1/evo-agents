@@ -161,6 +161,7 @@ class BuildFile:
         self.text = FileText(found)
         self.node_kind = self._array(np, "nodes.kind")
         self.edge_rel = self._array(np, "edges.rel")
+        self.node_dep = self._array(np, "nodes.dep")
         self._sees, self._within, self._sights, self.links = _Held(), _Held(), _Held(), _Held(LINKS_HELD)
         self.counts = self._extra(layout.COUNTS) or {}
         self._made = threading.Lock()
@@ -244,6 +245,9 @@ class BuildFile:
 
         codes = [i for i, kind in enumerate(self.core.kinds) if kind in set(kinds)]
         return np.flatnonzero(np.isin(self.node_kind, codes)).tolist()
+
+    def rel_code(self, rel: str) -> int | None:
+        return next((i for i, name in enumerate(self.core.rels) if name == rel), None)
 
     def rel_numbers(self, rels) -> list[int]:
         import numpy as np
@@ -360,6 +364,10 @@ class FileView(TextReads):
         return [r[0] for r in rows if sees[r[7]] and (not wanted or r[1] in wanted)][:limit]
 
     def deprecated(self, ids) -> set[str]:
+        dep = self.file.node_dep
+        if len(dep) == self.file.core.node_count:
+            ids = list(ids)
+            ids = [nid for nid, n in zip(ids, self.file.core.nodes(ids), strict=True) if n is not None and dep[n]]
         return {
             nid
             for nid, row in self._rows(ids)
@@ -373,12 +381,17 @@ class FileView(TextReads):
         nid = self.file.core.node_id(n)
         return nid if self.node(nid) is not None else None
 
-    def edges_of(self, node_id: str, *, direction: str = "both", limit: int = 200) -> list[dict]:
+    def edges_of(
+        self, node_id: str, *, direction: str = "both", limit: int = 200, rel: str | None = None
+    ) -> list[dict]:
         n = self.file.core.node(node_id)
         if n is None:
             return []
         sight = self.file.sight(self.reader, None, self.ceiling)
         numbers = self.file.core.edges(n, direction, sight=sight, role="listed", limit=limit)
+        if rel is not None:
+            code = self.file.rel_code(rel)
+            numbers = [] if code is None else [e for e in numbers if self.file.edge_rel[e] == code]
         return [dict(self.read(e)) for e in self.file.edge_dicts(numbers)]
 
     def top_label(self) -> tuple[int, int]:

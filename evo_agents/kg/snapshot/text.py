@@ -178,6 +178,13 @@ def readable_by(reader: frozenset[str], aud: str | None) -> bool:
     return aud is None or (bool(reader) and within(reader, aud))
 
 
+def rows_at(rows, numbers) -> dict[int, Row]:
+    pick = getattr(rows, "pick", None)
+    if pick is not None:
+        return pick(numbers)
+    return {n: rows[n] for n in numbers}
+
+
 def tri_texts(r: Row) -> tuple[str, str]:
     return text_search.tri_text(r.name.split("\n", 1)[0]), text_search.tri_text(r.path)
 
@@ -299,14 +306,14 @@ class Ranker:
             ("public", self.text.public, self.text.public_rows),
             ("audience", self.text.audience, self.text.audience_rows),
         ):
-            numbers = self.text.owned(name, wanted)
-            held = {n: 0 for n in numbers if self._readable(rows[n].aud)}
+            at = rows_at(rows, self.text.owned(name, wanted))
+            held = {n: 0 for n, r in at.items() if self._readable(r.aud)}
             if not held:
                 continue
             for word in query_words:
                 for n in table.matching(next(text_search.fts_queries([word])), set(held)):
                     held[n] += 1
-            out.update({rows[n].node_id: {"words": count, "of": len(query_words)} for n, count in held.items()})
+            out.update({at[n].node_id: {"words": count, "of": len(query_words)} for n, count in held.items()})
         return out
 
     def uncovered(self, ids: list[str], query: str) -> list[str]:
@@ -319,7 +326,7 @@ class Ranker:
             ("public", self.text.public, self.text.public_rows),
             ("audience", self.text.audience, self.text.audience_rows),
         ):
-            numbers = {n for n in self.text.owned(name, wanted) if self._readable(rows[n].aud)}
+            numbers = {n for n, r in rows_at(rows, self.text.owned(name, wanted)).items() if self._readable(r.aud)}
             if numbers:
                 pools.append((table, numbers))
         tri = set(self.text.owned("tri", wanted)) if self.text.tri_rows else set()
@@ -347,7 +354,7 @@ class Ranker:
         text = self.text
         found: list[tuple[Row, float]] = []
         public = text.public.top_k(fts_query, self.weights, pool, text.kept("public", wanted))
-        held = {n: text.public_rows[n] for n, _ in public}
+        held = rows_at(text.public_rows, [n for n, _ in public])
         found += [(held[n], s) for n, s in sorted(public, key=lambda x: (x[1], held[x[0]].node_id))][:pool]
         if self.view.reader and text.audience_rows:
             found += self._audience(fts_query, pool, wanted)
@@ -365,7 +372,7 @@ class Ranker:
     def _audience(self, fts_query: str, pool: int, wanted: set[str]) -> list[tuple[Row, float]]:
         text = self.text
         found = text.audience.top_k(fts_query, self.weights, pool, text.audience_kept(wanted, self.view.reader))
-        rows = {n: text.audience_rows[n] for n, _ in found}
+        rows = rows_at(text.audience_rows, [n for n, _ in found])
         first = sorted(found, key=lambda x: (x[1], rows[x[0]].node_id))[:pool]
         phrases = [
             Phrase(p.rstrip("*")[1:-1].replace('""', '"'), p.endswith("*")) for p in text_search.phrases(fts_query)
@@ -387,7 +394,7 @@ class Ranker:
         wanted = set(kinds)
         pool = max(limit, text_search.RERANK_POOL)
         found = self.text.tri.top_k(fts_query, self.weights[:2], pool, self.text.kept("tri", wanted))
-        rows = {n: self.text.tri_rows[n] for n, _ in found}
+        rows = rows_at(self.text.tri_rows, [n for n, _ in found])
         found = sorted(found, key=lambda x: (x[1], rows[x[0]].node_id))[: max(limit, text_search.RERANK_POOL)]
         prior = text_search.PRIOR
         return {rows[n].node_id: s * prior.get(rows[n].kind, 1.0) for n, s in found if rows[n].node_id not in hits}
@@ -529,7 +536,7 @@ class TextReads:
             return []
         text = self.text
         found = text.public.top_k(fts_query, text_search.PLAIN_WEIGHTS[2:], limit * 4, text.kept("public", wanted))
-        rows = {n: text.public_rows[n] for n, _ in found}
+        rows = rows_at(text.public_rows, [n for n, _ in found])
         ranked = sorted(found, key=lambda x: (x[1], rows[x[0]].node_id))[: limit * 4]
         return list(dict.fromkeys(rows[n].node_id for n, _ in ranked))[:limit]
 

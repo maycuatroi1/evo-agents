@@ -87,7 +87,7 @@ hub-server = [
     "redis>=8.1,<9",
     # The file of each build of a project's graph that worker-kg writes and the api maps (evo_agents.kg.buildfile).
     # Pinned: its FORMAT_VERSION and API are the seam kg-core-file-v1. Wheels only, for these platforms alone.
-    "evo-kgcore==0.1.0; (sys_platform == 'linux' and (platform_machine == 'x86_64' or platform_machine == 'aarch64')) or (sys_platform == 'darwin' and platform_machine == 'arm64')",
+    "evo-kgcore==0.1.1; (sys_platform == 'linux' and (platform_machine == 'x86_64' or platform_machine == 'aarch64')) or (sys_platform == 'darwin' and platform_machine == 'arm64')",
 ]
 # `evo-agents worker`, the daemon that runs plan steps on a member's machine: aiohttp for its HTTP and websocket,
 # and the SDKs of the runtimes its adapters drive.

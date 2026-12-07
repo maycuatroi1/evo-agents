@@ -131,7 +131,7 @@ def test_code_of_an_entity_follows_its_documents_up_to_entity_code():
     code = [f"repo:file:src/{i}.py" for i in range(search.ENTITY_CODE + 2)]
 
     class Graph:
-        def edges_of(self, node_id, *, direction="both", limit=200):
+        def edges_of(self, node_id, *, direction="both", limit=200, rel=None):
             if direction == "in":
                 return [{"src": "doc:a", "rel": "mentions", "dst": node_id, "conf": 0.9}]
             out = [

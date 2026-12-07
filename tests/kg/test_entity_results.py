@@ -93,7 +93,7 @@ def test_an_entity_many_documents_mention_brings_only_those_the_search_ranked(mo
     sources = [f"doc:{i}" for i in range(search.ENTITY_SPREAD + 5)]
 
     class Graph:
-        def edges_of(self, node_id, *, direction="both", limit=200):
+        def edges_of(self, node_id, *, direction="both", limit=200, rel=None):
             return [{"src": s, "rel": "mentions", "dst": node_id, "conf": 0.9} for s in sources]
 
         def nodes(self, ids):
@@ -112,7 +112,7 @@ def test_an_entity_brings_a_commit_or_pull_request_only_when_the_search_ranked_i
     kinds = {"commit:1": "Commit", "pr:2": "PullRequest", "doc:3": "Document"}
 
     class Graph:
-        def edges_of(self, node_id, *, direction="both", limit=200):
+        def edges_of(self, node_id, *, direction="both", limit=200, rel=None):
             return [{"src": s, "rel": "mentions", "dst": node_id, "conf": 0.9} for s in kinds]
 
         def nodes(self, ids):
@@ -132,7 +132,7 @@ def test_entity_words_keeps_an_unranked_source_only_when_it_holds_a_query_word()
     held = {"doc:with": {"words": 1, "of": 1}, "doc:without": {"words": 0, "of": 1}}
 
     class Graph:
-        def edges_of(self, node_id, *, direction="both", limit=200):
+        def edges_of(self, node_id, *, direction="both", limit=200, rel=None):
             return [{"src": s, "rel": "mentions", "dst": node_id, "conf": 0.9} for s in ("doc:with", "doc:without")]
 
         def nodes(self, ids):

@@ -87,6 +87,16 @@ class FileRows:
         name, path = (t.text(0, n), t.text(1, n)) if self.texts else ("", "")
         return Row(key, node_id, t.field(KIND, n), name, path, t.field(AUD, n) if self.audience else None)
 
+    def pick(self, numbers: Iterable[int]) -> dict[int, Row]:
+        numbers = list(dict.fromkeys(numbers))
+        t, blank = self.table, [""] * len(numbers)
+        ids = t.fields(NODE_ID, numbers)
+        keys = t.fields(KEY, numbers) if self.keyed else ids
+        names, paths = (t.texts(0, numbers), t.texts(1, numbers)) if self.texts else (blank, blank)
+        auds = t.fields(AUD, numbers) if self.audience else [None] * len(numbers)
+        made = zip(keys, ids, t.fields(KIND, numbers), names, paths, auds, strict=True)
+        return {n: Row(*row) for n, row in zip(numbers, made, strict=True)}
+
 
 class Column:
     def __init__(self, table, name: str):

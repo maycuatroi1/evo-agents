@@ -397,7 +397,7 @@ def with_mentions(
 def _mentioned(store, hit: dict, listed: set[str], visibility, kinds) -> list[tuple[dict, tuple]]:
     edges = [
         e
-        for e in store.edges_of(hit["id"], direction="out", limit=400)
+        for e in store.edges_of(hit["id"], direction="out", limit=400, rel="mentions")
         if e["rel"] == "mentions" and visibility.seen(e)
     ]
     targets = store.nodes([e["dst"] for e in edges if e["dst"] not in listed])
@@ -462,7 +462,7 @@ def _sources(store, entity: dict, rank: dict[str, int], visibility, query: str |
 
     edges = [
         e
-        for e in store.edges_of(entity["id"], direction="in", limit=500)
+        for e in store.edges_of(entity["id"], direction="in", limit=500, rel="mentions")
         if e["rel"] == "mentions" and visibility.seen(e)
     ]
     conf = {}
