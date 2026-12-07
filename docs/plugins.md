@@ -974,6 +974,9 @@ hits: [{id, text, source}]}` and returns `{"order": [id, ...]}`.
 - Only hits whose label the plugin's sink may read (`Policy.allows`, as the decision reads) go to the ranker, redacted
   and cut; the other hits keep their place.
 - The whole search has 2 seconds for all rankers. A timeout, an error, a bad answer or no ranker leaves the old order.
+- A ranker that left the order alone 3 times in a row in a project (`REST_AFTER_NO_ORDERS`: a timeout, an error, a bad
+  or empty answer) rests there for 30 seconds (`REST_SECONDS`): the api's searches skip it, then ask it again; one
+  order ends the rest. A ranker that is switched off in its own config so costs no read of that config per search.
 - The response says `reranked: true` when an order changed. `rank` (ts_rank) keeps its original value. `history_search`
   reranks the page it returns, so `limit` and `offset` keep their meaning.
 

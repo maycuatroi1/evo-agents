@@ -154,7 +154,8 @@ def _ranker(handler, sink: str = SINK) -> rankers.Ranker:
     return rankers.Ranker(PLUGIN, "rank", sink, handler, PROJECT, 1)
 
 
-STATE = SimpleNamespace(engine=None, config=None)
+def _state() -> SimpleNamespace:
+    return SimpleNamespace(engine=None, config=None)
 
 
 def test_ranker_hits_the_sink_may_not_read_keep_their_places_and_are_never_sent():
@@ -166,7 +167,7 @@ def test_ranker_hits_the_sink_may_not_read_keep_their_places_and_are_never_sent(
 
     ids = ["a", "b", "c", "d", "e"]
     cleared = {SINK: [True, False, True, False, True]}
-    order = asyncio.run(rankers.rerank(STATE, [_ranker(handler)], "q", "history", _hits(*ids), cleared))
+    order = asyncio.run(rankers.rerank(_state(), [_ranker(handler)], "q", "history", _hits(*ids), cleared))
     assert seen == [["a", "c", "e"]] and order == ["e", "b", "c", "d", "a"]
 
 
@@ -174,7 +175,9 @@ def test_ranker_ids_it_leaves_out_follow_the_ones_it_names_and_a_sync_handler_ru
     def handler(params, context):
         return {"order": ["c"]}
 
-    order = asyncio.run(rankers.rerank(STATE, [_ranker(handler)], "q", "kg", _hits("a", "b", "c"), {SINK: [True] * 3}))
+    order = asyncio.run(
+        rankers.rerank(_state(), [_ranker(handler)], "q", "kg", _hits("a", "b", "c"), {SINK: [True] * 3})
+    )
     assert order == ["c", "a", "b"]
 
 
@@ -184,8 +187,28 @@ def test_ranker_answer_that_is_no_order_changes_nothing(answer):
         return answer
 
     assert (
-        asyncio.run(rankers.rerank(STATE, [_ranker(handler)], "q", "kg", _hits("a", "b"), {SINK: [True] * 2})) is None
+        asyncio.run(rankers.rerank(_state(), [_ranker(handler)], "q", "kg", _hits("a", "b"), {SINK: [True] * 2}))
+        is None
     )
+
+
+def test_ranker_that_keeps_answering_no_order_rests_and_one_that_orders_again_is_asked_at_once():
+    calls = []
+    answers = iter([{}, None, {}, {"order": ["b", "a"]}, {}])
+
+    async def handler(params, context):
+        calls.append(len(calls))
+        return next(answers)
+
+    state, hits, cleared = _state(), _hits("a", "b"), {SINK: [True] * 2}
+    state.ranker_rests = rankers.Rests(after=3, seconds=60.0)
+    for _ in range(4):
+        asyncio.run(rankers.rerank(state, [_ranker(handler)], "q", "kg", hits, cleared))
+    assert len(calls) == 3
+    state.ranker_rests._until.clear()
+    assert asyncio.run(rankers.rerank(state, [_ranker(handler)], "q", "kg", hits, cleared)) == ["b", "a"]
+    asyncio.run(rankers.rerank(state, [_ranker(handler)], "q", "kg", hits, cleared))
+    assert len(calls) == 5
 
 
 def test_ranker_budget_covers_every_ranker_of_the_search_together(monkeypatch):
@@ -201,7 +224,7 @@ def test_ranker_budget_covers_every_ranker_of_the_search_together(monkeypatch):
         return {"order": ["b", "a"]}
 
     found = asyncio.run(
-        rankers.rerank(STATE, [_ranker(slow), _ranker(after)], "q", "kg", _hits("a", "b"), {SINK: [True] * 2})
+        rankers.rerank(_state(), [_ranker(slow), _ranker(after)], "q", "kg", _hits("a", "b"), {SINK: [True] * 2})
     )
     assert found is None and calls == ["slow"]
 
