@@ -179,8 +179,8 @@ services:
     # The api maps the file of each project's graph (the file's pages, which the kernel takes back under this limit)
     # and holds no copy of a graph. A missing file is written by one `hub kg pack` process
     # at a time inside this limit, which reads every row of the graph as a build does: that process, not the api, is
-    # what the limit is sized for. Over it the kernel kills the api or the process, rather than the host swapping.
-    mem_limit: ${EVO_HUB_API_MEMORY:-4g}
+    # what the limit is sized for (the largest graph packed peaked at 4449 MiB). Over it the kernel kills the api or the process, rather than the host swapping.
+    mem_limit: ${EVO_HUB_API_MEMORY:-8g}
 
   worker:
     <<: *hardening

@@ -12,8 +12,8 @@ pytest.importorskip("sqlalchemy", reason="the hub's graph health needs the hub-s
 from evo_agents.hub.curator import ledger, review
 from evo_agents.hub.kg.eval import coverage as kg_coverage
 from evo_agents.hub.kg.eval import health as kg_health_eval
+from evo_agents.hub.kg.serve.files import Held
 from evo_agents.hub.kg.serve.graph import BuiltGraph
-from evo_agents.hub.kg.serve.snapshots import Held
 from evo_agents.hub.server.kg.routes import health as kg_health
 from evo_agents.kg import health as graph_health
 from evo_agents.kg.graph import rows as graph_rows
@@ -633,8 +633,17 @@ def artifact(demo, tmp_path: Path) -> Path:
     return staged
 
 
+class SnapshotFile:
+    def __init__(self, snapshot: Snapshot):
+        self.snapshot = snapshot
+        self.content_hash = snapshot.content_hash
+
+    def view(self, reader, ceiling, tuning):
+        return self.snapshot.view(reader, ceiling, tuning)
+
+
 def held(demo, build_id: int) -> Held:
-    return Held(build_id, Snapshot.from_stored(built.rows_of(demo.project)))
+    return Held(build_id, SnapshotFile(Snapshot.from_stored(built.rows_of(demo.project))))
 
 
 @needs_engine

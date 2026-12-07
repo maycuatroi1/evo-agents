@@ -373,9 +373,9 @@ An apply, a diff, a check and a merge read only the part of main the branch's op
 the node at its other end, the edges of the ontology's acyclic relations reachable from them, and the nodes of a kind
 with keys that they name or make. The rest of the graph is the same on main and on the branch, so the diff, the rule
 violations the branch adds and what a merge writes are those of the whole graph; `check` lists the violations within
-that reach. A merge writes only the rows that changed and the readers apply them to the snapshot they hold. A kg tool
-or a web page that reads a branch gets main's snapshot with the branch's changes applied, and answers "loading" while
-main's snapshot is not in memory. Reading main whole once took the api past its memory on a graph of 127k nodes and
+that reach. A merge writes only the rows that changed. A kg tool
+or a web page that reads a branch gets main's graph file with the branch's changes applied, and answers "loading" while
+that file is not open. Reading main whole once took the api past its memory on a graph of 127k nodes and
 524k edges.
 
 ```
@@ -588,11 +588,8 @@ so a read looks a byte up per element instead of evaluating its label.
 
 On the hub, `kg_search`, `kg_context`, `kg_impact`, `kg_path` and the web's graph reads run on a bounded thread pool
 (`evo_agents/hub/kg/serve/pool.py`, 2 to 8 threads), off the asyncio loop, so a burst of reads does not stall the loop or the
-workers' heartbeats. A build that changed few rows puts what it changed in its notice (`changes`, compressed JSON), and
-the hub's snapshot coordinator applies it to the snapshot in memory (`Snapshot.apply_changes`,
-`evo_agents/kg/snapshot/delta/core.py`, `evo_agents/hub/kg/store/delta.py`): only the changed rows are read again and only
-the new text is cut into tokens. A notice without changes (too large, embeddings changed, no base snapshot, or the head
-moved on) reads the whole build as before.
+workers' heartbeats. A build writes the file of its graph head (`hub.kg_pack`) and the api opens it; the
+notice's `changes` serve the branch scope and the checks, not the reads.
 
 ## The subgraph of kg_context
 

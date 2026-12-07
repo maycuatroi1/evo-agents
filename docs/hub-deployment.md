@@ -646,9 +646,8 @@ switch stops the api and starts a new one under the same alias, while the probe 
 | The same route without the hold | 9.0 s | 120 | 18 | 2 | none |
 
 Each api peaked at 293 to 314 MiB with an empty graph, one at a time. The RAM of a second api is estimated, not
-measured: its base of about 0.3 GB plus the warm snapshots, which the api loads only below `WARM_MEMORY` (30 % of its
-limit, 2.1 GB of 7 GB), so about 2.4 GB more for the switch, up to the 7 GB limit when it loads more, while the old
-api may hold up to `PRESSURE` (75 %, 5.25 GB). Lost claims are covered by `tests/hub/test_run_stream.py`, not by
+measured: its base of about 0.3 GB plus the pages of the graph files it maps, which the kernel takes back under the
+limit, and which `EVO_HUB_KG_WARM_BYTES` stops it warming past a resident size. Lost claims are covered by `tests/hub/test_run_stream.py`, not by
 this measurement.
 
 ## Logs

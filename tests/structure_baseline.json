@@ -313,10 +313,6 @@
     "evo_agents/hub/handoff.py": [
       "evo_agents.kg.budget.BYTES_PER_TOKEN"
     ],
-    "evo_agents/hub/kg/serve/snapshots.py": [
-      "evo_agents.hub.kg.serve.collector.ONLY_YOUNG",
-      "evo_agents.hub.kg.serve.collector.SETTLE"
-    ],
     "evo_agents/hub/server/app.py": [
       "evo_agents.hub.server.cron.service.fire.cron_pass",
       "evo_agents.hub.server.releases.service.check.release_pass"

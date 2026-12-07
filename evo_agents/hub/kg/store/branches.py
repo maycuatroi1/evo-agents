@@ -16,7 +16,7 @@ from evo_agents.hub.kg.store.files import queue_pack
 from evo_agents.hub.kg.store.rows import MAIN, GraphStore
 from evo_agents.hub.tables import core as tables
 from evo_agents.kg import branch_ops, ontology_rules
-from evo_agents.kg.snapshot.core import Snapshot, StoreRows
+from evo_agents.kg.snapshot.core import StoreRows
 
 log = logging.getLogger(__name__)
 
@@ -103,8 +103,8 @@ def _seen(main: StoreRows, rows: StoreRows, reader: Reader | None) -> set[str] |
 def violations(main: StoreRows, rows: StoreRows, rules: ontology_rules.Rules) -> dict:
     if not rules:
         return {"rules": False, "violations": [], "new": [], "hard": []}
-    on_branch = ontology_rules.check(Snapshot.from_stored(rows), rules)
-    on_main = {(v.rule, v.key) for v in ontology_rules.check(Snapshot.from_stored(main), rules)}
+    on_branch = ontology_rules.check_rows(rows, rules)
+    on_main = {(v.rule, v.key) for v in ontology_rules.check_rows(main, rules)}
     shown = [dataclasses.asdict(v) for v in on_branch]
     new = [s for s, v in zip(shown, on_branch, strict=True) if (v.rule, v.key) not in on_main]
     return {"rules": True, "violations": shown, "new": new, "hard": [v for v in new if v["rule"] in HARD]}
