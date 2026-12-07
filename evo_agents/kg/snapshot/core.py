@@ -463,14 +463,16 @@ class SnapshotView(snapshot_text.TextReads):
                 found.update(part.into(i))
         return sorted(found)
 
-    def edges_of(self, node_id: str, *, direction: str = "both", limit: int = 200) -> list[dict]:
+    def edges_of(
+        self, node_id: str, *, direction: str = "both", limit: int = 200, rel: str | None = None
+    ) -> list[dict]:
         out, within, policy = [], self.sight.within(self.ceiling), self.sight.policies.edge
         for e in self._numbers(node_id, direction):
             if within[policy[e]]:
                 out.append(dict(self.read(self.snap.edges[e])))
                 if len(out) >= limit:
                     break
-        return out
+        return out if rel is None else [e for e in out if e["rel"] == rel]
 
     def _into(self, node_id: str, rels, statuses, ceiling) -> list[dict]:
         found = self._numbers(node_id, "in", set(rels), set(statuses))

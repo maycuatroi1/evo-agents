@@ -934,7 +934,7 @@ requires-dist = [
     { name = "evo-ak", extras = ["clusters"], marker = "extra == 'hub-server'" },
     { name = "evo-ak", extras = ["graphify"], marker = "extra == 'hub-server'" },
     { name = "evo-ak", extras = ["rank"], marker = "extra == 'hub-server'" },
-    { name = "evo-kgcore", marker = "(platform_machine == 'arm64' and sys_platform == 'darwin' and extra == 'hub-server') or (platform_machine == 'aarch64' and sys_platform == 'linux' and extra == 'hub-server') or (platform_machine == 'x86_64' and sys_platform == 'linux' and extra == 'hub-server')", specifier = "==0.1.0" },
+    { name = "evo-kgcore", marker = "(platform_machine == 'arm64' and sys_platform == 'darwin' and extra == 'hub-server') or (platform_machine == 'aarch64' and sys_platform == 'linux' and extra == 'hub-server') or (platform_machine == 'x86_64' and sys_platform == 'linux' and extra == 'hub-server')", specifier = "==0.1.1" },
     { name = "fastapi", marker = "extra == 'hub-server'", specifier = ">=0.135" },
     { name = "fastembed", marker = "extra == 'semantic'", specifier = ">=0.9,<0.10" },
     { name = "graphifyy", marker = "extra == 'graphify'", specifier = "==0.9.73" },
@@ -975,12 +975,12 @@ provides-extras = ["test", "graphify", "entities", "clusters", "semantic", "benc
 
 [[package]]
 name = "evo-kgcore"
-version = "0.1.0"
+version = "0.1.1"
 source = { registry = "https://pypi.org/simple" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/ce/39/033991dcd6f074bf8a97f3052ec46285c5de7e92d71ac33cb3378c7337ec/evo_kgcore-0.1.0-cp311-abi3-macosx_11_0_arm64.whl", hash = "sha256:30bcaec33809bd8d785f1860a39c14b675399c219ff7c48fd99323618cee8891", size = 1032498, upload-time = "2026-12-06T21:40:29.227Z" },
-    { url = "https://files.pythonhosted.org/packages/e7/c9/9739b41d939d5dde13cd27494c89073b3fb6daf8723e73745747767d1c6c/evo_kgcore-0.1.0-cp311-abi3-manylinux_2_28_aarch64.whl", hash = "sha256:d2f98aaf7dbaa03860b3b8ee492d3d6a3654efeed9dc132637a990270c817ba3", size = 1069847, upload-time = "2026-12-06T21:40:30.296Z" },
-    { url = "https://files.pythonhosted.org/packages/89/cd/dced2886039909cd4dd90c7d646b14ca4c46f056b9945d2a335f28f4c151/evo_kgcore-0.1.0-cp311-abi3-manylinux_2_28_x86_64.whl", hash = "sha256:044bde8c47b2ef04cd4616bfa589db52dda3e7ccaad3689c09b38dfc7666ce6b", size = 1148219, upload-time = "2026-12-06T21:40:31.268Z" },
+    { url = "https://files.pythonhosted.org/packages/35/8f/1d4cc0ab93422458bea810c0d165657c6e4f72f4fdb9a8689efb4f0bf7dc/evo_kgcore-0.1.1-cp311-abi3-macosx_11_0_arm64.whl", hash = "sha256:4ffef866d3847d9b793df8af915278e071d447ec307c62c1a4ff89798cd3e463", size = 1040364, upload-time = "2026-12-07T07:55:33.736Z" },
+    { url = "https://files.pythonhosted.org/packages/79/a2/6293e416f6d0fb2e993c3e78f73f33b9f44112a104ac3586866891e6b2dc/evo_kgcore-0.1.1-cp311-abi3-manylinux_2_28_aarch64.whl", hash = "sha256:fb6a7965de444d5eae9dcd92072ff7f1661e6c2456b74f24343d10d4879dfce7", size = 1077814, upload-time = "2026-12-07T07:55:35.231Z" },
+    { url = "https://files.pythonhosted.org/packages/e6/02/53c4ffe93a5d489dabb7040ff4131afcf9cf8791896146f4948ec2a1d7e8/evo_kgcore-0.1.1-cp311-abi3-manylinux_2_28_x86_64.whl", hash = "sha256:4badfb1e7c4ebb275557dd1a498c2a5861fd61f7b4d1af60571535dc8945605d", size = 1156552, upload-time = "2026-12-07T07:55:36.415Z" },
 ]
 
 [[package]]
