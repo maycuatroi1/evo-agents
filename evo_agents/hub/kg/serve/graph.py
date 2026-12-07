@@ -300,16 +300,16 @@ class HubStatus(Tool):
             "sink": {"id": session.sink, "clearance": {"level": clr[0], "location": clr[1]}},
             "summary": session.project.name,
         }
-        snapshot = _snapshot_report(session.graph.build_id)
-        if snapshot is not None:
-            status["snapshot"] = snapshot
+        opened = _file_report(session.graph.build_id)
+        if opened is not None:
+            status["file"] = opened
         return "\n".join(lines), status
 
 
-def _snapshot_report(build_id: int) -> dict | None:
-    from evo_agents.hub.kg.serve import snapshots as kg_snapshots
+def _file_report(build_id: int) -> dict | None:
+    from evo_agents.hub.kg.serve.coordinator import FileCoordinator
 
-    coordinator = kg_snapshots.SnapshotCoordinator.api
+    coordinator = FileCoordinator.api
     project_id = None if coordinator is None else coordinator.project_of(build_id)
     return None if coordinator is None or project_id is None else coordinator.report(project_id)
 

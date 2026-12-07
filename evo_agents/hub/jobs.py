@@ -9,6 +9,8 @@ from procrastinate import PsycopgConnector, exceptions
 from procrastinate.manager import JobManager
 from procrastinate.tasks import configure_task
 from psycopg_pool import AsyncConnectionPool
+from sqlalchemy import column, table
+from sqlalchemy.dialects.postgresql import ENUM
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from evo_agents.hub.db import driver
@@ -17,6 +19,22 @@ DEFAULT_QUEUE = "default"
 KG_QUEUE = "kg"
 HUB_QUEUE = "hub"
 DELIVERY_QUEUE = "deliveries"
+
+# status is procrastinate's enum, so a compared value goes untyped and Postgres reads it as the enum
+JOB_STATUS = ENUM(
+    "todo",
+    "doing",
+    "succeeded",
+    "failed",
+    "cancelled",
+    "aborting",
+    "aborted",
+    name="procrastinate_job_status",
+    create_type=False,
+)
+procrastinate_jobs = table(
+    "procrastinate_jobs", column("id"), column("status", JOB_STATUS), column("lock"), column("queueing_lock")
+)
 
 PING = "hub.ping"
 CLEANUP_UPLOADS = "hub.cleanup_uploads"

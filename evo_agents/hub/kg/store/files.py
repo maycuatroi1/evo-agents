@@ -15,7 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
 from evo_agents.hub.db import make_engine, open_pool
 from evo_agents.hub.heap import give_back
-from evo_agents.hub.jobs import KG_PACK, KG_QUEUE, JobQueue, kg_pack_lock
+from evo_agents.hub.jobs import KG_PACK, KG_QUEUE, JobQueue, kg_pack_lock, procrastinate_jobs
 from evo_agents.hub.kg.store.rows import MAIN, GraphStore, assemble_graph
 from evo_agents.hub.tables import core as tables
 from evo_agents.kg.buildfile import layout
@@ -47,11 +47,25 @@ class Packed:
         return asdict(self)
 
 
+@dataclass(frozen=True)
+class FileHead:
+    content_hash: str
+    build_id: int | None
+    summary: dict
+    path: Path
+
+
 async def queue_pack(conn: AsyncConnection, project_id: int) -> int | None:
     key = kg_pack_lock(project_id)
     return await JobQueue.in_transaction().defer(
         KG_PACK, lock=key, queueing_lock=key, queue=KG_QUEUE, connection=conn, project_id=project_id
     )
+
+
+async def pack_queued(conn: AsyncConnection, project_id: int) -> bool:
+    jobs = procrastinate_jobs
+    found = select(jobs.c.id).where(jobs.c.lock == kg_pack_lock(project_id), jobs.c.status.in_(("todo", "doing")))
+    return await conn.scalar(found.limit(1)) is not None
 
 
 @dataclass(frozen=True)
@@ -147,25 +161,40 @@ class GraphFiles:
         log.info("kg branch file packed" if written else "kg branch file already there", extra=packed.to_json())
         return packed
 
-    async def opened(self, engine: AsyncEngine, project_id: int, branch: str | None = None) -> BuildFile | None:
+    async def head(self, engine: AsyncEngine, project_id: int, branch: str | None = None) -> FileHead | None:
         from evo_agents.hub.kg.store.branches import BranchStore
-        from evo_agents.kg.buildfile.view import BuildFile
 
         async with engine.connect() as conn:
-            graph = GraphStore(conn, project_id)
-            head = await graph.served_head()
+            head = await GraphStore(conn, project_id).served_head()
             if head is None:
                 return None
-            units = await graph.units()
-            content_hash, build_id, summary = head
             ops = [] if branch is None else await BranchStore(conn, project_id).open_ops(branch)
+        content_hash, build_id, summary = head
         content_hash, path = self.target(project_id, content_hash, ops)
-        if not layout.current(path, content_hash):
+        return FileHead(
+            content_hash, build_id, summary if build_id is None else {**summary, "build_id": build_id}, path
+        )
+
+    async def open_head(
+        self, engine: AsyncEngine, project_id: int, head: FileHead, held: BuildFile | None = None
+    ) -> BuildFile | None:
+        from evo_agents.kg.buildfile.view import BuildFile
+
+        same = held is not None and held.content_hash == head.content_hash
+        if not same and not await asyncio.to_thread(layout.current, head.path, head.content_hash):
             return None
-        summary = summary if build_id is None else {**summary, "build_id": build_id}
+        async with engine.connect() as conn:
+            units = await GraphStore(conn, project_id).units()
         provenance = StoredProvenance(engine, project_id)
-        found = {"build": build_id or 0, "summary": summary, "units": units, "provenance": provenance}
-        return await asyncio.to_thread(BuildFile.open, path, **found)
+        found = {"build": head.build_id or 0, "summary": head.summary, "units": units, "provenance": provenance}
+        if same:
+            assert held is not None
+            return held.renamed(**found)
+        return await asyncio.to_thread(BuildFile.open, head.path, content_hash=head.content_hash, **found)
+
+    async def opened(self, engine: AsyncEngine, project_id: int, branch: str | None = None) -> BuildFile | None:
+        head = await self.head(engine, project_id, branch)
+        return None if head is None else await self.open_head(engine, project_id, head)
 
 
 class StoredProvenance(Provenance):

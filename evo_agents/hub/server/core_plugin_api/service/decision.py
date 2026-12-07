@@ -13,7 +13,7 @@ from evo_agents.hub.access import ProjectRules
 from evo_agents.hub.config.core import HubConfig
 from evo_agents.hub.jobs import JobQueue
 from evo_agents.hub.kg.build.queue import queue_if_configured
-from evo_agents.hub.kg.serve import snapshots as kg_snapshots
+from evo_agents.hub.kg.serve import coordinator as kg_coordinator
 from evo_agents.hub.kg.serve.graph import GraphUnavailable
 from evo_agents.hub.kg.serve.web import GraphProblem, WebSession, read
 from evo_agents.hub.kg.sources import decisions as kg_decisions
@@ -295,7 +295,8 @@ async def _graph(
     if not graphs:
         return None, None
     ceiling = rules.ceiling(rules.levels[-1], sink)
-    snapshot = snapshot_of(await kg_snapshots.held_for(conn, project_id, graphs[0].build_id), graphs, ceiling)
+    held = await kg_coordinator.held_for(conn, project_id, graphs[0].build_id, config.data_dir)
+    snapshot = snapshot_of(held, graphs, ceiling)
     try:
         data, graph = await asyncio.to_thread(read, project, rules.policy, ceiling, graphs, reader, snapshot)
     except GraphUnavailable as exc:

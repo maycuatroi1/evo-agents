@@ -9,7 +9,7 @@ from fastapi import HTTPException
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from evo_agents.hub.kg.serve import pool as kg_pool
-from evo_agents.hub.kg.serve import snapshots as kg_snapshots
+from evo_agents.hub.kg.serve.coordinator import requests_waiting
 from evo_agents.hub.kg.serve.graph import BuiltGraph, GraphUnavailable
 from evo_agents.hub.kg.serve.web import GraphProblem, read
 from evo_agents.hub.kg.store import branches as kg_branches
@@ -54,7 +54,7 @@ async def read_graph(state, user, project: str, reader, branch: str = ""):
         return None, None
     if branch not in ("", "main"):
         try:
-            held = await state.kg_snapshots.branch(access.project_id, branch)
+            held = await state.kg_heads.branch(access.project_id, branch)
         except kg_branches.BranchError as exc:
             raise HTTPException(exc.status, str(exc)) from None
     ceiling = access.rules.grant_label(access.max_level, audience)
@@ -63,7 +63,7 @@ async def read_graph(state, user, project: str, reader, branch: str = ""):
     else:
         snapshot = await snapshot_view(state, access.project_id, graphs, ceiling)
     try:
-        with pacing(busy=kg_snapshots.requests_waiting):
+        with pacing(busy=requests_waiting):
             data, graph = await kg_pool.run(read, project, access.rules.policy, ceiling, graphs, reader, snapshot)
     except GraphUnavailable as exc:
         raise HTTPException(503, str(exc)) from None

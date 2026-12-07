@@ -20,8 +20,9 @@ from starlette.requests import Request
 from evo_agents.hub import decision_asks, outputs, profiles
 from evo_agents.hub.blobs.core import BlobStoreUnavailable, blob_key
 from evo_agents.hub.jobs import JobQueue
-from evo_agents.hub.kg.serve import snapshots as kg_snapshots
+from evo_agents.hub.kg.serve import coordinator as kg_coordinator
 from evo_agents.hub.kg.serve.graph import Handles
+from evo_agents.hub.kg.store.files import GraphFiles
 from evo_agents.hub.memory.core import AGENT_SINK
 from evo_agents.hub.memory.files import memory_type
 from evo_agents.hub.memory.places import HARNESS
@@ -68,7 +69,7 @@ MAX_SKILL_FILE = 64 * 1024
 MAX_SKILL_DESCRIPTION = 500
 MAX_SKILLS_LISTED = 100
 MAX_FILES_LISTED = 50
-_GRAPHS: dict[Path, tuple[Handles, kg_snapshots.SnapshotCoordinator]] = {}
+_GRAPHS: dict[Path, tuple[Handles, kg_coordinator.FileCoordinator]] = {}
 
 
 def _function(name: str, description: str, properties: dict, required: list[str]) -> dict:
@@ -288,18 +289,19 @@ class Turn:
         if self.state is None:
             data_dir = Path(self.config.data_dir)
             if data_dir not in _GRAPHS:
+                files = GraphFiles(self.config.kg_files)
                 _GRAPHS[data_dir] = (
                     Handles(),
-                    kg_snapshots.SnapshotCoordinator(),
+                    kg_coordinator.FileCoordinator(files=files, packer=kg_coordinator.PackHere(files)),
                 )
-            handles, snapshots = _GRAPHS[data_dir]
-            snapshots.engine = self.engine
+            handles, heads = _GRAPHS[data_dir]
+            heads.use(self.engine)
             self.state = SimpleNamespace(
                 engine=self.engine,
                 config=self.config,
                 blobs=self.blobs,
                 kg_handles=handles,
-                kg_snapshots=snapshots,
+                kg_heads=heads,
                 jobs=JobQueue.in_transaction(),
             )
         return self.state

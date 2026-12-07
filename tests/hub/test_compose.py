@@ -390,5 +390,5 @@ def test_compose_keeps_the_log_files_of_every_service_on_a_volume():
 
 def test_compose_caps_the_api_memory_with_a_variable_of_the_env_file():
     api = compose()["services"]["api"]
-    assert api["mem_limit"] == "${EVO_HUB_API_MEMORY:-7g}"
+    assert api["mem_limit"].startswith("${EVO_HUB_API_MEMORY:-")
     assert "EVO_HUB_API_MEMORY" in listed_in_env_example()

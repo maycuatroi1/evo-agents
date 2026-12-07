@@ -121,7 +121,7 @@ def measured(world, now: datetime = MEASURED, *, app=True, tmp_path=None) -> dic
         kg_health.measure,
         state.engine,
         github_app=state.github_app if app else None,
-        data_dir=tmp_path,
+        data_dir=tmp_path or state.config.data_dir,
         now=now,
     )
     return world.client.portal.call(found)

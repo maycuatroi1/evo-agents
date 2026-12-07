@@ -210,11 +210,11 @@ What each service asks for is written as labels in the compose file, and the scr
 |---|---|---|
 | `evo-agents.rollout.drain=signal:USR1` | api | drain by the signal: `/v1/health/ready` then answers 503 while the process keeps serving |
 | `evo-agents.rollout.drain=exec:touch /tmp/drain` | web | drain by a file its healthcheck reads; its healthcheck runs every 10 s, so the old web leaves the proxy within about 30 s |
-| `evo-agents.rollout.memory-env=EVO_HUB_KG_WARM_BYTES` | api | before the second api starts, compare the host's `MemAvailable` less 1 GiB with the old api's resident memory; when short, the new api starts with `EVO_HUB_KG_WARM_BYTES` set to what fits, warms only that much, and the deploy logs it |
+| `evo-agents.rollout.memory-env=<NAME>` | none | before the second copy starts, compare the host's `MemAvailable` less 1 GiB with the old copy's resident memory; when short, the new copy starts with `<NAME>` set to what fits, and the deploy logs it. The api carries none: it maps the graph files the old api maps and holds no copy of a graph |
 | `evo-agents.rollout.migrations=evo_agents/hub/migrations/versions` | api | a revision of this commit that the running api lacks and that sets `EXPAND_ONLY_EXCEPTION` (AGENTS.md, section Migrations): the old code cannot run on that schema, so the api takes the recreate path, stop then start |
 
 A service without a drain label, plugins, which api and worker reach by name, leaves DNS once its new container
-starts and stops after the settle time. While two apis run, both warm the project searched most, and the gateway's sync round
+starts and stops after the settle time. While two apis run, both map the files of the projects searched most, and the gateway's sync round
 runs in one of them at a time (a Postgres advisory lock).
 
 ### Turning it on in Dokploy
@@ -584,11 +584,12 @@ from the moment the old one stops until the new one listens. Four things keep th
    `EVO_HUB_API_ROUTE_ALIAS` (`evo-agents-hub-api`; a second hub on the same host sets one of its own), so it
    outlives the container, where the panel's route goes with it. The Caddy of `docker-compose.single.yml` does the
    same with `lb_try_duration 180s` (`deploy/hub/Caddyfile`).
-2. **The new api is ready once it holds the warm snapshots.** The api listens as soon as it migrated and opened its
-   pools, and `/v1/health/ready` answers 503 until the warm of the knowledge graph snapshots ended or
-   `kg_snapshots.WARM_DEADLINE` (240 s) passed (docs/hub.md, section Health); a load that fails, R2 down say, does
-   not keep it from serving. A KG call for a graph still loading waits up to 20 s, then answers 503 with
-   `Retry-After` and the time the load has left, while the hub's other routes answer.
+2. **The new api is ready once it opened the warm graph files.** The api listens as soon as it migrated and opened
+   its pools, and `/v1/health/ready` answers 503 until it opened the graph files of the projects searched in the last
+   week, seconds when worker-kg wrote them, or `kg_coordinator.WARM_DEADLINE` (240 s) passed while it wrote a missing
+   one (docs/hub.md, section Health); a file that does not open does not keep it from serving. A KG call for a graph
+   still opening waits up to 20 s, then answers 503 with `Retry-After` and the time the opening has left, while the
+   hub's other routes answer.
 3. **The old api drains.** At SIGTERM uvicorn stops taking connections and gives the requests in flight 10 s
    (`stop_grace_period` 15 s), and the claims of workers waiting in it end at once without a run
    (`RunWakeups.drain`): no run is leased by a process that stops, and the workers claim again, held by the proxy

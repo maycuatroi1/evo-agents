@@ -86,7 +86,7 @@ async def impact_as_owner(
 ) -> GraphView | None:
     if not targets or reader.data_dir is None:
         return None
-    from evo_agents.hub.kg.serve import snapshots as kg_snapshots
+    from evo_agents.hub.kg.serve import coordinator as kg_coordinator
     from evo_agents.hub.server import kg
     from evo_agents.hub.server.kg.service.health import owner_access, snapshot_of
 
@@ -101,7 +101,7 @@ async def impact_as_owner(
     arguments = {"paths": targets, "depth": GRAPH_DEPTH}
     owner = (row.owner_id, row.project)
     try:
-        loading = kg_snapshots.shared(engine, project_id, graphs[0].build_id)
+        loading = kg_coordinator.shared(engine, project_id, graphs[0].build_id, reader.data_dir)
         if wait is not None:
             loading = asyncio.wait_for(asyncio.shield(asyncio.ensure_future(loading)), wait)
         snapshot = snapshot_of(await loading, graphs, ceiling)

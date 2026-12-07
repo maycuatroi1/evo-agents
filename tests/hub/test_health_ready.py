@@ -12,7 +12,8 @@ pytest.importorskip("sqlalchemy")
 import httpx
 from fastapi import FastAPI
 
-from evo_agents.hub.kg.serve import snapshots as kg_snapshots
+from evo_agents.hub.kg.serve import coordinator as kg_coordinator
+from evo_agents.hub.kg.serve.files import Held
 from evo_agents.hub.server import readiness
 from evo_agents.hub.server.hub_admin.routes import health
 from tests.hub import pg
@@ -146,20 +147,19 @@ class Engine:
         return Connected()
 
 
-def test_the_warm_loads_the_projects_searched_most_past_a_failed_load(monkeypatch):
-    monkeypatch.setattr(kg_snapshots, "memory_limit", lambda: None)
+def test_the_warm_opens_the_files_of_the_projects_searched_most_past_one_that_fails():
     loaded = []
 
-    async def load(engine, project_id):
+    async def read(self, project_id, pack, began):
         loaded.append(project_id)
         if project_id == 2:
-            raise RuntimeError("the rows could not be read")
-        return kg_snapshots.Held(1, None)
-
-    monkeypatch.setattr(kg_snapshots, "load", load)
+            raise RuntimeError("the head could not be read")
+        self._keep(project_id, Held(1, object()))
+        return self._held[project_id]
 
     async def run():
-        coordinator = kg_snapshots.SnapshotCoordinator(Engine({2, 4}))
+        coordinator = kg_coordinator.FileCoordinator(Engine({2, 4}))
+        coordinator._read = read.__get__(coordinator)
         try:
             await coordinator.warm(delay=0)
             return coordinator.warming, list(coordinator._held), coordinator.unwarmed()

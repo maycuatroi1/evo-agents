@@ -3,6 +3,7 @@ snapshot view that kg_search, the walk and the hub's runs read."""
 
 from __future__ import annotations
 
+import copy
 import dataclasses
 import json
 import threading
@@ -154,6 +155,18 @@ class BuildFile:
         import evo_kgcore
 
         return cls(evo_kgcore.open(path), **kw)
+
+    def renamed(
+        self,
+        build: int = 0,
+        summary: Mapping | None = None,
+        units: Mapping[str, tuple] | None = None,
+        provenance: Provenance | None = None,
+    ) -> BuildFile:
+        found = copy.copy(self)
+        found.build, found.summary = build, MappingProxyType(dict(summary or {}))
+        found.units, found.provenance = MappingProxyType(dict(units or {})), provenance or _NO_PROVENANCE
+        return found
 
     def _extra(self, name: str):
         held = self.core.extra(name)

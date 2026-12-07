@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import dataclasses
+import gc
 import json
 import time
 from pathlib import Path
@@ -19,6 +20,7 @@ from sqlalchemy import Text, cast, column, select, table  # noqa: E402
 from sqlalchemy.dialects.postgresql import JSONB  # noqa: E402
 
 from evo_agents.hub import jobs  # noqa: E402
+from evo_agents.hub.kg.serve import coordinator as kg_coordinator  # noqa: E402
 from evo_agents.hub.kg.store import branches as kg_branches  # noqa: E402
 from evo_agents.hub.kg.store import files as kg_files  # noqa: E402
 from evo_agents.hub.kg.store.rows import MAIN, GraphStore  # noqa: E402
@@ -28,7 +30,17 @@ from evo_agents.kg.buildfile import layout  # noqa: E402
 from evo_agents.kg.buildfile.write import write  # noqa: E402
 from evo_agents.kg.snapshot.core import Snapshot  # noqa: E402
 from tests.hub.live import add_project  # noqa: E402
-from tests.hub.test_kg import PROJECT, Machine, doc, hub, push, query, run_jobs  # noqa: E402, F401 (hub: a fixture)
+from tests.hub.test_kg import (  # noqa: E402
+    PROJECT,
+    Machine,
+    doc,
+    hub,  # noqa: F401 (a fixture)
+    latest,
+    push,
+    query,
+    run_jobs,
+    tool_ok,
+)
 from tests.hub.test_kg_postgres_build import build, make_engine, project_id, read_back  # noqa: E402
 from tests.kg.test_snapshot_fast import graph  # noqa: E402
 
@@ -105,7 +117,7 @@ def test_a_build_and_a_merge_leave_the_file_of_main_s_new_head(hub, tmp_path, ca
     laptop.sync("docs", doc("guide", "How the kiwi app works."))
     assert push(hub, laptop).ok
     build(hub, caplog)
-    project, files = project_id(hub), kg_files.GraphFiles(hub.worker_dir / "kg-files")
+    project, files = project_id(hub), kg_files.GraphFiles(hub.kg_files)
     built = head_hash(hub.db, project)
     assert files.holds(project, built), "the build's job hub.kg_pack wrote the head's file"
     guide = next(r[0] for r in read_back(hub.db, project).nodes if r[1] == "Document" and "guide" in r[0])
@@ -208,3 +220,165 @@ def test_a_draft_branch_s_file_is_main_with_its_operations_applied(hub_db, tmp_p
     assert found["name"] == "Mango pipeline"
     pack(hub_db, files, project)
     assert opened_reads(hub_db, files, project, lambda view: view.node("concept:mango") or "absent") == "absent"
+
+
+def packing_process(db, files: kg_files.GraphFiles) -> kg_coordinator.PackProcess:
+    return kg_coordinator.PackProcess(db.dsn, files.root.parent / "cache", files.root)
+
+
+def coordinated(db, files: kg_files.GraphFiles, project: int, read):
+    async def run():
+        engine = make_engine(db)
+        coordinator = kg_coordinator.FileCoordinator(engine, files=files, packer=packing_process(db, files))
+        try:
+            held = await coordinator.get(project)
+            return await asyncio.to_thread(read, coordinator, held)
+        finally:
+            await coordinator.close()
+            await engine.dispose()
+
+    return asyncio.run(run())
+
+
+@pytest.fixture
+def no_pack_here(monkeypatch):
+    def refused(*args, **kwargs):
+        raise AssertionError("the api wrote a graph file in its own process")
+
+    monkeypatch.setattr(kg_files, "write", refused)
+    monkeypatch.setattr(kg_files.GraphFiles, "pack", refused)
+    monkeypatch.setattr(kg_files.GraphFiles, "pack_branch", refused)
+
+
+def served_from_file(coordinator, held, project: int, node_id: str) -> dict:
+    opened = coordinator.report(project)
+    return {
+        "content_hash": held.content_hash,
+        "node": held.view(frozenset({"chat:41"})).node(node_id)["id"],
+        "how": [entry["how"] for entry in opened["opens"]],
+        "bytes": opened["bytes"],
+    }
+
+
+def test_missing_file_is_packed_from_postgres(hub_db, tmp_path, no_pack_here):
+    project = add_project(hub_db, "missing")
+    keep(hub_db, project, graph(files=10, per_file=2, calls=20))
+    stored = read_back(hub_db, project)
+    files = kg_files.GraphFiles(tmp_path / "kg-files")
+    node_id = stored.nodes[0][0]
+    assert not files.holds(project, stored.content_hash)
+    found = coordinated(hub_db, files, project, lambda co, held: served_from_file(co, held, project, node_id))
+    path = files.path(project, stored.content_hash)
+    assert found == {
+        "content_hash": stored.content_hash,
+        "node": node_id,
+        "how": ["packed"],
+        "bytes": path.stat().st_size,
+    }
+    assert path.read_bytes() == write(stored, tmp_path / "direct").read_bytes()
+
+
+def test_file_of_another_format_is_packed_again(hub_db, tmp_path, monkeypatch):
+    import evo_kgcore
+
+    project = add_project(hub_db, "other-format")
+    keep(hub_db, project, graph(files=10, per_file=2, calls=20))
+    stored = read_back(hub_db, project)
+    files = kg_files.GraphFiles(tmp_path / "kg-files")
+    path = Path(pack(hub_db, files, project).path)
+    header = bytearray(path.read_bytes())
+    header[8] = (evo_kgcore.FORMAT_VERSION + 1) % 256
+    path.write_bytes(bytes(header))
+    assert evo_kgcore.peek(path)[0] != evo_kgcore.FORMAT_VERSION and not files.holds(project, stored.content_hash)
+    monkeypatch.setattr(kg_files, "write", lambda *a, **k: pytest.fail("the api wrote a graph file in its own process"))
+    node_id = stored.nodes[0][0]
+    found = coordinated(hub_db, files, project, lambda co, held: served_from_file(co, held, project, node_id))
+    assert found["how"] == ["packed"] and found["node"] == node_id
+    assert evo_kgcore.peek(path) == (evo_kgcore.FORMAT_VERSION, layout.file_key(stored.content_hash))
+
+
+class NoPacker:
+    async def pack(self, engine, project_id, branch=None) -> None:
+        raise AssertionError("the api wrote a file that worker-kg was about to write")
+
+
+def test_a_new_head_whose_file_worker_kg_will_write_is_awaited_while_the_old_file_serves(hub_db, tmp_path, monkeypatch):
+    monkeypatch.setattr(kg_coordinator, "FILE_POLL_SECONDS", 0.05)
+    project = add_project(hub_db, "awaited")
+    first = graph(files=10, per_file=2, calls=20)
+    keep(hub_db, project, first)
+    files = kg_files.GraphFiles(tmp_path / "kg-files")
+    pack(hub_db, files, project)
+    second = dataclasses.replace(first, content_hash="sha256:two", nodes=first.nodes[1:])
+
+    async def run():
+        engine = make_engine(hub_db)
+        coordinator = kg_coordinator.FileCoordinator(engine, files=files, packer=NoPacker())
+        try:
+            held = await coordinator.get(project)
+            async with engine.begin() as conn:
+                await GraphStore(conn, project).write(None, second)
+                await kg_files.queue_pack(conn, project)
+            coordinator.notified(json.dumps({"project_id": project, "branch_id": MAIN, "build_id": None}))
+            await asyncio.sleep(0.3)
+            waiting = coordinator.report(project)
+            await files.pack(engine, project)
+            for _ in range(100):
+                if coordinator._held[project].content_hash == second.content_hash:
+                    break
+                await asyncio.sleep(0.05)
+            return held.content_hash, waiting, coordinator.report(project)
+        finally:
+            await coordinator.close()
+            await engine.dispose()
+
+    before, waiting, after = asyncio.run(run())
+    assert before == first.content_hash and waiting["content_hash"] == first.content_hash
+    assert waiting["awaiting"] == second.content_hash
+    assert after["content_hash"] == second.content_hash and after["awaiting"] is None
+    assert [entry["how"] for entry in after["opens"]] == ["opened", "opened"]
+
+
+def read_every_way(hub, query: str) -> None:
+    first = tool_ok(hub, "kg_search", {"query": query})["structuredContent"]["results"][0]["id"]
+    tool_ok(hub, "kg_context", {"query": query, "budget_tokens": 4000})
+    tool_ok(hub, "kg_context", {"ids": [first]})
+    tool_ok(hub, "kg_node", {"id": first})
+    tool_ok(hub, "kg_path", {"from": first})
+    tool_ok(hub, "kg_impact", {"ids": [first]})
+    tool_ok(hub, "kg_status")
+
+
+def opened_build(hub, coordinator, project: int, build_id: int) -> None:
+    for _ in range(100):
+        tool_ok(hub, "kg_status")
+        if coordinator._held[project].build_id == build_id:
+            return
+        time.sleep(0.1)
+    raise AssertionError(f"the file of build {build_id} was not opened")
+
+
+def test_the_files_of_builds_replaced_are_let_go_though_their_readers_were_frozen(hub, tmp_path):
+    laptop = Machine(tmp_path, "laptop")
+    docs = [doc("guide", "How the kiwi app works.")]
+    laptop.sync("docs", *docs)
+    assert push(hub, laptop).ok
+    run_jobs(hub.db, hub.s3, hub.worker_dir)
+    project = project_id(hub)
+    coordinator = hub.client.app.state.kg_heads
+    read_every_way(hub, "guide")
+    gc.collect()
+    gc.disable()
+    try:
+        for i in range(3):
+            read_every_way(hub, "guide")
+            gc.freeze()
+            docs.append(doc(f"release{i}", f"The release number {i}."))
+            laptop.sync("docs", *docs)
+            assert push(hub, laptop).ok
+            run_jobs(hub.db, hub.s3, hub.worker_dir)
+            opened_build(hub, coordinator, project, latest(hub)["id"])
+            assert coordinator.lingering() == 0, f"build {i + 1} left the file it replaced mapped"
+    finally:
+        gc.enable()
+        gc.unfreeze()

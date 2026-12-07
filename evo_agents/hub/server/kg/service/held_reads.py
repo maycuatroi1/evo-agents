@@ -115,8 +115,8 @@ async def graphs(state: Any, reads: Reads, project_id: int, limit: int) -> list[
 
     kept = getattr(state, "kg_held_reads", None)
     found = await _fetch(state, key, load)
-    snapshots = getattr(state, "kg_snapshots", None)
-    newest = snapshots.held_build(project_id) if snapshots is not None else None
+    heads = getattr(state, "kg_heads", None)
+    newest = heads.held_build(project_id) if heads is not None else None
     if found and newest is not None and newest > found[0].build_id and kept is not None:
         await kept.drop(cache.HUB, f"{AREA_GRAPHS}:")
         found = await _fetch(state, key, load)

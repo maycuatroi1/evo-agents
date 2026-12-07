@@ -10,8 +10,7 @@ from sqlalchemy.dialects.postgresql import ARRAY
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub.jobs import kg_lock
-from evo_agents.hub.kg.build.queue import procrastinate_jobs
+from evo_agents.hub.jobs import kg_lock, procrastinate_jobs
 from evo_agents.hub.kg.serve.graph import BuiltGraph
 from evo_agents.hub.kg.sources.plugins import reads_chats
 from evo_agents.hub.kg.store.rows import MAIN

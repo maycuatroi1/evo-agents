@@ -16,7 +16,7 @@ import yaml
 from sqlalchemy import column, func, insert, select, table, update
 
 from evo_agents.hub import knowledge_diff
-from evo_agents.hub.kg.serve import snapshots as kg_snapshots
+from evo_agents.hub.kg.serve import coordinator as kg_coordinator
 from evo_agents.hub.migrate import migrate
 from evo_agents.hub.server import kg
 from evo_agents.hub.server.changes.service import tiers as change_tiers
@@ -392,10 +392,10 @@ def test_tier_the_job_reads_kg_impact_as_the_night_shifts_owner_from_the_snapsho
     assert impact(["evo-agents:b.py"], change_tiers.GraphReader()) is None and len(asked) == 2
     assert impact([]) is None and len(asked) == 2
 
-    async def loading(engine, project_id, build_id=None):
+    async def loading(engine, project_id, build_id=None, data_dir=None):
         await asyncio.sleep(30)
 
-    monkeypatch.setattr(kg_snapshots, "shared", loading)
+    monkeypatch.setattr(kg_coordinator, "shared", loading)
     began = time.monotonic()
     waited = world.client.portal.call(
         functools.partial(change_tiers.impact_as_owner, wait=0.2), state.engine, project_id(world), ["evo-agents:b.py"],

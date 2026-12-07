@@ -17,8 +17,8 @@ from evo_agents.hub.heap import give_back
 from evo_agents.hub.kg.eval import coverage as kg_coverage
 from evo_agents.hub.kg.eval import health as kg_health_eval
 from evo_agents.hub.kg.serve import files as kg_graph_files
+from evo_agents.hub.kg.serve.files import Held
 from evo_agents.hub.kg.serve.graph import GraphUnavailable, HubSession, reading
-from evo_agents.hub.kg.serve.snapshots import Held
 from evo_agents.hub.kg.store import labels as kg_labels
 from evo_agents.hub.server.base.unit_of_work import UnitOfWork
 from evo_agents.hub.server.forge.models.github import GitHubRefused, GitHubUnavailable
