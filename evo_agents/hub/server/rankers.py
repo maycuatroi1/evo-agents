@@ -6,6 +6,7 @@ import asyncio
 import inspect
 import logging
 import re
+import time
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
@@ -23,6 +24,8 @@ POINT = "rankers"
 BUDGET = 2.0
 MAX_HITS = 50
 MAX_HIT_CHARS = 600
+REST_AFTER_NO_ORDERS = 3
+REST_SECONDS = 30.0
 
 
 @dataclass(frozen=True)
@@ -63,6 +66,41 @@ async def project_rankers(
                 log.exception("ranker does not load", extra={"plugin": row.name, "ranker": item.get("name")})
                 continue
             found.append(Ranker(row.name, item["name"], sink, handler, project, project_id))
+    return found
+
+
+class Rests:
+    def __init__(self, after: int = REST_AFTER_NO_ORDERS, seconds: float = REST_SECONDS):
+        self.after, self.seconds = after, seconds
+        self._streak: dict[tuple, int] = {}
+        self._until: dict[tuple, float] = {}
+
+    @staticmethod
+    def key(ranker: Ranker) -> tuple:
+        return ranker.plugin, ranker.name, ranker.project_id
+
+    def resting(self, ranker: Ranker) -> bool:
+        return time.monotonic() < self._until.get(self.key(ranker), 0.0)
+
+    def answered(self, ranker: Ranker, ordered: bool) -> None:
+        key = self.key(ranker)
+        if ordered:
+            self._streak.pop(key, None)
+            self._until.pop(key, None)
+            return
+        self._streak[key] = streak = self._streak.get(key, 0) + 1
+        if streak >= self.after:
+            self._until[key] = time.monotonic() + self.seconds
+
+
+def rests_of(state: Any) -> Rests:
+    found = getattr(state, "ranker_rests", None)
+    if found is None:
+        found = Rests()
+        try:
+            state.ranker_rests = found
+        except AttributeError:
+            pass
     return found
 
 
@@ -112,6 +150,7 @@ async def rerank(
     changed = False
     loop = asyncio.get_running_loop()
     deadline = loop.time() + BUDGET
+    rests = rests_of(state)
     for ranker in rankers:
         left = deadline - loop.time()
         if left <= 0:
@@ -120,7 +159,7 @@ async def rerank(
         may = {each for each, yes in zip(ids, ok, strict=False) if yes}
         slots = [i for i, each in enumerate(current) if each in may][:MAX_HITS]
         sent = [current[i] for i in slots]
-        if len(sent) < 2:
+        if len(sent) < 2 or rests.resting(ranker):
             continue
         params = {
             "project": ranker.project,
@@ -133,12 +172,15 @@ async def rerank(
         try:
             answer = await asyncio.wait_for(_answer(ranker, params, state), timeout=left)
         except TimeoutError:
+            rests.answered(ranker, False)
             log.warning("ranker too late", extra={"plugin": ranker.plugin, "ranker": ranker.name})
             break
         except Exception:
+            rests.answered(ranker, False)
             log.exception("ranker failed", extra={"plugin": ranker.plugin, "ranker": ranker.name})
             continue
         order = _order(answer, sent)
+        rests.answered(ranker, order is not None)
         if order is None:
             log.warning("ranker answered no order", extra={"plugin": ranker.plugin, "ranker": ranker.name})
             continue

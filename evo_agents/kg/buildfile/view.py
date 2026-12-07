@@ -6,6 +6,7 @@ from __future__ import annotations
 import copy
 import dataclasses
 import json
+import sys
 import threading
 from array import array
 from collections import Counter, defaultdict
@@ -97,6 +98,22 @@ def edge_of(row: tuple, keys: tuple) -> dict:
     return {**e, "guards": held} if held else e
 
 
+def heap_bytes(obj, seen: set[int]) -> int:
+    if id(obj) in seen or isinstance(obj, type) or type(obj).__module__.startswith("evo_kgcore"):
+        return 0
+    seen.add(id(obj))
+    if type(obj).__name__ == "ndarray":
+        return sys.getsizeof(obj) + (obj.nbytes if obj.base is None else 0)
+    size = sys.getsizeof(obj)
+    if isinstance(obj, (dict, MappingProxyType)):
+        size += sum(heap_bytes(k, seen) + heap_bytes(v, seen) for k, v in dict(obj).items())
+    elif isinstance(obj, (list, tuple, set, frozenset)):
+        size += sum(heap_bytes(x, seen) for x in tuple(obj))
+    elif hasattr(obj, "__dict__"):
+        size += heap_bytes(vars(obj), seen)
+    return size
+
+
 class _Held:
     def __init__(self, size: int = HELD):
         self.size = size
@@ -149,6 +166,7 @@ class BuildFile:
         self._made = threading.Lock()
         self._edge_ids: EdgeIds | None = None
         self._symbols: dict[str, list[int]] | None = None
+        self._fixed_bytes: int | None = None
 
     @classmethod
     def open(cls, path: Path | str, **kw) -> BuildFile:
@@ -166,7 +184,17 @@ class BuildFile:
         found = copy.copy(self)
         found.build, found.summary = build, MappingProxyType(dict(summary or {}))
         found.units, found.provenance = MappingProxyType(dict(units or {})), provenance or _NO_PROVENANCE
+        found._fixed_bytes = None
         return found
+
+    def heap(self) -> int:
+        fixed = (self.units, self.summary, self.asked, self.keys, self.counts)
+        if self._fixed_bytes is None:
+            self._fixed_bytes = sum(heap_bytes(x, {id(self.core)}) for x in fixed)
+        seen = {id(self.core), *map(id, fixed)}
+        held = (self.text, self.vectors, self._edge_ids, self._symbols, self._sees, self._within, self.links)
+        sights = len(self._sights.found) * (self.core.node_count + 2 * self.core.edge_count)
+        return self._fixed_bytes + sights + sum(heap_bytes(x, seen) for x in held)
 
     def _extra(self, name: str):
         held = self.core.extra(name)
