@@ -556,6 +556,7 @@ class FileCoordinator:
         held = self._held.get(project_id)
         limit, heap = memory_limit(), anonymous()
         mapped = None if held is None else mapped_bytes(os.path.realpath(held.file.core.path))
+        own = None if held is None else held.file.heap()
         awaited = self._awaited.get(project_id)
         return {
             "build_id": None if held is None else held.build_id,
@@ -563,6 +564,8 @@ class FileCoordinator:
             "bytes": None if held is None else held.file.core.file_bytes,
             "opened_at": None if held is None else held.opened_at,
             "mapped_mb": None if mapped is None else mapped >> 20,
+            "heap_mb": None if own is None else own >> 20,
+            "graph_mb": None if mapped is None or own is None else (mapped + own) >> 20,
             "anon_mb": None if heap is None else heap >> 20,
             "resident_mb": resident() >> 20,
             "limit_mb": None if limit is None else limit >> 20,

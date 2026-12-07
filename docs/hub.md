@@ -5037,8 +5037,10 @@ branch, it runs `evo-agents hub kg pack --project P [--branch B]` as a process o
 time, not again for `PACK_RETRY_SECONDS` after one fails) and maps the file it wrote. A file of another
 `FORMAT_VERSION` has another name, so it counts as missing. kg_status gives the file a project is read from under
 `file`: its build, content hash, size and the time it was opened, the file's pages in memory (`mapped_mb`, from
-`/proc/self/smaps`), the process's anonymous memory (`anon_mb`) and resident memory, and the last opens with how each
-was made (`opened`, `same file`, `packed`), how long it took and how long after its build ended.
+`/proc/self/smaps`), the heap this project's graph holds (`heap_mb`: its units, the parsed head, counts and asked
+rows, and the per-reader masks, sights and caches built on the file), their sum (`graph_mb`, what the project's graph
+takes in the api), the whole process's anonymous memory (`anon_mb`) and resident memory, and the last opens with how
+each was made (`opened`, `same file`, `packed`), how long it took and how long after its build ended.
 
 After a start, the api opens the files before it takes traffic (`FileCoordinator.warm`): those of the projects searched
 in the last 7 days (`kg_query_labels`), at most `HELD_PROJECTS` (16), most searched first, past which it maps others on
