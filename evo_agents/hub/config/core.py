@@ -175,6 +175,7 @@ class HubConfig:
     kg_upload_max_bytes: int = DEFAULT_KG_UPLOAD_MAX_BYTES
     kg_warm_bytes: int | None = None
     kg_files_dir: Path | None = None
+    kg_process: bool = False
     run_log_days: int = DEFAULT_RUN_LOG_DAYS
     audit_days: int = DEFAULT_AUDIT_DAYS
     transcript_days: int = DEFAULT_TRANSCRIPT_DAYS
@@ -302,6 +303,14 @@ def _path(env: Mapping[str, str], name: str) -> Path | None:
 
 def kg_files_of(data_dir: Path, env: Mapping[str, str] | None = None) -> Path:
     return _path(os.environ if env is None else env, KG_FILES_ENV) or Path(data_dir) / KG_FILES
+
+
+def _kg_process(env: Mapping[str, str]) -> bool:
+    name = "EVO_HUB_KG_PROCESS"
+    value = (_text(env, name) or "true").lower()
+    if value not in ("true", "false", "1", "0", "yes", "no"):
+        raise ConfigError(name, f"{name} is true or false, not {value!r}")
+    return value in ("true", "1", "yes")
 
 
 def _kg_keep_artifacts(env: Mapping[str, str]) -> int:
@@ -798,6 +807,7 @@ def load_config(
         kg_upload_max_bytes=_kg_upload_max_bytes(env),
         kg_warm_bytes=_number(env, "EVO_HUB_KG_WARM_BYTES", None, minimum=1),
         kg_files_dir=_path(env, KG_FILES_ENV),
+        kg_process=_kg_process(env),
         run_log_days=_run_log_days(env),
         audit_days=_audit_days(env),
         transcript_days=_transcript_days(env),

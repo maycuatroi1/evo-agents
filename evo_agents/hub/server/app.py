@@ -21,6 +21,7 @@ from evo_agents.hub.db import holder, make_engine, open_pool
 from evo_agents.hub.jobs import JobQueue
 from evo_agents.hub.kg.serve import coordinator as kg_coordinator
 from evo_agents.hub.kg.serve.graph import Handles
+from evo_agents.hub.kg.serve.process import KgProcess
 from evo_agents.hub.kg.store.files import GraphFiles
 from evo_agents.hub.log import redact_dsn, scrub_data
 from evo_agents.hub.migrate import migrate
@@ -310,11 +311,13 @@ def _run_state(app: FastAPI, config: HubConfig) -> None:
         ChatStreams(app.state.listener),
     )
     app.state.trace_streams = system_trace_views.TraceStreams(app.state.listener)
+    app.state.kg_process = KgProcess() if config.kg_process else None
     app.state.kg_heads = kg_coordinator.FileCoordinator(
         listener=app.state.listener,
         files=GraphFiles(config.kg_files),
         packer=kg_coordinator.PackProcess.of(config),
         warm_bytes=config.kg_warm_bytes,
+        process=app.state.kg_process,
     )
     app.state.readiness = readiness.Readiness()
     app.state.cache = cache.Cache(config.redis_url, listener=app.state.listener)

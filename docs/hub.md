@@ -5053,6 +5053,20 @@ opening. A tool call for a project whose file is still opening waits up to `FIRS
 the files, which the kernel takes back under the limit, the api holds no copy of a graph, and the rest is room for the
 `hub kg pack` process, which reads every row of a graph as a build does.
 
+**The kg process.** The api's event loop and a kg_* read in one of its threads share one GIL, so a busy loop slows
+every read. The api therefore starts a process of its own (`KgProcess` of `evo_agents/hub/kg/serve/process.py`,
+`evo_agents/hub/kg/serve/answering.py` inside it) on a socket pair, and maps in it each file the coordinator holds:
+the coordinator still decides which file is a project's head, packs a missing one and opens draft branches, and before
+it swaps a project to a new head it waits for the process to map that file too. A tool call goes there with the
+reader's grant, ceiling, audience, sink and tuning; the process answers it as the api would and asks the api for the
+provenance of an element (`kg_node`, `kg_impact`), which only the api reads from the database. kg_status and kg_more
+stay in the api, which keeps the file report and the handles. While the process starts, maps a file, or after it ends
+or fails a read, the api answers in its own threads as before and starts it again, waiting longer after each failed
+start (1 s, then up to 60 s). A call answered there has the phase `ipc` in its timing. kg_status reports the process
+under `file.process`: its pid, the calls it answered and those left to the api, how often it started, its anonymous
+and resident memory, and the project's file pages and heap in it (`mapped_mb`, `heap_mb`, `graph_mb`).
+`EVO_HUB_KG_PROCESS=false` answers every read in the api.
+
 **Graph files of older builds.** Builds before 0248 uploaded the graph's SQLite file to the bucket as a blob of kind
 `kg-graph` (`artifact_sha256`, `artifact_size`, and `artifact_reused_from` when a build of unchanged content pointed at
 an earlier build's file). Those columns stay, null for every new build, and so do the files until the retention deletes
@@ -5925,6 +5939,7 @@ environment, never in a committed file.
 | `EVO_HUB_KG_UPLOAD_MAX_BYTES` | api | the largest archive (`.zip`, `.tar`, `.tar.gz`, `.tgz`) a writer may upload as a graph source with `evo-agents hub kg upload`, in bytes; default `21474836480` (20 GiB), at most 600 GiB |
 | `EVO_HUB_KG_FILES_DIR` | api, worker, worker-kg | where the file of each project's graph head is (section Memories, skills and knowledge graphs); the image sets `/kg-files`, the compose volume `kg-files`; unset elsewhere, `<data dir>/kg-files` |
 | `EVO_HUB_KG_WARM_BYTES` | api | the resident memory in bytes past which the warm after a start opens no more graph files; unset, it opens those of every project searched in the last 7 days, at most 16 |
+| `EVO_HUB_KG_PROCESS` | api | `true` (default): a process of its own beside the api answers the kg_* reads from the same graph files, off the api's GIL; `false`: the api's threads answer them (section Memories, skills and knowledge graphs) |
 | `EVO_HUB_RUN_LOG_DAYS` | worker | days the events of a finished run are kept before the daily pruning deletes them; default `30`, from `1` to `3650` |
 | `EVO_HUB_AUDIT_DAYS` | worker | days an audit row is kept before the daily `hub.prune_audit` deletes it; default `365`, from `30` to `3650` |
 | `EVO_HUB_TRANSCRIPT_DAYS` | api, worker | days a session's transcript is kept after its latest part before the daily `hub.prune_transcripts` deletes its content; default `365`, from `30` to `3650`; `GET .../transcripts/usage` says it |
