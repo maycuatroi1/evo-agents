@@ -163,6 +163,7 @@ class JobQueue:
         queue: str | None = None,
         connection: AsyncConnection | None = None,
         schedule_at: datetime | None = None,
+        priority: int | None = None,
         **kwargs,
     ) -> int | None:
         if connection is None:
@@ -173,6 +174,7 @@ class JobQueue:
                 queueing_lock=queueing_lock,
                 queue=queue or queue_of(task),
                 schedule_at=schedule_at,
+                priority=priority,
             )
             try:
                 return await deferrer.defer_async(**kwargs)
@@ -186,6 +188,7 @@ class JobQueue:
             queue=queue or queue_of(task),
             connection=await driver(connection),
             schedule_at=schedule_at,
+            priority=priority,
         )
         # Postgres aborts the caller's whole transaction on the refusal unless it happens inside a savepoint.
         try:

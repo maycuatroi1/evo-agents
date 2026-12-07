@@ -30,6 +30,8 @@ log = logging.getLogger(__name__)
 
 PRUNE_GRACE_SECONDS = 900.0
 PROVENANCE_WAIT_SECONDS = 30.0
+# worker-kg takes jobs by priority, then age; a pack behind queued builds would leave the api to write the file.
+PACK_PRIORITY = 10
 BRANCHES = "branches"
 
 
@@ -58,7 +60,13 @@ class FileHead:
 async def queue_pack(conn: AsyncConnection, project_id: int) -> int | None:
     key = kg_pack_lock(project_id)
     return await JobQueue.in_transaction().defer(
-        KG_PACK, lock=key, queueing_lock=key, queue=KG_QUEUE, connection=conn, project_id=project_id
+        KG_PACK,
+        lock=key,
+        queueing_lock=key,
+        queue=KG_QUEUE,
+        connection=conn,
+        priority=PACK_PRIORITY,
+        project_id=project_id,
     )
 
 

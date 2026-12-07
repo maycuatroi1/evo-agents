@@ -44,7 +44,9 @@ from tests.hub.test_kg import (  # noqa: E402
 from tests.hub.test_kg_postgres_build import build, make_engine, project_id, read_back  # noqa: E402
 from tests.kg.test_snapshot_fast import graph  # noqa: E402
 
-procrastinate_jobs = table("procrastinate_jobs", column("task_name"), column("args", JSONB), column("status"))
+procrastinate_jobs = table(
+    "procrastinate_jobs", column("task_name"), column("args", JSONB), column("status"), column("priority")
+)
 
 
 def keep(db, project: int, rows) -> None:
@@ -131,8 +133,10 @@ def test_a_build_and_a_merge_leave_the_file_of_main_s_new_head(hub, tmp_path, ca
     assert hub.client.post(f"{base}/mango/ops", json={"ops": ops}, headers=hub.alice).status_code == 200
     assert hub.client.post(f"{base}/mango/merge", headers=hub.alice).status_code == 200
     j = procrastinate_jobs.c
-    queued = query(hub.db, select(j.args).where(j.task_name == jobs.KG_PACK, cast(j.status, Text) == "todo"))
-    assert queued == [({"project_id": project},)]
+    queued = query(
+        hub.db, select(j.args, j.priority).where(j.task_name == jobs.KG_PACK, cast(j.status, Text) == "todo")
+    )
+    assert queued == [({"project_id": project}, kg_files.PACK_PRIORITY)] and kg_files.PACK_PRIORITY > 0
     run_jobs(hub.db, hub.s3, hub.worker_dir)
     merged = head_hash(hub.db, project)
     assert merged != built and files.holds(project, merged)
