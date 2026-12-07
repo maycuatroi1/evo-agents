@@ -8,6 +8,7 @@ from dataclasses import dataclass, field
 
 from evo_agents.kg.review import ACTIONS as REVIEW_ACTIONS
 from evo_agents.kg.review import EVIDENCE, ONTOLOGY_RULES, fingerprint
+from evo_agents.kg.snapshot.core import Snapshot, StoreRows
 from evo_agents.schema.ontology import entry_name
 
 ONE_SOURCE = ("one_to_one", "one_to_many")
@@ -223,6 +224,10 @@ def check(snap, rules: Rules, statuses: set[str] | None = None) -> list[Violatio
     for kind, nodes in sorted(of_kind.items()):
         found += _kind_violations(rules.kinds[kind], nodes)
     return sorted(found, key=lambda v: (v.rule, v.key))
+
+
+def check_rows(rows: StoreRows, rules: Rules) -> list[Violation]:
+    return check(Snapshot.from_stored(rows), rules)
 
 
 def review_items(violations: list[Violation], cluster_of=None) -> list[dict]:

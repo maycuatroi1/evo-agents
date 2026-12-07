@@ -4,15 +4,8 @@ import asyncio
 import threading
 import time
 
-import pytest
-
-pytest.importorskip("sqlalchemy", reason="the api's snapshots need the hub-server extra, evo-ak[hub-server]")
-
-from evo_agents.hub.kg.serve import snapshots as kg_snapshots  # noqa: E402
 from evo_agents.kg import pacing
 from evo_agents.kg.snapshot.core import StoreRows
-
-NODES = 30_000
 
 
 def graph_rows(n: int) -> StoreRows:
@@ -33,33 +26,6 @@ def graph_rows(n: int) -> StoreRows:
         for i in range(n)
     )
     return StoreRows("northwind", nodes, edges, keyed, {}, ((1, 0), frozenset()))
-
-
-def test_the_event_loop_keeps_turning_while_a_large_snapshot_is_made():
-    rows = graph_rows(NODES)
-
-    async def run():
-        gaps, done = [], asyncio.Event()
-
-        async def tick():
-            last = time.perf_counter()
-            while not done.is_set():
-                await asyncio.sleep(0.001)
-                now = time.perf_counter()
-                gaps.append(now - last)
-                last = now
-
-        ticker = asyncio.create_task(tick())
-        with kg_snapshots.uncollected():
-            held = await kg_snapshots._made(7, rows)
-        done.set()
-        await ticker
-        return held, sorted(gaps)
-
-    held, gaps = asyncio.run(run())
-    assert held.build_id == 7 and len(held.snapshot.ids) == NODES
-    assert len(gaps) > 100
-    assert gaps[int(len(gaps) * 0.99)] < 0.05
 
 
 def test_paced_gives_every_item_and_the_gil_up_as_time_goes_by(monkeypatch):
@@ -212,78 +178,6 @@ def test_paced_sleeps_longer_while_a_kg_read_runs_on_the_kg_pool(monkeypatch):
     slept.clear()
     load()
     assert slept == [pacing.PAUSE_SECONDS] * 2
-
-
-def test_a_snapshot_is_made_at_the_slow_pace_while_a_request_holds_a_connection_of_the_pool(monkeypatch):
-    from types import SimpleNamespace
-
-    from evo_agents.hub import db
-    from tests.hub import pg
-
-    if not pg.DSN:
-        pytest.skip(pg.SKIP_REASON)
-    slept = []
-    _sleeps(monkeypatch, slept)
-    rows = graph_rows(300)
-
-    async def go():
-        pool = db.create_pool(SimpleNamespace(dsn=pg.DSN, pool_min_size=1, pool_max_size=2, pool_timeout=5.0))
-        await pool.open(wait=True, timeout=10)
-        try:
-            assert not kg_snapshots.requests_waiting()
-            await kg_snapshots._made(1, rows)
-            at_rest = list(slept)
-            slept.clear()
-            async with pool.connection():
-                assert kg_snapshots.requests_waiting()
-                await kg_snapshots._made(1, rows)
-            return at_rest, list(slept)
-        finally:
-            await pool.close()
-
-    at_rest, busy = asyncio.run(go())
-    assert at_rest and set(at_rest) == {pacing.PAUSE_SECONDS}
-    assert busy and set(busy) == {pacing.BUSY_PAUSE_SECONDS}
-
-
-def test_the_rows_a_load_is_done_with_are_freed_by_the_thread_aside_not_on_the_loop(monkeypatch):
-    import contextlib
-
-    freed: list[str] = []
-
-    class Part:
-        def __del__(self):
-            freed.append(threading.current_thread().name)
-
-    class Rows:
-        def __init__(self):
-            self.parts = tuple(Part() for _ in range(2 * pacing.CHUNK))
-
-    class Engine:
-        @contextlib.asynccontextmanager
-        async def connect(self):
-            yield None
-
-    async def rows(conn, project_id):
-        return 7, Rows()
-
-    async def assembled(raw):
-        return Rows()
-
-    async def made(build_id, rows):
-        return kg_snapshots.Held(build_id, None)
-
-    monkeypatch.setattr(pacing, "_aside", None)
-    pacing.free_aside()
-    monkeypatch.setattr(kg_snapshots, "_rows", rows)
-    monkeypatch.setattr(kg_snapshots, "_assembled", assembled)
-    monkeypatch.setattr(kg_snapshots, "_made", made)
-    held = asyncio.run(kg_snapshots.load(Engine(), 1))
-    assert held.build_id == 7
-    deadline = time.monotonic() + 30
-    while (len(freed) < 4 * pacing.CHUNK or pacing.freeing()) and time.monotonic() < deadline:
-        time.sleep(0.05)
-    assert len(freed) == 4 * pacing.CHUNK and set(freed) == {"kg-free-aside"}
 
 
 def test_the_thread_freeing_aside_paces_slowly_while_requests_wait(monkeypatch):

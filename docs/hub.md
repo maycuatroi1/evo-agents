@@ -4887,72 +4887,10 @@ an upgrade that changes either writes the rows again. The tables start empty at 
 (`hub.recover_kg_builds`, every five minutes) queues one build of each project whose newest build succeeded before
 0248, with a graph file and no head, so every project that had a graph serves it again once that build ends.
 
-The api reads each project's graph from the file of its head (**The file of each graph head** below). The paragraphs
-from here to that one describe the snapshot of `evo_agents/hub/kg/serve/snapshots.py`, which holds a graph in a
-process's memory and which the api does not use: per project, the main
-branch's rows as the tables keep them, loaded on the project's first read. On a `kg_graph` notification it builds the
-new snapshot in the background and swaps it in at once, so a reader keeps the snapshot it was given and never waits for
-a build; after its listener reconnects it reads every project it holds again. On main the notice also names the rows
-the build wrote or deleted (`change_note` of `evo_agents/hub/kg/store/rows.py`), in parts when it is longer than
-Postgres's NOTIFY payload takes, so the api reads only those rows, under REPEATABLE READ with the head, and applies
-them to the snapshot it holds (`evo_agents/hub/kg/store/delta.py`). A note too long, a later build that wrote meanwhile,
-or a snapshot held of another base reads every row instead, and the load logs why (`kg snapshot read whole`, `reason`).
-Each reader sees the snapshot through its own clearance and audience. A load reads the rows on a connection of its own, at most two loads of a process at
-once (`READS`), and gives the connection back to the pool before it makes the snapshot of them, which takes minutes
-on a large graph: a load holding its connection meanwhile, idle in its transaction, left the workers' heartbeats and
-claims without one (`PoolTimeout`), whatever `EVO_HUB_POOL_MAX_SIZE` was. Nor does a load hold the event loop: it
-fetches the rows of each table 2000 at a time on a server-side cursor (`kg_graph_rows.READ_BATCH`), the api serving other
-requests between two fetches, and decodes their JSON and makes the snapshot in a thread. Fetching and decoding a large
-graph's hundreds of thousands of rows in one go stalled every request for seconds after each build, and the
-heartbeats and claims waiting meanwhile timed out on the pool all at once. The thread that makes the snapshot sleeps
-1 ms every 2 ms (`evo_agents.kg.pacing.paced`, within `pacing()`, which only the api's loads enter), so the build
-takes a third longer: a thread that kept the GIL until the interpreter forced a switch
-left the event loop one step every 5 ms for the minute or two a large graph takes, every pooled connection sat idle in a
-transaction the loop could not finish, and the heartbeats and claims timed out on the pool. A sort of the hundreds of
-thousands of edges is made in runs merged as they go (`paced_sorted`), as one sort keeps the GIL from start to end.
-While a load runs, Python's cyclic garbage collector makes no full collection its thresholds reach, and the snapshot
-it made is frozen out of later collections (`gc.freeze`): a large graph is millions of tracked objects, and each full
-collection walked them all holding the GIL, stalling the loop for seconds, dozens of times per load. The collections of
-the young generations go on, so the cyclic garbage the requests served meanwhile leave is freed. The thread making the
-snapshot, each time about `SETTLE` (100,000) objects were made, collects everything and freezes what is left
-(`kg_snapshots.settle`), and the last load running does it once more as it ends: what reached the old generation
-before it died is collected, not frozen, and no collection walks more than what was made since the one before. One
-collection at the end walked the whole new snapshot instead, 9 seconds of a stalled loop for the largest graph. A
-snapshot has no reference cycle, so one replaced is freed though frozen; in the api it is freed by a thread of its own,
-a part at a time with the GIL given up in between (`evo_agents.kg.pacing.free_aside`, from `Snapshot.__del__`), as
-freeing it in one go where it was dropped held the loop for seconds too. A freeze also takes the objects of the requests running at that
-moment, and a reference cycle among them is never collected: one that holds a snapshot keeps the whole graph. So
-nothing a reader holds forms a cycle with a snapshot or its view: a view makes a ranker for each search
-(`SnapshotView.ranker`), as a view that kept the ranker holding it was such a cycle, and the api grew by a graph at
-each build until the host ran out of memory. Each `kg snapshot loaded` line counts the snapshots the api replaced or
-dropped that are still in memory (`lingering`): a reader holds one until it is done, so it is 0 or a few, and a count
-that grows with the builds is a snapshot held for good.
-
-The api keeps its snapshots within that limit (`SnapshotCoordinator._ease`). A large graph's snapshot is gigabytes,
-and a build's new snapshot is made beside the old one: on a hub whose largest graph's snapshot took about 4.4 GB, two
-large graphs held, or the largest loaded again beside itself, went over a 7 GB limit; the kernel killed the api, and
-the first load after each restart climbed by a gigabyte a minute, as a leak would. So while a load runs, its thread looks
-at the api's resident memory once a second (`kg_snapshots.tend`, `PRESS_EVERY`), and past 75% of the cgroup's limit
-(`PRESSURE`) the loop drops one snapshot: a draft branch's first, then the projects read least recently, and only then
-the old snapshot of a project being loaded again, whose readers then wait for the new one; the project read last keeps
-its snapshot otherwise. It drops the next only once the one before is freed (`lingering`, `pacing.freeing`), and each
-drop is logged as `kg snapshot dropped for memory` with `resident_mb` and `limit_mb`; `kg snapshot loaded` gives
-`resident_mb` too. The thread that frees snapshots aside hands what the C allocator kept back to the system once it
-has nothing left to free (`pacing.give_back`, glibc's `malloc_trim`): the allocator kept a gigabyte of a freed graph,
-counted in the api's memory as if it were still held. A snapshot holds one object for each value its rows repeat
-(`snapshot.Shared`): an edge's ends are the node ids, its relation, status and label one object each. With it and the
-full-text index's flat postings the same graph's snapshot takes about 2.9 GB. Loaded again eight times in a row under a
-7 GB limit, each load peaked at about 5.0 GB, under the 5.4 GB of 75%, so the old snapshot was kept and its readers did
-not wait; between loads the api went back to 3.4 to 4.2 GB, not growing, and `malloc_trim` took 0.1 to 0.6 seconds
-(`kg memory given back`, `trim_ms`). At 7g that holds only while the largest graph is about all the api holds: with
-other graphs read beside it, a build of the largest can still drop its old snapshot, and its readers then wait the whole
-load, two to three minutes, after each build. With a limit of twice the largest snapshot and some, a build swaps that
-graph without its readers waiting.
-
-A load gives its connection back as soon as the rows are read (`GraphStore.fetch` of `evo_agents.hub.kg.store.rows`): the rows are put
-together (`assemble_graph`, minutes on a large graph, in a paced thread) and the snapshot made with none held. Before,
-the connection that read the rows stayed out, idle in its transaction, while they were put together, so the loads that
-follow an api start (`READS` of them at once) held the pool's connections from the heartbeats and claims.
+The api reads each project's graph from the file of its head (**The file of each graph head** below) and holds no
+copy of it in Python objects: a `kg_graph` notification makes it open the file of the new head, and a reader keeps
+the file it was given until it is done. Each reader sees the graph through its own clearance and audience. What
+follows about the pool, the heartbeat pool and the event loop holds for every request the api serves.
 
 What holds the pool is in the api's log. The pool times each connection it gives out (`evo_agents.hub.db.TimedPool`):
 one held a second or more is logged as `pool connection held long` with its `holder`, the method and path of the
@@ -4973,20 +4911,13 @@ pool, a worker still gets a connection within `EVO_HUB_POOL_TIMEOUT`
 (`tests/hub/test_heartbeat_pool.py`). The heartbeat pool is made as the main one is, its check, timeout and
 keepalives the same, so it reconnects after Postgres restarts too. `/v1/health` checks both: `heartbeat_db` is the
 `db` check on the heartbeat pool and fails the status as `db` does, and `pools` gives, for `api` and `heartbeat`, the
-largest size, the connections held, those free and the requests waiting for one. A paced load
-(`kg_snapshots.requests_waiting`) yields to the requests of both pools.
+largest size, the connections held, those free and the requests waiting for one. 
 
 The pool reconnects by itself after Postgres restarts. When Postgres goes away without closing its connections (its
 container killed on a stalled host, so no reset reaches the api), the pooled connections stay open with nobody
 answering: the check before a connection is handed out gives up after 5 seconds (`db.CHECK_TIMEOUT`) and the pool
 drops it and connects again, and libpq's TCP keepalives and user timeout (`db.CONNECT_KWARGS`, the LISTEN connection
 too) fail a connection whose peer stopped answering in about 25 seconds. Meanwhile `/v1/health` answers 503.
-
-Each load of the api also logs `kg snapshot load timed`, with the seconds of its phases (`slot`: waiting for a read
-slot, `rows`: reading the tables, `made`: making the snapshot) and, per phase, the longest time the event loop ran
-nothing else (`stall_s`), and `kg snapshot frozen` the seconds of the full collection before the last freeze
-(`collect_s`), which runs on the loop, and how many collections the loads made as they went (`settled`), the longest of
-them in seconds (`settle_max_s`).
 
 A build is `graph_kept` in the api (`GET /v1/kg/{p}/builds`) when it succeeded and is
 the build at the head or one before it: the graph it wrote is the one the tables hold or an older one they replaced.
@@ -5049,7 +4980,7 @@ memory when set, and a file that does not open is logged. Opening a file reads t
 file; one missing is written first. `GET /v1/health/ready` answers 503 until the warm ends, or for at most `WARM_DEADLINE` (240 s), past which the
 api is ready all the same and logs `ready before the kg warm finished` with the projects not held yet; those go on
 opening. A tool call for a project whose file is still opening waits up to `FIRST_WAIT` (20 s), then answers 503 with
-`Retry-After`. The compose file caps the api's memory with `EVO_HUB_API_MEMORY`, default `4g`: beside the pages of
+`Retry-After`. The compose file caps the api's memory with `EVO_HUB_API_MEMORY`, default `8g`: beside the pages of
 the files, which the kernel takes back under the limit, the api holds no copy of a graph, and the rest is room for the
 `hub kg pack` process, which reads every row of a graph as a build does.
 
@@ -5972,7 +5903,7 @@ environment, never in a committed file.
 | `EVO_HUB_REDIS_URL` | api, worker, deliver | optional: the Redis the cache and the shared rate limits use, `redis://`, `rediss://` or `unix://`, such as `redis://:<password>@evo-agents-hub-redis:6379/0` with the profile `bus`; unset, each process caches in its memory (section Cache) |
 | `EVO_HUB_FORWARDED_ALLOW_IPS` | api | the reverse proxies whose `X-Forwarded-For` the api believes: IP addresses or networks, comma-separated, or `*`; unset keeps uvicorn's default, the loopback addresses (or its own `FORWARDED_ALLOW_IPS`) |
 | `EVO_KG_EMBEDDINGS`, `OPENROUTER_API_KEY` | api, worker | where graph rows and `kg_search` queries are embedded: `openrouter` calls OpenRouter's embeddings API (`baai/bge-m3`, batches of 64, four requests at once) with the key and loads no model; empty uses the local `BAAI/bge-m3` on the worker's CPUs (docs/kg-semantic.md) |
-| `EVO_HUB_API_MEMORY` | compose | memory of the `api` service, default `4g`: it maps the file of each project's graph and holds no copy of it, and a missing file is written by a `hub kg pack` process inside the same limit, which reads every row of that graph; over it the kernel kills the api or that process, and the api restarts |
+| `EVO_HUB_API_MEMORY` | compose | memory of the `api` service, default `8g`: it maps the file of each project's graph and holds no copy of it, and a missing file is written by a `hub kg pack` process inside the same limit, which reads every row of that graph; over it the kernel kills the api or that process, and the api restarts |
 | `EVO_HUB_WORKER_CPUS`, `EVO_HUB_WORKER_MEMORY` | compose | limits of `worker`, default `2` and `4g`; the CPUs are also each `worker-kg`'s |
 | `EVO_HUB_WORKER_KG_REPLICAS` | compose | how many `worker-kg` run, each one graph build at a time, default `2`; `1` saves the memory a waiting replica keeps from its last build |
 | `EVO_HUB_WORKER_KG_MEMORY` | compose | memory of each `worker-kg`, which run the graph builds, default `6g` (a large project's build peaked at about 4.7 GB) |
