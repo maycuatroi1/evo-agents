@@ -35,6 +35,14 @@ GOLDEN = Path(__file__).parent / "golden" / "cli-contract.json"
 REGENERATE = "python -m evo_agents hub contract print > tests/hub/golden/cli-contract.json"
 HUB_URL = "https://hub.example.org"
 
+
+def packed_json() -> dict:
+    pytest.importorskip("sqlalchemy")
+    from evo_agents.hub.kg.store.files import Packed
+
+    return Packed(1, "sha256:a", "1/sha256-a.v1.kgcore", 1, True, 0.1).to_json()
+
+
 BUILT_HERE = {
     "hub registry pull": lambda: PullResult(Path("registry.json")).as_json(),
     "hub plan import": lambda: ImportResult(Path("harness"), "demo").as_json(),
@@ -50,6 +58,7 @@ BUILT_HERE = {
         "demo", {"values": {}, "overrides": {}, "needs_rebuild": [], "changes": []}
     ),
     "hub kg scrub": lambda: kg_cli.scrub_json(False, []),
+    "hub kg pack": packed_json,
     "hub kg forget-source": lambda: kg_cli.forget_json("demo", []),
     "hub kg entities": lambda: kg_entities_cli.done_json("demo"),
     "hub kg graph create": lambda: kg_graphs_cli.graph_json("demo", {}),

@@ -103,31 +103,29 @@ def build(nodes, edges, src, dst, partitions) -> WalkGraph | None:
     np = _np
     if np is None:
         return None
-    count = len(edges)
+    groups = {key: part.out_edges for key, part in partitions.items()}
+    node_dep = np.fromiter(map(deprecated, nodes), bool, len(nodes))
+    edge_dep = np.fromiter(map(deprecated, edges), bool, len(edges))
+    return graph_of(groups, lambda k: edges[k].get("conf"), src, dst, node_dep, edge_dep)
+
+
+def graph_of(groups, conf_of, src, dst, node_dep, edge_dep) -> WalkGraph:
+    np = _np
+    assert np is not None
+    count = len(edge_dep)
     w, conf, coded = np.zeros(count), np.zeros(count), np.zeros(count, dtype=bool)
-    for (rel, status), part in partitions.items():
-        numbers = _ints(part.out_edges)
+    for (rel, status), out_edges in groups.items():
+        numbers = _ints(out_edges)
         base = _rel_weight(rel) * ppr.STATUS_WEIGHTS.get(status, 0.0)
         coded[numbers] = rel == ppr.ENTITY_CODE_REL
         if status in ppr.SURE:
             conf[numbers] = 1.0
         elif base > 0:
-            conf[numbers] = np.fromiter(
-                (float(edges[k].get("conf") or 0.0) for k in numbers.tolist()), float, len(numbers)
-            )
+            conf[numbers] = np.fromiter((float(conf_of(k) or 0.0) for k in numbers.tolist()), float, len(numbers))
         w[numbers] = base * conf[numbers]
     s, d = _ints(src), _ints(dst)
-    start, other, edge, weight = _sorted(len(nodes), *_entries(s, d, w, np.arange(count)))
-    return WalkGraph(
-        start,
-        other,
-        edge,
-        weight,
-        conf,
-        coded,
-        np.fromiter(map(deprecated, nodes), bool, len(nodes)),
-        np.fromiter(map(deprecated, edges), bool, count),
-    )
+    start, other, edge, weight = _sorted(len(node_dep), *_entries(s, d, w, np.arange(count)))
+    return WalkGraph(start, other, edge, weight, conf, coded, node_dep, edge_dep)
 
 
 def _weigh_written(held: list[dict], fresh, arrays: tuple) -> None:

@@ -12,6 +12,7 @@ from sqlalchemy import BigInteger, delete, func, insert, literal, select, update
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from evo_agents.hub.kg.store import branch_scope as kg_branch_scope
+from evo_agents.hub.kg.store.files import queue_pack
 from evo_agents.hub.kg.store.rows import MAIN, GraphStore
 from evo_agents.hub.tables import core as tables
 from evo_agents.kg import branch_ops, ontology_rules
@@ -120,6 +121,10 @@ def _conflicts(main: StoreRows, ops: list[dict]) -> list[dict]:
         now = _json_rows(branch_ops.rows_of(main, *branch_ops.touched(_plain(op))))
         out += [{"op": i, "id": key} for key in sorted(now) if before.get(key) != now[key]]
     return out
+
+
+def branch_rows(main: StoreRows, ops: list[dict]) -> StoreRows:
+    return _applied(main, ops) if ops else main
 
 
 def merged_hash(content_hash: str, groups: list[list[dict]]) -> str:
@@ -252,6 +257,10 @@ class BranchStore:
         main = (await self._reach(ops, rules)).rows
         return branch, main, _applied(main, ops) if ops else main, ops
 
+    async def open_ops(self, name: str) -> list[dict]:
+        branch = await self.get(name)
+        return await self._ops(branch.id) if branch.status == "open" else []
+
     async def changes(self, name: str) -> tuple[StoreRows, StoreRows]:
         _, main, rows, _ = await self._scoped(name)
         return main, rows
@@ -299,6 +308,7 @@ class BranchStore:
             raise BranchError(409, f"graph branch {name!r} breaks a hard ontology rule", {"hard": found["hard"]})
         build_id = await self._main_build()
         changed = await GraphStore(self.conn, self.project_id).write_changes(build_id, main, rows, reach.text)
+        await queue_pack(self.conn, self.project_id)
         b = tables.kg_branches
         await self.conn.execute(update(b).where(b.c.id == branch.id).values(status="merged"))
         marker = {"branch_id": branch.id, "op": MERGED_OP, "payload": {"build_id": build_id}, "by_user": user_id}

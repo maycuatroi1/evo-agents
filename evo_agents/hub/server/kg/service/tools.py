@@ -13,8 +13,9 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 
 from evo_agents.hub.kg.build.queue import no_graph_reason
 from evo_agents.hub.kg.serve import pool as kg_pool
+from evo_agents.hub.kg.serve.coordinator import requests_waiting
+from evo_agents.hub.kg.serve.files import Held
 from evo_agents.hub.kg.serve.graph import BuiltGraph, GraphUnavailable, ReadScope, UnknownRefs
-from evo_agents.hub.kg.serve.snapshots import Held, requests_waiting
 from evo_agents.hub.kg.store import branches as kg_branches
 from evo_agents.hub.kg.store import named_graphs as kg_named_graphs
 from evo_agents.hub.server import rankers
@@ -72,13 +73,11 @@ def _names_graph(arguments) -> bool:
 
 
 async def snapshot_view(state, project_id: int, graphs: list[BuiltGraph], ceiling: Label | None):
-    snapshots = getattr(state, "kg_snapshots", None)
-    held = None if snapshots is None else await snapshots.ready(project_id, graphs[0].build_id)
-    if held is None and snapshots is not None and snapshots.loading(project_id) is not None:
-        # the api took traffic before this graph loaded (docs/hub-deployment.md, section Deploys that drop no request)
-        raise HTTPException(
-            503, snapshots.unready(project_id), headers={"Retry-After": str(snapshots.retry_after(project_id))}
-        )
+    heads = getattr(state, "kg_heads", None)
+    held = None if heads is None else await heads.ready(project_id, graphs[0].build_id)
+    if held is None and heads is not None and heads.loading(project_id) is not None:
+        # the api took traffic before this graph's file opened (docs/hub-deployment.md, Deploys that drop no request)
+        raise HTTPException(503, heads.unready(project_id), headers={"Retry-After": str(heads.retry_after(project_id))})
     graph = next((g for g in graphs if held is not None and g.build_id == held.build_id), None)
     if held is None or graph is None:
         return None
@@ -92,11 +91,11 @@ async def on_branch(state, project_id: int, arguments) -> tuple[dict, Held | str
     name = arguments.pop("branch")
     if name is None or (isinstance(name, str) and name.strip() in ("", "main")):
         return arguments, None
-    snapshots = getattr(state, "kg_snapshots", None)
-    if not isinstance(name, str) or snapshots is None:
+    heads = getattr(state, "kg_heads", None)
+    if not isinstance(name, str) or heads is None:
         return arguments, "error: branch takes the name of a draft branch of the graph"
     try:
-        return arguments, await snapshots.branch(project_id, name.strip())
+        return arguments, await heads.branch(project_id, name.strip())
     except kg_branches.BranchError as exc:
         return arguments, f"error: {exc}: `evo-agents hub kg branch list` lists them"
 

@@ -12,7 +12,7 @@ from fastapi import HTTPException
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub.kg.serve import snapshots as kg_snapshots
+from evo_agents.hub.kg.serve.coordinator import FileCoordinator
 from evo_agents.hub.runs import core as runs
 from evo_agents.hub.server.agents.service import placement as agent_placement
 from evo_agents.hub.server.autonomy.service import runs as run_autonomy
@@ -233,7 +233,7 @@ async def _claim_once(
         if gone is not None and await gone():
             raise ClaimAbandoned(run_id)
     log.info("run claimed", extra={"run_id": run_id, "worker_id": worker_id, "runtime": runtime})
-    coordinator = kg_snapshots.SnapshotCoordinator.api
+    coordinator = FileCoordinator.api
     if coordinator is not None:
         coordinator.claimed(project_id)
     return spec

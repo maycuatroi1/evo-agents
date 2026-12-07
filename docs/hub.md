@@ -4887,7 +4887,9 @@ an upgrade that changes either writes the rows again. The tables start empty at 
 (`hub.recover_kg_builds`, every five minutes) queues one build of each project whose newest build succeeded before
 0248, with a graph file and no head, so every project that had a graph serves it again once that build ends.
 
-The api reads the graph from a snapshot held in memory (`evo_agents/hub/kg/serve/snapshots.py`): per project, the main
+The api reads each project's graph from the file of its head (**The file of each graph head** below). The paragraphs
+from here to that one describe the snapshot of `evo_agents/hub/kg/serve/snapshots.py`, which holds a graph in a
+process's memory and which the api does not use: per project, the main
 branch's rows as the tables keep them, loaded on the project's first read. On a `kg_graph` notification it builds the
 new snapshot in the background and swaps it in at once, so a reader keeps the snapshot it was given and never waits for
 a build; after its listener reconnects it reads every project it holds again. On main the notice also names the rows
@@ -4924,14 +4926,7 @@ nothing a reader holds forms a cycle with a snapshot or its view: a view makes a
 (`SnapshotView.ranker`), as a view that kept the ranker holding it was such a cycle, and the api grew by a graph at
 each build until the host ran out of memory. Each `kg snapshot loaded` line counts the snapshots the api replaced or
 dropped that are still in memory (`lingering`): a reader holds one until it is done, so it is 0 or a few, and a count
-that grows with the builds is a snapshot held for good. The compose file caps the api's memory with
-`EVO_HUB_API_MEMORY`, default `7g`.
-
-After a start, the api warms its snapshots before it takes traffic (`SnapshotCoordinator.warm`): it loads the project
-searched most in the last 7 days (`kg_query_labels`, `WARM_PROJECTS`). It loads nothing more past 30% of its memory
-limit (`WARM_MEMORY`), nor past `EVO_HUB_KG_WARM_BYTES` of resident memory when set, and a load that fails is logged.
-`GET /v1/health/ready` answers 503 until the warm ends, or for at most `WARM_DEADLINE` (240 s), past which the api is
-ready all the same and logs `ready before the kg warm finished` with the projects not held yet; those go on loading.
+that grows with the builds is a snapshot held for good.
 
 The api keeps its snapshots within that limit (`SnapshotCoordinator._ease`). A large graph's snapshot is gigabytes,
 and a build's new snapshot is made beside the old one: on a hub whose largest graph's snapshot took about 4.4 GB, two
@@ -4995,6 +4990,66 @@ them in seconds (`settle_max_s`).
 
 A build is `graph_kept` in the api (`GET /v1/kg/{p}/builds`) when it succeeded and is
 the build at the head or one before it: the graph it wrote is the one the tables hold or an older one they replaced.
+
+**The file of each graph head.** A build that writes main, and the merge of a draft branch, queue the job
+`hub.kg_pack` of the project on the queue `kg` (`evo_agents.hub.kg.store.files`). worker-kg reads the head and every
+row of the graph in one `REPEATABLE READ` transaction and writes them through evo-kgcore to one immutable file,
+`<EVO_HUB_KG_FILES_DIR>/<project id>/<content hash>.v<FORMAT_VERSION>.kgcore` (the hash's `:` written `-`), through a
+temporary file renamed into place, unless a file of that name and of the installed `FORMAT_VERSION` is there already
+(`evo_agents.kg.buildfile`). The file holds the nodes and edges, numbered as the snapshot numbers them, their policy
+keys, the four text tables, the walk, the vectors, the asked rows, clusters, review items and counts; not the
+provenance, the summary or the head's build id, which change without the content hash. Once the head's file is older
+than `PRUNE_GRACE_SECONDS` (15 minutes), the job deletes the project's other files older than that too. The compose
+file mounts the volume `kg-files` at `/kg-files` on the api, the worker and worker-kg. A missing file, or one of another
+`FORMAT_VERSION`, is written again from Postgres on the hub's host:
+
+```sh
+evo-agents hub kg pack --project demo          # the head's file, unless it is there; --again writes it anyway
+evo-agents hub kg pack --project demo --branch kiwi-draft   # a draft branch's file: main with its operations applied
+```
+
+A draft branch's file sits in `<project id>/branches/`, named by the branch's content hash (main's hash and its
+operations), and is read as main's file is.
+
+`evo_agents.kg.buildfile.view.BuildFile` maps a file, and its `view(reader, ceiling, tuning)` reads it as one reader with
+the surface of a snapshot view that kg_search, the walk and the hub's runs read: the four text tables, the vectors (f16,
+scored in chunks without a copy of the matrix; the query's vector is computed in the api), the walk, the asked rows and
+the clusters. kg_search on a file gives the ids, in the same order, that the snapshot of the same rows gives;
+`tests/kg/test_build_file_golden.py` compares it with answers recorded from the snapshot (`EVO_KG_RECORD_GOLDEN=1`
+records them again). The graph tools (kg_context, kg_impact, kg_path, kg_node, kg_more), the pages entity-graph and
+graphs, grep-links and reads on a draft branch are compared the same way, for the same readers, in `graph_tools`,
+`readers` and `branch_reads` beside it. The provenance is not in the file: `GraphFiles.opened` reads the head's units
+from Postgres once, and the wheres and derivations of one element by its id from `kg_provenance` when a tool asks
+(`StoredProvenance`, from a thread off the event loop). The worker's night measures (health, optimize, the kg_init and
+entity map passes) read the head through its file, and write a missing one first.
+
+**How the api serves the files.** Every kg read of the api goes through one `FileCoordinator`
+(`evo_agents/hub/kg/serve/coordinator.py`, `app.state.kg_heads`). On a project's first read it reads the head
+(`kg_graph_heads`: content hash, build id, summary) and the head's units, and maps the file of that content hash; on
+each `kg_graph` notice for main of a project it holds, and after its listener reconnects, it reads the head again and
+swaps in the new file at once. A reader keeps the view it was given, and the old file is unmapped once no read holds
+it (`lingering` in `kg file opened` and in kg_status). A head whose content hash did not change, a build that changed
+nothing, keeps the mapped file and takes the new build id, summary and units. The api never writes a file in its own
+process. When the new head's file is not there yet and worker-kg has the job `hub.kg_pack` of the project queued or
+running, the api keeps serving the file it holds and looks for the new one every second (`FILE_POLL_SECONDS`) for at
+most `PACK_WAIT_SECONDS` (5 minutes); with no such job, past that wait, on a project's first read, or for a draft
+branch, it runs `evo-agents hub kg pack --project P [--branch B]` as a process of its own (`PackProcess`, one at a
+time, not again for `PACK_RETRY_SECONDS` after one fails) and maps the file it wrote. A file of another
+`FORMAT_VERSION` has another name, so it counts as missing. kg_status gives the file a project is read from under
+`file`: its build, content hash, size and the time it was opened, the file's pages in memory (`mapped_mb`, from
+`/proc/self/smaps`), the process's anonymous memory (`anon_mb`) and resident memory, and the last opens with how each
+was made (`opened`, `same file`, `packed`), how long it took and how long after its build ended.
+
+After a start, the api opens the files before it takes traffic (`FileCoordinator.warm`): those of the projects searched
+in the last 7 days (`kg_query_labels`), at most `HELD_PROJECTS` (16), most searched first, past which it maps others on
+their first read and lets the least recently read go. It opens nothing more past `EVO_HUB_KG_WARM_BYTES` of resident
+memory when set, and a file that does not open is logged. Opening a file reads the head and its units and maps the
+file; one missing is written first. `GET /v1/health/ready` answers 503 until the warm ends, or for at most `WARM_DEADLINE` (240 s), past which the
+api is ready all the same and logs `ready before the kg warm finished` with the projects not held yet; those go on
+opening. A tool call for a project whose file is still opening waits up to `FIRST_WAIT` (20 s), then answers 503 with
+`Retry-After`. The compose file caps the api's memory with `EVO_HUB_API_MEMORY`, default `4g`: beside the pages of
+the files, which the kernel takes back under the limit, the api holds no copy of a graph, and the rest is room for the
+`hub kg pack` process, which reads every row of a graph as a build does.
 
 **Graph files of older builds.** Builds before 0248 uploaded the graph's SQLite file to the bucket as a blob of kind
 `kg-graph` (`artifact_sha256`, `artifact_size`, and `artifact_reused_from` when a build of unchanged content pointed at
@@ -5836,7 +5891,8 @@ nothing; a `v*` tag pushes them to GHCR with the version as tag:
 checkout it is in and gives the images those names, tagged `EVO_HUB_VERSION`; `docker compose up` without `--build`
 pulls that release from GHCR instead. Postgres is not in it: point `EVO_HUB_DSN` at a database the platform manages,
 reachable on the Docker network `EVO_HUB_PLATFORM_NETWORK` (default `dokploy-network`). The volumes `api-cache` and
-`worker-cache` are caches; deleting them loses nothing. `plugins-cache` holds the code and the environments of the
+`worker-cache` are caches, and so is `kg-files`, which `evo-agents hub kg pack` writes again; deleting them loses
+nothing. `plugins-cache` holds the code and the environments of the
 isolated plugins, which the host places again, and each backend's own data directory, where a plugin may keep scratch state:
 deleting it loses that scratch only, not the plugin's records (`docs/plugins.md`, Records), which are rows of Postgres. The fifth service, `gateway`, runs a pinned image it does not build, and its volume
 `gateway-data` holds what the api reconciles into it, rebuilt when lost (section Model gateway). A hub for a client, from the same images with its own branding, publishers and plugins,
@@ -5865,7 +5921,8 @@ environment, never in a committed file.
 | `EVO_HUB_BLOB_CONCURRENCY` | api | uploads one process checks and copies in the blob store at once, every commit together; default `32`, at most `256` |
 | `EVO_HUB_KG_KEEP_ARTIFACTS` | api, worker | newest graph files older builds uploaded that stay in the bucket, per project; older ones are deleted every hour; default `3`, at least `1` |
 | `EVO_HUB_KG_UPLOAD_MAX_BYTES` | api | the largest archive (`.zip`, `.tar`, `.tar.gz`, `.tgz`) a writer may upload as a graph source with `evo-agents hub kg upload`, in bytes; default `21474836480` (20 GiB), at most 600 GiB |
-| `EVO_HUB_KG_WARM_BYTES` | api | the resident memory in bytes past which the warm after a start loads no more graphs. Unset, only the share of the memory limit (`WARM_MEMORY`) counts. `deploy/hub/rollout.sh` sets it on the new api of a deploy when the host lacks the memory of two (`docs/hub-deployment.md`, section Deploying without downtime) |
+| `EVO_HUB_KG_FILES_DIR` | api, worker, worker-kg | where the file of each project's graph head is (section Memories, skills and knowledge graphs); the image sets `/kg-files`, the compose volume `kg-files`; unset elsewhere, `<data dir>/kg-files` |
+| `EVO_HUB_KG_WARM_BYTES` | api | the resident memory in bytes past which the warm after a start opens no more graph files; unset, it opens those of every project searched in the last 7 days, at most 16 |
 | `EVO_HUB_RUN_LOG_DAYS` | worker | days the events of a finished run are kept before the daily pruning deletes them; default `30`, from `1` to `3650` |
 | `EVO_HUB_AUDIT_DAYS` | worker | days an audit row is kept before the daily `hub.prune_audit` deletes it; default `365`, from `30` to `3650` |
 | `EVO_HUB_TRANSCRIPT_DAYS` | api, worker | days a session's transcript is kept after its latest part before the daily `hub.prune_transcripts` deletes its content; default `365`, from `30` to `3650`; `GET .../transcripts/usage` says it |
@@ -5898,7 +5955,7 @@ environment, never in a committed file.
 | `EVO_HUB_REDIS_URL` | api, worker, deliver | optional: the Redis the cache and the shared rate limits use, `redis://`, `rediss://` or `unix://`, such as `redis://:<password>@evo-agents-hub-redis:6379/0` with the profile `bus`; unset, each process caches in its memory (section Cache) |
 | `EVO_HUB_FORWARDED_ALLOW_IPS` | api | the reverse proxies whose `X-Forwarded-For` the api believes: IP addresses or networks, comma-separated, or `*`; unset keeps uvicorn's default, the loopback addresses (or its own `FORWARDED_ALLOW_IPS`) |
 | `EVO_KG_EMBEDDINGS`, `OPENROUTER_API_KEY` | api, worker | where graph rows and `kg_search` queries are embedded: `openrouter` calls OpenRouter's embeddings API (`baai/bge-m3`, batches of 64, four requests at once) with the key and loads no model; empty uses the local `BAAI/bge-m3` on the worker's CPUs (docs/kg-semantic.md) |
-| `EVO_HUB_API_MEMORY` | compose | memory of the `api` service, default `7g`: it holds the graph of each project read and makes a new one beside it at each build, and past 75% of it drops the graphs read least recently; over it the kernel kills the api and it restarts |
+| `EVO_HUB_API_MEMORY` | compose | memory of the `api` service, default `4g`: it maps the file of each project's graph and holds no copy of it, and a missing file is written by a `hub kg pack` process inside the same limit, which reads every row of that graph; over it the kernel kills the api or that process, and the api restarts |
 | `EVO_HUB_WORKER_CPUS`, `EVO_HUB_WORKER_MEMORY` | compose | limits of `worker`, default `2` and `4g`; the CPUs are also each `worker-kg`'s |
 | `EVO_HUB_WORKER_KG_REPLICAS` | compose | how many `worker-kg` run, each one graph build at a time, default `2`; `1` saves the memory a waiting replica keeps from its last build |
 | `EVO_HUB_WORKER_KG_MEMORY` | compose | memory of each `worker-kg`, which run the graph builds, default `6g` (a large project's build peaked at about 4.7 GB) |
@@ -6048,7 +6105,7 @@ knowledge graphs, the warm after a start), then 200 with `status: ready`, which 
 or R2, since it reads neither. It answers 503 with `status: draining` again only once drained: `docker kill --signal
 USR1 <container>` from the host, or the process stopping. Draining changes nothing else; the api answers every request
 until it stops, while the proxy, which routes only to a healthy container, sends new ones elsewhere. `kg_warmed` and
-`kg_pending` count the projects the warm loaded and those it has yet to load. The compose file's healthcheck of the api
+`kg_pending` count the projects whose graph files the warm opened and those it has yet to open. The compose file's healthcheck of the api
 probes the ready route, with a `start_period` of 300 s for the start and the warm: an R2 outage must not get the api
 marked unhealthy while it still answers from its cache. Point uptime monitoring at `/v1/health`.
 

@@ -4,11 +4,10 @@ from __future__ import annotations
 
 import logging
 
-from sqlalchemy import column, delete, exists, func, insert, or_, select, table, update
-from sqlalchemy.dialects.postgresql import ENUM
+from sqlalchemy import delete, exists, func, insert, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub.jobs import KG_BUILD, JobQueue, kg_lock
+from evo_agents.hub.jobs import KG_BUILD, JobQueue, kg_lock, procrastinate_jobs
 from evo_agents.hub.kg.store import rows as kg_graph_rows
 from evo_agents.hub.tables import core as tables
 
@@ -37,22 +36,6 @@ FAILED_IN_A_ROW = 3
 ERROR_HEAD_CHARS = 200
 IN_FLIGHT = ("queued", "running")
 JOB_ENDED = ("succeeded", "failed", "cancelled", "aborted")
-
-# status is procrastinate's enum, so a compared value goes untyped and Postgres reads it as the enum
-JOB_STATUS = ENUM(
-    "todo",
-    "doing",
-    "succeeded",
-    "failed",
-    "cancelled",
-    "aborting",
-    "aborted",
-    name="procrastinate_job_status",
-    create_type=False,
-)
-procrastinate_jobs = table(
-    "procrastinate_jobs", column("id"), column("status", JOB_STATUS), column("lock"), column("queueing_lock")
-)
 
 
 class QueueBusy(Exception):

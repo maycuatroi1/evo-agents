@@ -158,8 +158,11 @@ class Measures:
 
 
 def advanced(world, measure, now=None) -> dict:
-    return world.client.portal.call(partial(kg_passes.advance_optimize, world.client.app.state.engine, measure=measure,
-                                            now=now))  # fmt: skip
+    state = world.client.app.state
+    advance = partial(
+        kg_passes.advance_optimize, state.engine, measure=measure, now=now, data_dir=state.config.data_dir
+    )
+    return world.client.portal.call(advance)
 
 
 def applying(monkeypatch, numbers: list[int]) -> list:

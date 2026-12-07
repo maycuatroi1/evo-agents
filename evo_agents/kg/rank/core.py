@@ -8,7 +8,6 @@ import hashlib
 import math
 import os
 import re
-from bisect import bisect_left
 from collections import Counter, deque
 from collections.abc import Iterable, Mapping
 from functools import lru_cache
@@ -291,24 +290,9 @@ def _graph_counts(store, file_ids: list[str]) -> dict[str, dict]:
     out: dict[str, dict] = {i: {"imports_in": 0, "defines": 0, "commits": 0, "last": None} for i in file_ids}
     if not file_ids:
         return out
-    return _snapshot_counts(store.snap, out)
-
-
-def _snapshot_counts(snap, out: dict[str, dict]) -> dict[str, dict]:
-    for file_id, counts in out.items():
-        i = snap.index.get(file_id)
-        if i is None:
-            continue
-        times = []
-        for (rel, _), part in snap.partitions.items():
-            if rel == "imports":
-                counts["imports_in"] += len(part.into(i))
-            elif rel == "defines":
-                counts["defines"] += len(part.out_of(i))
-            elif rel == "changes":
-                edges = part.into(i)
-                counts["commits"] += len(edges)
-                times += [snap.nodes[snap.src[e]]["props"].get("time") for e in edges]
+    for file_id, (imports, defines, times) in store.file_history(file_ids).items():
+        counts = out[file_id]
+        counts["imports_in"], counts["defines"], counts["commits"] = imports, defines, len(times)
         counts["last"] = _time(max((t for t in times if isinstance(t, str)), default=None))
     return out
 
@@ -318,23 +302,6 @@ def _asked(store, ids: list[str]) -> dict[str, float]:
         return store.ranker._asked_priors(ids)
     except Exception:  # noqa: BLE001 - a graph without the asked index, or a reader of another kind
         return {}
-
-
-def _snapshot_lines(snap, file_ids: list[str]) -> dict[str, int]:
-    out: dict[str, int] = {}
-    for file_id in file_ids:
-        repo, sep, path = file_id.partition(":file:")
-        if not sep:
-            continue
-        prefix = f"symbol:{repo}:{path}::"
-        ends = []
-        for k in range(bisect_left(snap.ids, prefix), bisect_left(snap.ids, prefix + "\uffff")):
-            end = snap.nodes[k]["props"].get("end_line")
-            if isinstance(end, int) and not isinstance(end, bool):
-                ends.append(end)
-        if ends:
-            out[file_id] = max(ends)
-    return out
 
 
 def _link_counts(pool: locate.Pool, base: dict[str, float], params) -> tuple[dict[str, Counter], dict, Counter]:
@@ -471,10 +438,7 @@ def _short(name: str) -> str:
 
 
 def _file_lines(store, file_ids: list[str]) -> dict[str, int]:
-    out: dict[str, int] = {}
-    if store is None:
-        return out
-    return _snapshot_lines(store.snap, file_ids)
+    return {} if store is None else store.file_lines(file_ids)
 
 
 def node_rows(store, query: str, pool: locate.Pool, ranked: list, params=locate.DEFAULT, cosine=None, limit: int = 10):

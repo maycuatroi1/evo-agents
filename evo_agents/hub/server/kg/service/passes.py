@@ -14,12 +14,15 @@ from typing import Any
 from fastapi import HTTPException
 from sqlalchemy.ext.asyncio import AsyncEngine
 
+from evo_agents.hub.config.core import kg_files_of
 from evo_agents.hub.jobs import JobQueue
 from evo_agents.hub.kg.eval import health as kg_health_eval
 from evo_agents.hub.kg.runs import entity_map as entity_map_model
 from evo_agents.hub.kg.runs import questions as questions_model
-from evo_agents.hub.kg.serve import snapshots as kg_snapshots
+from evo_agents.hub.kg.serve import coordinator as kg_coordinator
+from evo_agents.hub.kg.serve import files as kg_graph_files
 from evo_agents.hub.kg.serve.graph import GraphUnavailable, HubSession, reading
+from evo_agents.hub.kg.store.files import GraphFiles
 from evo_agents.hub.server.kg.models.health import GRAPHS_TRIED
 from evo_agents.hub.server.kg.models.init import MAX_TUNE, Measure
 from evo_agents.hub.server.kg.models.optimize import LOOP, MAX_DECISIONS
@@ -80,7 +83,7 @@ async def measure_starter(engine: AsyncEngine, row, blobs, data_dir: Path | None
     if why is not None:
         return {"why": why}
     try:
-        loaded = await kg_snapshots.load(engine, row.project_id)
+        loaded = await kg_graph_files.load(engine, row.project_id, data_dir)
         return await asyncio.to_thread(_starter, row.project, access, sink, graphs, found_set, audience, loaded=loaded)
     except GraphUnavailable as exc:
         return {"why": str(exc)}
@@ -123,7 +126,7 @@ async def _read_graph(engine: AsyncEngine, row, blobs, data_dir: Path | None, re
             return {"sink": sink, **read(store, ceiling)}
 
     try:
-        loaded = await kg_snapshots.load(engine, row.project_id)
+        loaded = await kg_graph_files.load(engine, row.project_id, data_dir)
         return await asyncio.to_thread(blocking, loaded)
     except GraphUnavailable as exc:
         return {"why": str(exc)}
@@ -183,11 +186,12 @@ async def advance_entity_map(
 
 
 def _shim(engine: AsyncEngine, blobs, data_dir: Path) -> Any:
+    files = GraphFiles(kg_files_of(Path(data_dir or ".")))
     state = SimpleNamespace(
         engine=engine,
         blobs=blobs,
         jobs=JobQueue.in_transaction(),
-        kg_snapshots=kg_snapshots.SnapshotCoordinator(engine),
+        kg_heads=kg_coordinator.FileCoordinator(engine, files=files, packer=kg_coordinator.PackHere(files)),
     )
     return SimpleNamespace(app=SimpleNamespace(state=state), query_params={})
 

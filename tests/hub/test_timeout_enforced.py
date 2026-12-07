@@ -12,7 +12,7 @@ from sqlalchemy.dialects import postgresql
 from sqlalchemy.dialects.postgresql import ENUM, JSONB
 
 from evo_agents.hub import jobs
-from evo_agents.hub.kg.build.queue import JOB_STATUS
+from evo_agents.hub.jobs import JOB_STATUS
 from evo_agents.hub.server.runs.service import reaper as run_reaper
 from tests.hub.live import sql
 from tests.hub.test_runs import (  # noqa: F401 (the fixtures client and hub)

@@ -19,8 +19,9 @@ from evo_agents.hub.blobs.core import BlobStore
 from evo_agents.hub.config.core import HubConfig
 from evo_agents.hub.db import holder, make_engine, open_pool
 from evo_agents.hub.jobs import JobQueue
-from evo_agents.hub.kg.serve import snapshots as kg_snapshots
+from evo_agents.hub.kg.serve import coordinator as kg_coordinator
 from evo_agents.hub.kg.serve.graph import Handles
+from evo_agents.hub.kg.store.files import GraphFiles
 from evo_agents.hub.log import redact_dsn, scrub_data
 from evo_agents.hub.migrate import migrate
 from evo_agents.hub.plugin.calls import PluginHostClient
@@ -198,9 +199,8 @@ async def _open(app: FastAPI, config: HubConfig):
     app.state.blobs = BlobStore.from_config(config)
     app.state.jobs = await JobQueue.open(pool)
     app.state.kg_handles = Handles()
-    app.state.kg_snapshots.serve(app.state.engine)
-    warm = app.state.kg_snapshots.warm()
-    pacing.free_aside(kg_snapshots.requests_waiting)
+    app.state.kg_heads.serve(app.state.engine)
+    warm = app.state.kg_heads.warm()
     pacing.serve_switching()  # a kg read beside a busy thread gets the GIL back within 1 ms, not 5
     if app.state.blobs is None:
         log.warning(
@@ -211,7 +211,7 @@ async def _open(app: FastAPI, config: HubConfig):
     await security.bind_admins(app.state.engine, config.admins)
     app.state.gateway_run = await gateway_sync.start(app, config)
     app.state.loop_watch = asyncio.get_running_loop().create_task(_watch_loop(), name="loop-watch")
-    app.state.readiness.open(app.state.kg_snapshots, warm, kg_snapshots.WARM_DEADLINE)
+    app.state.readiness.open(app.state.kg_heads, warm, kg_coordinator.WARM_DEADLINE)
     log.info(
         "hub ready",
         extra={
@@ -274,7 +274,7 @@ async def _close(app: FastAPI, pool) -> None:
     await app.state.terminals.close_all()
     await app.state.browser_views.close_all()
     await app.state.listener.close()
-    await app.state.kg_snapshots.close()
+    await app.state.kg_heads.close()
     await app.state.cache.close()
     await wake.close()
     await app.state.github.aclose()
@@ -310,8 +310,11 @@ def _run_state(app: FastAPI, config: HubConfig) -> None:
         ChatStreams(app.state.listener),
     )
     app.state.trace_streams = system_trace_views.TraceStreams(app.state.listener)
-    app.state.kg_snapshots = kg_snapshots.SnapshotCoordinator(
-        listener=app.state.listener, warm_bytes=config.kg_warm_bytes
+    app.state.kg_heads = kg_coordinator.FileCoordinator(
+        listener=app.state.listener,
+        files=GraphFiles(config.kg_files),
+        packer=kg_coordinator.PackProcess.of(config),
+        warm_bytes=config.kg_warm_bytes,
     )
     app.state.readiness = readiness.Readiness()
     app.state.cache = cache.Cache(config.redis_url, listener=app.state.listener)

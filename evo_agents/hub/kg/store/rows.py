@@ -17,6 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 from evo_agents.hub import cache, wake
 from evo_agents.hub.runs import core as runs
 from evo_agents.hub.tables import core as tables
+from evo_agents.kg.buildfile.provenance import where_order
 from evo_agents.kg.pacing import paced
 from evo_agents.kg.search import PASSAGE_MARK
 from evo_agents.kg.snapshot.core import StoreRows, asked_order, cluster_order
@@ -453,6 +454,38 @@ class GraphStore:
         parts = [changes[i : i + PART_BYTES] for i in range(0, len(changes), PART_BYTES)]
         for i, part in enumerate(parts):
             await wake.notify(self.conn, CHANNEL, json.dumps({**note, "part": i, "parts": len(parts), "changes": part}))
+
+    async def content_hash(self) -> str | None:
+        heads = tables.kg_graph_heads
+        return await self.conn.scalar(select(heads.c.content_hash).where(*self._scope(heads)))
+
+    async def served_head(self) -> tuple[str, int | None, dict] | None:
+        heads = tables.kg_graph_heads
+        query = select(heads.c.content_hash, heads.c.build_id, heads.c.summary).where(*self._scope(heads))
+        found = (await self.conn.execute(query)).one_or_none()
+        return None if found is None else (found.content_hash, found.build_id, dict(found.summary or {}))
+
+    async def units(self) -> dict[str, tuple]:
+        table = tables.kg_provenance
+        query = select(table.c.row_key, cast(table.c.row, Text)).where(
+            *self._scope(table), table.c.row[0].astext == UNIT
+        )
+        found = sorted((await self.conn.execute(query)).all())
+        units = (tuple(_ROW_JSON.decode(text)[1:]) for _, text in found)
+        return {unit[0]: unit for unit in units}
+
+    async def provenance_of(self, elem_id: str) -> tuple[tuple, tuple]:
+        table = tables.kg_provenance
+        query = select(table.c.row_key, cast(table.c.row, Text)).where(*self._scope(table), table.c.elem_id == elem_id)
+        wheres, derived = [], []
+        for _, text in sorted((await self.conn.execute(query)).all()):
+            kind, *values = _ROW_JSON.decode(text)
+            if kind == WHERE and values[0] == elem_id:
+                wheres.append(tuple(values))
+            elif kind == DERIVED and values[0] == elem_id:
+                derived.append(tuple(values[1:]))
+        ordered = sorted(wheres, key=where_order)
+        return tuple((unit, span) for _, unit, span in ordered), tuple(derived)
 
     async def _head(self):
         heads = tables.kg_graph_heads

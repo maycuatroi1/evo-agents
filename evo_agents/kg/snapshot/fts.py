@@ -378,6 +378,16 @@ class Table:
         rows = _unique(np.fromiter(among, dtype=np.int64, count=len(among)))
         return set(_rows(self, tree, phrases, rows, {}).tolist()) if len(rows) else set()
 
+    def matching(self, query: str, among: set[int]) -> set[int]:
+        try:
+            phrases, tree = parse(query)
+        except QueryError:
+            return set()
+        return self.matching_rows(phrases, tree, among)
+
+    def top_k(self, query: str, weights: Sequence[float], k: int, keep=None) -> list[tuple[int, float]]:
+        return wand_top_k(self, query, weights, k, keep)
+
     def search(self, query: str, weights: Sequence[float], keep=None) -> list[tuple[int, float]]:
         try:
             phrases, tree = parse(query)

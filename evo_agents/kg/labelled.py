@@ -25,12 +25,8 @@ class Labelled:
 
 
 def labelled_nodes(view, kinds: Sequence[str] = (), node_id: str | None = None) -> Iterator[Labelled]:
-    wanted = set(kinds)
-    for n in view.snap.nodes:
-        if (n["id"] == node_id) if node_id is not None else (not wanted or n["kind"] in wanted):
-            seen = view.sees(n)
-            read = view.read(n) if seen else n
-            label = read["label"]
-            yield Labelled(
-                n["id"], read["props"], label[0] or 0, label[1] or 0, seen, Visibility.policy(n), view.reader
-            )
+    for n in view.node_dicts(kinds, node_id=node_id):
+        seen = view.sees(n)
+        read = view.read(n) if seen else n
+        label = read["label"]
+        yield Labelled(n["id"], read["props"], label[0] or 0, label[1] or 0, seen, Visibility.policy(n), view.reader)

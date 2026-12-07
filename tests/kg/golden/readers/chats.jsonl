@@ -1,0 +1,48 @@
+{"key": "degrees", "reader": "both", "value": {"chat:text:m1": 2, "chat:text:m2": 3, "chat:text:m3": 2, "chat:text:plan": 3, "source:chat": 4}}
+{"key": "kinds", "reader": "both", "value": {"chat:text:m1": ["chat:text:m1", "Document"], "chat:text:m2": ["chat:text:m2", "Document"], "chat:text:m3": ["chat:text:m3", "Document"], "chat:text:plan": ["chat:text:plan", "Document"], "code:K-7": ["code:K-7", "Code"], "code:K-9": ["code:K-9", "Code"], "source:chat": ["source:chat", "Source"]}}
+{"key": "mentions", "reader": "both", "value": {}}
+{"key": "node chat:text:m1", "reader": "both", "value": "read d98cf930d7"}
+{"key": "node chat:text:m2", "reader": "both", "value": "read 8e0365cb49"}
+{"key": "node chat:text:m3", "reader": "both", "value": "read aa234ab14b"}
+{"key": "node chat:text:plan", "reader": "both", "value": "read e40d7d133e"}
+{"key": "node code:K-7", "reader": "both", "value": "read 4d9b4b9112"}
+{"key": "node code:K-9", "reader": "both", "value": "read 762effc6a5"}
+{"key": "node source:chat", "reader": "both", "value": "read 69ccef99f6"}
+{"key": "seen", "reader": "both", "value": {"audience": ["chat"], "edges": 7, "items": {"chat": 4}, "nodes": 7, "units": 4}}
+{"key": "unknown", "reader": "both", "value": [["nowhere:file:missing.py"], ["nowhere/missing.py"], []]}
+{"key": "degrees", "reader": "chat-5", "value": {"chat:text:m2": 2, "chat:text:plan": 2, "source:chat": 2}}
+{"key": "kinds", "reader": "chat-5", "value": {"chat:text:m2": ["chat:text:m2", "Document"], "chat:text:plan": ["chat:text:plan", "Document"], "code:K-7": ["code:K-7", "Code"], "source:chat": ["source:chat", "Source"]}}
+{"key": "mentions", "reader": "chat-5", "value": {}}
+{"key": "node chat:text:m1", "reader": "chat-5", "value": "refused 74c18a32e5"}
+{"key": "node chat:text:m2", "reader": "chat-5", "value": "read 4c6881d8cb"}
+{"key": "node chat:text:m3", "reader": "chat-5", "value": "refused 74c18a32e5"}
+{"key": "node chat:text:plan", "reader": "chat-5", "value": "read 68b78f965b"}
+{"key": "node code:K-7", "reader": "chat-5", "value": "read cd2257e8fa"}
+{"key": "node code:K-9", "reader": "chat-5", "value": "refused 74c18a32e5"}
+{"key": "node source:chat", "reader": "chat-5", "value": "read 4dacca25fd"}
+{"key": "seen", "reader": "chat-5", "value": {"audience": ["chat"], "edges": 3, "items": {"chat": 2}, "nodes": 4, "units": 2}}
+{"key": "unknown", "reader": "chat-5", "value": [["chat:text:m1", "chat:text:m3", "code:K-9", "nowhere:file:missing.py"], ["nowhere/missing.py"], []]}
+{"key": "degrees", "reader": "nobody", "value": {"chat:text:plan": 1, "source:chat": 1}}
+{"key": "kinds", "reader": "nobody", "value": {"chat:text:plan": ["chat:text:plan", "Document"], "source:chat": ["source:chat", "Source"]}}
+{"key": "mentions", "reader": "nobody", "value": {}}
+{"key": "node chat:text:m1", "reader": "nobody", "value": "refused 74c18a32e5"}
+{"key": "node chat:text:m2", "reader": "nobody", "value": "refused 74c18a32e5"}
+{"key": "node chat:text:m3", "reader": "nobody", "value": "refused 74c18a32e5"}
+{"key": "node chat:text:plan", "reader": "nobody", "value": "read 4e5bb97557"}
+{"key": "node code:K-7", "reader": "nobody", "value": "refused 74c18a32e5"}
+{"key": "node code:K-9", "reader": "nobody", "value": "refused 74c18a32e5"}
+{"key": "node source:chat", "reader": "nobody", "value": "read 3ac0c9c944"}
+{"key": "seen", "reader": "nobody", "value": {"audience": ["chat"], "edges": 1, "items": {"chat": 1}, "nodes": 2, "units": 1}}
+{"key": "unknown", "reader": "nobody", "value": [["chat:text:m1", "chat:text:m2", "chat:text:m3", "code:K-7", "code:K-9", "nowhere:file:missing.py"], ["nowhere/missing.py"], []]}
+{"key": "degrees", "reader": "outsider", "value": {"chat:text:plan": 1, "source:chat": 1}}
+{"key": "kinds", "reader": "outsider", "value": {"chat:text:plan": ["chat:text:plan", "Document"], "source:chat": ["source:chat", "Source"]}}
+{"key": "mentions", "reader": "outsider", "value": {}}
+{"key": "node chat:text:m1", "reader": "outsider", "value": "refused 74c18a32e5"}
+{"key": "node chat:text:m2", "reader": "outsider", "value": "refused 74c18a32e5"}
+{"key": "node chat:text:m3", "reader": "outsider", "value": "refused 74c18a32e5"}
+{"key": "node chat:text:plan", "reader": "outsider", "value": "read 4e5bb97557"}
+{"key": "node code:K-7", "reader": "outsider", "value": "refused 74c18a32e5"}
+{"key": "node code:K-9", "reader": "outsider", "value": "refused 74c18a32e5"}
+{"key": "node source:chat", "reader": "outsider", "value": "read 3ac0c9c944"}
+{"key": "seen", "reader": "outsider", "value": {"audience": ["chat"], "edges": 1, "items": {"chat": 1}, "nodes": 2, "units": 1}}
+{"key": "unknown", "reader": "outsider", "value": [["chat:text:m1", "chat:text:m2", "chat:text:m3", "code:K-7", "code:K-9", "nowhere:file:missing.py"], ["nowhere/missing.py"], []]}

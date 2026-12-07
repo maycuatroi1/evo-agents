@@ -46,6 +46,8 @@ DEFAULT_KG_KEEP_ARTIFACTS = 3
 MAX_KG_KEEP_ARTIFACTS = 1000
 DEFAULT_KG_UPLOAD_MAX_BYTES = 20 * 1024**3
 MAX_KG_UPLOAD_MAX_BYTES = 600 * 1024**3
+KG_FILES = "kg-files"
+KG_FILES_ENV = "EVO_HUB_KG_FILES_DIR"
 DEFAULT_RUN_LOG_DAYS = 30
 MAX_RUN_LOG_DAYS = 3650
 DEFAULT_AUDIT_DAYS = 365
@@ -172,6 +174,7 @@ class HubConfig:
     kg_keep_artifacts: int = DEFAULT_KG_KEEP_ARTIFACTS
     kg_upload_max_bytes: int = DEFAULT_KG_UPLOAD_MAX_BYTES
     kg_warm_bytes: int | None = None
+    kg_files_dir: Path | None = None
     run_log_days: int = DEFAULT_RUN_LOG_DAYS
     audit_days: int = DEFAULT_AUDIT_DAYS
     transcript_days: int = DEFAULT_TRANSCRIPT_DAYS
@@ -214,6 +217,10 @@ class HubConfig:
 
     def __repr__(self) -> str:  # the DSNs and secrets are credentials; keep them out of tracebacks and debug output
         return f"HubConfig(data_dir={str(self.data_dir)!r}, host={self.host!r}, port={self.port})"
+
+    @property
+    def kg_files(self) -> Path:
+        return self.kg_files_dir or self.data_dir / KG_FILES
 
     def is_admin(self, login: str | None) -> bool:
         return login is not None and login.lower() in self.admins
@@ -286,6 +293,15 @@ def _kg_upload_max_bytes(env: Mapping[str, str]) -> int:
     if value > MAX_KG_UPLOAD_MAX_BYTES:
         raise ConfigError(name, f"{name} must be at most {MAX_KG_UPLOAD_MAX_BYTES}, got {value}")
     return value
+
+
+def _path(env: Mapping[str, str], name: str) -> Path | None:
+    value = _text(env, name)
+    return Path(value).expanduser() if value else None
+
+
+def kg_files_of(data_dir: Path, env: Mapping[str, str] | None = None) -> Path:
+    return _path(os.environ if env is None else env, KG_FILES_ENV) or Path(data_dir) / KG_FILES
 
 
 def _kg_keep_artifacts(env: Mapping[str, str]) -> int:
@@ -781,6 +797,7 @@ def load_config(
         kg_keep_artifacts=_kg_keep_artifacts(env),
         kg_upload_max_bytes=_kg_upload_max_bytes(env),
         kg_warm_bytes=_number(env, "EVO_HUB_KG_WARM_BYTES", None, minimum=1),
+        kg_files_dir=_path(env, KG_FILES_ENV),
         run_log_days=_run_log_days(env),
         audit_days=_audit_days(env),
         transcript_days=_transcript_days(env),

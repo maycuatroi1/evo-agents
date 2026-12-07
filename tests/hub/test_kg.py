@@ -28,9 +28,10 @@ from sqlalchemy import Text, cast, column, delete, func, insert, select, table, 
 from evo_agents.hub.blobs.core import BlobStore, blob_key
 from evo_agents.hub.client import Hub, HubError, Unreachable
 from evo_agents.hub.config.core import HubConfig
+from evo_agents.hub.jobs import JOB_STATUS
 from evo_agents.hub.kg.build import build as hub_kg_build
 from evo_agents.hub.kg.build.build import worker_project
-from evo_agents.hub.kg.build.queue import HALTED_NOTICE, JOB_STATUS, queue_if_configured
+from evo_agents.hub.kg.build.queue import HALTED_NOTICE, queue_if_configured
 from evo_agents.hub.kg.client import push as kg_push
 from evo_agents.hub.kg.client.push import Pusher
 from evo_agents.hub.kg.store.rows import MAIN
@@ -137,6 +138,7 @@ def make_config(db, data_dir: Path, s3) -> HubConfig:
     return HubConfig(
         dsn=db.dsn,
         data_dir=data_dir,
+        kg_files_dir=data_dir.parent / "kg-files",
         pool_min_size=1,
         pool_max_size=6,
         pool_timeout=10.0,
@@ -176,13 +178,13 @@ def served(hub, project: str = PROJECT, timeout: float = 60.0) -> None:
     head = query(hub.db, select(heads.c.build_id).where(heads.c.project_id == project_id, heads.c.branch_id == MAIN))
     if not head or head[0][0] is None:
         return
-    snapshots = hub.client.app.state.kg_snapshots
+    heads = hub.client.app.state.kg_heads
     deadline = time.monotonic() + timeout
     while True:
-        held = snapshots._held.get(project_id)
+        held = heads._held.get(project_id)
         if held is None or held.build_id == head[0][0]:
             return
-        hub.client.portal.call(snapshots.current, project_id, head[0][0])
+        hub.client.portal.call(heads.current, project_id, head[0][0])
         assert time.monotonic() < deadline, f"the api still serves build {held.build_id}, not {head[0][0]}"
         time.sleep(0.05)
 
@@ -308,6 +310,7 @@ def open_hub(db, tmp_path: Path, s3, name: str = "api"):
         admin=admin,
         worker_dir=tmp_path / f"{name}-worker",
         api_dir=tmp_path / name,
+        kg_files=tmp_path / "kg-files",
         **members,
     )
     hub.as_alice = InProcessHub(client, members["alice"])
@@ -820,11 +823,11 @@ def test_kg_tools_answer_from_the_loaded_snapshot_when_the_blob_store_is_down(hu
     }
 
     assert not (hub.api_dir / "kg" / "graphs").exists()
-    hub.client.app.state.kg_snapshots, snapshots = None, hub.client.app.state.kg_snapshots
+    hub.client.app.state.kg_heads, heads = None, hub.client.app.state.kg_heads
     try:
         unavailable = call_tool(hub, "kg_search", {"query": "guide"})
     finally:
-        hub.client.app.state.kg_snapshots = snapshots
+        hub.client.app.state.kg_heads = heads
     assert (
         unavailable.status_code == 503
         and "no graph of project alpha is held on this hub" in unavailable.json()["message"]
