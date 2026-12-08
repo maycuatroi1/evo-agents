@@ -1,4 +1,4 @@
-"""Bridges of group chats to groups of a core plugin's channel (docs/chat-bridges.md)."""
+"""Bridges of group and direct chats to groups of a core plugin's channel (docs/chat-bridges.md)."""
 
 from __future__ import annotations
 
@@ -15,11 +15,14 @@ from evo_agents.hub.server.base.unit_of_work import UnitOfWork
 from evo_agents.hub.server.chats.models.access import ChatAccess
 from evo_agents.hub.server.chats.models.bridges import (
     BOT_TURNS_KEY,
+    BRIDGED_KINDS,
     FROM_SESSION,
     GROUP_TAKEN,
     NO_BRIDGE,
     NOT_ADMIN,
     NOT_BRIDGE_ADMIN,
+    NOT_BRIDGED,
+    NOT_DIRECT_PERSON,
     NOT_GRANTED,
     READS,
     UNKNOWN_KIND,
@@ -47,13 +50,27 @@ async def _granted(conn: AsyncConnection, plugin: str, project_id: int) -> bool:
     return row is not None and {READS, WRITES} <= set(effective_grant(row))
 
 
+async def _bridge_admin(conn: AsyncConnection, user: Principal, chat: ChatAccess) -> bool:
+    if user.scope is not None:
+        return False
+    if chat.kind == chats.DIRECT:
+        return chat.created_by == user.user_id
+    return await label_admin(conn, chat)
+
+
+def _not_admin(chat: ChatAccess, text: str) -> HTTPException:
+    if chat.kind == chats.DIRECT:
+        return HTTPException(403, NOT_DIRECT_PERSON.format(chat=chat.chat_id))
+    return HTTPException(403, text.format(chat=chat.chat_id, names=", ".join(p.name for p in chat.projects)))
+
+
 async def _bridgeable(conn: AsyncConnection, user: Principal, chat: ChatAccess, kind: str) -> str:
-    if chat.kind not in (chats.GROUP, chats.WORK):
-        raise HTTPException(409, f"chat {chat.chat_id} is not a group chat: only a group chat is bridged")
+    if chat.kind not in BRIDGED_KINDS:
+        raise HTTPException(409, NOT_BRIDGED.format(chat=chat.chat_id, kind=chat.kind))
     if not chat.projects:
         raise HTTPException(409, f"chat {chat.chat_id} has no agents: no project's sink could let its messages out")
-    if user.scope is not None or not await label_admin(conn, chat):
-        raise HTTPException(403, NOT_ADMIN.format(chat=chat.chat_id, names=", ".join(p.name for p in chat.projects)))
+    if not await _bridge_admin(conn, user, chat):
+        raise _not_admin(chat, NOT_ADMIN)
     plugin = kinds().get(kind)
     if plugin is None:
         raise HTTPException(422, UNKNOWN_KIND.format(kind=kind))
@@ -128,13 +145,12 @@ async def remove_bridge(engine: AsyncEngine, user: Principal, chat_id: int, brid
         chat = await chat_access(conn, user, chat_id, lock=True)
         if not await store.has_bridge(conn, chat_id, bridge_id):
             raise HTTPException(404, NO_BRIDGE.format(chat=chat_id, bridge=bridge_id))
-        if user.scope is None and await label_admin(conn, chat):
+        if await _bridge_admin(conn, user, chat):
             via = "web" if user.kind == WEB else "cli"
         elif user.admin and user.scope is None:
             via = "admin"
         else:
-            names = ", ".join(p.name for p in chat.projects)
-            raise HTTPException(403, NOT_ADMIN.format(chat=chat_id, names=names))
+            raise _not_admin(chat, NOT_ADMIN)
         await unlink(conn, bridge_id, via, actor_id=user.user_id, token_id=user.token_id)
         return await chat_view(conn, chat)
 
@@ -147,9 +163,8 @@ async def change_bridge(
         row = await store.locked_bridge(conn, chat_id, bridge_id)
         if row is None:
             raise HTTPException(404, NO_BRIDGE.format(chat=chat_id, bridge=bridge_id))
-        if not (user.scope is None and (user.admin or await label_admin(conn, chat))):
-            names = ", ".join(p.name for p in chat.projects)
-            raise HTTPException(403, NOT_BRIDGE_ADMIN.format(chat=chat_id, names=names))
+        if not (user.scope is None and user.admin) and not await _bridge_admin(conn, user, chat):
+            raise _not_admin(chat, NOT_BRIDGE_ADMIN)
         changed = []
         if change.state is not None and (change.state == "paused") != (row.paused_at is not None):
             await store.set_paused(conn, bridge_id, change.state == "paused", user.user_id)

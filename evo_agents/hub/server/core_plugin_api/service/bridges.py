@@ -1,4 +1,5 @@
-"""Bridges of group chats to groups of the plugin's channel (API 1.5, guests 1.8; ``docs/chat-bridges.md``)."""
+"""Bridges of group and direct chats to groups of the plugin's channel (API 1.5, guests 1.8, direct chats 1.12;
+``docs/chat-bridges.md``)."""
 
 from __future__ import annotations
 
@@ -89,9 +90,10 @@ def _external(value) -> str:
 async def bridge_code(conn: AsyncConnection, plugin: Plugin, session: Session, kind: str, chat_id: int) -> LinkCode:
     """A one-time code that bridges chat ``chat_id`` to a group of ``kind`` when the plugin redeems it from there
     (``bridge_link``), as POST /v1/chats/{id}/bridges/code makes it: 403 for a credential that is not a web session, a
-    session that ended, or someone who is not an admin of every project of the chat's agents, and unless each of those
-    projects enables the plugin with chats:read and chats:write; 404 for a chat the session's member is not in, 409
-    for a chat that is not a group chat or has no agents."""
+    session that ended, someone who is not an admin of every project of a group chat's agents, or anyone but the
+    person of a direct chat (1.12), and unless each project of the chat's agents enables the plugin with chats:read
+    and chats:write; 404 for a chat the session's member is not in, 409 for a chat whose kind is not in
+    ``BRIDGE_CHAT_KINDS`` or that has no agents."""
     own_kind(own_plugin(plugin), kind)
     own_session(session)
     with refusing():
@@ -110,8 +112,9 @@ async def bridge_link(
 ) -> Bridge | None:
     """Bridge the chat ``code`` was made for to the group ``external_id`` of ``kind``, with ``config``: None when the
     code is not one of the kind, was used, expired, or the web session that made it ended. 403 when its maker is no
-    longer an admin of every project of the chat's agents or a project no longer grants the plugin, 409 when the group
-    is bridged already. Audited as chat.bridge, as the code's maker."""
+    longer an admin of every project of a group chat's agents, or a project no longer grants the plugin, 409 when the
+    group is bridged already; the maker of a direct chat's code is its person. Audited as chat.bridge, as the code's
+    maker."""
     own_kind(own_plugin(plugin), kind)
     group = _external(external_id)
     kept = member_channels.json_object(config or {}, "a bridge's config")

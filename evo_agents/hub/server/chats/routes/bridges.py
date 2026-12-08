@@ -1,4 +1,4 @@
-"""The routes of group chat bridges: create, delete and pause a bridge."""
+"""The routes of chat bridges: create, delete and pause a bridge."""
 
 from __future__ import annotations
 
@@ -20,9 +20,9 @@ router = APIRouter(prefix="/v1/chats", tags=["chats"], responses={401: {"model":
 
 @router.post("/{chat_id}/bridges/code", response_model=ChatBridgeCode, status_code=201, responses=REFUSALS)
 async def post_bridge_code(request: Request, chat_id: ChatId, body: ChatBridgeCodeIn, user: CurrentUser):
-    """A one-time code that bridges the group chat to a group of ``kind``: the group's plugin takes it there within ten
-    minutes. From a web session of an admin of every project of the chat's agents, each of which enables the kind's
-    plugin with chats:read and chats:write."""
+    """A one-time code that bridges the group or direct chat to a group of ``kind``: the group's plugin takes it there
+    within ten minutes. From a web session of an admin of every project of a group chat's agents, or of the person of a
+    direct chat; each project of the chat's agents enables the kind's plugin with chats:read and chats:write."""
     code, expires_at = await make_code(request.app.state.engine, user, chat_id, body.kind)
     log.info("chat bridge code made", extra={"chat_id": chat_id, "kind": body.kind})
     return ChatBridgeCode(code=code, kind=body.kind, expires_at=expires_at)
