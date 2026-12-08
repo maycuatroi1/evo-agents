@@ -21743,6 +21743,24 @@ export interface components {
              */
             why: string | null;
         };
+        /** ChatChannel */
+        ChatChannel: {
+            /**
+             * Kind
+             * @description a kind of chat channel the hub sends, as notification_channels holds it
+             */
+            kind: string;
+            /**
+             * Title
+             * @description its name as the plugin that contributes it gives it, else its kind
+             */
+            title: string;
+            /**
+             * Icon
+             * @description its logo as that plugin gives it, a data URI of an SVG or PNG image; null: none
+             */
+            icon?: string | null;
+        };
         /** ChatCreate */
         ChatCreate: {
             /** Title */
@@ -34902,6 +34920,11 @@ export interface components {
              */
             channel_projects?: components["schemas"]["ChannelProject"][];
             /**
+             * Channels
+             * @description each kind of chat channel the hub sends, with its title and logo
+             */
+            channels?: components["schemas"]["ChatChannel"][];
+            /**
              * Watch
              * @description mine: a notification sent to the member only as a watcher of the work (details.audience watcher) reaches the Inbox alone; all: it goes as any other
              * @default mine
@@ -41170,6 +41193,11 @@ export interface components {
         ProjectNotificationDefaults: {
             /** Project */
             project: string;
+            /**
+             * Channels
+             * @description each kind of chat channel the hub sends, with its title and logo
+             */
+            channels?: components["schemas"]["ChatChannel"][];
             /**
              * Channel Tiers
              * @description each kind of chat channel the hub sends and each kind of notification, with the tier the project's members get until they choose one; chosen: the project's admins chose it

@@ -11,7 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { browserApi } from "@/lib/api/browser";
 import type { ApiErrorInfo } from "@/lib/api/errors";
-import { type ProjectNotificationDefaults, notificationDefaultsQuery, notificationKeys, putNotificationDefaults } from "@/lib/notification-queries";
+import { type ChatChannel, type ProjectNotificationDefaults, notificationDefaultsQuery, notificationKeys, putNotificationDefaults } from "@/lib/notification-queries";
 import { projectQuery } from "@/lib/queries";
 
 import { channelTierChoice, kindTable } from "./channel-model";
@@ -20,13 +20,13 @@ import { DEFAULT_CHOICE } from "./model";
 import { SettingsCard } from "./parts";
 import { useKindName } from "./tiers-card";
 
-function useDefaultsWrite(project: string) {
+function useDefaultsWrite(project: string, channels: readonly ChatChannel[]) {
   const t = useTranslations("notificationDefaults");
   const tier = useTranslations("notifications.channels.tier");
   const queryClient = useQueryClient();
   const failure = useWriteFailure();
   const kindName = useKindName();
-  const channelName = useChannelName();
+  const channelName = useChannelName(channels);
   const done = (saved: ProjectNotificationDefaults) => queryClient.setQueryData(notificationKeys.defaults(project), saved);
   const settled = () => queryClient.invalidateQueries({ queryKey: notificationKeys.defaults(project) });
   const write = useMutation({
@@ -62,7 +62,7 @@ function useDefaultsWrite(project: string) {
 
 function Defaults({ project, defaults, canEdit }: { project: string; defaults: ProjectNotificationDefaults; canEdit: boolean }) {
   const t = useTranslations("notificationDefaults");
-  const write = useDefaultsWrite(project);
+  const write = useDefaultsWrite(project, defaults.channels ?? []);
   const table = kindTable(defaults.channel_tiers, null);
   if (table.columns.length === 0) {
     return (
@@ -86,7 +86,7 @@ function Defaults({ project, defaults, canEdit }: { project: string; defaults: P
       }
     >
       <p className="border-b px-4 py-2.5 text-[13px] leading-[18px] text-pretty text-muted-foreground">{t("legend")}</p>
-      <KindTableView table={table} counts={false} fold pending={write.pending} disabled={!canEdit} onChange={write.write} testId="defaults-table" />
+      <KindTableView table={table} channels={defaults.channels ?? []} counts={false} fold pending={write.pending} disabled={!canEdit} onChange={write.write} testId="defaults-table" />
     </SettingsCard>
   );
 }

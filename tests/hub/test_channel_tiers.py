@@ -118,6 +118,25 @@ def test_the_hubs_tier_on_a_chat_channel_of_each_kind_and_of_a_core_plugins_kind
     assert PLUGIN_KIND in push_tiers.all_kinds()
 
 
+class ChannelRegistry:
+    def contributions(self, point: str):
+        if point != "channels":
+            return []
+        return [(None, {"name": "beacon", "title": "Beacon", "icon": BEACON_ICON}), (None, {"name": "lamp"})]
+
+
+BEACON_ICON = "data:image/svg+xml;base64,PHN2Zy8+"
+
+
+def test_settings_name_each_chat_channel_with_the_title_and_logo_its_plugin_gives(client, hub, monkeypatch):
+    monkeypatch.setattr(channel_tiers, "core_registry", ChannelRegistry)
+    shown = {item["kind"]: (item["title"], item["icon"]) for item in settings(client, hub["owner"])["channels"]}
+    assert (shown["beacon"], shown["lamp"]) == (("Beacon", BEACON_ICON), ("lamp", None))
+    defaults = client.get(DEFAULTS, headers=hub["owner"])
+    assert defaults.status_code == 200, defaults.text
+    assert {"kind": "beacon", "title": "Beacon", "icon": BEACON_ICON} in defaults.json()["channels"]
+
+
 def test_a_member_who_chose_nothing_gets_the_hubs_tiers_on_a_chat_channel_and_the_inbox_gets_everything(
     client, hub, hub_db, fake
 ):

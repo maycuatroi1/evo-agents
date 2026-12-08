@@ -14,6 +14,7 @@ from evo_agents.hub.server.notifications.models import (
     NOTIFICATION_KIND,
     ChannelTier,
     ChannelTierChoice,
+    ChatChannel,
     once_each,
 )
 from evo_agents.hub.tables.areas.push import (
@@ -123,6 +124,9 @@ class NotificationSettings(BaseModel):
     channel_projects: list[ChannelProject] = Field(
         default_factory=list,
         description="each project the member holds a grant on, and whether its notifications reach their chat channels",
+    )
+    channels: list[ChatChannel] = Field(
+        default_factory=list, description="each kind of chat channel the hub sends, with its title and logo"
     )
     watch: Literal[WATCHES] = Field("mine", description=WATCH)  # pyright: ignore[reportInvalidTypeForm]
     recent_counts: list[NoticeKindCount] = Field(

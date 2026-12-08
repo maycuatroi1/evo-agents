@@ -15,6 +15,8 @@ import { NotificationsPage } from "./notifications-page";
 type Seen = { method: string; path: string; body: Record<string, unknown> | null };
 type Choice = { channel?: string; kind: string; tier: string | null };
 
+const LOGO = "data:image/svg+xml;base64,PHN2Zy8+";
+
 const api = vi.hoisted(() => ({
   settings: null as unknown as NotificationSettings,
   defaults: null as unknown as ProjectNotificationDefaults,
@@ -100,6 +102,10 @@ function settings(extra: Partial<NotificationSettings> = {}): NotificationSettin
     digest_skip_weekend: true,
     coalesce: true,
     quiet_channels: ["push", "telegram", "matrix"],
+    channels: [
+      { kind: "telegram", title: "Telegram", icon: LOGO },
+      { kind: "matrix", title: "Matrix", icon: null },
+    ],
     quiet_channels_chosen: false,
     ...extra,
   };
@@ -193,6 +199,9 @@ describe("the channels of the member", () => {
     setup();
     const cards = await screen.findAllByTestId("channel-card");
     expect(cards.map((card) => card.getAttribute("data-channel"))).toEqual(["telegram", "matrix", "push"]);
+    expect(within(cards[0]).getByTestId("channel-logo")).toHaveAttribute("src", LOGO);
+    expect(within(cards[1]).queryByTestId("channel-logo")).toBeNull();
+    expect(within(cards[1]).getByRole("heading")).toHaveTextContent("Matrix");
     expect(within(cards[0]).getAllByTestId("impact").map((one) => one.textContent)).toEqual(["2 gửi ngay", "7 vào tóm tắt", "0 chỉ ở Inbox"]);
     const table = screen.getByTestId("kind-table");
     expect(within(table).getAllByTestId("tier-column").map((one) => one.getAttribute("data-channel"))).toEqual(["telegram", "matrix", "push"]);

@@ -15,6 +15,7 @@ export type ChannelTier = Schemas["ChannelTier"];
 export type ChannelTierChoice = Schemas["ChannelTierChoice"];
 export type ChannelTierValue = ChannelTier["tier"];
 export type ChannelProject = Schemas["ChannelProject"];
+export type ChatChannel = Schemas["ChatChannel"];
 export type NoticeKindCount = Schemas["NoticeKindCount"];
 export type ProjectNotificationDefaults = Schemas["ProjectNotificationDefaults"];
 export type PushConfig = Schemas["PushConfig"];

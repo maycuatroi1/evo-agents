@@ -23,6 +23,7 @@ from evo_agents.hub.server.notifications.models import (
     WEB,
     ChannelTier,
     ChannelTierChoice,
+    ChatChannel,
     ProjectNotificationDefaults,
     ProjectNotificationDefaultsIn,
 )
@@ -58,6 +59,18 @@ def chat_kinds() -> list[str]:
     own = [kind for kind in CHANNELS if kind != WEB and kind not in DEVICE_KINDS]
     contributed = [item["name"] for _, item in core_registry().contributions("channels")]
     return list(dict.fromkeys([*own, *contributed]))
+
+
+def chat_channels() -> list[ChatChannel]:
+    contributed = {item["name"]: item for _, item in core_registry().contributions("channels")}
+    return [
+        ChatChannel(
+            kind=kind,
+            title=contributed.get(kind, {}).get("title") or kind,
+            icon=contributed.get(kind, {}).get("icon"),
+        )
+        for kind in chat_kinds()
+    ]
 
 
 def hub_default(kind: str, *, asked_of_member: bool = False, event: str | None = None, asks: bool = False) -> str:
@@ -228,6 +241,7 @@ def _defaults(project: str, row) -> ProjectNotificationDefaults:
     tiers = shown(chat_kinds(), chosen(row.channel_tiers if row is not None else None))
     return ProjectNotificationDefaults(
         project=project,
+        channels=chat_channels(),
         channel_tiers=tiers,
         updated_by=row.updated_by if row is not None else None,
         updated_at=row.updated_at if row is not None else None,

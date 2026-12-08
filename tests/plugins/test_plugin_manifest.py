@@ -102,6 +102,10 @@ BAD = [
     (manifest(extra=True), ["extra"]),
     (manifest(contributes={"widgets": [{"name": "w"}]}), ["widgets"]),
     (manifest(contributes={"routes": [{"title": "no name"}]}), ["contributes.routes[0].name: is required"]),
+    (
+        manifest(contributes={"channels": [{"name": "beacon", "icon": "https://example.com/beacon.png"}]}),
+        ["contributes.channels[0].icon:"],
+    ),
     (manifest(config={"type": "array"}), ["config.type:"]),
 ]
 SEMANTIC = [
@@ -215,6 +219,9 @@ def test_plugin_points_core_tables_carry_the_prefix_and_routes_name_a_prefix_onl
     for data, problem in cases:
         with pytest.raises(ManifestError, match=problem):
             read_manifest(data)
+    icon = "data:image/svg+xml;base64,PHN2Zy8+"
+    channel = {"name": "beacon", "title": "Beacon", "icon": icon, "python": "m:C"}
+    assert read_manifest({**core, "contributes": {"channels": [channel]}}).data["contributes"]["channels"] == [channel]
     kept = read_manifest({**core, "contributes": {"routes": [{"name": "me", "python": "m:r", "prefix": ""}]}})
     assert not kept.per_project()
     assert read_manifest({**core, "contributes": {"routes": [{"name": "docs", "python": "m:r"}]}}).per_project()

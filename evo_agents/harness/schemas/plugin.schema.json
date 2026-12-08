@@ -322,6 +322,12 @@
           "type": "string",
           "maxLength": 1000
         },
+        "icon": {
+          "description": "The channel's logo beside its title in members' notification settings: a data URI of an SVG or PNG image in base64, at most 32 KiB.",
+          "type": "string",
+          "maxLength": 32768,
+          "pattern": "^data:image/(svg\\+xml|png);base64,[A-Za-z0-9+/]+={0,2}$"
+        },
         "python": {
           "description": "module:attribute of the Python object that implements it, in the hub's or the worker's process: core plugins only.",
           "type": "string",
