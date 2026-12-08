@@ -415,12 +415,12 @@ def test_watchdog_does_not_count_the_time_a_builder_waits_for_its_owners_answer(
         }
     )
     found = {}
-    budget = {"max_usd": 5.0, "max_turns": 40, "max_seconds": 4, "spent_usd": 0.0, "spent_seconds": 0}
+    budget = {"max_usd": 5.0, "max_turns": 40, "max_seconds": 10, "spent_usd": 0.0, "spent_seconds": 0}
 
     async def body(hub, daemon):
         run_id = hub.queue_plan_run(PLAN, [{"repo": "alpha", "branch": BRANCH}], budget=budget, **builder_spec())
         assert await hub.wait_state(run_id, "waiting", "done", "failed", timeout=60) == "waiting", hub.texts(run_id)
-        await asyncio.sleep(5.0)
+        await asyncio.sleep(11.0)
         assert hub.runs[run_id]["state"] == "waiting", hub.texts(run_id)
         hub.answer(1, "yes")
         assert await hub.wait_state(run_id, "done", "failed", timeout=60) == "done", hub.texts(run_id)
