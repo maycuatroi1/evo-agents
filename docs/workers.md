@@ -1581,7 +1581,8 @@ A plan or chat run's agent that needs a time, or an event of the hub (a step of 
 approved, a claim or a task changing), waits for it with `evo-agents worker wait` instead of asking its owner to say
 when it came, and ends its turn: the run waits as on a decision, and the hub wakes it with a message naming the wait
 when the time or the event comes (`docs/notifications.md`, A wait). A step of another plan done is `--on plan.step
---contains plan=PLAN --contains step=STEP --contains status=done`. An option of a decision that only means not yet goes
+--contains plan=PLAN --contains step=STEP --contains status=done`, with `--project NAME` when PLAN is a plan of another
+project than the run's. An option of a decision that only means not yet goes
 with `evo-agents worker ask --wait-option KEY`: choosing it leaves the decision open, and the agent hears nothing until
 another answer. An option that stops the run here (end the run, leave the steps for later) goes with `--end-option
 KEY`: choosing it resumes nothing, the agent's next turn takes the answer and writes the summary, and the run ends

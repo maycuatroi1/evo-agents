@@ -69,7 +69,16 @@ def hub_answering(monkeypatch, reply: dict) -> list:
 
 def wait_args(**given):
     return types.SimpleNamespace(
-        **{"reason": "W44", "until": None, "on": None, "contains": None, "network": None, "step": None, **given}
+        **{
+            "reason": "W44",
+            "until": None,
+            "on": None,
+            "contains": None,
+            "network": None,
+            "project": None,
+            "step": None,
+            **given,
+        }
     )
 
 
@@ -97,6 +106,19 @@ def test_wait_sends_the_wait_and_notes_it_for_the_daemon(agent, monkeypatch, cap
     assert "(--until)" in capsys.readouterr().err
     assert WAIT(wait_args(until="+1h", contains=["a=1"])) == 1
     assert "--contains filters" in capsys.readouterr().err
+    assert len(sent) == 1
+
+
+def test_wait_names_the_project_of_the_plan_it_waits_on(agent, monkeypatch, capsys):
+    sent = hub_answering(monkeypatch, {"id": 45, "wake_at": "2026-10-30T09:00:00+00:00"})
+    on = {"on": "plan.step", "contains": ["plan=northwind-site", "step=8", "status=done"], "until": "+12h"}
+    assert WAIT(wait_args(**on, project="northwind-studio")) == 0
+    ((_, _, body),) = sent
+    assert body["project"] == "northwind-studio"
+    assert body["contains"] == {"plan": "northwind-site", "step": 8, "status": "done"}
+    assert "or sooner on an event plan.step of project northwind-studio" in capsys.readouterr().out
+    assert WAIT(wait_args(until="+1h", on="canvas.baseline", project="northwind-studio")) == 1
+    assert "--project names the project of a plan" in capsys.readouterr().err
     assert len(sent) == 1
 
 

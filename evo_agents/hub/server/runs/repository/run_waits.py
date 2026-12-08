@@ -1,6 +1,6 @@
 """The SQL of the waits of plan and chat runs' agents (``evo_agents.hub.server.runs.routes.run_waits``): the project's last event,
-the event a wait wakes on, the open waits of a chat run's thread and person, the answer the hub gives, and the parked
-runs an untaken answer resumes."""
+the plans a wait names, the event it wakes on, the open waits of a chat run's thread and person, the answer the hub
+gives, and the parked runs an untaken answer resumes."""
 
 from __future__ import annotations
 
@@ -15,6 +15,23 @@ async def last_event(conn: AsyncConnection, project_id: int) -> int:
     e = tables.hub_events
     last = select(func.coalesce(func.max(e.c.id), 0)).where(e.c.project_id == project_id)
     return (await conn.execute(last)).scalar_one()
+
+
+async def plan_label(conn: AsyncConnection, project_id: int, plan_id: str) -> dict | None:
+    pl = tables.plans
+    query = select(pl.c.label).where(pl.c.project_id == project_id, pl.c.plan_id == plan_id)
+    return (await conn.execute(query)).scalar_one_or_none()
+
+
+async def plan_elsewhere(conn: AsyncConnection, project_id: int, plan_id: str) -> list:
+    pl, p = tables.plans, tables.projects
+    query = (
+        select(p.c.name, pl.c.label)
+        .join_from(pl, p, p.c.id == pl.c.project_id)
+        .where(pl.c.plan_id == plan_id, pl.c.project_id != project_id)
+        .order_by(p.c.name)
+    )
+    return list((await conn.execute(query)).all())
 
 
 async def event_for(conn: AsyncConnection, project_id: int, wake_on: dict):
@@ -66,10 +83,11 @@ async def to_inbox(conn: AsyncConnection, run_id: int, text: str, decision_id: i
 
 
 async def open_waits(conn: AsyncConnection, batch: int) -> list:
-    d = tables.decisions
+    d, r = tables.decisions, tables.runs
     due = (d.c.wake_at <= func.now()).label("due")
     query = (
-        select(d.c.id, d.c.project_id, d.c.plan_id, d.c.question, d.c.wake_at, d.c.wake_on, due)
+        select(d.c.id, d.c.project_id, d.c.plan_id, d.c.question, d.c.wake_at, d.c.wake_on, due, r.c.dispatched_by)
+        .join_from(d, r, r.c.id == d.c.run_id, isouter=True)
         .where(d.c.category == runs.WAIT_DECISION_CATEGORY, d.c.state == "open")
         .order_by(d.c.wake_at, d.c.id)
         .limit(batch)

@@ -55068,6 +55068,11 @@ export interface components {
                 [key: string]: unknown;
             };
             /**
+             * Project
+             * @description the project of the plan whose plan.step event wakes the wait, when it is not the run's own: the member who dispatched the run must read its plans
+             */
+            project?: string | null;
+            /**
              * Network
              * @description a network of the project the run's worker does not reach: the run wakes once the worker reaches it again, or another ready node that reaches it takes the work over after an hour
              */

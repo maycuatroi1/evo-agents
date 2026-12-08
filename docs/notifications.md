@@ -310,7 +310,7 @@ decisions ask as before.
 ### A wait
 
 The agent of a plan run that needs a time, or something that happens on the hub, waits for it rather than asking its
-owner to say when it came: `evo-agents worker wait --reason TEXT --until TIME --on KIND --contains KEY=VALUE --step KEY`
+owner to say when it came: `evo-agents worker wait --reason TEXT --until TIME --on KIND --contains KEY=VALUE --project NAME --step KEY`
 (POST /v1/worker/runs/{id}/waits, `evo_agents.hub.server.runs.routes.run_waits`). It stores a decision of category `wait` whose
 question is the reason, whose context says what the run waits for, and whose options are `now` (Go on now) and `stop`
 (Stop waiting). It notifies nobody, since it asks nobody anything, and intern escalation leaves it alone; it is open
@@ -333,7 +333,7 @@ plan again to the system's entry agent with `evo-agents worker ops plan-dispatch
 
 `wake_at` is when it wakes at the latest: `--until` (a time with a timezone, or a span such as `+6h`), at most
 `MAX_WAIT_DAYS` (7) days ahead, and that far when only `--on` is given. `wake_on` is the event that wakes it sooner: an
-event of the run's project in hub_events of kind `--on` (`plan.step`, `github.workflow_run`, `canvas.claim`,
+event of the run's project (or of `--project` for `plan.step`) in hub_events of kind `--on` (`plan.step`, `github.workflow_run`, `canvas.claim`,
 `canvas.baseline`, `signal.posted`, `srs.version.approved`, `tasks.status`, or a kind a core plugin records of its own)
 whose payload
 contains each `--contains` pair (JSONB containment), written after the wait was asked.
@@ -351,6 +351,21 @@ evo-agents worker wait --reason "Step 8 of northwind-launch ships the API this s
 ```
 
 The hub reads `plan` and `step` of a `plan.step` wait as text, so `step=8` matches the step whose id is 8.
+
+A `plan.step` wait reads the events of the run's own project unless `--project NAME` names another: a plan run of
+project evo-agents that waits on a plan of project northwind-studio gives `--project northwind-studio`. The member
+who dispatched the run must read that project's plans and see the plan; the hub refuses the wait with 403 when they
+do not, and checks it again before each event wakes it, so a grant taken away leaves the wait to its time. `--project`
+goes only with `--on plan.step` and a `--contains plan=SLUG`. A `plan.step` wait whose plan the run's project lacks is
+refused with 422, and the refusal names the project that has the plan when the member reads it, with the command to
+wait there. Before this, plan run #18219 of evo-agents waited on a plan of another project in its own project's
+events, and would have slept until its `--until` (2026-12-08).
+
+```bash
+evo-agents worker wait --reason "Step 8 of northwind-site ships the template library this step checks" \
+  --project northwind-studio --on plan.step --contains plan=northwind-site --contains step=8 \
+  --contains status=done --until +12h --step 3
+```
 
 `github.workflow_run` is a run of a GitHub Actions workflow that completed or had a job fail
 (`evo_agents.hub.server.workflow_waits`). GitHub tells the hub nothing of Actions: the hub serves no GitHub webhook and
