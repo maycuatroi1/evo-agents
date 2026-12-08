@@ -13,6 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 from evo_agents.hub.blobs.core import BLOB_PREFIX, BlobStore, BlobStoreUnavailable, blob_key
 from evo_agents.hub.config.core import HubConfig
 from evo_agents.hub.server import audit
+from evo_agents.hub.server.agents.service import agent_types
 from evo_agents.hub.server.plugins.models.store import (
     FROM_IMAGE,
     IMAGE,
@@ -286,6 +287,9 @@ async def set_installed(
     conn: AsyncConnection, user: Principal, row, version: str, *, upgrade: bool, project_id: int | None = None
 ) -> None:
     await repository.set_installed(conn, row.id, version, user.user_id)
+    held = await repository.version_rows(conn, row.id)
+    manifest = next(each.manifest for each in held if each.version == version)
+    await agent_types.follow_manifest(conn, row.id, row.name, manifest, [each.manifest for each in held], user)
     action = audit.PLUGIN_UPGRADE if upgrade else audit.PLUGIN_INSTALL
     target = f"plugin:{row.name}@{version}"
     await audit.record(

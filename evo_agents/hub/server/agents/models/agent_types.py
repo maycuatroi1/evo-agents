@@ -4,7 +4,7 @@
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 
 from fastapi import Path
 from pydantic import BaseModel, Field
@@ -20,6 +20,8 @@ from evo_agents.plugins.names import CONTRIBUTION
 POINT = "agent_types"
 NOTHING = "nothing changed"
 MAX_HANDLE = 100
+MATCHES, BEHIND, EDITED = "matches", "behind", "edited"
+ProfileText = Literal["matches", "behind", "edited"]
 
 PluginName = Annotated[str, Path(pattern=PLUGIN_ID, description="the plugin's id")]
 TypeName = Annotated[str, Path(pattern=f"^{CONTRIBUTION}$", description="the agent type, as the manifest names it")]
@@ -57,6 +59,15 @@ class AgentTypeIn(StrictModel):
     )
 
 
+class AgentTypeSync(StrictModel):
+    """Write the installed manifest's name, description and instructions as the profile's next version."""
+
+    force: bool = Field(
+        default=False,
+        description="replace a profile edited by hand too; without it, an edited profile refuses the sync (409)",
+    )
+
+
 class AgentType(BaseModel):
     """An agent type a plugin the project enabled contributes, and how the project enabled it (null: never)."""
 
@@ -78,3 +89,11 @@ class AgentType(BaseModel):
     enabled_by: str | None
     enabled_at: datetime | None
     disabled_at: datetime | None
+    profile_text: ProfileText | None = Field(
+        default=None,
+        description=(
+            "how the profile's name, description and instructions stand to the installed manifest: matches; behind, "
+            "an earlier manifest's, which the next plugin upgrade, enable or sync replaces; edited by hand, which "
+            "only a sync with force replaces. null: no profile yet"
+        ),
+    )

@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import hashlib
+import json
 from datetime import timedelta
 
 import pytest
@@ -10,13 +12,16 @@ if not pg.DSN:
     pytest.skip(pg.SKIP_REASON, allow_module_level=True)
 
 from fastapi.testclient import TestClient
-from sqlalchemy import func, select
+from sqlalchemy import func, insert, select, update
 
 from evo_agents.hub.autonomy import card as autonomy_card
 from evo_agents.hub.runs import core as runs
 from evo_agents.hub.server.app import create_app
 from evo_agents.hub.server.merge.service import draft_pulls
+from evo_agents.hub.server.plugins.repository import store as plugin_rows
+from evo_agents.hub.server.plugins.service import store as plugin_store
 from evo_agents.hub.server.plugins.service.tokens import issue_token
+from evo_agents.hub.server.security import Principal
 from evo_agents.hub.tables import core as tables
 from evo_agents.hub.tasks import runs as task_runs
 from tests.hub import live
@@ -24,8 +29,9 @@ from tests.hub import test_credentials_api as credentials_api
 from tests.hub.account_pool_setup import give_account_pool
 from tests.hub.live import ADMIN, bearer, sql
 from tests.hub.test_chat_runs import chat_worker, in_chats
-from tests.hub.test_chats import OPEN_SINKS
+from tests.hub.test_chats import OPEN_SINKS, on_hub
 from tests.hub.test_plugin_runtimes import install, message
+from tests.plugins.samples import manifest
 from tests.hub.test_runs import (
     PROJECT,
     audit_rows,
@@ -207,6 +213,77 @@ def test_agent_type_enable_creates_its_profile_once_and_an_admin_changes_or_turn
         ("agent-type.enable", f"{target} @triager run-as={OTHER} daily-usd=5.0", OWNER, PROJECT),
     ]
     assert [row[1] for row in audit_rows(hub_db, "agent")] == [f"{PROJECT}/@triager v1"]
+
+
+FIXER = {**TRIAGER, "name": "fixer", "profile": {"handle": "fixer", "name": "Fixer", "instructions": ""}, "events": []}
+
+
+def told(instructions: str) -> dict:
+    types = [{**each, "profile": {**each["profile"], "instructions": instructions}} for each in (TRIAGER, FIXER)]
+    return {**CONTRIBUTES, "agent_types": types}
+
+
+def add_version(db, plugin_id: int, version: str, contributes: dict) -> None:
+    data = manifest(id=PLUGIN, version=version, permissions=[DISPATCH], config=None, contributes=contributes)
+    sha = hashlib.sha256(json.dumps(data, sort_keys=True).encode()).hexdigest()
+    row = {"plugin_id": plugin_id, "version": version, "sha256": sha, "size": 10, "r2_key": f"blobs/sha256/{sha}"}
+    row |= {"publisher": "acme", "tier": "isolated", "manifest": data, "signature": {"kind": "ed25519"}}
+    row |= {"signature_kind": "ed25519", "signed_by": "ed25519:0123", "published_by": user_id(db, ADMIN)}
+    sql(db, insert(tables.plugin_versions).values(row))
+
+
+def upgrade_to(client, db, version: str) -> None:
+    owner_id, t = user_id(db, OWNER), tables.tokens
+    ((token_id,),) = sql(db, select(func.min(t.c.id)).where(t.c.user_id == owner_id))
+    owner = Principal(user_id=owner_id, login=OWNER, admin=False, token_id=token_id, kind="machine", token_hash="")
+
+    async def work(conn):
+        row = await plugin_rows.find(conn, PLUGIN, lock=True)
+        await plugin_store.set_installed(conn, owner, row, version, upgrade=True)
+
+    on_hub(client, work)
+
+
+def test_agent_type_profile_follows_the_manifest_unless_edited_by_hand(client, github, hub_db):
+    hub = set_up(client, github, hub_db, told("Keep each change small."))
+    enabled(client, hub["owner"])
+    enabled(client, hub["owner"], name="fixer")
+    hand = {"instructions": "Ask before deleting anything."}
+    assert client.patch(f"/v1/projects/{PROJECT}/agents/fixer", json=hand, headers=hub["owner"]).status_code == 200
+
+    def profile(handle: str) -> tuple:
+        found = client.get(f"/v1/projects/{PROJECT}/agents/{handle}", headers=hub["reader"]).json()
+        return found["instructions"], found["version"]
+
+    def texts() -> dict:
+        return {name: item["profile_text"] for (_, name), item in listed(client, hub["reader"]).items()}
+
+    assert texts() == {"triager": "matches", "fixer": "edited"}
+    add_version(hub_db, hub["plugin_id"], "1.1.0", told("Run the tests first."))
+    upgrade_to(client, hub_db, "1.1.0")
+    assert (profile("triager"), profile("fixer")) == (("Run the tests first.", 2), ("Ask before deleting anything.", 2))
+    assert texts() == {"triager": "matches", "fixer": "edited"}
+
+    add_version(hub_db, hub["plugin_id"], "1.2.0", told("Say what you changed."))
+    p = tables.plugins
+    sql(hub_db, update(p).where(p.c.id == hub["plugin_id"]).values(installed_version="1.2.0"))
+    assert texts() == {"triager": "behind", "fixer": "edited"}
+    assert enabled(client, hub["owner"])["profile_text"] == "matches"
+    assert profile("triager") == ("Say what you changed.", 3)
+
+    sync = f"/v1/projects/{PROJECT}/agent-types/{PLUGIN}/fixer/sync"
+    assert "@fixer was edited by hand" in message(client.post(sync, json={}, headers=hub["owner"]), 409)
+    assert "needs the admin role" in message(client.post(sync, json={"force": True}, headers=hub["other"]), 403)
+    assert profile("fixer") == ("Ask before deleting anything.", 2)
+    forced = client.post(sync, json={"force": True}, headers=hub["owner"])
+    assert forced.status_code == 200 and forced.json()["profile_text"] == "matches"
+    assert profile("fixer") == ("Say what you changed.", 3)
+    updates = [target for action, target, _, _ in audit_rows(hub_db, "agent") if action == "agent.update"]
+    assert updates[1:] == [
+        f"{PROJECT}/@triager v2 fields=instructions from=plugin:{PLUGIN}@1.1.0",
+        f"{PROJECT}/@triager v3 fields=instructions from=plugin:{PLUGIN}@1.2.0",
+        f"{PROJECT}/@fixer v3 fields=instructions from=plugin:{PLUGIN}@1.2.0",
+    ]
 
 
 def test_agent_type_enable_is_refused_saying_why_and_changes_nothing(client, hub, hub_db):

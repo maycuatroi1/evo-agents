@@ -1304,6 +1304,7 @@ evo-agents hub plugin agent-type list --project northwind             # each typ
 evo-agents hub plugin agent-type enable lumen-qa qa --project northwind --run-as ada --daily-usd 20
 evo-agents hub plugin agent-type enable lumen-qa qa --project northwind --run-as ada --daily-usd 20 --min-run-usd 2
 evo-agents hub plugin agent-type disable lumen-qa qa --project northwind
+evo-agents hub plugin agent-type sync lumen-qa qa --project northwind --force   # the manifest's text, over a hand edit
 ```
 
 The first enable creates the type's profile in the project from the template:
@@ -1318,7 +1319,17 @@ The first enable creates the type's profile in the project from the template:
 None of those handles free refuses the enable (409), as does a plugin the project did not enable or turned off.
 Enabling the type again keeps that profile, which the project's admins edit like any other, and changes `run_as`
 and `daily_usd`; a `handle` other than the profile's refuses it (409), since a handle never changes. A
-deleted profile refuses it (409): a handle is never taken again. `DELETE` on the same path turns the type off and keeps its row and profile. `GET
+deleted profile refuses it (409): a handle is never taken again. `DELETE` on the same path turns the type off and keeps its row and profile.
+
+**The profile's name, description and instructions follow the installed manifest** until an admin edits them by
+hand. When the hub installs or upgrades the plugin (from the store, the market or the image of a core plugin), and
+when an admin enables the type again, it writes the manifest's three as the profile's next version, but only for a
+profile whose three are still those one version of the plugin gave the type: the hub compares them with every version
+of the plugin it stores. A profile edited by hand keeps its text. `GET .../agent-types` gives `profile_text`, the
+PROFILE column of `agent-type list`: `matches`, `behind` (an earlier version's text, which the next upgrade, enable or
+sync replaces) or `edited`. `POST .../agent-types/{plugin}/{name}/sync` writes the manifest's text now; an edited
+profile refuses it (409) unless the body is `{"force": true}` (`agent-type sync --force`). Each write is an
+`agent.update` in the audit log, its target ending in `from=plugin:<name>@<version>`. `GET
 /v1/projects/{project}/agent-types` lists the types of the plugins the project enabled, to every member, each with how
 it is enabled and what its task runs cost in the last 24 hours. The audit log keeps `agent-type.enable` and
 `agent-type.disable`.

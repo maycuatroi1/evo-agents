@@ -451,7 +451,8 @@ below means that. The actions and their targets:
   `<project>/@<handle> secret:<id>[ fields=<names>]`; `credential.lease`, `... run:<id> secrets=<names>
   github-app=<accounts> repos=<repos>`; `credential.revoke`, `... run:<id> leases=<n> secrets=<names>
   github-app=<tokens> by=<worker|run-<state>|...>`.
-- Agents: `agent.create`, `agent.update`, `agent.delete`, `<project>/@<handle> v<version>[ fields=<names>]`
+- Agents: `agent.create`, `agent.update`, `agent.delete`, `<project>/@<handle> v<version>[ fields=<names>][
+  from=plugin:<name>@<version>]` (the text an agent type's manifest gave the profile)
   (`agent.placement` is no longer written); `agent-type.enable`, `agent-type.disable`, `<project>/plugin:<name>
   agent-type:<type>`, then ` @<handle> run-as=<login> workers=<names> daily-usd=<cap>` or ` run:<id>`.
 - Cron jobs: `cron.create`, `cron.update`, `cron.delete`, `cron.pause`, `cron.resume`, `cron.run`, `cron.offer`,
@@ -5187,7 +5188,8 @@ column and takes the axis out of every profile, whose runs then run on the host.
 Its agent types are listed there too (`docs/plugins.md`, Agent types): an admin of the project enables one with `PUT
 /v1/projects/{project}/agent-types/{plugin}/{name}` (or `evo-agents hub plugin agent-type enable PLUGIN NAME --project
 P --run-as LOGIN --daily-usd USD`), which creates its agent profile the first time and names the member its runs go
-under (`run_as`) and the cap of their cost in 24 hours. `DELETE` on the same path (`agent-type disable`) turns it off. The plugin, granted `runs:dispatch`, hands it tasks with its token
+under (`run_as`) and the cap of their cost in 24 hours. The profile's name, description and instructions follow the
+installed manifest until an admin edits them by hand (`agent-type sync` writes them on demand). `DELETE` on the same path (`agent-type disable`) turns it off. The plugin, granted `runs:dispatch`, hands it tasks with its token
 (`/v1/plugin-api/`): each a run of kind `task` on the branch `task/<run>` of the project's repos. The hub refuses a
 task once the type's runs cost its cap, opens a draft pull request of each pushed branch and never merges it, and tells
 the plugin the end with the event `task.result`. Schema 0042 adds the table `project_agent_types`, the kind `task` of

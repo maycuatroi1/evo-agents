@@ -19699,7 +19699,8 @@
           "spent_usd",
           "enabled_by",
           "enabled_at",
-          "disabled_at"
+          "disabled_at",
+          "profile_text"
         ],
         "schema": "AgentType"
       }
@@ -19789,7 +19790,8 @@
           "spent_usd",
           "enabled_by",
           "enabled_at",
-          "disabled_at"
+          "disabled_at",
+          "profile_text"
         ],
         "schema": "AgentType"
       }
@@ -19832,7 +19834,75 @@
           "spent_usd",
           "enabled_by",
           "enabled_at",
-          "disabled_at"
+          "disabled_at",
+          "profile_text"
+        ],
+        "schema": "AgentType"
+      }
+    },
+    "hub plugin agent-type sync": {
+      "positionals": [
+        {
+          "name": "plugin",
+          "metavar": "PLUGIN",
+          "value": "string",
+          "required": true,
+          "repeatable": false
+        },
+        {
+          "name": "name",
+          "metavar": "NAME",
+          "value": "string",
+          "required": true,
+          "repeatable": false
+        }
+      ],
+      "options": [
+        {
+          "flags": [
+            "--project"
+          ],
+          "value": "string",
+          "required": true,
+          "repeatable": false
+        },
+        {
+          "flags": [
+            "--force"
+          ],
+          "value": null,
+          "required": false,
+          "repeatable": false
+        },
+        {
+          "flags": [
+            "--json"
+          ],
+          "value": null,
+          "required": false,
+          "repeatable": false
+        }
+      ],
+      "json": {
+        "kind": "object",
+        "keys": [
+          "plugin",
+          "name",
+          "title",
+          "description",
+          "handle",
+          "environment",
+          "packs",
+          "enabled",
+          "run_as",
+          "daily_usd",
+          "min_run_usd",
+          "effective_min_run_usd",
+          "spent_usd",
+          "enabled_by",
+          "enabled_at",
+          "disabled_at",
+          "profile_text"
         ],
         "schema": "AgentType"
       }
@@ -97777,6 +97847,124 @@
           }
         }
       },
+      "/v1/projects/{project}/agent-types/{plugin}/{name}/sync": {
+        "post": {
+          "tags": [
+            "agents"
+          ],
+          "summary": "Sync Agent Type",
+          "description": "Write the installed manifest's name, description and instructions as the profile's next version; a profile\nedited by hand refuses it (409) unless ``force``.",
+          "operationId": "sync_agent_type_v1_projects__project__agent_types__plugin___name__sync_post",
+          "parameters": [
+            {
+              "name": "project",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "pattern": "^[a-z0-9][a-z0-9-]{0,99}$",
+                "title": "Project"
+              }
+            },
+            {
+              "name": "plugin",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9-]{0,62}$",
+                "description": "the plugin's id",
+                "title": "Plugin"
+              },
+              "description": "the plugin's id"
+            },
+            {
+              "name": "name",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9_-]{0,62}$",
+                "description": "the agent type, as the manifest names it",
+                "title": "Name"
+              },
+              "description": "the agent type, as the manifest names it"
+            }
+          ],
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentTypeSync"
+                }
+              }
+            }
+          },
+          "responses": {
+            "200": {
+              "description": "Successful Response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/AgentType"
+                  }
+                }
+              }
+            },
+            "401": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Unauthorized"
+            },
+            "403": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Forbidden"
+            },
+            "404": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Not Found"
+            },
+            "409": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Conflict"
+            },
+            "422": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Unprocessable Entity"
+            }
+          }
+        }
+      },
       "/v1/projects/{project}/browser-identities": {
         "get": {
           "tags": [
@@ -126199,6 +126387,23 @@
                 }
               ],
               "title": "Disabled At"
+            },
+            "profile_text": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "enum": [
+                    "matches",
+                    "behind",
+                    "edited"
+                  ]
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Profile Text",
+              "description": "how the profile's name, description and instructions stand to the installed manifest: matches; behind, an earlier manifest's, which the next plugin upgrade, enable or sync replaces; edited by hand, which only a sync with force replaces. null: no profile yet"
             }
           },
           "type": "object",
@@ -126273,6 +126478,20 @@
           ],
           "title": "AgentTypeIn",
           "description": "How a project runs an agent type: under whose name, at what cost a day."
+        },
+        "AgentTypeSync": {
+          "properties": {
+            "force": {
+              "type": "boolean",
+              "title": "Force",
+              "description": "replace a profile edited by hand too; without it, an edited profile refuses the sync (409)",
+              "default": false
+            }
+          },
+          "additionalProperties": false,
+          "type": "object",
+          "title": "AgentTypeSync",
+          "description": "Write the installed manifest's name, description and instructions as the profile's next version."
         },
         "AgentVersion": {
           "properties": {
