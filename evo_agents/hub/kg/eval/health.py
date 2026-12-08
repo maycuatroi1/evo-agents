@@ -72,7 +72,16 @@ class GraphCommits:
         self.store = store
         self.found: dict[str, list[dict]] = defaultdict(list)
         self.pulls: list[dict] = []
+        self.sources: dict[str, list[str]] = defaultdict(list)
         alive = sorted(store.alive_ids("nodes"))
+        first: dict[str, str] = {}
+        for node in alive:
+            if ":file:" in node:
+                first.setdefault(node.split(":file:", 1)[0], node)
+        held = store.nodes(list(first.values()))
+        for source, node in first.items():
+            repo = (held.get(node, {}).get("props") or {}).get("repo")
+            self.sources[repo if isinstance(repo, str) and repo else source].append(source)
         ids = [node for node in alive if ":commit:" in node and not node.startswith("commit:")]
         for node in store.nodes(ids).values():
             props = node.get("props") or {}
@@ -104,8 +113,9 @@ class GraphCommits:
 
     def files(self, repo: str, paths: Iterable[str]) -> list[str]:
         wanted = list(dict.fromkeys(paths))
-        held = self.store.nodes([f"{repo}:file:{path}" for path in wanted])
-        return [path for path in wanted if f"{repo}:file:{path}" in held]
+        sources = list(dict.fromkeys([repo, *self.sources.get(repo, [])]))
+        held = self.store.nodes([f"{source}:file:{path}" for path in wanted for source in sources])
+        return [path for path in wanted if any(f"{source}:file:{path}" in held for source in sources)]
 
 
 def evidence_branch(evidence: str) -> str | None:
