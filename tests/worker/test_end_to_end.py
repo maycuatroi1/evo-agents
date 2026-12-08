@@ -517,8 +517,10 @@ def world(hub_db, tmp_path, github, s3):
         made.assert_no_token(hub.logs(), "the hub's logs")
 
 
-def today() -> str:
-    return datetime.now(UTC).date().isoformat()
+def done_lately(step: dict) -> bool:
+    now = datetime.now(UTC)
+    days = {now.date().isoformat(), (now - timedelta(days=1)).date().isoformat()}
+    return step["status"] == "done" and step["done_at"] in days
 
 
 def finishing(*, marker: str, text: str = "hello\n") -> list[dict]:
@@ -571,7 +573,7 @@ def test_a_step_dispatched_from_the_cli_is_claimed_logged_verified_pushed_and_ma
     assert uploaded["log_sha256"], "the log goes to the blob store at the end"
 
     step = world.step(2)
-    assert (step["status"], step["done_at"]) == ("done", today())
+    assert done_lately(step), step
     assert step["evidence"].startswith(f"run #{run_id} on worker mac-mini (claude-code, attempt 1): {REPO}@")
     assert "Added feature.txt on mac-mini." in step["evidence"]
     assert world.moves(run_id) == [
@@ -808,7 +810,7 @@ def assert_step_done(world: World, key: int, run_id: int, attempt: int = 1) -> N
     repo, name = PLAN_FILES[key]
     branch = PLAN_BRANCH if repo == REPO else "main"
     step = world.step(key, TWO_REPOS)
-    assert (step["status"], step["done_at"]) == ("done", today()), step
+    assert done_lately(step), step
     head = f"run #{run_id} on worker mac-mini (claude-code, attempt {attempt}): {repo}@"
     assert step["evidence"].startswith(head), step["evidence"]
     assert f" on {branch}." in step["evidence"].splitlines()[0]

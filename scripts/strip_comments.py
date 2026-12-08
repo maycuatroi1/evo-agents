@@ -255,7 +255,7 @@ def main(argv: list[str] | None = None) -> int:
         totals.update(plan.reasons)
         print(f"{path}: " + ", ".join(f"{reason} {n}" for reason, n in sorted(plan.reasons.items())))
         if not args.check:
-            (ROOT / path).write_text(apply(source, plan), encoding="utf-8")
+            (ROOT / path).write_text(apply(source, plan), encoding="utf-8", newline="\n")
         changed.append(ROOT / path)
     if not args.check and not args.no_format:
         ruff_fix(changed)
