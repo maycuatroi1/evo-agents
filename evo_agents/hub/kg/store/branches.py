@@ -103,8 +103,8 @@ def _seen(main: StoreRows, rows: StoreRows, reader: Reader | None) -> set[str] |
 def violations(main: StoreRows, rows: StoreRows, rules: ontology_rules.Rules) -> dict:
     if not rules:
         return {"rules": False, "violations": [], "new": [], "hard": []}
-    on_branch = ontology_rules.check_rows(rows, rules)
-    on_main = {(v.rule, v.key) for v in ontology_rules.check_rows(main, rules)}
+    on_branch = ontology_rules.violations_in(rows, rules)
+    on_main = {(v.rule, v.key) for v in ontology_rules.violations_in(main, rules)}
     shown = [dataclasses.asdict(v) for v in on_branch]
     new = [s for s, v in zip(shown, on_branch, strict=True) if (v.rule, v.key) not in on_main]
     return {"rules": True, "violations": shown, "new": new, "hard": [v for v in new if v["rule"] in HARD]}

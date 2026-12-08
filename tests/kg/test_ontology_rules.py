@@ -4,9 +4,10 @@ from pathlib import Path
 
 import yaml
 
+from evo_agents.hub.kg.store.branches import violations
 from evo_agents.kg import review
-from evo_agents.kg.ontology_rules import RelationRule, check, review_items, rules_of
-from evo_agents.kg.snapshot.core import Snapshot
+from evo_agents.kg.ontology_rules import RelationRule, check, review_items, rules_of, violations_in
+from evo_agents.kg.snapshot.core import Snapshot, StoreRows
 from evo_agents.kg.snapshot.text import TextIndex
 from evo_agents.schema.ontology import known_kinds, known_relations, validate_ontology
 
@@ -162,3 +163,50 @@ def test_the_example_of_docs_kg_md_is_a_valid_ontology_with_rules():
         "a hub relation takes no domain"
     )
     assert rules.kinds["Service"].keys == (("slug",), ("team", "port"))
+
+
+def stored(nodes: list[tuple], edges: list[tuple]) -> StoreRows:
+    return StoreRows("hash", tuple(nodes), tuple(edges), (), {}, ((0, 0), frozenset()))
+
+
+def test_violations_in_rows_match_the_check_of_a_snapshot():
+    nodes = [
+        node("svc:a", "Service", slug="a", owner="ops"),
+        node("svc:b", "Service", slug="a", owner="ops"),
+        node("svc:c", "Service", repo="r", path="p"),
+        node("file:x", "File", path="x"),
+        node("file:y", "File"),
+        node("concept:z", "Concept"),
+        node("host:1", "Concept"),
+        node("host:2", "Concept"),
+    ]
+    edges = [
+        edge("svc:a", "owns", "file:x"),
+        edge("svc:b", "owns", "file:x"),
+        edge("concept:z", "owns", "file:y"),
+        edge("svc:a", "runs_on", "host:1"),
+        edge("svc:a", "runs_on", "host:2"),
+        edge("svc:a", "depends_on", "svc:b"),
+        edge("svc:b", "depends_on", "svc:c"),
+        edge("svc:c", "depends_on", "svc:a"),
+        edge("svc:a", "owns", "file:gone"),
+    ]
+    rules = rules_of(ONTOLOGY)
+    found = violations_in(stored(nodes, edges), rules)
+    assert found and found == check(snapshot(nodes, edges), rules)
+    assert found == violations_in(stored(nodes[::-1], edges[::-1]), rules)
+
+
+def test_a_branch_reports_only_new_violations_and_the_hard_ones_among_them():
+    rules = rules_of(ONTOLOGY)
+    main_nodes = [node("svc:a", "Service", slug="a", owner="ops"), node("file:y", "File")]
+    branch_nodes = [*main_nodes, node("svc:b", "Service", slug="a", owner="ops")]
+    main, branch = stored(main_nodes, []), stored(branch_nodes, [])
+    found = violations(main, branch, rules)
+    old = {(v.rule, v.key) for v in check(snapshot(main_nodes, []), rules)}
+    on_branch = check(snapshot(branch_nodes, []), rules)
+    assert found["rules"] is True
+    assert [(v["rule"], v["key"]) for v in found["violations"]] == [(v.rule, v.key) for v in on_branch]
+    assert {(v["rule"], v["key"]) for v in found["new"]} == {(v.rule, v.key) for v in on_branch} - old
+    assert [v["rule"] for v in found["hard"]] == ["duplicate_key"]
+    assert violations(main, branch, rules_of(None)) == {"rules": False, "violations": [], "new": [], "hard": []}
