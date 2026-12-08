@@ -4,12 +4,16 @@ from __future__ import annotations
 
 import json
 from collections import defaultdict
+from collections.abc import Iterable
 from dataclasses import dataclass, field
+from typing import TYPE_CHECKING
 
 from evo_agents.kg.review import ACTIONS as REVIEW_ACTIONS
 from evo_agents.kg.review import EVIDENCE, ONTOLOGY_RULES, fingerprint
-from evo_agents.kg.snapshot.core import Snapshot, StoreRows
 from evo_agents.schema.ontology import entry_name
+
+if TYPE_CHECKING:
+    from evo_agents.kg.snapshot.core import StoreRows
 
 ONE_SOURCE = ("one_to_one", "one_to_many")
 ONE_TARGET = ("one_to_one", "many_to_one")
@@ -208,9 +212,9 @@ def _kind_violations(rule: KindRule, nodes: list[dict]) -> list[Violation]:
 
 def check(snap, rules: Rules, statuses: set[str] | None = None) -> list[Violation]:
     by_rel: dict[str, list[int]] = defaultdict(list)
-    for (rel, status), part in snap.partitions.items():
-        if rel in rules.relations and (statuses is None or status in statuses):
-            by_rel[rel].extend(sorted(set(part.out_edges)))
+    for i, e in enumerate(snap.edges):
+        if e["rel"] in rules.relations and (statuses is None or (e["status"] or "") in statuses):
+            by_rel[e["rel"]].append(i)
     found: list[Violation] = []
     for rel, edges in sorted(by_rel.items()):
         rule, edges = rules.relations[rel], sorted(set(edges))
@@ -226,8 +230,48 @@ def check(snap, rules: Rules, statuses: set[str] | None = None) -> list[Violatio
     return sorted(found, key=lambda v: (v.rule, v.key))
 
 
-def check_rows(rows: StoreRows, rules: Rules) -> list[Violation]:
-    return check(Snapshot.from_stored(rows), rules)
+@dataclass(frozen=True)
+class RuleGraph:
+    ids: tuple[str, ...]
+    nodes: tuple[dict, ...]
+    edges: tuple[dict, ...]
+    src: tuple[int, ...]
+    dst: tuple[int, ...]
+
+    @classmethod
+    def of(cls, nodes: Iterable[tuple], edges: Iterable[tuple]) -> RuleGraph:
+        read = sorted(({"id": r[0], "kind": r[1], "props": _props(r[3])} for r in nodes), key=lambda n: n["id"])
+        ids = tuple(n["id"] for n in read)
+        index = {nid: i for i, nid in enumerate(ids)}
+        held = sorted(
+            (
+                {"id": r[0], "src": r[1], "rel": r[2], "dst": r[3], "status": r[5]}
+                for r in edges
+                if r[1] in index and r[3] in index
+            ),
+            key=lambda e: (e["rel"], e["src"], e["dst"], e["id"]),
+        )
+        return cls(
+            ids,
+            tuple(read),
+            tuple(held),
+            tuple(index[e["src"]] for e in held),
+            tuple(index[e["dst"]] for e in held),
+        )
+
+
+def _props(text) -> dict:
+    if isinstance(text, dict):
+        return text
+    try:
+        found = json.loads(text) if text else {}
+    except ValueError:
+        return {}
+    return found if isinstance(found, dict) else {}
+
+
+def violations_in(rows: StoreRows, rules: Rules) -> list[Violation]:
+    return check(RuleGraph.of(rows.nodes, rows.edges), rules)
 
 
 def review_items(violations: list[Violation], cluster_of=None) -> list[dict]:
