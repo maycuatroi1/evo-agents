@@ -107,7 +107,12 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "pip-args":
         print(" ".join(f"--ignore-vuln {entry.id}" for entry in entries))
         return 0
-    return web(json.loads(args.report.read_text()), {entry.id for entry in entries}, args.annotate_only)
+    try:
+        report = json.loads(args.report.read_text())
+    except (OSError, json.JSONDecodeError) as error:
+        print(f"::error::pnpm audit gave no JSON report ({error}): did the step that installs pnpm run?")
+        return 1
+    return web(report, {entry.id for entry in entries}, args.annotate_only)
 
 
 if __name__ == "__main__":
