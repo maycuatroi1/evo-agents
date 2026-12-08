@@ -450,7 +450,7 @@ def main(argv: list[str] | None = None) -> int:
     baseline = load_baseline(path.read_text(encoding="utf-8"))
     if args.command == "tighten":
         after = tighten(baseline, measures)
-        path.write_text(dump_baseline(after), encoding="utf-8")
+        path.write_text(dump_baseline(after), encoding="utf-8", newline="\n")
         print(f"{BASELINE}: " + ", ".join(f"{s} {len(baseline[s])} -> {len(after[s])}" for s in SECTIONS))
         return 0
     problems = check(measures, baseline)
