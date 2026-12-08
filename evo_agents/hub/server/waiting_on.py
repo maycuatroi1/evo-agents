@@ -278,7 +278,7 @@ async def _workflow_runs(conn: AsyncConnection, waits: dict[int, tuple[int, dict
 
 
 async def _plan_steps(
-    conn: AsyncConnection, waits: dict[int, tuple[int, dict]], plans: Collection[str] | None
+    conn: AsyncConnection, waits: dict[int, tuple[int, dict]], plans: Collection[str] | None, elsewhere: set[int]
 ) -> dict[int, PlanStepWait]:
     pl, r = tables.plans, tables.runs
     found = {}
@@ -288,7 +288,7 @@ async def _plan_steps(
             continue
         step, wanted = str(step), contains.get("status") if isinstance(contains.get("status"), str) else None
         view = PlanStepWait(plan=plan, step=step, wanted=wanted, title=None, status=None, run=None)
-        if plans is not None and plan in plans:
+        if plans is not None and plan in plans and decision_id not in elsewhere:
             query = select(pl.c.body).where(pl.c.project_id == project_id, pl.c.plan_id == plan)
             body = (await conn.execute(query)).scalar_one_or_none() or {}
             steps = body.get("steps") if isinstance(body.get("steps"), list) else []
@@ -329,11 +329,12 @@ async def fill(conn: AsyncConnection, decisions: list, plans: Collection[str] | 
         conn, {i: (row.run_id, row.awaits_run_id, row.asked_at) for i, row in rows.items() if row.awaits_run_id}
     )
     on = {i: (row.project_id, row.wake_on["kind"], _contains(row.wake_on)) for i, row in rows.items() if row.wake_on}
+    elsewhere = {i for i, row in rows.items() if row.wake_on and row.wake_on.get("project") is not None}
     workflows = await _workflow_runs(
         conn, {i: (p, c) for i, (p, kind, c) in on.items() if kind == hub_events.WORKFLOW_RUN}
     )
     steps = await _plan_steps(
-        conn, {i: (p, c) for i, (p, kind, c) in on.items() if kind == hub_events.PLAN_STEP}, plans
+        conn, {i: (p, c) for i, (p, kind, c) in on.items() if kind == hub_events.PLAN_STEP}, plans, elsewhere
     )
     for decision in waits:
         i = decision.id

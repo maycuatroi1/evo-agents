@@ -32756,6 +32756,14 @@
         },
         {
           "flags": [
+            "--project"
+          ],
+          "value": "string",
+          "required": false,
+          "repeatable": false
+        },
+        {
+          "flags": [
             "--network"
           ],
           "value": "string",
@@ -212628,6 +212636,19 @@
               "type": "object",
               "title": "Contains",
               "description": "what the event's payload contains, as JSONB containment reads it"
+            },
+            "project": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^[a-z0-9][a-z0-9-]{0,99}$"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Project",
+              "description": "the project of the plan whose plan.step event wakes the wait, when it is not the run's own: the member who dispatched the run must read its plans"
             },
             "network": {
               "anyOf": [

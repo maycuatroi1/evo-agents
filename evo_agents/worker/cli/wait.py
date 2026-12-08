@@ -23,6 +23,11 @@ def wait_body(args) -> dict:
         raise WorkerStateError("--network wakes on no event of the hub: leave --on out")
     if args.contains and args.on is None:
         raise WorkerStateError("--contains filters the event of --on: name its kind with --on")
+    if args.project is not None and args.on != "plan.step":
+        raise WorkerStateError(
+            "--project names the project of a plan whose step the run waits on: give --on plan.step and --contains "
+            "plan=SLUG"
+        )
     body: dict = {"reason": args.reason}
     if network is not None:
         body["network"] = network
@@ -32,6 +37,8 @@ def wait_body(args) -> dict:
         body["on"] = args.on
     if args.contains:
         body["contains"] = payload_contains(args.contains)
+    if args.project is not None:
+        body["project"] = args.project
     if args.step is not None:
         body["step_key"] = args.step
     return body
@@ -46,7 +53,7 @@ class Wait(AgentCommand):
     parser_options = {
         "description": "Wait for a time or an event of the hub rather than ask the owner when it came. A step of "
         "another plan done: --on plan.step --contains plan=northwind-launch --contains step=8 --contains status=done "
-        "--until +12h. A GitHub Actions run (the CI of a tag, a deploy) that completes or has a job fail: --on "
+        "--until +12h, with --project NAME when that plan is of another project than the run's. A GitHub Actions run (the CI of a tag, a deploy) that completes or has a job fail: --on "
         "github.workflow_run --contains repo=OWNER/NAME --contains run_id=ID --until +90m, ID the databaseId of `gh "
         "run list`; the hub reads that run every minute and wakes on its first failed job, or, with --contains "
         "status=completed, on its end alone. A pull request whose checks finish, that conflicts, is merged or is closed: "
@@ -80,6 +87,13 @@ class Wait(AgentCommand):
             "for github.workflow_run, or repo=OWNER/NAME, number=N and moment=merged for github.pull_request; repeat it",
         ),
         Arg(
+            "--project",
+            metavar="NAME",
+            help="with --on plan.step: the project of the plan named by --contains plan=SLUG, when it is not the "
+            "run's own; the member who dispatched the run must read its plans. The hub refuses a plan.step wait on a "
+            "plan the run's project lacks and names the project that has it",
+        ),
+        Arg(
             "--network",
             metavar="NAME",
             help="a network of the project (`evo-agents hub project network list`) whose host this worker does not "
@@ -100,7 +114,8 @@ class Wait(AgentCommand):
         answer = ctx.with_hub(work)
         decision_id = noted_decision(ctx.home, ctx.run_id, answer)
         wake_at = str(answer.get("wake_at") or "")[:16].replace("T", " ")
-        sooner = f", or sooner on an event {args.on} of the project" if args.on is not None else ""
+        of = "the project" if args.project is None else f"project {args.project}"
+        sooner = f", or sooner on an event {args.on} of {of}" if args.on is not None else ""
         if args.network is not None:
             sooner = f", or sooner once this worker reaches network {args.network} again"
         return Result(

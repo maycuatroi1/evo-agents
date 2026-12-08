@@ -18,6 +18,9 @@ from evo_agents.hub.server.decisions.models import Decision, OptionIn
 from evo_agents.hub.server.decisions.service.asks import store_decision
 from evo_agents.hub.server.decisions.service.resume import lock_run_of, resume_parked
 from evo_agents.hub.server.notifications.service.notifier import NOTIFIER
+from evo_agents.hub.server.plans.service.core import read_refusal, sees
+from evo_agents.hub.server.project_registry.models.projects import ProjectAccess
+from evo_agents.hub.server.project_registry.service.access import access_of
 from evo_agents.hub.server.runs.models.run_waits import (
     MAX_REASON_CHARS,
     MAX_WAIT,
@@ -25,6 +28,7 @@ from evo_agents.hub.server.runs.models.run_waits import (
     PAYLOAD_IN_MESSAGE,
     WaitAsk,
     WaitIn,
+    waited_plan,
 )
 from evo_agents.hub.server.runs.repository import run_waits as repository
 from evo_agents.hub.server.runs.repository.retry import next_attempt
@@ -65,7 +69,7 @@ def _context(project: str, wake_at: datetime, body: WaitIn) -> str:
         lines.append(f"- At the latest, its time: {wake_at:%Y-%m-%d %H:%M} UTC.")
     elif body.on is not None:
         contains = f" whose payload contains `{json.dumps(body.contains, ensure_ascii=False)}`" if body.contains else ""
-        lines.append(f"- An event `{body.on}` of project {project}{contains}.")
+        lines.append(f"- An event `{body.on}` of project {body.project or project}{contains}.")
         lines.append(f"- At the latest, its time: {wake_at:%Y-%m-%d %H:%M} UTC.")
     else:
         lines.append(f"- Its time: {wake_at:%Y-%m-%d %H:%M} UTC.")
@@ -126,11 +130,66 @@ async def wait(engine: AsyncEngine, github_app, user: Principal, run_id: int, bo
         if body.network is not None:
             wake["wake_on"] = await _network_wake(conn, row, body.network)
         elif body.on is not None:
-            after = await repository.last_event(conn, row.project_id)
+            events_of = await _events_project(conn, run_id, row, body)
+            after = await repository.last_event(conn, events_of)
             wake["wake_on"] = {"kind": body.on, "contains": body.contains, "after": after}
+            if events_of != row.project_id:
+                wake["wake_on"] |= {"project_id": events_of, "project": body.project}
         view = await store_decision(conn, run_id, row, _ask(row.name, wake_at, body), wake=wake)
-    log.info("wait asked", extra={"run_id": run_id, "decision_id": view.id, "on": body.on})
+    log.info("wait asked", extra={"run_id": run_id, "decision_id": view.id, "on": body.on, "project": body.project})
     return view
+
+
+async def _reader(conn: AsyncConnection, user_id: int, project: str) -> ProjectAccess | None:
+    access = await access_of(conn, user_id, project)
+    return access if access is not None and read_refusal(access) is None else None
+
+
+async def _sees_plan(conn: AsyncConnection, access: ProjectAccess, plan: str) -> bool:
+    label = await repository.plan_label(conn, access.project_id, plan)
+    return label is not None and sees(access, label, None)
+
+
+async def _events_project(conn: AsyncConnection, run_id: int, row, body: WaitIn) -> int:
+    plan = waited_plan(body.contains) if body.on == hub_events.PLAN_STEP else None
+    if plan is None:
+        return row.project_id
+    if body.project is None or body.project == row.name:
+        if await repository.plan_label(conn, row.project_id, plan) is None:
+            raise HTTPException(422, await _no_plan(conn, row, plan))
+        return row.project_id
+    access = await _reader(conn, row.dispatched_by, body.project)
+    if access is None:
+        raise HTTPException(
+            403,
+            f"{row.login}, who dispatched run {run_id}, reads no plans of project {body.project}: a wait wakes on an "
+            "event of a project whose plans the run's owner reads",
+        )
+    if not await _sees_plan(conn, access, plan):
+        raise HTTPException(
+            422,
+            f"project {body.project} has no plan {plan} that {row.login} reads: see `evo-agents hub plan list "
+            f"--project {body.project}`",
+        )
+    return access.project_id
+
+
+async def _no_plan(conn: AsyncConnection, row, plan: str) -> str:
+    found = []
+    for name, label in await repository.plan_elsewhere(conn, row.project_id, plan):
+        access = await _reader(conn, row.dispatched_by, name)
+        if access is not None and sees(access, label, None):
+            found.append(name)
+    if found:
+        return (
+            f"plan {plan} is a plan of project {', '.join(found)}, not of project {row.name}, whose events this wait "
+            f"reads: wait on it there with `evo-agents worker wait --project {found[0]} --on plan.step --contains "
+            f"plan={plan} ...` (project in the request)"
+        )
+    return (
+        f"project {row.name} has no plan {plan}, nor does another project {row.login} reads: check its id with "
+        f"`evo-agents hub plan list --project {row.name}`, or wait for a time alone (--until)"
+    )
 
 
 async def _network_wake(conn: AsyncConnection, row, name: str) -> dict:
@@ -147,7 +206,9 @@ async def _network_wake(conn: AsyncConnection, row, name: str) -> dict:
 async def hub_wait(conn: AsyncConnection, run_id: int, row, reason: str, wake_at: datetime) -> Decision:
     if row.kind == "chat":
         await _within_limits(conn, run_id, row)
-    body = WaitIn(reason=runs.clip(reason, MAX_REASON_CHARS), until=wake_at, on=None, step_key=None)
+    body = WaitIn(
+        reason=runs.clip(reason, MAX_REASON_CHARS), until=wake_at, on=None, project=None, network=None, step_key=None
+    )
     view = await store_decision(
         conn, run_id, row, _ask(row.name, wake_at, body), wake={"wake_at": wake_at, "wake_on": None}
     )
@@ -155,11 +216,14 @@ async def hub_wait(conn: AsyncConnection, run_id: int, row, reason: str, wake_at
     return view
 
 
-def woke_message(decision_id: int, reason: str, *, time: datetime | None = None, event=None) -> str:
+def woke_message(
+    decision_id: int, reason: str, *, time: datetime | None = None, event=None, project: str | None = None
+) -> str:
     if event is not None:
         payload = runs.clip(json.dumps(event.payload, ensure_ascii=False, sort_keys=True), PAYLOAD_IN_MESSAGE)
         came = (
-            f"Decision #{decision_id} (wait) woke: event {event.kind} #{event.id} of the project came at "
+            f"Decision #{decision_id} (wait) woke: event {event.kind} #{event.id} of "
+            f"{'the project' if project is None else f'project {project}'} came at "
             f"{event.created_at:%Y-%m-%dT%H:%M:%SZ}, with the payload {payload}."
         )
     else:
@@ -196,16 +260,30 @@ async def wake_waits(engine: AsyncEngine, batch: int) -> int:
     woken = 0
     for row in waits:
         async with UnitOfWork(engine) as conn:
-            on_event = row.wake_on is not None and row.wake_on.get("kind") != runs.NETWORK_WAIT
-            event = await repository.event_for(conn, row.project_id, row.wake_on) if on_event else None
+            wake_on: dict = row.wake_on or {}
+            on_event = wake_on.get("kind") not in (None, runs.NETWORK_WAIT)
+            events_of = await _still_read(conn, row, wake_on) if on_event else None
+            event = await repository.event_for(conn, events_of, wake_on) if events_of is not None else None
             if event is None and not row.due:
                 continue
-            text = woke_message(row.id, row.question, time=row.wake_at, event=event)
+            project = wake_on.get("project") if event is not None else None
+            text = woke_message(row.id, row.question, time=row.wake_at, event=event, project=project)
             inbox_run = await wake(conn, row.id, row.project_id, row.plan_id, text)
         if inbox_run is not None:
             woken += 1
             log.info("wait woke", extra={"decision_id": row.id, "run_id": inbox_run, "event": bool(event)})
     return woken
+
+
+async def _still_read(conn: AsyncConnection, row, wake_on: dict) -> int | None:
+    other = wake_on.get("project")
+    if other is None:
+        return row.project_id
+    plan = waited_plan(wake_on.get("contains") or {})
+    if row.dispatched_by is None or plan is None:
+        return None
+    access = await _reader(conn, row.dispatched_by, other)
+    return access.project_id if access is not None and await _sees_plan(conn, access, plan) else None
 
 
 def network_woke_message(decision_id: int, reason: str, name: str, worker: str) -> str:

@@ -9,6 +9,7 @@ from typing import Any, Literal
 from pydantic import BaseModel, Field, model_validator
 
 from evo_agents.hub import hub_events
+from evo_agents.hub.registration import PROJECT_NAME
 from evo_agents.hub.runs import core as runs
 from evo_agents.hub.server import workflow_waits
 from evo_agents.hub.server.decisions.models import DecisionAsk
@@ -30,6 +31,11 @@ OPTIONS = (
 )
 
 
+def waited_plan(contains: dict) -> str | None:
+    plan = contains.get("plan", contains.get("plan_id"))
+    return plan if isinstance(plan, str) else None
+
+
 class WaitIn(BaseModel):
     reason: str = Field(
         min_length=1, max_length=MAX_REASON_CHARS, description="what the run waits for and why, for the owner"
@@ -42,6 +48,12 @@ class WaitIn(BaseModel):
     )
     contains: dict[str, Any] = Field(
         default_factory=dict, description="what the event's payload contains, as JSONB containment reads it"
+    )
+    project: str | None = Field(
+        None,
+        pattern=f"^{PROJECT_NAME.pattern}$",
+        description="the project of the plan whose plan.step event wakes the wait, when it is not the run's own: the "
+        "member who dispatched the run must read its plans",
     )
     network: str | None = Field(
         None,
@@ -72,6 +84,10 @@ class WaitIn(BaseModel):
             value = self.contains.get(key)
             if isinstance(value, int | float) and not isinstance(value, bool):
                 self.contains[key] = str(value)
+        if self.project is not None and (self.on != hub_events.PLAN_STEP or waited_plan(self.contains) is None):
+            raise ValueError(
+                "project names the project of a plan whose step the wait waits on: give on plan.step and contains plan"
+            )
         if len(json.dumps(self.contains, ensure_ascii=False).encode()) > MAX_CONTAINS_BYTES:
             raise ValueError(f"contains takes at most {MAX_CONTAINS_BYTES} bytes of JSON")
         return self

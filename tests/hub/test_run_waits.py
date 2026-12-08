@@ -32,8 +32,21 @@ from tests.hub.test_decisions import (
     run_view,
     set_run,
 )
-from tests.hub.test_plan_runs import held_plan, plan_body, push, reported, started
-from tests.hub.test_runs import PROJECT, audit_rows, claim, members, moved, moves, recover
+from tests.hub.test_plan_runs import plan_body, push, reported, started
+from tests.hub.test_plans import registration
+from tests.hub.test_runs import (
+    OTHER,
+    OWNER,
+    PROJECT,
+    READ_ONLY,
+    WRITER,
+    audit_rows,
+    claim,
+    members,
+    moved,
+    moves,
+    recover,
+)
 
 REASON = "Baseline W44 of canvas evo-agents, with CL-90 and CL-91, is approved on 2026-10-30."
 
@@ -215,12 +228,26 @@ def test_a_wait_wakes_on_an_event_of_its_kind_that_contains_what_it_names_and_ca
     }
 
 
-def marked(client, headers, plan_id: str, step, status: str) -> dict:
-    revision = held_plan(client, headers, plan_id)["revision"]
-    body = {"section": "steps", "step": step, "updates": {"status": status}, "if_revision": revision}
-    response = client.patch(f"/v1/projects/{PROJECT}/plans/{plan_id}", json=body, headers=headers)
+def marked(client, headers, plan_id: str, step, status: str, project: str = PROJECT) -> dict:
+    held = client.get(f"/v1/projects/{project}/plans/{plan_id}", headers=headers)
+    assert held.status_code == 200, held.text
+    body = {"section": "steps", "step": step, "updates": {"status": status}, "if_revision": held.json()["revision"]}
+    response = client.patch(f"/v1/projects/{project}/plans/{plan_id}", json=body, headers=headers)
     assert response.status_code == 200, response.text
     return response.json()
+
+
+STUDIO, STUDIO_PLAN = "northwind-studio", "northwind-site"
+
+
+def studio(client, hub) -> None:
+    assert client.put(f"/v1/projects/{STUDIO}", json=registration(), headers=hub["admin"]).status_code == 200
+    for login, grant in ((OWNER, READ_ONLY), (OTHER, WRITER)):
+        response = client.put(f"/v1/admin/projects/{STUDIO}/grants/{login}", json=grant, headers=hub["admin"])
+        assert response.status_code == 200, response.text
+    body = plan_body(STUDIO_PLAN)
+    pushed = client.put(f"/v1/projects/{STUDIO}/plans/{STUDIO_PLAN}", json={"body": body}, headers=hub["other"])
+    assert pushed.status_code == 200, pushed.text
 
 
 def test_a_wait_on_a_step_of_another_plan_wakes_once_that_step_is_done_and_on_nothing_else(client, hub, hub_db):
@@ -261,6 +288,84 @@ def test_a_wait_on_a_step_of_another_plan_wakes_once_that_step_is_done_and_on_no
     moved(client, worker, new_id, "running")
     (message,) = inbox(client, worker, new_id)
     assert message["decision_id"] == wait["id"]
+
+
+def test_a_wait_on_a_step_of_a_plan_of_another_project_wakes_on_that_project_s_event_while_the_owner_reads_it(
+    client, hub, hub_db
+):
+    studio(client, hub)
+    contains = {"plan": STUDIO_PLAN, "step": 3, "status": "done"}
+    worker, run, wait = a_waiting_run(
+        client, hub, until=soon(12), on=hub_events.PLAN_STEP, contains=contains, project=STUDIO
+    )
+    assert wait["wake_on"] == {"kind": "plan.step", "contains": {**contains, "step": "3"}}
+    assert f"- An event `plan.step` of project {STUDIO} " in wait["context"]
+    assert wait["waiting_on"]["plan_step"]["title"] is None
+
+    marked(client, hub["other"], STUDIO_PLAN, 2, "done", STUDIO)
+    recover(client)
+    assert decision(client, hub["owner"], wait["id"])["state"] == "open"
+
+    gone = client.delete(f"/v1/admin/projects/{STUDIO}/grants/{OWNER}", headers=hub["admin"])
+    assert gone.status_code == 204, gone.text
+    marked(client, hub["other"], STUDIO_PLAN, 3, "done", STUDIO)
+    recover(client)
+    assert decision(client, hub["owner"], wait["id"])["state"] == "open"
+    assert run_view(client, hub["owner"], run["id"])["state"] == "parked"
+
+    regrant = client.put(f"/v1/admin/projects/{STUDIO}/grants/{OWNER}", json=READ_ONLY, headers=hub["admin"])
+    assert regrant.status_code == 200, regrant.text
+    recover(client)
+    woke = decision(client, hub["owner"], wait["id"])
+    assert woke["state"] == "answered"
+    e, p = tables.hub_events, tables.projects
+    query = (
+        select(e.c.id)
+        .join_from(e, p, p.c.id == e.c.project_id)
+        .where(p.c.name == STUDIO, e.c.kind == "plan.step", e.c.payload.contains({"step": "3", "status": "done"}))
+    )
+    ((event_id,),) = sql(hub_db, query)
+    assert woke["answer_text"].startswith(
+        f"Decision #{wait['id']} (wait) woke: event plan.step #{event_id} of project {STUDIO} came at "
+    )
+    assert claim(client, worker)["id"] == woke["answer_run_id"]
+
+
+def test_a_plan_step_wait_on_a_plan_its_project_lacks_is_refused_and_named_where_it_is(client, hub, hub_db):
+    studio(client, hub)
+    worker, run = started(client, hub)
+    moved(client, worker, run["id"], "running", session_id=SESSION)
+    on = {"until": soon(12), "on": hub_events.PLAN_STEP}
+
+    elsewhere = ask_wait(client, worker, run["id"], **on, contains={"plan": STUDIO_PLAN, "step": 3})
+    assert elsewhere.status_code == 422, elsewhere.text
+    assert f"plan {STUDIO_PLAN} is a plan of project {STUDIO}, not of project {PROJECT}" in elsewhere.text
+    assert f"--project {STUDIO} --on plan.step --contains plan={STUDIO_PLAN}" in elsewhere.text
+
+    nowhere = ask_wait(client, worker, run["id"], **on, contains={"plan": "northwind-typo", "step": 3})
+    assert nowhere.status_code == 422 and "nor does another project" in nowhere.text, nowhere.text
+
+    missing = ask_wait(client, worker, run["id"], **on, contains={"plan": "northwind-typo"}, project=STUDIO)
+    assert missing.status_code == 422 and f"project {STUDIO} has no plan northwind-typo" in missing.text
+
+    unread = ask_wait(client, worker, run["id"], **on, contains={"plan": STUDIO_PLAN}, project="northwind-books")
+    assert unread.status_code == 403 and "reads no plans of project northwind-books" in unread.text, unread.text
+
+    for body in (
+        {"until": soon(12), "on": hub_events.BASELINE, "project": STUDIO},
+        {"until": soon(12), "on": hub_events.PLAN_STEP, "contains": {"step": 3}, "project": STUDIO},
+    ):
+        refused = ask_wait(client, worker, run["id"], **body)
+        assert refused.status_code == 422 and "give on plan.step and contains plan" in refused.text, refused.text
+
+    gone = client.delete(f"/v1/admin/projects/{STUDIO}/grants/{OWNER}", headers=hub["admin"])
+    assert gone.status_code == 204, gone.text
+    hidden = ask_wait(client, worker, run["id"], **on, contains={"plan": STUDIO_PLAN, "step": 3})
+    assert hidden.status_code == 422 and "nor does another project" in hidden.text, hidden.text
+    unread = ask_wait(client, worker, run["id"], **on, contains={"plan": STUDIO_PLAN}, project=STUDIO)
+    assert unread.status_code == 403 and f"reads no plans of project {STUDIO}" in unread.text, unread.text
+    d = tables.decisions
+    assert sql(hub_db, select(func.count()).where(d.c.run_id == run["id"]))[0][0] == 0
 
 
 def test_a_parked_run_resumes_by_the_reaper_when_its_wait_wakes_and_stays_parked_until_then(client, hub, hub_db):
