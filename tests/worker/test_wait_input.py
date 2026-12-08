@@ -114,6 +114,7 @@ def ask_args(**given):
         "step": None,
         "attach": None,
         "wait_option": None,
+        "owner_only": None,
     }
     return types.SimpleNamespace(**{**base, **given})
 
