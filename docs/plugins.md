@@ -251,7 +251,7 @@ incompatible, and turns it off if a hub upgrade drops it. This release serves ve
 
 | Point | Keys of version 1 | Core | Isolated |
 | --- | --- | --- | --- |
-| `channels` | `name` | a `notifications.Channel` class for the members' channels of kind `name` | every notification of a project that enabled it and granted `notifications:send` |
+| `channels` | `name`, `title`, `icon` (a data URI of an SVG or PNG image in base64, at most 32 KiB) | a `notifications.Channel` class for the members' channels of kind `name`; members' notification settings show `title` and `icon` for the kind | every notification of a project that enabled it and granted `notifications:send` |
 | `routes` | `name`, `methods` (isolated), `prefix` (core) | a FastAPI `APIRouter`, included under `/v1/x/<id>` | `/v1/x/<id>/<project>/<name>` and the paths below it |
 | `mcp_tools` | `name`, `description`, `input_schema` | an async function of the `tool` params | method `tool` |
 | `jobs` | `name`, `cron` | an async function of the `job` params | method `job` |

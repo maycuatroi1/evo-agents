@@ -294,6 +294,14 @@ class ChannelTier(BaseModel):
     )
 
 
+class ChatChannel(BaseModel):
+    kind: str = Field(description="a kind of chat channel the hub sends, as notification_channels holds it")
+    title: str = Field(description="its name as the plugin that contributes it gives it, else its kind")
+    icon: str | None = Field(
+        None, description="its logo as that plugin gives it, a data URI of an SVG or PNG image; null: none"
+    )
+
+
 class ChannelTierChoice(BaseModel):
     channel: str = Field(pattern=CHANNEL_KIND, description="a kind of chat channel the hub sends")
     kind: str = Field(pattern=NOTIFICATION_KIND, description="a kind of notification")
@@ -310,6 +318,9 @@ def once_each(choices: list[ChannelTierChoice]) -> list[ChannelTierChoice]:
 
 class ProjectNotificationDefaults(BaseModel):
     project: str
+    channels: list[ChatChannel] = Field(
+        default_factory=list, description="each kind of chat channel the hub sends, with its title and logo"
+    )
     channel_tiers: list[ChannelTier] = Field(
         description="each kind of chat channel the hub sends and each kind of notification, with the tier the project's "
         "members get until they choose one; chosen: the project's admins chose it"

@@ -122,7 +122,7 @@ function DigestTimes({ settings }: { settings: NotificationSettings }) {
 
 export function DigestCard({ settings, className }: { settings: NotificationSettings; className?: string }) {
   const t = useTranslations("notifications.digest");
-  const channelName = useChannelName();
+  const channelName = useChannelName(settings.channels ?? []);
   const weekend = useSettingsWrite<boolean>({
     body: (skip) => ({ digest_skip_weekend: skip }),
     saved: (skip) => (skip ? t("weekendSkipped") : t("weekendSent")),

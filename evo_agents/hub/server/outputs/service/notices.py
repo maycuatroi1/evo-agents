@@ -72,6 +72,7 @@ async def _settings(conn: AsyncConnection, user_id: int, hub_zone: str) -> Notif
         digest_at=(row.digest_at if row is not None else None) or DEFAULT_DIGEST_AT,
         channel_tiers=on_channels,
         channel_projects=[ChannelProject(**project) for project in projects],
+        channels=channel_tiers.chat_channels(),
         watch=watch,
         recent_counts=[NoticeKindCount(**count) for count in counts],
         digest_times=sorted(times) if times else list(DEFAULT_DIGEST_TIMES),

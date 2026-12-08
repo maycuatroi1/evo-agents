@@ -7,7 +7,7 @@ import { useId, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import type { ChannelTierValue, NotificationSettings } from "@/lib/notification-queries";
+import type { ChannelTierValue, ChatChannel, NotificationSettings } from "@/lib/notification-queries";
 import { cn } from "@/lib/utils";
 
 import { CHANNEL_TIER_VALUES, cellBody, type Impact, impactOf, type KindTable, kindTable, PUSH_CHANNEL, resetBody, shownAtFirst, type TierCell, withPending } from "./channel-model";
@@ -15,9 +15,19 @@ import { SettingsCard } from "./parts";
 import { useKindName } from "./tiers-card";
 import { useSettingsWrite } from "./use-settings-write";
 
-export function useChannelName() {
+export function useChannelName(channels: readonly ChatChannel[] = []) {
   const t = useTranslations("notifications.channels.name");
-  return (channel: string) => (t.has(channel as never) ? t(channel as never) : channel);
+  return (channel: string) => (t.has(channel as never) ? t(channel as never) : (channels.find((info) => info.kind === channel)?.title ?? channel));
+}
+
+export function ChannelMark({ channel, channels, className }: { channel: string; channels: readonly ChatChannel[]; className?: string }) {
+  const icon = channels.find((info) => info.kind === channel)?.icon;
+  if (icon) {
+    // eslint-disable-next-line @next/next/no-img-element -- a data URI the channel's plugin gives, nothing to optimize
+    return <img src={icon} alt="" aria-hidden="true" className={cn("size-4 shrink-0 rounded-sm object-contain", className)} data-testid="channel-logo" />;
+  }
+  const Icon = channel === PUSH_CHANNEL ? BellRing : MessageCircle;
+  return <Icon className={cn("size-4 shrink-0 text-muted-foreground", className)} aria-hidden="true" />;
 }
 
 export function TierCellControl({
@@ -75,6 +85,7 @@ export type CellWrite = { column: string; kind: string; tier: ChannelTierValue }
 
 export function KindTableView({
   table,
+  channels = [],
   counts,
   fold,
   pending,
@@ -83,6 +94,7 @@ export function KindTableView({
   testId,
 }: {
   table: KindTable;
+  channels?: readonly ChatChannel[];
   counts: boolean;
   fold: boolean;
   pending: CellWrite | undefined;
@@ -93,7 +105,7 @@ export function KindTableView({
   const t = useTranslations("notifications.channels");
   const ids = useId();
   const kindName = useKindName();
-  const channelName = useChannelName();
+  const channelName = useChannelName(channels);
   const [all, setAll] = useState(false);
   const folded = fold && !all ? table.groups.reduce((sum, group) => sum + group.rows.filter((row) => !shownAtFirst(row)).length, 0) : 0;
   const width = 1 + (counts ? 1 : 0) + table.columns.length;
@@ -112,7 +124,10 @@ export function KindTableView({
             ) : null}
             {table.columns.map((column) => (
               <TableHead key={column} scope="col" className="w-48 px-3 text-xs" data-testid="tier-column" data-channel={column}>
-                {channelName(column)}
+                <span className="inline-flex items-center gap-1.5">
+                  <ChannelMark channel={column} channels={channels} className="size-3.5" />
+                  {channelName(column)}
+                </span>
               </TableHead>
             ))}
           </TableRow>
@@ -176,14 +191,23 @@ export function KindTableView({
   );
 }
 
-function ChannelImpact({ channel, impact, state }: { channel: string; impact: Impact; state: { text: string; linked: boolean } | null }) {
+function ChannelImpact({
+  channel,
+  channels,
+  impact,
+  state,
+}: {
+  channel: string;
+  channels: readonly ChatChannel[];
+  impact: Impact;
+  state: { text: string; linked: boolean } | null;
+}) {
   const t = useTranslations("notifications.channels");
-  const channelName = useChannelName();
-  const Icon = channel === PUSH_CHANNEL ? BellRing : MessageCircle;
+  const channelName = useChannelName(channels);
   return (
     <li className="flex min-w-0 flex-col gap-2 rounded-md border bg-card px-4 py-3 shadow-raised" data-testid="channel-card" data-channel={channel}>
       <div className="flex min-w-0 items-center gap-2">
-        <Icon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+        <ChannelMark channel={channel} channels={channels} />
         <h3 className="min-w-0 flex-1 truncate text-sm font-semibold text-foreground">{channelName(channel)}</h3>
         {state ? (
           <Badge variant={state.linked ? "success" : "secondary"} data-testid="channel-state">
@@ -217,6 +241,7 @@ export function ChannelCards({ settings, devices }: { settings: NotificationSett
           <ChannelImpact
             key={column}
             channel={column}
+            channels={settings.channels ?? []}
             impact={impact[column]}
             state={column !== PUSH_CHANNEL ? { text: t("linked"), linked: true } : devices === null ? null : { text: t("devices", { count: devices }), linked: devices > 0 }}
           />
@@ -226,10 +251,10 @@ export function ChannelCards({ settings, devices }: { settings: NotificationSett
   );
 }
 
-function useCellWrite() {
+function useCellWrite(channels: readonly ChatChannel[]) {
   const t = useTranslations("notifications.channels");
   const kindName = useKindName();
-  const channelName = useChannelName();
+  const channelName = useChannelName(channels);
   return useSettingsWrite<CellWrite>({
     body: ({ column, kind, tier }) => cellBody(column, kind, tier),
     saved: ({ column, kind, tier }) => t("saved", { channel: channelName(column), kind: kindName(kind), tier: t(`tier.${tier}`) }),
@@ -239,7 +264,8 @@ function useCellWrite() {
 
 export function ChannelsCard({ settings, className }: { settings: NotificationSettings; className?: string }) {
   const t = useTranslations("notifications.channels");
-  const write = useCellWrite();
+  const channels = settings.channels ?? [];
+  const write = useCellWrite(channels);
   const reset = useSettingsWrite<null>({
     body: () => resetBody(kindTable(settings.channel_tiers ?? [], settings.tiers)) ?? {},
     saved: () => t("resetDone"),
@@ -259,7 +285,7 @@ export function ChannelsCard({ settings, className }: { settings: NotificationSe
       }
     >
       <p className="border-b px-4 py-2.5 text-[13px] leading-[18px] text-pretty text-muted-foreground">{t("legend")}</p>
-      <KindTableView table={table} counts fold pending={write.pending} onChange={write.write} testId="kind-table" />
+      <KindTableView table={table} channels={channels} counts fold pending={write.pending} onChange={write.write} testId="kind-table" />
     </SettingsCard>
   );
 }

@@ -136614,6 +136614,38 @@
           ],
           "title": "ChatCandidate"
         },
+        "ChatChannel": {
+          "properties": {
+            "kind": {
+              "type": "string",
+              "title": "Kind",
+              "description": "a kind of chat channel the hub sends, as notification_channels holds it"
+            },
+            "title": {
+              "type": "string",
+              "title": "Title",
+              "description": "its name as the plugin that contributes it gives it, else its kind"
+            },
+            "icon": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Icon",
+              "description": "its logo as that plugin gives it, a data URI of an SVG or PNG image; null: none"
+            }
+          },
+          "type": "object",
+          "required": [
+            "kind",
+            "title"
+          ],
+          "title": "ChatChannel"
+        },
         "ChatCreate": {
           "properties": {
             "title": {
@@ -167071,6 +167103,14 @@
               "title": "Channel Projects",
               "description": "each project the member holds a grant on, and whether its notifications reach their chat channels"
             },
+            "channels": {
+              "items": {
+                "$ref": "#/components/schemas/ChatChannel"
+              },
+              "type": "array",
+              "title": "Channels",
+              "description": "each kind of chat channel the hub sends, with its title and logo"
+            },
             "watch": {
               "type": "string",
               "enum": [
@@ -181096,6 +181136,14 @@
             "project": {
               "type": "string",
               "title": "Project"
+            },
+            "channels": {
+              "items": {
+                "$ref": "#/components/schemas/ChatChannel"
+              },
+              "type": "array",
+              "title": "Channels",
+              "description": "each kind of chat channel the hub sends, with its title and logo"
             },
             "channel_tiers": {
               "items": {
