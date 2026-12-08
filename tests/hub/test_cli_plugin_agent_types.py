@@ -23,6 +23,7 @@ TRIAGER = {
     "enabled_by": "ada",
     "enabled_at": "2026-11-08T08:00:00Z",
     "disabled_at": None,
+    "profile_text": "edited",
 }
 PLUGIN = {
     "name": "lumen-qa",
@@ -47,6 +48,8 @@ class FakeHub:
             return PLUGIN
         if path.endswith("/enable"):
             return {**PLUGIN, "records_level": (body or {}).get("records_level")}
+        if path.endswith("/sync"):
+            return {**TRIAGER, "profile_text": "matches"}
         if method == "DELETE":
             return {**TRIAGER, "enabled": False, "disabled_at": "2026-11-08T09:00:00Z"}
         return {**TRIAGER, **(body or {})}
@@ -69,7 +72,7 @@ def test_agent_type_list_enable_and_disable_call_the_routes_of_the_project(fake_
     assert run_cli("agent-type", "list", "--project", "northwind") == 0
     printed = capsys.readouterr().out
     assert "lumen-qa  qa    @qa-northwind  enabled" in printed and "$20.00" in printed and "not enabled" in printed
-    assert "MIN RUN" in printed and "$1.00" in printed
+    assert "MIN RUN" in printed and "$1.00" in printed and "PROFILE" in printed and printed.rstrip().endswith("edited")
     assert run_cli("agent-type", "list", "--project", "northwind", "--json") == 0
     assert [item["name"] for item in json.loads(capsys.readouterr().out)] == ["qa", "dev"]
     argv = ("agent-type", "enable", "lumen-qa", "qa", "--project", "northwind", "--run-as", "@ada", "--daily-usd", "20")
@@ -77,6 +80,8 @@ def test_agent_type_list_enable_and_disable_call_the_routes_of_the_project(fake_
     assert "as @qa-northwind: its runs go under ada, at most $20.00 in 24 hours" in capsys.readouterr().out
     assert run_cli("agent-type", "disable", "lumen-qa", "qa", "--project", "northwind") == 0
     assert "Turned agent type qa of plugin lumen-qa off for project northwind" in capsys.readouterr().out
+    assert run_cli("agent-type", "sync", "lumen-qa", "qa", "--project", "northwind", "--force") == 0
+    assert "@qa-northwind, the profile of agent type qa" in capsys.readouterr().out
     assert fake_hub.calls == [
         ("GET", "/v1/projects/northwind/agent-types", None),
         ("GET", "/v1/projects/northwind/agent-types", None),
@@ -86,6 +91,7 @@ def test_agent_type_list_enable_and_disable_call_the_routes_of_the_project(fake_
             {"run_as": "ada", "daily_usd": 20.0, "handle": "qa-northwind"},
         ),
         ("DELETE", "/v1/projects/northwind/agent-types/lumen-qa/qa", None),
+        ("POST", "/v1/projects/northwind/agent-types/lumen-qa/qa/sync", {"force": True}),
     ]
     with pytest.raises(SystemExit):
         run_cli("agent-type", "enable", "lumen-qa", "qa", "--project", "northwind", "--daily-usd", "20")

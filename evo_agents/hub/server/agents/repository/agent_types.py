@@ -1,6 +1,6 @@
-"""The SQL of the agent types a project enables: the enabled rows with their profile's handle and members' logins,
-the usage of an agent type's runs, the member a type's runs go under, the handles taken, and the enable and the turning
-off of a type."""
+"""The SQL of the agent types a project enables: the enabled rows with their profile's handle, text and members'
+logins, every project's rows of one plugin and the manifests of its versions, the usage of a type's runs, the member its
+runs go under, the handles taken, and the enable and the turning off of a type."""
 
 from __future__ import annotations
 
@@ -33,6 +33,9 @@ def rows(project_id: int):
             t.c.disabled_at,
             ap.c.handle,
             ap.c.deleted_at.label("profile_deleted_at"),
+            ap.c.name.label("profile_name"),
+            ap.c.description.label("profile_description"),
+            ap.c.instructions.label("profile_instructions"),
         )
         .join_from(t, ap, ap.c.id == t.c.profile_id)
         .join(runner, runner.c.id == t.c.run_as)
@@ -49,6 +52,23 @@ async def enabled_type(conn: AsyncConnection, project_id: int, plugin_id: int, n
     t = tables.project_agent_types
     query = rows(project_id).where(t.c.plugin_id == plugin_id, t.c.name == name)
     return (await conn.execute(query.with_for_update(of=t) if lock else query)).one_or_none()
+
+
+async def plugin_types(conn: AsyncConnection, plugin_id: int) -> list:
+    t, ap, p = tables.project_agent_types, tables.agent_profiles, tables.projects
+    query = (
+        select(t.c.project_id, p.c.name.label("project"), t.c.name, t.c.enabled_by, ap.c.handle)
+        .join_from(t, ap, ap.c.id == t.c.profile_id)
+        .join(p, p.c.id == t.c.project_id)
+        .where(t.c.plugin_id == plugin_id, ap.c.deleted_at.is_(None))
+        .order_by(t.c.id)
+    )
+    return list(await conn.execute(query))
+
+
+async def manifests(conn: AsyncConnection, plugin_id: int) -> list[dict]:
+    v = tables.plugin_versions
+    return list((await conn.execute(select(v.c.manifest).where(v.c.plugin_id == plugin_id))).scalars())
 
 
 async def recent_usages(conn: AsyncConnection, agent_type_id: int) -> list:

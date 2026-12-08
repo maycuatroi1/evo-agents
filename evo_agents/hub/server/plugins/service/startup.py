@@ -9,6 +9,7 @@ import logging
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
 from evo_agents.hub.server import audit
+from evo_agents.hub.server.agents.service import agent_types
 from evo_agents.hub.server.notifications.service.notifier import NOTIFIER
 from evo_agents.hub.server.plugins.models.store import ADMIN_PAGE, IMAGE, NOTICE
 from evo_agents.hub.server.plugins.repository import store as repository
@@ -84,6 +85,8 @@ async def _record_image_plugin(conn: AsyncConnection, plugin) -> bool:
         if manifest.per_project() and not builtin:
             target = f"plugin:{manifest.id}@{manifest.version} via={IMAGE}"
             await audit.record(conn, actor_id=None, token_id=None, action=audit.PLUGIN_INSTALL, target=target)
+    known = [version.manifest for version in held] + [manifest.data]
+    await agent_types.follow_manifest(conn, row.id, manifest.id, manifest.data, known, None)  # pyright: ignore[reportOptionalMemberAccess]
     return True
 
 

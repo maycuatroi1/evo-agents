@@ -1,5 +1,5 @@
-"""The routes of the agent types of plugins in a project: GET /v1/projects/{p}/agent-types, and PUT and DELETE
-.../agent-types/{plugin}/{name}; ``evo_agents.hub.server.agents.service.agent_types`` says the rules."""
+"""The routes of the agent types of plugins in a project: GET /v1/projects/{p}/agent-types, PUT and DELETE
+.../agent-types/{plugin}/{name} and POST .../sync; ``evo_agents.hub.server.agents.service.agent_types`` says the rules."""
 
 from __future__ import annotations
 
@@ -12,6 +12,7 @@ from evo_agents.hub.server.agents.models.agent_types import (
     WRITE_REFUSALS,
     AgentType,
     AgentTypeIn,
+    AgentTypeSync,
     PluginName,
     TypeName,
 )
@@ -48,4 +49,15 @@ async def disable_agent_type(
     """Turn agent type ``name`` of ``plugin`` off in the project: the plugin's tasks are refused; its profile stays."""
     view = await service.disable(request.app.state.engine, user, project, plugin, name)
     log.info("agent type turned off", extra={"project": project, "plugin": plugin, "agent_type": name})
+    return view
+
+
+@router.post("/{project}/agent-types/{plugin}/{name}/sync", response_model=AgentType, responses=WRITE_REFUSALS)
+async def sync_agent_type(
+    request: Request, project: ProjectName, plugin: PluginName, name: TypeName, body: AgentTypeSync, user: CurrentUser
+) -> AgentType:
+    """Write the installed manifest's name, description and instructions as the profile's next version; a profile
+    edited by hand refuses it (409) unless ``force``."""
+    view = await service.sync(request.app.state.engine, user, project, plugin, name, force=body.force)
+    log.info("agent type profile synced", extra={"project": project, "plugin": plugin, "agent_type": name})
     return view

@@ -25,6 +25,7 @@ AGENT_TYPE_KEYS = (
     "enabled_by",
     "enabled_at",
     "disabled_at",
+    "profile_text",
 )
 PROJECT = Arg("--project", metavar="PROJECT", required=True, help="the project")
 NAMED = (
@@ -45,6 +46,9 @@ class AgentTypes(ProjectResource):
 
     def disable(self, plugin: str, name: str) -> dict:
         return call_object(self.hub, "DELETE", self.path(plugin, name))
+
+    def sync(self, plugin: str, name: str, force: bool) -> dict:
+        return call_object(self.hub, "POST", self.path(plugin, name, "sync"), {"force": force})
 
 
 def state_of(item: dict) -> str:
@@ -76,6 +80,7 @@ def agent_type_row(item: dict) -> tuple:
         usd(item["daily_usd"]),
         usd(item["effective_min_run_usd"]),
         usd(item["spent_usd"]),
+        item.get("profile_text") or "-",
     )
 
 
@@ -84,7 +89,7 @@ class ListAgentTypes(HubCommand):
     help = "the agent types the plugins a project enabled contribute, and how"
     arguments = (PROJECT,)
     output = returns_array(*AGENT_TYPE_KEYS, schema="AgentType")
-    columns = ("PLUGIN", "NAME", "HANDLE", "STATE", "RUN AS", "DAILY CAP", "MIN RUN", "SPENT 24H")
+    columns = ("PLUGIN", "NAME", "HANDLE", "STATE", "RUN AS", "DAILY CAP", "MIN RUN", "SPENT 24H", "PROFILE")
 
     def run(self, ctx: HubContext) -> Result:
         found = AgentTypes.of(ctx).list()
@@ -140,10 +145,31 @@ class DisableAgentType(HubCommand):
         )
 
 
+class SyncAgentType(HubCommand):
+    name = "sync"
+    help = "write the installed manifest's name, description and instructions as the type's profile's next version"
+    arguments = (
+        *NAMED,
+        Arg("--force", action="store_true", help="replace a profile an admin edited by hand too"),
+    )
+    output = returns_object(*AGENT_TYPE_KEYS, schema="AgentType")
+
+    def run(self, ctx: HubContext) -> Result:
+        args = ctx.args
+        found = AgentTypes.of(ctx).sync(args.plugin, args.name, args.force)
+        return Result(
+            found,
+            Text(
+                f"@{found['handle']}, the profile of agent type {args.name} of plugin {args.plugin} in project "
+                f"{args.project}, has the installed manifest's name, description and instructions."
+            ),
+        )
+
+
 AGENT_TYPE = Group(
     "agent-type",
-    "the agent types of a project's plugins: list, enable, turn off",
-    [ListAgentTypes(), EnableAgentType(), DisableAgentType()],
+    "the agent types of a project's plugins: list, enable, turn off, sync its profile",
+    [ListAgentTypes(), EnableAgentType(), DisableAgentType(), SyncAgentType()],
     dest="agent_type_command",
 )
 

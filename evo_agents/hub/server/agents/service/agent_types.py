@@ -1,8 +1,10 @@
-"""The agent types the enabled plugins of a project contribute, and how the project enables each."""
+"""The agent types the enabled plugins of a project contribute, how the project enables each, and how each profile's
+text follows the installed manifest unless an admin edited it by hand."""
 
 from __future__ import annotations
 
 import re
+from collections.abc import Iterable
 
 from fastapi import Request
 from pydantic import ValidationError
@@ -12,24 +14,67 @@ from evo_agents.hub import profiles
 from evo_agents.hub.curator import core as curator
 from evo_agents.hub.plugin.calls import enabled_in, enabled_plugins
 from evo_agents.hub.server import audit
-from evo_agents.hub.server.agents.models.agent_types import MAX_HANDLE, NOTHING, POINT, AgentType, AgentTypeIn
+from evo_agents.hub.server.agents.models.agent_types import (
+    BEHIND,
+    EDITED,
+    MATCHES,
+    MAX_HANDLE,
+    NOTHING,
+    POINT,
+    AgentType,
+    AgentTypeIn,
+    ProfileText,
+)
 from evo_agents.hub.server.agents.models.packs import AgentPackPin
 from evo_agents.hub.server.agents.models.profiles import AgentPermissions
 from evo_agents.hub.server.agents.repository import agent_types as repository
 from evo_agents.hub.server.agents.repository.profiles import insert_profile
 from evo_agents.hub.server.agents.service.packs import pinned
+from evo_agents.hub.server.agents.service.profiles import new_version
 from evo_agents.hub.server.base.auditor import Auditor
 from evo_agents.hub.server.base.errors import Conflict, Forbidden, NotFound, Unprocessable
 from evo_agents.hub.server.base.unit_of_work import UnitOfWork
-from evo_agents.hub.server.profile_store import create_pool, write_version
+from evo_agents.hub.server.profile_store import Profile, by_handle, create_pool, write_version
 from evo_agents.hub.server.project_registry.models.projects import PRINTABLE, ProjectAccess
 from evo_agents.hub.server.project_registry.service.access import project_access
 from evo_agents.hub.server.security import Principal, holds
 from evo_agents.hub.tasks import runs as task_runs
 
+TEXT = ("name", "description", "instructions")
+
 
 def contributed(manifest: dict, name: str) -> dict | None:
     return next((item for item in (manifest.get("contributes") or {}).get(POINT, ()) if item["name"] == name), None)
+
+
+def template_text(item: dict) -> dict[str, str]:
+    template = item.get("profile") or {}
+    name = (template.get("name") or item.get("title") or item["name"])[: profiles.MAX_NAME_CHARS]
+    if not re.fullmatch(PRINTABLE, name):
+        name = item["name"]
+    return {
+        "name": name,
+        "description": template.get("description") or "",
+        "instructions": template.get("instructions") or "",
+    }
+
+
+def text_state(current: dict[str, str], item: dict, known: Iterable[dict]) -> ProfileText:
+    if current == template_text(item):
+        return MATCHES
+    for manifest in known:
+        earlier = contributed(manifest, item["name"])
+        if earlier is not None and template_text(earlier) == current:
+            return BEHIND
+    return EDITED
+
+
+def profile_text(profile: Profile) -> dict[str, str]:
+    return {key: getattr(profile, key) for key in TEXT}
+
+
+def row_text(row) -> dict[str, str]:
+    return {key: getattr(row, f"profile_{key}") for key in TEXT}
 
 
 def _admin(access: ProjectAccess, doing: str) -> None:
@@ -66,7 +111,7 @@ async def enabled_type(conn: AsyncConnection, project_id: int, plugin_id: int, n
     return await repository.enabled_type(conn, project_id, plugin_id, name, lock=lock)
 
 
-def _view(plugin: str, item: dict, row, spent: float) -> AgentType:
+def _view(plugin: str, item: dict, row, spent: float, text: ProfileText | None = None) -> AgentType:
     environment = item.get("environment")
     return AgentType(
         plugin=plugin,
@@ -89,7 +134,18 @@ def _view(plugin: str, item: dict, row, spent: float) -> AgentType:
         enabled_by=row.enabled_by if row is not None else None,
         enabled_at=row.enabled_at if row is not None else None,
         disabled_at=row.disabled_at if row is not None else None,
+        profile_text=text,
     )
+
+
+async def _row_state(conn: AsyncConnection, plugin_id: int, item: dict, row, known: dict[int, list[dict]]):
+    if row is None or row.profile_deleted_at is not None:
+        return None
+    if row_text(row) == template_text(item):
+        return MATCHES
+    if plugin_id not in known:
+        known[plugin_id] = await repository.manifests(conn, plugin_id)
+    return text_state(row_text(row), item, known[plugin_id])
 
 
 async def list_types(engine: AsyncEngine, user: Principal, project: str) -> list[AgentType]:
@@ -98,12 +154,13 @@ async def list_types(engine: AsyncEngine, user: Principal, project: str) -> list
         if access.role is None:
             raise Forbidden(f"reading the agent types of project {project} needs a grant on it")
         rows = {(row.plugin_id, row.name): row for row in await repository.project_types(conn, access.project_id)}
-        found = []
+        found, known = [], {}
         for plugin in await enabled_plugins(conn, access.project_id):
             for item in (plugin.manifest.get("contributes") or {}).get(POINT, ()):
                 row = rows.get((plugin.id, item["name"]))
                 spent = await type_spend(conn, row.id) if row is not None else 0.0
-                found.append(_view(plugin.name, item, row, spent))
+                text = await _row_state(conn, plugin.id, item, row, known)
+                found.append(_view(plugin.name, item, row, spent, text))
         return found
 
 
@@ -164,17 +221,11 @@ async def _handle(conn: AsyncConnection, access: ProjectAccess, plugin: str, ite
 async def _create_profile(
     conn: AsyncConnection, user, access: ProjectAccess, plugin: str, item: dict, hub: str, wanted: str | None
 ) -> int:
-    template = item["profile"]
     handle = await _handle(conn, access, plugin, item, wanted)
-    name = (template.get("name") or item.get("title") or item["name"])[: profiles.MAX_NAME_CHARS]
-    if not re.fullmatch(PRINTABLE, name):
-        name = item["name"]
     pins = [AgentPackPin(plugin=plugin, name=pack) for pack in item.get("packs") or ()]
     values = {
         "handle": handle,
-        "name": name,
-        "description": template.get("description") or "",
-        "instructions": template.get("instructions") or "",
+        **template_text(item),
         "color": profiles.default_color(handle),
         "avatar_sha256": None,
         "is_default": False,
@@ -195,6 +246,35 @@ async def _create_profile(
 
 def _target(access: ProjectAccess, plugin: str, name: str) -> str:
     return f"{access.name}/plugin:{plugin} agent-type:{name}"
+
+
+async def _write_text(
+    auditor: Auditor, profile: Profile, item: dict, plugin: str, installed: str, changed_by: int
+) -> None:
+    changes = {key: value for key, value in template_text(item).items() if getattr(profile, key) != value}
+    if not changes:
+        return
+    version = await new_version(auditor.conn, profile, changes, changed_by)
+    fields = ",".join(sorted(changes))
+    target = f"{profile.project}/@{profile.handle} v{version} fields={fields} from=plugin:{plugin}@{installed}"
+    await auditor.record(audit.AGENT_UPDATE, target)
+
+
+async def follow_manifest(
+    conn: AsyncConnection, plugin_id: int, plugin: str, manifest: dict, known: list[dict], user: Principal | None
+) -> list[str]:
+    followed = []
+    for row in await repository.plugin_types(conn, plugin_id):
+        item = contributed(manifest, row.name)
+        if item is None:
+            continue
+        profile = await by_handle(conn, row.handle, lock=True)
+        if profile is None or text_state(profile_text(profile), item, known) != BEHIND:
+            continue
+        changed_by = user.user_id if user is not None else row.enabled_by
+        await _write_text(Auditor(conn, row.project_id, user), profile, item, plugin, manifest["version"], changed_by)
+        followed.append(f"{row.project}/@{row.handle}")
+    return followed
 
 
 def _kept_profile(row, body: AgentTypeIn, plugin: str, name: str, project: str) -> None:
@@ -225,11 +305,11 @@ async def enable(
         row = await repository.enabled_type(conn, access.project_id, enabled.id, name, lock=True)
         _kept_profile(row, body, plugin, name, project)
         hub = request.app.state.hub_version
-        profile_id = (
-            row.profile_id
-            if row is not None
-            else await _create_profile(conn, user, access, plugin, item, hub, body.handle)
-        )
+        if row is None:
+            profile_id = await _create_profile(conn, user, access, plugin, item, hub, body.handle)
+        else:
+            profile_id = row.profile_id
+            await _follow_one(conn, user, access, enabled, item, row.handle, force=False)
         values = {"profile_id": profile_id, "run_as": run_as, "daily_usd": body.daily_usd}
         if body.min_run_usd is not None:
             values["min_run_usd"] = body.min_run_usd
@@ -241,7 +321,45 @@ async def enable(
         if body.min_run_usd is not None:
             said += f" min-run-usd={body.min_run_usd}"
         await Auditor.of(conn, user, access).record(audit.AGENT_TYPE_ENABLE, _target(access, plugin, name) + said)
-        return _view(plugin, item, row, await type_spend(conn, row.id))
+        return _view(
+            plugin, item, row, await type_spend(conn, row.id), await _row_state(conn, enabled.id, item, row, {})
+        )
+
+
+async def _follow_one(
+    conn: AsyncConnection, user: Principal, access: ProjectAccess, enabled, item: dict, handle: str, *, force: bool
+) -> ProfileText:
+    profile = await by_handle(conn, handle, lock=True)
+    assert profile is not None
+    state = text_state(profile_text(profile), item, await repository.manifests(conn, enabled.id))
+    if state == BEHIND or (state == EDITED and force):
+        auditor = Auditor.of(conn, user, access)
+        await _write_text(auditor, profile, item, enabled.name, enabled.installed_version, user.user_id)
+    return state
+
+
+async def sync(engine: AsyncEngine, user: Principal, project: str, plugin: str, name: str, *, force: bool) -> AgentType:
+    async with UnitOfWork(engine) as conn:
+        access = await project_access(conn, user, project)
+        _admin(access, "syncing the profile of an agent type")
+        enabled, item = await _contribution(conn, access, plugin, name)
+        row = await repository.enabled_type(conn, access.project_id, enabled.id, name, lock=True)
+        if row is None:
+            raise Conflict(
+                f"agent type {name} of plugin {plugin} has no profile in project {project}: enable it first; {NOTHING}"
+            )
+        if row.profile_deleted_at is not None:
+            raise Conflict(f"@{row.handle}, the profile of agent type {name}, was deleted: {NOTHING}")
+        state = await _follow_one(conn, user, access, enabled, item, row.handle, force=force)
+        if state == EDITED and not force:
+            raise Conflict(
+                f"@{row.handle} was edited by hand: its name, description or instructions are no version's of plugin "
+                f"{plugin}; sync with force (--force) to replace them with those of {plugin} "
+                f"{enabled.installed_version}; {NOTHING}"
+            )
+        row = await repository.enabled_type(conn, access.project_id, enabled.id, name)
+        assert row is not None
+        return _view(plugin, item, row, await type_spend(conn, row.id), MATCHES)
 
 
 async def disable(engine: AsyncEngine, user: Principal, project: str, plugin: str, name: str) -> AgentType:

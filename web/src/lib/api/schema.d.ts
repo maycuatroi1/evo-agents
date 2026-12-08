@@ -11192,6 +11192,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/projects/{project}/agent-types/{plugin}/{name}/sync": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Sync Agent Type
+         * @description Write the installed manifest's name, description and instructions as the profile's next version; a profile
+         *     edited by hand refuses it (409) unless ``force``.
+         */
+        post: operations["sync_agent_type_v1_projects__project__agent_types__plugin___name__sync_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/projects/{project}/browser-identities": {
         parameters: {
             query?: never;
@@ -17258,6 +17279,11 @@ export interface components {
             enabled_at: string | null;
             /** Disabled At */
             disabled_at: string | null;
+            /**
+             * Profile Text
+             * @description how the profile's name, description and instructions stand to the installed manifest: matches; behind, an earlier manifest's, which the next plugin upgrade, enable or sync replaces; edited by hand, which only a sync with force replaces. null: no profile yet
+             */
+            profile_text?: ("matches" | "behind" | "edited") | null;
         };
         /**
          * AgentTypeIn
@@ -17284,6 +17310,18 @@ export interface components {
              * @description the handle of the profile the first enable makes; none: the template's, or <template's>-<project> when another agent of the hub holds it. A handle never changes, so a later enable names the profile's or none
              */
             handle?: string | null;
+        };
+        /**
+         * AgentTypeSync
+         * @description Write the installed manifest's name, description and instructions as the profile's next version.
+         */
+        AgentTypeSync: {
+            /**
+             * Force
+             * @description replace a profile edited by hand too; without it, an edited profile refuses the sync (409)
+             * @default false
+             */
+            force: boolean;
         };
         /** AgentVersion */
         AgentVersion: {
@@ -99512,6 +99550,81 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentType"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    sync_agent_type_v1_projects__project__agent_types__plugin___name__sync_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project: string;
+                /** @description the plugin's id */
+                plugin: string;
+                /** @description the agent type, as the manifest names it */
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AgentTypeSync"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {
