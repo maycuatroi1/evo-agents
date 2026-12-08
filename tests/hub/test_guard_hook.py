@@ -66,6 +66,22 @@ def test_a_body_file_and_the_commits_of_a_push_are_read_too(repo, tmp_path):
     assert "lumen ops" in guard_hook.check_command(POLICY, "git push origin main", str(repo))
 
 
+def test_a_push_that_deletes_a_branch_reads_no_commit_and_runs(repo):
+    (repo / "b").write_text("lumen ops\n")
+    git(repo, "add", ".")
+    git(repo, "commit", "-q", "-m", "b")
+    for command in (
+        "git push origin --delete old",
+        "git push origin -d old 2>&1",
+        "git push --delete origin old new",
+        "git push origin :refs/heads/old",
+        "git push -o ci.skip origin :old",
+    ):
+        assert guard_hook.check_command(POLICY, command, str(repo)) is None, command
+    assert "lumen ops" in guard_hook.check_command(POLICY, "git push origin :old main 2>&1", str(repo))
+    assert "lumen ops" in guard_hook.check_command(POLICY, "git push -o ci.skip origin main", str(repo))
+
+
 def test_a_repo_that_declares_en_denies_a_vietnamese_pr_or_commit_message(repo):
     policy = Policy(targets=["github.com/acme/public"], languages={"github.com/acme/public": "en"})
     assert "not in en" in guard_hook.check_command(policy, 'gh pr create --title "Sửa guard" --body b', str(repo))

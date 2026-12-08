@@ -78,6 +78,10 @@ def _clip(text: str) -> str:
     return text if len(raw) <= MAX_TEXT_BYTES else raw[:MAX_TEXT_BYTES].decode(errors="ignore")
 
 
+def no_commit(source: str | None) -> bool:
+    return not source or (len(source) in (40, 64) and not source.strip("0"))
+
+
 def outgoing(cwd: str | os.PathLike, source: str, *, remote: str | None = None, base: str | None = None) -> str:
     messages, lines = outgoing_parts(cwd, source, remote=remote, base=base)
     return _clip("\n".join(messages + lines))
@@ -86,7 +90,9 @@ def outgoing(cwd: str | os.PathLike, source: str, *, remote: str | None = None, 
 def outgoing_parts(
     cwd: str | os.PathLike, source: str, *, remote: str | None = None, base: str | None = None
 ) -> tuple[list[str], list[str]]:
-    if base and base != ZERO and _repo(cwd).ok("cat-file", "-e", f"{base}^{{commit}}"):
+    if no_commit(source):
+        return [], []
+    if not no_commit(base) and _repo(cwd).ok("cat-file", "-e", f"{base}^{{commit}}"):
         since = [f"{base}..{source}"]
     else:  # a remote given as a URL matches no ref, so every commit of source is read
         since = [source, "--not", f"--remotes={remote or push_remote(cwd)}"]
@@ -145,11 +151,9 @@ def check_push(
     if not policy.guards(url):
         return
     for local_ref, local_sha, remote_ref, remote_sha in updates:
-        if local_sha == ZERO:
+        if no_commit(local_sha):
             continue
-        messages, lines = outgoing_parts(
-            cwd, local_sha, remote=remote or url, base=remote_sha if remote_sha != ZERO else None
-        )
+        messages, lines = outgoing_parts(cwd, local_sha, remote=remote or url, base=remote_sha)
         check_sent(policy, url, remote_ref, messages, lines, f"the push of {local_ref} to {url}")
 
 
