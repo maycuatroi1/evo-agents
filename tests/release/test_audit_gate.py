@@ -67,6 +67,11 @@ def test_a_critical_web_advisory_fails_a_high_one_is_an_annotation_and_an_ignore
     (tmp_path / "error.json").write_text(json.dumps({"error": {"code": "ERR_PNPM_AUDIT_NO_LOCKFILE"}}))
     assert gate("web", str(tmp_path / "error.json")).returncode == 1, "no report is no pass"
 
+    (tmp_path / "empty.json").write_text("")
+    empty = gate("web", str(tmp_path / "empty.json"), "--annotate-only")
+    assert empty.returncode == 1 and "::error::pnpm audit gave no JSON report" in empty.stdout
+    assert "Traceback" not in empty.stderr
+
 
 def test_release_and_images_publish_only_after_the_audit_which_runs_on_no_pull_request_or_main():
     audit = yaml.safe_load((WORKFLOWS / "audit.yml").read_text())

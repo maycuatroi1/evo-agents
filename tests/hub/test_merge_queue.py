@@ -17,6 +17,7 @@ from sqlalchemy import func, insert, select, update
 
 from evo_agents.hub.merge import gate as merge_gate
 from evo_agents.hub.server.merge.service import gate as queue
+from evo_agents.hub.server.merge.service import turn as merge_turn
 from evo_agents.hub.tables import core as tables
 from tests.hub.fake_gitlab import sha_of
 from tests.hub.live import sql
@@ -388,6 +389,40 @@ def test_merge_queue_two_passes_at_once_never_give_two_merge_requests_of_a_branc
     q = tables.merge_queue
     with pytest.raises(errors.UniqueViolation, match="merge_queue_turn_key"):
         sql(world.db, update(q).values(state="testing").where(q.c.iid == 3))
+
+
+def test_merge_queue_a_pass_that_read_the_turn_before_another_merged_it_does_not_send_it_back(world, monkeypatch):
+    first, second = two_ready(world)
+    labeled(world, "fix/three", "Fix three")
+    gate_pass(world)
+    judge_next(world)
+    green(world, first)
+    state = world.client.app.state
+    target_moved, merged = merge_turn.Turn.target_moved, merge_turn.Turn.merged
+    reads = []
+
+    async def stale(self, row, mr):
+        reads.append(row.id)
+        if len(reads) == 1:
+            await asyncio.sleep(0.5)
+        return await target_moved(self, row, mr)
+
+    async def late(self, row_id, mr):
+        await asyncio.sleep(2.0)
+        return await merged(self, row_id, mr)
+
+    monkeypatch.setattr(merge_turn.Turn, "target_moved", stale)
+    monkeypatch.setattr(merge_turn.Turn, "merged", late)
+
+    async def both():
+        advance = partial(queue.advance, state.engine, state.sealer, transport=world.fake.transport())
+        return await asyncio.gather(advance(), advance())
+
+    passes = world.client.portal.call(both)
+    assert sum(found.get("merged", 0) for found in passes) == 1, passes
+    assert "closed" not in passes[0] and "closed" not in passes[1], passes
+    entries = by_iid(world)
+    assert entries[1]["state"] == "merged" and world.project.branches["dev"] == first.sha
 
 
 def test_merge_queue_hold_until_uat_check_waits_for_the_merge_before_to_pass_its_check(world):

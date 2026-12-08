@@ -176,7 +176,7 @@ class Turn:
     async def testing(self, row, mr: MergeRequest) -> bool:
         moved = await self.target_moved(row, mr)
         if moved is not None:
-            return await self.again(row.id, moved)
+            return await self.again(row, moved)
         missing = await self.found.repo_check()
         if missing:
             async with self.engine.begin() as conn:
@@ -274,7 +274,7 @@ class Turn:
         except NotMergeable as exc:
             moved = await self.target_moved(row, mr)
             if moved is not None:
-                return await self.again(row.id, moved)
+                return await self.again(row, moved)
             if still_running(await self.gl.merge_request(self.path, row.iid)):
                 why = f"GitLab would not merge it yet ({exc.status}): a pipeline of its head still runs"
                 return await self.retest(row.id, why)
@@ -317,10 +317,10 @@ class Turn:
         await queue.set_row(conn, row.id, state="ready", reason=reason)
         await queue.record(conn, row, "queued", reason=reason, sha=row.head_sha, detail={"turn": "back"})
 
-    async def again(self, row_id: int, why: str) -> bool:
+    async def again(self, read, why: str) -> bool:
         async with self.engine.begin() as conn:
-            row = await queue.row_of(conn, row_id, lock=True)
-            if row is None or row.state not in merge_gate.TURN_STATES:
+            row = await queue.row_of(conn, read.id, lock=True)
+            if row is None or row.state != read.state:
                 return False
             if row.rebases > merge_gate.MAX_REBASES:
                 reason = merge_gate.turn_reason("rebase", f"{why}, after {row.rebases} rebases in a row")
