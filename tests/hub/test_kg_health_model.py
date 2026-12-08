@@ -539,6 +539,23 @@ def test_a_squashed_steps_answers_come_from_its_pull_request_or_the_paths_of_its
     assert kg_health_eval.evidence_pulls("see pull/7, PR 9 and #12; plan#3 is a step") == [7, 9, 12]
 
 
+def test_drop_stale_keeps_a_question_answered_in_a_source_whose_id_is_not_its_repo():
+    notes = [
+        {"id": f"notes:file:{p}", "kind": "File", "props": {"repo": "notes-harness", "path": p}}
+        for p in ("plans/a.yaml", "docs/b.md")
+    ]
+    commits = kg_health_eval.GraphCommits(FakeGraph([*squashed_graph().by_id.values(), *notes], {}))
+    harness = kg_health_eval.Question("h", "where", "where", "demo", "app", (("notes-harness", "docs/b.md"),))
+    mixed = kg_health_eval.Question(
+        "m", "where", "where", "demo", "app", (("notes-harness", "plans/a.yaml"), (None, "src/rank.py"))
+    )
+    gone = kg_health_eval.Question("g", "where", "where", "demo", "app", (("notes-harness", "docs/gone.md"),))
+    kept, skipped = kg_health_eval.drop_stale([harness, mixed, gone], commits, "demo")
+    assert [(q.id, q.files) for q in kept] == [("h", harness.files), ("m", mixed.files)]
+    assert [(s.step, s.reason) for s in skipped] == [("g", "stale_answers")]
+    assert commits.files("notes", ["docs/b.md"]) == ["docs/b.md"] and commits.files("app", ["docs/b.md"]) == []
+
+
 def test_the_eval_asks_the_holdout_part_of_the_set_of_its_project_and_scores_each_type():
     from evo_agents.kg.eval.core import HOLDOUT, Question, QuestionSet, split_of
 
