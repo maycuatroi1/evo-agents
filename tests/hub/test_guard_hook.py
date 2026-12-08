@@ -82,6 +82,25 @@ def test_a_push_that_deletes_a_branch_reads_no_commit_and_runs(repo):
     assert "lumen ops" in guard_hook.check_command(POLICY, "git push -o ci.skip origin main", str(repo))
 
 
+def test_a_push_may_delete_a_branch_whose_name_holds_a_private_name(repo):
+    for command in (
+        "git push origin --delete northwind-fix",
+        "git push origin -d 'lumen-ops' 2>&1",
+        "git push origin :refs/heads/northwind-fix",
+        "git push origin +:northwind-fix main",
+    ):
+        assert guard_hook.check_command(POLICY, command, str(repo)) is None, command
+    assert "northwind" in guard_hook.check_command(POLICY, "git push origin main:northwind-fix", str(repo))
+    assert "northwind" in guard_hook.check_command(POLICY, "git push -o northwind origin --delete old", str(repo))
+    chained = "git push origin --delete northwind-fix && gh pr comment 3 --body 'see northwind-fix'"
+    assert "northwind" in guard_hook.check_command(POLICY, chained, str(repo))
+    (repo / "b").write_text("lumen ops\n")
+    git(repo, "add", ".")
+    git(repo, "commit", "-q", "-m", "b")
+    pushes = "git push origin --delete northwind-fix && git push origin main"
+    assert "lumen ops" in guard_hook.check_command(POLICY, pushes, str(repo))
+
+
 def test_a_repo_that_declares_en_denies_a_vietnamese_pr_or_commit_message(repo):
     policy = Policy(targets=["github.com/acme/public"], languages={"github.com/acme/public": "en"})
     assert "not in en" in guard_hook.check_command(policy, 'gh pr create --title "Sửa guard" --body b', str(repo))

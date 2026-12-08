@@ -73,7 +73,7 @@ def _files(command: str, where: str) -> list[str]:
     return texts
 
 
-def _push_refs(rest: str) -> tuple[str | None, list[str]]:
+def _push_refs(rest: str) -> tuple[str | None, list[str], list[str]]:
     rest = REDIRECT.split(rest, maxsplit=1)[0]
     try:
         args = shlex.split(rest)
@@ -89,35 +89,45 @@ def _push_refs(rest: str) -> tuple[str | None, list[str]]:
             deleting = True
         elif not arg.startswith("-"):
             words.append(arg)
-    remote, specs = (words[0], [w.lstrip("+") for w in words[1:] if w != "tag"]) if words else (None, [])
+    remote, specs = (words[0], [w for w in words[1:] if w != "tag"]) if words else (None, [])
     if deleting:
-        return remote, []
+        return remote, [], specs
     if not specs:
-        return remote, ["HEAD"]
-    sources = [spec.split(":", 1)[0] for spec in specs if spec == ":" or not spec.startswith(":")]
-    return remote, [source or "HEAD" for source in sources]
+        return remote, ["HEAD"], []
+    deleted = [spec for spec in specs if spec.lstrip("+").startswith(":") and spec.lstrip("+") != ":"]
+    sources = [spec.lstrip("+").split(":", 1)[0] or "HEAD" for spec in specs if spec not in deleted]
+    return remote, sources, deleted
+
+
+def _without(text: str, words: list[str]) -> str:
+    for word in words:
+        text = re.sub(rf"(?<!\S)([\"']?){re.escape(word)}\1(?!\S)", "", text)
+    return text
 
 
 def check_command(policy: Policy, command: str, cwd: str) -> str | None:
-    committing, pushing, writing = COMMIT.search(command), PUSH.search(command), GH.search(command)
-    if not (committing or pushing or writing):
+    committing, pushes, writing = COMMIT.search(command), list(PUSH.finditer(command)), GH.search(command)
+    if not (committing or pushes or writing):
         return None
     where = _where(command, cwd)
     named = REPO_FLAG.search(command) if writing else None
     url = named["repo"] if named and policy.guards(named["repo"]) else None
-    if url is None and (committing or pushing or not named):
+    if url is None and (committing or pushes or not named):
         url = guard_check.guarded_remote(policy, where)
     if url is None:
         return None
-    texts = [command, *_files(command, where)]
+    shown, reads = command, []
+    for push in reversed(pushes):
+        remote, sources, deleted = _push_refs(push["rest"])
+        reads += [(source, remote) for source in sources]
+        shown = shown[: push.start("rest")] + _without(push["rest"], deleted) + shown[push.end("rest") :]
+    texts = [shown, *_files(command, where)]
     said = list(texts)
     try:
-        if pushing:
-            remote, sources = _push_refs(pushing["rest"])
-            for source in sources:
-                messages, lines = guard_check.outgoing_parts(where, source, remote=remote)
-                texts += [*messages, *lines]
-                said += messages
+        for source, remote in reads:
+            messages, lines = guard_check.outgoing_parts(where, source, remote=remote)
+            texts += [*messages, *lines]
+            said += messages
         guard_check.check_text(policy, "\n".join(texts), f"this command (it writes to {url})")
         guard_check.check_language(policy, url, "\n".join(said), f"this command (it writes to {url})")
         if writing:  # GitHub reads a mention in what gh writes, not in a commit message
