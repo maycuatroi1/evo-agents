@@ -1,7 +1,7 @@
 {
   "api_version": [
     1,
-    11
+    12
   ],
   "names": {
     "ANSWER_EVENT": {
@@ -172,6 +172,10 @@
           "default": null
         }
       ]
+    },
+    "BRIDGE_CHAT_KINDS": {
+      "kind": "constant",
+      "value": "('group', 'work', 'direct')"
     },
     "BRIDGE_EVENT": {
       "kind": "constant",

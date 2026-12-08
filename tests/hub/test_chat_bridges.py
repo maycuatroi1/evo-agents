@@ -229,6 +229,51 @@ def test_a_chat_admin_bridges_a_group_with_a_code_from_a_web_session_alone(north
 
 
 @on_pg
+def test_the_person_of_a_direct_chat_bridges_it_and_no_one_else_does(northwind):
+    client, db, headers = northwind.client, northwind.db, northwind.headers
+    channel_sink(db)
+    theirs = client.put(f"/v1/chats/direct/{PROJECT}", headers=headers["other"])
+    assert theirs.status_code == 201, theirs.text
+    chat_id = theirs.json()["id"]
+    assert bridge_code(client, chat_id, northwind.session.write).status_code == 404
+    other = core.web(client, db, OTHER)
+    assert bridge_code(client, chat_id, headers["other"]).status_code == 403
+    made = bridge_code(client, chat_id, other.write)
+    assert made.status_code == 201, made.text
+    assert core.said(client, text(f"/bridge {made.json()['code']}", group_id=ROOM)) == "bridged"
+    assert bridge_rows(db) == [(KIND, ROOM, None)]
+    a = tables.audit
+    ((target,),) = sql(db, select(a.c.target).where(a.c.action == "chat.bridge"))
+    assert target.startswith(f"chat:{chat_id} bridge:") and target.endswith(f"kind:{KIND}")
+    group = created(client, headers["owner"], title="Theirs too", agents=[PROJECT], people=[OTHER])
+    refused = bridge_code(client, group["id"], other.write)
+    assert refused.status_code == 403 and "admin role" in refused.json()["message"], refused.text
+    ((bridge_id,),) = sql(db, select(tables.chat_bridges.c.id))
+    path = f"/v1/chats/{chat_id}/bridges/{bridge_id}"
+    assert client.patch(path, json={"state": "paused"}, headers=headers["other"]).status_code == 200
+    assert client.delete(path, headers=headers["owner"]).status_code == 404
+    gone = client.delete(path, headers=headers["other"])
+    assert gone.status_code == 200 and gone.json()["bridges"] == [], gone.text
+    assert bridge_rows(db) == [(KIND, ROOM, "cli")]
+
+
+@on_pg
+def test_a_direct_chats_bridge_brings_its_persons_message_in_as_theirs(northwind):
+    client, db, headers = northwind.client, northwind.db, northwind.headers
+    channel_sink(db)
+    opened = client.put(f"/v1/chats/direct/{PROJECT}", headers=headers["owner"])
+    assert opened.status_code == 201, opened.text
+    chat_id = opened.json()["id"]
+    made = bridge_code(client, chat_id, northwind.session.write)
+    assert made.status_code == 201, made.text
+    assert core.said(client, text(f"/bridge {made.json()['code']}", group_id=ROOM)) == "bridged"
+    assert core.said(client, text("hello from the group", group_id=ROOM, message_id="d-1")) == "bridged_in"
+    messages = page(client, headers["owner"], chat_id)["messages"]
+    came = [m for m in messages if m["body"] == "hello from the group"]
+    assert len(came) == 1 and came[0]["via"] == KIND and came[0]["author"]["login"] == OWNER, came
+
+
+@on_pg
 def test_a_bridged_groups_message_comes_in_as_the_linked_member_and_goes_back_to_no_one(bridged):
     client, fake, chat = bridged.client, bridged.fake, bridged.chat
     assert core.said(client, text("ship it", group_id=ROOM, message_id="n-1")) == "bridged_in"

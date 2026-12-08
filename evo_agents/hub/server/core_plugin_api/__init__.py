@@ -1,4 +1,4 @@
-"""The API of the hub for core plugins, version 1.11: the one module a core plugin imports (``docs/plugins.md``,
+"""The API of the hub for core plugins, version 1.12: the one module a core plugin imports (``docs/plugins.md``,
 The core plugin API); ``__all__`` is the whole of it and ``tests/plugins/golden/core-plugin-api.json`` its surface."""
 
 from __future__ import annotations
@@ -10,6 +10,7 @@ from fastapi import Depends
 
 from evo_agents.hub.runs.core import NOTICE_AUDIENCE, NOTICE_GROUP, WATCHER
 from evo_agents.hub.server.base.models import Login
+from evo_agents.hub.server.chats.models.bridges import BRIDGED_KINDS as BRIDGE_CHAT_KINDS
 from evo_agents.hub.server.chats.repository.bridge_events import EVENT as BRIDGE_EVENT
 from evo_agents.hub.server.core_plugin_api.models.decision import (
     AcceptedRule,
@@ -257,7 +258,7 @@ from evo_agents.hub.server.notifications.models import (
 from evo_agents.hub.server.notifications.service.channels import Channel
 from evo_agents.hub.tables.areas.push import CHANNEL_TIERS as NOTICE_TIERS
 
-API_VERSION: tuple[int, int] = (1, 11)
+API_VERSION: tuple[int, int] = (1, 12)
 
 WebSession = Annotated[Session, Depends(web_session)]
 Caller = Annotated[Session, Depends(caller)]
@@ -296,6 +297,7 @@ __all__ = [
     "read_corrections",
     "read_review_queue",
     "read_run_failure",
+    "BRIDGE_CHAT_KINDS",
     "BRIDGE_EVENT",
     "AgentAnswer",
     "AgentQuestion",
