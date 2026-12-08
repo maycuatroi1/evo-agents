@@ -234,6 +234,21 @@ def test_a_push_to_the_guarded_remote_reads_a_commit_another_remote_has_other_re
     assert guard_check.hook("pre-push", ["origin", "git@github.com:acme/public.git"], stdin) == guard_check.REFUSED
 
 
+def test_a_branch_delete_sends_no_commit_and_the_pre_push_hook_lets_it_through(repo, policy_file, monkeypatch):
+    (repo / "c.txt").write_text("lumen ops\n")
+    git(repo, "add", ".")
+    git(repo, "commit", "-q", "-m", "work")
+    head = git(repo, "rev-parse", "HEAD").stdout.strip()
+    for source in ("", guard_check.ZERO, "0" * 64):
+        assert guard_check.outgoing_parts(repo, source, remote="origin") == ([], [])
+    monkeypatch.chdir(repo)
+    url = "git@github.com:acme/public.git"
+    deleted = f"(delete) {guard_check.ZERO} refs/heads/old {head}\n"
+    assert guard_check.hook("pre-push", ["origin", url], deleted) == 0
+    pushed = f"refs/heads/main {head} refs/heads/main {guard_check.ZERO}\n"
+    assert guard_check.hook("pre-push", ["origin", url], deleted + pushed) == guard_check.REFUSED
+
+
 def test_the_guard_refuses_a_push_when_git_fails_or_runs_out_of_time_git_fails(repo, policy_file, monkeypatch):
     from evo_agents.worker.gitops import PushRefused
     from evo_agents.worker.guards.policy import check_push

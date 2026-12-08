@@ -22,6 +22,9 @@ CD = re.compile(r"(?:^|[;&|(]\s*)cd\s+(?P<dir>\"[^\"]+\"|'[^']+'|[^\s;&|]+)")
 GIT_DIR = re.compile(r"\bgit\s+-C\s+(?P<dir>\"[^\"]+\"|'[^']+'|\S+)")
 REPO_FLAG = re.compile(r"(?:--repo[= ]|-R\s*)(?P<repo>[\w.-]+/[\w.-]+|\S+://\S+)")
 FILE_FLAG = re.compile(r"(?:--body-file|--notes-file|--file|-F)[= ](?P<file>\"[^\"]+\"|'[^']+'|[^\s;&|]+)")
+REDIRECT = re.compile(r"\s\d*[<>]")
+PUSH_VALUED = {"-o", "--push-option", "--receive-pack", "--exec"}
+DELETE_FLAGS = {"-d", "--delete"}
 
 
 def policy_path() -> Path:
@@ -70,14 +73,29 @@ def _files(command: str, where: str) -> list[str]:
     return texts
 
 
-def _push_source(rest: str) -> str:
+def _push_refs(rest: str) -> tuple[str | None, list[str]]:
+    rest = REDIRECT.split(rest, maxsplit=1)[0]
     try:
-        words = [w for w in shlex.split(rest) if not w.startswith("-")]
+        args = shlex.split(rest)
     except ValueError:
-        return "HEAD"
-    if len(words) < 2:
-        return "HEAD"
-    return words[1].split(":", 1)[0].lstrip("+") or "HEAD"
+        args = rest.split()
+    words, deleting, valued = [], False, False
+    for arg in args:
+        if valued:
+            valued = False
+        elif arg in PUSH_VALUED:
+            valued = True
+        elif arg in DELETE_FLAGS:
+            deleting = True
+        elif not arg.startswith("-"):
+            words.append(arg)
+    remote, specs = (words[0], [w.lstrip("+") for w in words[1:] if w != "tag"]) if words else (None, [])
+    if deleting:
+        return remote, []
+    if not specs:
+        return remote, ["HEAD"]
+    sources = [spec.split(":", 1)[0] for spec in specs if spec == ":" or not spec.startswith(":")]
+    return remote, [source or "HEAD" for source in sources]
 
 
 def check_command(policy: Policy, command: str, cwd: str) -> str | None:
@@ -95,11 +113,11 @@ def check_command(policy: Policy, command: str, cwd: str) -> str | None:
     said = list(texts)
     try:
         if pushing:
-            words = pushing["rest"].split()
-            remote = next((w for w in words if not w.startswith("-")), None)
-            messages, lines = guard_check.outgoing_parts(where, _push_source(pushing["rest"]), remote=remote)
-            texts += [*messages, *lines]
-            said += messages
+            remote, sources = _push_refs(pushing["rest"])
+            for source in sources:
+                messages, lines = guard_check.outgoing_parts(where, source, remote=remote)
+                texts += [*messages, *lines]
+                said += messages
         guard_check.check_text(policy, "\n".join(texts), f"this command (it writes to {url})")
         guard_check.check_language(policy, url, "\n".join(said), f"this command (it writes to {url})")
         if writing:  # GitHub reads a mention in what gh writes, not in a commit message
