@@ -97,6 +97,8 @@ export interface GateInput {
   openPins: number;
   /** What the space's active brand rules found on the live versions. */
   brandViolations?: Violation[];
+  /** Placeholders left in the subtitles of the live video cut, such as [RATE_24M]: each fails the banned gate. */
+  placeholders?: string[];
   /** The assets the live versions carry; none when absent. */
   rights?: RightsCheck[];
   /** The live versions, which a judgement must have read to count. */
@@ -153,14 +155,20 @@ export function runGates(i: GateInput, enabled: readonly string[] = DEFAULT_GATE
   const rights = i.rights ?? [];
   const refused = rights.filter((r) => !r.ok);
   const rightsWarn = rights.filter((r) => r.ok && r.reason);
+  const placeholders = i.placeholders ?? [];
   const checks: Record<CheckKey, () => [boolean, string]> = {
     brief: () => [missingSteps.length === 0, missingSteps.length ? `missing: ${missingSteps.join(", ")}` : "complete"],
     angle: () => [i.angleTotal !== null && i.angleTotal >= PASS_MARK, i.angleTotal === null ? "no complete scorecard" : `${i.angleTotal}/${MAX_SCORE}`],
     banned: () => [
-      i.brain !== null && i.brain.banned.length === 0 && blocks.length === 0,
+      i.brain !== null && i.brain.banned.length === 0 && blocks.length === 0 && placeholders.length === 0,
       i.brain === null
         ? "not checked"
-        : [...i.brain.banned.map((h) => `"${h.term}" x${h.count}`), ...blocks.map(ruleLine), ...warns.map((v) => `warning, ${ruleLine(v)}`)].join(", ") || "clean",
+        : [
+            ...i.brain.banned.map((h) => `"${h.term}" x${h.count}`),
+            ...placeholders.map((p) => `placeholder ${p} in the subtitles`),
+            ...blocks.map(ruleLine),
+            ...warns.map((v) => `warning, ${ruleLine(v)}`),
+          ].join(", ") || "clean",
     ],
     leadership: () => [
       i.brain !== null && failedStandards.length === 0,

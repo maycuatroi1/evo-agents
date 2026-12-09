@@ -1,11 +1,10 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { and, eq } from "drizzle-orm";
 import { db } from "@/db/client";
-import { assets } from "@/db/schema";
 import { memberId } from "@/lib/create/store";
 import { guardCampaign } from "@/lib/guard";
 import { configuredClient } from "@/lib/render/jobs";
+import { libraryPlacement, type LibraryUse } from "@/lib/video/review";
 import { changeCut, ensureCut } from "@/lib/video/store";
 import { ASPECTS, DEFAULT_SHOT_MS, MAX_SHOT_MS, MIN_SHOT_MS, addShot, editShot, moveShot, removeShot, setMusic, pickVersion } from "@/lib/video/timeline";
 import { videoError, videoView } from "@/lib/video/view";
@@ -13,7 +12,8 @@ import { videoError, videoView } from "@/lib/video/view";
 export const dynamic = "force-dynamic";
 
 // The Video screen's cut: GET reads all of it; PATCH makes an edit that calls no connector (aspect, caption, title,
-// which version is on the timeline, order, removal, music levels). The crew's work goes through ./chat.
+// which version is on the timeline, order, removal, music levels). The crew's work goes through ./chat. A clip or a
+// track from the library comes with its usage rights, and one whose rights do not cover video now is refused.
 
 export async function GET(req: Request, ctx: { params: Promise<{ id: string }> }) {
   const guard = await guardCampaign(req, (await ctx.params).id, "viewer");
@@ -59,14 +59,9 @@ export async function PATCH(req: Request, ctx: { params: Promise<{ id: string }>
   if (!me) return NextResponse.json({ error: "not a member" }, { status: 403 });
   const cut = await ensureCut(d, guard.campaign, me);
   const e = parsed.data;
-  if (e.op === "place") {
-    const [a] = await d
-      .select({ type: assets.contentType })
-      .from(assets)
-      .where(and(eq(assets.id, e.assetId), eq(assets.spaceId, guard.campaign.spaceId), eq(assets.status, "ready")));
-    if (!a || !/^(image|video)\//.test(a.type ?? "")) return NextResponse.json({ error: "no image or clip of this space by that id" }, { status: 404 });
-  }
+  const use: LibraryUse | null = e.op === "place" ? "clip" : e.op === "music" && e.assetId ? "music" : null;
   try {
+    const placed = use && "assetId" in e && e.assetId ? await libraryPlacement(d, guard.campaign.spaceId, e.assetId, use) : null;
     const next = await changeCut(d, cut.id, (t) => {
       switch (e.op) {
         case "aspect":
@@ -99,6 +94,7 @@ export async function PATCH(req: Request, ctx: { params: Promise<{ id: string }>
                 media: { kind: "asset", assetId: e.assetId },
                 durationMs: e.durationMs,
                 findings: [],
+                ...(placed ? { rights: placed.rights } : {}),
                 at: new Date().toISOString(),
               },
             }),
@@ -110,7 +106,7 @@ export async function PATCH(req: Request, ctx: { params: Promise<{ id: string }>
               ...(e.gainDb !== undefined ? { gainDb: e.gainDb } : {}),
               ...(e.duckDb !== undefined ? { duckDb: e.duckDb } : {}),
               ...(e.rampMs !== undefined ? { rampMs: e.rampMs } : {}),
-              ...(media !== undefined ? { media } : {}),
+              ...(media !== undefined ? { media, rights: placed?.rights } : {}),
               ...(e.name !== undefined ? { name: e.name } : {}),
             }),
           };

@@ -123,7 +123,7 @@ export function blockedEvents(cur: Rec, step: StepKey, target: string, inspectio
 }
 
 /** A new version; `from` names the send or crew task it came from, whose record is the version's provenance. */
-export function versionEvents(cur: Rec, desk: DeskState, v: { id: string; version: number; format: FormatKey; from: string | null; by: string }): Emitted[] {
+export function versionEvents(cur: Rec, desk: DeskState, v: { id: string; version: number; format: string; from: string | null; by: string }): Emitted[] {
   let ref: string | null = null;
   if (v.from?.startsWith("send-") && desk.sends.some((s) => s.ref === v.from)) ref = v.from;
   const taskKey = v.from?.startsWith("task-") ? v.from.slice(5) : null;

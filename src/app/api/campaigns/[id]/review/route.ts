@@ -68,7 +68,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
     throw e;
   }
   const by = await displayName(db(), guard.session.login);
-  const pins = s.decision === "changes_requested" ? await openPinsOf(db(), review.heads) : [];
+  const pins = s.decision === "changes_requested" ? await openPinsOf(db(), review.heads, guard.campaign.id) : [];
   const redo = await threadSigned(guard.campaign, guard.session, { tier: s.tier, label: s.label ?? s.tier, decision: s.decision, note: s.note, status, by }, pins);
   return NextResponse.json({ signature: s, status, redo }, { status: 201 });
 }

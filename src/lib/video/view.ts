@@ -14,6 +14,7 @@ import { RenderUnavailable, rendersOf, type RenderClient } from "../render/jobs"
 import { connectorsOf, VIDEO_SLOTS, type MediaCapability } from "./agent";
 import { settleCut } from "./jobs";
 import { cutOf, pinsOf } from "./store";
+import { findPlaceholders } from "./review";
 import { videoChat } from "./thread";
 import { TimelineError, emptyTimeline, readTimeline } from "./timeline";
 
@@ -64,11 +65,12 @@ export async function videoView(db: Db, campaign: Campaign, client: RenderClient
     videoConnectors(store, campaign.spaceId),
   ]);
   const flags: Record<string, CaptionFlag[]> = {};
-  if (brain) {
-    for (const s of timeline.shots) {
-      const hits = scanBanned(s.caption, brain.banned);
-      if (hits.length) flags[s.id] = hits.map((h) => ({ term: h.term, reason: h.reason }));
-    }
+  for (const s of timeline.shots) {
+    const hits = [
+      ...(brain ? scanBanned(s.caption, brain.banned).map((h) => ({ term: h.term, reason: h.reason })) : []),
+      ...findPlaceholders(s.caption).map((p) => ({ term: p, reason: "placeholder left in the subtitle" })),
+    ];
+    if (hits.length) flags[s.id] = hits;
   }
   return {
     campaign: { id: campaign.id, title: campaign.title, sop: campaign.sop, space: campaign.space, hubProject: Boolean(campaign.hubProject) },

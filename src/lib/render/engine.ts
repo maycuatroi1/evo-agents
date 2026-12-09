@@ -44,6 +44,18 @@ export interface RenderMusic {
   rampMs: number;
 }
 
+/** The closing card: the brand lock's master logo laid as it is, scaled whole, centred on a plain background. */
+export interface RenderEndCard {
+  logoUrl: string;
+  durationMs: number;
+  color: string;
+}
+
+export const END_CARD_MIN_MS = 1000;
+export const END_CARD_MAX_MS = 5000;
+/** The logo's box on the end card: 40% of the frame's shorter side. */
+export const END_CARD_LOGO_SHARE = 0.4;
+
 export interface RenderSpec {
   id: string;
   width: number;
@@ -51,6 +63,7 @@ export interface RenderSpec {
   shots: RenderShot[];
   voice: RenderVoice[];
   music: RenderMusic | null;
+  endCard?: RenderEndCard | null;
   /** The presigned PUT the MP4 goes to. */
   output: { url: string };
 }
@@ -135,12 +148,25 @@ export function validateSpec(raw: unknown, allowHost: (host: string) => boolean 
       rampMs: int(m.rampMs, 0, 2000, "music ramp"),
     };
   }
+  let endCard: RenderEndCard | null = null;
+  if (raw.endCard !== null && raw.endCard !== undefined) {
+    const c = raw.endCard;
+    if (!isObj(c)) throw new SpecError("endCard is an object or null");
+    if (typeof c.color !== "string" || !/^#[0-9a-fA-F]{6}$/.test(c.color)) throw new SpecError("endCard colour is #rrggbb");
+    endCard = {
+      logoUrl: address(c.logoUrl, "endCard logo", allowHost),
+      durationMs: int(c.durationMs, END_CARD_MIN_MS, END_CARD_MAX_MS, "endCard duration"),
+      color: c.color,
+    };
+  }
   const out = raw.output;
   if (!isObj(out)) throw new SpecError("output needs an address");
-  return { id, width, height, shots, voice, music, output: { url: address(out.url, "output", allowHost) } };
+  const spec: RenderSpec = { id, width, height, shots, voice, music, output: { url: address(out.url, "output", allowHost) } };
+  if (endCard) spec.endCard = endCard;
+  return spec;
 }
 
-export const specMs = (s: RenderSpec) => s.shots.reduce((a, x) => a + x.durationMs, 0);
+export const specMs = (s: RenderSpec) => s.shots.reduce((a, x) => a + x.durationMs, 0) + (s.endCard?.durationMs ?? 0);
 
 /** The stretches where the voice-over speaks, overlapping lines merged. */
 export function speechOf(voice: RenderVoice[]): Segment[] {
@@ -199,7 +225,8 @@ export interface FfmpegPlan {
  * to cover the frame and cropped, held on its last frame if it runs short (a still image moves and fades, see
  * RenderShot.still); a shot with a colour is a stand-in of a
  * sandbox clip. Captions are burned in over their shot; the voice-over lines are mixed at their place and the music
- * bed is lowered under them on the same curve the preview draws. */
+ * bed is lowered under them on the same curve the preview draws. An end card closes the cut with the locked logo
+ * overlaid by ffmpeg, scaled whole and never redrawn. */
 export function ffmpegArgs(spec: RenderSpec, workdir: string, fontfile: string): FfmpegPlan {
   const W = spec.width;
   const H = spec.height;
@@ -241,6 +268,21 @@ export function ffmpegArgs(spec: RenderSpec, workdir: string, fontfile: string):
     }
     return `[v${i}]`;
   });
+  if (spec.endCard) {
+    const c = spec.endCard;
+    const D = fix(c.durationMs / 1000);
+    const box = Math.round((Math.min(W, H) * END_CARD_LOGO_SHARE) / 2) * 2;
+    const bg = input++;
+    args.push("-f", "lavfi", "-t", D, "-i", `color=c=0x${c.color.slice(1)}:s=${W}x${H}:r=${RENDER_FPS}`);
+    const logo = input++;
+    args.push(...net, "-loop", "1", "-framerate", String(RENDER_FPS), "-t", D, "-i", c.logoUrl);
+    graph.push(`[${logo}:v]scale=${box}:${box}:force_original_aspect_ratio=decrease,format=rgba[logo]`);
+    graph.push(
+      `[${bg}:v]setsar=1,format=yuv420p[endbg];[endbg][logo]overlay=x=(W-w)/2:y=(H-h)/2:format=auto,format=yuv420p,` +
+        `trim=duration=${D},setpts=PTS-STARTPTS[vend]`,
+    );
+    labels.push("[vend]");
+  }
   graph.push(`${labels.join("")}concat=n=${labels.length}:v=1:a=0[vcat]`);
 
   // Captions: one drawtext per shot with text, shown over its shot, bottom third, on a dark box.

@@ -6,7 +6,9 @@ import { assets, renderJobs } from "@/db/schema";
 import { config } from "../config";
 import { bucket as appBucket, orgBucket } from "../dam/bucket";
 import { objectKey, presignDownload, type Bucket } from "../dam/s3";
+import { activeRules } from "../rules/store";
 import { currentOrg, currentOrgSlug } from "../tenant/request";
+import { checkCutRights } from "../video/review";
 import { FRAME_SIZE, captions, currentVersion, layout, placedVoice, readTimeline, type Aspect, type Media, type Timeline } from "../video/timeline";
 import type { JobStatus, JobView, RenderShot, RenderSpec, RenderVoice } from "./engine";
 
@@ -25,9 +27,20 @@ export function isStillUrl(url: string): boolean {
 
 export type MediaUrl = (m: Media) => Promise<string | null>;
 
+export const END_CARD_MS = 2500;
+export const END_CARD_COLOR = "#FFFFFF";
+
 /** The spec of a cut: shots with a clip are read from their address, a sandbox shot is its colour stand-in; a voice
- * line or a music bed without a playable address is left out (sandbox audio has nothing to play). */
-export async function buildSpec(input: { id: string; timeline: Timeline; aspect: Aspect; outputUrl: string; mediaUrl: MediaUrl }): Promise<RenderSpec> {
+ * line or a music bed without a playable address is left out (sandbox audio has nothing to play). With a logo, the
+ * cut closes on an end card that shows it. */
+export async function buildSpec(input: {
+  id: string;
+  timeline: Timeline;
+  aspect: Aspect;
+  outputUrl: string;
+  mediaUrl: MediaUrl;
+  endCard?: { logoUrl: string; durationMs?: number; color?: string } | null;
+}): Promise<RenderSpec> {
   const t = input.timeline;
   const placed = layout(t);
   if (!placed.length) throw new Error("the cut has no shot");
@@ -47,7 +60,7 @@ export async function buildSpec(input: { id: string; timeline: Timeline; aspect:
   }
   const musicUrl = t.music.media ? await input.mediaUrl(t.music.media) : null;
   const size = FRAME_SIZE[input.aspect];
-  return {
+  const spec: RenderSpec = {
     id: input.id,
     width: size.width,
     height: size.height,
@@ -56,6 +69,23 @@ export async function buildSpec(input: { id: string; timeline: Timeline; aspect:
     music: musicUrl ? { url: musicUrl, gainDb: t.music.gainDb, duckDb: t.music.duckDb, rampMs: t.music.rampMs } : null,
     output: { url: input.outputUrl },
   };
+  if (input.endCard) {
+    spec.endCard = { logoUrl: input.endCard.logoUrl, durationMs: input.endCard.durationMs ?? END_CARD_MS, color: input.endCard.color ?? END_CARD_COLOR };
+  }
+  return spec;
+}
+
+/** The master file of the space's active logo lock the render service can read: the first ready PNG, JPEG or WebP the
+ * lock holds. None when the space has locked no logo. */
+export async function lockedLogoOf(db: Db, spaceId: string): Promise<{ assetId: string; objectKey: string } | null> {
+  const ids = (await activeRules(db, spaceId)).filter((r) => r.subtype === "logo").flatMap((r) => r.assetIds);
+  if (!ids.length) return null;
+  const rows = await db
+    .select({ id: assets.id, key: assets.objectKey, type: assets.contentType })
+    .from(assets)
+    .where(and(inArray(assets.id, ids), eq(assets.spaceId, spaceId), eq(assets.status, "ready")));
+  const found = ids.map((id) => rows.find((r) => r.id === id)).find((r) => r && /^image\/(png|jpeg|webp)$/.test(r.type));
+  return found ? { assetId: found.id, objectKey: found.key } : null;
 }
 
 // ---- the service ----------------------------------------------------------------------------------------------------
@@ -172,6 +202,8 @@ export async function enqueueRender(db: Db, input: { cut: Cut; aspect: Aspect; m
   const b = input.bucket ?? (await renderBucket());
   const timeline = readTimeline(input.cut.timeline);
   if (!timeline.shots.length) throw new RenderUnavailable(422, "the cut has no shot to export");
+  await checkCutRights(db, input.cut.spaceId, timeline);
+  const logo = await lockedLogoOf(db, input.cut.spaceId);
   const assetId = crypto.randomUUID();
   const name = `${slugName(input.cut.campaignTitle)}-${input.aspect.replace(":", "x")}-r${input.cut.revision}.mp4`;
   const key = objectKey(input.cut.spaceId, assetId, name);
@@ -182,7 +214,14 @@ export async function enqueueRender(db: Db, input: { cut: Cut; aspect: Aspect; m
     .returning();
   const outputUrl = await getSignedUrl(b.s3, new PutObjectCommand({ Bucket: b.bucket, Key: key, ContentType: "video/mp4" }), { expiresIn: 3 * 3600 });
   try {
-    const spec = await buildSpec({ id: await renderSpecId(job!.id), timeline, aspect: input.aspect, outputUrl, mediaUrl: mediaResolver(db, input.cut.spaceId, b) });
+    const spec = await buildSpec({
+      id: await renderSpecId(job!.id),
+      timeline,
+      aspect: input.aspect,
+      outputUrl,
+      mediaUrl: mediaResolver(db, input.cut.spaceId, b),
+      endCard: logo ? { logoUrl: await presignDownload(b, logo.objectKey, 2 * 3600) } : null,
+    });
     const view = await input.client.submit(spec);
     const next = nextJobState({ status: "queued", progress: 0 }, view);
     if (next) await db.update(renderJobs).set({ ...next, startedAt: new Date() }).where(eq(renderJobs.id, job!.id));

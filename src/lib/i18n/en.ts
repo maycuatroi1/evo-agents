@@ -330,6 +330,8 @@ export const en: Record<MessageKey, string> = {
   "video.export.mp4": "Export MP4",
   "video.export.progress": "Rendering {progress}%",
   "video.export.download": "Download MP4",
+  "video.review.send": "Send to review",
+  "video.review.hint": "This export becomes the next version of the video format: the gates and the sign-off read it",
   "video.export.unavailable": "This deployment runs no render service",
   "video.noHub.title": "No hub project",
   "video.noHub.body": "This space has no hub project, so the DLP policy cannot check prompts: the crew cannot call a connector until an admin links one.",

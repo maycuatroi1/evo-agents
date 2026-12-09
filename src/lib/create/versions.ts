@@ -14,7 +14,8 @@ import { releaseGaps, unusableAssets } from "../assets/store";
 // ready one of the campaign's space whose usage rights hold, the number is the next one, the sign-off opens a new round and the thread says so.
 
 export interface VersionFields {
-  format: FormatKey;
+  /** A format of the SOP, or "video": an exported cut of the Video screen (src/lib/video/submit.ts). */
+  format: FormatKey | "video";
   body?: string;
   assetId?: string;
   note?: string;

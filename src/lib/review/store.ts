@@ -17,6 +17,8 @@ import { isJudgement, runGates, type GateKey, type Judgement, type RightsCheck }
 import { cachedInspection, missingReason, textHash, type DlpCheck } from "./dlp-check";
 import type { OpenPin } from "./redo";
 import { campaignStatus, signoffState, type Signature } from "./signoff";
+import { VIDEO_FORMAT, findPlaceholders, openVideoPins } from "../video/review";
+import { timecode as cutTimecode } from "../video/timeline";
 
 /** A step counts as filled once its notes, or any other field of it, hold something. */
 export function filled(payload: Record<string, unknown>): boolean {
@@ -103,18 +105,23 @@ export async function judgementsOf(db: Db, campaignId: string): Promise<Partial<
   return out;
 }
 
-/** The open pins of the live versions, with their format and number: what a request for changes sends the crew. */
-export async function openPinsOf(db: Db, heads: { id: string; format: string; version: number }[]): Promise<OpenPin[]> {
+/** The open pins of the live versions, with their format and number: what a request for changes sends the crew. With
+ * the campaign named, the open pins of its cut join the live video version's. */
+export async function openPinsOf(db: Db, heads: { id: string; format: string; version: number }[], campaignId?: string): Promise<OpenPin[]> {
   if (!heads.length) return [];
   const rows = await db
     .select({ versionId: reviewPins.versionId, body: reviewPins.body })
     .from(reviewPins)
     .where(and(inArray(reviewPins.versionId, heads.map((h) => h.id)), eq(reviewPins.resolved, 0)))
     .orderBy(asc(reviewPins.createdAt));
-  return rows.map((r) => {
+  const pins = rows.map((r) => {
     const h = heads.find((x) => x.id === r.versionId)!;
     return { format: h.format, version: h.version, body: r.body };
   });
+  const video = heads.find((h) => h.format === VIDEO_FORMAT);
+  if (!video || !campaignId) return pins;
+  const cut = await openVideoPins(db, campaignId);
+  return [...pins, ...cut.map((p) => ({ format: video.format, version: video.version, body: `at ${cutTimecode(p.timeMs)}: ${p.body}` }))];
 }
 
 /** The gates and the sign-off of a campaign, as they stand now, on the chain and the gates its configuration names. A
@@ -145,14 +152,16 @@ export async function reviewOf(db: Db, campaign: Campaign, hub: HubCall | null, 
   } else if (canInspect) {
     dlp = cachedInspection(campaign.dlpCheck, text);
   }
-  const openPins = heads.length
-    ? (
-        await db
-          .select({ id: reviewPins.id })
-          .from(reviewPins)
-          .where(and(inArray(reviewPins.versionId, heads.map((h) => h.id)), eq(reviewPins.resolved, 0)))
-      ).length
-    : 0;
+  const video = heads.find((h) => h.format === VIDEO_FORMAT);
+  const openPins =
+    (heads.length
+      ? (
+          await db
+            .select({ id: reviewPins.id })
+            .from(reviewPins)
+            .where(and(inArray(reviewPins.versionId, heads.map((h) => h.id)), eq(reviewPins.resolved, 0)))
+        ).length
+      : 0) + (video ? (await openVideoPins(db, campaign.id)).length : 0);
   const rules = await activeRules(db, campaign.spaceId);
   const targets = heads.map((h) => ({ ...h, campaignId: campaign.id }));
   const brandViolations = rules.length ? evaluateRules(rules, targets, await imageVerdicts(db, rules, targets, opts.askImages)) : [];
@@ -181,6 +190,7 @@ export async function reviewOf(db: Db, campaign: Campaign, hub: HubCall | null, 
       formatsDelivered: heads.map((h) => h.format),
       openPins,
       brandViolations,
+      placeholders: video ? findPlaceholders(video.body ?? "") : [],
       rights: config.gates.includes("rights") ? await rightsOf(db, heads, (space?.policy ?? "warn") as UnlicensedPolicy) : [],
       heads: headIds,
       judgements,

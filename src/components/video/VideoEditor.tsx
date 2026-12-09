@@ -205,6 +205,17 @@ export function VideoEditor({ id }: { id: string }) {
             {t("video.export.download")}
           </a>
         )}
+        {view.canEdit && done && done.revision === view.cut.revision && (
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => void run(t("video.status.saving"), () => api(`/api/campaigns/${id}/video/review`, { method: "POST", body: { renderId: done.id } }))}
+            title={t("video.review.hint")}
+            className="min-h-11 rounded-[10px] border border-line-2 px-3 text-sm font-semibold hover:bg-hover disabled:opacity-50"
+          >
+            {t("video.review.send")}
+          </button>
+        )}
         {view.canEdit && (
           <button
             type="button"

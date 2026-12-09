@@ -45,6 +45,15 @@ export type Media = z.infer<typeof Media>;
 
 const Finding = z.object({ kind: z.string().max(40), count: z.number().int().min(0) });
 
+/** The usage rights a library clip or track carried when it was placed, as the shot panel shows them. */
+export const PlacedRights = z.object({
+  licence: z.string().max(200).nullable(),
+  expiresAt: z.string().max(40).nullable(),
+  channels: z.array(z.string().max(40)).max(20),
+  regions: z.array(z.string().max(40)).max(20),
+});
+export type PlacedRights = z.infer<typeof PlacedRights>;
+
 export const ShotVersion = z.object({
   n: z.number().int().min(1),
   /** generate: a new shot; extend: the same shot made longer; replace: made again with a change asked for. */
@@ -60,6 +69,7 @@ export const ShotVersion = z.object({
   durationMs: z.number().int().min(MIN_SHOT_MS).max(MAX_SHOT_MS),
   findings: z.array(Finding).max(20).default([]),
   note: z.string().max(2000).optional(),
+  rights: PlacedRights.optional(),
   at: z.string().max(40),
 });
 export type ShotVersion = z.infer<typeof ShotVersion>;
@@ -101,6 +111,7 @@ export const Music = z.object({
   gainDb: z.number().min(-30).max(6),
   duckDb: z.number().min(-30).max(0),
   rampMs: z.number().int().min(0).max(2000),
+  rights: PlacedRights.optional(),
 });
 export type Music = z.infer<typeof Music>;
 

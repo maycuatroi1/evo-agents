@@ -329,6 +329,8 @@ export const vi = {
   "video.export.mp4": "Xuất MP4",
   "video.export.progress": "Đang render {progress}%",
   "video.export.download": "Tải MP4",
+  "video.review.send": "Gửi duyệt",
+  "video.review.hint": "Bản xuất này thành phiên bản mới của định dạng video: các cổng và chuỗi ký duyệt sẽ đọc nó",
   "video.export.unavailable": "Bản triển khai này không chạy dịch vụ render",
   "video.noHub.title": "Chưa có hub project",
   "video.noHub.body": "Space này chưa có hub project nên chính sách DLP không kiểm tra được prompt: crew không gọi connector được cho tới khi admin liên kết một project.",
