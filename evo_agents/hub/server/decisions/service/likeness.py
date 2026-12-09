@@ -50,8 +50,14 @@ def overlap(a: frozenset[str], b: frozenset[str]) -> float:
     return len(a & b) / len(union) if union else 0.0
 
 
+def _codes(names: frozenset[str]) -> frozenset[str]:
+    return frozenset(name for name in names if any(ch.isdigit() for ch in name))
+
+
 def same_question(first: str, second: str) -> bool:
     a, b = read(first), read(second)
+    if _codes(a.names - b.names) and _codes(b.names - a.names):
+        return False
     near = overlap(a.words, b.words)
     if a.names and b.names:
         alike = len(a.names & b.names)

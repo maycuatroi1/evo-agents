@@ -321,6 +321,9 @@ decisions:
   words are compared (`decisions/service/likeness.py`). A word with a digit or a `-`, `/`, `.` or `_` inside
   (`UC-ORD-7`, `NODE_AUTH_TOKEN`) names a thing; two questions that name things ask the same when two names match, or
   one matches and their other words overlap enough (Jaccard index); questions that name nothing compare their words.
+  Two questions that each name a thing with a digit the other does not (`AC-12-L1` and `AC-31-L1`, `#3` and `#4`)
+  never ask the same, however alike the rest of their words: a template that differs only in its codes asks about
+  different things.
 - **Answer rules.** `evo-agents hub decision answer ID --option KEY --as-rule` keeps the answer as a rule of the
   project: the hub answers each later decision of the same category that asks the same thing with it, at once
   (`answered_via: rule`, `rule_id` the rule), and the person asked gets a notice naming the rule. A rule is reversed as
