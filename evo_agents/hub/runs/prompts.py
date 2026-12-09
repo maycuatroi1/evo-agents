@@ -304,7 +304,9 @@ CONTEXT_REPOS_RULE = (
     "Repositories this plan reads as context, read-only, each in a worktree under the current directory detached at "
     "the commit origin's default branch had when the run started. Read the documents and designs the plan points to "
     "in these worktrees, never in another clone or worktree on this machine, which may be out of date. Change nothing "
-    "in them: the worker commits, pushes and lands none of them, and `evo-agents worker step` reports no step in them."
+    "in them: the worker commits, pushes and lands none of them, and `evo-agents worker step` reports no step in them. "
+    "A path the plan names without its repo, such as docs/design.md, is in one of them (often the project's harness) "
+    "when no repository above holds it."
 )
 
 

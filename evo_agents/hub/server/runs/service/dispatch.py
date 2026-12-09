@@ -558,7 +558,16 @@ def _pending(step) -> bool:
 NO_PENDING = "has no pending step"
 
 
-def plan_run_repos(held) -> list[dict]:
+async def readable_harness(conn: AsyncConnection, project_id: int) -> str | None:
+    p, pr = tables.projects, tables.project_repos
+    name = author.harness_repo(await conn.scalar(select(p.c.harness_path).where(p.c.id == project_id)))
+    if name is None:
+        return None
+    origin = await conn.scalar(select(pr.c.origin).where(pr.c.project_id == project_id, pr.c.name == name))
+    return name if isinstance(origin, str) and origin.strip() else None
+
+
+def plan_run_repos(held, harness: str | None = None) -> list[dict]:
     body = held.body
     steps = body.get("steps") if isinstance(body.get("steps"), list) else []
     open_steps = [
@@ -581,7 +590,7 @@ def plan_run_repos(held) -> list[dict]:
                 "one: give the step a repo; nothing was dispatched",
             )
         repos.setdefault(name, {"repo": name, "branch": _short(entry.get("branch"))})
-    for name in runs.context_repos(body):
+    for name in [*runs.context_repos(body), *([harness] if harness else [])]:
         repos.setdefault(name, {"repo": name, "branch": None, runs.READ_ONLY: True})
     return list(repos.values())
 
@@ -637,7 +646,7 @@ async def queue_plan_runs(
             f"step {key} of plan {body.plan_id} {busy}: a plan run waits until no run of the plan's steps is "
             "active; nothing was dispatched",
         )
-    repos = plan_run_repos(held)
+    repos = plan_run_repos(held, await readable_harness(conn, access.project_id))
     names = [entry["repo"] for entry in repos]
     await _refuse_without_origin(conn, access, user, names, f"plan {held.plan_id}")
     await _refuse_without_git_secret(conn, access, user, names, f"plan {held.plan_id}")

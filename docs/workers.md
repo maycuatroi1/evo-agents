@@ -786,9 +786,10 @@ byte (`tests/hub/golden/step-prompts-0.3.0.json`).
 ### The prompt of a plan run
 
 `build_plan_prompt(plan, repos, worktrees)` gives the agent of a plan run, in this order: rules, each repo of the run
-it works in with its branch and worktree, the repos it only reads (the plan's `context_repos`) with their worktrees
-under a line that says to read the documents the plan points to there, never in another clone on the machine, and to
-change nothing in them, the plan's goal and context (shortened as above), and one line per step not done yet
+it works in with its branch and worktree, the repos it only reads (the plan's `context_repos` and the project's
+harness) with their worktrees under a line that says to read the documents the plan points to there, never in another
+clone on the machine, to change nothing in them, and that a path the plan names without its repo is in one of them
+when no repo the run works in holds it, the plan's goal and context (shortened as above), and one line per step not done yet
 (key, status, title, repo and `depends_on`). The steps' what, verify and note stay in `.evo-run/plan.yaml`, which the
 daemon writes above the worktrees, so a plan of any length fits in 32 KiB: a plan of 60 steps takes about 18 KiB, the
 step list has 14 KiB, and steps past it are counted on a last line that points to the file. The rules tell the agent
@@ -855,8 +856,8 @@ agent of an author run, in this order: rules, each repo of the run with its work
   `evo-agents worker plan --json` and put it with `--if-revision`; keep the progress the hub holds, read again on a
   409, and fix what a 422 or 413 says;
 - list in the plan's `context_repos` each other repo of the project whose files the steps read and do not change (a
-  design, a specification), since a plan run checks out only the repos its plan works in, while this run has every
-  repo of the project ([Repos a plan reads as context](hub.md#repos-a-plan-reads-as-context));
+  design, a specification), since a plan run checks out only the repos its plan works in and the project's harness,
+  while this run has every repo of the project ([Repos a plan reads as context](hub.md#repos-a-plan-reads-as-context));
 - end each turn once the plan is on the hub with its id and revision, and write `.evo-run/result.json` with a
   `summary`.
 
@@ -911,10 +912,10 @@ or when a step
 that is not done names no repo and the plan does not list exactly one. The run has kind `plan`, approval `auto`, the
 plan's title, no step key and no repo, and `repos`: the repo of each step not done, once each in plan order, with the
 branch the plan's `repos` names for it (null when it names none), then each repo of the plan's `context_repos` that is
-not among them, with no branch and `"read_only": true` ([Repos a plan reads as
-context](hub.md#repos-a-plan-reads-as-context)); a dispatch pinned to a worker whose daemon does not list
-`context_repos` in its heartbeat's `features` gets 409. A dispatch of steps (`POST .../runs`, and a rerun)
-and a dispatch of a plan run take the same transaction-scoped advisory lock of the plan before they look at its
+not among them and the project's harness when it is not among them either and the project lists an origin for it, with
+no branch and `"read_only": true` ([Repos a plan reads as context](hub.md#repos-a-plan-reads-as-context)); a
+dispatch pinned to a worker whose daemon does not list `context_repos` in its heartbeat's `features` gets 409. A
+dispatch of steps (`POST .../runs`, and a rerun) and a dispatch of a plan run take the same transaction-scoped advisory lock of the plan before they look at its
 active runs, so they cannot both get in: a step of a plan with an active plan run gets 409 (`plan X has plan run #N,
 ...`), and so does a plan run while a run of one of its steps is active. `ready-steps` answers the plan's active plan
 run as `plan_run`, and while there is one, no step reads as ready. A plan run is not rerun (409): dispatch the plan
@@ -2526,9 +2527,10 @@ workspace of the project's cluster in the harness registry (else the workspace t
 in the registry's cluster of the project (`hub.project`, on the same hub): its repos and its `root`, keyed by
 directory name. The registry is `~/.evo/harness/registry.json`, then `~/.claude/harness/registry.json`, as
 `evo-agents hub registry pull` writes it. Only a git work tree counts. The hub lists a project's harness apart from
-its repos, but a plan names the harness as one of its repos, since its plans live there, so a plan run needs a
-checkout of it too; `evo-agents hub project register` sends the harness among the repos, with the origin its git
-remote names, when harness.yaml does not list it. The daemon reads the project's repos and harness from the hub each
+its repos, but a plan names the harness as one of its repos, since its plans live there, and every plan run reads it
+([Repos a plan reads as context](hub.md#repos-a-plan-reads-as-context)), so a plan run needs a checkout of it too;
+`evo-agents hub project register` sends the harness among the repos, with the origin its git remote names, when
+harness.yaml does not list it. The daemon reads the project's repos and harness from the hub each
 time it starts, while the machine is signed in with `evo-agents hub login`.
 
 ### Worktrees of ended runs

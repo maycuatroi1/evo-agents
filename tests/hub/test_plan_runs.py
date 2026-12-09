@@ -494,6 +494,39 @@ def test_a_plans_context_repos_are_read_only_repos_of_its_run_on_a_daemon_that_s
     assert plain["repos"] == REPOS and claim(client, old)["id"] == plain["id"], "a plan without one goes to any"
 
 
+def test_a_plan_run_reads_the_projects_harness_once_the_project_lists_its_origin(client, hub, hub_db):
+    first = fleet_worker(client, hub["owner"], "first-box")
+    push(client, hub["owner"], plan_body("before"))
+    before = dispatched_plan(client, hub["owner"], "before")
+    assert before["repos"] == REPOS and claim(client, first)["id"] == before["id"], "no origin for it: as before"
+    body = registration()
+    body["repos"].append({"name": "evo-agents-harness", "path": "evo-agents-harness", "origin": origin_of("harness")})
+    assert client.put(f"/v1/projects/{PROJECT}", json=body, headers=hub["admin"]).status_code == 200
+    harness = {"repo": "evo-agents-harness", "branch": None, "read_only": True}
+    every = {**CHECKOUTS, f"{PROJECT}/evo-agents-harness": {"path": "/src/evo-agents-harness", "branch": "main"}}
+    old = fleet_worker(client, hub["owner"], "old-box", checkouts=every)
+    run = dispatched_plan(client, hub["owner"])
+    assert run["repos"] == [*REPOS, harness]
+    assert claim(client, old) is None, "an older daemon would push it"
+    new = with_features(client, fleet_worker(client, hub["owner"], "new-box", checkouts=every), [runs.CONTEXT_REPOS])
+    spec = claim(client, new)
+    assert spec["id"] == run["id"] and spec["repos"] == [*REPOS, harness]
+    prompt = autonomy_card.without_card(spec["prompt"])
+    assert "- evo-agents-harness: worktree evo-agents-harness, read-only" in prompt
+    assert "without its repo, such as docs/design.md" in prompt
+    leased = client.post(f"/v1/worker/runs/{run['id']}/credentials", headers=new["headers"])
+    assert leased.status_code == 200, leased.text
+    assert {entry["repo"]: entry["origin"] for entry in leased.json()["repos"]}["evo-agents-harness"] == origin_of(
+        "harness"
+    )
+    own = plan_body("own")
+    own["repos"].append({"repo": "evo-agents-harness", "branch": "main"})
+    own["steps"][1]["repo"] = "evo-agents-harness"
+    push(client, hub["owner"], own)
+    worked = dispatched_plan(client, hub["owner"], "own")
+    assert {"repo": "evo-agents-harness", "branch": "main"} in worked["repos"] and harness not in worked["repos"]
+
+
 def test_a_run_of_one_step_is_still_claimed_by_a_worker_with_its_repo_alone(client, hub):
     half = fleet_worker(
         client, hub["owner"], "half-box", checkouts={f"{PROJECT}/evo-agents": CHECKOUTS[f"{PROJECT}/evo-agents"]}
