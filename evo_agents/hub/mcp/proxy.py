@@ -4,6 +4,7 @@ hub's place while it cannot be reached (docs/hub.md). McpClient is the same chan
 from __future__ import annotations
 
 import base64
+import contextvars
 import json
 import os
 import re
@@ -236,6 +237,21 @@ def with_session_audience(message):
     return {**message, "params": {**params, "arguments": {**arguments, "audience": joined}}}
 
 
+def serve(project: str | None, sink: str, stdin, stdout, err=None) -> int:
+    err = sys.stderr if err is None else err
+    name = hub_project(project)
+    if name is None and current_run() is None:
+        print(
+            "evo-agents hub mcp: no project for this directory: the kg_* tools need --project, the other tools "
+            "a project argument",
+            file=err,
+        )
+    from evo_agents.hub.claude import plugins as claude_plugins
+
+    kg = not claude_plugins.session_has(KG_PLUGIN)
+    return Proxy(name, sink, kg=kg, err=err).run(stdin, stdout)
+
+
 def hub_project(project: str | None) -> str | None:
     from evo_agents.kg.project import ProjectError, resolve_project
 
@@ -287,7 +303,7 @@ class Proxy:
                 if isinstance(message, dict) and message.get("method") == "initialize":
                     self.handle(message)
                 else:
-                    pool.submit(self.handle, message)
+                    pool.submit(contextvars.copy_context().run, self.handle, message)
         return 0
 
     def handle(self, message) -> None:

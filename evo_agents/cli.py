@@ -230,12 +230,13 @@ def tree() -> Group:
     from evo_agents.hub.cli import tree as hub
     from evo_agents.kg.cli import tree as kg
     from evo_agents.plugins.cli import tree as plugin
+    from evo_agents.shared_mcp.cli import tree as mcp
     from evo_agents.worker.cli import tree as worker
 
     return Group(
         "evo-agents",
         "Shared tooling for agent harnesses.",
-        (HARNESS, Commands(), kg(), hub(), worker(), plugin()),
+        (HARNESS, Commands(), kg(), hub(), worker(), plugin(), mcp()),
         dest="group",
         arguments=(Arg("--version", action="version", version=f"evo-agents {__version__}"),),
     )

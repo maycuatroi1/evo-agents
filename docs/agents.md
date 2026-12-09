@@ -74,6 +74,8 @@ not start.
 The server is marked `alwaysLoad`, so Claude Code loads its seven tools with the session instead of deferring them
 behind ToolSearch: a session's first search no longer waits a turn for the tool to be loaded. The evo-hub server's
 many tools stay deferred.
+Outside a run, `kg serve` and `hub mcp` are served for every session of the machine by one shared process, which each
+session reaches through a small shim ([the shared MCP server](shared-mcp.md)).
 
 ## The team hub
 

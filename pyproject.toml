@@ -102,7 +102,7 @@ worker = [
 Repository = "https://github.com/maycuatroi1/evo-agents"
 
 [project.scripts]
-evo-agents = "evo_agents.cli:main"
+evo-agents = "evo_agents.launch:main"
 
 # The core plugins evo-ak ships (evo_agents.core_plugins), which the hub's image therefore has. telegram, chats, crm,
 # pm and marketing are evo-agents-core-plugins', which deploy/hub/core-plugins.txt pins into the image. canvas, srs and
