@@ -103,7 +103,7 @@ describe("the typed documents' format", () => {
       created_by: "member-linh",
       in_space: "space-northwind",
       targets: "audience-northwind-young-travellers-22-30",
-      uses: `insight-${C1}`,
+      uses: [`brief-${C1}`, `insight-${C1}`],
     });
     expect(text.startsWith("\n# Autumn travel card\n")).toBe(true);
     expect(text).toContain("SOP: full. Status: review.");
@@ -162,7 +162,7 @@ describe("what a brand space writes", () => {
   it("links the documents to each other by slug", () => {
     const docs = bySlug(spaceDocs(data()));
     expect(docs.get(`insight-${C1}`)!.links).toEqual({ in_space: ["space-northwind"], derived_from: [`research-${C1}`] });
-    expect(docs.get("artifact-44444444-4444-4444-8444-444444444444")!.links).toEqual({ artifact_of: [`campaign-${C1}`], made_by: ["member-linh"] });
+    expect(docs.get("artifact-44444444-4444-4444-8444-444444444444")!.links).toEqual({ artifact_of: [`campaign-${C1}`], made_by: ["member-linh"], built_on: [`angle-${C1}`] });
     expect(docs.get("approval-66666666-6666-4666-8666-666666666666")!.links).toEqual({ approves: [`campaign-${C1}`], signed_by: ["member-minh"] });
     // A link names only documents the sync writes (or a team member, written with the space's members).
     for (const d of docs.values()) {

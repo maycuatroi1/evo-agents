@@ -13,14 +13,20 @@ node_kinds:
   - TeamMember
   - Agent
   - Research
+  - Brief
+  - Angle
+  - Asset
 relations:
-  - {name: in_space, domain: [Campaign, Artifact, Insight, Audience, BrainRule, Agent, Research, TeamMember], range: [BrandSpace]}
+  - {name: in_space, domain: [Campaign, Artifact, Insight, Audience, BrainRule, Agent, Research, TeamMember, Brief, Angle, Asset], range: [BrandSpace]}
   - {name: targets, domain: [Campaign], range: [Audience]}
-  - {name: uses, domain: [Campaign], range: [Insight]}
-  - {name: derived_from, domain: [Insight], range: [Research]}
+  - {name: uses, domain: [Campaign, Artifact], range: [Insight, Brief, Asset]}
+  - {name: derived_from, domain: [Insight, Angle], range: [Research, Insight]}
   - {name: created_by, domain: [Campaign], range: [TeamMember]}
   - {name: artifact_of, domain: [Artifact], range: [Campaign]}
   - {name: made_by, domain: [Artifact], range: [TeamMember]}
   - {name: approves, domain: [Approval], range: [Campaign]}
   - {name: signed_by, domain: [Approval], range: [TeamMember]}
   - {name: enforced_by, domain: [BrainRule], range: [Agent]}
+  - {name: brief_of, domain: [Brief], range: [Campaign]}
+  - {name: angle_of, domain: [Angle], range: [Campaign]}
+  - {name: built_on, domain: [Artifact], range: [Angle]}

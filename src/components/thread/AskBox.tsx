@@ -37,14 +37,14 @@ interface Attached {
  * file (PDF, DOCX, TXT, MD) is uploaded to the space's assets, its text read on the server and put in the brief, and
  * the Context step keeps the document beside the notes.
  */
-export function AskBox({ spaces }: { spaces: SpaceOption[] }) {
+export function AskBox({ spaces, initialText = "" }: { spaces: SpaceOption[]; initialText?: string }) {
   const t = useT();
   const id = useId();
   const router = useRouter();
   const writable = spaces.filter((s) => s.role !== "viewer");
   const [space, setSpace] = useState(writable[0]?.slug ?? "");
   const [sop, setSop] = useState<SopKey>("integrated-campaign");
-  const [text, setText] = useState("");
+  const [text, setText] = useState(initialText);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [doc, setDoc] = useState<Attached | null>(null);

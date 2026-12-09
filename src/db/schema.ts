@@ -423,6 +423,10 @@ export const assets = pgTable(
     regions: jsonb("regions").$type<string[]>().notNull().default([]),
     rightsSetBy: text("rights_set_by"),
     rightsSetAt: timestamp("rights_set_at", { withTimezone: true }),
+    /** The image shows a person: it needs a model release before it enters a new version. */
+    showsPeople: boolean("shows_people").notNull().default(false),
+    /** The signed consent of the people shown: its reference or file name. */
+    modelRelease: text("model_release"),
     /** How a generated or imported asset was made: the flow, node, model and redacted prompt, or the source drive. */
     provenance: jsonb("provenance").$type<Provenance | null>(),
     /** The text of a document (PDF, DOCX, TXT, MD), extracted on upload or import (src/lib/docs/extract.ts). */

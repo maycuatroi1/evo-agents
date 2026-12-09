@@ -16,6 +16,9 @@ export const KINDS = [
   "TeamMember",
   "Agent",
   "Research",
+  "Brief",
+  "Angle",
+  "Asset",
 ] as const;
 export type Kind = (typeof KINDS)[number];
 
@@ -30,6 +33,9 @@ export const RELATIONS = [
   "approves",
   "signed_by",
   "enforced_by",
+  "brief_of",
+  "angle_of",
+  "built_on",
 ] as const;
 export type Relation = (typeof RELATIONS)[number];
 
@@ -68,5 +74,8 @@ export const KIND_KEYS: Record<Kind, { one: MessageKey; many: MessageKey }> = {
   TeamMember: { one: "graph.kind.teamMember", many: "graph.kinds.teamMember" },
   Agent: { one: "graph.kind.agent", many: "graph.kinds.agent" },
   Research: { one: "graph.kind.research", many: "graph.kinds.research" },
+  Brief: { one: "graph.kind.brief", many: "graph.kinds.brief" },
+  Angle: { one: "graph.kind.angle", many: "graph.kinds.angle" },
+  Asset: { one: "graph.kind.asset", many: "graph.kinds.asset" },
 };
 

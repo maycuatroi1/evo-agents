@@ -27,10 +27,25 @@ async function json<T>(f: Fetch, path: string, body: unknown): Promise<T> {
   return out as T;
 }
 
+/** How many times one part is sent before the upload gives up; a part that failed is sent again alone. */
+export const PART_ATTEMPTS = 3;
+
 /** The byte range of part `n` (1-based) of a file of `size` bytes cut in `partSize` slices. */
 export function partRange(n: number, partSize: number, size: number): [number, number] {
   const start = (n - 1) * partSize;
   return [start, Math.min(start + partSize, size)];
+}
+
+async function sendPart(f: Fetch, part: { partNumber: number; url: string }, body: Blob, signal?: AbortSignal): Promise<string> {
+  for (let attempt = 1; ; attempt++) {
+    const res = await f(part.url, { method: "PUT", body, signal }).catch((e: unknown) => {
+      if (signal?.aborted || attempt >= PART_ATTEMPTS) throw e;
+      return null;
+    });
+    const etag = res?.ok ? res.headers.get("ETag") : null;
+    if (etag) return etag;
+    if (attempt >= PART_ATTEMPTS) throw new Error(`part ${part.partNumber} failed`);
+  }
 }
 
 /** Uploads `file` to the space's asset store; `onProgress` gets the share of bytes sent, 0 to 1. Returns the asset id. */
@@ -47,10 +62,7 @@ export async function uploadAsset(space: string, file: UploadFile, opts: { fetch
       for (const p of parts) {
         if (opts.signal?.aborted) throw new Error("upload cancelled");
         const [start, end] = partRange(p.partNumber, plan.partSize, file.size);
-        const res = await f(p.url, { method: "PUT", body: file.slice(start, end), signal: opts.signal });
-        const etag = res.headers.get("ETag");
-        if (!res.ok || !etag) throw new Error(`part ${p.partNumber} failed`);
-        done.push({ partNumber: p.partNumber, etag });
+        done.push({ partNumber: p.partNumber, etag: await sendPart(f, p, file.slice(start, end), opts.signal) });
         sent += end - start;
         opts.onProgress?.(file.size ? sent / file.size : 1);
       }

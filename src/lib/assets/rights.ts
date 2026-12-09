@@ -91,6 +91,25 @@ export function assetUse(name: string, r: Rights, use: UseOf = {}, now = new Dat
   return { ok: true, warning: state === "soon" ? `the usage rights of ${name} run out on ${new Date(r.expiresAt!).toISOString().slice(0, 10)}` : null };
 }
 
+/** Consent of the people an image shows: an image with people enters a new version only with a model release. */
+export interface Consent {
+  showsPeople: boolean;
+  modelRelease: string | null;
+}
+
+export function releaseGap(name: string, c: Consent): string | null {
+  if (!c.showsPeople || c.modelRelease?.trim()) return null;
+  return `${name} shows people and has no model release on file`;
+}
+
+export function parseConsent(v: unknown): { ok: true; consent: Consent } | { ok: false; error: string } {
+  if (!v || typeof v !== "object") return { ok: false, error: "consent must be an object" };
+  const o = v as Record<string, unknown>;
+  if (typeof o.showsPeople !== "boolean") return { ok: false, error: "say whether the image shows people" };
+  const release = typeof o.modelRelease === "string" ? o.modelRelease.replace(/\s+/g, " ").trim().slice(0, 300) : "";
+  return { ok: true, consent: { showsPeople: o.showsPeople, modelRelease: o.showsPeople && release ? release : null } };
+}
+
 /** The rights of an asset a connector made: owned, perpetual, every channel and region. */
 export const GENERATED_RIGHTS: Rights = { licence: "Own, generated", expiresAt: null, channels: [...CHANNELS], regions: ["worldwide"] };
 

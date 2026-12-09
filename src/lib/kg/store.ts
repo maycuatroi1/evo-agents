@@ -2,6 +2,7 @@ import { and, asc, eq, inArray, isNotNull, isNull, or } from "drizzle-orm";
 import type { Db } from "../../db/client";
 import {
   bannedTerms,
+  assets,
   campaigns,
   creativeSteps,
   deliverableVersions,
@@ -75,6 +76,7 @@ export async function loadSpaceData(db: Db, space: SpaceRow): Promise<SpaceData>
           note: deliverableVersions.note,
           createdBy: members.hubLogin,
           reverted: deliverableVersions.reverted,
+          assetId: deliverableVersions.assetId,
         })
         .from(deliverableVersions)
         .innerJoin(members, eq(members.id, deliverableVersions.createdBy))
@@ -95,6 +97,20 @@ export async function loadSpaceData(db: Db, space: SpaceRow): Promise<SpaceData>
         .innerJoin(members, eq(members.id, reviewHistory.actorId))
         .where(inArray(reviewHistory.campaignId, ids))
     : [];
+  const library = await db
+    .select({
+      id: assets.id,
+      name: assets.name,
+      contentType: assets.contentType,
+      origin: assets.origin,
+      licence: assets.licence,
+      expiresAt: assets.rightsExpiresAt,
+      channels: assets.channels,
+      regions: assets.regions,
+    })
+    .from(assets)
+    .where(and(eq(assets.spaceId, space.id), eq(assets.status, "ready")))
+    .orderBy(asc(assets.createdAt));
   const banned = await db
     .select({ term: bannedTerms.term, reason: bannedTerms.reason })
     .from(bannedTerms)
@@ -113,6 +129,7 @@ export async function loadSpaceData(db: Db, space: SpaceRow): Promise<SpaceData>
     })),
     versions,
     approvals,
+    assets: library,
     bannedTerms: banned,
     standards,
   };

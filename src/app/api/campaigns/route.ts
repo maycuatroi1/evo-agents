@@ -5,6 +5,7 @@ import { db } from "@/db/client";
 import { campaigns, spaces } from "@/db/schema";
 import { SOP_KEYS } from "@/lib/create/flow";
 import { memberId } from "@/lib/create/store";
+import { ensureCampaignFolder } from "@/lib/drive/store";
 import { guardSpace } from "@/lib/guard";
 
 const Body = z.object({ space: z.string().min(1), title: z.string().trim().min(1).max(200), sop: z.enum(SOP_KEYS) });
@@ -36,5 +37,6 @@ export async function POST(req: Request) {
     .insert(campaigns)
     .values({ spaceId: sp.id, title: parsed.data.title, sop: parsed.data.sop, createdBy: me })
     .returning({ id: campaigns.id });
+  if (row) await ensureCampaignFolder(d, { spaceId: sp.id, campaignId: row.id, title: parsed.data.title, login: guard.session.login });
   return NextResponse.json({ id: row?.id }, { status: 201 });
 }

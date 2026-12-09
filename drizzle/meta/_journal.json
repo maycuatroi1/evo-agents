@@ -162,6 +162,13 @@
       "when": 1796255867112,
       "tag": "0022_legacy_import",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1796255927112,
+      "tag": "0023_model_release",
+      "breakpoints": true
     }
   ]
 }

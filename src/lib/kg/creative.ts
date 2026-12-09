@@ -1,4 +1,5 @@
 import { AGENTS } from "../design/agents";
+import { rightsState, type Rights } from "../assets/rights";
 import { scoreTotal, MAX_SCORE } from "../create/flow";
 import { slugOf, slugPart, type CreativeDoc, type Level } from "./typed";
 
@@ -34,6 +35,14 @@ export interface VersionRow {
   note: string | null;
   createdBy: string;
   reverted: boolean;
+  assetId?: string | null;
+}
+
+export interface AssetRow extends Rights {
+  id: string;
+  name: string;
+  contentType: string;
+  origin: string;
 }
 
 export interface ApprovalRow {
@@ -50,6 +59,7 @@ export interface SpaceData {
   campaigns: CampaignRow[];
   versions: VersionRow[];
   approvals: ApprovalRow[];
+  assets?: AssetRow[];
   bannedTerms: { term: string; reason: string | null }[];
   standards: { code: string; label: string }[];
 }
@@ -68,6 +78,9 @@ export const campaignSlug = (id: string) => slugOf("campaign", id);
 export const insightSlug = (campaignId: string) => slugOf("insight", campaignId);
 export const researchSlug = (campaignId: string) => slugOf("research", campaignId);
 export const artifactSlug = (id: string) => slugOf("artifact", id);
+export const briefSlug = (campaignId: string) => slugOf("brief", campaignId);
+export const angleSlug = (campaignId: string) => slugOf("angle", campaignId);
+export const assetSlug = (id: string) => slugOf("asset", id);
 export const approvalSlug = (id: string) => slugOf("approval", id);
 export const memberSlug = (login: string) => slugOf("member", login);
 export const agentSlug = (space: string, agent: string) => slugOf("agent", space, agent);
@@ -196,6 +209,34 @@ export function spaceDocs(data: SpaceData): CreativeDoc[] {
         entityId: c.id,
       });
     }
+    const brief = notes(c, "context");
+    if (brief) {
+      links.uses = [...(links.uses ?? []), briefSlug(c.id)];
+      const level = levelOf(c, "context", "internal");
+      docs.push({
+        ...base,
+        slug: briefSlug(c.id),
+        kind: "Brief",
+        title: `Brief: ${c.title}`,
+        text: level === "confidential" ? "Brief of the campaign; the text stays in the workspace." : excerpt(brief),
+        links: { in_space: [home], brief_of: [slug] },
+        level,
+        entityId: c.id,
+      });
+    }
+    const angleNotes = notes(c, "angle");
+    if (angle !== null || angleNotes) {
+      docs.push({
+        ...base,
+        slug: angleSlug(c.id),
+        kind: "Angle",
+        title: `Angle: ${c.title}`,
+        text: [angle !== null ? `Scored ${angle} of ${MAX_SCORE}.` : "", angleNotes ? excerpt(angleNotes) : ""].filter(Boolean).join(" "),
+        links: { in_space: [home], angle_of: [slug], ...(insight ? { derived_from: [insightSlug(c.id)] } : {}) },
+        level: levelOf(c, "angle", "internal"),
+        entityId: c.id,
+      });
+    }
     if (audience) {
       const aSlug = audienceSlug(space.slug, audience);
       links.targets = [aSlug];
@@ -218,7 +259,28 @@ export function spaceDocs(data: SpaceData): CreativeDoc[] {
     });
   }
 
+  const libraryAssets = new Set<string>();
+  for (const a of data.assets ?? []) {
+    libraryAssets.add(a.id);
+    const state = rightsState(a);
+    const rights =
+      state === "none"
+        ? "No usage rights recorded."
+        : `Rights ${state}: ${a.licence}, ${a.expiresAt ? `until ${new Date(a.expiresAt).toISOString().slice(0, 10)}` : "perpetual"}, channels ${a.channels.join(" ")}, regions ${a.regions.join(" ")}.`;
+    docs.push({
+      ...base,
+      slug: assetSlug(a.id),
+      kind: "Asset",
+      title: a.name,
+      text: `Library asset (${a.contentType}, ${a.origin}). ${rights}`,
+      links: { in_space: [home] },
+      level: "internal",
+      entityId: a.id,
+    });
+  }
+
   const known = new Set(data.campaigns.map((c) => c.id));
+  const angled = new Set(docs.filter((d) => d.kind === "Angle").map((d) => d.entityId));
   for (const v of data.versions) {
     if (v.reverted || !known.has(v.campaignId)) continue;
     const title = data.campaigns.find((c) => c.id === v.campaignId)!.title;
@@ -228,7 +290,12 @@ export function spaceDocs(data: SpaceData): CreativeDoc[] {
       kind: "Artifact",
       title: `${v.format.toUpperCase()} v${v.version}, ${title}`,
       text: v.note ? excerpt(v.note, 200) : `Version ${v.version} of the ${v.format} format.`,
-      links: { artifact_of: [campaignSlug(v.campaignId)], made_by: [memberSlug(v.createdBy)] },
+      links: {
+        artifact_of: [campaignSlug(v.campaignId)],
+        made_by: [memberSlug(v.createdBy)],
+        ...(angled.has(v.campaignId) ? { built_on: [angleSlug(v.campaignId)] } : {}),
+        ...(v.assetId && libraryAssets.has(v.assetId) ? { uses: [assetSlug(v.assetId)] } : {}),
+      },
       level: "internal",
       entityId: v.id,
     });

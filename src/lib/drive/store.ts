@@ -77,6 +77,25 @@ export async function createFolder(
   return row ?? { error: "a folder of that name is already there", status: 409 };
 }
 
+/** The folder a new campaign gets in its space's Drive; the one it already has when called again. */
+export async function ensureCampaignFolder(db: Db, f: { spaceId: string; campaignId: string; title: string; login: string }): Promise<{ id: string }> {
+  const [have] = await db
+    .select({ id: driveFolders.id })
+    .from(driveFolders)
+    .where(and(eq(driveFolders.spaceId, f.spaceId), eq(driveFolders.campaignId, f.campaignId), isNull(driveFolders.parentId)));
+  if (have) return have;
+  const name = f.title.replace(/\s+/g, " ").trim().slice(0, 120) || "Campaign";
+  for (const candidate of [name, `${name.slice(0, 100)} (${f.campaignId.slice(0, 8)})`]) {
+    const [row] = await db
+      .insert(driveFolders)
+      .values({ spaceId: f.spaceId, parentId: null, campaignId: f.campaignId, name: candidate, createdBy: f.login })
+      .onConflictDoNothing()
+      .returning({ id: driveFolders.id });
+    if (row) return row;
+  }
+  throw new Error("the campaign's Drive folder could not be made");
+}
+
 export interface FileRow {
   id: string;
   name: string;

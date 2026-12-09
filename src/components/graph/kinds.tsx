@@ -24,6 +24,9 @@ const LOOK: Record<Kind, Look> = {
   TeamMember: L("var(--ink-2)", "50%"),
   Agent: L("var(--a-visual)", "3px"),
   Research: L("var(--a-comp)", "2px", true),
+  Brief: L("var(--a-lead)", "50%", true),
+  Angle: L("var(--a-copy)", "2px"),
+  Asset: L("var(--paper)", "50%"),
 };
 
 export function kindKeys(kind: Kind): { one: MessageKey; many: MessageKey } {

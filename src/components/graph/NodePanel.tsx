@@ -11,8 +11,11 @@ import { KindMark, kindKeys } from "./kinds";
 
 const ATTR_KEYS = new Set([
   "sop", "status", "createdBy", "createdAt", "notes", "format", "version", "note", "tier", "decision", "round",
-  "signedBy", "term", "reason", "code", "standard", "value", "handle", "login", "slug", "members",
+  "signedBy", "term", "reason", "code", "standard", "value", "handle", "login", "slug", "members", "rights", "licence",
+  "channels", "regions",
 ]);
+
+type Ask = "idle" | "sending" | "sent" | "error";
 
 type Load = { state: "loading" } | { state: "error" } | { state: "done"; node: NodeDetail };
 
@@ -38,10 +41,12 @@ export function NodePanel({
 }) {
   const t = useT();
   const [load, setLoad] = useState<Load>({ state: "loading" });
+  const [ask, setAsk] = useState<Ask>("idle");
 
   useEffect(() => {
     const ctrl = new AbortController();
     setLoad({ state: "loading" });
+    setAsk("idle");
     fetch(`/api/graph/node?${new URLSearchParams({ id, project })}`, { signal: ctrl.signal })
       .then(async (res) => {
         if (!res.ok) throw new Error(String(res.status));
@@ -60,6 +65,12 @@ export function NodePanel({
   const space = node?.space ?? fallback?.space ?? null;
   const level = node?.level ?? fallback?.level ?? null;
   const kindLabel = kind ? t(kindKeys(kind).one) : "";
+  async function requestAccess() {
+    setAsk("sending");
+    const res = await fetch("/api/graph/node/request", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id, project }) }).catch(() => null);
+    setAsk(res?.ok ? "sent" : "error");
+  }
+
   const title = locked ? t("graph.locked.name", { kind: kindLabel }) : node?.name || fallback?.name || id;
 
   return (
@@ -96,6 +107,23 @@ export function NodePanel({
         </p>
       )}
       {locked && <p className="m-0 rounded-[10px] bg-bad-soft p-3 text-sm text-ink-2">{t("graph.panel.locked")}</p>}
+      {locked && (
+        <div className="flex flex-col gap-2">
+          <Button size="sm" disabled={ask === "sending" || ask === "sent"} onClick={() => void requestAccess()}>
+            {t("graph.panel.requestAccess")}
+          </Button>
+          {ask === "sent" && (
+            <p role="status" className="m-0 text-sm text-ink-2">
+              {t("graph.panel.requested")}
+            </p>
+          )}
+          {ask === "error" && (
+            <p role="alert" className="m-0 text-sm text-bad">
+              {t("graph.panel.requestFailed")}
+            </p>
+          )}
+        </div>
+      )}
 
       {node && !locked && node.attrs.length > 0 && (
         <dl className="m-0 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1.5 text-sm">
@@ -136,6 +164,11 @@ export function NodePanel({
       )}
 
       <div className="mt-auto flex flex-wrap gap-2">
+        {node?.useIn && (
+          <a href={node.useIn} className={buttonClass("primary", "sm")}>
+            {t("graph.panel.useIn")}
+          </a>
+        )}
         {node?.thread && (
           <a href={node.thread} className={buttonClass("primary", "sm")}>
             {t("graph.panel.openThread")}

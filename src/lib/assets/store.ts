@@ -3,7 +3,7 @@ import type { Db } from "@/db/client";
 import { assetCollectionItems, assetCollections, assets, campaigns, deliverableVersions, members, reviewHistory, spaces } from "@/db/schema";
 import { audit } from "../access/store";
 import { lockedAssetsOf } from "../rules/store";
-import { assetUse, type AssetOrigin, type BulkAction, type CatalogAsset, type Provenance, type Rights, type UseOf } from "./rights";
+import { assetUse, releaseGap, type AssetOrigin, type Consent, type BulkAction, type CatalogAsset, type Provenance, type Rights, type UseOf } from "./rights";
 
 // The assets of a brand space with their usage rights, tags, collections and provenance. Reads go through the
 // space's guard in the routes; every write of rights is audited under "assets".
@@ -35,6 +35,41 @@ export async function unusableAssets(
   return rows.flatMap((r) => {
     const v = assetUse(r.name, rightsOfRow(r), { ...use, unlicensed: space?.policy ?? "warn" }, now);
     return v.ok ? [] : [{ id: r.id, name: r.name, reason: v.reason, code: v.code }];
+  });
+}
+
+/** The assets among `ids` that show people and have no model release: they enter no new version. */
+export async function releaseGaps(db: Db, spaceId: string, ids: readonly string[]): Promise<{ id: string; name: string; reason: string }[]> {
+  const unique = [...new Set(ids)].filter((id) => /^[0-9a-f-]{36}$/.test(id));
+  if (!unique.length) return [];
+  const rows = await db
+    .select({ id: assets.id, name: assets.name, showsPeople: assets.showsPeople, modelRelease: assets.modelRelease })
+    .from(assets)
+    .where(and(inArray(assets.id, unique), eq(assets.spaceId, spaceId)));
+  return rows.flatMap((r) => {
+    const reason = releaseGap(r.name, r);
+    return reason ? [{ id: r.id, name: r.name, reason }] : [];
+  });
+}
+
+/** Record whether an image shows people and the release that covers them; audited under "assets". */
+export async function setConsent(db: Db, spaceId: string, id: string, consent: Consent, actor: { login: string; name: string }): Promise<boolean> {
+  return db.transaction(async (tx) => {
+    const [row] = await tx
+      .update(assets)
+      .set({ showsPeople: consent.showsPeople, modelRelease: consent.modelRelease })
+      .where(and(eq(assets.id, id), eq(assets.spaceId, spaceId)))
+      .returning({ id: assets.id, name: assets.name });
+    if (!row) return false;
+    await audit(tx, {
+      actor,
+      category: "assets",
+      action: consent.showsPeople ? (consent.modelRelease ? "release.set" : "release.missing") : "release.not_needed",
+      target: row.name,
+      result: consent.showsPeople && !consent.modelRelease ? "warn" : "ok",
+      detail: { spaceId, assetId: id, showsPeople: consent.showsPeople, modelRelease: consent.modelRelease },
+    });
+    return true;
   });
 }
 

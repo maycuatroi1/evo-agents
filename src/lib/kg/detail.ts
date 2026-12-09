@@ -2,6 +2,7 @@ import { and, count, eq } from "drizzle-orm";
 import type { Db } from "../../db/client";
 import {
   bannedTerms,
+  assets,
   campaigns,
   creativeSteps,
   deliverableVersions,
@@ -14,6 +15,8 @@ import {
 import { AGENTS } from "../design/agents";
 import type { KgClient } from "./client";
 import { typedOf, type indexDeclared } from "./explore";
+import { rightsState } from "../assets/rights";
+import { seedHref, threadSeed } from "./seed";
 import { slugOfNode, type Kind } from "./typed";
 
 // The node detail panel: what the hub says of a node as the reader (kg_node: locked or not, its links) and, for a
@@ -43,6 +46,8 @@ export interface NodeDetail {
   links: NodeLink[];
   /** The campaign thread the node belongs to, when it has one. */
   thread: string | null;
+  /** Where a new thread that starts from this node opens; null for a locked node. */
+  useIn: string | null;
 }
 
 type Index = ReturnType<typeof indexDeclared>;
@@ -56,7 +61,7 @@ export async function nodeDetail(db: Db, client: KgClient, index: Index, id: str
   const d = index.get(slugOfNode(typed)!)!;
   const got = await client.node(typed);
   const base = { id: typed, kind: d.kindName, space: d.space, level: got.node.label?.level ?? null };
-  if (got.node.locked) return { ...base, name: "", locked: true, attrs: [], links: [], thread: null };
+  if (got.node.locked) return { ...base, name: "", locked: true, attrs: [], links: [], thread: null, useIn: null };
 
   const links: NodeLink[] = [];
   for (const [dir, list] of [["out", got.out], ["in", got.in]] as const) {
@@ -69,7 +74,9 @@ export async function nodeDetail(db: Db, client: KgClient, index: Index, id: str
     }
   }
   const { attrs, thread } = await attributes(db, d.kindName, d.entityId, d.spaceId);
-  return { ...base, name: got.node.name ?? d.slug, locked: false, attrs, links, thread };
+  const name = got.node.name ?? d.slug;
+  const seed = threadSeed({ kind: d.kindName, name, locked: false, attrs });
+  return { ...base, name, locked: false, attrs, links, thread, useIn: seed ? seedHref(seed) : null };
 }
 
 async function attributes(db: Db, kind: Kind, entityId: string, spaceId: string | null): Promise<{ attrs: Attr[]; thread: string | null }> {
@@ -103,6 +110,30 @@ async function attributes(db: Db, kind: Kind, entityId: string, spaceId: string 
         .where(and(eq(creativeSteps.campaignId, entityId), eq(creativeSteps.step, "empathy")));
       if (typeof s?.payload.notes === "string") put("notes", cut(s.payload.notes));
       thread = `/create/${entityId}`;
+      break;
+    }
+    case "Brief":
+    case "Angle": {
+      if (!uuid.test(entityId)) break;
+      const [s] = await db
+        .select({ payload: creativeSteps.payload })
+        .from(creativeSteps)
+        .where(and(eq(creativeSteps.campaignId, entityId), eq(creativeSteps.step, kind === "Brief" ? "context" : "angle")));
+      if (typeof s?.payload.notes === "string") put("notes", cut(s.payload.notes));
+      thread = `/create/${entityId}`;
+      break;
+    }
+    case "Asset": {
+      if (!uuid.test(entityId)) break;
+      const [a] = await db
+        .select({ licence: assets.licence, expiresAt: assets.rightsExpiresAt, channels: assets.channels, regions: assets.regions })
+        .from(assets)
+        .where(eq(assets.id, entityId));
+      if (!a) break;
+      put("rights", rightsState({ licence: a.licence, expiresAt: a.expiresAt, channels: a.channels, regions: a.regions }));
+      put("licence", a.licence);
+      put("channels", a.channels.join(", "));
+      put("regions", a.regions.join(", "));
       break;
     }
     case "Research": {
