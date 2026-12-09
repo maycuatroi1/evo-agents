@@ -163,7 +163,7 @@ async def _author_run(conn: AsyncConnection, project_id: int, item: ItemView, vi
 
 
 async def _plan_repos(conn: AsyncConnection, project_id: int, plan_id: str | None):
-    from evo_agents.hub.server.runs.service.dispatch import plan_run_repos
+    from evo_agents.hub.server.runs.service.dispatch import plan_run_repos, readable_harness
 
     p = tables.plans
     query = select(p.c.revision, p.c.body).where(p.c.project_id == project_id, p.c.plan_id == plan_id)
@@ -171,7 +171,9 @@ async def _plan_repos(conn: AsyncConnection, project_id: int, plan_id: str | Non
     if held is None:
         return None, f"plan {plan_id} is not on the hub"
     try:
-        repos = plan_run_repos(SimpleNamespace(plan_id=plan_id, body=held.body))
+        repos = plan_run_repos(
+            SimpleNamespace(plan_id=plan_id, body=held.body), await readable_harness(conn, project_id)
+        )
     except HTTPException as exc:
         return None, str(exc.detail)
     pr = tables.project_repos

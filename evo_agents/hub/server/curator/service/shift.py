@@ -23,7 +23,7 @@ from evo_agents.hub.server.infra_breaker import infra_of
 from evo_agents.hub.server.plans.service import core as plan_service
 from evo_agents.hub.server.project_registry.models.projects import ProjectAccess
 from evo_agents.hub.server.project_registry.service.access import project_access
-from evo_agents.hub.server.runs.service.dispatch import insert_run, plan_run_repos
+from evo_agents.hub.server.runs.service.dispatch import insert_run, plan_run_repos, readable_harness
 from evo_agents.hub.server.runs.service.state import notify_queued, write_event
 from evo_agents.hub.server.runs.service.views import lock_plan, plan_activity
 from evo_agents.hub.server.security import MACHINE, Principal, holds
@@ -62,7 +62,7 @@ async def _next_plan(conn: AsyncConnection, access: ProjectAccess, charter: dict
             skipped.append(f"{plan_id}: no ready step")
             continue
         try:
-            repos = plan_run_repos(held)
+            repos = plan_run_repos(held, await readable_harness(conn, access.project_id))
         except HTTPException as exc:
             skipped.append(f"{plan_id}: {exc.detail}")
             continue

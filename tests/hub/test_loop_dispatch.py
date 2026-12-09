@@ -319,7 +319,10 @@ def test_loop_dispatch_a_frame_task_gets_one_author_run_in_loop_mode_then_a_plan
         OWNER,
         [POOL],
     )
-    assert plan_run["repos"] == [{"repo": "evo-agents", "branch": "loop/pantry-reorder"}]
+    assert plan_run["repos"] == [
+        {"repo": "evo-agents", "branch": "loop/pantry-reorder"},
+        {"repo": "evo-agents-harness", "branch": None, "read_only": True},
+    ]
     assert plan_run["budget"] == {"max_usd": None, "max_turns": 600, "max_seconds": 14400}
     links = sql(hub_db, select(k.c.run_id).where(k.c.task_id == frame_id, k.c.kind == "run").order_by(k.c.id))
     assert [run_id for (run_id,) in links] == [run["id"], plan_run["id"]]

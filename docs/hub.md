@@ -2425,6 +2425,13 @@ Loop's merge rules count only the repos the run works in. A repo of `context_rep
 names is worked in instead, and `evo-agents harness validate` warns of it, as of a repo `harness.yaml` does not
 declare ([workers.md, Plan runs](workers.md#plan-runs)).
 
+The project's harness is read so without being listed: a plan's `context` most often names its documents by path
+alone (`docs/design.md`), and they live in the harness, beside the plan. Every plan run, from a dispatch, the Loop or
+the Curator's night shift, checks it out read-only unless the plan works in it, once the project lists an origin for
+it (`evo-agents hub project register` sends one from the harness's git remote); a project without one dispatches as
+before. The run's prompt says that a path the plan names without its repo is in a repo it reads when no repo it works
+in holds it. Like any repo a plan reads, it needs a daemon that lists `context_repos` in its `features`.
+
 ### Proof of a step's criteria
 
 A step done whose `acceptance` names criteria of the plan's `acceptance` keeps one proof for each in `proofs`
