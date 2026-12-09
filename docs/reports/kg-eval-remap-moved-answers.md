@@ -89,4 +89,4 @@ Hit@5 by question type, all splits:
 
 Holdout n rose by 8 and hit@5 did not fall, so the change stays. `remapped` (13) is larger than the 8 questions that
 left `stale_answers`, because it also counts questions that kept a live answer file and had another one resolved.
-The 14 left have no unique symbol or basename on the graph: the file was deleted or split, not moved.
+The 14 left found no single live symbol or file of the same basename on the graph, so they stay skipped.
