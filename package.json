@@ -44,6 +44,7 @@
   },
   "devDependencies": {
     "@eslint/js": "^9.39.5",
+    "@modelcontextprotocol/sdk": "^1.32.2",
     "@next/eslint-plugin-next": "^15.5.29",
     "@tailwindcss/postcss": "^4.3.5",
     "@types/node": "^26.6.6",

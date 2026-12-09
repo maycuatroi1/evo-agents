@@ -998,7 +998,7 @@ export const auditLog = pgTable(
     at: timestamp("at", { withTimezone: true }).notNull().defaultNow(),
     actorLogin: text("actor_login").notNull(),
     actorName: text("actor_name").notNull(),
-    category: text("category").$type<"access" | "assets" | "budget" | "connector">().notNull(),
+    category: text("category").$type<"access" | "assets" | "budget" | "connector" | "mcp">().notNull(),
     action: text("action").notNull(),
     target: text("target").notNull(),
     result: text("result").$type<"ok" | "warn" | "bad">().notNull(),
@@ -1338,4 +1338,57 @@ export const signoffRatings = pgTable(
     createdAt: createdAt(),
   },
   (t) => [uniqueIndex("signoff_ratings_signature").on(t.campaignId, t.round, t.tier), index("signoff_ratings_created").on(t.createdAt)],
+);
+
+/** What the organization's MCP server offers outside assistants: the tools an admin turned on and the highest data
+ * level their answers may carry. No row: every tool, at most internal. */
+export const mcpSettings = pgTable("mcp_settings", {
+  id: integer("id").primaryKey().default(1),
+  tools: jsonb("tools").$type<string[]>().notNull(),
+  maxLevel: text("max_level").notNull().default("internal"),
+  updatedBy: text("updated_by"),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/** An OAuth client an assistant registered for itself (RFC 7591): public, PKCE only, no secret. */
+export const mcpClients = pgTable("mcp_clients", {
+  clientId: text("client_id").primaryKey(),
+  name: text("name").notNull(),
+  redirectUris: jsonb("redirect_uris").$type<string[]>().notNull(),
+  createdAt: createdAt(),
+});
+
+/** An authorization code, by its hash: used once, within minutes, with the PKCE verifier of its challenge. */
+export const mcpCodes = pgTable("mcp_codes", {
+  codeHash: text("code_hash").primaryKey(),
+  clientId: text("client_id").notNull().references(() => mcpClients.clientId, { onDelete: "cascade" }),
+  memberId: uuid("member_id").notNull().references(() => members.id, { onDelete: "cascade" }),
+  redirectUri: text("redirect_uri").notNull(),
+  codeChallenge: text("code_challenge").notNull(),
+  resource: text("resource").notNull(),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+});
+
+/** A person's connection of one assistant: its tokens by their hashes, and the hub session the knowledge tool reads
+ * the graph with, sealed under the organization's key. A revoked connection answers no call after. */
+export const mcpConnections = pgTable(
+  "mcp_connections",
+  {
+    id: id(),
+    clientId: text("client_id").notNull().references(() => mcpClients.clientId, { onDelete: "cascade" }),
+    memberId: uuid("member_id").notNull().references(() => members.id, { onDelete: "cascade" }),
+    resource: text("resource").notNull(),
+    accessHash: text("access_hash").notNull().unique(),
+    accessExpiresAt: timestamp("access_expires_at", { withTimezone: true }).notNull(),
+    refreshHash: text("refresh_hash").notNull().unique(),
+    refreshExpiresAt: timestamp("refresh_expires_at", { withTimezone: true }).notNull(),
+    hubSealed: text("hub_sealed"),
+    hubLogin: text("hub_login"),
+    hubExpiresAt: timestamp("hub_expires_at", { withTimezone: true }),
+    lastUsedAt: timestamp("last_used_at", { withTimezone: true }),
+    revokedAt: timestamp("revoked_at", { withTimezone: true }),
+    revokedBy: text("revoked_by"),
+    createdAt: createdAt(),
+  },
+  (t) => [index("mcp_connections_member").on(t.memberId)],
 );

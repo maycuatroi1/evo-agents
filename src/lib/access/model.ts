@@ -183,8 +183,8 @@ export function planGrants(members: readonly SyncMember[], grants: readonly HubG
 
 // The audit log.
 
-export type AuditCategory = "access" | "assets" | "budget" | "connector";
-export const AUDIT_CATEGORIES: readonly AuditCategory[] = ["access", "assets", "budget", "connector"];
+export type AuditCategory = "access" | "assets" | "budget" | "connector" | "mcp";
+export const AUDIT_CATEGORIES: readonly AuditCategory[] = ["access", "assets", "budget", "connector", "mcp"];
 
 export interface AuditRow {
   id: number;

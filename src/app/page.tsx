@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { Frame } from "@/components/frame/Frame";
 import { FrameControls } from "@/components/frame/FrameControls";
@@ -12,6 +13,7 @@ import { db } from "@/db/client";
 import { spacesOf } from "@/lib/create/spaces";
 import { agentById } from "@/lib/design/agents";
 import { serverPrefs } from "@/lib/i18n/server";
+import { RETURN_COOKIE } from "@/lib/mcp/oauth";
 import { resolveSession } from "@/lib/session";
 import { inboxOf } from "@/lib/thread/inbox";
 
@@ -42,6 +44,7 @@ export default async function Home() {
       </main>
     );
   }
+  if ((await cookies()).has(RETURN_COOKIE)) redirect("/api/mcp/oauth/resume");
   const [inbox, spaces] = await Promise.all([inboxOf(db(), login), spacesOf(db(), login)]);
   const needs = inbox.threads.filter((th) => th.waiting.length > 0);
   return (

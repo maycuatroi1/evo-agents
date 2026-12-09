@@ -12,6 +12,7 @@ import type { MessageKey } from "@/lib/i18n";
 import { AuditTab } from "./AuditTab";
 import { GroupsTab, type GroupsData } from "./GroupsTab";
 import { InvitesList } from "./InvitesList";
+import { McpTab } from "./McpTab";
 import { ProfilesTab } from "./ProfilesTab";
 import { SpacesTab } from "./SpacesTab";
 import { SsoPanel } from "./SsoPanel";
@@ -22,12 +23,13 @@ import { field, roleKey } from "./shared";
 // spaces and what their profile lets them do, and deactivates a person with the move of their work; Groups and SSO
 // maps IdP groups to roles; Permission profiles sets the switches at three levels; Audit log shows every change.
 
-export type Tab = "users" | "groups" | "profiles" | "spaces" | "audit";
+export type Tab = "users" | "groups" | "profiles" | "spaces" | "mcp" | "audit";
 const TABS: { id: Tab; key: MessageKey }[] = [
   { id: "users", key: "acc.tab.users" },
   { id: "groups", key: "acc.tab.groups" },
   { id: "profiles", key: "acc.tab.profiles" },
   { id: "spaces", key: "acc.tab.spaces" },
+  { id: "mcp", key: "acc.tab.mcp" },
   { id: "audit", key: "acc.tab.audit" },
 ];
 
@@ -152,6 +154,7 @@ export function AccessScreen() {
         )}
         {tab === "profiles" && <ProfilesTab users={users?.users ?? []} />}
         {tab === "spaces" && <SpacesTab />}
+        {tab === "mcp" && <McpTab />}
         {tab === "audit" && <AuditTab />}
       </div>
     </div>
