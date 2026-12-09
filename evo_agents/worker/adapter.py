@@ -175,6 +175,7 @@ class Outcome:
     cause: str | None = None
     limit: dict | None = None
     auth: str | None = None
+    disabled: str | None = None  # the error that says its account's Claude Code access was turned off; None for none
 
 
 class Adapter(abc.ABC):

@@ -24,7 +24,7 @@ from evo_agents.hub.tables import core as tables
 
 OLD_FIRST = ("missing_tool", "checkout", "branch_mismatch")
 OLD_LAST = ("worker_stopped", "lease_lost", "runtime")
-NEW_ACCOUNT_FIRST = ("rate_limit", "account_auth")
+NEW_ACCOUNT_FIRST = ("rate_limit", "account_auth", "account_disabled")
 
 
 class WorkerCandidate(BaseModel):

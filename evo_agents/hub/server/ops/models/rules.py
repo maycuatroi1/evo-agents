@@ -8,7 +8,7 @@ from datetime import datetime
 
 from evo_agents.hub import machines
 
-CAUSES = ("checkout", "worker_stopped", "lease_lost", "network", "hub_5xx", "account_auth")
+CAUSES = ("checkout", "worker_stopped", "lease_lost", "network", "hub_5xx", "account_auth", "account_disabled")
 KINDS = ("chat", "task")
 REDELIVER = "tier0:redeliver"
 ORCHESTRATOR = "orchestrator"

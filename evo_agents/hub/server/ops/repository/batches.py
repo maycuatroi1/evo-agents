@@ -43,6 +43,7 @@ WORKER_CAUSES = (
     "network",
     "hub_5xx",
     "account_auth",
+    "account_disabled",
     "rate_limit",
     "runtime",
     "environment",

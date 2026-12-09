@@ -1476,7 +1476,7 @@ class FakeHub:
         run_id, _ = self._run(request)
         body = await request.json()
         self.rate_limits.append({"run_id": run_id, **body})
-        if body.get("status") not in ("rejected", "unauthorized"):
+        if body.get("status") not in ("rejected", "unauthorized", "disabled"):
             return web.json_response({"action": "none", "secret_id": 1, "failovers": 0})
         answers = self.rate_limit_answers.get(run_id) or []
         if not answers:

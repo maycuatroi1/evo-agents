@@ -50,6 +50,7 @@ MAX_REVIEW_DAYS = 30
 CIRCUIT_BREAKER = (1, 10)
 INFRA_CAUSES = (
     "account_auth",
+    "account_disabled",
     "rate_limit",
     "network",
     "hub_5xx",

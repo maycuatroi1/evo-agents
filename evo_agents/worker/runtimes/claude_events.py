@@ -30,6 +30,7 @@ AUTH_FAILURE = re.compile(
     r"|authentication_error|invalid api key",
     re.I,
 )
+DISABLED = re.compile(r"disabled claude (?:code|subscription)", re.I)
 AUTH_CHARS = 300
 TERMINAL_TASK = frozenset({"completed", "failed", "stopped", "killed"})
 BACKGROUND_ID = re.compile(r"running in background with ID: ([A-Za-z0-9_-]+)")
@@ -230,6 +231,12 @@ def limit_of_text(text: str | None) -> dict | None:
 
 def auth_failure_of(text: str | None) -> str | None:
     if not text or not AUTH_FAILURE.search(text):
+        return None
+    return " ".join(text.split())[:AUTH_CHARS]
+
+
+def disabled_of(text: str | None) -> str | None:
+    if not text or not DISABLED.search(text):
         return None
     return " ".join(text.split())[:AUTH_CHARS]
 

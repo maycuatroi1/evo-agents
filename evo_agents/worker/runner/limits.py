@@ -33,6 +33,14 @@ AUTH_FAILOVER_PROMPT = FAILOVER_PROMPT.replace("hit its usage limit", "failed to
 LOG_IN_AGAIN = (
     "log in again: `evo-agents hub account login` renews an account of the hub, `claude` and /login a machine's own"
 )
+DISABLED_STATUS = "disabled"
+DISABLED_FAILOVER_PROMPT = FAILOVER_PROMPT.replace("hit its usage limit", "had its Claude Code access disabled")
+ASK_ADMIN = (
+    "the account's Claude Code access is off (a payment or organization policy): ask the admin to re-enable it; the "
+    "hub cools the account down and retries on its own"
+)
+WHAT = {"account_auth": "failed to authenticate", "account_disabled": "had its Claude Code access disabled"}
+FAILOVER_PROMPTS = {"account_auth": AUTH_FAILOVER_PROMPT, "account_disabled": DISABLED_FAILOVER_PROMPT}
 
 
 def _share(value) -> float | None:
@@ -133,6 +141,9 @@ class Limits:
         if outcome.auth and rejected is None:
             said = f"the agent's account failed to authenticate ({outcome.auth})"
             return await self._move(outcome, {"status": AUTH_STATUS}, said, "account_auth")
+        if outcome.disabled and rejected is None:
+            said = f"the agent's account had its Claude Code access disabled ({outcome.disabled})"
+            return await self._move(outcome, {"status": DISABLED_STATUS}, said, "account_disabled")
         limit = rejected or outcome.limit
         if limit is None:
             return outcome
@@ -155,8 +166,8 @@ class Limits:
             return fail(f"{said}; the hub moved the run to no other account ({exc})")
         if answer.get("action") == "failover" and await self.run.credentials.swap() and self.lease_id() != lease:
             self.moves += 1
-            self.prompt = AUTH_FAILOVER_PROMPT if cause == "account_auth" else FAILOVER_PROMPT
-            what = "failed to authenticate" if cause == "account_auth" else "hit its usage limit"
+            self.prompt = FAILOVER_PROMPTS.get(cause, FAILOVER_PROMPT)
+            what = WHAT.get(cause, "hit its usage limit")
             self.run.note(
                 f"The agent's account {what}: the run goes on with account secret {answer.get('secret_id')} "
                 f"(failover {answer.get('failovers')}) in the same session."
@@ -187,5 +198,7 @@ class Limits:
         error = f"{why}; an account is ready again at {ready_at}" if ready_at else why
         if cause == "account_auth":
             error += f": {LOG_IN_AGAIN}"
+        elif cause == "account_disabled":
+            error += f": {ASK_ADMIN}"
         self.run.note(error[0].upper() + error[1:] + ".")
         return Outcome(False, error, outcome.usage, outcome.summary, cause=cause)

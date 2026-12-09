@@ -419,7 +419,15 @@ class FakeAdapter(Adapter):
                     await self._queue.put(AgentEvent("output", {"raw": event}))
                 elif "fail" in action:
                     limit, auth = action.get("limit"), action.get("auth")
-                    self._outcome = Outcome(False, action["fail"], usage, cap=action.get("cap"), limit=limit, auth=auth)
+                    self._outcome = Outcome(
+                        False,
+                        action["fail"],
+                        usage,
+                        cap=action.get("cap"),
+                        limit=limit,
+                        auth=auth,
+                        disabled=action.get("disabled"),
+                    )
                     return
                 elif "usage" in action:
                     usage = action["usage"]
