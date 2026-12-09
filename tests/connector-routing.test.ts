@@ -9,6 +9,7 @@ import { languageVerdict } from "@/lib/connectors/language";
 import { connectorById, defaultRoute, type Route } from "@/lib/connectors/registry";
 import { applyCrewModels, choose, crewModels, routeProblem, routesWith } from "@/lib/connectors/routing";
 import { governedCall, type CallInput, type CallRecord, type ConnectorStore, type JobInput, type ServiceDeps } from "@/lib/connectors/service";
+import { fixtureRoute } from "./route-fixtures";
 
 // The Routing table and the governed call, against an in-memory store, a fake hub that answers the DLP inspection,
 // and adapters that answer from a script. Nothing leaves the process; every key is an obviously fake string.
@@ -41,7 +42,7 @@ describe("routeProblem", () => {
 });
 
 describe("choose", () => {
-  const route = defaultRoute("visual.key_visual");
+  const route = fixtureRoute("visual.key_visual");
   it("takes the primary when the gate lets it through", () => {
     const r = choose(route, () => ({ ok: true, mode: "live" }));
     expect(r.choice).toEqual({ target: route.primary, mode: "live", fallbackFrom: null });
@@ -165,7 +166,7 @@ function memoryStore(opts: { governance?: Record<string, Governance>; keys?: str
     hasKey: async (c) => (opts.keys ?? []).includes(c),
     credentials: async (c) => ((opts.keys ?? []).includes(c) ? { apiKey: `fake-key-${c}` } : null),
     spaceEnabled: async (c) => opts.spaces?.[c] ?? true,
-    route: async (slot) => opts.routes?.find((r) => r.slot === slot) ?? defaultRoute(slot),
+    route: async (slot) => opts.routes?.find((r) => r.slot === slot) ?? fixtureRoute(slot),
     connectorSpent: async (c) => opts.spent?.[c] ?? 0,
     slotSpent: async (s) => opts.slotSpent?.[s] ?? 0,
     record: async (call) => {
@@ -319,7 +320,7 @@ describe("governedCall", () => {
   });
 
   it("refuses both targets once the agent's task cap is spent", async () => {
-    const route: Route = { ...defaultRoute("visual.key_visual"), monthlyCapUsd: 5 };
+    const route: Route = { ...fixtureRoute("visual.key_visual"), monthlyCapUsd: 5 };
     const { store } = memoryStore({
       keys: ["firefly", "gptimage"],
       governance: { firefly: approved("firefly"), gptimage: approved("gptimage") },

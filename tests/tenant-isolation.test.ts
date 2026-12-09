@@ -318,7 +318,7 @@ describe.skipIf(!PG)("organizations on PostgreSQL (TEST_DATABASE_URL)", () => {
     // The control plane holds the directory and the platform's own sign-up, console and rate-limit tables, nothing of
     // an organization's workspace.
     const controlTables = (Object.values(controlSchema) as unknown[]).filter((t): t is PgTable => t instanceof PgTable).map((t) => getTableConfig(t).name);
-    expect(inControl.map((r) => r.t).sort()).toEqual(["org_signups", "orgs", "platform_admins", "platform_rate_limits", "platform_sessions"]);
+    expect(inControl.map((r) => r.t).sort()).toEqual(["org_signups", "orgs", "platform_admins", "platform_keys", "platform_rate_limits", "platform_sessions"]);
     expect(inControl.map((r) => r.t).sort()).toEqual(controlTables.sort());
     expect(inControl.filter((r) => tables.includes(r.t))).toEqual([]);
   });

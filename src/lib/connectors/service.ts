@@ -1,7 +1,7 @@
 import { EventType, type AGUIEvent } from "@ag-ui/core";
 import { inspectText, type HubCall, type Inspection } from "../dlp";
 import type { Adapter, Credentials, GenerateRequest, Http, Output } from "./adapters/types";
-import { gate, type GateResult, type Governance, type Refusal } from "./governance";
+import { gate, withPlatformApproval, type Approval, type GateResult, type Governance, type Refusal } from "./governance";
 import { targetKey, type Skip } from "./routing";
 import { sandboxResult } from "./sandbox";
 import { lockedAssetHit, type LockedAsset } from "../rules/model";
@@ -35,6 +35,20 @@ export interface CallRecord {
   fallbackFrom: string | null;
   assetIds: string[];
   createdBy: string;
+  /** Whose key a live call went out with; the organization's when left out. */
+  source?: KeySource;
+}
+
+/** Whose key a call goes out with: the organization's own, or the platform's. */
+export type KeySource = "org" | "platform";
+
+/** The platform's key for a connector of an organization that has no key of its own for it and has the platform's
+ * keys on: the platform's approval it carries, and what the organization's calls with platform keys may spend this
+ * month and spent. */
+export interface PlatformKey {
+  approval: Approval;
+  capUsd: number;
+  spentUsd: number;
 }
 
 export interface JobInput {
@@ -54,14 +68,20 @@ export interface JobInput {
   inspection: Inspection;
   /** What the assets the job makes record of how they were made. */
   provenance?: Provenance;
+  /** Whose key submitted the job, and so polls it. */
+  source?: KeySource;
 }
 
 export interface ConnectorStore {
   governance(connector: string): Promise<Governance>;
   hasKey(connector: string): Promise<boolean>;
-  /** The opened credential: only for the adapter's call, never returned or logged. */
-  credentials(connector: string): Promise<Credentials | null>;
-  spaceEnabled(connector: string, spaceId: string): Promise<boolean>;
+  /** The opened credential, the organization's or with `source` "platform" the platform's: only for the adapter's call,
+   * never returned or logged. */
+  credentials(connector: string, source?: KeySource): Promise<Credentials | null>;
+  /** Whether the connector is on for the space; `unset` when no admin switched it either way. */
+  spaceEnabled(connector: string, spaceId: string, unset?: boolean): Promise<boolean>;
+  /** The platform's key the connector may call with; none in a store without the platform's keys. */
+  platformKey?(connector: string): Promise<PlatformKey | null>;
   route(slot: string): Promise<Route>;
   /** USD recorded this calendar month (UTC) by the connector, and by the route's task. */
   connectorSpent(connector: string): Promise<number>;
@@ -167,8 +187,11 @@ export function progressEvent(value: { job: string; connector: string; model: st
   return { type: EventType.CUSTOM, name: "evo.connector_progress", value, timestamp: now } as AGUIEvent;
 }
 
-/** May `target` be called for this input now, and how. With `capsAsBudgets` the caps are left to the budgets, which
- * count them as the connector and agent levels. */
+export type Verdict = GateResult & { source: KeySource };
+
+/** May `target` be called for this input now, and how, and with whose key. With `capsAsBudgets` the caps are left to
+ * the budgets, which count them as the connector and agent levels; the platform's cap of the organization holds
+ * either way. */
 export async function verdictFor(
   store: ConnectorStore,
   target: RouteTarget,
@@ -176,32 +199,41 @@ export async function verdictFor(
   route: Route,
   now: Date,
   capsAsBudgets = false,
-): Promise<GateResult> {
+): Promise<Verdict> {
   const c = connectorById(target.connector);
-  if (!c) return { ok: false, reason: "no_route", message: `no connector ${target.connector}` };
+  if (!c) return { ok: false, reason: "no_route", message: `no connector ${target.connector}`, source: "org" };
   if (c.route !== "adapter" || !c.models.some((m) => m.id === target.model)) {
-    return { ok: false, reason: "no_route", message: `${c.name} has no model ${target.model} here` };
+    return { ok: false, reason: "no_route", message: `${c.name} has no model ${target.model} here`, source: "org" };
   }
-  const [governance, hasKey, spaceEnabled, connectorSpentUsd, agentSpentUsd] = await Promise.all([
+  const [governance, hasKey, connectorSpentUsd, agentSpentUsd] = await Promise.all([
     store.governance(c.id),
     store.hasKey(c.id),
-    store.spaceEnabled(c.id, i.spaceId),
     store.connectorSpent(c.id),
     route.monthlyCapUsd !== null ? store.slotSpent(route.slot) : Promise.resolve(0),
   ]);
-  return gate({
+  const platform = !hasKey && store.platformKey ? await store.platformKey(c.id) : null;
+  // A connector the platform's key serves is on in a space until an admin switches it off there.
+  const spaceEnabled = await store.spaceEnabled(c.id, i.spaceId, !!platform);
+  const estimate = estimateUsd(target, i);
+  const ruled = platform ? withPlatformApproval(governance, platform.approval) : governance;
+  const verdict = gate({
     connector: c,
-    governance: capsAsBudgets ? { ...governance, monthlyCapUsd: null } : governance,
-    hasKey,
+    governance: capsAsBudgets ? { ...ruled, monthlyCapUsd: null } : ruled,
+    hasKey: hasKey || !!platform,
     spaceEnabled,
     level: i.level,
     maxLevel: route.maxLevel,
     connectorSpentUsd,
     agentSpentUsd,
     agentCapUsd: capsAsBudgets ? null : route.monthlyCapUsd,
-    estimateUsd: estimateUsd(target, i),
+    estimateUsd: estimate,
     now,
   });
+  if (!platform) return { ...verdict, source: "org" };
+  if (verdict.ok && platform.spentUsd + estimate > platform.capUsd) {
+    return { ok: false, reason: "platform_cap", message: `the platform's keys would pass this organization's monthly cap of ${platform.capUsd} USD`, source: "platform" };
+  }
+  return { ...verdict, source: "platform" };
 }
 
 /** The level a call is gated at: the caller's, raised to `customer` when the DLP policy found customer data and let
@@ -343,7 +375,8 @@ export async function governedCall(deps: ServiceDeps, input: CallInput): Promise
       return { status: "sandbox", callId, jobId: null, target, mode: "sandbox", inspection, assetIds: [], text: s.text, url: s.url, costUsd: 0, fallbackFrom, skipped };
     }
 
-    const credentials = await store.credentials(c.id);
+    const source = verdict.source;
+    const credentials = await store.credentials(c.id, source);
     if (!credentials) {
       skipped.push({ target, reason: "error", message: `${c.name}'s key does not open` });
       continue;
@@ -359,9 +392,9 @@ export async function governedCall(deps: ServiceDeps, input: CallInput): Promise
     let callId: string | null = null;
     if (c.long) {
       // A long job: the call row and the job first, so the provider's callback has somewhere to land.
-      callId = await store.record({ ...base(target), status: "pending", mode: "live", costUsd: estimateUsd(target, { prompt, durationS: extras.durationS }), durationMs: null, reason: null, message: null, fallbackFrom: fromKey, assetIds: [] });
+      callId = await store.record({ ...base(target), status: "pending", mode: "live", costUsd: estimateUsd(target, { prompt, durationS: extras.durationS }), durationMs: null, reason: null, message: null, fallbackFrom: fromKey, assetIds: [], source });
       const job = await store.enqueue(
-        { callId, connector: c.id, model: target.model, request: req, handle: "", progress: 0, spaceId: input.spaceId, campaignId: input.campaignId ?? null, memberId: input.memberId, slot: input.slot ?? null, level, login: input.login, inspection, provenance: provenanceOf(target, callId) },
+        { callId, connector: c.id, model: target.model, request: req, handle: "", progress: 0, spaceId: input.spaceId, campaignId: input.campaignId ?? null, memberId: input.memberId, slot: input.slot ?? null, level, login: input.login, inspection, provenance: provenanceOf(target, callId), source },
         c.webhook && !!adapter.webhook,
       );
       jobId = job.jobId;
@@ -371,15 +404,15 @@ export async function governedCall(deps: ServiceDeps, input: CallInput): Promise
     if (step.state === "failed") {
       const failed = { status: "error" as const, costUsd: 0, durationMs: Date.now() - started, reason: "error" as const, message: step.error };
       if (callId && jobId) await store.settle(callId, jobId, failed);
-      else await store.record({ ...base(target), ...failed, mode: "live", fallbackFrom: fromKey, assetIds: [] });
+      else await store.record({ ...base(target), ...failed, mode: "live", fallbackFrom: fromKey, assetIds: [], source });
       skipped.push({ target, reason: "error", message: step.error });
       continue;
     }
     if (step.state === "pending") {
       if (!jobId) {
         // A provider that went async where the registry expected an answer: follow it as a job all the same.
-        callId = await store.record({ ...base(target), status: "pending", mode: "live", costUsd: estimateUsd(target, { prompt, durationS: extras.durationS }), durationMs: null, reason: null, message: null, fallbackFrom: fromKey, assetIds: [] });
-        jobId = (await store.enqueue({ callId, connector: c.id, model: target.model, request: req, handle: step.handle, progress: step.progress, spaceId: input.spaceId, campaignId: input.campaignId ?? null, memberId: input.memberId, slot: input.slot ?? null, level, login: input.login, inspection, provenance: provenanceOf(target, callId) }, false)).jobId;
+        callId = await store.record({ ...base(target), status: "pending", mode: "live", costUsd: estimateUsd(target, { prompt, durationS: extras.durationS }), durationMs: null, reason: null, message: null, fallbackFrom: fromKey, assetIds: [], source });
+        jobId = (await store.enqueue({ callId, connector: c.id, model: target.model, request: req, handle: step.handle, progress: step.progress, spaceId: input.spaceId, campaignId: input.campaignId ?? null, memberId: input.memberId, slot: input.slot ?? null, level, login: input.login, inspection, provenance: provenanceOf(target, callId), source }, false)).jobId;
       }
       await store.started(jobId, step.handle, step.progress);
       if (input.campaignId) {
@@ -395,7 +428,7 @@ export async function governedCall(deps: ServiceDeps, input: CallInput): Promise
       // A long job the provider finished at once: its pending call and queued job end here, not left to count.
       await store.settle(callId, jobId, { ...ok, assetIds });
       doneId = callId;
-    } else doneId = await store.record({ ...base(target), ...ok, mode: "live", fallbackFrom: fromKey, assetIds });
+    } else doneId = await store.record({ ...base(target), ...ok, mode: "live", fallbackFrom: fromKey, assetIds, source });
     await budgetsSpent(deps, scope);
     return { status: "ok", callId: doneId, jobId, target, mode: "live", inspection, assetIds, text: null, url: null, costUsd: step.usage.costUsd, fallbackFrom, skipped };
   }

@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { integer, pgEnum, pgTable, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import { boolean, doublePrecision, integer, pgEnum, pgTable, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 
 // The control plane: the platform's own database, apart from every organization's. It holds the directory of
 // organizations (where each one's data lives and what it is on the hub) and no business data of any of them; the
@@ -34,6 +34,10 @@ export const orgs = pgTable(
     sealedWebhookSecret: text("sealed_webhook_secret"),
     /** The provisioning steps done (src/lib/tenant/provision.ts), so a run after a failure finishes the rest. */
     provisioned: text("provisioned").array().notNull().default(sql`'{}'::text[]`),
+    /** Whether the organization's connectors without a key of their own call with the platform's keys, and the USD a
+     * month those calls may spend. */
+    platformKeysOn: boolean("platform_keys_on").notNull().default(true),
+    platformCapUsd: doublePrecision("platform_cap_usd").notNull().default(50),
     /** When the platform approved the organization (its AI turned on), and when it suspended it. */
     approvedAt: timestamp("approved_at", { withTimezone: true }),
     suspendedAt: timestamp("suspended_at", { withTimezone: true }),
@@ -91,4 +95,15 @@ export const platformRateLimits = pgTable("platform_rate_limits", {
   key: text("key").primaryKey(),
   count: integer("count").notNull(),
   windowStart: timestamp("window_start", { withTimezone: true }).notNull(),
+});
+
+/** The platform's own keys to the model providers (src/lib/platform/keys.ts), one per provider, sealed under the
+ * platform's master key with the provider as additional data. Who added it stands for the platform's IT and Legal
+ * approval, which the connectors that use it carry. */
+export const platformKeys = pgTable("platform_keys", {
+  provider: text("provider").primaryKey(),
+  sealedKey: text("sealed_key").notNull(),
+  approvedBy: text("approved_by").notNull(),
+  addedAt: timestamp("added_at", { withTimezone: true }).notNull().defaultNow(),
+  rotatedAt: timestamp("rotated_at", { withTimezone: true }),
 });

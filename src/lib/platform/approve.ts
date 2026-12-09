@@ -13,7 +13,9 @@ import { pgDirectory, SECRET } from "../tenant/directory";
 import type { OrgStatus } from "../tenant/host";
 import { openOptional, unwrapDataKey } from "../tenant/keys";
 import { markDone, orgNames, provisionOrg, setOrgSecrets, type ProvisionDeps } from "../tenant/provision";
-import type { DlpPolicy, PlatformHub, Registration } from "./hub-admin";
+import { LEGACY_DLP_KINDS } from "../dlp-kinds";
+import { HubError } from "../hub";
+import type { DlpPolicy, PlatformHub, ProviderAccount, Registration } from "./hub-admin";
 
 // The platform's approval of an organization: what it gets on the hub, made with the platform's hub admin token, and
 // its AI turned on. Each step is recorded in the control plane once done (orgs.provisioned, after provisioning's own
@@ -24,12 +26,15 @@ import type { DlpPolicy, PlatformHub, Registration } from "./hub-admin";
 //                one the hub answers 404 to the project's task runs)
 //   grants       the platform's own login and each active member, on the project; before the steps below, which
 //                the hub refuses (403) to a login with no grant on the project, hub admin or not
-//   dlp-policy   its DLP policy, from presets/saas/dlp-policy.json
+//   dlp-policy   its DLP policy, from presets/saas/dlp-policy.json; the older kinds alone on a hub that refuses the
+//                newer ones
+//   models       the project bound to the platform's hub provider accounts of presets/saas/provider-accounts.json, so
+//                its task runs reach the OpenAI and Gemini language models with the platform's keys
 //   webhook      a project webhook to <slug>.<root>/api/webhooks/hub, its secret sealed
 //   worker       the project added to the SaaS worker (SAAS_WORKER_ID)
 //   budget       the workspace's monthly Budgets cap, in the organization's database
 
-export const HUB_STEPS = ["hub-app", "hub-project", "grants", "dlp-policy", "webhook", "worker", "budget"] as const;
+export const HUB_STEPS = ["hub-app", "hub-project", "grants", "dlp-policy", "models", "webhook", "worker", "budget"] as const;
 export type HubStep = (typeof HUB_STEPS)[number];
 
 /** The monthly cap the console's field starts at, in USD. */
@@ -62,7 +67,7 @@ export interface ApproveDeps {
   presetsDir?: string;
 }
 
-async function template<T>(deps: ApproveDeps, file: string, slug: string): Promise<T> {
+export async function template<T>(deps: Pick<ApproveDeps, "presetsDir">, file: string, slug: string): Promise<T> {
   const raw = await readFile(path.join(deps.presetsDir ?? path.resolve("presets"), "saas", file), "utf8");
   const parsed = JSON.parse(raw.replaceAll("{slug}", slug)) as T & { $comment?: string };
   delete parsed.$comment;
@@ -78,6 +83,36 @@ export function withHubSink(reg: Registration): Registration {
   const sinks = reg.sinks ?? [];
   if (sinks.some((s) => s.kind === "hub")) return reg;
   return { ...reg, sinks: [...sinks, { id: HUB_SINK, kind: "hub", clearance: { level: reg.levels.at(-1)! } }] };
+}
+
+export type ProviderAccountPreset = { accounts: Record<string, Omit<ProviderAccount, "projects">> };
+
+/** Bind `project` to each of the platform's provider accounts: an account the hub lacks is made with it, one it has
+ * gets it added to its projects. The accounts whose projects changed. */
+export async function bindProviderAccounts(hub: PlatformHub, project: string, preset: ProviderAccountPreset): Promise<string[]> {
+  const changed: string[] = [];
+  for (const [name, spec] of Object.entries(preset.accounts)) {
+    const had = await hub.providerAccount(name);
+    if (!had) await hub.putProviderAccount(name, { ...spec, projects: [project] });
+    else if (!had.projects.includes(project)) await hub.setProviderAccountProjects(name, [...had.projects, project]);
+    else continue;
+    changed.push(name);
+  }
+  return changed;
+}
+
+/** Put the project's DLP policy; a hub that refuses kinds it does not know (400, 422) gets the policy with the
+ * older kinds alone, which every hub knows. The policy the hub took. */
+export async function putDlpPolicy(hub: PlatformHub, project: string, policy: DlpPolicy): Promise<DlpPolicy> {
+  try {
+    await hub.putDlpPolicy(project, policy);
+    return policy;
+  } catch (e) {
+    const legacy = { ...policy, kinds: policy.kinds.filter((k) => (LEGACY_DLP_KINDS as readonly string[]).includes(k)) };
+    if (!(e instanceof HubError) || ![400, 422].includes(e.status) || legacy.kinds.length === policy.kinds.length) throw e;
+    await hub.putDlpPolicy(project, legacy);
+    return legacy;
+  }
 }
 
 async function rowOf(control: ControlDb, slug: string) {
@@ -119,7 +154,10 @@ export async function approveOrg(deps: ApproveDeps, slug: string, opts: { budget
         await control.update(orgs).set({ hubProject: project, updatedAt: sql`now()` }).where(eq(orgs.slug, slug));
         break;
       case "dlp-policy":
-        await deps.hub.putDlpPolicy(project, await template<DlpPolicy>(deps, "dlp-policy.json", slug));
+        await putDlpPolicy(deps.hub, project, await template<DlpPolicy>(deps, "dlp-policy.json", slug));
+        break;
+      case "models":
+        await bindProviderAccounts(deps.hub, project, await template<ProviderAccountPreset>(deps, "provider-accounts.json", slug));
         break;
       case "webhook": {
         const url = `${deps.orgUrl(slug).replace(/\/+$/, "")}/api/webhooks/hub`;
@@ -183,6 +221,8 @@ export interface OrgListing {
   createdAt: Date;
   approvedAt: Date | null;
   suspendedAt: Date | null;
+  platformKeysOn: boolean;
+  platformCapUsd: number;
 }
 
 /** Every organization, newest first, for the console: names and status, no secret. */
@@ -197,6 +237,8 @@ export async function listOrgs(control: ControlDb): Promise<OrgListing[]> {
       createdAt: orgs.createdAt,
       approvedAt: orgs.approvedAt,
       suspendedAt: orgs.suspendedAt,
+      platformKeysOn: orgs.platformKeysOn,
+      platformCapUsd: orgs.platformCapUsd,
     })
     .from(orgs)
     .orderBy(desc(orgs.createdAt));

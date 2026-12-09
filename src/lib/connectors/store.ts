@@ -4,7 +4,8 @@ import type { Db } from "@/db/client";
 import { connectorCalls, connectorJobs, connectorKeys, connectorRoutes, connectorSettings, connectorSpaces } from "@/db/schema";
 import { blankGovernance, type Governance } from "./governance";
 import { DATA_LEVELS, defaultRoute, type DataLevel, type Region, type Route } from "./registry";
-import type { ConnectorStore } from "./service";
+import type { ConnectorStore, KeySource } from "./service";
+import { platformKeySource, type PlatformKeySource } from "../platform/provider-keys";
 import { currentVault, VaultError, type Vault } from "./vault";
 import { orgHost } from "../tenant/host";
 import { currentOrgSlug } from "../tenant/request";
@@ -58,18 +59,39 @@ export function webhookBase(env: Record<string, string | undefined> = process.en
 
 export const tokenHash = (token: string) => createHash("sha256").update(token).digest("hex");
 
-/** The connectors' store in `db`; their keys open with `vault`, else the vault of the organization the code runs for. */
-export function pgConnectorStore(db: Db, vault?: Vault): ConnectorStore {
+/** What the organization's calls with the platform's keys spent this month. */
+export async function platformSpent(db: Db): Promise<number> {
+  const [row] = await db
+    .select({ usd: sql<number>`coalesce(sum(${connectorCalls.costUsd}), 0)::float8` })
+    .from(connectorCalls)
+    .where(and(eq(connectorCalls.source, "platform"), inArray(connectorCalls.status, SPENDING), gte(connectorCalls.createdAt, monthStart)));
+  return Number(row?.usd ?? 0);
+}
+
+/** The connectors' store in `db`; their keys open with `vault`, else the vault of the organization the code runs for,
+ * and a connector without a key of its own calls with the platform's key from `platform`. */
+export function pgConnectorStore(db: Db, vault?: Vault, platform: PlatformKeySource = platformKeySource()): ConnectorStore {
+  const hasKey = async (connector: string) => {
+    const [row] = await db.select({ c: connectorKeys.connector }).from(connectorKeys).where(eq(connectorKeys.connector, connector));
+    return !!row;
+  };
   return {
     async governance(connector) {
       const [row] = await db.select().from(connectorSettings).where(eq(connectorSettings.connector, connector));
       return governanceOf(row, connector);
     },
-    async hasKey(connector) {
-      const [row] = await db.select({ c: connectorKeys.connector }).from(connectorKeys).where(eq(connectorKeys.connector, connector));
-      return !!row;
+    hasKey,
+    async platformKey(connector) {
+      const settings = await platform.settings();
+      if (!settings?.on || (await hasKey(connector))) return null;
+      const grant = await platform.key(connector);
+      return grant ? { approval: grant.approval, capUsd: settings.capUsd, spentUsd: await platformSpent(db) } : null;
     },
-    async credentials(connector) {
+    async credentials(connector, source: KeySource = "org") {
+      if (source === "platform") {
+        const settings = await platform.settings();
+        return settings?.on ? ((await platform.key(connector))?.fields ?? null) : null;
+      }
       const [row] = await db.select({ box: connectorKeys.box, masterId: connectorKeys.masterId }).from(connectorKeys).where(eq(connectorKeys.connector, connector));
       if (!row) return null;
       try {
@@ -79,12 +101,12 @@ export function pgConnectorStore(db: Db, vault?: Vault): ConnectorStore {
         throw e;
       }
     },
-    async spaceEnabled(connector, spaceId) {
+    async spaceEnabled(connector, spaceId, unset = false) {
       const [row] = await db
         .select({ enabled: connectorSpaces.enabled })
         .from(connectorSpaces)
         .where(and(eq(connectorSpaces.connector, connector), eq(connectorSpaces.spaceId, spaceId)));
-      return row?.enabled ?? false;
+      return row?.enabled ?? unset;
     },
     async route(slot) {
       const [row] = await db.select().from(connectorRoutes).where(eq(connectorRoutes.slot, slot));
@@ -126,6 +148,7 @@ export function pgConnectorStore(db: Db, vault?: Vault): ConnectorStore {
           login: job.login,
           dlp: { mode: job.inspection.mode, findings: job.inspection.findings },
           ...(job.provenance ? { provenance: job.provenance } : {}),
+          ...(job.source === "platform" ? { source: job.source } : {}),
         },
         handle: job.handle || null,
         status: "queued",

@@ -178,6 +178,16 @@ export interface ConsoleOrg {
   name: string;
   status: "pending_verification" | "pending_approval" | "active" | "suspended";
   createdAt: string;
+  platformKeysOn: boolean;
+  platformCapUsd: number;
+}
+
+export interface ConsoleKey {
+  provider: string;
+  name: string;
+  secret: string;
+  present: boolean;
+  approvedBy: string | null;
 }
 
 const STATUS_KEY: Record<ConsoleOrg["status"], MessageKey> = {
@@ -188,10 +198,11 @@ const STATUS_KEY: Record<ConsoleOrg["status"], MessageKey> = {
 };
 
 /** The organizations, newest first, with what the platform admin may do to each. */
-export function PlatformConsole({ email, orgs: initial, defaultBudget }: { email: string; orgs: ConsoleOrg[]; defaultBudget: number }) {
+export function PlatformConsole({ email, orgs: initial, defaultBudget, keys }: { email: string; orgs: ConsoleOrg[]; defaultBudget: number; keys: ConsoleKey[] }) {
   const t = useT();
   const [orgs, setOrgs] = useState(initial);
   const [budget, setBudget] = useState<Record<string, string>>({});
+  const [cap, setCap] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -205,6 +216,18 @@ export function PlatformConsole({ email, orgs: initial, defaultBudget }: { email
     try {
       const body = what === "approve" ? { budgetUsd: Number(budget[slug] ?? defaultBudget) } : {};
       await api(`/api/platform/orgs/${encodeURIComponent(slug)}/${what}`, { method: "POST", body });
+    } catch (e) {
+      setError(`${slug}: ${e instanceof Error ? e.message : String(e)}`);
+    } finally {
+      setBusy(null);
+      await refresh().catch(() => undefined);
+    }
+  }
+  async function platformKeys(slug: string, change: { on?: boolean; capUsd?: number }) {
+    setBusy(slug);
+    setError(null);
+    try {
+      await api(`/api/platform/orgs/${encodeURIComponent(slug)}/platform-keys`, { method: "PATCH", body: change });
     } catch (e) {
       setError(`${slug}: ${e instanceof Error ? e.message : String(e)}`);
     } finally {
@@ -232,6 +255,7 @@ export function PlatformConsole({ email, orgs: initial, defaultBudget }: { email
             <th className="py-2 pr-3">{t("platform.col.org")}</th>
             <th className="py-2 pr-3">{t("platform.col.status")}</th>
             <th className="py-2 pr-3">{t("platform.col.budget")}</th>
+            <th className="py-2 pr-3">{t("platform.col.keys")}</th>
             <th className="py-2">{t("platform.col.actions")}</th>
           </tr>
         </thead>
@@ -259,6 +283,38 @@ export function PlatformConsole({ email, orgs: initial, defaultBudget }: { email
                   </label>
                 ) : null}
               </td>
+              <td className="py-2 pr-3">
+                <div className="flex flex-col gap-1">
+                  <label className="flex items-center gap-2">
+                    <input type="checkbox" checked={o.platformKeysOn} disabled={busy === o.slug} onChange={(e) => platformKeys(o.slug, { on: e.target.checked })} />
+                    <span>{t("platform.keys.on")}</span>
+                  </label>
+                  <form
+                    className="flex items-center gap-1"
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      void platformKeys(o.slug, { capUsd: Number(cap[o.slug] ?? o.platformCapUsd) });
+                    }}
+                  >
+                    <span className="sr-only">{t("platform.keys.cap", { slug: o.slug })}</span>
+                    <input
+                      className="min-h-9 w-20 rounded-[8px] border border-line-2 bg-field px-2"
+                      type="number"
+                      min={0}
+                      step={1}
+                      aria-label={t("platform.keys.cap", { slug: o.slug })}
+                      value={cap[o.slug] ?? String(o.platformCapUsd)}
+                      onChange={(e) => setCap({ ...cap, [o.slug]: e.target.value })}
+                    />
+                    <span className="text-ink-2">{t("platform.budget.unit")}</span>
+                    {cap[o.slug] !== undefined && Number(cap[o.slug]) !== o.platformCapUsd ? (
+                      <Button type="submit" variant="quiet" disabled={busy === o.slug}>
+                        {t("platform.keys.save")}
+                      </Button>
+                    ) : null}
+                  </form>
+                </div>
+              </td>
               <td className="py-2">
                 <div className="flex gap-2">
                   {o.status === "pending_approval" ? (
@@ -278,6 +334,19 @@ export function PlatformConsole({ email, orgs: initial, defaultBudget }: { email
         </tbody>
       </table>
       {orgs.length === 0 ? <p className="m-0 text-ink-2">{t("platform.empty")}</p> : null}
+      <section aria-labelledby="platform-keys" className="flex flex-col gap-2">
+        <h2 id="platform-keys" className="m-0 text-base font-semibold">
+          {t("platform.keys.title")}
+        </h2>
+        <ul className="m-0 flex list-none flex-col gap-1 p-0 text-sm">
+          {keys.map((k) => (
+            <li key={k.provider}>
+              <span className="font-semibold">{k.name}</span>{" "}
+              <span className="text-ink-2">{k.present ? t("platform.keys.present", { by: k.approvedBy ?? "" }) : t("platform.keys.none", { secret: k.secret })}</span>
+            </li>
+          ))}
+        </ul>
+      </section>
     </div>
   );
 }

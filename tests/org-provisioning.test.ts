@@ -7,7 +7,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import * as controlSchema from "@/db/control/schema";
 import * as schema from "@/db/schema";
 import { HubError } from "@/lib/hub";
-import type { DlpPolicy, HubRole, HubWebhook, PlatformHub, Registration } from "@/lib/platform/hub-admin";
+import type { DlpPolicy, HubRole, HubWebhook, PlatformHub, ProviderAccount, Registration } from "@/lib/platform/hub-admin";
 import { base32Encode, matchTotp, stepOf, totpAt } from "@/lib/platform/totp";
 import { masterKeysFrom } from "@/lib/tenant/keys";
 import type { StorageAdmin } from "@/lib/tenant/minio";
@@ -39,6 +39,7 @@ function fakeHub(worker: string) {
     hooks: new Map<string, (HubWebhook & { secret: string })[]>(),
     grants: new Map<string, { role: HubRole; maxLevel: string }>(),
     workers: new Map<string, string[]>([[worker, ["ops"]]]),
+    accounts: new Map<string, ProviderAccount>(),
     calls: [] as string[],
     failOnce: null as null | string,
   };
@@ -112,6 +113,20 @@ function fakeHub(worker: string) {
     async putGrant(project, login, role, maxLevel) {
       call("putGrant");
       s.grants.set(`${project}/${login}`, { role, maxLevel });
+    },
+    async providerAccount(name) {
+      call("providerAccount");
+      return s.accounts.get(name) ?? null;
+    },
+    async putProviderAccount(name, account) {
+      call("putProviderAccount");
+      account.projects.forEach(granted);
+      s.accounts.set(name, account);
+    },
+    async setProviderAccountProjects(name, projects) {
+      call("setProviderAccountProjects");
+      projects.forEach(granted);
+      s.accounts.get(name)!.projects = projects;
     },
   };
   return { s, hub };

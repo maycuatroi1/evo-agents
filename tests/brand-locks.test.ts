@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Adapter, Step } from "@/lib/connectors/adapters";
 import { blankGovernance, type Governance } from "@/lib/connectors/governance";
-import { connectorById, defaultRoute } from "@/lib/connectors/registry";
+import { connectorById } from "@/lib/connectors/registry";
 import { governedCall, type CallInput, type CallRecord, type ConnectorStore, type ServiceDeps } from "@/lib/connectors/service";
 import type { Inspection } from "@/lib/dlp";
 import { checkBrain } from "@/lib/brain/check";
@@ -9,6 +9,7 @@ import { PASS_MARK } from "@/lib/create/flow";
 import { runGates, type GateInput } from "@/lib/review/gates";
 import { evaluateRules, lockedAssetHit, type BrandRule, type LockedAsset } from "@/lib/rules/model";
 import { governedImageChecker, readImageAnswer } from "@/lib/rules/store";
+import { fixtureRoute } from "./route-fixtures";
 
 // Brand locks at the connector seam: a prompt or an input that carries a locked asset never leaves, and the image
 // checks of the rules are governed calls that run Brand Guardian on the hub. An in-memory store, a fake hub, adapters
@@ -24,7 +25,7 @@ function memoryStore(opts: { keys?: string[]; governance?: Record<string, Govern
     hasKey: async (c) => (opts.keys ?? []).includes(c),
     credentials: async (c) => ((opts.keys ?? []).includes(c) ? { apiKey: `fake-key-${c}` } : null),
     spaceEnabled: async () => true,
-    route: async (slot) => defaultRoute(slot),
+    route: async (slot) => fixtureRoute(slot),
     connectorSpent: async () => 0,
     slotSpent: async () => 0,
     record: async (call) => {

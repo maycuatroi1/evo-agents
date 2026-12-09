@@ -57,6 +57,6 @@ describe("DLP inspection on the hub", () => {
   });
 
   it("has a label for every rule kind of the hub", () => {
-    expect(Object.keys(KIND_LABELS).sort()).toEqual(["account_number", "cif", "contract_keyword", "financial_figure", "national_id"]);
+    expect(Object.keys(KIND_LABELS).sort()).toEqual(["account_number", "card_number", "cif", "contract_keyword", "contract_number", "customer_phone", "financial_figure", "national_id"]);
   });
 });

@@ -28,6 +28,8 @@ const columns = {
   sealedBucketSecretKey: orgs.sealedBucketSecretKey,
   sealedHubAppSecret: orgs.sealedHubAppSecret,
   sealedWebhookSecret: orgs.sealedWebhookSecret,
+  platformKeysOn: orgs.platformKeysOn,
+  platformCapUsd: orgs.platformCapUsd,
 };
 
 /** The purposes an organization's secrets in the control plane are sealed for (the additional data of each box). */
@@ -42,7 +44,16 @@ type Row = { [K in keyof typeof columns]: (typeof orgs.$inferSelect)[K] };
 
 /** An organization's record with its secrets opened. One without a data key yet has none to open. */
 export function openOrg(row: Row, master: MasterKeys): Org {
-  const base = { id: row.id, slug: row.slug, name: row.name, status: row.status, bucket: row.bucket, hubApp: row.hubApp, hubProject: row.hubProject };
+  const base = {
+    id: row.id,
+    slug: row.slug,
+    name: row.name,
+    status: row.status,
+    bucket: row.bucket,
+    hubApp: row.hubApp,
+    hubProject: row.hubProject,
+    platformKeys: { on: row.platformKeysOn, capUsd: row.platformCapUsd },
+  };
   if (!row.dataKey) return { ...base, databaseUrl: "", bucketKey: null, dataKey: null, hubAppSecret: null, webhookSecret: null };
   const key = unwrapDataKey(master, row.id, row.dataKey);
   const secretKey = openOptional(key, SECRET.bucketSecretKey, row.sealedBucketSecretKey);

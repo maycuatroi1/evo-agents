@@ -21,10 +21,11 @@ import {
 } from "@/lib/assets/rights";
 import type { Adapter, Step } from "@/lib/connectors/adapters";
 import { blankGovernance, type Governance } from "@/lib/connectors/governance";
-import { connectorById, defaultRoute } from "@/lib/connectors/registry";
+import { connectorById } from "@/lib/connectors/registry";
 import { governedCall, type CallInput, type CallRecord, type ConnectorStore, type ServiceDeps } from "@/lib/connectors/service";
 import { PASS_MARK } from "@/lib/create/flow";
 import type { Inspection } from "@/lib/dlp";
+import { fixtureRoute } from "./route-fixtures";
 
 // Usage rights and provenance of a space's assets (step 9): the rights state of an asset, the refusal of an asset whose
 // rights ran out in a connector call, a new version and a brand lock, the redacted prompt a generated asset keeps, the
@@ -167,7 +168,7 @@ function memoryStore() {
     hasKey: async (c) => c === "firefly",
     credentials: async (c) => (c === "firefly" ? { apiKey: "fake-key-firefly" } : null),
     spaceEnabled: async () => true,
-    route: async (slot) => defaultRoute(slot),
+    route: async (slot) => fixtureRoute(slot),
     connectorSpent: async () => 0,
     slotSpent: async () => 0,
     record: async (call) => {

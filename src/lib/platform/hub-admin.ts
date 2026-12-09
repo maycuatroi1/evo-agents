@@ -40,6 +40,18 @@ export interface DlpPolicy {
 
 export type HubRole = "reader" | "writer" | "admin";
 
+/** A provider account on the hub: the platform's key to a language model provider, kept by the hub as one of the
+ * platform's secrets, and the projects whose task runs may use it. */
+export interface ProviderAccount {
+  provider: string;
+  /** The name of the platform's hub secret that holds the key, never its value. */
+  from_secret?: string;
+  models?: string[];
+  models_from?: "endpoint" | "catalog";
+  projects: string[];
+  workers?: string[];
+}
+
 export interface PlatformHub {
   whoami(): Promise<{ login: string; admin: boolean }>;
   /** A new app and its secret; null when the name is taken already (409). */
@@ -54,6 +66,10 @@ export interface PlatformHub {
   workerProjects(workerId: string): Promise<string[]>;
   setWorkerProjects(workerId: string, projects: string[]): Promise<void>;
   putGrant(project: string, login: string, role: HubRole, maxLevel: string): Promise<void>;
+  /** The platform's provider account of this name; null when there is none. */
+  providerAccount(name: string): Promise<ProviderAccount | null>;
+  putProviderAccount(name: string, account: ProviderAccount): Promise<void>;
+  setProviderAccountProjects(name: string, projects: string[]): Promise<void>;
 }
 
 export interface PlatformHubConfig {
@@ -117,6 +133,16 @@ export function platformHub(cfg: PlatformHubConfig): PlatformHub {
     },
     async putGrant(project, login, role, maxLevel) {
       await call("PUT", `/v1/admin/projects/${seg(project)}/grants/${seg(login)}`, { role, max_level: maxLevel });
+    },
+    async providerAccount(name) {
+      const res = await call("GET", `/v1/provider-accounts/${seg(name)}`, undefined, [404]);
+      return res.status === 404 ? null : ((await res.json()) as ProviderAccount);
+    },
+    async putProviderAccount(name, account) {
+      await call("PUT", `/v1/provider-accounts/${seg(name)}`, account);
+    },
+    async setProviderAccountProjects(name, projects) {
+      await call("PATCH", `/v1/provider-accounts/${seg(name)}`, { projects });
     },
   };
 }

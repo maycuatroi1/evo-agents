@@ -29,6 +29,8 @@ export interface Org {
   hubAppSecret?: string | null;
   /** The secret the hub signs the organization's project webhooks with. */
   webhookSecret?: string | null;
+  /** Whether its connectors without a key of their own call with the platform's keys, and the USD a month they may. */
+  platformKeys?: { on: boolean; capUsd: number };
 }
 
 export class NoOrgContextError extends Error {

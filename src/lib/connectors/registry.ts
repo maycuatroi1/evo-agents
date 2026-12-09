@@ -304,9 +304,9 @@ export function slotById(id: string): RouteSlot | undefined {
 /** The Routing table before an admin edits it: the adapter routes the mockup shows, language routes left to pick
  * from the hub's models (they depend on the provider accounts the hub holds). */
 export const DEFAULT_ROUTES: Record<string, Omit<Route, "slot">> = {
-  "visual.key_visual": { primary: { connector: "firefly", model: "image4_standard" }, fallback: { connector: "gptimage", model: "gpt-image-2" }, maxLevel: "internal", monthlyCapUsd: 800 },
-  "visual.video_shot": { primary: { connector: "veo", model: "veo-3.0-generate-001" }, fallback: { connector: "runway", model: "veo3.1_fast" }, maxLevel: "internal", monthlyCapUsd: 1200 },
-  "producer.voice_over": { primary: { connector: "geminitts", model: "gemini-3.8-flash-tts" }, fallback: { connector: "elevenlabs", model: "eleven_v4" }, maxLevel: "public", monthlyCapUsd: 150 },
+  "visual.key_visual": { primary: { connector: "imagen", model: "gemini-3.1-flash-image" }, fallback: { connector: "gptimage", model: "gpt-image-2" }, maxLevel: "internal", monthlyCapUsd: 100 },
+  "visual.video_shot": { primary: { connector: "veo", model: "veo-3.0-fast-generate-001" }, fallback: { connector: "kling", model: "kling-v2-1-master" }, maxLevel: "internal", monthlyCapUsd: 300 },
+  "producer.voice_over": { primary: { connector: "geminitts", model: "gemini-3.8-flash-tts" }, fallback: { connector: "elevenlabs", model: "eleven_v4" }, maxLevel: "public", monthlyCapUsd: 20 },
   "producer.music": { primary: { connector: "lyria", model: "lyria-3.5" }, fallback: { connector: "lyria", model: "lyria-3-clip-preview" }, maxLevel: "public", monthlyCapUsd: 100 },
 };
 

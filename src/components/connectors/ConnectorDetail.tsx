@@ -233,6 +233,7 @@ export function ConnectorDetail({ c, space, hubUrl, reload }: { c: ConnectorView
           <a href={hubUrl} target="_blank" rel="noreferrer noopener" className={buttonClass("ghost", "md", "min-h-11 self-start")}>
             {t("conn.openHub")}
           </a>
+          {c.hub && c.hub.models.length > 0 && <TestCall c={c} space={space} reload={reload} />}
         </section>
       )}
 
@@ -286,7 +287,7 @@ function RecentCalls({ calls, id }: { calls: RecentCall[]; id: string }) {
 function TestCall({ c, space, reload }: { c: ConnectorView; space: string; reload: () => Promise<void> }) {
   const t = useT();
   const reg = connectorById(c.id)!;
-  const models = reg.route === "adapter" ? reg.models : [];
+  const models = reg.route === "adapter" ? reg.models : (c.hub?.models ?? []).map((m) => ({ id: m, label: m }));
   const [model, setModel] = useState(models[0]?.id ?? "");
   const [prompt, setPrompt] = useState("");
   const [out, setOut] = useState<{ text: string; ok: boolean } | null>(null);
@@ -297,13 +298,14 @@ function TestCall({ c, space, reload }: { c: ConnectorView; space: string; reloa
     setBusy(true);
     setOut(null);
     try {
-      const res = await api<{ status: string; mode: string; url: string | null; inspection: { findings: { count: number }[] } }>(`/api/connectors/${c.id}/test`, {
+      const res = await api<{ status: string; mode: string; url: string | null; jobId: string | null; inspection: { findings: { count: number }[] } }>(`/api/connectors/${c.id}/test`, {
         method: "POST",
         body: { space, model, prompt },
       });
       const masked = res.inspection.findings.reduce((n, f) => n + f.count, 0);
       setOut({ ok: true, text: t(res.status === "pending" ? "conn.test.pending" : res.mode === "sandbox" ? "conn.test.sandbox" : "conn.test.ok", { masked }) });
       await reload();
+      if (reg.route === "hub" && res.jobId) setOut(await languageAnswer(c.id, space, res.jobId, t));
     } catch (err) {
       setOut({ ok: false, text: (err as Error).message });
     } finally {
@@ -344,6 +346,16 @@ function TestCall({ c, space, reload }: { c: ConnectorView; space: string; reloa
   );
 }
 
+async function languageAnswer(id: string, space: string, task: string, t: ReturnType<typeof useT>): Promise<{ text: string; ok: boolean }> {
+  for (let i = 0; i < 40; i++) {
+    await new Promise((r) => setTimeout(r, 3000));
+    const res = await api<{ state: string; text?: string; message?: string }>(`/api/connectors/${id}/test?space=${encodeURIComponent(space)}&task=${encodeURIComponent(task)}`);
+    if (res.state === "done") return { ok: true, text: res.text || t("conn.test.ok", { masked: 0 }) };
+    if (res.state === "failed") return { ok: false, text: res.message ?? "" };
+  }
+  return { ok: false, text: t("conn.test.slow") };
+}
+
 function KeyForm({ c, reload }: { c: ConnectorView; reload: () => Promise<void> }) {
   const t = useT();
   const reg = connectorById(c.id)!;
@@ -382,7 +394,9 @@ function KeyForm({ c, reload }: { c: ConnectorView; reload: () => Promise<void> 
       <p className="m-0 text-sm text-ink-2">
         {c.key.present
           ? t("conn.key.present", { by: c.key.addedBy ?? "", at: day(c.key.rotatedAt ?? c.key.addedAt ?? "") })
-          : t("conn.key.none")}
+          : c.key.platform
+            ? t("conn.key.platform")
+            : t("conn.key.none")}
         {c.key.stale && <span className="text-warn"> {t("conn.key.stale")}</span>}
       </p>
       {open ? (

@@ -4,11 +4,12 @@ import type { Db } from "@/db/client";
 import { connectorCalls, connectorKeys, connectorRoutes, connectorSettings, connectorSpaces, spaces } from "@/db/schema";
 import { SAFE_METHODS, sameOrigin } from "../same-origin";
 import { currentSession, type Session } from "../session";
-import { statusOf, type ConnectorStatus, type Governance } from "./governance";
+import { statusOf, withPlatformApproval, type ConnectorStatus, type Governance } from "./governance";
 import type { HubLanguage, HubModels } from "./hub-models";
 import { CONNECTORS, type Capability } from "./registry";
 import { routesWith } from "./routing";
-import { governanceOf, monthStart, routeOf } from "./store";
+import { governanceOf, monthStart, platformSpent, routeOf } from "./store";
+import { platformKeySource, type PlatformKeySource, type ProviderGrant } from "../platform/provider-keys";
 import { currentVault } from "./vault";
 
 // What the Connectors screen reads: every connector with its governance, its status, its key's dates (never the
@@ -49,7 +50,8 @@ export interface ConnectorView {
   capability: Capability;
   status: ConnectorStatus;
   governance: Governance;
-  key: { present: boolean; addedBy: string | null; addedAt: string | null; rotatedAt: string | null; stale: boolean };
+  /** `platform`: the connector has no key of its own and calls with the platform's. */
+  key: { present: boolean; addedBy: string | null; addedAt: string | null; rotatedAt: string | null; stale: boolean; platform: boolean };
   spaces: { slug: string; name: string; enabled: boolean }[];
   spentUsd: number;
   calls: number;
@@ -72,12 +74,22 @@ export interface Overview {
   routes: ReturnType<typeof routesWith>;
   usage: UsageRow[];
   month: string;
+  /** The platform's keys for the organization: on or off, the month's cap and what they spent; null without any. */
+  platformKeys: { on: boolean; capUsd: number; spentUsd: number } | null;
 }
 
 const iso = (d: Date | null | undefined) => (d ? d.toISOString() : null);
 
-export async function overview(db: Db, hub: HubModels | null, now = new Date()): Promise<Overview> {
+export async function overview(db: Db, hub: HubModels | null, now = new Date(), platform: PlatformKeySource = platformKeySource()): Promise<Overview> {
   const vault = await currentVault();
+  const platformSettings = await platform.settings();
+  const grants = new Map<string, ProviderGrant>();
+  if (platformSettings?.on) {
+    for (const c of CONNECTORS) {
+      const grant = c.route === "adapter" ? await platform.key(c.id) : null;
+      if (grant) grants.set(c.id, grant);
+    }
+  }
   const [settings, keys, spaceRows, enabled, routeRows, usage, recent] = await Promise.all([
     db.select().from(connectorSettings),
     db
@@ -121,19 +133,24 @@ export async function overview(db: Db, hub: HubModels | null, now = new Date()):
     created_at: string | Date;
   }[];
   const views: ConnectorView[] = CONNECTORS.map((c) => {
-    const governance = governanceOf(settings.find((s) => s.connector === c.id), c.id);
     const key = keys.find((k) => k.connector === c.id);
+    const grant = key ? null : (grants.get(c.id) ?? null);
+    const own = governanceOf(settings.find((s) => s.connector === c.id), c.id);
+    const governance = grant ? withPlatformApproval(own, grant.approval) : own;
     const lang = c.route === "hub" ? (hub?.languages.find((l) => l.connector === c.id) ?? null) : null;
     // A language model is ready when the hub has an account that runs it; an adapter when its key is sealed here.
-    const ready = c.route === "hub" ? !!lang && lang.models.length > 0 : !!key;
+    const ready = c.route === "hub" ? !!lang && lang.models.length > 0 : !!key || !!grant;
     const u = usage.find((x) => x.connector === c.id);
     return {
       id: c.id,
       capability: c.capability,
       status: statusOf(c, governance, ready, now),
       governance,
-      key: { present: !!key, addedBy: key?.addedBy ?? null, addedAt: iso(key?.addedAt), rotatedAt: iso(key?.rotatedAt), stale: key ? vault.stale({ box: "", masterId: key.masterId }) : false },
-      spaces: spaceRows.map((s) => ({ slug: s.slug, name: s.name, enabled: enabled.some((e) => e.connector === c.id && e.spaceId === s.id && e.enabled) })),
+      key: { present: !!key, addedBy: key?.addedBy ?? null, addedAt: iso(key?.addedAt), rotatedAt: iso(key?.rotatedAt), stale: key ? vault.stale({ box: "", masterId: key.masterId }) : false, platform: !!grant },
+      spaces: spaceRows.map((s) => {
+        const row = enabled.find((e) => e.connector === c.id && e.spaceId === s.id);
+        return { slug: s.slug, name: s.name, enabled: row ? row.enabled : !!grant };
+      }),
       spentUsd: Number(u?.spentUsd ?? 0),
       calls: Number(u?.calls ?? 0),
       recent: recentRows
@@ -163,6 +180,7 @@ export async function overview(db: Db, hub: HubModels | null, now = new Date()):
     routes: routesWith(routeRows.map((r) => routeOf(r, r.slot))),
     usage: usage.map((u) => ({ connector: u.connector, spentUsd: Number(u.spentUsd), calls: Number(u.calls), masked: Number(u.masked), blocked: Number(u.blocked) })),
     month: now.toISOString().slice(0, 7),
+    platformKeys: platformSettings ? { ...platformSettings, spentUsd: await platformSpent(db) } : null,
   };
 }
 

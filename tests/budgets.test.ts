@@ -29,11 +29,12 @@ import {
 import type { BudgetGate, GateAnswer } from "@/lib/budgets/store";
 import type { Adapter, Step } from "@/lib/connectors/adapters";
 import { blankGovernance, type Governance } from "@/lib/connectors/governance";
-import { connectorById, defaultRoute } from "@/lib/connectors/registry";
+import { connectorById } from "@/lib/connectors/registry";
 import { governedCall, type CallInput, type CallRecord, type ConnectorStore, type ServiceDeps } from "@/lib/connectors/service";
 import { crewOf } from "@/lib/crew/profiles";
 import { CrewRuntime, initialCrewInternal, initialCrewState, type CampaignFacts, type CrewBudget, type CrewInternal, type CrewState } from "@/lib/crew/runtime";
 import { GATES, type GateResult } from "@/lib/review/gates";
+import { fixtureRoute } from "./route-fixtures";
 
 // Budgets (step 10): the levels and periods, the verdict at the limit, the alerts' thresholds, the ledger and its CSV;
 // the gate every governed call and every crew run asks; the store on a real PostgreSQL when TEST_DATABASE_URL names a
@@ -183,7 +184,7 @@ function memoryStore(opts: { governance?: Record<string, Governance>; keys?: str
     hasKey: async (c) => (opts.keys ?? []).includes(c),
     credentials: async (c) => ((opts.keys ?? []).includes(c) ? { apiKey: `fake-key-${c}` } : null),
     spaceEnabled: async () => true,
-    route: async (slot) => defaultRoute(slot),
+    route: async (slot) => fixtureRoute(slot),
     connectorSpent: async (c) => opts.spent?.[c] ?? 0,
     slotSpent: async () => 0,
     record: async (call) => {

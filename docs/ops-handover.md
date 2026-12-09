@@ -95,6 +95,27 @@ A sign-up holds its slug while its link is valid, is provisioned when its addres
 (the workspace works without AI until then). Approval in the console runs the hub steps; each is recorded, so a failed
 approval is approved again and finishes the rest.
 
+### The platform's model keys
+
+An organization's connector without a key of its own calls with the platform's key of its provider: Google (Gemini
+image, Imagen, Veo, Gemini TTS, Lyria), OpenAI (gpt-image), ElevenLabs and Kling. Each is sealed under the master key
+in the control plane and never leaves the server. Store each with the value of its hub secret on standard input (the
+hub never shows a secret, so it comes from where the secret's value is kept), never on the command line:
+
+```bash
+CONTROL_DATABASE_URL=... PLATFORM_MASTER_KEY=... pnpm platform:key google --by ops@example.org < gemini-api-key.txt
+```
+
+`google` takes the value of `gemini-api-key`, `openai` that of `openai-api-key`, `elevenlabs` that of `elevenlabs-api-key`, `kling` that of `kling-api-key`
+(`accessKey:secretKey`). Kling turns on as soon as its key is stored. The console turns the platform's keys on or off for
+each organization and sets the monthly cap of its calls with them (50 USD unless changed); a call that would pass it is
+refused. Those calls are in the organization's call log with the source `platform`.
+
+The language models run through the hub provider accounts `openai-creative` and `gemini-creative`
+(`presets/saas/provider-accounts.json`), owned by the `HUB_ADMIN_TOKEN` member, whose `openai-api-key` and
+`gemini-api-key` secrets they draw from. Approval binds each organization's project to them. For the organizations
+approved before, run once `pnpm platform:sync`, which also puts the DLP policy again with its newer kinds.
+
 ## Private installation
 
 ### What runs

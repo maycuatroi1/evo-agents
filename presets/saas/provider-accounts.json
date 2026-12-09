@@ -1,0 +1,7 @@
+{
+  "$comment": "The platform's hub provider accounts every organization's hub project is bound to when the platform approves it (src/lib/platform/approve.ts, step models): GET, PUT or PATCH /v1/provider-accounts/<name>. Each draws its key from one of the platform's hub secrets, named here, never its value. pnpm platform:sync binds the organizations approved before.",
+  "accounts": {
+    "openai-creative": { "provider": "openai", "from_secret": "openai-api-key", "models_from": "catalog" },
+    "gemini-creative": { "provider": "gemini", "from_secret": "gemini-api-key", "models_from": "catalog" }
+  }
+}

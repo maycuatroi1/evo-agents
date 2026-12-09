@@ -11,7 +11,7 @@ import type { HubCall, Inspection } from "../dlp";
 import { ADAPTERS } from "./adapters";
 import type { GenerateRequest, Http, Output, Step } from "./adapters/types";
 import { DATA_LEVELS, adapterConnector, type DataLevel } from "./registry";
-import { governedCall, progressEvent, type ServiceDeps } from "./service";
+import { governedCall, progressEvent, type KeySource, type ServiceDeps } from "./service";
 import { lockedAssetsOf } from "../rules/store";
 import { GENERATED_RIGHTS, type Provenance } from "../assets/rights";
 import { madeAssetFields, unusableAssets } from "../assets/store";
@@ -139,6 +139,7 @@ interface StoredRequest extends GenerateRequest {
   login?: string;
   dlp?: { mode: Inspection["mode"]; findings: Inspection["findings"] };
   provenance?: Provenance;
+  source?: KeySource;
 }
 
 const requestOf = (job: JobRow): GenerateRequest => {
@@ -302,7 +303,7 @@ export async function pollJob(deps: ServiceDeps, db: Db, job: JobRow): Promise<v
     await applyStep(deps, db, job, { state: "failed", error: "this job cannot be polled", retryable: false });
     return;
   }
-  const credentials = await deps.store.credentials(c.id);
+  const credentials = await deps.store.credentials(c.id, (job.request as unknown as StoredRequest).source ?? "org");
   if (!credentials) {
     await applyStep(deps, db, job, { state: "failed", error: `${c.name}'s key was removed or does not open`, retryable: false });
     return;

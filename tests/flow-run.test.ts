@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Adapter, Step } from "@/lib/connectors/adapters";
 import { blankGovernance, type Governance } from "@/lib/connectors/governance";
-import { connectorById, defaultRoute } from "@/lib/connectors/registry";
+import { connectorById } from "@/lib/connectors/registry";
 import { governedCall, type CallRecord, type CallResult, type ConnectorStore, type ServiceDeps } from "@/lib/connectors/service";
 import type { Inspection } from "@/lib/dlp";
 import { composeSvg } from "@/lib/flow/compose";
@@ -9,6 +9,7 @@ import { addEdge, newNode, type FlowGraph, type FlowNode, type NodeKind } from "
 import { runFlow, type FlowRunDeps, type ModelCall, type OutputWrite } from "@/lib/flow/run";
 import type { BrandRule, LockedAsset } from "@/lib/rules/model";
 import type { Settled } from "@/lib/video/timeline";
+import { fixtureRoute } from "./route-fixtures";
 
 // A Flow run: every node after its inputs, each model node through one governed call, compose without a model, a
 // check on the rules and locks of the space, outputs written as deliverable versions or the cut. A second run makes
@@ -46,11 +47,11 @@ const LOOK: BrandRule = {
 const inspection = (text: string): Inspection => ({ mode: "redact", blocked: false, text, findings: [] });
 
 function sandboxAnswer(v: ModelCall, n: number): CallResult {
-  const target = v.target ?? defaultRoute(v.slot).primary!;
+  const target = v.target ?? fixtureRoute(v.slot).primary!;
   return { status: "sandbox", callId: `call-${n}`, jobId: null, target, mode: "sandbox", inspection: inspection(v.prompt), assetIds: [], text: null, url: `sandbox://${target.connector}/seed-${n}.png`, costUsd: 0, fallbackFrom: null, skipped: [] };
 }
 function liveAnswer(v: ModelCall, n: number, assetId: string, costUsd: number): CallResult {
-  const target = v.target ?? defaultRoute(v.slot).primary!;
+  const target = v.target ?? fixtureRoute(v.slot).primary!;
   return { status: "ok", callId: `call-${n}`, jobId: null, target, mode: "live", inspection: inspection(v.prompt), assetIds: [assetId], text: null, url: null, costUsd, fallbackFrom: null, skipped: [] };
 }
 
@@ -283,7 +284,7 @@ describe("runFlow through governedCall", () => {
       hasKey: async (c) => c === "firefly",
       credentials: async (c) => (c === "firefly" ? { apiKey: `fake-key-${c}` } : null),
       spaceEnabled: async () => true,
-      route: async (slot) => defaultRoute(slot),
+      route: async (slot) => fixtureRoute(slot),
       connectorSpent: async () => 0,
       slotSpent: async () => 0,
       record: async (call) => {

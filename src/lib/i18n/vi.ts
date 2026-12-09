@@ -184,6 +184,8 @@ export const vi = {
   "conn.test.pending": "Prompt qua Compliance, che {masked} mục; việc đang chạy nền.",
   "conn.key": "Khoá",
   "conn.key.none": "Chưa có khoá: connector chạy ở chế độ sandbox.",
+  "conn.key.platform": "Chưa có khoá riêng: connector gọi bằng khoá của nền tảng, đã được nền tảng duyệt, trong hạn mức tháng của bạn.",
+  "conn.test.slow": "Model chưa trả lời; câu trả lời sẽ có trong các lượt chạy trên hub.",
   "conn.key.present": "Đã niêm phong, đặt bởi {by} ngày {at}.",
   "conn.key.stale": "Niêm phong bằng master key cũ: hãy xoay khoá.",
   "conn.key.add": "Thêm khoá",
@@ -761,6 +763,9 @@ export const vi = {
   "dlp.kind.account_number": "Số tài khoản",
   "dlp.kind.financial_figure": "Số liệu tài chính mật",
   "dlp.kind.contract_keyword": "Từ khóa hợp đồng mật",
+  "dlp.kind.card_number": "Số thẻ",
+  "dlp.kind.contract_number": "Số hợp đồng",
+  "dlp.kind.customer_phone": "Số điện thoại khách hàng",
   "gate.brief": "Brief đầy đủ",
   "gate.angle": "Angle từ 28/35",
   "gate.banned": "Không có từ cấm",
@@ -2055,6 +2060,13 @@ export const vi = {
   "platform.suspend": "Tạm ngưng",
   "platform.suspend.confirm": "Tạm ngưng {slug}? Không ai đăng nhập được vào tổ chức này và hub app của nó bị thu hồi.",
   "platform.empty": "Chưa có tổ chức nào.",
+  "platform.col.keys": "Khoá nền tảng",
+  "platform.keys.on": "Connector chưa có khoá dùng khoá của nền tảng",
+  "platform.keys.cap": "Hạn mức tháng của {slug} khi gọi bằng khoá nền tảng",
+  "platform.keys.save": "Lưu",
+  "platform.keys.title": "Khoá nhà cung cấp của nền tảng",
+  "platform.keys.present": "đã có, do {by} duyệt",
+  "platform.keys.none": "chưa có: đặt từ secret {secret} của hub bằng pnpm platform:key",
 } satisfies Record<string, string>;
 
 export type MessageKey = keyof typeof vi;

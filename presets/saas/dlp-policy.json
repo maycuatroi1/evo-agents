@@ -1,6 +1,6 @@
 {
-  "$comment": "The DLP policy each organization's hub project starts with (src/lib/platform/approve.ts): PUT /v1/projects/cw-<slug>/dlp-policy. The organization's admin may change it later on the hub.",
+  "$comment": "The DLP policy each organization's hub project starts with (src/lib/platform/approve.ts): PUT /v1/projects/cw-<slug>/dlp-policy. The organization's admin may change it later on the hub. A hub that does not know card_number, contract_number or customer_phone yet gets the five older kinds alone.",
   "mode": "redact",
-  "kinds": ["cif", "national_id", "account_number", "financial_figure", "contract_keyword"],
+  "kinds": ["cif", "national_id", "account_number", "financial_figure", "contract_keyword", "card_number", "contract_number", "customer_phone"],
   "keywords": []
 }

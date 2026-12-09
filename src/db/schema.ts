@@ -750,6 +750,8 @@ export const connectorCalls = pgTable(
     message: text("message"),
     /** connector:model of the primary this call fell back from. */
     fallbackFrom: text("fallback_from"),
+    /** Whose key the call went out with: the organization's own ("org") or the platform's ("platform"). */
+    source: text("source").notNull().default("org"),
     assetIds: jsonb("asset_ids").$type<string[]>().notNull().default([]),
     createdBy: text("created_by").notNull(),
     createdAt: createdAt(),

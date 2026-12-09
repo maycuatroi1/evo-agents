@@ -47,6 +47,12 @@ export function blankGovernance(connector: string): Governance {
   };
 }
 
+/** The governance a connector calls the platform's key under: the platform approved its key, so IT and Legal are
+ * approved where the organization has not recorded its own; the organization's switch and review date still hold. */
+export function withPlatformApproval(g: Governance, approval: Approval): Governance {
+  return { ...g, itApproval: g.itApproval ?? approval, legalApproval: g.legalApproval ?? approval, regionApproval: g.regionApproval ?? approval };
+}
+
 export type Missing = "it" | "legal" | "region" | "review";
 
 /** What the connector still lacks to be called: none, it is approved. */
@@ -76,6 +82,7 @@ export type Refusal =
   | "connector_cap"
   | "agent_cap"
   | "budget"
+  | "platform_cap"
   | "no_route"
   | "error";
 

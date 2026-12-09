@@ -21,7 +21,9 @@
     "org:import": "tsx scripts/org-import.ts",
     "org:provision": "tsx scripts/org-provision.ts",
     "org:rekey": "tsx scripts/org-rekey.ts",
-    "platform:admin": "tsx scripts/platform-admin.ts"
+    "platform:admin": "tsx scripts/platform-admin.ts",
+    "platform:key": "tsx scripts/platform-key.ts",
+    "platform:sync": "tsx scripts/platform-sync.ts"
   },
   "dependencies": {
     "@ag-ui/core": "^1.0.5",

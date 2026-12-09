@@ -47,6 +47,9 @@
     {"method": "POST", "path": "/v1/projects/{project}/webhooks"},
     {"method": "POST", "path": "/v1/projects/{project}/webhooks/{webhook_id}/rotate-secret"},
     {"method": "GET", "path": "/v1/workers/{worker_id}"},
-    {"method": "PATCH", "path": "/v1/workers/{worker_id}"}
+    {"method": "PATCH", "path": "/v1/workers/{worker_id}"},
+    {"method": "GET", "path": "/v1/provider-accounts/{name}"},
+    {"method": "PUT", "path": "/v1/provider-accounts/{name}"},
+    {"method": "PATCH", "path": "/v1/provider-accounts/{name}"}
   ]
 }
