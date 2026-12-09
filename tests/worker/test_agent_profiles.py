@@ -27,6 +27,7 @@ from tests.worker.test_runtimes import (
     _opencode,
     _opencode_samples,
     _samples,
+    cli_command,
     needs,
 )
 
@@ -52,9 +53,7 @@ DEFAULT = profile("demo", version=1)
 
 
 def _command(options) -> list[str]:
-    from claude_agent_sdk._internal.transport.subprocess_cli import SubprocessCLITransport
-
-    return SubprocessCLITransport(prompt="", options=options)._build_command()
+    return cli_command(options)
 
 
 def _launch(tmp_path, **run) -> tuple[list[str], dict, object]:
@@ -114,7 +113,7 @@ def test_claude_code_under_a_profile_gets_only_its_tools_skills_mcp_servers_and_
         assert left_out not in tools
     assert options.skills == ["create-exec-plan"]
     assert command[command.index("--allowedTools") + 1] == "Skill(create-exec-plan)"
-    assert "--setting-sources=user,project,local" in command, "the SDK alone would drop local"
+    assert command[command.index("--setting-sources") + 1] == "user,project,local", "the SDK alone would drop local"
     settings = json.loads(command[command.index("--settings") + 1])
     assert settings == {
         "allowedMcpServers": [{"serverName": "github"}],
