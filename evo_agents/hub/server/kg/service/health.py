@@ -175,9 +175,8 @@ def evaluate(
             return {"why": f"build {graph.build_id} holds no ready graph"}
         commits = kg_health_eval.GraphCommits(store)
         question_set, set_digest = found_set if found_set else (None, None)
-        holdout, stale = kg_health_eval.drop_stale(
-            kg_health_eval.holdout_questions(question_set, project), commits, project
-        )
+        asked = kg_health_eval.holdout_questions(question_set, project)
+        holdout, stale = kg_health_eval.drop_stale(asked, commits, project)
         held = {q.id for q in question_set.questions} if question_set else set()
         steps, skipped, available, sources = kg_health_eval.plan_questions(project, plans, commits, held)
         skipped = stale + skipped
@@ -198,6 +197,15 @@ def evaluate(
         if question_set is not None:
             about = {"name": question_set.name, "version": question_set.version, "digest": set_digest}
             about["holdout"] = len(holdout)
+            about["holdout_asked"] = len(asked)
+            if asked and not holdout:
+                dropped = sum(1 for item in stale if item.reason == kg_health_eval.STALE_ANSWERS)
+                why = (
+                    "every holdout answer file is missing from the graph"
+                    if dropped >= len(asked)
+                    else f"{dropped} of {len(asked)} holdout questions are stale"
+                )
+                about["holdout_missing"] = {"asked": len(asked), "why": why}
         scored = kg_health_eval.score(
             questions,
             skipped,

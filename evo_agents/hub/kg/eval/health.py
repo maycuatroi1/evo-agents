@@ -345,7 +345,12 @@ def question_series(outcomes: Iterable) -> dict:
 def signal_row(found) -> dict | None:
     if not isinstance(found, dict):
         return None
-    row = (found.get("holdout") or {}).get("kg_search") or (found.get("methods") or {}).get("kg_search")
+    row = (found.get("holdout") or {}).get("kg_search")
+    if not row:
+        asked = (found.get("set") or {}).get("holdout_asked")
+        if isinstance(asked, int) and not isinstance(asked, bool) and asked > 0:
+            return None
+        row = (found.get("methods") or {}).get("kg_search")
     return row if isinstance(row, dict) else None
 
 
