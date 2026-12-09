@@ -349,14 +349,18 @@ def test_an_account_whose_claude_access_is_disabled_moves_the_run_to_another_in_
     assert DISABLED_FAILOVER_PROMPT.startswith("The account this session ran on had its Claude Code access disabled")
     assert json.loads(after.read_text())[OAUTH_TOKEN] == second
     texts = hub.texts(run_id)
-    moved = "The agent's account had its Claude Code access disabled: the run goes on with account secret 12 (failover 1)"
+    moved = (
+        "The agent's account had its Claude Code access disabled: the run goes on with account secret 12 (failover 1)"
+    )
     assert any(moved in text for text in texts), texts
     assert hub.runs[run_id].get("failure_cause") is None
 
 
 @pytest.mark.parametrize("lease", [True, False], ids=["no-other-account", "no-account-of-the-hub"])
 def test_an_account_whose_claude_access_is_disabled_with_no_other_fails_the_run_with_account_disabled(machine, lease):  # noqa: F811
-    machine.scenarios({"1": [{"fail": f"claude-code ended its turn with an error: {DISABLED_MSG}", "disabled": DISABLED_MSG}]})
+    machine.scenarios(
+        {"1": [{"fail": f"claude-code ended its turn with an error: {DISABLED_MSG}", "disabled": DISABLED_MSG}]}
+    )
     found = {}
 
     async def body(hub: FakeHub, daemon):
@@ -370,7 +374,9 @@ def test_an_account_whose_claude_access_is_disabled_with_no_other_fails_the_run_
     hub, run_id = found["hub"], found["run"]
     run = hub.runs[run_id]
     assert run["failure_cause"] == "account_disabled", run
-    assert run["error"].startswith(f"the agent's account had its Claude Code access disabled ({DISABLED_MSG}); "), run["error"]
+    assert run["error"].startswith(f"the agent's account had its Claude Code access disabled ({DISABLED_MSG}); "), run[
+        "error"
+    ]
     assert "re-enable" in run["error"] and "success" not in run["error"]
     assert [item["status"] for item in hub.rate_limits] == (["disabled"] if lease else [])
     assert len(machine.starts()) == 1

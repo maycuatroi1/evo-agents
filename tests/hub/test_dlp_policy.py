@@ -71,7 +71,8 @@ def test_redact_replaces_each_match_and_block_keeps_the_text():
     assert redacted.text.startswith("Customer [REDACTED:cif], [REDACTED:national_id], pays from")
     blocked = dlp.apply(dlp.Policy("block"), SAMPLE)
     assert blocked.blocked and blocked.text == SAMPLE and blocked.counts == redacted.counts
-    assert dlp.apply(dlp.Policy("off"), SAMPLE).counts == {}
+    off = dlp.apply(dlp.Policy("off"), SAMPLE)
+    assert off.text == SAMPLE and not off.blocked and off.counts == redacted.counts
     assert dlp.apply(dlp.Policy("redact", kinds=("cif",)), SAMPLE).counts == {"cif": 1}
     own = dlp.apply(dlp.Policy("redact", kinds=("contract_keyword",), keywords=("Project Lumen",)), "re project  lumen")
     assert own.text == "re [REDACTED:contract_keyword]"
@@ -131,7 +132,7 @@ def counts(db) -> list[tuple]:
 def test_the_admin_sets_the_policy_and_a_reader_reads_and_tries_it(client, hub, hub_db):  # noqa: F811
     shown = client.get(POLICY, headers=hub["reader"])
     assert shown.status_code == 200, shown.text
-    assert (shown.json()["mode"], shown.json()["kinds"], shown.json()["counts"]) == ("off", list(dlp.KINDS), [])
+    assert (shown.json()["mode"], shown.json()["kinds"], shown.json()["counts"]) == ("off", list(dlp.DEFAULT_KINDS), [])
     assert shown.json()["builtin_keywords"] == list(dlp.CONTRACT_KEYWORDS)
     for name in ("other", "reader"):
         assert client.put(POLICY, json={"mode": "block"}, headers=hub[name]).status_code == 403

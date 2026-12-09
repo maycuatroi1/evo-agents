@@ -12,13 +12,22 @@ from evo_agents.hub import dlp
 BLOCKED = "the project's DLP policy blocked this call: it holds {what}"
 
 Mode = Literal["off", "redact", "block"]
-Kind = Literal["cif", "national_id", "account_number", "financial_figure", "contract_keyword"]
+Kind = Literal[
+    "cif",
+    "national_id",
+    "account_number",
+    "financial_figure",
+    "contract_keyword",
+    "card_number",
+    "contract_number",
+    "customer_phone",
+]
 Keyword = Annotated[str, Field(min_length=1, max_length=dlp.MAX_KEYWORD_CHARS)]
 
 
 class DlpPolicyWrite(BaseModel):
     mode: Mode
-    kinds: list[Kind] = Field(default_factory=lambda: list(dlp.KINDS))
+    kinds: list[Kind] = Field(default_factory=lambda: list(dlp.DEFAULT_KINDS))
     keywords: list[Keyword] = Field(default_factory=list, max_length=dlp.MAX_KEYWORDS)
 
 

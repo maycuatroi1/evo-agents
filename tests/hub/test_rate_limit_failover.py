@@ -319,7 +319,9 @@ def test_an_account_whose_claude_access_is_disabled_cools_down_and_the_run_fails
     a_id = int(secret_ids(hub_db, "claude-a"))
     (event,) = events(hub_db, run_id)
     assert event["account_event"] == "failover" and event["secret_id"] == a_id
-    assert event["text"].startswith(f"account secret {a_id} for {VAR} had its Claude Code access disabled; it cools down")
+    assert event["text"].startswith(
+        f"account secret {a_id} for {VAR} had its Claude Code access disabled; it cools down"
+    )
     no_names_or_values([json.dumps(answer), json.dumps(event)], values)
     state = client.get("/v1/accounts/claude-a", headers=hub["owner"]).json()
     assert (state["state"], state["cooldown_reason"]) == ("cooling", reason)
@@ -335,7 +337,9 @@ def test_an_account_whose_claude_access_is_disabled_with_none_ready_stops_the_ru
     answer = answer_of(client, worker, run_id, lease_id, "disabled", rate_limit_type=None)
     assert answer["action"] == "stop" and answer["secret_id"] == int(secret_ids(hub_db, "claude-a"))
     assert answer["reason"] == f"no other account for {VAR} is ready"
-    assert not revoked(hub_db, lease_id) and account_row(hub_db, "claude-a")[1].startswith("Claude Code access disabled")
+    assert not revoked(hub_db, lease_id) and account_row(hub_db, "claude-a")[1].startswith(
+        "Claude Code access disabled"
+    )
     assert events(hub_db, run_id)[-1]["account_event"] == "stop"
     assert "had its Claude Code access disabled" in events(hub_db, run_id)[-1]["text"]
 

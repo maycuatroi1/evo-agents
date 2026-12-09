@@ -1,4 +1,4 @@
-"""Tables of a project's workspace for first-party apps: member tasks, webhooks and DLP policies."""
+"""Tables of a project's workspace for first-party apps: member tasks, webhooks, DLP policies and gateway calls."""
 
 from __future__ import annotations
 
@@ -108,3 +108,25 @@ def dlp_tables(metadata: MetaData) -> tuple[Table, Table]:
         ForeignKeyConstraint(["project_id"], ["projects.id"], ondelete="CASCADE", name="dlp_counts_project_id_fkey"),
     )
     return policies, counts
+
+
+def gateway_calls_table(metadata: MetaData) -> Table:
+    return Table(
+        "gateway_calls",
+        metadata,
+        Column("id", BigInteger, Identity(always=True), nullable=False),
+        Column("project_id", BigInteger, nullable=False),
+        Column("run_id", BigInteger),
+        Column("user_id", BigInteger),
+        Column("surface", Text, nullable=False),
+        Column("model", Text),
+        Column("sink", Text),
+        Column("action", Text, nullable=False),
+        Column("findings", JSONB, nullable=False, server_default="{}"),
+        stamp("at"),
+        PrimaryKeyConstraint("id", name="gateway_calls_pkey"),
+        ForeignKeyConstraint(["project_id"], ["projects.id"], ondelete="CASCADE", name="gateway_calls_project_id_fkey"),
+        ForeignKeyConstraint(["run_id"], ["runs.id"], ondelete="SET NULL", name="gateway_calls_run_id_fkey"),
+        ForeignKeyConstraint(["user_id"], ["users.id"], ondelete="SET NULL", name="gateway_calls_user_id_fkey"),
+        Index("gateway_calls_project_id_idx", "project_id", "id"),
+    )

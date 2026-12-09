@@ -20,7 +20,7 @@ from evo_agents.hub.server.gateway.repository.proxy import holder_row
 from evo_agents.hub.server.gateway.service.sync import client_of
 from evo_agents.hub.server.gateway.service.tokens import run_token, token_hash
 from evo_agents.hub.server.hub_admin.models.dlp_policy import Blocked
-from evo_agents.hub.server.hub_admin.service.dlp_policy import enforce
+from evo_agents.hub.server.hub_admin.service.dlp_policy import Call, enforce
 
 log = logging.getLogger(__name__)
 
@@ -48,7 +48,8 @@ async def checked_body(engine: AsyncEngine, holder: Holder, content: bytes) -> b
     if not isinstance(model, str) or not model.startswith(f"{holder.prefix}/"):
         raise Forbidden(f"this run may call the models of {holder.prefix} alone: <{holder.prefix}>/<model>")
     try:
-        return await enforce(engine, holder.project_id, "gateway_proxy", content, run_id=holder.run_id)
+        call = Call(holder.run_id, model, holder.prefix)
+        return await enforce(engine, holder.project_id, "gateway_proxy", content, call=call)
     except Blocked as exc:
         raise Unprocessable(str(exc)) from None
 

@@ -128,7 +128,7 @@ def run_reads() -> Routers:
     from evo_agents.hub.server.curator.routes import charter as curator_routes
     from evo_agents.hub.server.decisions import routes as decisions
     from evo_agents.hub.server.doc_versions import routes as doc_versions
-    from evo_agents.hub.server.hub_admin.routes import dlp_policy
+    from evo_agents.hub.server.hub_admin.routes import dlp_policy, gateway_calls
     from evo_agents.hub.server.kg.routes import worker as kg_worker
     from evo_agents.hub.server.member_tasks import routes as member_tasks
     from evo_agents.hub.server.outputs import routes as outputs
@@ -173,6 +173,7 @@ def run_reads() -> Routers:
         member_tasks.router,
         webhooks.router,
         dlp_policy.router,
+        gateway_calls.router,
     )
 
 

@@ -5678,6 +5678,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/projects/{project}/gateway-calls": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Gateway Calls
+         * @description The project's model calls through the hub, newest first, for its admin: project, login, model, sink, the DLP
+         *     findings by kind and the time of each, filtered and paged by ``before``.
+         */
+        get: operations["gateway_calls_v1_projects__project__gateway_calls_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/projects/{project}/curator/changes": {
         parameters: {
             query?: never;
@@ -8013,6 +8034,135 @@ export interface paths {
         put?: never;
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/evo-pet": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Show
+         * @description Whether an evo-pet relay of the caller's is linked; never its token or secret.
+         */
+        get: operations["show_v1_me_evo_pet_get"];
+        put?: never;
+        post?: never;
+        /**
+         * Unlink
+         * @description Unlink the caller's evo-pet: the channel and the deliveries waiting for it go.
+         */
+        delete: operations["unlink_v1_me_evo_pet_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/evo-pet/link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Make Link
+         * @description A one-time code that links an evo-pet relay to the caller for 10 minutes, from a web session only, which the
+         *     link then lives no longer than.
+         */
+        post: operations["make_link_v1_me_evo_pet_link_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/hooks/evo-pet/link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Link
+         * @description Link the relay ``relay_url`` with its source ``token`` and webhook ``secret`` to the member whose web session
+         *     made ``code``: the hub checks the token with the relay and points the source's inbound URL at its webhook.
+         */
+        post: operations["link_v1_hooks_evo_pet_link_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/hooks/evo-pet/webhook/{hook}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Webhook
+         * @description A linked relay's deliveries, signed with its source's secret: ``answer`` (an answer to a note of a decision)
+         *     and ``message`` (the owner's chat message to a bridged chat).
+         */
+        post: operations["webhook_v1_hooks_evo_pet_webhook__hook__post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/evo-pet/bridges": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Make Bridge
+         * @description Bridge chat ``chat_id`` of the hub to a new chat of the caller's evo-pet, from a web session: an admin of every
+         *     project of a group chat's agents, or the person of a direct chat, whose projects enable the plugin with chats:read
+         *     and chats:write.
+         */
+        post: operations["make_bridge_v1_me_evo_pet_bridges_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/evo-pet/bridges/{bridge_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Drop Bridge
+         * @description Take off a bridge the caller made to their evo-pet.
+         */
+        delete: operations["drop_bridge_v1_me_evo_pet_bridges__bridge_id__delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -18580,6 +18730,14 @@ export interface components {
              */
             resumed: number[];
         };
+        /** BridgeIn */
+        BridgeIn: {
+            /**
+             * Chat Id
+             * @description the chat of the hub to bridge: a group chat, or the caller's direct chat
+             */
+            chat_id: number;
+        };
         /** BridgedTo */
         BridgedTo: {
             /** Bridge Id */
@@ -24993,7 +25151,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "cif" | "national_id" | "account_number" | "financial_figure" | "contract_keyword";
+            kind: "cif" | "national_id" | "account_number" | "financial_figure" | "contract_keyword" | "card_number" | "contract_number" | "customer_phone";
             /**
              * Surface
              * @enum {string}
@@ -25013,7 +25171,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "cif" | "national_id" | "account_number" | "financial_figure" | "contract_keyword";
+            kind: "cif" | "national_id" | "account_number" | "financial_figure" | "contract_keyword" | "card_number" | "contract_number" | "customer_phone";
             /** Count */
             count: number;
         };
@@ -25046,7 +25204,7 @@ export interface components {
              */
             mode: "off" | "redact" | "block";
             /** Kinds */
-            kinds: ("cif" | "national_id" | "account_number" | "financial_figure" | "contract_keyword")[];
+            kinds: ("cif" | "national_id" | "account_number" | "financial_figure" | "contract_keyword" | "card_number" | "contract_number" | "customer_phone")[];
             /** Keywords */
             keywords: string[];
             /** Builtin Keywords */
@@ -25064,7 +25222,7 @@ export interface components {
              */
             mode: "off" | "redact" | "block";
             /** Kinds */
-            kinds?: ("cif" | "national_id" | "account_number" | "financial_figure" | "contract_keyword")[];
+            kinds?: ("cif" | "national_id" | "account_number" | "financial_figure" | "contract_keyword" | "card_number" | "contract_number" | "customer_phone")[];
             /** Keywords */
             keywords?: string[];
         };
@@ -26920,6 +27078,97 @@ export interface components {
              */
             span_id?: number | null;
         };
+        /** EvoPetBridge */
+        EvoPetBridge: {
+            /** Bridge Id */
+            bridge_id: number;
+            /** Chat Id */
+            chat_id: number;
+            /**
+             * Chat
+             * @description the id of the evo-pet chat the hub's chat is bridged to
+             */
+            chat: string;
+        };
+        /** EvoPetLinkCode */
+        EvoPetLinkCode: {
+            /**
+             * Code
+             * @description give it, with the relay's URL, token and secret, to POST /v1/hooks/evo-pet/link
+             */
+            code: string;
+            /**
+             * Expires At
+             * Format: date-time
+             * @description 10 minutes after it was made; it links one relay, once
+             */
+            expires_at: string;
+        };
+        /** EvoPetLinkIn */
+        EvoPetLinkIn: {
+            /**
+             * Code
+             * @description the code POST /v1/me/evo-pet/link made
+             */
+            code: string;
+            /**
+             * Relay Url
+             * @description the relay's base URL
+             */
+            relay_url: string;
+            /**
+             * Token
+             * @description the source token the relay made
+             */
+            token: string;
+            /**
+             * Secret
+             * @description the source's webhook secret
+             */
+            secret: string;
+        };
+        /** EvoPetLinked */
+        EvoPetLinked: {
+            /** Login */
+            login: string;
+            /** Source Id */
+            source_id: string;
+            /**
+             * Inbound
+             * @description the relay sends the owner's chat messages to the hub
+             */
+            inbound: boolean;
+        };
+        /** EvoPetStatus */
+        EvoPetStatus: {
+            /**
+             * Linked
+             * @description an evo-pet relay of the member's is linked
+             */
+            linked: boolean;
+            /**
+             * Enabled
+             * @description the hub sends to it; false once the relay refused the hub's token
+             */
+            enabled: boolean;
+            /**
+             * Relay Url
+             * @description the relay the notes go to
+             */
+            relay_url: string | null;
+            /**
+             * Source Id
+             * @description the relay's id of the source the hub writes as
+             */
+            source_id: string | null;
+            /** Linked At */
+            linked_at: string | null;
+            /**
+             * Disabled Reason
+             * @description why the hub stopped sending to the relay
+             */
+            disabled_reason: string | null;
+        };
         /**
          * EvolveBudget
          * @description What one evolution may spend (``evo_agents.hub.server.evolve``): rounds of its loop, candidates it measures,
@@ -27545,6 +27794,47 @@ export interface components {
              * @description the gateway's error code or type when cooling or failing; never its text
              */
             reason: string | null;
+        };
+        /**
+         * GatewayCall
+         * @description One model call a run of the project sent through the hub: who dispatched the run, the model, the provider
+         *     account it went to (sink), what the DLP policy found in it by kind, and whether it went as sent, redacted or
+         *     blocked.
+         */
+        GatewayCall: {
+            /** Id */
+            id: number;
+            /** Run Id */
+            run_id: number | null;
+            /** Login */
+            login: string | null;
+            /** Model */
+            model: string | null;
+            /** Sink */
+            sink: string | null;
+            /**
+             * Surface
+             * @enum {string}
+             */
+            surface: "gateway_proxy" | "hub_runtime";
+            /**
+             * Action
+             * @enum {string}
+             */
+            action: "sent" | "redacted" | "blocked";
+            /** Findings */
+            findings: components["schemas"]["DlpFinding"][];
+            /** At */
+            at: string;
+        };
+        /** GatewayCalls */
+        GatewayCalls: {
+            /** Project */
+            project: string;
+            /** Calls */
+            calls: components["schemas"]["GatewayCall"][];
+            /** Next Before */
+            next_before: number | null;
         };
         /**
          * GatewayLease
@@ -43228,7 +43518,7 @@ export interface components {
         RateLimitAnswer: {
             /**
              * Action
-             * @description none: usage kept, go on; failover: ask for the run's leases again, the new account's value is in them, and go on in the same session; stop: end the run failed with cause rate_limit, or account_auth for unauthorized; wait (only to a daemon whose heartbeat says limit_waits): end the agent's turn, the run's wait decision_id is open until ready_at, when the run resumes in the same session
+             * @description none: usage kept, go on; failover: ask for the run's leases again, the new account's value is in them, and go on in the same session; stop: end the run failed with cause rate_limit, account_auth for unauthorized, or account_disabled for disabled; wait (only to a daemon whose heartbeat says limit_waits): end the agent's turn, the run's wait decision_id is open until ready_at, when the run resumes in the same session
              * @enum {string}
              */
             action: "none" | "failover" | "stop" | "wait";
@@ -43272,10 +43562,10 @@ export interface components {
             lease_id: number;
             /**
              * Status
-             * @description what the CLI said: rejected when the account hit its usage limit, unauthorized when it failed to authenticate (its token refused), else its usage alone
+             * @description what the CLI said: rejected when the account hit its usage limit, unauthorized when it failed to authenticate (its token refused), disabled when its Claude Code access was turned off, else its usage alone
              * @enum {string}
              */
-            status: "allowed" | "allowed_warning" | "rejected" | "unauthorized";
+            status: "allowed" | "allowed_warning" | "rejected" | "unauthorized" | "disabled";
             /**
              * Rate Limit Type
              * @description the limit, such as five_hour or seven_day
@@ -55206,19 +55496,6 @@ export interface components {
             /** Failed */
             failed: number;
         };
-        /** WebhookAnswer */
-        WebhookAnswer: {
-            /**
-             * Ok
-             * @default true
-             */
-            ok: boolean;
-            /**
-             * Outcome
-             * @description what the hub did with the update
-             */
-            outcome: string;
-        };
         /** WebhookCreate */
         WebhookCreate: {
             /** Url */
@@ -56628,6 +56905,32 @@ export interface components {
              * @description the first parent of the oldest of its commits; null: the worker finds it
              */
             base_sha: string | null;
+        };
+        /** WebhookAnswer */
+        evo_core_plugins__evo_pet__server__WebhookAnswer: {
+            /**
+             * Ok
+             * @default true
+             */
+            ok: boolean;
+            /**
+             * Outcome
+             * @description what the hub did with the delivery
+             */
+            outcome: string;
+        };
+        /** WebhookAnswer */
+        evo_core_plugins__telegram__server__WebhookAnswer: {
+            /**
+             * Ok
+             * @default true
+             */
+            ok: boolean;
+            /**
+             * Outcome
+             * @description what the hub did with the update
+             */
+            outcome: string;
         };
     };
     responses: never;
@@ -77718,6 +78021,80 @@ export interface operations {
             };
         };
     };
+    gateway_calls_v1_projects__project__gateway_calls_get: {
+        parameters: {
+            query?: {
+                /** @description the login that dispatched the run */
+                login?: string | null;
+                model?: string | null;
+                sink?: string | null;
+                surface?: ("gateway_proxy" | "hub_runtime") | null;
+                action?: ("sent" | "redacted" | "blocked") | null;
+                /** @description calls in which the DLP policy found this kind */
+                kind?: ("cif" | "national_id" | "account_number" | "financial_figure" | "contract_keyword" | "card_number" | "contract_number" | "customer_phone") | null;
+                /** @description calls at or after this time */
+                since?: string | null;
+                /** @description calls before this time */
+                until?: string | null;
+                /** @description calls older than this id: next_before of a page */
+                before?: number | null;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                project: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayCalls"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_changes_v1_projects__project__curator_changes_get: {
         parameters: {
             query?: never;
@@ -86768,6 +87145,345 @@ export interface operations {
             };
         };
     };
+    show_v1_me_evo_pet_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EvoPetStatus"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    unlink_v1_me_evo_pet_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EvoPetStatus"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    make_link_v1_me_evo_pet_link_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EvoPetLinkCode"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    link_v1_hooks_evo_pet_link_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EvoPetLinkIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EvoPetLinked"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Bad Gateway */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    webhook_v1_hooks_evo_pet_webhook__hook__post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                hook: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["evo_core_plugins__evo_pet__server__WebhookAnswer"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Request Entity Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    make_bridge_v1_me_evo_pet_bridges_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BridgeIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EvoPetBridge"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Bad Gateway */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    drop_bridge_v1_me_evo_pet_bridges__bridge_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                bridge_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_terms_v1_x_guard__project__terms_get: {
         parameters: {
             query?: never;
@@ -93709,7 +94425,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["WebhookAnswer"];
+                    "application/json": components["schemas"]["evo_core_plugins__telegram__server__WebhookAnswer"];
                 };
             };
             /** @description Forbidden */

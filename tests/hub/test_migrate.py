@@ -189,7 +189,7 @@ TABLES |= {
 }
 TABLES |= {"auth_apps", "app_identities"}
 TABLES |= {"member_tasks", "project_webhooks", "webhook_deliveries"}
-TABLES |= {"dlp_policies", "dlp_counts"}
+TABLES |= {"dlp_policies", "dlp_counts", "gateway_calls"}
 TABLES |= {"cron_offers"}
 TABLES |= {"machine_samples"}
 TABLES |= {"machine_stops"}
@@ -282,8 +282,8 @@ def plugin_tables(db, *names: str) -> SimpleNamespace:
     return SimpleNamespace(**metadata.tables)
 
 
-def test_a_fresh_database_gets_the_two_hundred_and_eighty_two_tables(hub_db):
-    assert len(TABLES) == 282
+def test_a_fresh_database_gets_the_two_hundred_and_eighty_three_tables(hub_db):
+    assert len(TABLES) == 283
     result = migrate(hub_db.dsn)
     assert result.before == ()
     assert result.applied == ALL and result.after == (head_revision(),) == (HEAD,)
