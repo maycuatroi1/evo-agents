@@ -5412,7 +5412,8 @@ curl -X PUT https://hub.example.org/v1/projects/lumen-studio/dlp-policy -H "Auth
   -H "Content-Type: application/json" -d '{"mode": "redact", "keywords": ["Project Northwind"]}'
 ```
 
-The rule kinds, all on unless `kinds` names fewer:
+The rule kinds a policy turns on with `kinds`; a policy that names none, and the policy of a project that set none,
+has the first five:
 
 - `cif`: a customer information file code, `CIF` and 6 to 12 digits;
 - `national_id`: a citizen identity card number (CCCD), 12 digits with a province code, or 9 digits after CMND;
@@ -5420,19 +5421,35 @@ The rule kinds, all on unless `kinds` names fewer:
 - `financial_figure`: an amount of at least four digits with a currency or scale (VND, USD, EUR, dong, ty, trieu,
   million, billion) or a leading `$`;
 - `contract_keyword`: a keyword of a confidential contract, the built-in ones (`builtin_keywords`) and the policy's
-  `keywords`, whole words, case and accents aside.
+  `keywords`, whole words, case and accents aside;
+- `card_number`: 13 to 19 digits, grouped by spaces or dashes or not, that pass the Luhn check;
+- `contract_number`: a contract's number after hop dong (tin dung, vay, the chap, bao lanh), contract, HD or a
+  contract type such as HDTD, with at least three digits, or a number of the form `0158/2024/HDTD`;
+- `customer_phone`: a Vietnamese mobile (10 digits) or landline (11 digits, `02x`) number, from `0`, `84` or `+84`,
+  with spaces, dots, dashes or brackets between digits.
 
-Years, ports and phone numbers do not match. The hub's gateway route (`/v1/messages`, `/v1/chat/completions` and the
-rest of the run-token routes) and the hub runtime apply the policy before a call leaves for a provider. In mode
-`redact` each match goes as `[REDACTED:<kind>]`; in mode `block` the call never leaves: the gateway route answers 422,
-and a hub agent's turn fails with the kinds and counts. A hub agent's prompt shows earlier messages of the chat as the
-store keeps them: in a turn's first round the message that woke the turn and its inbox alone count and block, and the
-earlier messages go redacted, so a message counts once and blocks its own turn alone. From the second round on, the
-round's new content is inspected in full, tool results among it: in mode `block`, a tool result that matches, such as
-a read of the chat that returns an old matching message, fails the turn. The gateway route inspects each call whole
-and counts per call, not per message: a run's agent sends its whole conversation on each call, so in mode `block` one
-matching tool result makes every later call of that run answer 422. Each redaction and block is counted by rule kind,
-surface and action in `dlp_counts`. Neither a count, a log line, an error nor the audit log holds a matched value.
+Accents do not matter: the rules read `số hợp đồng` as `so hop dong`. With the first five, years, ports and phone
+numbers do not match. The hub's gateway route (`/v1/messages`, `/v1/chat/completions` and the rest of the run-token
+routes) and the hub runtime apply the policy before a call leaves for a provider. In mode `redact` each match goes as
+`[REDACTED:<kind>]`; in mode `block` the call never leaves: the gateway route answers 422, and a hub agent's turn fails
+with the kinds and counts. In mode `off` the text goes as given, but the policy still finds its kinds:
+`dlp/inspect` returns the findings by kind with the text unchanged, so an app can warn its user before sending. A hub
+agent's prompt shows earlier messages of the chat as the store keeps them: in a turn's first round the message that
+woke the turn and its inbox alone count and block, and the earlier messages go redacted, so a message counts once and
+blocks its own turn alone. From the second round on, the round's new content is inspected in full, tool results among
+it: in mode `block`, a tool result that matches, such as a read of the chat that returns an old matching message,
+fails the turn. The gateway route inspects each call whole and counts per call, not per message: a run's agent sends
+its whole conversation on each call, so in mode `block` one matching tool result makes every later call of that run
+answer 422. Each redaction and block is counted by rule kind, surface and action in `dlp_counts`. Neither a count, a
+log line, an error nor the audit log holds a matched value.
+
+**The gateway call log.** Each model call through the gateway route or the hub runtime adds a row to `gateway_calls`:
+the project, the run, the login that dispatched it, the model, the sink (the provider account the call goes to), the
+surface, the action (`sent`, `redacted` or `blocked`), the findings by kind and the time. A project that set no policy
+is not scanned, so its calls log no findings; a policy in mode `off` logs what it found. `GET
+/v1/projects/{p}/gateway-calls` gives the project's admin the calls, newest first, filtered by `login`, `model`,
+`sink`, `surface`, `action`, `kind` (calls with that finding), `since` and `until`, and paged by `limit` and `before`
+(the page's `next_before`). A web session reads it as a token does. The log holds counts, never a matched value.
 
 ## Blob store
 

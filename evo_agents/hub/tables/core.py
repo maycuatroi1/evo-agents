@@ -606,6 +606,7 @@ secret_transfers = tables_credentials.secret_transfer_table(metadata)
 auth_apps, app_identities = tables_app_sessions.app_session_tables(metadata)
 member_tasks, project_webhooks, webhook_deliveries = tables_workspace.member_task_tables(metadata)
 dlp_policies, dlp_counts = tables_workspace.dlp_tables(metadata)
+gateway_calls = tables_workspace.gateway_calls_table(metadata)
 
 charters, schedules = tables_night.night_tables(metadata)
 

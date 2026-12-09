@@ -63824,6 +63824,273 @@
           }
         }
       },
+      "/v1/projects/{project}/gateway-calls": {
+        "get": {
+          "tags": [
+            "dlp"
+          ],
+          "summary": "Gateway Calls",
+          "description": "The project's model calls through the hub, newest first, for its admin: project, login, model, sink, the DLP\nfindings by kind and the time of each, filtered and paged by ``before``.",
+          "operationId": "gateway_calls_v1_projects__project__gateway_calls_get",
+          "parameters": [
+            {
+              "name": "project",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "pattern": "^[a-z0-9][a-z0-9-]{0,99}$",
+                "title": "Project"
+              }
+            },
+            {
+              "name": "login",
+              "in": "query",
+              "required": false,
+              "schema": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,99}$"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "the login that dispatched the run",
+                "title": "Login"
+              },
+              "description": "the login that dispatched the run"
+            },
+            {
+              "name": "model",
+              "in": "query",
+              "required": false,
+              "schema": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Model"
+              }
+            },
+            {
+              "name": "sink",
+              "in": "query",
+              "required": false,
+              "schema": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Sink"
+              }
+            },
+            {
+              "name": "surface",
+              "in": "query",
+              "required": false,
+              "schema": {
+                "anyOf": [
+                  {
+                    "enum": [
+                      "gateway_proxy",
+                      "hub_runtime"
+                    ],
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Surface"
+              }
+            },
+            {
+              "name": "action",
+              "in": "query",
+              "required": false,
+              "schema": {
+                "anyOf": [
+                  {
+                    "enum": [
+                      "sent",
+                      "redacted",
+                      "blocked"
+                    ],
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Action"
+              }
+            },
+            {
+              "name": "kind",
+              "in": "query",
+              "required": false,
+              "schema": {
+                "anyOf": [
+                  {
+                    "enum": [
+                      "cif",
+                      "national_id",
+                      "account_number",
+                      "financial_figure",
+                      "contract_keyword",
+                      "card_number",
+                      "contract_number",
+                      "customer_phone"
+                    ],
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "calls in which the DLP policy found this kind",
+                "title": "Kind"
+              },
+              "description": "calls in which the DLP policy found this kind"
+            },
+            {
+              "name": "since",
+              "in": "query",
+              "required": false,
+              "schema": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "calls at or after this time",
+                "title": "Since"
+              },
+              "description": "calls at or after this time"
+            },
+            {
+              "name": "until",
+              "in": "query",
+              "required": false,
+              "schema": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "calls before this time",
+                "title": "Until"
+              },
+              "description": "calls before this time"
+            },
+            {
+              "name": "before",
+              "in": "query",
+              "required": false,
+              "schema": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "calls older than this id: next_before of a page",
+                "title": "Before"
+              },
+              "description": "calls older than this id: next_before of a page"
+            },
+            {
+              "name": "limit",
+              "in": "query",
+              "required": false,
+              "schema": {
+                "type": "integer",
+                "maximum": 500,
+                "minimum": 1,
+                "default": 100,
+                "title": "Limit"
+              }
+            }
+          ],
+          "responses": {
+            "200": {
+              "description": "Successful Response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/GatewayCalls"
+                  }
+                }
+              }
+            },
+            "401": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Unauthorized"
+            },
+            "403": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Forbidden"
+            },
+            "404": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Not Found"
+            },
+            "422": {
+              "description": "Validation Error",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/HTTPValidationError"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
       "/v1/projects/{project}/curator/changes": {
         "get": {
           "tags": [
@@ -78521,6 +78788,403 @@
           }
         }
       },
+      "/v1/me/evo-pet": {
+        "get": {
+          "tags": [
+            "evo-pet"
+          ],
+          "summary": "Show",
+          "description": "Whether an evo-pet relay of the caller's is linked; never its token or secret.",
+          "operationId": "show_v1_me_evo_pet_get",
+          "responses": {
+            "200": {
+              "description": "Successful Response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/EvoPetStatus"
+                  }
+                }
+              }
+            },
+            "401": {
+              "description": "Unauthorized",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "delete": {
+          "tags": [
+            "evo-pet"
+          ],
+          "summary": "Unlink",
+          "description": "Unlink the caller's evo-pet: the channel and the deliveries waiting for it go.",
+          "operationId": "unlink_v1_me_evo_pet_delete",
+          "responses": {
+            "200": {
+              "description": "Successful Response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/EvoPetStatus"
+                  }
+                }
+              }
+            },
+            "401": {
+              "description": "Unauthorized",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "/v1/me/evo-pet/link": {
+        "post": {
+          "tags": [
+            "evo-pet"
+          ],
+          "summary": "Make Link",
+          "description": "A one-time code that links an evo-pet relay to the caller for 10 minutes, from a web session only, which the\nlink then lives no longer than.",
+          "operationId": "make_link_v1_me_evo_pet_link_post",
+          "responses": {
+            "201": {
+              "description": "Successful Response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/EvoPetLinkCode"
+                  }
+                }
+              }
+            },
+            "401": {
+              "description": "Unauthorized",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              }
+            },
+            "403": {
+              "description": "Forbidden",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "/v1/hooks/evo-pet/link": {
+        "post": {
+          "tags": [
+            "evo-pet"
+          ],
+          "summary": "Link",
+          "description": "Link the relay ``relay_url`` with its source ``token`` and webhook ``secret`` to the member whose web session\nmade ``code``: the hub checks the token with the relay and points the source's inbound URL at its webhook.",
+          "operationId": "link_v1_hooks_evo_pet_link_post",
+          "requestBody": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EvoPetLinkIn"
+                }
+              }
+            },
+            "required": true
+          },
+          "responses": {
+            "201": {
+              "description": "Successful Response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/EvoPetLinked"
+                  }
+                }
+              }
+            },
+            "404": {
+              "description": "Not Found",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              }
+            },
+            "422": {
+              "description": "Unprocessable Entity",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              }
+            },
+            "502": {
+              "description": "Bad Gateway",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "/v1/hooks/evo-pet/webhook/{hook}": {
+        "post": {
+          "tags": [
+            "evo-pet"
+          ],
+          "summary": "Webhook",
+          "description": "A linked relay's deliveries, signed with its source's secret: ``answer`` (an answer to a note of a decision)\nand ``message`` (the owner's chat message to a bridged chat).",
+          "operationId": "webhook_v1_hooks_evo_pet_webhook__hook__post",
+          "parameters": [
+            {
+              "name": "hook",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "title": "Hook"
+              }
+            }
+          ],
+          "responses": {
+            "200": {
+              "description": "Successful Response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/evo_core_plugins__evo_pet__server__WebhookAnswer"
+                  }
+                }
+              }
+            },
+            "401": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Unauthorized"
+            },
+            "404": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Not Found"
+            },
+            "409": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Conflict"
+            },
+            "413": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Request Entity Too Large"
+            },
+            "422": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Unprocessable Entity"
+            }
+          }
+        }
+      },
+      "/v1/me/evo-pet/bridges": {
+        "post": {
+          "tags": [
+            "evo-pet"
+          ],
+          "summary": "Make Bridge",
+          "description": "Bridge chat ``chat_id`` of the hub to a new chat of the caller's evo-pet, from a web session: an admin of every\nproject of a group chat's agents, or the person of a direct chat, whose projects enable the plugin with chats:read\nand chats:write.",
+          "operationId": "make_bridge_v1_me_evo_pet_bridges_post",
+          "requestBody": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BridgeIn"
+                }
+              }
+            },
+            "required": true
+          },
+          "responses": {
+            "201": {
+              "description": "Successful Response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/EvoPetBridge"
+                  }
+                }
+              }
+            },
+            "401": {
+              "description": "Unauthorized",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              }
+            },
+            "403": {
+              "description": "Forbidden",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              }
+            },
+            "404": {
+              "description": "Not Found",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              }
+            },
+            "409": {
+              "description": "Conflict",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              }
+            },
+            "502": {
+              "description": "Bad Gateway",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              }
+            },
+            "422": {
+              "description": "Validation Error",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/HTTPValidationError"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "/v1/me/evo-pet/bridges/{bridge_id}": {
+        "delete": {
+          "tags": [
+            "evo-pet"
+          ],
+          "summary": "Drop Bridge",
+          "description": "Take off a bridge the caller made to their evo-pet.",
+          "operationId": "drop_bridge_v1_me_evo_pet_bridges__bridge_id__delete",
+          "parameters": [
+            {
+              "name": "bridge_id",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "integer",
+                "title": "Bridge Id"
+              }
+            }
+          ],
+          "responses": {
+            "204": {
+              "description": "Successful Response"
+            },
+            "401": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Unauthorized"
+            },
+            "404": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Not Found"
+            },
+            "422": {
+              "description": "Validation Error",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/HTTPValidationError"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
       "/v1/x/guard/{project}/terms": {
         "get": {
           "tags": [
@@ -89408,7 +90072,7 @@
               "content": {
                 "application/json": {
                   "schema": {
-                    "$ref": "#/components/schemas/WebhookAnswer"
+                    "$ref": "#/components/schemas/evo_core_plugins__telegram__server__WebhookAnswer"
                   }
                 }
               }
@@ -129262,6 +129926,20 @@
           "title": "BreakerReset",
           "description": "A breaker an admin reset, and the merge requests waiting for their turn again."
         },
+        "BridgeIn": {
+          "properties": {
+            "chat_id": {
+              "type": "integer",
+              "title": "Chat Id",
+              "description": "the chat of the hub to bridge: a group chat, or the caller's direct chat"
+            }
+          },
+          "type": "object",
+          "required": [
+            "chat_id"
+          ],
+          "title": "BridgeIn"
+        },
         "BridgedTo": {
           "properties": {
             "bridge_id": {
@@ -143866,7 +144544,10 @@
                 "national_id",
                 "account_number",
                 "financial_figure",
-                "contract_keyword"
+                "contract_keyword",
+                "card_number",
+                "contract_number",
+                "customer_phone"
               ],
               "title": "Kind"
             },
@@ -143909,7 +144590,10 @@
                 "national_id",
                 "account_number",
                 "financial_figure",
-                "contract_keyword"
+                "contract_keyword",
+                "card_number",
+                "contract_number",
+                "customer_phone"
               ],
               "title": "Kind"
             },
@@ -143998,7 +144682,10 @@
                   "national_id",
                   "account_number",
                   "financial_figure",
-                  "contract_keyword"
+                  "contract_keyword",
+                  "card_number",
+                  "contract_number",
+                  "customer_phone"
                 ]
               },
               "type": "array",
@@ -144068,7 +144755,10 @@
                   "national_id",
                   "account_number",
                   "financial_figure",
-                  "contract_keyword"
+                  "contract_keyword",
+                  "card_number",
+                  "contract_number",
+                  "customer_phone"
                 ]
               },
               "type": "array",
@@ -148288,6 +148978,187 @@
           "title": "EvidenceIn",
           "description": "One piece of evidence, as ``review.parse_evidence`` reads it from the command line."
         },
+        "EvoPetBridge": {
+          "properties": {
+            "bridge_id": {
+              "type": "integer",
+              "title": "Bridge Id"
+            },
+            "chat_id": {
+              "type": "integer",
+              "title": "Chat Id"
+            },
+            "chat": {
+              "type": "string",
+              "title": "Chat",
+              "description": "the id of the evo-pet chat the hub's chat is bridged to"
+            }
+          },
+          "type": "object",
+          "required": [
+            "bridge_id",
+            "chat_id",
+            "chat"
+          ],
+          "title": "EvoPetBridge"
+        },
+        "EvoPetLinkCode": {
+          "properties": {
+            "code": {
+              "type": "string",
+              "title": "Code",
+              "description": "give it, with the relay's URL, token and secret, to POST /v1/hooks/evo-pet/link"
+            },
+            "expires_at": {
+              "type": "string",
+              "format": "date-time",
+              "title": "Expires At",
+              "description": "10 minutes after it was made; it links one relay, once"
+            }
+          },
+          "type": "object",
+          "required": [
+            "code",
+            "expires_at"
+          ],
+          "title": "EvoPetLinkCode"
+        },
+        "EvoPetLinkIn": {
+          "properties": {
+            "code": {
+              "type": "string",
+              "maxLength": 64,
+              "minLength": 1,
+              "title": "Code",
+              "description": "the code POST /v1/me/evo-pet/link made"
+            },
+            "relay_url": {
+              "type": "string",
+              "maxLength": 300,
+              "minLength": 1,
+              "title": "Relay Url",
+              "description": "the relay's base URL"
+            },
+            "token": {
+              "type": "string",
+              "maxLength": 512,
+              "minLength": 1,
+              "title": "Token",
+              "description": "the source token the relay made"
+            },
+            "secret": {
+              "type": "string",
+              "maxLength": 512,
+              "minLength": 1,
+              "title": "Secret",
+              "description": "the source's webhook secret"
+            }
+          },
+          "type": "object",
+          "required": [
+            "code",
+            "relay_url",
+            "token",
+            "secret"
+          ],
+          "title": "EvoPetLinkIn"
+        },
+        "EvoPetLinked": {
+          "properties": {
+            "login": {
+              "type": "string",
+              "title": "Login"
+            },
+            "source_id": {
+              "type": "string",
+              "title": "Source Id"
+            },
+            "inbound": {
+              "type": "boolean",
+              "title": "Inbound",
+              "description": "the relay sends the owner's chat messages to the hub"
+            }
+          },
+          "type": "object",
+          "required": [
+            "login",
+            "source_id",
+            "inbound"
+          ],
+          "title": "EvoPetLinked"
+        },
+        "EvoPetStatus": {
+          "properties": {
+            "linked": {
+              "type": "boolean",
+              "title": "Linked",
+              "description": "an evo-pet relay of the member's is linked"
+            },
+            "enabled": {
+              "type": "boolean",
+              "title": "Enabled",
+              "description": "the hub sends to it; false once the relay refused the hub's token"
+            },
+            "relay_url": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Relay Url",
+              "description": "the relay the notes go to"
+            },
+            "source_id": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Source Id",
+              "description": "the relay's id of the source the hub writes as"
+            },
+            "linked_at": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Linked At"
+            },
+            "disabled_reason": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Disabled Reason",
+              "description": "why the hub stopped sending to the relay"
+            }
+          },
+          "type": "object",
+          "required": [
+            "linked",
+            "enabled",
+            "relay_url",
+            "source_id",
+            "linked_at",
+            "disabled_reason"
+          ],
+          "title": "EvoPetStatus"
+        },
         "EvolveBudget": {
           "properties": {
             "iterations": {
@@ -149779,6 +150650,133 @@
           ],
           "title": "GatewayAccount",
           "description": "What a provider account calls, through the model gateway (``evo_agents.hub.gateway_runs``)."
+        },
+        "GatewayCall": {
+          "properties": {
+            "id": {
+              "type": "integer",
+              "title": "Id"
+            },
+            "run_id": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Run Id"
+            },
+            "login": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Login"
+            },
+            "model": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Model"
+            },
+            "sink": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Sink"
+            },
+            "surface": {
+              "type": "string",
+              "enum": [
+                "gateway_proxy",
+                "hub_runtime"
+              ],
+              "title": "Surface"
+            },
+            "action": {
+              "type": "string",
+              "enum": [
+                "sent",
+                "redacted",
+                "blocked"
+              ],
+              "title": "Action"
+            },
+            "findings": {
+              "items": {
+                "$ref": "#/components/schemas/DlpFinding"
+              },
+              "type": "array",
+              "title": "Findings"
+            },
+            "at": {
+              "type": "string",
+              "title": "At"
+            }
+          },
+          "type": "object",
+          "required": [
+            "id",
+            "run_id",
+            "login",
+            "model",
+            "sink",
+            "surface",
+            "action",
+            "findings",
+            "at"
+          ],
+          "title": "GatewayCall",
+          "description": "One model call a run of the project sent through the hub: who dispatched the run, the model, the provider\naccount it went to (sink), what the DLP policy found in it by kind, and whether it went as sent, redacted or\nblocked."
+        },
+        "GatewayCalls": {
+          "properties": {
+            "project": {
+              "type": "string",
+              "title": "Project"
+            },
+            "calls": {
+              "items": {
+                "$ref": "#/components/schemas/GatewayCall"
+              },
+              "type": "array",
+              "title": "Calls"
+            },
+            "next_before": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Next Before"
+            }
+          },
+          "type": "object",
+          "required": [
+            "project",
+            "calls",
+            "next_before"
+          ],
+          "title": "GatewayCalls"
         },
         "GatewayLease": {
           "properties": {
@@ -185701,7 +186699,7 @@
                 "wait"
               ],
               "title": "Action",
-              "description": "none: usage kept, go on; failover: ask for the run's leases again, the new account's value is in them, and go on in the same session; stop: end the run failed with cause rate_limit, or account_auth for unauthorized; wait (only to a daemon whose heartbeat says limit_waits): end the agent's turn, the run's wait decision_id is open until ready_at, when the run resumes in the same session"
+              "description": "none: usage kept, go on; failover: ask for the run's leases again, the new account's value is in them, and go on in the same session; stop: end the run failed with cause rate_limit, account_auth for unauthorized, or account_disabled for disabled; wait (only to a daemon whose heartbeat says limit_waits): end the agent's turn, the run's wait decision_id is open until ready_at, when the run resumes in the same session"
             },
             "secret_id": {
               "type": "integer",
@@ -185786,10 +186784,11 @@
                 "allowed",
                 "allowed_warning",
                 "rejected",
-                "unauthorized"
+                "unauthorized",
+                "disabled"
               ],
               "title": "Status",
-              "description": "what the CLI said: rejected when the account hit its usage limit, unauthorized when it failed to authenticate (its token refused), else its usage alone"
+              "description": "what the CLI said: rejected when the account hit its usage limit, unauthorized when it failed to authenticate (its token refused), disabled when its Claude Code access was turned off, else its usage alone"
             },
             "rate_limit_type": {
               "anyOf": [
@@ -212984,25 +213983,6 @@
           ],
           "title": "Webhook"
         },
-        "WebhookAnswer": {
-          "properties": {
-            "ok": {
-              "type": "boolean",
-              "title": "Ok",
-              "default": true
-            },
-            "outcome": {
-              "type": "string",
-              "title": "Outcome",
-              "description": "what the hub did with the update"
-            }
-          },
-          "type": "object",
-          "required": [
-            "outcome"
-          ],
-          "title": "WebhookAnswer"
-        },
         "WebhookCreate": {
           "properties": {
             "url": {
@@ -216443,6 +217423,44 @@
           ],
           "title": "ReplayTask",
           "description": "The task a replay run does again (``evo_agents.hub.curator.replay``): a step of a plan done before, in its repo, from its\nbase commit (null until a replay of it read it from its commits)."
+        },
+        "evo_core_plugins__evo_pet__server__WebhookAnswer": {
+          "properties": {
+            "ok": {
+              "type": "boolean",
+              "title": "Ok",
+              "default": true
+            },
+            "outcome": {
+              "type": "string",
+              "title": "Outcome",
+              "description": "what the hub did with the delivery"
+            }
+          },
+          "type": "object",
+          "required": [
+            "outcome"
+          ],
+          "title": "WebhookAnswer"
+        },
+        "evo_core_plugins__telegram__server__WebhookAnswer": {
+          "properties": {
+            "ok": {
+              "type": "boolean",
+              "title": "Ok",
+              "default": true
+            },
+            "outcome": {
+              "type": "string",
+              "title": "Outcome",
+              "description": "what the hub did with the update"
+            }
+          },
+          "type": "object",
+          "required": [
+            "outcome"
+          ],
+          "title": "WebhookAnswer"
         }
       }
     }

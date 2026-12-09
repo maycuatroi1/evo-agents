@@ -25,7 +25,7 @@ from evo_agents.hub.server.gateway.models.sync import NAME as GATEWAY_CONNECTION
 from evo_agents.hub.server.gateway.service import accounts as gateway_accounts
 from evo_agents.hub.server.gateway.service.leases import used_with
 from evo_agents.hub.server.hub_admin.models.dlp_policy import Blocked
-from evo_agents.hub.server.hub_admin.service.dlp_policy import enforce_json
+from evo_agents.hub.server.hub_admin.service.dlp_policy import Call, enforce_json
 from evo_agents.hub.server.hub_runtime import events as hub_run_events
 from evo_agents.hub.server.hub_runtime import tools as hub_tools
 from evo_agents.hub.server.notifications.service.notifier import NOTIFIER
@@ -410,7 +410,8 @@ async def _rounds(
     while found.rounds < MAX_ROUNDS and time.monotonic() < deadline:
         found.rounds += 1
         sent = {"messages": messages}
-        sent = await enforce_json(turn.engine, held.project_id, "hub_runtime", sent, run_id=held.run_id, fresh=fresh)
+        call = Call(held.run_id, held.model, held.prefix)
+        sent = await enforce_json(turn.engine, held.project_id, "hub_runtime", sent, call=call, fresh=fresh)
         messages[:] = sent["messages"]
         fresh = None
         body = {"model": held.model, "messages": messages, "tools": hub_tools.offered(turn.names)}

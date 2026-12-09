@@ -64,7 +64,10 @@ def _cooldown(report: RateLimitReport, run_id: int) -> tuple[datetime | None, st
     if report.status == "unauthorized":
         return None, f"authentication failed, reported by run {run_id}: log in again with evo-agents hub account login"
     if report.status == "disabled":
-        return None, f"Claude Code access disabled, reported by run {run_id}: a payment or organization policy; ask the admin to re-enable it, or it cools down and retries"
+        return (
+            None,
+            f"Claude Code access disabled, reported by run {run_id}: a payment or organization policy; ask the admin to re-enable it, or it cools down and retries",
+        )
     return report.resets_at, f"usage limit {report.rate_limit_type or 'reached'}, reported by run {run_id}"
 
 

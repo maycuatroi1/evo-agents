@@ -203,3 +203,15 @@ def test_the_github_sign_in_and_the_old_kinds_of_token_keep_their_behaviour(clie
     assert user_rows(hub_db, OWNER)[0][1] == GITHUB_IDS[OWNER]
     assert client.post("/v1/admin/auth-apps", json={"name": APP_NAME}, headers=hub["admin"]).status_code == 409
     assert client.post("/v1/admin/auth-apps", json={"name": "lumen-x"}, headers=hub["owner"]).status_code == 403
+
+
+def test_an_app_session_of_a_project_admin_reads_the_gateway_call_log(client, hub):
+    token = bearer(session(client, hub)["token"])
+    calls = f"/v1/projects/{PROJECT}/gateway-calls"
+    assert client.get(calls, headers=token).status_code == 404
+    admin = {"role": "admin", "max_level": "internal"}
+    granted = client.put(f"/v1/admin/projects/{PROJECT}/grants/{MEMBER}", json=admin, headers=hub["admin"])
+    assert granted.status_code == 200, granted.text
+    read = client.get(calls, params={"kind": "card_number"}, headers=token)
+    assert read.status_code == 200, read.text
+    assert read.json() == {"project": PROJECT, "calls": [], "next_before": None}

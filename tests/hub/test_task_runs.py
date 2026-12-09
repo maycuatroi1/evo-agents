@@ -31,7 +31,6 @@ from tests.hub.live import ADMIN, bearer, sql
 from tests.hub.test_chat_runs import chat_worker, in_chats
 from tests.hub.test_chats import OPEN_SINKS, on_hub
 from tests.hub.test_plugin_runtimes import install, message
-from tests.plugins.samples import manifest
 from tests.hub.test_runs import (
     PROJECT,
     audit_rows,
@@ -45,6 +44,7 @@ from tests.hub.test_runs import (
     state_of,
     steady,
 )
+from tests.plugins.samples import manifest
 
 app_key = credentials_api.app_key
 MINE = credentials_api.MINE
