@@ -711,3 +711,51 @@ def test_the_health_command_prints_a_row_a_source_and_the_score():
     )
     assert kg_cli._eval_line({"why": "no graph yet"}) == "retrieval eval: no graph yet"
     assert kg_cli._eval_line(None) == "retrieval eval: no question"
+
+
+def moved_graph() -> kg_health_eval.GraphCommits:
+    ids = [
+        "app:file:evo_agents/hub/runs.py",
+        "app:file:evo_agents/kg/ppr.py",
+        "app:file:evo_agents/kg/serve_search.py",
+        "app:file:a/dup.py",
+        "app:file:b/dup.py",
+        "other:file:evo_agents/kg/unique.py",
+        "symbol:app:evo_agents/hub/runs.py::MAX_CUT_PASSES",
+        "symbol:app:a/dup.py::twice",
+        "symbol:app:b/dup.py::twice",
+    ]
+    return kg_health_eval.GraphCommits(FakeGraph([{"id": i, "kind": "File"} for i in ids], {}))
+
+
+def test_an_identifier_question_whose_file_moved_is_remapped_to_the_file_of_its_one_live_symbol():
+    commits = moved_graph()
+    q = kg_health_eval.Question(
+        "identifier-demo-MAX_CUT_PASSES", "MAX_CUT_PASSES", "identifier", "demo", "app", (("app", "old/runs.py"),)
+    )
+    kept, skipped = kg_health_eval.drop_stale([q], commits, "demo")
+    assert skipped == [] and kept[0].files == (("app", "evo_agents/hub/runs.py"),)
+    assert commits.remapped == {q.id}
+    assert kg_health_eval.score([], [], 0, None, remapped=len(commits.remapped))["remapped"] == 1
+
+
+def test_a_question_whose_file_moved_is_remapped_to_the_one_live_file_of_its_basename():
+    commits = moved_graph()
+    q = kg_health_eval.Question("w", "ppr walk", "where", "demo", "app", (("app", "evo_agents/old/ppr.py"),))
+    kept, skipped = kg_health_eval.drop_stale([q], commits, "demo")
+    assert skipped == [] and kept[0].files == (("app", "evo_agents/kg/ppr.py"),)
+    assert commits.remapped == {"w"}
+
+
+def test_a_question_whose_basename_is_ambiguous_or_in_another_repo_stays_skipped_as_stale():
+    commits = moved_graph()
+    ambiguous = kg_health_eval.Question("amb", "dup", "where", "demo", "app", (("app", "old/dup.py"),))
+    elsewhere = kg_health_eval.Question("else", "unique", "where", "demo", "app", (("app", "old/unique.py"),))
+    absent = kg_health_eval.Question("none", "nothing", "where", "demo", "app", (("app", "old/nothing.py"),))
+    symbol = kg_health_eval.Question("sym", "twice", "identifier", "demo", "app", (("app", "old/gone.py"),))
+    kept, skipped = kg_health_eval.drop_stale([ambiguous, elsewhere, absent, symbol], commits, "demo")
+    assert kept == [] and [(s.step, s.reason) for s in skipped] == [
+        (i, "stale_answers") for i in ("amb", "else", "none", "sym")
+    ]
+    assert commits.remapped == set()
+    assert kg_health_eval.score(kept, skipped, 0, None)["remapped"] == 0

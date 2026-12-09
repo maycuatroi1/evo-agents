@@ -48,9 +48,11 @@ SCORE_KEYS = (
 )
 NO_REPO, NOT_IN_GRAPH, NO_FILE, NO_TITLE = "no_repo", "not_in_graph", "no_file", "no_title"
 STALE_ANSWERS = "stale_answers"
+IDENTIFIER_TYPE = "identifier"
 SKIP_REASONS = (NO_REPO, NOT_IN_GRAPH, NO_FILE, NO_TITLE, STALE_ANSWERS)
 FROM_COMMITS, FROM_PULLS, FROM_EVIDENCE = "commits", "pull_requests", "evidence_paths"
 
+SYMBOL_NODE = re.compile(r"^symbol:(?P<repo>[^:]+):(?P<path>.+?)::(?:.*::)?(?P<name>[^:]+)$")
 BRANCH = re.compile(r"\bon (?:branch )?`?([A-Za-z0-9][\w.\-/]*[\w\-])`?")
 PULL = re.compile(r"(?:\bPR\s*#?|\bpull/|\bpulls/|(?<![\w&])#)(\d{1,7})\b", re.IGNORECASE)
 PATH = re.compile(r"(?<![\w/.\-])(?:([A-Za-z0-9][\w.\-]*):)?((?:[\w.\-]+/)*[\w\-]+\.[A-Za-z0-9]{1,8})(?![\w/])")
@@ -73,7 +75,17 @@ class GraphCommits:
         self.found: dict[str, list[dict]] = defaultdict(list)
         self.pulls: list[dict] = []
         self.sources: dict[str, list[str]] = defaultdict(list)
+        self.symbol_files: dict[tuple[str, str], set[str]] = defaultdict(set)
+        self.basename_files: dict[tuple[str, str], set[str]] = defaultdict(set)
+        self.remapped: set[str] = set()
         alive = sorted(store.alive_ids("nodes"))
+        for node in alive:
+            symbol = SYMBOL_NODE.match(node)
+            if symbol:
+                self.symbol_files[(symbol["repo"], symbol["name"])].add(symbol["path"])
+            elif ":file:" in node:
+                source, path = node.split(":file:", 1)
+                self.basename_files[(source, path.rsplit("/", 1)[-1])].add(path)
         first: dict[str, str] = {}
         for node in alive:
             if ":file:" in node:
@@ -116,6 +128,15 @@ class GraphCommits:
         sources = list(dict.fromkeys([repo, *self.sources.get(repo, [])]))
         held = self.store.nodes([f"{source}:file:{path}" for path in wanted for source in sources])
         return [path for path in wanted if any(f"{source}:file:{path}" in held for source in sources)]
+
+    def moved(self, repo: str, path: str, name: str | None) -> str | None:
+        sources = list(dict.fromkeys([repo, *self.sources.get(repo, [])]))
+        if name:
+            found = {p for source in sources for p in self.symbol_files.get((source, name), ())}
+            if len(found) == 1:
+                return next(iter(found))
+        found = {p for source in sources for p in self.basename_files.get((source, path.rsplit("/", 1)[-1]), ())}
+        return next(iter(found)) if len(found) == 1 else None
 
 
 def evidence_branch(evidence: str) -> str | None:
@@ -222,8 +243,19 @@ def drop_stale(questions: list[Question], commits: GraphCommits, project: str) -
         files = tuple(f for f in q.files if (f[0] or home, f[1]) in held)
         if len(files) == len(q.files):
             kept.append(q)
+            continue
+        name = q.text.strip() if q.type == IDENTIFIER_TYPE else None
+        moved = []
+        for repo, path in q.files:
+            if (repo or home, path) not in held:
+                target = commits.moved(repo or home, path, name)
+                if target and (repo, target) not in files and (repo, target) not in moved:
+                    moved.append((repo, target))
+        lines = tuple(x for x in q.lines if (x[0] or home, x[1]) in held)
+        if moved:
+            commits.remapped.add(q.id)
+            kept.append(replace(q, files=(*files, *moved), lines=lines))
         elif files or q.nodes:
-            lines = tuple(x for x in q.lines if (x[0] or home, x[1]) in held)
             kept.append(replace(q, files=files, lines=lines))
         else:
             gone = ", ".join(path for _, path in q.files[:3])
@@ -248,6 +280,7 @@ def score(
     sink: str | None = None,
     holdout: Iterable[str] = (),
     series: bool = False,
+    remapped: int = 0,
 ) -> dict:
     methods: dict = {}
     per_question: dict = {}
@@ -280,6 +313,7 @@ def score(
         "available": available,
         "skipped": len(skipped),
         "skipped_by": dict(sorted(Counter(s.reason for s in skipped).items())),
+        "remapped": remapped,
         "dropped": round(len(steps_skipped) / considered, 4) if considered else 0.0,
         "skipped_by_type": {
             t: dict(sorted(Counter(s.reason for s in skipped if s.type == t).items()))

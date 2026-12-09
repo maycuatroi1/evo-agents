@@ -208,6 +208,7 @@ def evaluate(
             question_set=about,
             sink=sink,
             holdout=[q.id for q in holdout],
+            remapped=len(commits.remapped),
         )
         return {**scored, "audience": heard, "build_id": graph.build_id, "content_hash": graph.content_hash}
 
