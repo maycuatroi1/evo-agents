@@ -499,16 +499,56 @@ class _Asked:
         }
 
 
-def _answers(calls: list[Call], index: int, repo: str, repos: RepoMap, known) -> list[str]:
+@dataclass
+class Texts:
+    sources: dict
+    cache: dict = field(default_factory=dict)
+
+    def text(self, repo: str, path: str) -> str:
+        if (repo, path) not in self.cache:
+            self.cache[repo, path] = self._read(repo, path).lower()
+        return self.cache[repo, path]
+
+    def _read(self, repo: str, path: str) -> str:
+        if repo not in self.sources:
+            return ""
+        checkout, refs = self.sources[repo]
+        if not refs:
+            try:
+                return (Path(checkout) / path).read_text(encoding="utf-8", errors="replace")
+            except OSError:
+                return ""
+        return "\n".join(_git_text(checkout, f"{ref}:{path}") for ref in refs)
+
+    def holds(self, repo: str, path: str, terms: list[str]) -> bool:
+        text = self.text(repo, path)
+        return any(term.lower() in text for term in terms)
+
+
+def _git_text(checkout: Path | str, spec: str) -> str:
+    try:
+        result = Git(checkout, timeout=GIT_TIMEOUT).run("show", spec, binary=True)
+    except GitError:
+        return ""
+    return result.stdout.decode("utf-8", "replace")
+
+
+def _answers(
+    calls: list[Call], index: int, repo: str, terms: list[str], repos: RepoMap, known, texts: Texts
+) -> list[str]:
     found: list[str] = []
     for later in calls[index + 1 : index + 1 + WINDOW]:
+        if repo in searched(later, repos):
+            break
         for hit_repo, path in opened(later, repos):
-            if hit_repo == repo and path not in found and answerable(path, known):
+            if hit_repo == repo and path not in found and answerable(path, known) and texts.holds(repo, path, terms):
                 found.append(path)
     return found
 
 
-def _ask(calls: list[Call], repos: RepoMap, known: dict, out: SessionQuestions) -> Iterator[tuple[str, list, list]]:
+def _ask(
+    calls: list[Call], repos: RepoMap, known: dict, texts: Texts, out: SessionQuestions
+) -> Iterator[tuple[str, list, list]]:
     for index, call in enumerate(calls):
         for repo, terms in searched(call, repos).items():
             out.searches += 1
@@ -516,7 +556,7 @@ def _ask(calls: list[Call], repos: RepoMap, known: dict, out: SessionQuestions) 
             if not any(code_shaped(term) for term in terms):
                 out.no_identifier += 1
                 continue
-            answers = _answers(calls, index, repo, repos, known.get(repo))
+            answers = _answers(calls, index, repo, terms, repos, known.get(repo), texts)
             if not answers:
                 out.unanswered += 1
                 continue
@@ -534,6 +574,7 @@ def session_questions(
     sources = source_repos(project, checkouts)
     repos = repo_map({name: checkout for name, (checkout, _) in sources.items()})
     known = {name: tracked_files(checkout, refs) for name, (checkout, refs) in sources.items()}
+    texts = Texts(sources)
     places = harness_places(project.harness.root)
     out, asked = SessionQuestions(), {}
     for path in transcripts(roots, places, since, slug):
@@ -541,7 +582,7 @@ def session_questions(
         if not _inside(cwd, places):
             continue
         out.transcripts += 1
-        for repo, terms, answers in _ask(calls, repos, known, out):
+        for repo, terms, answers in _ask(calls, repos, known, texts, out):
             entry = asked.setdefault((repo, " ".join(terms).lower()), _Asked(repo, terms))
             entry.searches += 1
             for path_in_repo in answers:
