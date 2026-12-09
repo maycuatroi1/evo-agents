@@ -2,6 +2,7 @@ import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import type { Db } from "@/db/client";
 import { campaigns, creativeSteps, deliverableVersions, members, reviewPins, spaces } from "@/db/schema";
 import type { StepKey } from "./flow";
+import { angleStateOf, type AngleState } from "./angle";
 import { ImcPlanSchema, type ImcPlan } from "./imc";
 
 /** A campaign with the slug of its space, for the role check that comes before anything else is read. */
@@ -39,6 +40,15 @@ export async function angleTotal(db: Db, campaignId: string): Promise<number | n
     .from(creativeSteps)
     .where(and(eq(creativeSteps.campaignId, campaignId), eq(creativeSteps.step, "angle")));
   return row?.score ?? null;
+}
+
+/** The angle's total, version and approval as saved. */
+export async function angleState(db: Db, campaignId: string): Promise<AngleState> {
+  const [row] = await db
+    .select({ payload: creativeSteps.payload, score: creativeSteps.score })
+    .from(creativeSteps)
+    .where(and(eq(creativeSteps.campaignId, campaignId), eq(creativeSteps.step, "angle")));
+  return angleStateOf(row);
 }
 
 export async function saveStep(

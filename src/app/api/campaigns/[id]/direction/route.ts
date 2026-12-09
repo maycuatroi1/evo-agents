@@ -4,7 +4,7 @@ import { db } from "@/db/client";
 import { BRIEF_FORMATS, KEY_MESSAGE_DOC, briefDoc, parseDesignBrief, parseKeyMessage } from "@/lib/create/direction";
 import { alignedKeyMessageBody, saveDoc } from "@/lib/create/direction-store";
 import { gateOf, type FormatKey } from "@/lib/create/flow";
-import { angleTotal, memberId } from "@/lib/create/store";
+import { angleState, memberId } from "@/lib/create/store";
 import { guardCampaign } from "@/lib/guard";
 
 const Body = z.discriminatedUnion("doc", [
@@ -21,7 +21,8 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
   const parsed = Body.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: "bad request" }, { status: 400 });
   const d = db();
-  const gate = gateOf("translate", await angleTotal(d, guard.campaign.id));
+  const angle = await angleState(d, guard.campaign.id);
+  const gate = gateOf("translate", angle.total, angle.approved);
   if (gate.locked) return NextResponse.json({ error: gate.reason }, { status: 423 });
   const me = await memberId(d, guard.session.login);
   if (!me) return NextResponse.json({ error: "unknown member" }, { status: 403 });

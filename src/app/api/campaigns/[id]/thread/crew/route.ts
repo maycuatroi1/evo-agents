@@ -9,8 +9,9 @@ import { hubAs } from "@/lib/hub-as";
 import { aiClosed } from "@/lib/tenant/approval";
 
 // The whole crew at once: `stop` cancels every hub run it has going and ends the run; `resume` starts the stopped
-// tasks again in a new run; `sync` reads the hub's runs now.
-const Body = z.object({ action: z.enum(["stop", "resume", "sync"]) });
+// tasks again in a new run; `sync` reads the hub's runs now; `ask_first` turns on or off the confirmation each task
+// waits for before its model call.
+const Body = z.union([z.object({ action: z.enum(["stop", "resume", "sync"]) }), z.object({ action: z.literal("ask_first"), on: z.boolean() })]);
 
 export async function POST(req: Request, ctx: { params: Promise<{ id: string }> }) {
   const closed = await aiClosed();
@@ -27,6 +28,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
       await forgetDriver(db(), threadId);
       return NextResponse.json({ threadId, ...out });
     }
+    if (parsed.data.action === "ask_first") return NextResponse.json({ threadId, ...(await runtime.setAskFirst(parsed.data.on)) });
     if (parsed.data.action === "resume") {
       const out = await runtime.resume(guard.session.login);
       await rememberDriver(db(), threadId, guard.session);

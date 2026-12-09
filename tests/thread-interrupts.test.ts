@@ -29,6 +29,7 @@ vi.mock("@/db/client", () => ({ db: () => ({}) }));
 vi.mock("@/lib/access/guard", () => ({ refuseWithout: async () => null }));
 vi.mock("@/lib/create/store", () => ({
   angleTotal: async () => guard.total,
+  angleState: async () => ({ total: guard.total, version: 1, approval: null, approved: true }),
   saveStep: async () => {
     guard.saved += 1;
   },
@@ -94,10 +95,10 @@ describe("the 28/35 gate", () => {
   });
 
   it("locks Translate and Execute under 28 and opens them at 28", () => {
-    expect(gateOf("translate", 27).locked).toBe(true);
-    expect(gateOf("execute", null).locked).toBe(true);
-    expect(gateOf("angle", 10).locked).toBe(false);
-    expect(gateOf("execute", 28).locked).toBe(false);
+    expect(gateOf("translate", 27, true).locked).toBe(true);
+    expect(gateOf("execute", null, true).locked).toBe(true);
+    expect(gateOf("angle", 10, true).locked).toBe(false);
+    expect(gateOf("execute", 28, true).locked).toBe(false);
   });
 
   it("answers 423 on a save under the mark, and saves nothing", async () => {

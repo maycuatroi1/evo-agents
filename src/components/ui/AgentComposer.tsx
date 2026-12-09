@@ -22,14 +22,17 @@ export function AgentComposer({
   placeholder,
   disabled = false,
   note,
+  askFirst,
 }: {
   onSend: (text: string) => void | Promise<void>;
   /** Tokens offered as chips under the box, like "@Copywriter" or "/score". */
   quick?: string[];
   placeholder?: string;
   disabled?: boolean;
-  /** A short line at the right, like "Ask before acting". */
+  /** A short line at the right, like "Compliance reads first". */
   note?: string;
+  /** The "Ask before acting" switch: on, the crew waits for a confirmation before each model call. */
+  askFirst?: { on: boolean; onChange: (on: boolean) => void };
 }) {
   const t = useT();
   const id = useId();
@@ -134,6 +137,12 @@ export function AgentComposer({
             </button>
           ))}
           <span className="flex-1" />
+          {askFirst && (
+            <label className="inline-flex cursor-pointer items-center gap-1.5 text-xs text-ink-2" title={t("composer.askFirstOn")}>
+              <input type="checkbox" role="switch" checked={askFirst.on} disabled={disabled} onChange={(e) => askFirst.onChange(e.target.checked)} className="accent-signal" />
+              {t("composer.askFirst")}
+            </label>
+          )}
           {note && (
             <span className="inline-flex items-center gap-1.5 text-xs text-ink-3">
               <AgentShape agent="compliance" size={13} />

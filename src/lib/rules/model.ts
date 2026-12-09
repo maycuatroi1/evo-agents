@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { fold, occurrences } from "../brain/check";
+import { figuresIn, hasDisclaimer, offFonts, offPalette, outsideSafeArea, PALETTE_TOLERANCE, type ImageFacts } from "./measure";
 
 // Brand locks and rules: what a space's brand keeps fixed (a logo, a palette, a typeface) and what it never lets
 // through (inside the safe area, banned content, banned claims). Anyone writes one in plain words, Vietnamese or
@@ -40,6 +41,19 @@ export const CheckSchema = z.discriminatedUnion("kind", [
     marginShare: z.number().min(0).max(0.2),
     whiteAssetId: z.string().uuid().optional(),
   }),
+  /** A copy that states a figure (a rate, an amount, a term) carries one of the disclaimers. */
+  z.object({ kind: z.literal("figures_disclaimer"), label: z.string().trim().min(1).max(300), disclaimers: z.array(z.string().trim().min(1).max(200)).min(1).max(20) }),
+  /** Every colour of the still sits within `tolerance` of a palette colour, measured from the file. */
+  z.object({
+    kind: z.literal("palette_match"),
+    label: z.string().trim().min(1).max(300),
+    colors: z.array(z.string().regex(/^#[0-9a-fA-F]{6}$/)).min(1).max(24),
+    tolerance: z.number().min(0).max(120).optional(),
+  }),
+  /** Every typeface of the still is one of these, measured from the file. */
+  z.object({ kind: z.literal("fonts_only"), label: z.string().trim().min(1).max(300), fonts: z.array(z.string().trim().min(1).max(80)).min(1).max(12) }),
+  /** No copy or logo enters the margin, a share of the shorter side, measured from the file. */
+  z.object({ kind: z.literal("safe_margin"), label: z.string().trim().min(1).max(300), marginShare: z.number().min(0).max(0.25) }),
 ]);
 export type Check = z.infer<typeof CheckSchema>;
 export type LogoPlacement = Extract<Check, { kind: "logo_placement" }>;
@@ -101,7 +115,9 @@ export function translationPrompt(text: string, assets: { id: string; name: stri
   return [
     "You are Brand Guardian. Translate this brand lock or rule, written in plain words, into checks.",
     `Answer with one JSON object: {"subtype": one of ${RULE_SUBTYPES.join("|")}, "title": short, "scope": [${RULE_SCOPES.join("|")}],`,
-    ` "onViolation": "block"|"warn", "checks": [{"kind":"phrases_absent","label","phrases":[...]} | {"kind":"kept_out","label"} | {"kind":"image","label","question"}]}.`,
+    ` "onViolation": "block"|"warn", "checks": [{"kind":"phrases_absent","label","phrases":[...]} | {"kind":"kept_out","label"} | {"kind":"image","label","question"}`,
+    `  | {"kind":"figures_disclaimer","label","disclaimers":[...]} | {"kind":"palette_match","label","colors":["#rrggbb"]} | {"kind":"fonts_only","label","fonts":[...]} | {"kind":"safe_margin","label","marginShare":0.06}]}.`,
+    "Put a measured check (palette_match, fonts_only, safe_margin) before the image question it backs: it runs first, without a model.",
     "Keep the language of the words in the labels.",
     "",
     "Words:",
@@ -133,6 +149,11 @@ export function quotedPhrases(text: string): string[] {
   return [...new Set([...text.matchAll(/["“”«»]([^"“”«»]{2,120})["“”«»]/g)].map((m) => m[1]!.trim()).filter(Boolean))];
 }
 
+/** What a disclaimer rule looks for when its words quote none. */
+export const DEFAULT_DISCLAIMERS = ["điều kiện áp dụng", "điều khoản và điều kiện", "terms and conditions", "conditions apply", "*"];
+/** The margin a safe-area rule keeps when its words give no share. */
+export const SAFE_MARGIN = 0.06;
+
 /** The sandbox stand-in of Brand Guardian: reads the words for what they lock or forbid, in Vietnamese or English. */
 export function sandboxTranslate(text: string, assetIds: string[]): Translation {
   const f = fold(text);
@@ -143,18 +164,35 @@ export function sandboxTranslate(text: string, assetIds: string[]): Translation 
   const scopes: RuleScope[] = scope.length ? scope : ["all"];
   const first = text.trim().split(/\n/)[0]!.slice(0, 120);
   const keep = { kind: "kept_out" as const, label: "Never sent to an outside model" };
+  if (has(f, ["disclaimer", "mien tru", "chu thich", "dieu kien ap dung", "dieu khoan"]) && (has(f, ["con so", "so lieu", "lai suat", "figure", "number", "rate"]) || /%/.test(text))) {
+    return { subtype: "banned_claims", title: first, scope: scopes, onViolation, checks: [{ kind: "figures_disclaimer", label: "A figure carries its disclaimer", disclaimers: quoted.length ? quoted : DEFAULT_DISCLAIMERS }] };
+  }
   if (has(f, ["vung an toan", "safe area", "safe zone", "cach mep"])) {
-    return { subtype: "safe_area", title: first, scope: scopes, onViolation, checks: [{ kind: "image", label: "Text and logo inside the safe area", question: `Do the text and the logo stay inside the safe area? ${first}` }] };
+    const pct = /(\d+(?:[.,]\d+)?)\s?%/.exec(text);
+    const marginShare = pct ? Math.min(0.25, Number(pct[1]!.replace(",", ".")) / 100) : SAFE_MARGIN;
+    return {
+      subtype: "safe_area",
+      title: first,
+      scope: scopes,
+      onViolation,
+      checks: [
+        { kind: "safe_margin", label: `Text and logo at least ${Math.round(marginShare * 100)}% from the edge`, marginShare },
+        { kind: "image", label: "Text and logo inside the safe area", question: `Do the text and the logo stay inside the safe area? ${first}` },
+      ],
+    };
   }
   if (has(f, ["logo", "bieu trung"])) {
     return { subtype: "logo", title: first, scope: scopes, onViolation, checks: [...(assetIds.length ? [keep] : []), { kind: "image", label: "The logo is the approved file, unaltered", question: `Is the logo the approved one, not redrawn, recoloured or stretched? ${first}` }] };
   }
   if (has(f, ["mau", "palette", "colou?r"]) || /#[0-9a-f]{6}\b/i.test(text)) {
     const hexes = [...new Set(text.match(/#[0-9a-f]{6}\b/gi) ?? [])];
-    return { subtype: "palette", title: first, scope: scopes, onViolation, checks: [...(assetIds.length ? [keep] : []), { kind: "image", label: hexes.length ? `Only the palette ${hexes.join(", ")}` : "Only the brand palette", question: `Does the image use only the brand palette${hexes.length ? ` ${hexes.join(", ")}` : ""}? ${first}` }] };
+    const measured: Check[] = hexes.length ? [{ kind: "palette_match", label: `Colours within ${PALETTE_TOLERANCE} of ${hexes.join(", ")}`, colors: hexes }] : [];
+    return { subtype: "palette", title: first, scope: scopes, onViolation, checks: [...(assetIds.length ? [keep] : []), ...measured, { kind: "image", label: hexes.length ? `Only the palette ${hexes.join(", ")}` : "Only the brand palette", question: `Does the image use only the brand palette${hexes.length ? ` ${hexes.join(", ")}` : ""}? ${first}` }] };
   }
   if (has(f, ["font", "phong", "typeface", "kieu chu", "chu "])) {
-    return { subtype: "type", title: first, scope: scopes, onViolation, checks: [...(assetIds.length ? [keep] : []), { kind: "image", label: "Only the brand typefaces", question: `Is every text set in the brand typefaces? ${first}` }] };
+    const named = quoted.length ? quoted : [...text.matchAll(/(?:font|phông|phong|typeface)\s+([A-Z][\w-]*(?:\s[A-Z][\w-]*)?)/g)].map((m) => m[1]!);
+    const measured: Check[] = named.length ? [{ kind: "fonts_only", label: `Only ${named.join(", ")}`, fonts: named }] : [];
+    return { subtype: "type", title: first, scope: scopes, onViolation, checks: [...(assetIds.length ? [keep] : []), ...measured, { kind: "image", label: "Only the brand typefaces", question: `Is every text set in the brand typefaces? ${first}` }] };
   }
   if (quoted.length && has(f, ["claim", "cam ket", "hua", "dam bao", "promise", "guarantee", "tuyen bo"])) {
     return { subtype: "banned_claims", title: first, scope: scopes, onViolation, checks: [{ kind: "phrases_absent", label: "No banned claim", phrases: quoted }] };
@@ -177,6 +215,8 @@ export interface RuleTarget {
   body: string | null;
   note: string | null;
   assetId?: string | null;
+  /** The still as measured from its file; null or absent when it could not be (a raster image, no file). */
+  facts?: ImageFacts | null;
 }
 
 export interface Violation {
@@ -202,18 +242,56 @@ export function appliesTo(rule: Pick<BrandRule, "scope">, format: string): boole
   return rule.scope.includes("all") || rule.scope.includes(format as RuleScope);
 }
 
-/** One rule on one version: its outcome and why. Text checks run here; an image check reads the verdict given. */
+const MEASURED = ["palette_match", "fonts_only", "safe_margin"] as const;
+const isMeasured = (c: Check) => (MEASURED as readonly string[]).includes(c.kind);
+
+/** What the measured checks of a rule find on a version's still, without a model; null when the rule has none, or the
+ * still could not be measured. */
+export function measuredHits(rule: Pick<BrandRule, "checks">, v: Pick<RuleTarget, "facts">): string[] | null {
+  const checks = rule.checks.filter(isMeasured);
+  if (!checks.length || !v.facts) return null;
+  const facts = v.facts;
+  const found: string[] = [];
+  for (const c of checks) {
+    if (c.kind === "palette_match") {
+      const off = offPalette(facts, c.colors, c.tolerance ?? PALETTE_TOLERANCE);
+      if (off.length) found.push(`off the palette: ${off.join(", ")}`);
+    } else if (c.kind === "fonts_only") {
+      const off = offFonts(facts, c.fonts);
+      if (off.length) found.push(`typeface not of the brand: ${off.join(", ")}`);
+    } else if (c.kind === "safe_margin") {
+      const out = outsideSafeArea(facts, c.marginShare);
+      if (out.length) found.push(`outside the safe area: ${out.join(", ")}`);
+    }
+  }
+  return found;
+}
+
+/** Whether the vision model still needs to look at the version: the measured checks found nothing, or could not run. */
+export function needsVision(rule: Pick<BrandRule, "checks">, v: Pick<RuleTarget, "assetId" | "facts">): boolean {
+  if (!v.assetId || !rule.checks.some((c) => c.kind === "image")) return false;
+  return !measuredHits(rule, v)?.length;
+}
+
+/** One rule on one version: its outcome and why. Text checks and the measured checks run here, first; an image check
+ * reads the verdict given, and is not needed once a measured check failed. */
 export function checkVersion(rule: BrandRule, v: RuleTarget, images: ImageVerdict[] = []): { outcome: DryOutcome; detail: string | null } {
   const text = [v.body, v.note].filter(Boolean).join("\n");
   const found: string[] = [];
   let unchecked: string | null = null;
+  const measured = v.assetId ? measuredHits(rule, v) : null;
+  if (measured) found.push(...measured);
+  else if (v.assetId && rule.checks.some(isMeasured) && !rule.checks.some((c) => c.kind === "image")) unchecked = "the image could not be measured";
   for (const c of rule.checks) {
     if (c.kind === "phrases_absent") {
       for (const p of c.phrases) {
         const n = occurrences(text, p);
         if (n) found.push(`"${p}" x${n}`);
       }
-    } else if (c.kind === "image" && v.assetId) {
+    } else if (c.kind === "figures_disclaimer") {
+      const figures = figuresIn(text);
+      if (figures.length && !hasDisclaimer(text, c.disclaimers)) found.push(`${figures.join(", ")} without a disclaimer`);
+    } else if (c.kind === "image" && v.assetId && !measured?.length) {
       const verdict = images.find((i) => i.ruleId === rule.id && i.versionId === v.id);
       if (!verdict || verdict.outcome === "unchecked") unchecked = verdict?.detail ?? "the image check has not answered";
       else if (verdict.outcome !== "pass") found.push(verdict.detail ?? c.label);

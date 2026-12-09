@@ -4,7 +4,7 @@ import { brandRules, members } from "@/db/schema";
 import type { HubCall } from "../dlp";
 import { HubError } from "../hub";
 import { dryRun, kindOf, sandboxTranslate, type Translation } from "./model";
-import { asRule, imageVerdicts, latestVersionsOf, refreshTranslation, spaceAssets, startTranslation, type RuleRow } from "./store";
+import { asRule, imageVerdicts, latestVersionsOf, refreshTranslation, spaceAssets, startTranslation, withFacts, type RuleRow } from "./store";
 
 // The server side of a rule's life before it binds: Brand Guardian translates the words (a hub task run, or the
 // sandbox stand-in when the space has no hub project), then the translation is dry-run on the space's latest versions
@@ -22,7 +22,7 @@ type SpaceRef = { id: string; slug: string; hubProject: string | null };
  * calls nothing: an image check reads the verdicts kept for the version, and shows unchecked where there is none. */
 export async function settleTranslation(db: Db, space: SpaceRef, row: RuleRow, t: Translation): Promise<RuleRow> {
   const rule = { ...asRule(row), kind: kindOf(t.subtype), subtype: t.subtype, scope: t.scope, onViolation: t.onViolation, checks: t.checks };
-  const versions = await latestVersionsOf(db, space.id);
+  const versions = await withFacts(db, [rule], await latestVersionsOf(db, space.id));
   const images = await imageVerdicts(db, [rule], versions);
   const [out] = await db
     .update(brandRules)

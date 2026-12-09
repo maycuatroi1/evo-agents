@@ -4,6 +4,7 @@ import { assets, campaigns, creativeSteps, gateJudgements, members, reviewHistor
 import { assetUse, type UnlicensedPolicy } from "../assets/rights";
 import { checkBrain } from "../brain/check";
 import { loadBrain } from "../brain/store";
+import { angleStateOf } from "../create/angle";
 import { sopOf } from "../create/flow";
 import { isDocFormat } from "../create/direction";
 import { imcPlanOf } from "../create/imc";
@@ -11,13 +12,14 @@ import { headOf } from "../create/proofing";
 import { versionsOf, type Campaign } from "../create/store";
 import { inspectText, type HubCall, type Inspection } from "../dlp";
 import { evaluateRules } from "../rules/model";
-import { activeRules, imageVerdicts, recordHits, type ImageAsk } from "../rules/store";
+import { activeRules, imageVerdicts, recordHits, withFacts, type ImageAsk } from "../rules/store";
 import { resolveConfig } from "./config";
 import { isJudgement, runGates, type GateKey, type Judgement, type RightsCheck } from "./gates";
 import { cachedInspection, missingReason, textHash, type DlpCheck } from "./dlp-check";
 import type { OpenPin } from "./redo";
 import { campaignStatus, signoffState, type Signature } from "./signoff";
-import { VIDEO_FORMAT, findPlaceholders, openVideoPins } from "../video/review";
+import { VIDEO_FORMAT, openVideoPins } from "../video/review";
+import { placeholderHits } from "./placeholders";
 import { timecode as cutTimecode } from "../video/timeline";
 
 /** A step counts as filled once its notes, or any other field of it, hold something. */
@@ -163,7 +165,7 @@ export async function reviewOf(db: Db, campaign: Campaign, hub: HubCall | null, 
         ).length
       : 0) + (video ? (await openVideoPins(db, campaign.id)).length : 0);
   const rules = await activeRules(db, campaign.spaceId);
-  const targets = heads.map((h) => ({ ...h, campaignId: campaign.id }));
+  const targets = await withFacts(db, rules, heads.map((h) => ({ ...h, campaignId: campaign.id })));
   const brandViolations = rules.length ? evaluateRules(rules, targets, await imageVerdicts(db, rules, targets, opts.askImages)) : [];
   const found = brandViolations.filter((v) => !v.unchecked);
   if (opts.inspect && found.length) {
@@ -178,11 +180,13 @@ export async function reviewOf(db: Db, campaign: Campaign, hub: HubCall | null, 
   const names = confirmers.length
     ? Object.fromEntries((await db.select({ id: members.id, name: members.displayName }).from(members).where(inArray(members.id, confirmers))).map((m) => [m.id, m.name]))
     : {};
+  const placeholders = placeholderHits(heads);
   const kpis = imcPlanOf(steps.find((s) => s.step === "research")?.payload)?.kpis ?? null;
   const gates = runGates(
     {
       filledSteps: steps.filter((s) => filled(s.payload)).map((s) => s.step),
       angleTotal: steps.find((s) => s.step === "angle")?.score ?? null,
+      angleApproved: angleStateOf(steps.find((s) => s.step === "angle")).approved,
       brain: checkBrain(text, brain),
       dlp,
       dlpMissing: opts.inspect && canInspect ? "the hub's inspection is unavailable" : missingReason(campaign.dlpCheck, canInspect),
@@ -190,7 +194,8 @@ export async function reviewOf(db: Db, campaign: Campaign, hub: HubCall | null, 
       formatsDelivered: heads.map((h) => h.format),
       openPins,
       brandViolations,
-      placeholders: video ? findPlaceholders(video.body ?? "") : [],
+      placeholders: placeholders.filter((p) => p.format === VIDEO_FORMAT).map((p) => p.token),
+      copyPlaceholders: placeholders.filter((p) => p.format !== VIDEO_FORMAT),
       rights: config.gates.includes("rights") ? await rightsOf(db, heads, (space?.policy ?? "warn") as UnlicensedPolicy) : [],
       heads: headIds,
       judgements,
@@ -206,6 +211,7 @@ export async function reviewOf(db: Db, campaign: Campaign, hub: HubCall | null, 
     gates,
     signoff,
     brandViolations,
+    placeholders,
     config: { chain: config.chain, gates: config.gates, source: config.source },
     kpis,
   };

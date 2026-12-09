@@ -64,19 +64,19 @@ describe("the 28/35 lock", () => {
     expect(at27).toBe(27);
     expect(at28).toBe(28);
     for (const step of ["translate", "execute"] as StepKey[]) {
-      expect(gateOf(step, at27)).toMatchObject({ locked: true, reason: expect.stringContaining("27/35") });
-      expect(gateOf(step, at28)).toEqual({ locked: false });
-      expect(gateOf(step, 35)).toEqual({ locked: false });
+      expect(gateOf(step, at27, true)).toMatchObject({ locked: true, reason: expect.stringContaining("27/35") });
+      expect(gateOf(step, at28, true)).toEqual({ locked: false });
+      expect(gateOf(step, 35, true)).toEqual({ locked: false });
     }
   });
   it("keeps them locked before the angle is scored", () => {
-    expect(gateOf("translate", null)).toMatchObject({ locked: true });
-    expect(gateOf("execute", null)).toMatchObject({ locked: true });
+    expect(gateOf("translate", null, true)).toMatchObject({ locked: true });
+    expect(gateOf("execute", null, true)).toMatchObject({ locked: true });
   });
   it("never locks the thinking steps", () => {
     for (const step of ["context", "research", "empathy", "angle"] as StepKey[]) {
-      expect(gateOf(step, null)).toEqual({ locked: false });
-      expect(gateOf(step, 7)).toEqual({ locked: false });
+      expect(gateOf(step, null, true)).toEqual({ locked: false });
+      expect(gateOf(step, 7, true)).toEqual({ locked: false });
     }
   });
 });

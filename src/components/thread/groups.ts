@@ -9,6 +9,7 @@ import { crewStatusLabel } from "./labels";
 const WAIT_KEY = {
   angle_gate: "wait.angle_gate",
   dlp_block: "wait.dlp_block",
+  confirm_spend: "wait.confirm_spend",
   approval: "wait.approval",
   signoff: "wait.signoff",
 } as const satisfies Record<WaitReason, string>;

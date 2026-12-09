@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { CREATE_STEPS, FORMATS, PASS_MARK, gateOf, sopOf, type FormatKey, type StepKey } from "@/lib/create/flow";
+import { angleStateOf, maySignAngle } from "@/lib/create/angle";
+import { CREATE_STEPS, FORMATS, gateOf, sopOf, type FormatKey, type StepKey } from "@/lib/create/flow";
 import type { Inspection } from "@/lib/dlp-kinds";
 import { addressedAgent, agentForFormat, deskOf } from "@/lib/thread/desk-state";
 import { dropMasked, resumeBody, taskFormat, waitingOf, type Answer } from "@/lib/thread/timeline";
@@ -19,7 +20,7 @@ import { crewStatusLabel, formatLabel, sopLabel, stepLabel } from "./labels";
 import { PANE_RAIL, PaneHandle, PaneRail, usePane } from "./PaneSplit";
 import { ThreadLog } from "./ThreadLog";
 import { atLeast, signoffSummary, useCampaign, useThread } from "./useThread";
-import { ApprovalCard, DlpBlockCard, GateCard, SendCard, SignoffCard, type Draft } from "./Waiting";
+import { AngleApprovalCard, ApprovalCard, ConfirmSpendCard, DlpBlockCard, GateCard, SendCard, SignoffCard, type Draft } from "./Waiting";
 
 // One campaign as one thread: the log of its AG-UI stream in the middle, what waits on the person at its end, the
 // composer under it, and the live artifact at the right. `execute` is the same thread opened on the production
@@ -32,13 +33,13 @@ const CREW_TONE: Record<string, ChipTone> = { running: "signal", waiting: "warn"
 const TRACK = { locked: "desk.track.locked", current: "desk.track.current", done: "desk.track.done", next: "desk.track.next" } as const;
 
 /** The C.R.E.A.T.E track of the header: each letter done, current or locked, named for a screen reader. */
-function StepTrack({ current, angle }: { current: StepKey | null; angle: number | null }) {
+function StepTrack({ current, angle, approved }: { current: StepKey | null; angle: number | null; approved: boolean }) {
   const t = useT();
   const at = current ? CREATE_STEPS.findIndex((s) => s.key === current) : -1;
   return (
     <ol aria-label={t("desk.track")} className="m-0 flex list-none items-center gap-1 p-0">
       {CREATE_STEPS.map((s, i) => {
-        const locked = gateOf(s.key, angle).locked;
+        const locked = gateOf(s.key, angle, approved).locked;
         const state: keyof typeof TRACK = locked ? "locked" : i === at ? "current" : i < at ? "done" : "next";
         return (
           <li
@@ -85,7 +86,8 @@ export function Desk({ campaign, mode, groups }: { campaign: string; mode: "desk
   const angleTotal = angleRow?.score ?? null;
   const anglePayload = angleRow?.payload ?? {};
   const chosen = typeof anglePayload.chosen === "string" ? anglePayload.chosen : null;
-  const open = angleTotal !== null && angleTotal >= PASS_MARK;
+  const angle = angleStateOf(angleRow);
+  const open = angle.approved;
   const desk = deskOf(view.state);
   const step = desk.step ?? view.phase;
   const role = review?.role ?? "viewer";
@@ -93,7 +95,7 @@ export function Desk({ campaign, mode, groups }: { campaign: string; mode: "desk
   const crew = view.state?.crew?.status ?? "idle";
   const interrupts = view.state?.interrupts ?? [];
   const titles = useMemo(() => Object.fromEntries(Object.values(view.state?.tasks ?? {}).map((x) => [x!.key, x!.title])), [view.state?.tasks]);
-  const waiting = waitingOf({ state: view.state, angleTotal, step, signoff: signoffSummary(review) });
+  const waiting = waitingOf({ state: view.state, angleTotal, step, signoff: signoffSummary(review), angle: { approved: angle.approved, version: angle.version, canSign: maySignAngle(role) } });
   const current: ArtifactTab = tab ?? (mode === "execute" && open ? { kind: "format", format: formats[0]! } : { kind: "step", step: step && step !== "translate" && step !== "execute" ? step : "angle" });
   const history = view.items.flatMap((it) => (it.kind === "tool" && it.name === "angle_score" && typeof (it.result as { total?: unknown })?.total === "number" ? [(it.result as { total: number }).total] : []));
 
@@ -110,9 +112,11 @@ export function Desk({ campaign, mode, groups }: { campaign: string; mode: "desk
     }
   }
 
+  const approveAngle = () => act(() => api(`/api/campaigns/${campaign}/angle/approve`, { method: "POST", body: {} }));
   const saveAngle = (patch: Record<string, unknown>) => api(`/api/campaigns/${campaign}/steps/angle`, { method: "PUT", body: { payload: { ...anglePayload, ...patch } } });
   const answer = (id: string, a: Answer) => act(() => api(`/api/campaigns/${campaign}/thread/runs`, { method: "POST", body: { resume: resumeBody("", interrupts, id, a).resume } }));
   const crewAction = (action: "stop" | "resume") => act(() => api(`/api/campaigns/${campaign}/thread/crew`, { method: "POST", body: { action } }));
+  const setAskFirst = (on: boolean) => act(() => api(`/api/campaigns/${campaign}/thread/crew`, { method: "POST", body: { action: "ask_first", on } }));
   const startCrew = () => act(() => api(`/api/campaigns/${campaign}/thread/runs`, { method: "POST", body: {} }));
 
   const patch = (id: string, p: Partial<Draft>) => setDrafts((all) => all.map((d) => (d.id === id ? { ...d, ...p } : d)));
@@ -224,7 +228,7 @@ export function Desk({ campaign, mode, groups }: { campaign: string; mode: "desk
             <h1 id="desk-title" className="m-0 min-w-0 flex-1 truncate text-base font-semibold">
               {data.campaign.title}
             </h1>
-            <StepTrack current={step} angle={angleTotal} />
+            <StepTrack current={step} angle={angleTotal} approved={angle.approved} />
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <span className="text-xs text-ink-2">{sopLabel(t, data.campaign.sop)}</span>
@@ -306,6 +310,8 @@ export function Desk({ campaign, mode, groups }: { campaign: string; mode: "desk
                       onResume={() => w.interruptId && void answer(w.interruptId, { status: "resolved" })}
                       onCancel={() => w.interruptId && void answer(w.interruptId, { status: "cancelled" })}
                     />
+                  ) : w.kind === "angle_approval" ? (
+                    <AngleApprovalCard key="angle_approval" w={w} busy={busy} onApprove={() => void approveAngle()} />
                   ) : w.kind === "dlp_block" ? (
                     <DlpBlockCard
                       key={w.interruptId}
@@ -313,6 +319,15 @@ export function Desk({ campaign, mode, groups }: { campaign: string; mode: "desk
                       titles={titles}
                       canEdit={canEdit}
                       onRetry={() => void answer(w.interruptId, { status: "resolved" })}
+                      onCancel={() => void answer(w.interruptId, { status: "cancelled" })}
+                    />
+                  ) : w.kind === "confirm_spend" ? (
+                    <ConfirmSpendCard
+                      key={w.interruptId}
+                      w={w}
+                      titles={titles}
+                      canEdit={canEdit}
+                      onGo={() => void answer(w.interruptId, { status: "resolved" })}
                       onCancel={() => void answer(w.interruptId, { status: "cancelled" })}
                     />
                   ) : w.kind === "approval" ? (
@@ -344,6 +359,7 @@ export function Desk({ campaign, mode, groups }: { campaign: string; mode: "desk
             quick={execute ? ["@Visual", "@Copywriter", "/check-dlp"] : ["@Lead", "@BrandGuardian", "/score", "/brief"]}
             placeholder={canEdit ? undefined : t("desk.readOnly")}
             note={t("composer.compliance")}
+            askFirst={data?.campaign.hubProject ? { on: view.state?.crew?.askFirst === true, onChange: (on) => void setAskFirst(on) } : undefined}
           />
         </div>
       </section>
@@ -364,6 +380,7 @@ export function Desk({ campaign, mode, groups }: { campaign: string; mode: "desk
           people={data.people}
           state={view.state}
           angleTotal={angleTotal}
+          angleApproved={angle.approved}
           history={history}
           canEdit={canEdit}
           tab={current}

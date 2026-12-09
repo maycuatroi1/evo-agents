@@ -435,6 +435,10 @@ function Guardian({ rule, nameOf, busy, may, onStep, onEdit }: { rule: Rule; nam
                     {c.kind === "phrases_absent" && `: ${c.phrases.map((p) => `"${p}"`).join(", ")}`}
                     {c.kind === "kept_out" && ` (${t("rules.g.keptOut")})`}
                     {c.kind === "image" && ` (${t("rules.g.imageCheck")})`}
+                    {c.kind === "figures_disclaimer" && `: ${t("rules.g.disclaimer")} ${c.disclaimers.map((p) => `"${p}"`).join(", ")}`}
+                    {c.kind === "palette_match" && `: ${c.colors.join(", ")} (${t("rules.g.measured")})`}
+                    {c.kind === "fonts_only" && `: ${c.fonts.join(", ")} (${t("rules.g.measured")})`}
+                    {c.kind === "safe_margin" && `: ${Math.round(c.marginShare * 100)}% (${t("rules.g.measured")})`}
                   </span>
                 </li>
               ))}

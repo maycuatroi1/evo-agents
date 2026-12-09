@@ -6,7 +6,7 @@ import { deskStoreFor } from "../thread/campaign";
 import { displayName, recordSafely, versionEvents } from "../thread/record";
 import { gateOf, type FormatKey } from "./flow";
 import { nextVersion } from "./proofing";
-import { angleTotal, memberId, versionsOf, type Campaign } from "./store";
+import { angleState, memberId, versionsOf, type Campaign } from "./store";
 import { settleStatus } from "../review/store";
 import { releaseGaps, unusableAssets } from "../assets/store";
 
@@ -26,7 +26,8 @@ export type VersionMade =
   | { ok: false; status: number; error: string; code?: "rights_expired" | "model_release_missing" };
 
 export async function createVersion(d: Db, campaign: Campaign, session: { login: string; token: string }, fields: VersionFields, from: string | null = null): Promise<VersionMade> {
-  const gate = gateOf("execute", await angleTotal(d, campaign.id));
+  const angle = await angleState(d, campaign.id);
+  const gate = gateOf("execute", angle.total, angle.approved);
   if (gate.locked) return { ok: false, status: 423, error: gate.reason };
   const me = await memberId(d, session.login);
   if (!me) return { ok: false, status: 403, error: "unknown member" };

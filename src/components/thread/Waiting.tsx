@@ -61,6 +61,47 @@ export function GateCard({
   );
 }
 
+export function AngleApprovalCard({ w, busy, onApprove }: { w: Extract<Waiting, { kind: "angle_approval" }>; busy: boolean; onApprove: () => void }) {
+  const t = useT();
+  return (
+    <WaitingCard
+      tone="signal"
+      actions={
+        w.canSign && (
+          <Button variant="primary" disabled={busy} onClick={onApprove}>
+            {t("angle.approval.approve")}
+          </Button>
+        )
+      }
+    >
+      {t(w.canSign ? "angle.approval.wait" : "angle.approval.waitOther", { total: w.total, version: w.version })}
+    </WaitingCard>
+  );
+}
+
+export function ConfirmSpendCard({ w, titles, canEdit, onGo, onCancel }: { w: Extract<Waiting, { kind: "confirm_spend" }>; titles: Record<string, string>; canEdit: boolean; onGo: () => void; onCancel: () => void }) {
+  const t = useT();
+  return (
+    <WaitingCard
+      title={t("confirm.title")}
+      tone="signal"
+      actions={
+        canEdit && (
+          <>
+            <Button variant="primary" onClick={onGo}>
+              {t("confirm.go")}
+            </Button>
+            <Button onClick={onCancel}>{t("crew.stopRun")}</Button>
+          </>
+        )
+      }
+    >
+      {w.tasks.length > 0 && <p className="m-0">{w.tasks.map((k) => titles[k] ?? k).join(", ")}</p>}
+      {w.message && <p className="mb-0 mt-2 font-mono text-xs text-ink-2">{w.message}</p>}
+    </WaitingCard>
+  );
+}
+
 export function DlpBlockCard({ w, titles, canEdit, onRetry, onCancel }: { w: Extract<Waiting, { kind: "dlp_block" }>; titles: Record<string, string>; canEdit: boolean; onRetry: () => void; onCancel: () => void }) {
   const t = useT();
   return (

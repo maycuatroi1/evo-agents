@@ -50,7 +50,7 @@ describe("Brand Guardian's translation", () => {
   });
 
   it("reads a palette, a safe area, a warning and English words", () => {
-    expect(sandboxTranslate("Chỉ dùng bảng màu #0B3D91 và #F2B705", []).checks[0]).toMatchObject({ kind: "image", label: "Only the palette #0B3D91, #F2B705" });
+    expect(sandboxTranslate("Chỉ dùng bảng màu #0B3D91 và #F2B705", []).checks.find((c) => c.kind === "image")).toMatchObject({ kind: "image", label: "Only the palette #0B3D91, #F2B705" });
     expect(sandboxTranslate("Chữ và logo cách mép vùng an toàn 64 px trên kv", []).subtype).toBe("safe_area");
     expect(sandboxTranslate('Warn when a post says "best rate in town"', []).onViolation).toBe("warn");
     expect(sandboxTranslate("Only the brand typeface Lumen Sans on every format", []).subtype).toBe("type");

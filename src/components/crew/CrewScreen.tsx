@@ -387,7 +387,7 @@ function Interrupts({
               </>
             ) : (
               <>
-                {choice(i, t(i.reason === "angle_gate" ? "crew.wait.angle" : "crew.wait.dlp"), { status: "resolved" }, true)}
+                {choice(i, t(i.reason === "angle_gate" ? "crew.wait.angle" : i.reason === "confirm_spend" ? "crew.wait.confirm" : "crew.wait.dlp"), { status: "resolved" }, true)}
                 {choice(i, t("crew.wait.cancel"), { status: "cancelled" })}
                 <a href={`/create/${id}`} className="self-center text-xs">
                   {t("crew.wait.openDesk")}

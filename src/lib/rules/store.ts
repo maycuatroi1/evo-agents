@@ -6,6 +6,9 @@ import { handleOf } from "../crew/profiles";
 import { ROLE_DEFAULTS } from "../crew/roles";
 import { dispatchInspected, type HubCall } from "../dlp";
 import { HubError } from "../hub";
+import { bucket } from "../dam/bucket";
+import { readObject } from "../dam/s3";
+import { measureSvg, type ImageFacts } from "./measure";
 import {
   DRY_RUN_SIZE,
   parseTranslation,
@@ -14,6 +17,7 @@ import {
   type Check,
   type ImageVerdict,
   type LockedAsset,
+  needsVision,
   type RuleTarget,
   type RuleTranslationRun,
   type Translation,
@@ -95,6 +99,29 @@ export async function latestVersionsOf(db: Db, spaceId: string, n = DRY_RUN_SIZE
   return rows;
 }
 
+/** The largest still read back to be measured. */
+const MAX_MEASURED_BYTES = 8 * 1024 * 1024;
+
+/** The versions, each with its still measured when the still is an SVG; a raster image or a file that cannot be read
+ * stays unmeasured, and goes to the vision check. Reads nothing when no rule makes a measured check. */
+export async function withFacts<V extends RuleTarget>(db: Db, rules: BrandRule[], versions: V[]): Promise<V[]> {
+  const measuring = rules.some((r) => r.checks.some((c) => c.kind === "palette_match" || c.kind === "fonts_only" || c.kind === "safe_margin"));
+  const ids = [...new Set(versions.map((v) => v.assetId).filter((x): x is string => Boolean(x)))];
+  if (!measuring || !ids.length) return versions;
+  const svgs = await db
+    .select({ id: assets.id, key: assets.objectKey })
+    .from(assets)
+    .where(and(inArray(assets.id, ids), eq(assets.contentType, "image/svg+xml")));
+  if (!svgs.length) return versions;
+  const facts = new Map<string, ImageFacts | null>();
+  const b = await bucket().catch(() => null);
+  if (!b) return versions;
+  for (const a of svgs) {
+    facts.set(a.id, await readObject(b, a.key, MAX_MEASURED_BYTES).then((bytes) => measureSvg(new TextDecoder().decode(bytes))).catch(() => null));
+  }
+  return versions.map((v) => (v.assetId && facts.has(v.assetId) ? { ...v, facts: facts.get(v.assetId) ?? null } : v));
+}
+
 /** Asks the image checks of one rule on one version as one governed call. It runs Brand Guardian on the hub, so it
  * answers later: the task run it started, or why it could not start. */
 export type ImageChecker = (rule: BrandRule, checks: Extract<Check, { kind: "image" }>[], v: RuleTarget & { campaignId: string }) => Promise<{ callId: string | null; taskId: string | null; detail: string | null }>;
@@ -122,6 +149,7 @@ export async function imageVerdicts(db: Db, rules: BrandRule[], versions: (RuleT
   const out: ImageVerdict[] = [];
   for (const rule of withImage) {
     for (const v of targets) {
+      if (!needsVision(rule, v)) continue;
       const k = kept.find((x) => x.ruleId === rule.id && x.versionId === v.id);
       if (k && k.outcome !== "unchecked") {
         out.push({ ruleId: rule.id, versionId: v.id, outcome: k.outcome, detail: k.detail });

@@ -223,16 +223,25 @@ export interface SignoffSummary {
 
 export type Waiting =
   | { kind: "gate"; total: number | null; passMark: number; maxScore: number; interruptId: string | null }
+  | { kind: "angle_approval"; total: number; version: number; canSign: boolean }
   | { kind: "dlp_block"; interruptId: string; message: string; tasks: string[] }
+  | { kind: "confirm_spend"; interruptId: string; message: string; tasks: string[] }
   | { kind: "approval"; interruptId: string; message: string; tasks: string[] }
   | { kind: "signoff"; next: NonNullable<SignoffSummary["next"]>; label: string; canSign: boolean };
 
 /**
  * What waits for a person now, most urgent first: the 28/35 gate (a crew interrupt, or an angle not yet at the mark
- * once the thread has reached it), a prompt the DLP policy blocked, the crew's final approval, and the next level of
+ * once the thread has reached it), the approval of an angle at the mark, a prompt the DLP policy blocked, a model call waiting for confirmation, the crew's final approval, and the next level of
  * the sign-off once there are live versions to sign.
  */
-export function waitingOf(input: { state: ThreadState | null; angleTotal: number | null; step: StepKey | null; signoff: SignoffSummary | null }): Waiting[] {
+export function waitingOf(input: {
+  state: ThreadState | null;
+  angleTotal: number | null;
+  step: StepKey | null;
+  signoff: SignoffSummary | null;
+  /** The angle's approval: whether its current version is approved, and whether the viewer may sign it. */
+  angle?: { approved: boolean; version: number; canSign: boolean };
+}): Waiting[] {
   const out: Waiting[] = [];
   const interrupts = input.state?.interrupts ?? [];
   const tasks = input.state?.tasks ?? {};
@@ -246,7 +255,13 @@ export function waitingOf(input: { state: ThreadState | null; angleTotal: number
   if (gate || (reached && under)) {
     out.push({ kind: "gate", total: input.angleTotal, passMark: PASS_MARK, maxScore: MAX_SCORE, interruptId: gate?.id ?? null });
   }
+  if (reached && !under && input.angle && !input.angle.approved) {
+    out.push({ kind: "angle_approval", total: input.angleTotal!, version: input.angle.version, canSign: input.angle.canSign });
+  }
   for (const i of interrupts.filter((x) => x.reason === "dlp_block")) out.push({ kind: "dlp_block", interruptId: i.id, message: i.message ?? "", tasks: blockedBy("dlp_block") });
+  for (const i of interrupts.filter((x) => x.reason === "confirm_spend")) {
+    out.push({ kind: "confirm_spend", interruptId: i.id, message: i.message ?? "", tasks: blockedBy("confirm_spend") });
+  }
   for (const i of interrupts.filter((x) => x.reason === "approval")) {
     out.push({ kind: "approval", interruptId: i.id, message: i.message ?? "", tasks: Object.keys(tasks) });
   }

@@ -4,7 +4,7 @@ import { db } from "@/db/client";
 import { CONNECTORS, CONNECTOR_IDS } from "@/lib/ai/catalog";
 import { config } from "@/lib/config";
 import { FORMAT_KEYS, STEP_KEYS, aspectOf, gateOf, type FormatKey } from "@/lib/create/flow";
-import { angleTotal } from "@/lib/create/store";
+import { angleState } from "@/lib/create/store";
 import { dispatchInspected, type HubCall } from "@/lib/dlp";
 import { guardCampaign } from "@/lib/guard";
 import { HubError, hubFetch } from "@/lib/hub";
@@ -43,7 +43,8 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
   if (!parsed.success) return NextResponse.json({ error: "bad request" }, { status: 400 });
   const { step, target, text, format } = parsed.data;
   const { campaign, session } = guard;
-  const gate = gateOf(step, await angleTotal(db(), campaign.id));
+  const angle = await angleState(db(), campaign.id);
+  const gate = gateOf(step, angle.total, angle.approved);
   if (gate.locked) return NextResponse.json({ error: gate.reason }, { status: 423 });
   if (!campaign.hubProject) {
     return NextResponse.json({ error: "this space has no hub project, so nothing can be inspected or sent" }, { status: 409 });

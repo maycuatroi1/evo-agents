@@ -81,12 +81,14 @@ export function scoreTotal(card: Partial<Record<string, unknown>> | null | undef
 
 export type Gate = { locked: false } | { locked: true; reason: string };
 
-/** Whether a step may be worked on, given the Angle total saved so far (null: not scored yet). */
-export function gateOf(step: StepKey, angleTotal: number | null): Gate {
+/** Whether a step may be worked on, given the Angle total saved so far (null: not scored yet) and whether a person
+ * allowed to sign approved that version of the angle. */
+export function gateOf(step: StepKey, angleTotal: number | null, approved: boolean): Gate {
   if (!LOCKED_STEPS.includes(step)) return { locked: false };
   if (angleTotal === null) return { locked: true, reason: `score the angle first: ${PASS_MARK}/${MAX_SCORE} opens this step` };
   if (angleTotal < PASS_MARK) {
     return { locked: true, reason: `the angle scored ${angleTotal}/${MAX_SCORE}, under ${PASS_MARK}: rework it` };
   }
+  if (!approved) return { locked: true, reason: `the angle at ${angleTotal}/${MAX_SCORE} waits for a Creative Director's approval` };
   return { locked: false };
 }

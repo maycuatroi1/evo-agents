@@ -3,6 +3,7 @@ import { PASS_MARK, MAX_SCORE } from "../create/flow";
 import type { Kpi } from "../create/imc";
 import type { Inspection } from "../dlp-kinds";
 import type { Violation } from "../rules/model";
+import type { PlaceholderHit } from "./placeholders";
 
 // The quality gates a campaign's deliverables pass before an approval. A space, or one campaign, picks which gates of
 // the catalogue run (config.ts); the DLP gate always runs. Three kinds of gate:
@@ -87,6 +88,8 @@ export const PASS_SCORE = 7;
 export interface GateInput {
   filledSteps: string[];
   angleTotal: number | null;
+  /** Whether a person allowed to sign approved the angle's current version; left out, the total alone decides. */
+  angleApproved?: boolean;
   brain: BrainCheck | null;
   /** The hub's inspection of the deliverables' text; null when it could not be had. */
   dlp: Inspection | null;
@@ -99,6 +102,8 @@ export interface GateInput {
   brandViolations?: Violation[];
   /** Placeholders left in the subtitles of the live video cut, such as [RATE_24M]: each fails the banned gate. */
   placeholders?: string[];
+  /** Placeholders left in the bodies and notes of the other live versions: each fails the banned gate. */
+  copyPlaceholders?: PlaceholderHit[];
   /** The assets the live versions carry; none when absent. */
   rights?: RightsCheck[];
   /** The live versions, which a judgement must have read to count. */
@@ -156,16 +161,21 @@ export function runGates(i: GateInput, enabled: readonly string[] = DEFAULT_GATE
   const refused = rights.filter((r) => !r.ok);
   const rightsWarn = rights.filter((r) => r.ok && r.reason);
   const placeholders = i.placeholders ?? [];
+  const copyPlaceholders = i.copyPlaceholders ?? [];
   const checks: Record<CheckKey, () => [boolean, string]> = {
     brief: () => [missingSteps.length === 0, missingSteps.length ? `missing: ${missingSteps.join(", ")}` : "complete"],
-    angle: () => [i.angleTotal !== null && i.angleTotal >= PASS_MARK, i.angleTotal === null ? "no complete scorecard" : `${i.angleTotal}/${MAX_SCORE}`],
+    angle: () => [
+      i.angleTotal !== null && i.angleTotal >= PASS_MARK && i.angleApproved !== false,
+      i.angleTotal === null ? "no complete scorecard" : `${i.angleTotal}/${MAX_SCORE}${i.angleApproved === false ? ", not approved" : ""}`,
+    ],
     banned: () => [
-      i.brain !== null && i.brain.banned.length === 0 && blocks.length === 0 && placeholders.length === 0,
+      i.brain !== null && i.brain.banned.length === 0 && blocks.length === 0 && placeholders.length === 0 && copyPlaceholders.length === 0,
       i.brain === null
         ? "not checked"
         : [
             ...i.brain.banned.map((h) => `"${h.term}" x${h.count}`),
             ...placeholders.map((p) => `placeholder ${p} in the subtitles`),
+            ...copyPlaceholders.map((p) => `placeholder ${p.token} in the ${p.format}`),
             ...blocks.map(ruleLine),
             ...warns.map((v) => `warning, ${ruleLine(v)}`),
           ].join(", ") || "clean",
@@ -200,4 +210,19 @@ export function runGates(i: GateInput, enabled: readonly string[] = DEFAULT_GATE
 /** Every gate passed, and the DLP gate was among them: a partial list never passes. */
 export function allPassed(results: GateResult[]): boolean {
   return results.some((r) => r.key === "dlp") && results.every((r) => r.passed);
+}
+
+/** What holds an approval back: the failing gates, and the placeholders left in any live version even when the
+ * campaign turned the banned gate off. */
+export function approvalHolds(results: GateResult[], placeholders: PlaceholderHit[]): { key: string; label: string; detail: string }[] {
+  const holds = results.filter((r) => !r.passed).map((r) => ({ key: r.key as string, label: r.label, detail: r.detail }));
+  if (placeholders.length && !holds.some((h) => h.key === "banned")) {
+    holds.push({ key: "placeholders", label: "No placeholder left", detail: placeholders.map((p) => `${p.token} in the ${p.format}`).join(", ") });
+  }
+  return holds;
+}
+
+/** Whether an approval may be signed: every gate passed, the DLP gate among them, and no placeholder left. */
+export function approvable(results: GateResult[], placeholders: PlaceholderHit[]): boolean {
+  return allPassed(results) && approvalHolds(results, placeholders).length === 0;
 }

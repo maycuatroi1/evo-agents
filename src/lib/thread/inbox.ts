@@ -14,7 +14,7 @@ import type { Notice } from "../knowledge/lifecycle";
 // Home and the thread list read every campaign of the person's spaces as a thread: what waits for them, what the crew
 // is doing, and the latest versions. One query per table, whatever the number of campaigns.
 
-export type WaitReason = "angle_gate" | "dlp_block" | "approval" | "signoff";
+export type WaitReason = "angle_gate" | "dlp_block" | "confirm_spend" | "approval" | "signoff";
 
 export interface InboxThread {
   id: string;
@@ -62,7 +62,7 @@ export function signsNext(chainConfig: { space: unknown; campaign: unknown }, si
  * campaign in review waits on this person's signature when `mySignature` says so; without it, on any signer's. */
 export function waitingFor(t: { state: ThreadState | null; angle: number | null; status: string; role: Role; mySignature?: boolean }): WaitReason[] {
   const out = new Set<WaitReason>();
-  for (const i of t.state?.interrupts ?? []) if (i.reason === "angle_gate" || i.reason === "dlp_block" || i.reason === "approval") out.add(i.reason);
+  for (const i of t.state?.interrupts ?? []) if (i.reason === "angle_gate" || i.reason === "dlp_block" || i.reason === "confirm_spend" || i.reason === "approval") out.add(i.reason);
   const step = deskOf(t.state).step;
   if (step && stepNumber(step) >= stepNumber("angle") && (t.angle === null || t.angle < PASS_MARK)) out.add("angle_gate");
   if (t.status === "in_review" && (t.mySignature ?? atLeast(t.role, "team_lead"))) out.add("signoff");

@@ -2,6 +2,7 @@ import { and, asc, eq } from "drizzle-orm";
 import type { Db } from "@/db/client";
 import { assets, videoCuts, videoPins } from "@/db/schema";
 import { unusableAssets } from "../assets/store";
+import { findPlaceholders } from "../review/placeholders";
 import { TimelineError, currentVersion, layout, placedVoice, timecode, type PlacedRights, type Timeline } from "./timeline";
 
 // The campaign's video cut in review: an exported MP4 becomes a version of the "video" format in the campaign thread,
@@ -9,18 +10,11 @@ import { TimelineError, currentVersion, layout, placedVoice, timecode, type Plac
 // body (the banned, DLP and placeholder checks read them), the cut's open pins count in the proofing gate, and no
 // shot or music whose usage rights ran out reaches the timeline, an export or a version.
 
+export { findPlaceholders };
+
 export const VIDEO_FORMAT = "video";
 /** The channel a cut's assets must be licensed for. */
 export const VIDEO_CHANNEL = "video";
-
-const PLACEHOLDERS = [/\[[A-Z][A-Z0-9_]*\]/g, /\{\{[^{}\n]{1,60}\}\}/g, /<<[^<>\n]{1,60}>>/g, /\b(?:TBD|TODO|XXX)\b/g, /lorem ipsum/gi];
-
-/** The placeholders left in a text, each once, in the order they appear: [RATE_24M], {{name}}, <<price>>, TBD. */
-export function findPlaceholders(text: string): string[] {
-  const hits: { at: number; token: string }[] = [];
-  for (const re of PLACEHOLDERS) for (const m of text.matchAll(re)) hits.push({ at: m.index, token: m[0] });
-  return [...new Set(hits.sort((a, b) => a.at - b.at).map((h) => h.token))];
-}
 
 /** The subtitles and the voice-over of a cut as one text, each line with its time: the body of the cut's version. */
 export function subtitleBody(t: Timeline): string {

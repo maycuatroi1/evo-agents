@@ -8,7 +8,7 @@ import { designBriefFromAnswer, isDirectionTask, keyMessageFromAnswer } from "..
 import { designBriefText, directionText, saveCrewDesignBrief, saveCrewKeyMessage } from "../create/direction-store";
 import { CREATE_STEPS, type FormatKey } from "../create/flow";
 import { IMC_SOP, IMC_TASKS, assembleImcPlan } from "../create/imc";
-import { angleTotal, saveImcPlan, type Campaign } from "../create/store";
+import { angleState, angleTotal, saveImcPlan, type Campaign } from "../create/store";
 import type { HubCall } from "../dlp";
 import { loadPreset } from "../presets/loader";
 import { reviewOf } from "../review/store";
@@ -87,6 +87,7 @@ export async function briefOf(db: Db, campaign: Campaign): Promise<string> {
 export function campaignFacts(db: Db, campaign: Campaign, hub: HubCall): CampaignFacts {
   return {
     angleTotal: () => angleTotal(db, campaign.id),
+    angleApproved: async () => (await angleState(db, campaign.id)).approved,
     brief: () => briefOf(db, campaign),
     designBrief: (format) => designBriefText(db, campaign.id, format as FormatKey),
     brain: async () => {

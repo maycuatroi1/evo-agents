@@ -25,7 +25,7 @@ import type { CrewRole } from "./roles";
 
 export type CrewStatus = "idle" | "running" | "waiting" | "stopped" | "failed" | "done";
 export type TaskStatus = "pending" | "dispatching" | "running" | "done" | "failed" | "blocked" | "stopped";
-export type BlockReason = "angle_gate" | "dlp_block";
+export type BlockReason = "angle_gate" | "dlp_block" | "confirm_spend";
 
 export type TaskState = PlanTask & {
   status: TaskStatus;
@@ -40,6 +40,8 @@ export type TaskState = PlanTask & {
   error: string | null;
   /** The brand brain's check of its output. */
   brain: { passed: boolean; banned: string[]; failed: string[] } | null;
+  /** A person confirmed its next model call while the crew asks first; its dispatch uses the confirmation up. */
+  confirmed?: boolean;
 };
 
 export type AgentState = {
@@ -79,6 +81,8 @@ export type CrewState = {
     stopReason?: "cost_cap" | "budget" | null;
     /** The hub login of who started or resumed the crew last: the person its hub runs are counted against. */
     startedBy?: string | null;
+    /** Ask before acting: every task waits for a person's confirmation before its model call. */
+    askFirst?: boolean;
   };
   agents: Partial<Record<CrewRole, AgentState>>;
   tasks: Record<string, TaskState>;
@@ -121,6 +125,8 @@ export type CrewInternal = {
 /** What the runtime reads of the campaign, outside the thread's lock. */
 export interface CampaignFacts {
   angleTotal(): Promise<number | null>;
+  /** Whether a person who may sign it approved the angle as it stands; none: the score alone opens production. */
+  angleApproved?(): Promise<boolean>;
   /** The brief the prompts carry: the campaign's C.R.E.A.T.E steps as text. */
   brief(): Promise<string>;
   brain(): Promise<{ banned: BannedTerm[]; standards: Standard[] }>;
@@ -323,10 +329,10 @@ export class CrewRuntime {
           s.gates.review = null;
           i.reviewing = false;
         } else {
-          // An angle rescored or a brief cleaned up: the held tasks try again.
+          // An angle rescored, a brief cleaned up or a model call confirmed: the held tasks try again.
           for (const k of held) {
             const task = s.tasks[k];
-            if (task?.status === "blocked") Object.assign(task, { status: "pending", blocked: null });
+            if (task?.status === "blocked") Object.assign(task, { status: "pending", blocked: null, ...(p.reason === "confirm_spend" ? { confirmed: true } : {}) });
           }
         }
       }
@@ -334,6 +340,8 @@ export class CrewRuntime {
       s.interrupts = [];
       // What a stop or a failure left goes again.
       for (const t of Object.values(s.tasks)) if (t.status === "stopped" || t.status === "failed") Object.assign(t, { status: "pending", error: null });
+      // A model call left unconfirmed asks again on the next run.
+      for (const t of Object.values(s.tasks)) if (t.status === "blocked" && t.blocked?.reason === "confirm_spend") Object.assign(t, { status: "pending", blocked: null });
 
       // The cap bounds the campaign's spend: a resume goes on with what the crew spent before it.
       const cap = this.d.capUsd ?? null;
@@ -385,7 +393,9 @@ export class CrewRuntime {
       const cur = await this.d.store.read();
       if (cur.state.crew.status !== "running") return;
       const ready = readyTasks(Object.values(cur.state.tasks));
-      const angle = ready.some((t) => t.needsAngle) ? await this.d.facts.angleTotal() : undefined;
+      const needsAngle = ready.some((t) => t.needsAngle);
+      const angle = needsAngle ? await this.d.facts.angleTotal() : undefined;
+      const approved = needsAngle && this.d.facts.angleApproved ? await this.d.facts.angleApproved() : true;
       const refused = await this.budgetRefusal(cur.state, ready);
       const claimed = await this.d.store.write((c) => {
         const events: Emitted[] = [];
@@ -398,7 +408,7 @@ export class CrewRuntime {
           events.push(this.ev({ type: EventType.RUN_ERROR, message: refused, code: "budget" }));
           return { events, state: c.state, internal: c.internal, result: { keys: [] as string[], after } };
         }
-        const keys = this.claim(c, angle, events);
+        const keys = this.claim(c, angle, approved, events);
         this.settle(c, events, after);
         return { events, state: c.state, internal: c.internal, result: { keys, after } };
       });
@@ -426,14 +436,15 @@ export class CrewRuntime {
     await this.d.budget.record(spend).catch((e) => console.error("budget ledger", e));
   }
 
-  private claim(c: Rec, angle: number | null | undefined, events: Emitted[]): string[] {
+  private claim(c: Rec, angle: number | null | undefined, approved: boolean, events: Emitted[]): string[] {
     const { state: s, internal: i } = c;
     if (s.crew.status !== "running") return [];
     const ready = readyTasks(Object.values(s.tasks));
-    const passed = typeof angle === "number" && angle >= PASS_MARK;
+    const scored = typeof angle === "number" && angle >= PASS_MARK;
+    const passed = scored && approved;
     if (angle !== undefined && ready.some((t) => t.needsAngle)) {
       s.gates.angle = { total: angle, passed };
-      events.push(...this.tool(i, "angle_gate", { pass_mark: PASS_MARK, max_score: MAX_SCORE }, { total: angle, passed }));
+      events.push(...this.tool(i, "angle_gate", { pass_mark: PASS_MARK, max_score: MAX_SCORE }, { total: angle, approved, passed }));
     }
     const keys: string[] = [];
     for (const t of ready) {
@@ -442,10 +453,21 @@ export class CrewRuntime {
         t.status = "blocked";
         t.blocked = {
           reason: "angle_gate",
-          message: angle === null ? `score the angle first: ${PASS_MARK}/${MAX_SCORE} opens production` : `the angle scored ${angle}/${MAX_SCORE}, under ${PASS_MARK}`,
+          message:
+            angle === null
+              ? `score the angle first: ${PASS_MARK}/${MAX_SCORE} opens production`
+              : scored
+                ? `the angle at ${angle}/${MAX_SCORE} waits for a Creative Director's approval`
+                : `the angle scored ${angle}/${MAX_SCORE}, under ${PASS_MARK}`,
         };
         continue;
       }
+      if (s.crew.askFirst && !t.confirmed) {
+        t.status = "blocked";
+        t.blocked = { reason: "confirm_spend", message: `${t.title} calls a model as ${t.role}: confirm to go on` };
+        continue;
+      }
+      t.confirmed = false;
       t.status = "dispatching";
       t.attempts += 1;
       events.push(this.ev({ type: EventType.STEP_STARTED, stepName: t.key }));
@@ -493,12 +515,17 @@ export class CrewRuntime {
     const angle = blocked.filter((t) => t.blocked?.reason === "angle_gate");
     if (angle.length) {
       const id = `${runId}:angle-${++i.counters.interrupt}`;
-      interrupts.push(interrupt(id, "angle_gate", `${angle[0]!.blocked!.message}: rescore the angle, then resume`));
+      interrupts.push(interrupt(id, "angle_gate", `${angle[0]!.blocked!.message}: rescore or approve the angle, then resume`));
       i.held[id] = angle.map((t) => t.key);
     }
     for (const t of blocked.filter((b) => b.blocked?.reason === "dlp_block")) {
       const id = `${runId}:dlp-${++i.counters.interrupt}`;
       interrupts.push(interrupt(id, "dlp_block", `the DLP policy blocked the prompt of ${t.key}: ${t.blocked!.message}`));
+      i.held[id] = [t.key];
+    }
+    for (const t of blocked.filter((b) => b.blocked?.reason === "confirm_spend")) {
+      const id = `${runId}:confirm-${++i.counters.interrupt}`;
+      interrupts.push(interrupt(id, "confirm_spend", t.blocked!.message));
       i.held[id] = [t.key];
     }
     s.interrupts = interrupts;
@@ -889,6 +916,14 @@ export class CrewRuntime {
     return { id, delivered: "live" };
   }
 
+  /** Ask before acting, on or off: on, each task waits for a person's confirmation before its model call. */
+  async setAskFirst(on: boolean): Promise<{ askFirst: boolean }> {
+    return this.d.store.write((c) => {
+      c.state.crew.askFirst = on;
+      return { events: [], state: c.state, internal: c.internal, result: { askFirst: on } };
+    });
+  }
+
   // ---- stopping -------------------------------------------------------------------------------------------------
 
   /** Stop the whole crew: its hub runs are cancelled, the run ends cancelled; `resume` starts the stopped tasks again. */
@@ -935,7 +970,7 @@ export function addTrace(agent: AgentState, runId: number, stats: Record<string,
 }
 
 function reset(t: TaskState) {
-  Object.assign(t, { status: "pending", hubTaskId: null, hubRunId: null, output: null, blocked: null, error: null, brain: null });
+  Object.assign(t, { status: "pending", hubTaskId: null, hubRunId: null, output: null, blocked: null, error: null, brain: null, confirmed: false });
 }
 
 function ctxOf(runId: number, r: { agent: string; title: string }): RunContext {
