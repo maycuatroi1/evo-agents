@@ -34,6 +34,7 @@ from evo_agents.worker.runtimes.claude_events import (  # noqa: F401 (callers im
     Background,
     auth_failure_of,
     context_of,
+    disabled_of,
     events_of,
     first_request_of,
     limit_of_text,
@@ -435,7 +436,9 @@ class ClaudeCodeAdapter(QueueAdapter):
                 why += f" (stderr: {tail})"
             if self.interrupted:
                 return Outcome(False, "interrupted", usage)
-            return Outcome(False, error_line(f"claude-code: {why}"), usage, auth=auth_failure_of(why))
+            return Outcome(
+                False, error_line(f"claude-code: {why}"), usage, auth=auth_failure_of(why), disabled=disabled_of(why)
+            )
         last = self._results[-1]
         summary = last.result.strip() if isinstance(last.result, str) and last.result.strip() else None
         if self.interrupted:
@@ -447,7 +450,15 @@ class ClaudeCodeAdapter(QueueAdapter):
             detail = str(last.result or ", ".join(str(error) for error in last.errors or []) or last.stop_reason or "")
             ended = "an error" if last.subtype == "success" else last.subtype
             error = error_line(f"claude-code ended its turn with {ended}: {detail}")
-            return Outcome(False, error, usage, summary, limit=limit_of_text(detail), auth=auth_failure_of(detail))
+            return Outcome(
+                False,
+                error,
+                usage,
+                summary,
+                limit=limit_of_text(detail),
+                auth=auth_failure_of(detail),
+                disabled=disabled_of(detail),
+            )
         return Outcome(True, None, usage, summary)
 
     def _cap_error(self, cap: str, last) -> str:

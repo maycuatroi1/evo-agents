@@ -31,7 +31,9 @@ def _usage(report: RateLimitReport) -> dict:
 
 
 def _note(env_var: str, current: int, moved: Failover, status: str) -> str:
-    what = "failed to authenticate" if status == "unauthorized" else "hit its usage limit"
+    what = {"unauthorized": "failed to authenticate", "disabled": "had its Claude Code access disabled"}.get(
+        status, "hit its usage limit"
+    )
     limited = f"account secret {current} for {env_var} {what}; it cools down until {moved.cooling_until.isoformat()}"
     if moved.secret is not None:
         return f"{limited}: the run goes on with secret {moved.secret.id} (failover {moved.failovers})"
@@ -61,6 +63,8 @@ def _event(env_var: str, current: int, moved: Failover, status: str, waits: tupl
 def _cooldown(report: RateLimitReport, run_id: int) -> tuple[datetime | None, str]:
     if report.status == "unauthorized":
         return None, f"authentication failed, reported by run {run_id}: log in again with evo-agents hub account login"
+    if report.status == "disabled":
+        return None, f"Claude Code access disabled, reported by run {run_id}: a payment or organization policy; ask the admin to re-enable it, or it cools down and retries"
     return report.resets_at, f"usage limit {report.rate_limit_type or 'reached'}, reported by run {run_id}"
 
 
@@ -111,7 +115,7 @@ async def report_rate_limit(
         if lease is None:
             raise HTTPException(404, f"run {run_id} holds no lease {report.lease_id} of a secret on this worker")
         current, env_var = lease.secret_id, lease.target
-        if report.status != "unauthorized":
+        if report.status not in ("unauthorized", "disabled"):
             await repository.keep_usage(conn, current, _usage(report))
         if report.status not in LIMITS:
             return RateLimitAnswer(action="none", secret_id=current, failovers=0)

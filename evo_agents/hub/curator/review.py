@@ -236,6 +236,7 @@ RUN_FAILURE_CAUSES: tuple[tuple[str, re.Pattern], ...] = (
     ),
     ("no_worker", re.compile(r"no worker claimed", re.I)),
     ("no_answer", re.compile(r"the question has no answer|wrote no \"answer\"", re.I)),
+    ("account_disabled", re.compile(r"disabled claude (?:code|subscription)", re.I)),
     ("account_auth", re.compile(r"failed to authenticate", re.I)),  # before credentials, whose 401 it holds
     ("credentials", ENVIRONMENT_CAUSES[4][1]),
     ("rate_limit", re.compile(r"usage limit|rate.?limit", re.I)),

@@ -297,6 +297,49 @@ def test_an_account_that_failed_to_authenticate_with_none_ready_stops_the_run(cl
     assert "failed to authenticate" in events(hub_db, run_id)[-1]["text"]
 
 
+def test_an_account_whose_claude_access_is_disabled_cools_down_and_the_run_fails_over(client, hub, hub_db):
+    values = three(client, hub["owner"])
+    set_policy(client, hub["owner"], cooldown_seconds=600)
+    worker = worker_of(client, hub["owner"], "mac-mini")
+    run_id = run_on(client, hub["owner"], worker, "evo-agents")
+    lease_id = lease_of(client, worker, run_id)
+    before = datetime.now(UTC)
+    answer = answer_of(client, worker, run_id, lease_id, "disabled")
+    b_id = int(secret_ids(hub_db, "claude-b"))
+    assert (answer["action"], answer["secret_id"], answer["failovers"]) == ("failover", b_id, 1)
+    until, reason, usage, _ = account_row(hub_db, "claude-a")
+    cooldown = timedelta(seconds=DEFAULT_COOLDOWN_SECONDS)
+    assert before + cooldown - timedelta(seconds=10) < until < datetime.now(UTC) + cooldown + timedelta(seconds=10)
+    assert reason == (
+        f"Claude Code access disabled, reported by run {run_id}: a payment or organization policy; "
+        "ask the admin to re-enable it, or it cools down and retries"
+    )
+    assert usage is None
+    assert revoked(hub_db, lease_id) and run_account(hub_db, run_id) == ("claude-b", "worker", 1)
+    a_id = int(secret_ids(hub_db, "claude-a"))
+    (event,) = events(hub_db, run_id)
+    assert event["account_event"] == "failover" and event["secret_id"] == a_id
+    assert event["text"].startswith(f"account secret {a_id} for {VAR} had its Claude Code access disabled; it cools down")
+    no_names_or_values([json.dumps(answer), json.dumps(event)], values)
+    state = client.get("/v1/accounts/claude-a", headers=hub["owner"]).json()
+    assert (state["state"], state["cooldown_reason"]) == ("cooling", reason)
+
+
+def test_an_account_whose_claude_access_is_disabled_with_none_ready_stops_the_run(client, hub, hub_db):
+    three(client, hub["owner"])
+    worker = worker_of(client, hub["owner"], "mac-mini")
+    run_id = run_on(client, hub["owner"], worker, "evo-agents")
+    cool(hub_db, "claude-b", 30)
+    cool(hub_db, "claude-c", 90)
+    lease_id = lease_of(client, worker, run_id)
+    answer = answer_of(client, worker, run_id, lease_id, "disabled", rate_limit_type=None)
+    assert answer["action"] == "stop" and answer["secret_id"] == int(secret_ids(hub_db, "claude-a"))
+    assert answer["reason"] == f"no other account for {VAR} is ready"
+    assert not revoked(hub_db, lease_id) and account_row(hub_db, "claude-a")[1].startswith("Claude Code access disabled")
+    assert events(hub_db, run_id)[-1]["account_event"] == "stop"
+    assert "had its Claude Code access disabled" in events(hub_db, run_id)[-1]["text"]
+
+
 def test_a_lease_that_is_not_the_runs_is_404_and_a_daemon_without_the_protocol_426(client, hub, hub_db):
     three(client, hub["owner"])
     worker = worker_of(client, hub["owner"], "mac-mini")

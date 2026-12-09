@@ -48,6 +48,7 @@ FAILURE_CAUSES = (
     "branch_mismatch",
     "rate_limit",
     "account_auth",
+    "account_disabled",
     "environment",
     "push_declined",
     "no_worker",

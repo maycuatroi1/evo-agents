@@ -19,6 +19,7 @@ RERUN_CAUSES = {
     MISSING_TOOL: "on the worker the agent runs on, once the program is installed there",
     "rate_limit": "with another account of the owner, or another runtime",
     "account_auth": "with another account of the owner, or another runtime",
+    "account_disabled": "with another account of the owner, or another runtime",
     "worker_stopped": "on a worker of the owner that is fit",
     "runtime": "on a worker or a runtime that is fit",
     "lease_lost": "on a worker of the owner that is fit",
@@ -43,7 +44,7 @@ def named_in(text: str | None, names) -> dict[str, str]:
 
 SAME_WORKER = (MISSING_TOOL, "network", "hub_5xx")
 PLAN_RERUN = (MISSING_TOOL, "hub_5xx", "origin", "branch_mismatch", "push_conflict", VERIFY_WITH_EDIT)
-NEW_ACCOUNT = ("rate_limit", "account_auth")
+NEW_ACCOUNT = ("rate_limit", "account_auth", "account_disabled")
 
 
 def lacks_program(cause: str | None, error: str | None) -> bool:
