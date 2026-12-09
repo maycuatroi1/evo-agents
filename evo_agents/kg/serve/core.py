@@ -319,8 +319,10 @@ def handle(session: Session, message) -> dict | None:
     return {"jsonrpc": "2.0", "id": mid, "result": result}
 
 
-def serve_stdio(session) -> int:
-    for line in sys.stdin:
+def serve_stdio(session, stdin=None, stdout=None) -> int:
+    stdin = sys.stdin if stdin is None else stdin
+    stdout = sys.stdout if stdout is None else stdout
+    for line in stdin:
         line = line.strip()
         if not line:
             continue
@@ -335,6 +337,6 @@ def serve_stdio(session) -> int:
                 mid = message.get("id") if isinstance(message, dict) else None
                 reply = _rpc_error(mid, -32603, f"internal error: {type(exc).__name__}: {exc}"[:500])
         if reply is not None:
-            sys.stdout.write(json.dumps(reply, ensure_ascii=False) + "\n")
-            sys.stdout.flush()
+            stdout.write(json.dumps(reply, ensure_ascii=False) + "\n")
+            stdout.flush()
     return 0

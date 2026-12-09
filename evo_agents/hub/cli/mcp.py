@@ -22,18 +22,8 @@ class Mcp(Command[Context]):
         return Context(args)
 
     def run(self, ctx: Context) -> Result:
-        project = mcp_proxy.hub_project(ctx.args.project)
-        if project is None and mcp_proxy.current_run() is None:  # a run's agent gets the run's project from the hub
-            print(
-                "evo-agents hub mcp: no project for this directory: the kg_* tools need --project, the other tools "
-                "a project argument",
-                file=sys.stderr,
-            )
-        from evo_agents.hub.claude import plugins as claude_plugins
-
-        kg = not claude_plugins.session_has(mcp_proxy.KG_PLUGIN)
-        proxy = mcp_proxy.Proxy(project, ctx.args.sink, kg=kg)
-        return Result(None, status=proxy.run(sys.stdin.buffer, sys.stdout.buffer))
+        status = mcp_proxy.serve(ctx.args.project, ctx.args.sink, sys.stdin.buffer, sys.stdout.buffer)
+        return Result(None, status=status)
 
 
 MCP = Mcp()
