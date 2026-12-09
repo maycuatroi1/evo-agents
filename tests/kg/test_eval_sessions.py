@@ -311,6 +311,36 @@ def test_a_session_answer_holds_a_term_and_comes_before_the_next_search_of_its_r
     assert [(q["question"], q["files"]) for q in found.questions] == [("LEDGER_SEAL", ["northwind-api:app/ledger.py"])]
 
 
+def test_a_worker_run_dir_transcript_counts_though_its_checkouts_are_elsewhere(cluster, tmp_path):
+    project, projects = cluster
+    run_dir = tmp_path / ".evo" / "worker-northwind" / "worktrees" / "northwind-9523"
+    other = tmp_path / ".evo" / "worker-northwind" / "worktrees" / "lumen-9523"
+    api = run_dir / "northwind-api"
+    transcript(
+        projects,
+        run_dir,
+        [
+            bash(f"cd {api} && git grep -n BillingRun", run_dir),
+            read(api / "app/billing.py", run_dir),
+            bash(f"cd {api}/app && rg InvoiceLine", api),
+            read(api / "app/invoice.py", api),
+        ],
+    )
+    transcript(projects, other, [bash(f"cd {other}/northwind-api && git grep -n BillingRun", other)])
+    transcript(projects, tmp_path / "unrelated" / "northwind-9523", [bash("git grep -n BillingRun", run_dir)])
+
+    found = ks.session_questions(project, [projects], since=SINCE, slug=slug)
+    assert found.transcripts == 1
+    assert [(q["question"], q["files"]) for q in found.questions] == [
+        ("BillingRun", ["northwind-api:app/billing.py"]),
+        ("InvoiceLine", ["northwind-api:app/invoice.py"]),
+    ]
+    repos = ks.repo_map({"northwind-api": tmp_path / "northwind-api"}, "northwind")
+    assert repos.locate(f"{run_dir}/northwind-api/app/x.py") == ("northwind-api", "app/x.py")
+    assert repos.locate(f"{run_dir}/northwind-api2/app/x.py") is None
+    assert repos.locate(f"{other}/northwind-api/app/x.py") is None
+
+
 def test_eval_questions_command_prints_a_session_set_kg_eval_reads(cluster, tmp_path, capsys):
     project, projects = cluster
     api, root = tmp_path / "northwind-api", project.harness.root

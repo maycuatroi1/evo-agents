@@ -159,7 +159,8 @@ evo-agents kg eval-questions --from-sessions --days 14 --project ../demo-harness
 
 A plan step's title is in the graph word for word, so `plan-step` questions flatter it. `--from-sessions` asks what
 agents really searched for instead. It reads the Claude Code transcripts of sessions started in the harness, a
-directory under it or one of its git worktrees (main and subagents', in every Claude Code projects directory of the
+directory under it, one of its git worktrees or a worker run directory of the project (`.../worktrees/<project>-<digits>`,
+where `<run dir>/<repo>/<path>` is read as the file `<path>` of `<repo>`, though the run directory is gone) (main and subagents', in every Claude Code projects directory of the
 machine, or `--transcripts DIR`), and only their tool calls of the last `--days` (30) days. Each Bash call that runs
 `git grep`, `grep -r` or `-R`, or `rg` in one repo a source of knowledge.yaml reads, other than the harness itself
 (after `cd` into it, with `git -C` or on a path in it), becomes a question of type `session`:

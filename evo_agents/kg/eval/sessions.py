@@ -240,9 +240,17 @@ class RepoMap:
         return None
 
 
-def repo_map(checkouts: dict[str, Path]) -> RepoMap:
+def run_dir_pattern(project: str) -> re.Pattern:
+    return re.compile(r"(?P<dir>.*/worktrees/" + re.escape(project) + r"-\d+)(?:/|\Z)")
+
+
+def repo_map(checkouts: dict[str, Path], project: str | None = None) -> RepoMap:
     tail = r"(?:/(?P<path>.*))?\Z"
     rules: list[tuple[int, re.Pattern, str]] = []
+    if project:
+        for repo in checkouts:
+            run_dir = r".*/worktrees/" + re.escape(project) + r"-\d+/" + re.escape(repo)
+            rules.append((0, re.compile(run_dir + tail), repo))
     for repo, checkout in checkouts.items():
         for base in _spellings(checkout):
             nested = r"(?:/\.claude/worktrees/[^/]+|-wt/[^/]+|-wt-[^/]+)?"
@@ -437,12 +445,21 @@ def harness_places(root: Path) -> list[str]:
     return sorted({*_spellings(root), *(path for tree in worktrees(root) for path in _spellings(tree))})
 
 
-def _inside(path: str | None, places: Iterable[str]) -> bool:
+def _inside(path: str | None, places: Iterable[str], project: str | None = None) -> bool:
+    if path is not None and project and run_dir_pattern(project).match(path):
+        return True
     return path is not None and any(path == place or path.startswith(place.rstrip("/") + "/") for place in places)
 
 
-def transcripts(roots: Iterable[Path], places: list[str], since: float, slug: Callable[[str], str]) -> list[Path]:
+def transcripts(
+    roots: Iterable[Path],
+    places: list[str],
+    since: float,
+    slug: Callable[[str], str],
+    project: str | None = None,
+) -> list[Path]:
     prefixes = {slug(place) for place in places}
+    run_dirs = re.compile(r"-worktrees-" + re.escape(slug(project)) + r"-\d+\Z") if project else None
     found = []
     for root in roots:
         try:
@@ -450,7 +467,9 @@ def transcripts(roots: Iterable[Path], places: list[str], since: float, slug: Ca
         except OSError:
             continue
         for directory in directories:
-            if not any(directory.name.startswith(prefix) for prefix in prefixes):
+            if not any(directory.name.startswith(prefix) for prefix in prefixes) and not (
+                run_dirs and run_dirs.search(directory.name)
+            ):
                 continue
             for path in sorted([*directory.glob("*.jsonl"), *directory.glob("*/subagents/**/*.jsonl")]):
                 try:
@@ -572,14 +591,14 @@ def session_questions(
     checkouts: dict[str, Path] | None = None,
 ) -> SessionQuestions:
     sources = source_repos(project, checkouts)
-    repos = repo_map({name: checkout for name, (checkout, _) in sources.items()})
+    repos = repo_map({name: checkout for name, (checkout, _) in sources.items()}, project.name)
     known = {name: tracked_files(checkout, refs) for name, (checkout, refs) in sources.items()}
     texts = Texts(sources)
     places = harness_places(project.harness.root)
     out, asked = SessionQuestions(), {}
-    for path in transcripts(roots, places, since, slug):
+    for path in transcripts(roots, places, since, slug, project.name):
         cwd, calls = read_calls(path, since)
-        if not _inside(cwd, places):
+        if not _inside(cwd, places, project.name):
             continue
         out.transcripts += 1
         for repo, terms, answers in _ask(calls, repos, known, texts, out):
