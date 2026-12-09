@@ -759,3 +759,25 @@ def test_a_question_whose_basename_is_ambiguous_or_in_another_repo_stays_skipped
     ]
     assert commits.remapped == set()
     assert kg_health_eval.score(kept, skipped, 0, None)["remapped"] == 0
+
+
+def test_the_signal_row_is_the_holdout_row_and_never_the_all_questions_row_when_holdout_was_asked():
+    methods = {"kg_search": {"hit@5": 0.9}}
+    holdout = {"kg_search": {"hit@5": 0.5}}
+    assert (
+        kg_health_eval.signal_row({"methods": methods, "holdout": holdout, "set": {"holdout_asked": 3}})
+        == holdout["kg_search"]
+    )
+    assert kg_health_eval.signal_row({"methods": methods, "set": {"holdout_asked": 0}}) == methods["kg_search"]
+    assert kg_health_eval.signal_row({"methods": methods, "set": {"name": "demo"}}) == methods["kg_search"]
+
+
+def test_the_signal_row_is_none_when_holdout_was_asked_and_no_holdout_row_exists():
+    methods = {"kg_search": {"hit@5": 0.9}}
+    found = {"methods": methods, "holdout": None, "set": {"holdout_asked": 4}}
+    assert kg_health_eval.signal_row(found) is None
+    assert kg_health_eval.hit_percent(found) is None and kg_health_eval.tokens_per_file(found) is None
+
+
+def test_the_signal_row_is_none_for_a_measure_that_holds_only_a_reason():
+    assert kg_health_eval.signal_row({"why": "no graph of project demo is held on this hub yet"}) is None
