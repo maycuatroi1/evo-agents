@@ -215,3 +215,25 @@ def test_an_app_session_of_a_project_admin_reads_the_gateway_call_log(client, hu
     read = client.get(calls, params={"kind": "card_number"}, headers=token)
     assert read.status_code == 200, read.text
     assert read.json() == {"project": PROJECT, "calls": [], "next_before": None}
+
+
+def test_a_member_of_an_app_goes_into_a_group_chat_by_their_login(client, hub):
+    session(client, hub)
+    granted = client.put(
+        f"/v1/admin/projects/{PROJECT}/grants/{MEMBER}",
+        json={"role": "writer", "max_level": "internal"},
+        headers=hub["admin"],
+    )
+    assert granted.status_code == 200, granted.text
+    made = client.post(
+        "/v1/chats", json={"title": "Space audience", "people": [OWNER, MEMBER], "agents": []}, headers=hub["owner"]
+    )
+    assert made.status_code == 201, made.text
+    assert MEMBER in [p["login"] for p in made.json()["people"]]
+    later = client.post(
+        "/v1/chats", json={"title": "Later", "people": [OWNER], "agents": []}, headers=hub["owner"]
+    ).json()
+    added = client.put(f"/v1/chats/{later['id']}/people/{MEMBER}", headers=hub["owner"])
+    assert added.status_code == 200, added.text
+    removed = client.delete(f"/v1/chats/{later['id']}/people/{MEMBER}", headers=hub["owner"])
+    assert removed.status_code == 204, removed.text
