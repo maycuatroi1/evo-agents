@@ -10,8 +10,8 @@
     },
     {
       "layer": 2,
-      "title": "Giọng điệu và từ vựng cấm",
-      "body": "Giọng: đáng tin, gần gũi, nói rõ điều kiện. Xưng hô: MSB và bạn (khách hàng cá nhân), MSB và quý doanh nghiệp (SME). Câu ngắn, một ý một câu, số liệu có đơn vị và thời hạn. Không khoe khoang, không dùng so sánh nhất, không hứa kết quả. Lãi suất, phí, ưu đãi luôn đi kèm điều kiện áp dụng và thời hạn. Từ cấm: cam kết lợi nhuận, lãi suất cao nhất, ngân hàng tốt nhất, an toàn tuyệt đối, duyệt vay 100%, không cần chứng minh thu nhập. Căn cứ pháp lý công khai: Luật Quảng cáo 2012 (16/2012/QH13) và Nghị định 181/2013/NĐ-CP; Luật Các tổ chức tín dụng 2024 (32/2024/QH15); Luật Bảo vệ quyền lợi người tiêu dùng 2023 (19/2023/QH15); Luật Cạnh tranh 2018 (23/2018/QH14) về so sánh và quảng cáo gây hiểu lầm. Hiệu lực: cập nhật khi văn bản pháp luật hoặc biểu lãi suất đổi."
+      "title": "Giọng điệu, từ vựng cấm, bảng màu và phông chữ",
+      "body": "Giọng: đáng tin, gần gũi, nói rõ điều kiện. Xưng hô: MSB và bạn (khách hàng cá nhân), MSB và quý doanh nghiệp (SME). Câu ngắn, một ý một câu, số liệu có đơn vị và thời hạn. Không khoe khoang, không dùng so sánh nhất, không hứa kết quả. Lãi suất, phí, ưu đãi luôn đi kèm điều kiện áp dụng và thời hạn. Từ cấm: cam kết lợi nhuận, lãi suất cao nhất, ngân hàng tốt nhất, an toàn tuyệt đối, duyệt vay 100%, không cần chứng minh thu nhập. Căn cứ pháp lý công khai: Luật Quảng cáo 2012 (16/2012/QH13) và Nghị định 181/2013/NĐ-CP; Luật Các tổ chức tín dụng 2024 (32/2024/QH15); Luật Bảo vệ quyền lợi người tiêu dùng 2023 (19/2023/QH15); Luật Cạnh tranh 2018 (23/2018/QH14) về so sánh và quảng cáo gây hiểu lầm. Hiệu lực: cập nhật khi văn bản pháp luật hoặc biểu lãi suất đổi. Bảng màu khóa: đỏ chủ đạo #E2231A, trắng nền #FFFFFF, xám chữ #4A4A4A, xám phụ #E5E5E5. Phông chữ khóa: Be Vietnam Pro (tiêu đề đậm 700, nội dung 400), dự phòng Arial. Giá trị lấy làm khóa thương hiệu trong công cụ; đối chiếu bộ nhận diện chính thức trước khi dựng bản cuối."
     },
     {
       "layer": 3,
@@ -21,7 +21,7 @@
     {
       "layer": 4,
       "title": "Hệ thống hình ảnh",
-      "body": "Màu chủ đạo theo nhận diện công bố trên msb.com.vn: đỏ của MSB trên nền trắng, kèm xám trung tính; cần đối chiếu bộ nhận diện chính thức trước khi dựng bản cuối. Bố cục thoáng, một thông điệp một khung, ảnh người thật trong bối cảnh đời thường, không dùng ảnh tiền mặt chồng đống. Chữ không chân, tiêu đề đậm, nội dung điều kiện đặt cuối khung, cỡ chữ đủ đọc trên di động. Logo có vùng an toàn, không đổi màu, không đặt trên nền rối. Hiệu lực: theo phiên bản bộ nhận diện hiện hành."
+      "body": "Màu chủ đạo theo nhận diện công bố trên msb.com.vn: đỏ của MSB trên nền trắng, kèm xám trung tính; cần đối chiếu bộ nhận diện chính thức trước khi dựng bản cuối. Bố cục thoáng, một thông điệp một khung, ảnh người thật trong bối cảnh đời thường, không dùng ảnh tiền mặt chồng đống. Chữ không chân, tiêu đề đậm, nội dung điều kiện đặt cuối khung, cỡ chữ đủ đọc trên di động. Logo có vùng an toàn, không đổi màu, không đặt trên nền rối. Hiệu lực: theo phiên bản bộ nhận diện hiện hành. Màu và phông chữ áp dụng đúng giá trị khóa ở tầng 2."
     },
     {
       "layer": 5,

@@ -9,8 +9,8 @@
     },
     {
       "layer": 2,
-      "title": "Giọng điệu và từ vựng cấm",
-      "body": "Giọng: ngắn, vui, trực tiếp, ưu tiên di động. Xưng hô: TNEX và bạn. Có thể dùng tiếng lóng nhẹ của người trẻ nhưng không lố, không chế giễu người dùng. Điều kiện ưu đãi vẫn phải nêu, dùng dòng chú thích ngắn. Từ cấm: không rủi ro, lãi khủng, làm giàu nhanh, kiếm tiền chắc chắn, bí kíp thoát nghèo, an toàn 100%. Căn cứ pháp lý công khai: Luật Quảng cáo 2012 (16/2012/QH13) và Nghị định 181/2013/NĐ-CP; Luật Các tổ chức tín dụng 2024 (32/2024/QH15); Luật Bảo vệ quyền lợi người tiêu dùng 2023 (19/2023/QH15); Luật Cạnh tranh 2018 (23/2018/QH14) về so sánh và quảng cáo gây hiểu lầm. Hiệu lực: theo văn bản pháp luật hiện hành."
+      "title": "Giọng điệu, từ vựng cấm, bảng màu và phông chữ",
+      "body": "Giọng: ngắn, vui, trực tiếp, ưu tiên di động. Xưng hô: TNEX và bạn. Có thể dùng tiếng lóng nhẹ của người trẻ nhưng không lố, không chế giễu người dùng. Điều kiện ưu đãi vẫn phải nêu, dùng dòng chú thích ngắn. Từ cấm: không rủi ro, lãi khủng, làm giàu nhanh, kiếm tiền chắc chắn, bí kíp thoát nghèo, an toàn 100%. Căn cứ pháp lý công khai: Luật Quảng cáo 2012 (16/2012/QH13) và Nghị định 181/2013/NĐ-CP; Luật Các tổ chức tín dụng 2024 (32/2024/QH15); Luật Bảo vệ quyền lợi người tiêu dùng 2023 (19/2023/QH15); Luật Cạnh tranh 2018 (23/2018/QH14) về so sánh và quảng cáo gây hiểu lầm. Hiệu lực: theo văn bản pháp luật hiện hành. Bảng màu khóa: nền tối #14111F, tím nhấn #7B3FF2, vàng nhấn #FFD43B, trắng chữ #FFFFFF. Phông chữ khóa: Be Vietnam Pro (tiêu đề đậm 800, nội dung 500), dự phòng Arial. Giá trị lấy làm khóa thương hiệu trong công cụ; đối chiếu bộ nhận diện chính thức trước khi dựng bản cuối."
     },
     {
       "layer": 3,
@@ -20,7 +20,7 @@
     {
       "layer": 4,
       "title": "Hệ thống hình ảnh",
-      "body": "Nhận diện số: nền sáng hoặc tối tương phản mạnh, màu nhấn rực, hình khối bo tròn, hình minh họa và chuyển động ngắn cho mạng xã hội; cần đối chiếu bộ nhận diện hiện hành của TNEX trước khi dựng bản cuối. Khung dọc 9:16 và 4:5 là mặc định, chữ lớn, ít hơn 12 từ trên một khung. Không dùng ảnh stock cười gượng. Hiệu lực: theo bộ nhận diện hiện hành."
+      "body": "Nhận diện số: nền sáng hoặc tối tương phản mạnh, màu nhấn rực, hình khối bo tròn, hình minh họa và chuyển động ngắn cho mạng xã hội; cần đối chiếu bộ nhận diện hiện hành của TNEX trước khi dựng bản cuối. Khung dọc 9:16 và 4:5 là mặc định, chữ lớn, ít hơn 12 từ trên một khung. Không dùng ảnh stock cười gượng. Hiệu lực: theo bộ nhận diện hiện hành. Màu và phông chữ áp dụng đúng giá trị khóa ở tầng 2."
     },
     {
       "layer": 5,

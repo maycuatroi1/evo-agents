@@ -9,8 +9,8 @@
     },
     {
       "layer": 2,
-      "title": "Giọng điệu và từ vựng cấm",
-      "body": "Giọng: tự tin, tinh tế, ít chữ. Xưng hô: ROX và quý khách. Câu ngắn, tính từ tiết chế. Mọi ưu đãi đặc quyền ghi rõ điều kiện, đối tác, thời hạn. Từ cấm: ưu đãi dành cho người giàu, thẻ rẻ, đặc quyền không giới hạn, miễn phí trọn đời (nếu không đúng điều kiện), hoàn tiền không giới hạn, ngân hàng tốt nhất. Căn cứ pháp lý công khai: Luật Quảng cáo 2012 (16/2012/QH13) và Nghị định 181/2013/NĐ-CP; Luật Các tổ chức tín dụng 2024 (32/2024/QH15); Luật Bảo vệ quyền lợi người tiêu dùng 2023 (19/2023/QH15); Luật Cạnh tranh 2018 (23/2018/QH14) về so sánh và quảng cáo gây hiểu lầm. Hiệu lực: theo văn bản pháp luật hiện hành."
+      "title": "Giọng điệu, từ vựng cấm, bảng màu và phông chữ",
+      "body": "Giọng: tự tin, tinh tế, ít chữ. Xưng hô: ROX và quý khách. Câu ngắn, tính từ tiết chế. Mọi ưu đãi đặc quyền ghi rõ điều kiện, đối tác, thời hạn. Từ cấm: ưu đãi dành cho người giàu, thẻ rẻ, đặc quyền không giới hạn, miễn phí trọn đời (nếu không đúng điều kiện), hoàn tiền không giới hạn, ngân hàng tốt nhất. Căn cứ pháp lý công khai: Luật Quảng cáo 2012 (16/2012/QH13) và Nghị định 181/2013/NĐ-CP; Luật Các tổ chức tín dụng 2024 (32/2024/QH15); Luật Bảo vệ quyền lợi người tiêu dùng 2023 (19/2023/QH15); Luật Cạnh tranh 2018 (23/2018/QH14) về so sánh và quảng cáo gây hiểu lầm. Hiệu lực: theo văn bản pháp luật hiện hành. Bảng màu khóa: nền sẫm #0F0F10, vàng kim loại #B08D57, trắng ngà #F4F1EA, xám than #2B2B2E. Phông chữ khóa: Playfair Display cho tiêu đề (400), Be Vietnam Pro cho nội dung (300), dự phòng Georgia và Arial. Giá trị lấy làm khóa thương hiệu trong công cụ; đối chiếu bộ nhận diện chính thức trước khi dựng bản cuối."
     },
     {
       "layer": 3,
@@ -20,7 +20,7 @@
     {
       "layer": 4,
       "title": "Hệ thống hình ảnh",
-      "body": "Bảng màu tối giản, nền sẫm và một màu nhấn kim loại; chất liệu, ánh sáng và cận cảnh thay cho biểu tượng ồn ào. Chữ có chân hoặc không chân tinh gọn, khoảng trắng lớn. Không dùng ảnh khoe tài sản (tiền, xe, đồng hồ chồng lên nhau). Cần đối chiếu bộ nhận diện chính thức của thẻ ROX trước khi dựng bản cuối. Hiệu lực: theo bộ nhận diện hiện hành."
+      "body": "Bảng màu tối giản, nền sẫm và một màu nhấn kim loại; chất liệu, ánh sáng và cận cảnh thay cho biểu tượng ồn ào. Chữ có chân hoặc không chân tinh gọn, khoảng trắng lớn. Không dùng ảnh khoe tài sản (tiền, xe, đồng hồ chồng lên nhau). Cần đối chiếu bộ nhận diện chính thức của thẻ ROX trước khi dựng bản cuối. Hiệu lực: theo bộ nhận diện hiện hành. Màu và phông chữ áp dụng đúng giá trị khóa ở tầng 2."
     },
     {
       "layer": 5,
