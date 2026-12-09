@@ -1,0 +1,22 @@
+{
+  "evals": [
+    {
+      "id": "marketing-plan-1",
+      "prompt": "Lập kế hoạch tiếp thị quý 1 cho gói tiết kiệm số.",
+      "expected_output": "Kế hoạch có mục tiêu số đo, kênh, ngân sách, rủi ro.",
+      "expectations": [
+        "Có mục tiêu số đo",
+        "Có rủi ro pháp lý",
+        "Nêu điều không làm"
+      ]
+    },
+    {
+      "id": "marketing-plan-2",
+      "prompt": "Ngân sách bị cắt 30%; điều chỉnh thế nào?",
+      "expected_output": "Cắt theo ưu tiên, giữ kiểm thử, ghi giả định mới.",
+      "expectations": [
+        "Theo ưu tiên"
+      ]
+    }
+  ]
+}

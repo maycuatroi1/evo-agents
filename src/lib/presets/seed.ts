@@ -1,10 +1,11 @@
-import { sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import type { Db } from "@/db/client";
 import { bannedTerms, knowledgeLayers, leadershipStandards, popPrompts, spaces, teams } from "@/db/schema";
+import { installPresetSkills } from "./skills";
 import type { Preset } from "./schema";
 
 /** Write a preset into the database, idempotently: a second run updates what the first made and adds nothing. */
-export async function seedPreset(db: Db, preset: Preset): Promise<{ spaces: number; prompts: number }> {
+export async function seedPreset(db: Db, preset: Preset): Promise<{ spaces: number; prompts: number; skills: number }> {
   let promptCount = 0;
   const outsourceCosts = preset.costs ?? { currency: "", perFormat: {} };
   await db.transaction(async (tx) => {
@@ -83,5 +84,12 @@ export async function seedPreset(db: Db, preset: Preset): Promise<{ spaces: numb
       }
     }
   });
-  return { spaces: preset.brands.length, prompts: promptCount };
+  let skillCount = 0;
+  if (preset.skills) {
+    for (const brand of preset.brands) {
+      const [space] = await db.select({ id: spaces.id, slug: spaces.slug, name: spaces.name, hubProject: spaces.hubProject }).from(spaces).where(eq(spaces.slug, brand.slug));
+      skillCount += (await installPresetSkills(db, space!, preset.skills)).installed;
+    }
+  }
+  return { spaces: preset.brands.length, prompts: promptCount, skills: skillCount };
 }

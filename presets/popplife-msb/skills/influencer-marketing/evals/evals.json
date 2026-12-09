@@ -1,0 +1,22 @@
+{
+  "evals": [
+    {
+      "id": "influencer-marketing-1",
+      "prompt": "Lập bản tóm tắt cho người sáng tạo nói về thẻ tín dụng sinh viên.",
+      "expected_output": "Có thông điệp bắt buộc, điều cấm, cảnh báo, công khai hợp tác.",
+      "expectations": [
+        "Có công khai hợp tác",
+        "Có điều cấm",
+        "Duyệt trước khi đăng"
+      ]
+    },
+    {
+      "id": "influencer-marketing-2",
+      "prompt": "Người sáng tạo muốn nói \"đảm bảo duyệt thẻ\".",
+      "expected_output": "Từ chối, yêu cầu sửa.",
+      "expectations": [
+        "Từ chối hứa duyệt"
+      ]
+    }
+  ]
+}

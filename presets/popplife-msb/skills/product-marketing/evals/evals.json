@@ -1,0 +1,22 @@
+{
+  "evals": [
+    {
+      "id": "product-marketing-1",
+      "prompt": "Lập bối cảnh tiếp thị cho gói tiết kiệm mới [TÊN SẢN PHẨM].",
+      "expected_output": "Tài liệu có khách hàng, định vị, tuyên bố có nguồn.",
+      "expectations": [
+        "Có định vị một câu",
+        "Có tuyên bố có nguồn",
+        "Dùng chỗ giữ chỗ cho số chưa có"
+      ]
+    },
+    {
+      "id": "product-marketing-2",
+      "prompt": "Thiếu số lãi suất; có nên tự điền?",
+      "expected_output": "Không tự điền, dùng chỗ giữ chỗ và hỏi nguồn.",
+      "expectations": [
+        "Không bịa số"
+      ]
+    }
+  ]
+}

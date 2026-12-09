@@ -1,0 +1,22 @@
+{
+  "evals": [
+    {
+      "id": "seo-audit-1",
+      "prompt": "Kiểm tra SEO cho trang chủ và 10 trang sản phẩm vay của ngân hàng.",
+      "expected_output": "Bảng vấn đề có bằng chứng và ưu tiên.",
+      "expectations": [
+        "Có ưu tiên",
+        "Có bằng chứng cho từng vấn đề",
+        "Ghi điều chưa kiểm tra"
+      ]
+    },
+    {
+      "id": "seo-audit-2",
+      "prompt": "Trang sản phẩm bị Google loại khỏi chỉ mục; làm gì?",
+      "expected_output": "Chẩn đoán theo thứ tự: robots, thẻ noindex, canonical, nội dung trùng.",
+      "expectations": [
+        "Kiểm tra robots và noindex trước"
+      ]
+    }
+  ]
+}

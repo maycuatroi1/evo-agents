@@ -1,0 +1,22 @@
+{
+  "evals": [
+    {
+      "id": "community-marketing-1",
+      "prompt": "Lập kế hoạch cộng đồng cho khách sử dụng ứng dụng ngân hàng số.",
+      "expected_output": "Nội quy, lịch nội dung, kiểm duyệt.",
+      "expectations": [
+        "Nội quy cấm chia sẻ thông tin tài khoản",
+        "Có người điều phối"
+      ]
+    },
+    {
+      "id": "community-marketing-2",
+      "prompt": "Thành viên hỏi có được duyệt vay không; trả lời thế nào?",
+      "expected_output": "Dẫn về kênh chính thức, không hứa duyệt.",
+      "expectations": [
+        "Không hứa duyệt",
+        "Dẫn về kênh chính thức"
+      ]
+    }
+  ]
+}

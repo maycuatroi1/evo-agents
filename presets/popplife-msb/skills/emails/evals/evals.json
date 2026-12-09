@@ -1,0 +1,23 @@
+{
+  "evals": [
+    {
+      "id": "emails-1",
+      "prompt": "Viết chuỗi 3 email chào mừng cho khách vừa mở tài khoản số.",
+      "expected_output": "Ba email có mục tiêu khác nhau, có cách từ chối nhận tin.",
+      "expectations": [
+        "Mỗi email một mục tiêu",
+        "Có cách từ chối nhận tin",
+        "Không đòi thông tin thẻ"
+      ]
+    },
+    {
+      "id": "emails-2",
+      "prompt": "Viết email nhắc khách chưa hoàn tất hồ sơ vay.",
+      "expected_output": "Email nhắc nhẹ, không gây áp lực, không hứa duyệt.",
+      "expectations": [
+        "Không hối thúc giả",
+        "Không hứa duyệt"
+      ]
+    }
+  ]
+}

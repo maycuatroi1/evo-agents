@@ -1,0 +1,32 @@
+{
+  "evals": [
+    {
+      "id": "social-1",
+      "prompt": "Lên lịch nội dung hai tuần trên Facebook và TikTok cho chiến dịch mở tài khoản số của [THƯƠNG HIỆU].",
+      "expected_output": "Lịch theo ngày với trụ cột, định dạng và lời kêu gọi; không hứa lợi ích vô điều kiện.",
+      "expectations": [
+        "Có ba trụ cột",
+        "Khác biệt giữa hai nền tảng",
+        "Không so sánh nhất"
+      ]
+    },
+    {
+      "id": "social-2",
+      "prompt": "Khách bình luận hỏi lãi suất vay hiện tại, trả lời thế nào?",
+      "expected_output": "Trả lời lịch sự, dẫn về kênh chính thức, không nêu số chưa duyệt.",
+      "expectations": [
+        "Dẫn về kênh chính thức",
+        "Không báo số chưa duyệt"
+      ]
+    },
+    {
+      "id": "social-3",
+      "prompt": "Khách đăng số tài khoản vào bình luận.",
+      "expected_output": "Nhắc ẩn bình luận và hướng dẫn liên hệ kênh an toàn.",
+      "expectations": [
+        "Đề nghị ẩn bình luận",
+        "Không lặp lại số tài khoản"
+      ]
+    }
+  ]
+}

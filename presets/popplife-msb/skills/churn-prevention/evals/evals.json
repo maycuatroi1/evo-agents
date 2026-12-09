@@ -1,0 +1,22 @@
+{
+  "evals": [
+    {
+      "id": "churn-prevention-1",
+      "prompt": "Thiết kế chiến dịch giữ chân khách thẻ tín dụng ít dùng 3 tháng.",
+      "expected_output": "Tín hiệu, nhóm, thông điệp, đo.",
+      "expectations": [
+        "Có tín hiệu sớm",
+        "Thông điệp theo nhóm",
+        "Không ép buộc"
+      ]
+    },
+    {
+      "id": "churn-prevention-2",
+      "prompt": "Ẩn nút đóng tài khoản để giảm rời bỏ.",
+      "expected_output": "Từ chối, đề xuất hỏi lý do và đường đóng rõ.",
+      "expectations": [
+        "Từ chối ẩn nút đóng"
+      ]
+    }
+  ]
+}

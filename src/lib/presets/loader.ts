@@ -7,11 +7,15 @@ import {
   PopPromptSchema,
   PresetManifestSchema,
   PresetReviewSchema,
+  SkillScoresSchema,
+  SkillSourceSchema,
   TeamSchema,
   type Preset,
+  type PresetSkills,
 } from "./schema";
 import { CrewPresetSchema } from "../crew/roles";
 import { patchOf, type ReviewConfigPatch } from "../review/config";
+import { toSkillFiles } from "../skills/format";
 
 // A preset is a directory of data, the only place a customer's brands, banned terms, teams and P.O.P prompts live:
 //   preset.json          manifest: id, name, version
@@ -20,6 +24,7 @@ import { patchOf, type ReviewConfigPatch } from "../review/config";
 //   pop-prompts/*.json   arrays of versioned P.O.P prompts
 //   costs.json           optional: what an outside agency charges per deliverable format
 //   crew.json            optional: the agents of each brand space's crew (src/lib/crew/roles.ts)
+//   skills/              optional: one folder per skill (SKILL.md, LICENSE, evals/), source.json and evals.json (scores)
 //   review.json          optional: the sign-off chain and the gates each brand space starts with (src/lib/review/config.ts)
 
 async function readJson<T>(file: string, schema: z.ZodType<T>): Promise<T> {
@@ -34,6 +39,32 @@ async function readJson<T>(file: string, schema: z.ZodType<T>): Promise<T> {
 async function jsonFiles(dir: string): Promise<string[]> {
   const names = await readdir(dir).catch((e: NodeJS.ErrnoException) => (e.code === "ENOENT" ? [] : Promise.reject(e)));
   return names.filter((n) => n.endsWith(".json")).sort().map((n) => path.join(dir, n));
+}
+
+async function walk(dir: string, base = ""): Promise<{ path: string; data: Buffer; executable: boolean }[]> {
+  const out: { path: string; data: Buffer; executable: boolean }[] = [];
+  for (const e of await readdir(path.join(dir, base), { withFileTypes: true })) {
+    const rel = base ? `${base}/${e.name}` : e.name;
+    if (e.isDirectory()) out.push(...(await walk(dir, rel)));
+    else if (e.isFile()) out.push({ path: rel, data: await readFile(path.join(dir, rel)), executable: false });
+  }
+  return out;
+}
+
+async function loadSkills(dir: string): Promise<PresetSkills | null> {
+  const root = path.join(dir, "skills");
+  const names = await readdir(root, { withFileTypes: true }).catch((e: NodeJS.ErrnoException) => (e.code === "ENOENT" ? null : Promise.reject(e)));
+  if (!names) return null;
+  const source = await readJson(path.join(root, "source.json"), SkillSourceSchema);
+  const scores = await readJson(path.join(root, "evals.json"), SkillScoresSchema).catch((e: NodeJS.ErrnoException) => (e.code === "ENOENT" ? {} : Promise.reject(e)));
+  const items = await Promise.all(
+    names
+      .filter((n) => n.isDirectory())
+      .map((n) => n.name)
+      .sort()
+      .map(async (name) => ({ name, files: toSkillFiles(await walk(path.join(root, name))) })),
+  );
+  return { source, scores, items };
 }
 
 export async function loadPreset(dir: string): Promise<Preset> {
@@ -84,5 +115,6 @@ export async function loadPreset(dir: string): Promise<Preset> {
     const codes = new Set(b.standards.map((s) => s.code));
     if (codes.size !== b.standards.length) throw new Error(`${dir}: brand ${b.slug} repeats a standard code`);
   }
-  return { manifest, brands, teams, prompts, costs, crew, review };
+  const skills = await loadSkills(dir);
+  return { manifest, brands, teams, prompts, costs, crew, review, skills };
 }

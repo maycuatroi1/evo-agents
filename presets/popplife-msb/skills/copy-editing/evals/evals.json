@@ -1,0 +1,32 @@
+{
+  "evals": [
+    {
+      "id": "copy-editing-1",
+      "prompt": "Rà soát đoạn: \"Vay nhanh, duyệt ngay, lãi suất thấp nhất thị trường.\"",
+      "expected_output": "Chỉ ra ba tuyên bố không có căn cứ và đề xuất bản sửa có điều kiện.",
+      "expectations": [
+        "Nhận ra so sánh nhất",
+        "Nhận ra lời hứa duyệt",
+        "Đề xuất bản sửa"
+      ]
+    },
+    {
+      "id": "copy-editing-2",
+      "prompt": "Sửa lỗi chính tả đoạn văn 80 từ mà không đổi ý.",
+      "expected_output": "Bản sửa giữ ý, có bảng thay đổi.",
+      "expectations": [
+        "Giữ nguyên ý",
+        "Có bảng thay đổi"
+      ]
+    },
+    {
+      "id": "copy-editing-3",
+      "prompt": "Làm gọn câu dài 60 từ nói về phí thường niên thẻ.",
+      "expected_output": "Câu được tách, điều kiện phí vẫn còn.",
+      "expectations": [
+        "Giữ điều kiện phí",
+        "Câu ngắn hơn 25 từ"
+      ]
+    }
+  ]
+}

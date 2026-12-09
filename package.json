@@ -13,6 +13,7 @@
     "db:generate": "drizzle-kit generate && drizzle-kit generate --config drizzle.control.config.ts",
     "migrate": "tsx scripts/migrate.ts",
     "seed": "tsx scripts/seed.ts",
+    "skill:evals": "tsx scripts/skill-evals.ts",
     "crew:sync": "tsx scripts/crew-sync.ts",
     "kg:sync": "tsx scripts/kg-sync.ts",
     "connector:key": "tsx scripts/connector-key.ts",

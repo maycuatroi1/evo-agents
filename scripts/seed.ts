@@ -16,7 +16,7 @@ try {
   const preset = await loadPreset(path.resolve("presets", name));
   failed = await forEachOrg(await scope.orgs(), async (org, db) => {
     const result = await seedPreset(db as never, preset);
-    console.log(`${org.slug}: seeded preset ${preset.manifest.id}: ${result.spaces} spaces, ${result.prompts} prompts`);
+    console.log(`${org.slug}: seeded preset ${preset.manifest.id}: ${result.spaces} spaces, ${result.prompts} prompts, ${result.skills} skills`);
   });
 } catch (e) {
   failed += 1;

@@ -1,0 +1,23 @@
+{
+  "evals": [
+    {
+      "id": "video-1",
+      "prompt": "Viết kịch bản video 30 giây giới thiệu ứng dụng ngân hàng số của [THƯƠNG HIỆU].",
+      "expected_output": "Bảng phân cảnh có hình, lời đọc, chữ, thời lượng, logo cuối video.",
+      "expectations": [
+        "Có móc câu 3 giây đầu",
+        "Có logo cuối",
+        "Điều kiện hiện bằng chữ"
+      ]
+    },
+    {
+      "id": "video-2",
+      "prompt": "Viết video 15 giây quảng cáo thẻ hoàn tiền.",
+      "expected_output": "Kịch bản gọn, điều kiện hoàn tiền hiện đủ lâu.",
+      "expectations": [
+        "Có điều kiện hoàn tiền",
+        "Không hứa hoàn tiền vô điều kiện"
+      ]
+    }
+  ]
+}

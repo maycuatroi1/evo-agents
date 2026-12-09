@@ -1,0 +1,32 @@
+{
+  "evals": [
+    {
+      "id": "ad-creative-1",
+      "prompt": "Tạo 6 biến thể quảng cáo Meta cho thẻ tín dụng hoàn tiền [TỶ LỆ HOÀN TIỀN].",
+      "expected_output": "Sáu biến thể thuộc ít nhất hai góc, mỗi biến thể có điều kiện hoàn tiền.",
+      "expectations": [
+        "Ít nhất hai góc tiếp cận",
+        "Có điều kiện hoàn tiền",
+        "Không hứa hoàn tiền vô điều kiện"
+      ]
+    },
+    {
+      "id": "ad-creative-2",
+      "prompt": "Làm mới nội dung quảng cáo Google đã chạy 3 tháng cho gói tiết kiệm.",
+      "expected_output": "Đề xuất biến thể mới giữ thông điệp, đổi góc.",
+      "expectations": [
+        "Đổi góc tiếp cận",
+        "Giữ điều kiện lãi suất"
+      ]
+    },
+    {
+      "id": "ad-creative-3",
+      "prompt": "Viết tiêu đề 30 ký tự cho quảng cáo vay mua nhà.",
+      "expected_output": "Tiêu đề không quá 30 ký tự, không hứa duyệt.",
+      "expectations": [
+        "Không quá 30 ký tự",
+        "Không hứa duyệt"
+      ]
+    }
+  ]
+}

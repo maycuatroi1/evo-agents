@@ -1,0 +1,21 @@
+{
+  "evals": [
+    {
+      "id": "customer-research-1",
+      "prompt": "Soạn hướng dẫn phỏng vấn 8 khách về cách họ chọn thẻ tín dụng.",
+      "expected_output": "Câu hỏi về hành vi đã xảy ra, ẩn danh.",
+      "expectations": [
+        "Hỏi hành vi đã xảy ra",
+        "Có bước ẩn danh"
+      ]
+    },
+    {
+      "id": "customer-research-2",
+      "prompt": "Tổng hợp 30 phản hồi có tên và số điện thoại.",
+      "expected_output": "Tổng hợp theo chủ đề, loại bỏ thông tin cá nhân.",
+      "expectations": [
+        "Không lặp thông tin cá nhân"
+      ]
+    }
+  ]
+}

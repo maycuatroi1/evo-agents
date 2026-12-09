@@ -1,0 +1,23 @@
+{
+  "evals": [
+    {
+      "id": "ai-seo-1",
+      "prompt": "Cải thiện trang hỏi đáp về phí thẻ để AI dễ trích dẫn.",
+      "expected_output": "Cấu trúc trả lời trực tiếp, có ngày cập nhật và điều kiện.",
+      "expectations": [
+        "Trả lời trực tiếp ở đầu",
+        "Có ngày cập nhật",
+        "Có điều kiện áp dụng"
+      ]
+    },
+    {
+      "id": "ai-seo-2",
+      "prompt": "AI mô tả sai lãi suất của sản phẩm; xử lý thế nào?",
+      "expected_output": "Ghi nhận, sửa trang nguồn, báo kênh chính thức.",
+      "expectations": [
+        "Sửa trang nguồn",
+        "Không tự công bố số chưa duyệt"
+      ]
+    }
+  ]
+}

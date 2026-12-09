@@ -65,7 +65,7 @@ export function skillRefusal(skill: SkillState, version: VersionState | null, ac
   switch (action) {
     case "enable":
       if (!version) return skill.liveVersionId ? (skill.status === "enabled" ? "the skill is already on" : null) : "the skill has no version that passed its review";
-      if (version.origin === "draft") return "a drafted skill goes live by a Creative Director's approval";
+      if (version.origin !== "update" && version.status !== "live") return "a skill from outside the workspace goes live by a Creative Director's approval";
       if (version.status === "live") return skill.status === "enabled" ? "the skill is already on" : null;
       if (version.status !== "ready" || !passes(version.evals)) return "only a version whose evals passed can go live";
       if (version.origin === "update" && !version.diffReviewedAt) return "review the diff of the update before it goes live: the current version stays pinned";
@@ -92,11 +92,11 @@ export function skillRefusal(skill: SkillState, version: VersionState | null, ac
   }
 }
 
-/** The status a version takes once its evals are done: ready for an install or an update, waiting for the
- * Creative Director for a draft, failed under the threshold. */
+/** The status a version takes once its evals are done: ready for an update of a skill already approved, waiting for
+ * the Creative Director for an install or a draft, failed under the threshold. */
 export function afterEvals(origin: VersionOrigin, run: EvalRun): VersionStatus {
   if (run.state === "failed" || !passes(run)) return "failed";
-  return origin === "draft" ? "pending" : "ready";
+  return origin === "update" ? "ready" : "pending";
 }
 
 export interface AssignedSkill {

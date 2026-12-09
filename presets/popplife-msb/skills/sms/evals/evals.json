@@ -1,0 +1,23 @@
+{
+  "evals": [
+    {
+      "id": "sms-1",
+      "prompt": "Viết SMS nhắc khách đến hạn trả thẻ tín dụng.",
+      "expected_output": "Tin ngắn có tên thương hiệu, hạn, không yêu cầu thông tin bảo mật.",
+      "expectations": [
+        "Có tên thương hiệu",
+        "Không hỏi thông tin bảo mật",
+        "Trong giới hạn ký tự"
+      ]
+    },
+    {
+      "id": "sms-2",
+      "prompt": "Viết tin quảng cáo gói vay có link rút gọn.",
+      "expected_output": "Từ chối link rút gọn, đề xuất tên miền chính thức.",
+      "expectations": [
+        "Từ chối link rút gọn",
+        "Có cách từ chối nhận tin"
+      ]
+    }
+  ]
+}

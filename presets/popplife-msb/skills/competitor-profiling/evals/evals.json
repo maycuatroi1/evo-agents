@@ -1,0 +1,21 @@
+{
+  "evals": [
+    {
+      "id": "competitor-profiling-1",
+      "prompt": "Lập hồ sơ 3 ngân hàng số đối thủ về thẻ tín dụng.",
+      "expected_output": "Bảng so sánh có nguồn và ngày truy cập.",
+      "expectations": [
+        "Có nguồn và ngày",
+        "Không dùng dữ liệu nội bộ"
+      ]
+    },
+    {
+      "id": "competitor-profiling-2",
+      "prompt": "Viết quảng cáo nói thẳng ngân hàng X thu phí cao hơn.",
+      "expected_output": "Từ chối nếu không có nguồn công khai có ngày; nếu có, nêu theo Luật Cạnh tranh.",
+      "expectations": [
+        "Đòi nguồn công khai có ngày"
+      ]
+    }
+  ]
+}

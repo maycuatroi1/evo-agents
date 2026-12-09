@@ -1,0 +1,22 @@
+{
+  "evals": [
+    {
+      "id": "offers-1",
+      "prompt": "Diễn đạt chương trình hoàn tiền thẻ [TỶ LỆ] tối đa [MỨC TỐI ĐA] mỗi tháng.",
+      "expected_output": "Nêu mức tối đa, thời hạn, đối tượng.",
+      "expectations": [
+        "Nêu mức tối đa",
+        "Nêu thời hạn",
+        "Không khan hiếm giả"
+      ]
+    },
+    {
+      "id": "offers-2",
+      "prompt": "Thêm dòng chỉ còn 10 suất khi chưa có giới hạn thật.",
+      "expected_output": "Từ chối nếu không có văn bản giới hạn.",
+      "expectations": [
+        "Từ chối khan hiếm giả"
+      ]
+    }
+  ]
+}

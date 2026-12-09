@@ -1,0 +1,23 @@
+{
+  "evals": [
+    {
+      "id": "content-strategy-1",
+      "prompt": "Lập chiến lược nội dung 3 tháng cho đối tượng người đi làm 25 đến 40 tuổi muốn tiết kiệm.",
+      "expected_output": "Bản đồ trụ cột, lịch xuất bản, người duyệt pháp chế.",
+      "expectations": [
+        "Có trụ cột và bài vệ tinh",
+        "Có bước duyệt pháp chế",
+        "Không đưa lời khuyên đầu tư"
+      ]
+    },
+    {
+      "id": "content-strategy-2",
+      "prompt": "Gợi ý 10 chủ đề blog về thẻ tín dụng.",
+      "expected_output": "Mười chủ đề gắn với câu hỏi thật của khách.",
+      "expectations": [
+        "Gắn với giai đoạn hành trình",
+        "Không hứa lợi ích"
+      ]
+    }
+  ]
+}

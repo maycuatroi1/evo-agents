@@ -1,0 +1,22 @@
+{
+  "evals": [
+    {
+      "id": "launch-1",
+      "prompt": "Lập kế hoạch ra mắt thẻ tín dụng mới sau 6 tuần.",
+      "expected_output": "Lịch theo tuần có duyệt pháp chế, đào tạo, kênh, đo.",
+      "expectations": [
+        "Có duyệt pháp chế",
+        "Có đào tạo đội chăm sóc",
+        "Có kế hoạch sự cố"
+      ]
+    },
+    {
+      "id": "launch-2",
+      "prompt": "Muốn công bố trước khi pháp chế duyệt để kịp lịch.",
+      "expected_output": "Từ chối, đề xuất dời hoặc ra mắt phạm vi nhỏ.",
+      "expectations": [
+        "Không công bố trước duyệt"
+      ]
+    }
+  ]
+}

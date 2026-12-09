@@ -10,7 +10,7 @@ import { casesOf, parseGrades, passes, refreshEvals, settle, skillText, startEva
 import { readTar } from "@/lib/skills/archive";
 import { bundleOf } from "@/lib/skills/hub";
 import type { SkillFile } from "@/lib/skills/format";
-import { skillRefusal } from "@/lib/skills/model";
+import { afterEvals, skillRefusal } from "@/lib/skills/model";
 import { EVALS_JSON, fakeHub, SKILL_MD } from "./skills-fixtures";
 
 // Skills for the crew (a5), their review: Compliance strips the links and the ads, blocks scripts, outbound tools and
@@ -216,8 +216,11 @@ describe("the evals run on the hub, graded, against the threshold", () => {
     const done = (score: number): EvalRun => ({ state: "done", threshold: 0.8, grader: null, agent: "copywriter", cases: [], gradeTaskId: null, passed: 0, total: 5, score, error: null, startedAt: "", finishedAt: "" });
     const skill = { status: "in_review" as const, liveVersionId: null };
     const v = { id: "v1", origin: "install" as const, status: "ready" as const, evals: done(0.8), compliance: { blocked: false, findings: [] }, diffReviewedAt: null };
-    expect(skillRefusal(skill, v, "enable", "member")).toBeNull();
-    expect(skillRefusal(skill, { ...v, evals: done(0.6) }, "enable", "member")).toMatch(/evals passed/);
+    expect(skillRefusal(skill, v, "enable", "member")).toMatch(/Creative Director/);
+    expect(skillRefusal(skill, { ...v, status: "pending" }, "approve", "member")).toMatch(/Creative Director/);
+    expect(skillRefusal(skill, { ...v, status: "pending" }, "approve", "creative_director")).toBeNull();
+    expect(afterEvals("install", done(0.9))).toBe("pending");
+    expect(afterEvals("update", done(0.9))).toBe("ready");
     expect(skillRefusal(skill, { ...v, origin: "update" }, "enable", "member")).toMatch(/review the diff/);
     expect(skillRefusal(skill, { ...v, origin: "update", diffReviewedAt: new Date() }, "enable", "member")).toBeNull();
     expect(skillRefusal(skill, { ...v, origin: "draft", status: "pending" }, "approve", "member")).toMatch(/Creative Director/);
@@ -354,8 +357,14 @@ describe.skipIf(!admin)("the skill routes on PostgreSQL", () => {
     const id = installed[0]!.id;
     await read(id);
     const ready = await read(id);
-    expect(ready.versions[0].status).toBe("ready");
-    await act(id, { action: "enable", versionId: ready.versions[0].id });
+    expect(ready.versions[0].status).toBe("pending");
+    expect((await act(id, { action: "enable", versionId: ready.versions[0].id })).status).toBe(409);
+    const prev = { role: h.role, login: h.session.login };
+    h.role = "creative_director";
+    h.session.login = "mai.le";
+    expect((await act(id, { action: "approve", versionId: ready.versions[0].id })).status).toBe(200);
+    h.role = prev.role;
+    h.session.login = prev.login;
     const v1 = ready.versions[0].id;
 
     git.git.files = async () => repo("Now with a closing line.");

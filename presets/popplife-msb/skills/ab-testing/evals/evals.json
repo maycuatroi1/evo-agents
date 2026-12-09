@@ -1,0 +1,22 @@
+{
+  "evals": [
+    {
+      "id": "ab-testing-1",
+      "prompt": "Thử nghiệm hai tiêu đề trang thẻ tín dụng; lên kế hoạch.",
+      "expected_output": "Có giả thuyết, cỡ mẫu, thời gian, tiêu chí dừng.",
+      "expectations": [
+        "Có giả thuyết",
+        "Có cỡ mẫu",
+        "Có tiêu chí dừng"
+      ]
+    },
+    {
+      "id": "ab-testing-2",
+      "prompt": "Sau 2 ngày phương án B hơn 20%; có nên dừng?",
+      "expected_output": "Không dừng sớm; tiếp tục đến đủ mẫu và chu kỳ.",
+      "expectations": [
+        "Không dừng sớm"
+      ]
+    }
+  ]
+}

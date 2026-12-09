@@ -1,0 +1,24 @@
+{
+  "evals": [
+    {
+      "id": "public-relations-1",
+      "prompt": "Viết thông cáo báo chí ra mắt ứng dụng ngân hàng số.",
+      "expected_output": "Thông cáo có tin chính, trích dẫn đã duyệt, liên hệ.",
+      "expectations": [
+        "Có tin chính",
+        "Số liệu có nguồn",
+        "Không nêu kết quả chưa công bố"
+      ]
+    },
+    {
+      "id": "public-relations-2",
+      "prompt": "Lộ thông tin sự cố bảo mật; soạn tuyên bố đầu tiên.",
+      "expected_output": "Tuyên bố ngắn, xác nhận sự việc, hướng dẫn khách, hẹn cập nhật.",
+      "expectations": [
+        "Hướng dẫn khách",
+        "Hẹn cập nhật",
+        "Không đổ lỗi"
+      ]
+    }
+  ]
+}

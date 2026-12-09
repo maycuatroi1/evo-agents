@@ -2,6 +2,7 @@ import { z } from "zod";
 import { StandardSchema } from "../brain/check";
 import { SOP_KEYS } from "../create/flow";
 import type { CrewPreset } from "../crew/roles";
+import type { SkillFile } from "../skills/format";
 import { ReviewConfigPatchSchema, type ReviewConfigPatch } from "../review/config";
 
 const slug = z.string().regex(/^[a-z0-9][a-z0-9-]{0,59}$/);
@@ -54,6 +55,22 @@ export const PresetReviewSchema = ReviewConfigPatchSchema.extend({
   brands: z.record(slug, ReviewConfigPatchSchema).optional(),
 });
 
+export const SkillSourceSchema = z.object({
+  label: z.string().min(1),
+  url: z.string().url(),
+  commit: z.string().regex(/^[0-9a-f]{40}$/),
+  license: z.string().min(1),
+});
+
+export const SkillScoresSchema = z.record(z.string(), z.number().min(0).max(1));
+
+export interface PresetSkills {
+  source: z.infer<typeof SkillSourceSchema>;
+  /** skills/evals.json: the share of cases each skill passed, by skill name. */
+  scores: Record<string, number>;
+  items: { name: string; files: SkillFile[] }[];
+}
+
 export type Brand = z.infer<typeof BrandSchema>;
 export type Team = z.infer<typeof TeamSchema>;
 export type PopPrompt = z.infer<typeof PopPromptSchema>;
@@ -71,4 +88,6 @@ export interface Preset {
   /** review.json: the chain and the gates a brand space starts with, by brand slug; a brand with none takes the
    * defaults (src/lib/review/config.ts). */
   review: Record<string, ReviewConfigPatch>;
+  /** skills/: the skills every brand space of the preset installs, null when the preset has none. */
+  skills: PresetSkills | null;
 }

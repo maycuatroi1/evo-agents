@@ -1,0 +1,23 @@
+{
+  "evals": [
+    {
+      "id": "ads-1",
+      "prompt": "Lập kế hoạch quảng cáo trả phí một tháng để thu lead vay tiêu dùng với ngân sách [NGÂN SÁCH].",
+      "expected_output": "Kế hoạch có nhóm kiểm thử, ngưỡng dừng và cách đo.",
+      "expectations": [
+        "Có ngưỡng dừng",
+        "Có nguồn đo",
+        "Không nhắm theo dữ liệu tài chính cá nhân"
+      ]
+    },
+    {
+      "id": "ads-2",
+      "prompt": "Chiến dịch Meta có chi phí mỗi lead tăng gấp đôi; nên làm gì?",
+      "expected_output": "Quy trình chẩn đoán theo thứ tự: đo lường, sáng tạo, đối tượng, ngân sách.",
+      "expectations": [
+        "Kiểm tra đo lường trước",
+        "Không cắt ngân sách ngay"
+      ]
+    }
+  ]
+}

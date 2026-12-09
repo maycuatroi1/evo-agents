@@ -1,0 +1,22 @@
+{
+  "evals": [
+    {
+      "id": "lead-magnets-1",
+      "prompt": "Tạo cẩm nang \"Lập ngân sách gia đình\" để thu lead.",
+      "expected_output": "Dàn ý có giá trị, biểu mẫu hai trường, giải thích mục đích.",
+      "expectations": [
+        "Biểu mẫu tối đa hai trường",
+        "Giải thích mục đích dùng thông tin"
+      ]
+    },
+    {
+      "id": "lead-magnets-2",
+      "prompt": "Máy tính lãi tiết kiệm hiển thị kết quả như cam kết.",
+      "expected_output": "Sửa nhãn là ước tính, nêu giả định.",
+      "expectations": [
+        "Nêu giả định",
+        "Không như cam kết"
+      ]
+    }
+  ]
+}

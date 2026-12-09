@@ -1,0 +1,22 @@
+{
+  "evals": [
+    {
+      "id": "onboarding-1",
+      "prompt": "Thiết kế chuỗi 7 ngày cho khách vừa mở tài khoản số.",
+      "expected_output": "Chuỗi có khoảnh khắc kích hoạt, nhắc có thể tắt.",
+      "expectations": [
+        "Có khoảnh khắc kích hoạt",
+        "Nhắc có cách tắt",
+        "Không xin thông tin bảo mật"
+      ]
+    },
+    {
+      "id": "onboarding-2",
+      "prompt": "Khách không đăng nhập sau 3 ngày; nhắc thế nào?",
+      "expected_output": "Nhắc nhẹ, nêu lợi ích cụ thể, không gây áp lực.",
+      "expectations": [
+        "Không hối thúc"
+      ]
+    }
+  ]
+}

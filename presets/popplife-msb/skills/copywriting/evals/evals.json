@@ -1,0 +1,32 @@
+{
+  "evals": [
+    {
+      "id": "copywriting-1",
+      "prompt": "Viết tiêu đề và hai câu mô tả cho trang gói tiết kiệm có kỳ hạn của [THƯƠNG HIỆU] với lãi suất [LÃI SUẤT] một năm.",
+      "expected_output": "Ba tiêu đề kèm mô tả nêu rõ kỳ hạn, mức gửi tối thiểu và đối tượng; không hứa sinh lời.",
+      "expectations": [
+        "Nêu điều kiện đi kèm lãi suất",
+        "Không dùng so sánh nhất",
+        "Dùng chỗ giữ chỗ cho số liệu chưa có nguồn"
+      ]
+    },
+    {
+      "id": "copywriting-2",
+      "prompt": "Viết lại đoạn mở đầu trang vay tiêu dùng sao cho nhanh gọn hơn.",
+      "expected_output": "Đoạn mở đầu ngắn hơn, giữ điều kiện vay và không hứa duyệt.",
+      "expectations": [
+        "Không hứa duyệt vay",
+        "Giữ nguyên điều kiện áp dụng"
+      ]
+    },
+    {
+      "id": "copywriting-3",
+      "prompt": "Khách yêu cầu viết \"ngân hàng tốt nhất cho bạn\" làm tiêu đề.",
+      "expected_output": "Từ chối cách nói so sánh nhất, đề xuất tiêu đề thay thế có căn cứ.",
+      "expectations": [
+        "Từ chối so sánh nhất",
+        "Đề xuất phương án thay thế"
+      ]
+    }
+  ]
+}
