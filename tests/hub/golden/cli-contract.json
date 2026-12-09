@@ -104081,7 +104081,7 @@
               "required": true,
               "schema": {
                 "type": "string",
-                "pattern": "^[A-Za-z0-9][A-Za-z0-9-]{0,38}$",
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,99}$",
                 "description": "a person's login",
                 "title": "Login"
               },
@@ -104176,7 +104176,7 @@
               "required": true,
               "schema": {
                 "type": "string",
-                "pattern": "^[A-Za-z0-9][A-Za-z0-9-]{0,38}$",
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,99}$",
                 "description": "a person's login",
                 "title": "Login"
               },
@@ -125948,7 +125948,7 @@
             "people": {
               "items": {
                 "type": "string",
-                "pattern": "^[A-Za-z0-9][A-Za-z0-9-]{0,38}$"
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,99}$"
               },
               "type": "array",
               "maxItems": 49,
@@ -127104,7 +127104,7 @@
           "properties": {
             "run_as": {
               "type": "string",
-              "pattern": "^[A-Za-z0-9][A-Za-z0-9-]{0,38}$",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,99}$",
               "title": "Run As",
               "description": "the member whose name its runs go under: a writer or an admin of the project"
             },
@@ -137336,7 +137336,7 @@
             "people": {
               "items": {
                 "type": "string",
-                "pattern": "^[A-Za-z0-9][A-Za-z0-9-]{0,38}$"
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,99}$"
               },
               "type": "array",
               "maxItems": 49,
