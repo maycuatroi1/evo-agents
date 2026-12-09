@@ -72,10 +72,13 @@ def cluster(tmp_path, kg_env):
     api, web, tools = tmp_path / "northwind-api", tmp_path / "lumen-web", tmp_path / "tools"
     for path in ("app/billing.py", "app/invoice.py", "app/__init__.py", "uv.lock", "config.json"):
         write(api / path, f"# {path}\nclass BillingRun:\n    invoice_total = 0\n")
+    write(
+        api / "app/invoice.py", "# app/invoice.py\nclass BillingRun:\n    invoice_total = 0\nclass InvoiceLine: ...\n"
+    )
     git(api, "init", "-q", "-b", "main")
     commit(api, "init")
     git(api, "checkout", "-q", "-b", "release")
-    write(api / "app/release_only.py", "RELEASE_FLAG = True\n")
+    write(api / "app/release_only.py", "RELEASE_FLAG = True\ninvoice_total = 1\n")
     commit(api, "release")
     git(api, "checkout", "-q", "main")
     write(api / "app/scratch.py", "untracked = 1\n")
@@ -281,6 +284,31 @@ def test_questions_from_sessions_name_the_files_opened_after_each_search(cluster
     assert billing["id"].startswith("session-") and len({q["id"] for q in found.questions}) == 2
     assert ks.session_questions(project, [projects], since=SINCE, slug=slug).questions == found.questions
     assert ev.parse_questions(json.dumps(q) for q in found.questions)[0].files[0] == ("northwind-api", "app/invoice.py")
+
+
+def test_a_session_answer_holds_a_term_and_comes_before_the_next_search_of_its_repo(cluster, tmp_path):
+    project, projects = cluster
+    api, root = tmp_path / "northwind-api", project.harness.root
+    git(api, "checkout", "-q", "release")
+    write(api / "app/ledger.py", "LEDGER_SEAL = 1\n")
+    commit(api, "ledger")
+    git(api, "checkout", "-q", "main")
+    transcript(
+        projects,
+        root,
+        [
+            bash(f"cd {api} && git grep -n RELEASE_FLAG release", root),
+            bash(f"cd {api} && git grep -n LEDGER_SEAL release", root),
+            read(f"{api}/app/ledger.py", root),
+            read(f"{api}/app/release_only.py", root),
+            bash(f"cd {api} && git grep -n ledger_seal", root),
+            read(f"{api}/app/billing.py", root),
+        ],
+    )
+
+    found = ks.session_questions(project, [projects], since=SINCE, slug=slug)
+    assert (found.searches, found.unanswered) == (3, 2)
+    assert [(q["question"], q["files"]) for q in found.questions] == [("LEDGER_SEAL", ["northwind-api:app/ledger.py"])]
 
 
 def test_eval_questions_command_prints_a_session_set_kg_eval_reads(cluster, tmp_path, capsys):
