@@ -759,3 +759,22 @@ def test_a_question_whose_basename_is_ambiguous_or_in_another_repo_stays_skipped
     ]
     assert commits.remapped == set()
     assert kg_health_eval.score(kept, skipped, 0, None)["remapped"] == 0
+
+
+def test_the_signal_row_is_the_holdout_row_and_never_the_all_questions_row_of_a_set_that_asked_holdout():
+    holdout_row = {"hit@5": 0.5, "tokens_per_file": 10.0}
+    methods_row = {"hit@5": 1.0, "tokens_per_file": 99.0}
+    methods = {"kg_search": methods_row}
+
+    present = {"holdout": {"kg_search": holdout_row}, "methods": methods, "set": {"holdout_asked": 3}}
+    assert kg_health_eval.signal_row(present) == holdout_row
+    assert kg_health_eval.hit_percent(present) == 50.0 and kg_health_eval.tokens_per_file(present) == 10.0
+
+    asked_none_scored = {"holdout": None, "methods": methods, "set": {"holdout_asked": 3}}
+    assert kg_health_eval.signal_row(asked_none_scored) is None
+    assert kg_health_eval.hit_percent(asked_none_scored) is None
+    assert kg_health_eval.tokens_per_file(asked_none_scored) is None
+
+    no_holdout_asked = {"holdout": None, "methods": methods, "set": {"holdout_asked": 0}}
+    assert kg_health_eval.signal_row(no_holdout_asked) == methods_row
+    assert kg_health_eval.signal_row({"methods": methods}) == methods_row
