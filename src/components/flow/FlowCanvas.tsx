@@ -150,7 +150,7 @@ export function FlowCanvas({
           position: { x: n.x, y: n.y },
           draggable: false,
           selectable: false,
-          data: { node: n, result: null, stale: true, estimate: 0, proposed: true, selected: false, thumb: null, hasIn: true, hasOut: n.kind !== "output" },
+          data: { node: n, result: null, stale: true, estimate: proposal?.estimates[n.id] ?? 0, proposed: true, selected: false, thumb: null, hasIn: true, hasOut: n.kind !== "output" },
           ariaLabel: `${t("flow.node.proposed")}: ${n.title}`,
         }),
       );

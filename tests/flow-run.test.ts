@@ -115,7 +115,7 @@ describe("runFlow", () => {
     expect(calls[0]!.prompt).toContain(`Copy: ${COPY}`);
     expect(calls[0]!.prompt).toContain('Keep the brand rule "No promised returns"');
     // Compose takes the lock's master as it is and the copy as written: no model is called for it.
-    expect(composed).toEqual([{ base: { kind: "sandbox", ref: "firefly/seed-1.png" }, logoAssetId: LOGO_ID, copy: [COPY], placement: "bottom-right", aspect: "4:5", title: "compose" }]);
+    expect(composed).toMatchObject([{ base: { kind: "sandbox", ref: "firefly/seed-1.png" }, logoAssetId: LOGO_ID, copy: [COPY], placement: "bottom-right", aspect: "4:5", title: "compose" }]);
     expect(out.nodes.check).toMatchObject({ status: "pass", findings: [expect.objectContaining({ ruleId: LOCK.id, outcome: "pass" }), expect.objectContaining({ ruleId: BAN.id, outcome: "pass" })] });
     expect(outputs).toHaveLength(1);
     expect(outputs[0]).toMatchObject({ format: "social", media: { kind: "asset" }, text: COPY });

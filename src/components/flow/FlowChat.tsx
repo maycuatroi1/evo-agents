@@ -9,7 +9,7 @@ import { useT } from "@/components/ui/PrefsProvider";
 import { AGENTS, type AgentId } from "@/lib/design/agents";
 import type { ChatItem } from "@/lib/video/thread";
 import { answeredText } from "@/lib/model/answered";
-import type { FlowProposalView } from "./types";
+import { usd, type FlowProposalView } from "./types";
 
 const isAgent = (name: string): name is AgentId => AGENTS.some((a) => a.id === name);
 
@@ -90,6 +90,7 @@ export function FlowChat({
               <p className="m-0 mt-1 text-xs text-ink-2">
                 {t("flow.proposal.counts", { nodes: p.ops.add.nodes.length, edges: p.ops.add.edges.length + p.ops.remove.length, edits: p.ops.edit.length })}
               </p>
+              <p className="m-0 mt-1 font-mono text-xs text-ink-2">{p.estimateUsd ? t("flow.proposal.cost", { cost: usd(p.estimateUsd) }) : t("flow.proposal.free")}</p>
               {p.by && (
                 <p className={`m-0 mt-1 text-xs ${p.by.path === "model" ? "text-ink-2" : "text-warn"}`}>
                   {t("answer.label")}: {answeredText(p.by, t)}

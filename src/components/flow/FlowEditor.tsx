@@ -13,9 +13,10 @@ import { FlowCanvas } from "./FlowCanvas";
 import { FlowChat } from "./FlowChat";
 import { FlowInspector } from "./FlowInspector";
 import { FlowRuns } from "./FlowRuns";
+import { FlowVersions } from "./FlowVersions";
 import { KIND_COLOR, KIND_GLYPH, usd, type FlowViewData } from "./types";
 
-type Tab = "canvas" | "runs";
+type Tab = "canvas" | "runs" | "versions";
 /** The pane a narrow screen shows: one at a time, the canvas by default. */
 type Pane = "chat" | "canvas" | "node";
 
@@ -180,6 +181,7 @@ export function FlowEditor({ id }: { id: string }) {
           options={[
             { value: "canvas", label: t("flow.tab.canvas") },
             { value: "runs", label: t("flow.tab.runs", { count: view.runs.length }) },
+            { value: "versions", label: t("flow.tab.versions", { count: view.versions.length }) },
           ]}
           onChange={setTab}
           size="sm"
@@ -200,7 +202,9 @@ export function FlowEditor({ id }: { id: string }) {
         </div>
       )}
 
-      {tab === "runs" ? (
+      {tab === "versions" ? (
+        <FlowVersions versions={view.versions} campaignId={view.campaign.id} />
+      ) : tab === "runs" ? (
         <FlowRuns runs={view.runs} />
       ) : (
         <>

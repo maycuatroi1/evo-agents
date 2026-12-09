@@ -19,6 +19,22 @@ export interface ComposeInput {
   logo: Embedded | null;
   copy: string[];
   placement: string;
+  /** The logo's width and its margin as shares of the shorter side, when the brand lock lays them down. */
+  logoSize?: number;
+  logoMargin?: number;
+}
+
+export const LOGO_SHARE = 0.2;
+
+/** The flat tone under a still that a sandbox stand-in leaves. */
+export const TONE_STAND_IN = "#1E2A44";
+
+/** Whether a tone reads as dark: the logo on it is the white file when the lock has one. */
+export function isDarkTone(tone: string): boolean {
+  const m = /^#([0-9a-fA-F]{2})([0-9a-fA-F]{2})([0-9a-fA-F]{2})$/.exec(tone);
+  if (!m) return false;
+  const [r, g, b] = [m[1]!, m[2]!, m[3]!].map((h) => parseInt(h, 16));
+  return (0.2126 * r! + 0.7152 * g! + 0.0722 * b!) / 255 < 0.5;
 }
 
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
@@ -43,8 +59,8 @@ export function wrap(text: string, max: number): string[] {
 
 export function composeSvg(input: ComposeInput): string {
   const [w, h] = SIZES[input.aspect] ?? SIZES["4:5"]!;
-  const safe = Math.round(Math.min(w, h) * SAFE_SHARE);
-  const logoW = Math.round(Math.min(w, h) * 0.2);
+  const safe = Math.round(Math.min(w, h) * (input.logoMargin ?? SAFE_SHARE));
+  const logoW = Math.round(Math.min(w, h) * (input.logoSize ?? LOGO_SHARE));
   const right = input.placement.endsWith("right");
   const top = input.placement.startsWith("top");
   const parts: string[] = [`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">`];

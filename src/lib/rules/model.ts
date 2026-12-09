@@ -31,8 +31,23 @@ export const CheckSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("kept_out"), label: z.string().trim().min(1).max(300) }),
   /** A question about the version's image, asked through a governed connector call. */
   z.object({ kind: z.literal("image"), label: z.string().trim().min(1).max(300), question: z.string().trim().min(1).max(500) }),
+  /** Where the master logo sits on a composed still: the corner, its width and its margin as shares of the shorter side, and the white file for dark tones. */
+  z.object({
+    kind: z.literal("logo_placement"),
+    label: z.string().trim().min(1).max(300),
+    zone: z.enum(["top-left", "top-right", "bottom-left", "bottom-right"]),
+    sizeShare: z.number().min(0.05).max(0.5),
+    marginShare: z.number().min(0).max(0.2),
+    whiteAssetId: z.string().uuid().optional(),
+  }),
 ]);
 export type Check = z.infer<typeof CheckSchema>;
+export type LogoPlacement = Extract<Check, { kind: "logo_placement" }>;
+
+/** The placement a brand lock lays down for its logo; none when the lock leaves it to the Flow node. */
+export function logoPlacementOf(rule: Pick<BrandRule, "checks">): LogoPlacement | null {
+  return rule.checks.find((c): c is LogoPlacement => c.kind === "logo_placement") ?? null;
+}
 
 export const TranslationSchema = z.object({
   subtype: z.enum(RULE_SUBTYPES),

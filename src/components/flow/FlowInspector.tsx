@@ -67,6 +67,17 @@ export function FlowInspector({
           </>
         )}
 
+        {node.kind === "text" && (
+          <>
+            <label className="mt-3 flex items-center gap-2 text-xs font-semibold text-ink-2" htmlFor="flow-node-write">
+              <input id="flow-node-write" type="checkbox" checked={!!c.write} disabled={!editable} onChange={(e) => onConfig({ write: e.target.checked })} />
+              {t("flow.field.write")}
+            </label>
+            <p className="m-0 mt-1 text-xs text-muted">{t(c.write ? "flow.field.writeNote" : "flow.field.asWritten")}</p>
+            {c.write && <p className="m-0 mt-1 font-mono text-xs text-ink-2">{t("flow.result.estimate", { cost: usd(view.estimates[node.id] ?? 0) })}</p>}
+          </>
+        )}
+
         {isModelKind(node.kind) && (
           <>
             <label className={LABEL} htmlFor="flow-node-model">
@@ -193,6 +204,17 @@ export function FlowInspector({
                     </option>
                   ))}
                 </select>
+                <label className={LABEL} htmlFor="flow-node-background">
+                  {t("flow.field.background")}
+                </label>
+                <select id="flow-node-background" className={FIELD} disabled={!editable} value={c.background ?? "auto"} onChange={(e) => onConfig({ background: e.target.value as NodeConfig["background"] })}>
+                  {(["auto", "light", "dark"] as const).map((b) => (
+                    <option key={b} value={b}>
+                      {t(`flow.background.${b}` as MessageKey)}
+                    </option>
+                  ))}
+                </select>
+                <p className="m-0 mt-2 text-xs text-muted">{t("flow.field.lockPlacement")}</p>
               </>
             )}
             <p className="m-0 mt-2 text-xs text-muted">{t("flow.compose.note")}</p>

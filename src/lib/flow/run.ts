@@ -1,10 +1,10 @@
 import type { RouteTarget } from "../connectors/registry";
 import type { CallResult } from "../connectors/service";
-import { appliesTo, checkVersion, type BrandRule, type Check, type ImageVerdict } from "../rules/model";
+import { appliesTo, checkVersion, logoPlacementOf, type BrandRule, type Check, type ImageVerdict } from "../rules/model";
 import type { ImageChecker, ImageReader } from "../rules/store";
 import { readImageAnswer } from "../rules/store";
 import type { Media, Settled } from "../video/timeline";
-import { SLOT_OF, inputsOf, nodeEstimate, outputOf, nodeHashes, runOrder, targetOf, type FlowGraph, type FlowNode, type ModelKind, type OutputTarget } from "./graph";
+import { SLOT_OF, TEXT_SLOT, inputsOf, nodeEstimate, outputOf, nodeHashes, runOrder, targetOf, type FlowGraph, type FlowNode, type ModelKind, type OutputTarget } from "./graph";
 
 // A run of a Flow: the nodes in dependency order, each model node as one governed call (brand locks, DLP, the route's
 // approvals, level and caps, the sandbox stand-in without a key), the checks on the space's brand rules, compose
@@ -96,6 +96,8 @@ export interface OutputWrite {
 
 export type OutputDone = { versionId: string; version: number } | { cutId: string } | { error: string; status?: number };
 
+export type WriteResult = { status: "ok"; text: string; taskId: string } | { status: "blocked" } | { status: "unavailable"; reason: string };
+
 export interface FlowRunDeps {
   /** One governed call: the space, the campaign, the person and the level are bound by the caller. */
   call(v: ModelCall): Promise<CallResult>;
@@ -104,7 +106,22 @@ export interface FlowRunDeps {
   /** Brand Guardian's image checks, on the hub; none without a hub project: image checks stay unchecked. */
   images?: { check: ImageChecker; read: ImageReader };
   /** Place the lock's master logo and the copy on a still, without a model: the composed asset's media. */
-  compose(v: { base: Media | null; logoAssetId: string | null; copy: string[]; placement: string; aspect: string; title: string }): Promise<Media>;
+  compose(v: {
+    base: Media | null;
+    logoAssetId: string | null;
+    /** The brand lock's white logo, for a dark tone; the master when the lock has none. */
+    whiteLogoAssetId?: string | null;
+    copy: string[];
+    placement: string;
+    /** The logo's width and margin as shares of the shorter side, when the lock lays them down. */
+    logoSize?: number | null;
+    logoMargin?: number | null;
+    background?: "auto" | "light" | "dark";
+    aspect: string;
+    title: string;
+  }): Promise<Media>;
+  /** A text node's copy written by the language model through the hub, after the DLP policy. */
+  write?(v: { slot: string; title: string; brief: string }): Promise<WriteResult>;
   /** Write an output: a deliverable version or the cut. */
   output(v: OutputWrite): Promise<OutputDone>;
   /** The long jobs among `ids` that settled since. */
@@ -274,9 +291,7 @@ const imagesOf = (ins: In[]) => ins.filter((x) => x.r.media && (x.node.kind === 
 async function runNode(g: FlowGraph, node: FlowNode, ins: In[], base: Base, deps: FlowRunDeps): Promise<NodeResult> {
   switch (node.kind) {
     case "text":
-      // The copy goes out as written: a node left empty stops the flow instead of shipping its title.
-      if (!(node.config.text ?? "").trim()) return { ...base, status: "failed", message: "the copy is empty: write the approved copy first" };
-      return { ...base, status: "done", text: node.config.text!.trim() };
+      return textNode(node, base, deps);
     case "rule":
     case "lock": {
       const rule = deps.rules.find((r) => r.id === node.config.ruleId);
@@ -297,6 +312,18 @@ async function runNode(g: FlowGraph, node: FlowNode, ins: In[], base: Base, deps
     case "output":
       return outputNode(node, ins, base, deps);
   }
+}
+
+async function textNode(node: FlowNode, base: Base, deps: FlowRunDeps): Promise<NodeResult> {
+  const brief = (node.config.text ?? "").trim();
+  // The copy goes out as written: a node left empty stops the flow instead of shipping its title.
+  if (!brief) return { ...base, status: "failed", message: node.config.write ? "the brief is empty: say what to write" : "the copy is empty: write the approved copy first" };
+  if (!node.config.write) return { ...base, status: "done", text: brief };
+  if (!deps.write) return { ...base, status: "failed", message: "no model is available to write the copy" };
+  const w = await deps.write({ slot: TEXT_SLOT, title: node.title, brief });
+  if (w.status === "blocked") return { ...base, status: "blocked", message: "blocked by the DLP policy", connector: "hub" };
+  if (w.status === "unavailable") return { ...base, status: "failed", message: `the model did not write the copy: ${w.reason}`, connector: "hub" };
+  return { ...base, status: "done", text: w.text, prompt: brief, connector: "hub", mode: "live", callId: w.taskId };
 }
 
 /** The prompt of a model node: its brief, the copy it reads and the rules it keeps, in that order. */
@@ -421,11 +448,17 @@ async function composeNode(g: FlowGraph, node: FlowNode, ins: In[], base: Base, 
   }
   const still = ins.find((x) => x.node.kind !== "lock" && x.node.kind !== "text" && x.r.media);
   // No model: the lock's master file as it is, the approved copy as it was written.
+  const rule = lock ? deps.rules.find((r) => r.id === lock.node.config.ruleId) : undefined;
+  const spec = rule ? logoPlacementOf(rule) : null;
   const media = await deps.compose({
     base: still?.r.media ?? null,
     logoAssetId: assetOf(lock?.r.media),
+    whiteLogoAssetId: spec?.whiteAssetId ?? null,
     copy,
-    placement: node.config.placement ?? "bottom-right",
+    placement: spec?.zone ?? node.config.placement ?? "bottom-right",
+    logoSize: spec?.sizeShare ?? null,
+    logoMargin: spec?.marginShare ?? null,
+    background: node.config.background ?? "auto",
     aspect: node.config.aspect ?? "4:5",
     title: node.title,
   });

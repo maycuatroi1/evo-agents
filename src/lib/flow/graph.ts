@@ -62,6 +62,10 @@ export const NodeConfig = z
     /** compose: a still with the lock's logo and the copy, or a cut of the video, stills and audio. */
     mode: z.enum(["image", "cut"]).optional(),
     placement: z.enum(PLACEMENTS).optional(),
+    /** text: the model writes the copy from this brief instead of the text going out as written. */
+    write: z.boolean().optional(),
+    /** compose: the tone under the logo; a dark one takes the lock's white logo when it has one. */
+    background: z.enum(["auto", "light", "dark"]).optional(),
     /** output: a deliverable version of this format, or the campaign's video cut. */
     format: z.enum(OUTPUT_TARGETS).optional(),
   })
@@ -343,8 +347,22 @@ export function targetOf(node: FlowNode, route: (slot: string) => RouteTarget | 
   return node.config.target ?? route(SLOT_OF[node.kind]);
 }
 
+/** The route slot a text node that writes its copy asks, through the hub's model gateway. */
+export const TEXT_SLOT = "copywriter.copy";
+
+const LANGUAGE_USD_PER_1K_TOKENS = 0.002;
+const WRITE_ANSWER_TOKENS = 400;
+const CHARS_PER_TOKEN = 4;
+
+/** What a language call is expected to cost: the prompt's tokens and a short answer at the list price per thousand. */
+export function languageEstimateUsd(prompt: string): number {
+  const tokens = Math.ceil(Array.from(prompt).length / CHARS_PER_TOKEN) + WRITE_ANSWER_TOKENS;
+  return Math.round((tokens / 1000) * LANGUAGE_USD_PER_1K_TOKENS * 10_000) / 10_000;
+}
+
 /** What a node's call is expected to cost, in USD, before it runs: nothing for a node that calls no model. */
 export function nodeEstimate(node: FlowNode, route?: (slot: string) => RouteTarget | null): number {
+  if (node.kind === "text") return node.config.write ? languageEstimateUsd(node.config.text || node.title) : 0;
   const t = targetOf(node, route);
   if (!t) return 0;
   return estimateUsd(t, { prompt: node.config.text ?? node.title, durationS: node.kind === "video" || node.kind === "music" ? (node.config.durationS ?? 8) : undefined });

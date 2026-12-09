@@ -15,7 +15,7 @@ import { bucket } from "../dam/bucket";
 import { presignDownload } from "../dam/s3";
 import type { HubCall } from "../dlp";
 import type { Translate } from "../i18n";
-import { answerLine, type AnsweredBy } from "../model/answer";
+import { answerLine, askModel, type AnsweredBy } from "../model/answer";
 import { brandImageAsk } from "../rules/checker";
 import type { BrandRule } from "../rules/model";
 import { asRule } from "../rules/store";
@@ -25,7 +25,7 @@ import { settledJobs } from "../video/jobs";
 import { changeCut, ensureCut } from "../video/store";
 import { FLOW_PREFIX, postExchange, videoChat } from "../video/thread";
 import { MAX_SHOT_MS, MIN_SHOT_MS, TimelineError, addShot, setMusic, setVoice, type Media } from "../video/timeline";
-import { composeSvg, type Embedded } from "./compose";
+import { TONE_STAND_IN, composeSvg, isDarkTone, type Embedded } from "./compose";
 import { MODEL_KINDS, SLOT_OF, flowEstimate, isModelKind, modelChoices, nodeEstimate, readGraph, staleNodes, targetOf, type FlowGraph, type ModelChoice, type ModelKind } from "./graph";
 import { proposeFlow } from "./model";
 import { ruleSignature, runFlow, settleResults, statusOf, type FlowRunDeps, type NodeResults, type OutputDone, type OutputWrite, type RunOutcome } from "./run";
@@ -111,6 +111,9 @@ async function writeOutput(d: Db, campaign: Campaign, actor: FlowActor, w: Outpu
   return made.ok ? { versionId: made.row.id, version: made.row.version } : { error: made.error, status: made.status };
 }
 
+const writeTask = (brief: string) =>
+  ["You are the Copywriter. Write the copy this brief asks for, in the language of the brief, ready to use as written.", 'Answer with one JSON object: {"text": "the copy"}.', "", "Brief:", brief].join("\n");
+
 export async function flowRunDeps(d: Db, campaign: Campaign, actor: FlowActor, rules: BrandRule[], store: ConnectorStore = pgConnectorStore(d)): Promise<FlowRunDeps> {
   const deps = serviceDeps(d, bucket, actor.hub);
   const route = await routesOf(store);
@@ -131,15 +134,42 @@ export async function flowRunDeps(d: Db, campaign: Campaign, actor: FlowActor, r
       }),
     rules,
     images: brandImageAsk(d, { spaceId: campaign.spaceId, spaceSlug: campaign.space, hubProject: campaign.hubProject }, actor.hub, actor.session.login, actor.memberId),
+    write: async (v) => {
+      const out = await askModel({
+        hub: actor.hub,
+        project: campaign.hubProject,
+        spaceSlug: campaign.space,
+        who: "copywriter",
+        title: `Copywriter: ${v.title}`.slice(0, 120),
+        task: writeTask(v.brief),
+        input: { surface: "flow", slot: v.slot },
+        check: (json) => {
+          const text = (json as { text?: unknown } | null)?.text;
+          return typeof text === "string" && text.trim() ? text.trim().slice(0, 4000) : null;
+        },
+      });
+      if (out.ok) return { status: "ok", text: out.value, taskId: out.by.taskId };
+      return out.by.reason === "blocked" ? { status: "blocked" } : { status: "unavailable", reason: out.by.detail ?? out.by.reason };
+    },
     compose: async (v) => {
+      const dark = v.background === "dark" || ((v.background ?? "auto") === "auto" && v.base?.kind !== "asset" && isDarkTone(TONE_STAND_IN));
+      const logoAssetId = dark && v.whiteLogoAssetId ? v.whiteLogoAssetId : v.logoAssetId;
       // An asset whose usage rights ran out enters no flow: not as the base, not as the lock's master.
-      const inputs = [v.base?.kind === "asset" ? v.base.assetId : null, v.logoAssetId ?? null].filter((id): id is string => !!id);
+      const inputs = [v.base?.kind === "asset" ? v.base.assetId : null, logoAssetId].filter((id): id is string => !!id);
       const unusable = inputs.length ? await unusableAssets(d, campaign.spaceId, inputs) : [];
       if (unusable.length) return { kind: "failed", error: unusable.map((u) => u.reason).join("; ") } satisfies Media;
       const base = v.base?.kind === "asset" ? await readAsset(d, campaign.spaceId, v.base.assetId) : null;
-      const logo = v.logoAssetId ? await readAsset(d, campaign.spaceId, v.logoAssetId) : null;
-      if (v.logoAssetId && !logo) return { kind: "failed", error: "the brand lock's master file could not be read" } satisfies Media;
-      const svg = composeSvg({ aspect: v.aspect, base: base ?? { tone: "#1E2A44", label: v.title }, logo, copy: v.copy, placement: v.placement });
+      const logo = logoAssetId ? await readAsset(d, campaign.spaceId, logoAssetId) : null;
+      if (logoAssetId && !logo) return { kind: "failed", error: "the brand lock's master file could not be read" } satisfies Media;
+      const svg = composeSvg({
+        aspect: v.aspect,
+        base: base ?? { tone: TONE_STAND_IN, label: v.title },
+        logo,
+        copy: v.copy,
+        placement: v.placement,
+        ...(v.logoSize != null ? { logoSize: v.logoSize } : {}),
+        ...(v.logoMargin != null ? { logoMargin: v.logoMargin } : {}),
+      });
       const [id] = await deps.ingest([{ kind: "bytes", bytes: new TextEncoder().encode(svg), contentType: "image/svg+xml" }], { spaceId: campaign.spaceId, memberId: actor.memberId, name: "flow-compose" });
       return { kind: "asset", assetId: id! };
     },
@@ -148,6 +178,19 @@ export async function flowRunDeps(d: Db, campaign: Campaign, actor: FlowActor, r
     route,
     campaignId: campaign.id,
   };
+}
+
+/** The deliverable versions and cuts the flow's outputs wrote, newest first, each with the run that made it. */
+export function versionsOf(graph: FlowGraph, runs: { id: string; createdAt: Date | string; by: string; revision: number; nodes: unknown }[]) {
+  const out: { runId: string; at: string; by: string; revision: number; nodeId: string; title: string; format: string; versionId: string | null; version: number | null; cutId: string | null; message: string | null }[] = [];
+  for (const run of runs) {
+    for (const [nodeId, r] of Object.entries(run.nodes as NodeResults)) {
+      const node = graph.nodes.find((n) => n.id === nodeId);
+      if (!node || node.kind !== "output" || r.reused || (!r.versionId && !r.cutId)) continue;
+      out.push({ runId: run.id, at: new Date(run.createdAt).toISOString(), by: run.by, revision: run.revision, nodeId, title: node.title, format: node.config.format ?? "social", versionId: r.versionId ?? null, version: r.version ?? null, cutId: r.cutId ?? null, message: r.message ?? null });
+    }
+  }
+  return out;
 }
 
 /** One run of the flow as it is now, kept as a row of the run history with each node's result. */
@@ -298,7 +341,12 @@ export async function flowView(d: Db, campaign: Campaign, actor: FlowActor, stor
     routes: routeOf,
     rules: rules.map((r) => ({ id: r.id, kind: r.kind, subtype: r.subtype, title: r.title, text: r.text, onViolation: r.onViolation, status: r.status, scope: r.scope, checks: r.checks.map((c) => ({ kind: c.kind, label: c.label })), assetIds: r.assetIds })),
     runs: runs.map(({ nodes, made, ...r }) => ({ ...r, made: made.length, nodes: Object.fromEntries(Object.entries(nodes as unknown as NodeResults).map(([id, x]) => [id, { status: x.status, costUsd: x.costUsd, reused: !!x.reused }])) })),
-    proposals,
+    proposals: proposals.map((p) => ({
+      ...p,
+      estimateUsd: flowEstimate({ nodes: p.ops.add.nodes, edges: [] }, route),
+      estimates: Object.fromEntries(p.ops.add.nodes.map((n) => [n.id, nodeEstimate(n, route)])) as Record<string, number>,
+    })),
+    versions: versionsOf(graph, runs),
     chat,
     urls,
   };
