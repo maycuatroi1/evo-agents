@@ -14,6 +14,7 @@ from tests.worker.test_runtimes import (
     _context,
     _result,
     _samples,
+    cli_command,
     codex_turn_samples,
     needs,
 )
@@ -29,9 +30,7 @@ def claude(tmp_path, behaviour, *, spent_usd: float = 0.0, spent_seconds: float 
 
 
 def command_of(adapter) -> list[str]:
-    from claude_agent_sdk._internal.transport.subprocess_cli import SubprocessCLITransport
-
-    return SubprocessCLITransport(prompt="", options=adapter.options)._build_command()
+    return cli_command(adapter.options)
 
 
 def flag(command: list[str], name: str) -> str | None:

@@ -56,6 +56,13 @@ def _script(path: Path, body: str) -> Path:
     return path
 
 
+def cli_command(options) -> list[str]:
+    from claude_agent_sdk._internal.transport.subprocess_cli import SubprocessCLITransport
+
+    built = SubprocessCLITransport(prompt="", options=options)._build_command()
+    return [part for arg in built for part in (arg.split("=", 1) if arg.startswith("--") else [arg])]
+
+
 def needs(module: str):
     return pytest.importorskip(module, reason="the worker extra is not installed")
 
@@ -395,12 +402,10 @@ def test_claude_code_runs_with_full_permissions_in_the_worktree_under_the_daemon
         "exclude_dynamic_sections": True,
     }
     assert "CLAUDECODE" not in options.env, "the agent is no child of a Claude Code session the daemon runs in"
-    from claude_agent_sdk._internal.transport.subprocess_cli import SubprocessCLITransport
-
-    command = SubprocessCLITransport(prompt="", options=options)._build_command()
+    command = cli_command(options)
     assert command[0] == options.cli_path and "--permission-mode" in command
     assert command[command.index("--permission-mode") + 1] == "bypassPermissions"
-    assert f"--session-id={session}" in command and "--append-system-prompt" in command
+    assert command[command.index("--session-id") + 1] == session and "--append-system-prompt" in command
     assert not Path(options.cli_path).exists(), "the launcher is removed with the run"
     assert adapter.cli.log == [("control", "initialize"), ("user", PROMPT), ("result", "SECOND"), ("end_input",)]
 
@@ -664,11 +669,9 @@ def test_claude_resumes_the_runs_session_instead_of_making_one(tmp_path):
 
 def test_claude_code_runs_on_the_model_of_the_run_else_the_environments(tmp_path):
     needs("claude_agent_sdk")
-    from claude_agent_sdk._internal.transport.subprocess_cli import SubprocessCLITransport
-
     def model_flag(adapter) -> tuple[str | None, str | None]:
         options = adapter.build_options("/opt/bin/claude")
-        command = SubprocessCLITransport(prompt="", options=options)._build_command()
+        command = cli_command(options)
         return options.model, command[command.index("--model") + 1] if "--model" in command else None
 
     variable = {"EVO_WORKER_CLAUDE_CODE_MODEL": "sonnet"}
@@ -680,10 +683,8 @@ def test_claude_code_runs_on_the_model_of_the_run_else_the_environments(tmp_path
 
 def test_claude_code_runs_commit_without_a_co_author_trailer_whatever_the_machines_settings(tmp_path):
     needs("claude_agent_sdk")
-    from claude_agent_sdk._internal.transport.subprocess_cli import SubprocessCLITransport
-
     options = _claude(tmp_path, _samples).build_options("/opt/bin/claude")
-    command = SubprocessCLITransport(prompt="", options=options)._build_command()
+    command = cli_command(options)
     settings = json.loads(command[command.index("--settings") + 1])
     assert settings == {"attribution": {"commit": "", "pr": ""}}, "flag settings win over the owner's"
 
