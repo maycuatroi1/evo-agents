@@ -1557,7 +1557,10 @@ runtime `hub` too, and the same job takes it as one turn, with no chat:
   and the data loss prevention policy are a chat turn's. The task, its input and its assets are all new to the
   provider, so they alone count and block.
 - The prompt is the profile's instructions and a short "On the hub" section for a task, then the task with its input
-  and the asset URIs. No inbox joins, and the turn has no way to read an asset.
+  and the asset URIs. No inbox joins, and the turn has no tool to read an asset. The hub itself fetches up to 4 https
+  assets whose path ends in `.png`, `.jpg`, `.jpeg`, `.webp` or `.gif`, each at most 5 MB from a host whose every
+  address is public, and attaches them to the prompt as image content (a data URL in an `image_url` part, which the
+  text DLP policy does not read); an `# Images` section says which were attached and why the others were not.
 - The tools are `kg_search` and `memory_write`, the ones that need no thread, and `skill_read` with the section
   `# Skills` as a chat turn gets them; a call of another is answered as a tool the turn does not have.
 - The model's last answer, masked as a reply is, becomes the run's evidence, after a line naming the run on the hub,
