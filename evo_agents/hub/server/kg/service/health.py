@@ -44,6 +44,7 @@ from evo_agents.hub.server.project_registry.models.projects import ProjectAccess
 from evo_agents.hub.server.project_registry.service.access import project_access
 from evo_agents.hub.server.runs.service.views import visible_plans
 from evo_agents.hub.server.security import MACHINE, Principal
+from evo_agents.infra.times import instant
 from evo_agents.kg import health as graph_health
 from evo_agents.kg.views import review as kg_review
 
@@ -100,6 +101,12 @@ async def _forge(app, token: str, owner: str, name: str, commit: str | None) -> 
     return found
 
 
+def _unread_since(compared: dict) -> str | None:
+    dated = [(instant(text), text) for text in (compared.get("oldest"), compared.get("base_date"))]
+    known = [(when, text) for when, text in dated if when is not None and when.tzinfo is not None]
+    return max(known)[1] if known else None
+
+
 async def measure_source(app, source: dict, held, origin: str | None, now: datetime) -> dict:
     entry = _source_entry(source, held)
     found = github_repo(origin) if isinstance(origin, str) and origin else None
@@ -128,7 +135,7 @@ async def measure_source(app, source: dict, held, origin: str | None, now: datet
         if compared["ahead_by"] == 0:
             entry["lag_hours"] = 0.0
         else:
-            entry["lag_hours"] = kg_coverage.lag_hours(compared["oldest"], now)
+            entry["lag_hours"] = kg_coverage.lag_hours(_unread_since(compared), now)
     why = [read["compare_why"]] if read.get("compare_why") else []
     if not held.read_commit:
         why.append("the build names no commit this source read")

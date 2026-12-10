@@ -272,6 +272,23 @@ def test_a_commit_github_does_not_know_and_a_hub_without_its_app_say_why(world):
     assert code["why"] == kg_health.NO_APP and code["commit"] == "f" * 40 and code["graph_files"] == 4
 
 
+def test_lag_counts_from_the_read_commit_when_an_unread_commit_is_dated_before_it(world):  # noqa: F811
+    graph_of(world)
+    based = "2026-10-08T04:00:00Z"
+    world.github.repos[(MINE.lower(), "evo-agents")].history[:2] = [(C1, based), (C2, T1)]
+    assert measured(world) == {"measured": 1}
+    code = health_rows(world.db)[-1][2]["sources"][0]
+    since = datetime.fromisoformat(based)
+    assert code["behind"] == 2 and code["lag_hours"] == (MEASURED - since).total_seconds() / 3600
+
+
+def test_a_source_with_no_unread_commit_has_no_lag(world):  # noqa: F811
+    graph_of(world, commit_read=C3)
+    assert measured(world) == {"measured": 1}
+    code = health_rows(world.db)[-1][2]["sources"][0]
+    assert code["behind"] == 0 and code["lag_hours"] == 0.0
+
+
 def test_a_measure_that_fails_is_kept_with_its_error_and_tried_again_within_the_hour(world, monkeypatch):  # noqa: F811
     graph_of(world)
 
