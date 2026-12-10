@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import base64
 import dataclasses
 import json
 
@@ -17,6 +18,7 @@ from sqlalchemy.dialects.postgresql import JSONB
 
 from evo_agents.hub import chat_runs
 from evo_agents.hub.jobs import HUB_TURN
+from evo_agents.hub.server import public_endpoint
 from evo_agents.hub.server.accounts.service import pool_runs as pool_accounts
 from evo_agents.hub.server.agents.service import tasking as agent_tasking
 from evo_agents.hub.server.hub_runtime import core as hub_runtime
@@ -486,6 +488,44 @@ def test_a_task_run_of_a_hub_agent_fails_when_it_takes_no_turn_runs_out_of_round
     assert turn(client, gateway, raising)["state"] == "failed"
     assert task_view(client, hub["owner"], raising)["error"] == "the hub runtime failed: RuntimeError"
     assert sql(hub_db, select(tables.chat_messages.c.id)) == []
+
+
+def test_a_task_run_of_a_hub_agent_sees_the_images_among_its_assets_as_image_content(
+    client, hub, hub_db, gateway, helper, monkeypatch
+):
+    png = b"\x89PNG\r\n\x1a\n" + bytes(64)
+    media = "media.lumenops.example"
+    fetched: list[str] = []
+
+    async def resolve(_host: str, _port: int) -> list[str]:
+        return ["93.184.215.14"]
+
+    def serving(request: httpx.Request) -> httpx.Response:
+        if request.headers.get("host") != media:
+            return gateway(request)
+        fetched.append(request.url.path)
+        return httpx.Response(200, content=png if request.url.path == "/kv.png" else b"<svg/>")
+
+    monkeypatch.setattr(public_endpoint, "system_resolver", resolve)
+    assets = [
+        f"https://{media}/kv.png?X-Amz-Signature=abc",
+        f"https://{media}/drawn.jpg",
+        "https://10.0.0.5/inside.png",
+        "https://assets.lumenops.example/kb.pdf",
+    ]
+    run_id = hand_task(client, hub["owner"], assets=assets)["task_id"]
+    gateway.script = [{"content": "PASS"}]
+    assert turn(client, serving, run_id)["state"] == "done"
+    assert fetched == ["/kv.png", "/drawn.jpg"]
+    text, image = gateway.asked[0]["messages"][1]["content"]
+    assert image == {
+        "type": "image_url",
+        "image_url": {"url": f"data:image/png;base64,{base64.b64encode(png).decode()}"},
+    }
+    assert f"- https://{media}/kv.png: attached as image 1" in text["text"]
+    assert f"https://{media}/drawn.jpg: not attached, it is not" in text["text"]
+    assert "https://10.0.0.5/inside.png: not attached, the hub could not read it" in text["text"]
+    assert "kb.pdf: " not in text["text"]
 
 
 def test_a_hub_agent_lists_and_reads_the_skills_its_skill_axis_allows_in_chat_and_task_runs(

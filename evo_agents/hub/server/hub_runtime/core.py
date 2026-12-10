@@ -27,6 +27,7 @@ from evo_agents.hub.server.gateway.service.leases import used_with
 from evo_agents.hub.server.hub_admin.models.dlp_policy import Blocked
 from evo_agents.hub.server.hub_admin.service.dlp_policy import Call, enforce_json
 from evo_agents.hub.server.hub_runtime import events as hub_run_events
+from evo_agents.hub.server.hub_runtime import images as hub_images
 from evo_agents.hub.server.hub_runtime import tools as hub_tools
 from evo_agents.hub.server.notifications.service.notifier import NOTIFIER
 from evo_agents.hub.server.orchestrator.service import threads as orchestrator
@@ -331,7 +332,7 @@ async def _connections(client: GatewayClient, engine: AsyncEngine, held: Held) -
     return reach, None if reach else f"no provider account of {held.prefix} has an active connection at the gateway"
 
 
-async def _prompt(engine: AsyncEngine, held: Held, listed: str = "") -> tuple[list[dict], list[str]]:
+async def _prompt(engine: AsyncEngine, held: Held, listed: str = "") -> tuple[list[dict], list[str], list[str]]:
     if held.kind == TASK:
         return await _task_prompt(engine, held, listed)
     cm = tables.chat_messages
@@ -345,10 +346,10 @@ async def _prompt(engine: AsyncEngine, held: Held, listed: str = "") -> tuple[li
         inbox = await _take_inbox(conn, held.run_id)
     system = "\n\n".join(part for part in (profile.instructions.strip(), ON_HUB, listed) if part)
     messages = [{"role": "system", "content": system}, {"role": "user", "content": "\n\n".join([text, *inbox])}]
-    return messages, [woke or "", *inbox]
+    return messages, [woke or "", *inbox], []
 
 
-async def _task_prompt(engine: AsyncEngine, held: Held, listed: str = "") -> tuple[list[dict], list[str]]:
+async def _task_prompt(engine: AsyncEngine, held: Held, listed: str = "") -> tuple[list[dict], list[str], list[str]]:
     r, u, m = tables.runs, tables.users, tables.member_tasks
     async with engine.begin() as conn:
         profile = await by_id(conn, held.profile_id)
@@ -359,17 +360,18 @@ async def _task_prompt(engine: AsyncEngine, held: Held, listed: str = "") -> tup
         given = (await conn.execute(select(m.c.input, m.c.assets).where(m.c.task_id == task_id))).one_or_none()
         rules_block = await with_rules(conn, held.run_id, "")
     agent = {"handle": profile.handle, "name": profile.name, "project": profile.project}
+    assets = list(given.assets) if given is not None else []
     text = task_runs.build_member_task_prompt(
         agent={**agent, "description": profile.description},
         login=row.login,
         task=row.request or "",
         data=dict(given.input) if given is not None else {},
-        assets=list(given.assets) if given is not None else [],
+        assets=assets,
         on_hub=True,
     )
     text = text.rstrip("\n") + "\n\n" + rules_block.lstrip("\n") if rules_block.strip() else text
     system = "\n\n".join(part for part in (profile.instructions.strip(), ON_HUB_TASK, listed) if part)
-    return [{"role": "system", "content": system}, {"role": "user", "content": text}], [text]
+    return [{"role": "system", "content": system}, {"role": "user", "content": text}], [text], assets
 
 
 async def _take_inbox(conn, run_id: int) -> list[str]:
@@ -403,7 +405,13 @@ class _Loop:
 
 
 async def _rounds(
-    client, key: str, held: Held, turn: hub_tools.Turn, messages: list[dict], fresh: list[str] | None = None
+    client,
+    key: str,
+    held: Held,
+    turn: hub_tools.Turn,
+    messages: list[dict],
+    fresh: list[str] | None = None,
+    images: hub_images.Attached | None = None,
 ) -> _Loop:
     found = _Loop({"input": 0, "output": 0})
     deadline = time.monotonic() + TURN_SECONDS
@@ -414,7 +422,8 @@ async def _rounds(
         sent = await enforce_json(turn.engine, held.project_id, "hub_runtime", sent, call=call, fresh=fresh)
         messages[:] = sent["messages"]
         fresh = None
-        body = {"model": held.model, "messages": messages, "tools": hub_tools.offered(turn.names)}
+        shown = hub_images.with_images(messages, images)
+        body = {"model": held.model, "messages": shown, "tools": hub_tools.offered(turn.names)}
         data = await _answer(client, key, body, deadline - time.monotonic())
         usage = data.get("usage") or {}
         found.tokens["input"] += int(usage.get("prompt_tokens") or 0)
@@ -502,7 +511,7 @@ async def _spent(engine: AsyncEngine, client: GatewayClient, held: Held, key_id:
     return cost
 
 
-async def _converse(engine, config, blobs, sealer, held: Held, client: GatewayClient) -> dict:
+async def _converse(engine, config, blobs, sealer, held: Held, client: GatewayClient, transport=None) -> dict:
     reach, why = await _connections(client, engine, held)
     if not reach:
         return {"state": await _no_turn(engine, held, f"I cannot answer on the hub: {why}.", why or "")}
@@ -513,8 +522,10 @@ async def _converse(engine, config, blobs, sealer, held: Held, client: GatewayCl
     expires = datetime.now(UTC) + timedelta(seconds=TURN_SECONDS + KEY_GRACE_SECONDS)
     key = await client.create_key(KEY_NAME.format(run_id=held.run_id), reach, expires)
     try:
-        messages, fresh = await _prompt(engine, held, hub_tools.skills_prompt(listed))
-        found = await _rounds(client, key.value.get_secret_value(), held, turn, messages, fresh)
+        messages, fresh, assets = await _prompt(engine, held, hub_tools.skills_prompt(listed))
+        images = await hub_images.attach(assets, transport=transport)
+        messages[-1]["content"] += images.prompt()
+        found = await _rounds(client, key.value.get_secret_value(), held, turn, messages, fresh, images)
         cost = await _spent(engine, client, held, key.id, found)
         if found.exhausted:
             await orchestrator.on_rounds(engine, held.run_id, found.rounds)
@@ -550,7 +561,7 @@ async def take_turn(engine: AsyncEngine, config, blobs, sealer, run_id: int, *, 
             capped = await daily_problem(conn, run_id)
         if capped is not None:
             return {"run_id": run_id, "state": await _no_turn(engine, held, f"I take no turn now: {capped}.", capped)}
-        return {"run_id": run_id, **await _converse(engine, config, blobs, sealer, held, client)}
+        return {"run_id": run_id, **await _converse(engine, config, blobs, sealer, held, client, transport)}
     except (GatewayOff, GatewayError, TimeoutError) as exc:
         await _fail(engine, run_id, f"the hub runtime failed: {exc or type(exc).__name__}")
         return {"run_id": run_id, "state": "failed"}
