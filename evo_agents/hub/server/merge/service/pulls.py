@@ -171,12 +171,14 @@ async def compare(app: GitHubApp, token: str, owner: str, repo: str, base: str, 
     oldest = ((first.get("commit") or {}).get("committer") or {}).get("date")
     ahead, behind = data.get("ahead_by"), data.get("behind_by")
     merge_base = (data.get("merge_base_commit") or {}).get("sha")
+    base_date = (((data.get("base_commit") or {}).get("commit") or {}).get("committer") or {}).get("date")
     return {
         "status": data.get("status") if isinstance(data.get("status"), str) else None,
         "ahead_by": ahead if type(ahead) is int else None,
         "behind_by": behind if type(behind) is int else None,
         "oldest": oldest if isinstance(oldest, str) else None,
         "merge_base": merge_base if isinstance(merge_base, str) else None,
+        "base_date": base_date if isinstance(base_date, str) else None,
     }
 
 

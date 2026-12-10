@@ -842,7 +842,8 @@ class FakeGitHub:
             ]
             found = {"status": status, "ahead_by": ahead, "behind_by": behind, "commits": commits}
             found["total_commits"] = ahead
-            return 200, {**found, "merge_base_commit": {"sha": shas[min(low, high)]}}
+            base_commit = {"sha": base, "commit": {"committer": {"date": repo.history[low][1]}}}
+            return 200, {**found, "merge_base_commit": {"sha": shas[min(low, high)]}, "base_commit": base_commit}
         if method == "GET" and rest[:1] == ["contents"] and len(rest) >= 2:
             _, _, refused = need("contents", "read")
             if refused:
