@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections import Counter
 from urllib.parse import quote
 
 from sqlalchemy.ext.asyncio import AsyncConnection
@@ -52,17 +53,25 @@ def document_item(
     return item
 
 
+def left_out(found: dict[str, typed.Declared], frame: typed.Frame, project: str) -> list[str]:
+    counted = Counter(problem for d in found.values() for problem in typed.problems(d, frame, project))
+    return [f"{problem} ({count} document(s))" for problem, count in sorted(counted.items())]
+
+
 async def read(conn: AsyncConnection, source: str, project_id: int, project: str, base_url: str | None = None) -> dict:
     page = (base_url, project) if base_url else None
     rows = await repository.kg_documents(conn, project_id)
     frame = typed.Frame.of(*await repository.kg_frame(conn, project_id))
     found = {row.slug: typed.declared(row.body, frame) for row in rows if row.format != "html"}
+    problems = left_out(found, frame, project)
     kinds = {slug: typed.node_id(source, d.kind, slug) for slug, d in found.items() if d.kind is not None}
     rows = [row for row in rows if not (row.slug in found and found[row.slug].closed)]
     items = [
         document_item(source, row, page, (found[row.slug], frame) if row.slug in found else None, kinds) for row in rows
     ]
     answer: dict = {"items": items, "identifiers": []}
+    if problems:
+        answer["problems"] = problems
     if rows:
         newest = max(rows, key=lambda row: (row.updated_at, row.slug))
         answer["cursor"] = {"item": f"{source}:{DOCUMENT}:{newest.slug}", "at": utc_text(newest.updated_at)}
@@ -78,4 +87,4 @@ async def kg_source(params: dict, context: CoreContext) -> dict:
         return await read(conn, params["source"], context.project_id, context.project or params["project"], base_url)
 
 
-__all__ = ["DOCUMENT", "document_item", "document_url", "kg_source", "read"]
+__all__ = ["DOCUMENT", "document_item", "document_url", "kg_source", "left_out", "read"]

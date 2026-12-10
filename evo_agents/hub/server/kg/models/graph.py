@@ -81,6 +81,11 @@ class Build(BaseModel):
     nodes: int | None
     edges: int | None
     error: str | None
+    problems: list[str] = Field(
+        default_factory=list,
+        description="what a succeeded build left out of the graph and how to fix it, such as a type a document "
+        "declares that the project's ontology does not add (kg_builds.coverage.problems)",
+    )
     queued_at: datetime
     started_at: datetime | None
     finished_at: datetime | None

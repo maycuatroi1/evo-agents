@@ -9629,7 +9629,8 @@
           "document",
           "version",
           "created",
-          "changed"
+          "changed",
+          "warnings"
         ],
         "schema": "DocsSaved"
       }
@@ -130822,6 +130823,14 @@
               ],
               "title": "Error"
             },
+            "problems": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array",
+              "title": "Problems",
+              "description": "what a succeeded build left out of the graph and how to fix it, such as a type a document declares that the project's ontology does not add (kg_builds.coverage.problems)"
+            },
             "queued_at": {
               "type": "string",
               "format": "date-time",
@@ -145250,6 +145259,14 @@
               "type": "boolean",
               "title": "Changed",
               "description": "false when the save changed nothing and no version was written"
+            },
+            "warnings": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array",
+              "title": "Warnings",
+              "description": "what the knowledge graph leaves out of the document's YAML block, such as a type the project's ontology does not add, and how to fix it; the save stands"
             }
           },
           "type": "object",

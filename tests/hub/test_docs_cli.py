@@ -46,7 +46,8 @@ def test_the_docs_commands_are_in_the_contract():
     assert [p["metavar"] for p in put["positionals"]] == ["FILE"]
     flags = ["--project", "--slug", "--title", "--summary", "--base", "--label", "--json"]
     assert [o["flags"][0] for o in put["options"]] == flags
-    assert (put["json"]["schema"], put["json"]["keys"]) == ("DocsSaved", ["document", "version", "created", "changed"])
+    keys = ["document", "version", "created", "changed", "warnings"]
+    assert (put["json"]["schema"], put["json"]["keys"]) == ("DocsSaved", keys)
 
 
 def files(root: Path) -> Path:
@@ -155,6 +156,18 @@ def test_docs_put_show_and_history_from_the_command_line(hub, monkeypatch, capsy
     assert (out / "coordination-guide.md").read_text(encoding="utf-8").startswith("# Coordination guide\n\nRead the")
     refused = docs(hub, monkeypatch, capsys, "eve", "put", str(guide))
     assert refused.code == 1 and "writer role" in refused.err
+
+
+@needs_pg
+def test_docs_put_warns_of_a_type_the_project_has_no_ontology_for_and_saves_it(hub, monkeypatch, capsys, tmp_path):
+    brief = tmp_path / "lumen-brief.md"
+    brief.write_text("---\ntype: Brief\n---\n# Lumen brief\n\nMakers first.\n", encoding="utf-8")
+    saved = ok(docs(hub, monkeypatch, capsys, "alice", "put", str(brief)))
+    assert saved.out == "lumen-brief version 1: created, with 0 image(s).\n"
+    assert saved.err.startswith("warning: type Brief is left out of the graph: project evo-agents has no ontology")
+    assert "ontology.yaml with node kind Brief" in saved.err and "`evo-agents hub kg push`" in saved.err
+    again = as_json(docs(hub, monkeypatch, capsys, "alice", "put", str(brief), "--json"))
+    assert (again["changed"], len(again["warnings"])) == (False, 1)
 
 
 @needs_pg

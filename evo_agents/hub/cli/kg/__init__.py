@@ -101,9 +101,19 @@ def _counts(build: dict) -> str:
     return f"{build['nodes']} nodes, {build['edges']} edges"
 
 
+def _problems_note(build: dict) -> str:
+    problems = build.get("problems") or []
+    return f", {len(problems)} problem(s): evo-agents hub kg health" if problems else ""
+
+
+def _problem_lines(build_id, problems: list[str]) -> View:
+    return Stderr(Text(f"build {build_id} left out of the graph:", *(f"  {problem}" for problem in problems)))
+
+
 def _build_row(build: dict) -> tuple:
     succeeded = build["status"] == "succeeded"
-    outcome = build.get("error") or (f"{_counts(build)}{_artifact_note(build)}" if succeeded else "")
+    note = f"{_artifact_note(build)}{_problems_note(build)}"
+    outcome = build.get("error") or (f"{_counts(build)}{note}" if succeeded else "")
     return (
         build["id"],
         build["status"],
@@ -159,6 +169,8 @@ class KgBuild(HubCommand):
         parts: list[View] = [Text(f"{verb} build {build['id']} of project {ctx.project}: {build['status']}.")]
         if build["status"] == "succeeded":
             parts.append(Text(f"{_counts(build)}, content {build['content_hash']}{_artifact_note(build)}"))
+            if build.get("problems"):
+                parts.append(_problem_lines(build["id"], build["problems"]))
         elif build["status"] == "failed":
             parts.append(Stderr(Text(f"error: {build['error']}")))
         status = 1 if build["status"] == "failed" else 0
@@ -214,13 +226,17 @@ class KgHealth(HubCommand):
     def run(self, ctx: HubContext) -> Result:
         found = GraphHealth(ctx.hub, ctx.project).measures(ctx.args.limit)
         if not found["measures"]:
-            return Result(
-                found,
-                Text(
-                    f"the hub has not measured the graph of project {ctx.project} yet: curator.collect does, every 6 hours"
-                ),
+            waiting = Text(
+                f"the hub has not measured the graph of project {ctx.project} yet: curator.collect does, every 6 hours"
             )
-        return Result(found, self.measured(found))
+            return Result(found, Views(waiting, *self.left_out(found)))
+        return Result(found, Views(self.measured(found), *self.left_out(found)))
+
+    @staticmethod
+    def left_out(found: dict) -> list[View]:
+        newest = found["builds"][0] if found["builds"] else {}
+        problems = (newest.get("coverage") or {}).get("problems") or []
+        return [_problem_lines(newest["id"], problems)] if problems else []
 
     def measured(self, found: dict) -> View:
         latest = found["measures"][0]

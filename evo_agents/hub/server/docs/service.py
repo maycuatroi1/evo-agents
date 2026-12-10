@@ -9,7 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 from evo_agents.hub import telegram
 from evo_agents.hub.jobs import JobQueue
 from evo_agents.hub.kg.build.queue import queue_if_configured
-from evo_agents.hub.server.docs import repository
+from evo_agents.hub.server.docs import repository, typed
 from evo_agents.hub.server.docs.models import (
     DocsDocument,
     DocsDocumentSummary,
@@ -184,6 +184,13 @@ async def _graph_changed(conn: AsyncConnection, access: ProjectAccess) -> None:
     await queue_if_configured(JobQueue.in_transaction(), conn, access.project_id, access.name)
 
 
+async def _left_out(conn: AsyncConnection, access: ProjectAccess, content: dict) -> tuple[str, ...]:
+    if content["format"] != "markdown" or typed.split(content.get("body") or "")[0] is None:
+        return ()
+    frame = typed.Frame.of(*await repository.kg_frame(conn, access.project_id))
+    return tuple(typed.problems(typed.declared(content["body"], frame), frame, access.name))
+
+
 async def save(
     conn: AsyncConnection,
     access: ProjectAccess,
@@ -212,11 +219,12 @@ async def save(
         return Draft(content, images, user_id, latest=await version(conn, row))
 
     saved = await DocumentSave(access, sink, label).save(conn, slug, base_version, draft)
+    warnings = await _left_out(conn, access, content)
     if not saved.changed:
         assert saved.before is not None
-        return Saved(saved.before, saved.version, False, False)
+        return Saved(saved.before, saved.version, False, False, warnings)
     await _graph_changed(conn, access)
-    return Saved(await document(conn, access, slug, sink), saved.version, saved.before is None, True)
+    return Saved(await document(conn, access, slug, sink), saved.version, saved.before is None, True, warnings)
 
 
 async def saved(
@@ -230,5 +238,9 @@ async def saved(
         conn, access, user.user_id, slug, content, images, base_version=body.base_version, label=label, sink=sink
     )
     return DocsSaved(
-        document=summary_model(done.document), version=done.version, created=done.created, changed=done.changed
+        document=summary_model(done.document),
+        version=done.version,
+        created=done.created,
+        changed=done.changed,
+        warnings=list(done.warnings),
     )

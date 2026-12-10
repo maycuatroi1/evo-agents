@@ -47,7 +47,11 @@ async def save(engine: AsyncEngine, request: Request, project: str, slug: str, b
         )
         log.info("plugin document saved", extra={"project": project, "plugin": who.plugin, "version": saved.version})
         return DocsSaved(
-            document=summary_model(saved.document), version=saved.version, created=saved.created, changed=saved.changed
+            document=summary_model(saved.document),
+            version=saved.version,
+            created=saved.created,
+            changed=saved.changed,
+            warnings=list(saved.warnings),
         )
 
 

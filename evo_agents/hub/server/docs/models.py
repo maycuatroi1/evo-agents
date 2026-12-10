@@ -114,6 +114,7 @@ class Saved:
     version: int
     created: bool
     changed: bool
+    warnings: tuple[str, ...] = ()
 
 
 class DocsDocumentSummary(BaseModel):
@@ -203,6 +204,11 @@ class DocsSaved(BaseModel):
     version: int = Field(description="the latest version after the save")
     created: bool = Field(description="the save created the document")
     changed: bool = Field(description="false when the save changed nothing and no version was written")
+    warnings: list[str] = Field(
+        default_factory=list,
+        description="what the knowledge graph leaves out of the document's YAML block, such as a type the project's "
+        "ontology does not add, and how to fix it; the save stands",
+    )
 
 
 class DocsUploadedImage(BaseModel):
