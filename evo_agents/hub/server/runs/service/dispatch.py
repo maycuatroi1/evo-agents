@@ -320,7 +320,18 @@ async def _refuse_active_plan_run(conn: AsyncConnection, values: dict) -> None:
         raise ActivePlanRun(values["plan_id"], found)
 
 
+def refuse_oversized_request(request: object) -> None:
+    size = len(request.encode()) if isinstance(request, str) else 0
+    if size > author.MAX_REQUEST_BYTES:
+        raise HTTPException(
+            422,
+            f"the run's request is {size} bytes of UTF-8, over the {author.MAX_REQUEST_BYTES} a run holds: shorten "
+            "the task and send it again; nothing was dispatched",
+        )
+
+
 async def insert_run(conn: AsyncConnection, values: dict, who: run_autonomy.For | None = None) -> int:
+    refuse_oversized_request(values.get("request"))
     run_access_rules.refuse_new_run()
     await project_archive.refuse_archived(conn, values["project_id"])
     await _refuse_active_plan_run(conn, values)

@@ -12,6 +12,7 @@ from sqlalchemy import select
 from evo_agents.hub.autonomy import card as autonomy_card
 from evo_agents.hub.server import member_tasks
 from evo_agents.hub.tables import core as tables
+from evo_agents.hub.tasks import runs as task_runs
 from tests.hub.live import bearer, sql
 from tests.hub.test_app_session_auth import MEMBER, client, hub, session  # noqa: F401 (client, hub: fixtures)
 from tests.hub.test_chat_runs import chat_worker
@@ -87,6 +88,18 @@ def test_a_reader_or_a_stranger_is_refused_and_a_bad_body_is_422(client, hub, hu
     assert sql(hub_db, select(tables.member_tasks.c.task_id)) == []
     assert task_view(client, hub["owner"], 999).status_code == 404
     assert task_view(client, hub["stranger"], 999).status_code == 404
+
+
+def test_a_vietnamese_task_under_the_character_limit_but_over_its_bytes_is_422(client, hub, hub_db):
+    line = "Viết lại lời thoại từng cảnh quay cho chiến dịch mùa xuân của lumen-studio, giữ giọng ấm áp. "
+    task = line * (task_runs.MAX_TASK_BYTES // len(line))
+    assert len(task) <= task_runs.MAX_TASK_BYTES < len(task.encode())
+    answer = handed(client, hub["owner"], task=task)
+    assert answer.status_code == 422, answer.text
+    message = answer.json()["message"]
+    assert f"{len(task.encode())} bytes of UTF-8" in message and "nothing was dispatched" in message
+    assert sql(hub_db, select(tables.runs.c.id).where(tables.runs.c.kind == "task")) == []
+    assert sql(hub_db, select(tables.member_tasks.c.task_id)) == []
 
 
 def test_an_app_session_hands_a_task_as_its_member(client, hub, hub_db):
