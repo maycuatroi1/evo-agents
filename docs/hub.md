@@ -4198,7 +4198,8 @@ drops its documents from the next build.
 
 A document may open with a YAML block that declares its type, its links to other documents, its level and its
 audience, a `chat:<id>` of its brand space; the build makes it a typed node of the project's ontology with edges of the
-declared relations, under the joined label (`docs/kg.md`, Typed documents).
+declared relations, under the joined label (`docs/kg.md`, Typed documents). A type or relation the ontology lacks is
+left out; the save answers it in `warnings`, with the fix, and the build in `problems`.
 
 ```sh
 evo-agents kg query kg_search "three hops without progress" --backend hub

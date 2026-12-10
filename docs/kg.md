@@ -784,6 +784,18 @@ The block is no text of the graph: search reads the body below it. A block that 
 and what it declares wrongly in other ways is skipped. The declared level and audience are the graph's: the docs
 pages and routes still check the stored label alone.
 
+A `type` or a link relation the graph leaves out is said, not dropped in silence. The save of the document (`evo-agents
+hub docs put`, `PUT /v1/x/docs/{project}/documents/{slug}` or a plugin's save) answers `warnings`, a line each that
+names the type or relation, why it is left out and the fix: mostly add the kind to `node_kinds` (the relation to
+`relations`) of the project's `ontology.yaml`, then run `evo-agents hub kg push`. The save stands; the CLI prints each
+line to stderr after `warning:`. A project whose harness has no `ontology.yaml` meets this first: its
+`kg_configs.ontology` is empty, so every `type` of its documents is left out. Each build counts the same lines over the
+project's documents into `problems` of its coverage (`kg_builds.coverage.problems`, `plugin.docs: <line> (<n>
+document(s))`), with no slug, so no reader learns of a document they do not clear. `evo-agents hub kg build --wait` and
+`evo-agents hub kg health` print the lines of the newest build, `evo-agents hub kg builds` counts them under OUTCOME,
+and `GET /v1/kg/{project}/builds` answers them as `problems` of each build. A bad target slug, level or audience is not
+in these lines.
+
 A typed node shows as locked to a member of its audience whose clearance its level is above: `kg_node` answers its id,
 its kind and its label with `locked: true`, and no name, props, evidence or edges (`SessionView.locked` in
 `evo_agents/kg/serve/view.py`). Any node opts in to that with `props.locked: true`; every other node above the

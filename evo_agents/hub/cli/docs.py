@@ -10,7 +10,20 @@ from pathlib import Path, PurePosixPath
 from typing import Any
 from urllib.parse import unquote
 
-from evo_agents.clikit import Arg, Group, Result, Table, Text, UsageError, Verbatim, returns_array, returns_object
+from evo_agents.clikit import (
+    Arg,
+    Group,
+    Result,
+    Stderr,
+    Table,
+    Text,
+    UsageError,
+    Verbatim,
+    View,
+    Views,
+    returns_array,
+    returns_object,
+)
 from evo_agents.hub.api import FeatureResource
 from evo_agents.hub.cli.base import HubCommand, HubContext, when
 
@@ -27,7 +40,7 @@ SUMMARY_KEYS = (
 )
 DOCUMENT_KEYS = (*SUMMARY_KEYS, "versions", "shown")
 VERSION_KEYS = ("number", "title", "summary", "author", "created_at", "format")
-SAVED_KEYS = ("document", "version", "created", "changed")
+SAVED_KEYS = ("document", "version", "created", "changed", "warnings")
 SLUG = re.compile(r"^[a-z0-9][a-z0-9-]{0,99}$")
 IMAGE_NAME = re.compile(r"^[A-Za-z0-9_][A-Za-z0-9._-]{0,99}(/[A-Za-z0-9_][A-Za-z0-9._-]{0,99}){0,4}$")
 IMAGE = re.compile(
@@ -238,6 +251,13 @@ def said(saved: dict) -> str:
     return "created" if saved["created"] else "saved" if saved["changed"] else "unchanged, nothing saved"
 
 
+def saved_view(saved: dict, line: str) -> View:
+    warnings = saved.get("warnings") or []
+    if not warnings:
+        return Text(line)
+    return Views(Text(line), Stderr(Text(*(f"warning: {warning}" for warning in warnings))))
+
+
 class DocsPut(HubCommand):
     name = "put"
     help = "save a Markdown file and the images beside it, or an .html page, as the next version"
@@ -276,7 +296,9 @@ class DocsPut(HubCommand):
             "images": [{"name": name, "sha256": sha256} for name, sha256 in shown.items()],
         }
         saved = self.save(documents, args, slug, body)
-        return Result(saved, Text(f"{slug} version {saved['version']}: {said(saved)}, with {len(shown)} image(s)."))
+        return Result(
+            saved, saved_view(saved, f"{slug} version {saved['version']}: {said(saved)}, with {len(shown)} image(s).")
+        )
 
     def put_page(self, ctx: HubContext, slug: str, text: str) -> Result:
         args = ctx.args

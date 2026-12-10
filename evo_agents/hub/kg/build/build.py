@@ -348,6 +348,9 @@ class HubBuild:
         )
         kg_upload_sources.annotate(coverage, uploads)
         coverage.update(passed.coverage)
+        problems = [f"{source.id}: {problem}" for source in sources for problem in source.problems]
+        if problems:
+            coverage["problems"] = problems
         if requests is not None:
             coverage["entity_requests"] = {"sha256": requests[1], "count": requests[3]}
         entities_coverage = coverage.get("entities")

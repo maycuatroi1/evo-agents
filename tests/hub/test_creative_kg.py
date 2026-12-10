@@ -8,9 +8,9 @@ pytest.importorskip("sqlalchemy", reason="the hub tables need the hub-server ext
 
 from sqlalchemy import update
 
-from evo_agents.hub.kg.sources.plugins import checked
+from evo_agents.hub.kg.sources.plugins import SourceFailure, checked
 from evo_agents.hub.server.docs import typed
-from evo_agents.hub.server.docs.kg import document_item
+from evo_agents.hub.server.docs.kg import document_item, left_out
 from evo_agents.hub.server.docs.models import KgDocument
 from evo_agents.hub.tables import core as tables
 from tests.hub import pg
@@ -59,6 +59,52 @@ def test_a_block_declares_the_type_links_level_and_audience_the_project_lets_it(
     assert typed.declared(broken, FRAME) == typed.Declared(broken)
     closed = typed.declared(front(type="Insight", audience="[chat:3, team:lumen]"), FRAME)
     assert closed.closed and closed.audience == ()
+
+
+def said(kind: str, frame: typed.Frame = FRAME) -> str:
+    (problem,) = typed.problems(typed.declared(front(type=kind), frame), frame, "northwind")
+    return problem
+
+
+def test_a_type_or_relation_the_ontology_lacks_is_dropped_and_said_with_its_fix():
+    found = typed.declared(campaign_body(12), FRAME)
+    assert (found.kind, found.dropped_kind, found.dropped_relations) == ("Campaign", None, ("follows",))
+    (relation,) = typed.problems(found, FRAME, "northwind")
+    assert relation == (
+        "link follows is left out of the graph: neither the hub nor the ontology of project northwind knows that "
+        "relation; add it to relations in ontology.yaml, then run `evo-agents hub kg push`"
+    )
+    brief = typed.declared(front(type="Brief"), FRAME)
+    assert (brief.kind, brief.dropped_kind) == (None, "Brief")
+    assert said("Brief") == (
+        "type Brief is left out of the graph: the ontology of project northwind adds no such node kind; add it to "
+        "node_kinds in ontology.yaml, then run `evo-agents hub kg push`"
+    )
+    assert said("Campaign", typed.Frame.of(LEVELS, None)) == (
+        "type Campaign is left out of the graph: project northwind has no ontology on the hub; add ontology.yaml "
+        "with node kind Campaign to the project's harness, then run `evo-agents hub kg push`"
+    )
+    assert said("CAMPAIGN").endswith("the ontology of project northwind spells it Campaign")
+    assert "a kind of the hub itself" in said("document")
+    assert "starts with a capital letter" in said("brief-note")
+    assert (
+        "lower-case letters and underscores"
+        in typed.problems(typed.declared(front(links="{Targets: lumen-x}"), FRAME), FRAME, "northwind")[0]
+    )
+    assert typed.problems(typed.declared("# Notes\n", FRAME), FRAME, "northwind") == []
+
+
+def test_the_source_counts_what_its_documents_leave_out_and_the_build_keeps_it():
+    found = {slug: typed.declared(front(type="Brief"), FRAME) for slug in ("lumen-a", "lumen-b")}
+    found["lumen-c"] = typed.declared(campaign_body(3), FRAME)
+    problems = left_out(found, FRAME, "northwind")
+    assert [problem.rsplit(" (", 1)[1] for problem in problems] == ["1 document(s))", "2 document(s))"]
+    assert problems[0].startswith("link follows ") and problems[1].startswith("type Brief ")
+    kept = checked(SOURCE, "docs", {"items": [], "problems": problems}, {}, "northwind")
+    assert kept.problems == tuple(problems)
+    assert checked(SOURCE, "docs", {"items": []}, {}, "northwind").problems == ()
+    with pytest.raises(SourceFailure, match="problems that are not a list of lines"):
+        checked(SOURCE, "docs", {"items": [], "problems": "type Brief"}, {}, "northwind")
 
 
 def test_the_label_is_the_stored_one_joined_with_the_declared_level_and_audience():
@@ -186,3 +232,39 @@ def test_declared_documents_are_typed_nodes_of_their_brand_space_and_locked_abov
 
     for gone in (f"{SOURCE}:insight:{LEAK}", f"{SOURCE}:document:{LEAK}"):
         assert call_tool(hub, "kg_node", {"id": gone}, member="dave").json()["isError"], gone
+
+
+@needs_db
+def test_a_save_and_a_build_say_which_declared_type_and_relation_the_ontology_lacks(hub, tmp_path):
+    from tests.hub.live import sql
+    from tests.hub.test_docs_kg import save
+    from tests.hub.test_kg import PROJECT, build_rows
+    from tests.hub.test_kg_postgres_build import project_id
+    from tests.hub.test_srs_tasks_plugin_kg import machine
+
+    machine(hub, tmp_path)
+    configs = tables.kg_configs
+    sql(hub.db, update(configs).where(configs.c.project_id == project_id(hub)).values(ontology=ONTOLOGY))
+    brief = front(type="Brief", links=f"{{targets: {AUDIENCE}, briefs: {CAMPAIGN}}}") + "Makers first.\n"
+    saved = save(hub, "lumen-brief", "Lumen brief", brief)
+    assert saved["version"] == 1
+    assert [warning.split(":")[0] for warning in saved["warnings"]] == [
+        "type Brief is left out of the graph",
+        "link briefs is left out of the graph",
+    ]
+    assert "add it to node_kinds in ontology.yaml, then run `evo-agents hub kg push`" in saved["warnings"][0]
+    assert save(hub, CAMPAIGN, "Spring campaign", campaign_body(hub.space))["warnings"] == [
+        typed.relation_problem("follows", FRAME, PROJECT)
+    ]
+    assert save(hub, "lumen-note", "Lumen note", "# Note\n\nNo block.\n")["warnings"] == []
+    _rebuild(hub)
+
+    problems = build_rows(hub)[0]["problems"]
+    assert problems == [
+        f"{SOURCE}: {saved['warnings'][1]} (1 document(s))",
+        f"{SOURCE}: {typed.relation_problem('follows', FRAME, PROJECT)} (1 document(s))",
+        f"{SOURCE}: {saved['warnings'][0]} (1 document(s))",
+    ]
+    health = hub.client.get(f"/v1/projects/{PROJECT}/curator/kg-health", headers=hub.alice)
+    assert health.status_code == 200, health.text
+    assert health.json()["builds"][0]["coverage"]["problems"] == problems

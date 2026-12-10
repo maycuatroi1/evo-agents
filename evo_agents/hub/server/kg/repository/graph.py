@@ -157,6 +157,7 @@ async def find_builds(
             b.c.nodes,
             b.c.edges,
             b.c.error,
+            b.c.coverage["problems"].label("problems"),
             b.c.queued_at,
             b.c.started_at,
             b.c.finished_at,
@@ -169,7 +170,7 @@ async def find_builds(
     if status is not None:
         query = query.where(b.c.status == status)
     rows = await conn.execute(query.order_by(b.c.id.desc()).limit(limit))
-    builds = [Build(**row._mapping) for row in rows]
+    builds = [Build(**{**row._mapping, "problems": row.problems or []}) for row in rows]
     if builds and await reads_chats(conn, project_id):  # totals that count chats would tell who is in none of them
         return [build.model_copy(update={"nodes": None, "edges": None}) for build in builds]
     return builds

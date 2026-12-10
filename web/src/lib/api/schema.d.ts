@@ -19147,6 +19147,11 @@ export interface components {
             /** Error */
             error: string | null;
             /**
+             * Problems
+             * @description what a succeeded build left out of the graph and how to fix it, such as a type a document declares that the project's ontology does not add (kg_builds.coverage.problems)
+             */
+            problems?: string[];
+            /**
              * Queued At
              * Format: date-time
              */
@@ -25486,6 +25491,11 @@ export interface components {
              * @description false when the save changed nothing and no version was written
              */
             changed: boolean;
+            /**
+             * Warnings
+             * @description what the knowledge graph leaves out of the document's YAML block, such as a type the project's ontology does not add, and how to fix it; the save stands
+             */
+            warnings?: string[];
         };
         /** DocsUploadedImage */
         DocsUploadedImage: {

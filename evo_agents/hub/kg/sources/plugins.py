@@ -37,6 +37,8 @@ MAX_IDENTIFIERS = 50
 MAX_PATTERN_CHARS = 500
 MAX_ALIASES = 1000
 CURSOR_KEYS = frozenset({"item", "at"})
+MAX_PROBLEMS = 50
+MAX_PROBLEM_CHARS = 500
 HUB = "hub"
 READS_CHATS = PERMISSION["chat.message"]
 
@@ -53,6 +55,7 @@ class PluginSource:
     identifiers: tuple[dict, ...]
     left_out: int = 0
     cursor: dict | None = None
+    problems: tuple[str, ...] = ()
 
 
 def source_id(plugin: str) -> str:
@@ -139,6 +142,14 @@ def _cursor(source: str, raw) -> dict | None:
     return {"item": raw["item"], "at": raw["at"]}
 
 
+def _problems(source: str, raw) -> tuple[str, ...]:
+    if raw is None:
+        return ()
+    if not isinstance(raw, list) or not all(isinstance(problem, str) and problem for problem in raw):
+        raise SourceFailure(f"source {source} answered problems that are not a list of lines")
+    return tuple(problem[:MAX_PROBLEM_CHARS] for problem in raw[:MAX_PROBLEMS])
+
+
 def checked(source: str, plugin: str, answer, knowledge: dict, project: str) -> PluginSource:
     if not isinstance(answer, dict) or not isinstance(answer.get("items"), list):
         raise SourceFailure(f"source {source} did not answer {{items, identifiers}}")
@@ -154,7 +165,8 @@ def checked(source: str, plugin: str, answer, knowledge: dict, project: str) -> 
             ids.add(item["id"])
             items.append(item)
     identifiers = _identifiers(source, answer.get("identifiers"))
-    return PluginSource(source, plugin, tuple(items), identifiers, left_out, _cursor(source, answer.get("cursor")))
+    cursor, problems = _cursor(source, answer.get("cursor")), _problems(source, answer.get("problems"))
+    return PluginSource(source, plugin, tuple(items), identifiers, left_out, cursor, problems)
 
 
 async def _read(engine: AsyncEngine, config, row, item: dict, project_id: int, project: str, knowledge: dict):
