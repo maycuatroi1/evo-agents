@@ -14,7 +14,7 @@ from evo_agents.kg.grep import command as grep_command
 from evo_agents.kg.hook_scope import scope_for
 
 SINK = "claude-code@anthropic"
-BUDGET = 1.0
+BUDGET = 3.0
 MAX_OUTPUT_LINES = 5000
 MAX_FILES = 100
 MAX_TEXT = 400

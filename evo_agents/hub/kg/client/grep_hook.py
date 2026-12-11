@@ -47,7 +47,6 @@ def run(args) -> int:
     try:
         found = note(sys.stdin.read(), only=args.only, sink=args.sink)
     except post_search.Timeout:
-        print(f"evo-kg post-search hook skipped: out of time after {post_search.BUDGET:g}s", file=sys.stderr)
         return 0
     except Exception as exc:  # a hook must never break the session
         print(f"evo-kg post-search hook skipped: {type(exc).__name__}", file=sys.stderr)
