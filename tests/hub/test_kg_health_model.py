@@ -761,6 +761,38 @@ def test_a_question_whose_basename_is_ambiguous_or_in_another_repo_stays_skipped
     assert kg_health_eval.score(kept, skipped, 0, None)["remapped"] == 0
 
 
+def package_graph() -> kg_health_eval.GraphCommits:
+    ids = [
+        "app:file:evo_agents/kg/serve/core.py",
+        "app:file:evo_agents/kg/serve/__init__.py",
+        "app:file:evo_agents/kg/cli/serve.py",
+        "app:file:evo_agents/kg/store/__init__.py",
+        "app:file:evo_agents/hub/store.py",
+        "app:file:evo_agents/kg/ppr.py",
+    ]
+    return kg_health_eval.GraphCommits(FakeGraph([{"id": i, "kind": "File"} for i in ids], {}))
+
+
+def test_a_question_whose_module_became_a_package_is_remapped_to_its_core_or_init_over_a_basename_twin():
+    commits = package_graph()
+    serve = kg_health_eval.Question("serve", "serve", "where", "demo", "app", (("app", "evo_agents/kg/serve.py"),))
+    store = kg_health_eval.Question("store", "store", "where", "demo", "app", (("app", "evo_agents/kg/store.py"),))
+    kept, skipped = kg_health_eval.drop_stale([serve, store], commits, "demo")
+    assert skipped == [] and [q.files for q in kept] == [
+        (("app", "evo_agents/kg/serve/core.py"),),
+        (("app", "evo_agents/kg/store/__init__.py"),),
+    ]
+    assert commits.remapped == {"serve", "store"}
+
+
+def test_a_moved_file_with_no_package_of_its_name_still_remaps_by_its_unique_basename():
+    commits = package_graph()
+    q = kg_health_eval.Question("w", "ppr walk", "where", "demo", "app", (("app", "evo_agents/old/ppr.py"),))
+    kept, skipped = kg_health_eval.drop_stale([q], commits, "demo")
+    assert skipped == [] and kept[0].files == (("app", "evo_agents/kg/ppr.py"),)
+    assert commits.remapped == {"w"}
+
+
 def test_the_signal_row_is_the_holdout_row_and_never_the_all_questions_row_of_a_set_that_asked_holdout():
     holdout_row = {"hit@5": 0.5, "tokens_per_file": 10.0}
     methods_row = {"hit@5": 1.0, "tokens_per_file": 99.0}
