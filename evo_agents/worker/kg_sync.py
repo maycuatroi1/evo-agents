@@ -104,6 +104,14 @@ def fetch(repo: Path, branch: str) -> None:
     Checkout(repo).out("fetch", "--quiet", "--no-tags", "origin", refspec, timeout=FETCH_TIMEOUT)
 
 
+def resolves(repo: Path, ref: str) -> bool:
+    try:
+        Checkout(repo).out("rev-parse", "--verify", "--quiet", f"refs/remotes/{ref}^{{commit}}")
+    except GitProblem:
+        return False
+    return True
+
+
 def shown(repo: Path, ref: str, path: str) -> str:
     return Checkout(repo).out("show", f"{ref}:{path}")
 
@@ -120,6 +128,7 @@ class View:
     checkouts: dict[str, Path]
     harness: Path
     missing: dict[str, str] = field(default_factory=dict)
+    stale: str | None = None
 
 
 def shown_if_present(repo: Path, ref: str, path: str) -> str | None:
@@ -148,10 +157,16 @@ def _local_matches(checkout: Path, project: str) -> bool:
     return isinstance(knowledge, dict) and knowledge.get("project") == project
 
 
-def _harness_text(checkout: Path, project: str) -> tuple[str, str, dict, dict] | None:
+def _harness_text(checkout: Path, project: str) -> tuple[str, str, dict, dict, str | None] | None:
     branch = default_branch(checkout)
-    fetch(checkout, branch)
     ref = f"origin/{branch}"
+    stale = None
+    try:
+        fetch(checkout, branch)
+    except GitProblem as exc:
+        if not resolves(checkout, ref):
+            raise
+        stale = f"{exc}: read knowledge.yaml at the last fetched {ref}"
     manifest_text = shown_if_present(checkout, ref, "harness.yaml")
     if manifest_text is None:
         return None
@@ -164,7 +179,7 @@ def _harness_text(checkout: Path, project: str) -> tuple[str, str, dict, dict] |
     knowledge = yaml.safe_load(knowledge_text) or {}
     if not isinstance(knowledge, dict) or knowledge.get("project") != project:
         return None
-    return knowledge_text, ref, manifest, knowledge
+    return knowledge_text, ref, manifest, knowledge, stale
 
 
 def view_manifest(manifest: dict, checkouts: dict[str, Path]) -> dict:
@@ -230,7 +245,7 @@ def write_view(root: Path, project: str, checkouts: dict[str, Path], lock: Calla
             continue
         if found is None:
             continue
-        knowledge_text, ref, manifest, knowledge = found
+        knowledge_text, ref, manifest, knowledge, stale = found
         view = kg_dir(root) / "harness" / project
         checkouts, missing = managed_checkouts(root, project, manifest, knowledge, checkouts, lock)
         manifest = view_manifest(manifest, checkouts)
@@ -240,7 +255,7 @@ def write_view(root: Path, project: str, checkouts: dict[str, Path], lock: Calla
         if isinstance(ontology, str) and ontology:
             relative = str(Path(manifest["knowledge_file"]).parent / ontology)
             _write(view, relative, shown(checkout, ref, relative))
-        return View(load_project_at(view, kg_dir(root) / "home"), checkouts, checkout, missing)
+        return View(load_project_at(view, kg_dir(root) / "home"), checkouts, checkout, missing, stale)
     if first_git_error is not None:
         raise first_git_error
     raise ProjectError(
@@ -388,6 +403,8 @@ class KgSync:
         except Exception as exc:
             state.error = cut(f"{type(exc).__name__}: {exc}", self.secrets)
         finally:
+            if state.error is None and view.stale:
+                state.error = cut(view.stale, self.secrets)
             self.save()
             self.reports[project] = state.report()
         return state
