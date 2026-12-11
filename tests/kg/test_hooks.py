@@ -607,7 +607,7 @@ def test_post_search_survives_the_spool_cutting_a_long_result(linked, tmp_path, 
     assert "updatedToolOutput" not in found
 
 
-def test_post_search_past_the_deadline_prints_nothing_and_says_why_on_stderr(linked, tmp_path, monkeypatch, capsys):
+def test_post_search_past_the_deadline_prints_nothing_on_either_stream(linked, tmp_path, monkeypatch, capsys):
     linked()
     app = tmp_path / "demo-app"
     event = bash(app, 'grep -rn "def search" .', "./app/search.py:5:def search(query):\n")
@@ -615,7 +615,7 @@ def test_post_search_past_the_deadline_prints_nothing_and_says_why_on_stderr(lin
     monkeypatch.setattr("sys.stdin", io.StringIO(event))
     assert main(["kg", "hook", "post-search", "--only", "grep"]) == 0
     out, err = capsys.readouterr()
-    assert out == "" and "out of time" in err
+    assert (out, err) == ("", "")
     timeouts = []
 
     class Slow:
@@ -629,7 +629,7 @@ def test_post_search_past_the_deadline_prints_nothing_and_says_why_on_stderr(lin
     monkeypatch.setattr("sys.stdin", io.StringIO(event))
     assert main(["kg", "hook", "post-search", "--only", "grep"]) == 0
     out, err = capsys.readouterr()
-    assert out == "" and "out of time after 0.1s" in err
+    assert (out, err) == ("", "")
     assert len(timeouts) == 1 and 0 < timeouts[0] <= 0.1
 
 
