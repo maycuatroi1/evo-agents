@@ -135,6 +135,11 @@ class GraphCommits:
             found = {p for source in sources for p in self.symbol_files.get((source, name), ())}
             if len(found) == 1:
                 return next(iter(found))
+        if path.endswith(".py"):
+            package = path.removesuffix(".py")
+            for base in ("core.py", "__init__.py"):
+                if any(f"{package}/{base}" in self.basename_files.get((source, base), ()) for source in sources):
+                    return f"{package}/{base}"
         found = {p for source in sources for p in self.basename_files.get((source, path.rsplit("/", 1)[-1]), ())}
         return next(iter(found)) if len(found) == 1 else None
 
