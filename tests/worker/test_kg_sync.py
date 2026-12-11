@@ -321,6 +321,50 @@ def test_kg_sync_skips_sibling_subharness_without_knowledge_or_with_broken_remot
     assert broken.error is not None and "git fetch failed" in broken.error
 
 
+def break_the_harness_remote(stage) -> None:
+    git(stage.checkouts["harness"], "remote", "set-url", "origin", str(stage.harness.origin) + "-gone")
+
+
+def test_kg_sync_reads_the_last_fetched_harness_ref_when_its_fetch_fails(stage):
+    assert stage.look().error is None
+    break_the_harness_remote(stage)
+    stage.app.commit({"a.md": "# A\n\ntwo\n"}, T[1])
+    state = stage.look()
+    assert state.error is not None and "git fetch failed" in state.error
+    app = state.sources["app"]
+    assert app.status == "ok" and app.error is None and app.pushed == 1
+    assert app.commit == git(stage.app.seed, "rev-parse", "HEAD").strip()
+    assert stage.hub.files() == stage.app.files()
+
+
+def test_kg_sync_fails_the_project_when_the_harness_checkout_never_fetched(stage, tmp_path):
+    fresh = tmp_path / "worker" / "ws" / "fresh"
+    fresh.mkdir(parents=True)
+    git(fresh, "init", "-q", "-b", "main")
+    (fresh / "harness.yaml").write_text(HARNESS, encoding="utf-8")
+    (fresh / "knowledge.yaml").write_text(KNOWLEDGE, encoding="utf-8")
+    git(fresh, "remote", "add", "origin", str(stage.harness.origin) + "-gone")
+    state = stage.sync.look(PROJECT, {"harness": fresh, "app": stage.checkouts["app"]})
+    assert state.error is not None and "git fetch failed" in state.error
+    assert state.sources == {}
+
+
+def test_kg_sync_report_lists_the_sources_beside_a_harness_fetch_error(stage):
+    pytest.importorskip("fastapi", reason="the hub's model of the report needs the hub-server extra")
+    from evo_agents.hub.server.runs import models
+
+    stage.look()
+    break_the_harness_remote(stage)
+    stage.look()
+    report = stage.sync.report([PROJECT])
+    (entry,) = report["projects"]
+    assert "git fetch failed" in entry["error"]
+    statuses = {source["source"]: source["status"] for source in entry["sources"]}
+    assert statuses == {"app": "ok", "app-head": "skipped", "app-tag": "skipped", "other": "failed"}
+    models.KgSyncReport.model_validate(report)
+    assert any("source app: ok" in line for line in kg_sync.status_lines(report["projects"]))
+
+
 aiohttp = pytest.importorskip("aiohttp", reason="the daemon needs the worker extra, evo-ak[worker]")
 from tests.worker.test_plan_runs import machine  # noqa: E402, F401 (a fixture)
 
