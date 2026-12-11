@@ -355,12 +355,16 @@ def test_kg_sync_report_lists_the_sources_beside_a_harness_fetch_error(stage):
 
     stage.look()
     break_the_harness_remote(stage)
+    stage.app.commit({"a.md": "# A\n\ntwo\n"}, T[1])
     stage.look()
     report = stage.sync.report([PROJECT])
     (entry,) = report["projects"]
     assert "git fetch failed" in entry["error"]
     statuses = {source["source"]: source["status"] for source in entry["sources"]}
     assert statuses == {"app": "ok", "app-head": "skipped", "app-tag": "skipped", "other": "failed"}
+    (app,) = [source for source in entry["sources"] if source["source"] == "app"]
+    assert app["commit"] == git(stage.app.seed, "rev-parse", "HEAD").strip()
+    assert app["pushed"] == 1
     models.KgSyncReport.model_validate(report)
     assert any("source app: ok" in line for line in kg_sync.status_lines(report["projects"]))
 
