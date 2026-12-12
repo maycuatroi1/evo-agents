@@ -3,6 +3,7 @@ from evo_agents.kg.snapshot.impact import impact, impact_data
 from evo_agents.kg.snapshot.search import SnapshotSearch
 from tests.kg.built import snapshot_of, sync_build
 from tests.kg.hub_graph import hub_session
+from tests.kg.projects import commit, write
 from tests.kg.test_store import make_searchable
 
 SEARCH = "symbol:app:app/search.py::search"
@@ -146,3 +147,19 @@ def test_a_hub_is_marked_and_not_expanded_and_a_seed_with_too_many_edges_is_cut(
     monkeypatch.setattr(snapshot_impact, "IMPACT_SEED_EDGES", 1)
     found = impact(search, ["usecase:KB-01"], depth=1)
     assert found.cut and found.cut[0]["seed"] == "usecase:KB-01" and found.cut[0]["read"] == 1
+
+
+def test_a_seed_by_path_of_a_go_file_reaches_the_callers_of_its_symbols(tmp_path, kg_env):
+    project = make_searchable(tmp_path, kg_env)
+    app = tmp_path / "demo-app"
+    write(app / "gw/gateway.go", "package gw\n\nfunc New(x int) int { return x + 1 }\n")
+    write(
+        app / "cmd/main.go",
+        'package main\n\nimport (\n\tgw "example.com/demo/gw"\n)\n\nfunc Run() int { return gw.New(1) }\n',
+    )
+    commit(app, "go")
+    sync_build(project)
+    found = impact(reader(project, snapshot_of(project)), paths=["app:gw/gateway.go"])
+    assert {"app:file:gw/gateway.go", "symbol:app:gw/gateway.go::New"} <= set(found.seeds)
+    assert found.reached["symbol:app:cmd/main.go::Run"]["hop"] == 1
+    assert found.reached["symbol:app:cmd/main.go::Run"]["edge"]["rel"] == "calls"

@@ -285,6 +285,22 @@ def test_impact_by_paths_and_by_diff(tmp_path, kg_env):
     assert [s["id"] for s in seeds] == [SERVER_PY]
 
 
+def test_impact_by_path_of_a_go_file_reaches_the_callers_of_its_symbols(tmp_path, kg_env):
+    project = make_project(tmp_path, kg_env)
+    app = tmp_path / "demo-app"
+    write(app / "gw/gateway.go", "package gw\n\nfunc New(x int) int { return x + 1 }\n")
+    write(
+        app / "cmd/main.go",
+        'package main\n\nimport (\n\tgw "example.com/demo/gw"\n)\n\nfunc Run() int { return gw.New(1) }\n',
+    )
+    commit(app, "go")
+    sync_build(project)
+    result = hub_session(project, "agent").call("kg_impact", {"paths": ["app:gw/gateway.go"]})
+    seeds = [s["id"] for s in result["structuredContent"]["seeds"]]
+    assert seeds == ["app:file:gw/gateway.go", "symbol:app:gw/gateway.go::New"]
+    assert impacted(result)["symbol:app:cmd/main.go::Run"] == (1, "calls", "resolved")
+
+
 def test_impact_reads_changed_lines_from_a_diff():
     diff = (
         "diff --git a/q.sql b/q.sql\n--- a/q.sql\n+++ b/q.sql\n@@ -3,3 +3,3 @@\n keep\n--- old\n+-- new\n keep\n"
