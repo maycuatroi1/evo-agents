@@ -57,7 +57,10 @@ def test_a_reader_below_the_build_still_learns_whether_it_embedded_but_not_how_m
     graph = HubSession.within(session, summary)
     assert graph["coverage"]["vectors"] == {"model": "m", "mode": "index"}
     found = kg_semantic_cli.semantic_json("demo", 3, graph["coverage"]["vectors"])
-    assert found["model_available"] and found["mode"] == "index" and found["rows"] == 0 and found["coverage"] is None
+    assert found["model_available"] and found["mode"] == "index" and found["rows"] is None and found["coverage"] is None
+    assert found["vectors"] is None
+    assert not any("0 of 0" in line for line in kg_semantic_cli.semantic_lines(found))
+    assert any("hidden" in line for line in kg_semantic_cli.semantic_lines(found))
 
 
 def test_kg_status_takes_the_vectors_from_the_hubs_record_of_the_build_since_the_graph_file_lacks_them():
