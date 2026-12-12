@@ -286,7 +286,7 @@ def test_a_measure_waits_the_measure_timeout_not_the_hub_default(monkeypatch, ca
     assert json.loads(capsys.readouterr().out)["build_id"] == 3
 
 
-def _measure_cli(monkeypatch, capsys, by_type, as_json):
+def _measure_cli(monkeypatch, capsys, by_type, as_json, values=None, mode="index", tmp_path=None):
     from evo_agents.hub.cli import base
     from evo_agents.hub.cli.kg import settings as kg_settings_cli
 
@@ -294,14 +294,19 @@ def _measure_cli(monkeypatch, capsys, by_type, as_json):
     found = {
         "build_id": 3, "split": "tune", "questions": 6, "current": {}, "candidate": {},
         "by_type": {t: {"current": figures(c), "candidate": figures(d)} for t, (c, d) in by_type.items()},
+        "candidate_settings": {"semantic_mode": mode},
     }  # fmt: skip
+    path = None
+    if values is not None:
+        path = tmp_path / "candidate.json"
+        path.write_text(json.dumps(values))
 
     class FakeHub:
         def call(self, *a, **k):
             return found
 
     monkeypatch.setattr(base, "signed_in", lambda: (FakeHub(), None))
-    args = SimpleNamespace(project="p", settings=None, split="tune", max_questions=5, json=as_json)
+    args = SimpleNamespace(project="p", settings=path, split="tune", max_questions=5, json=as_json)
     assert kg_settings_cli.MEASURE(args) == 0
     return capsys.readouterr().out
 
@@ -315,6 +320,21 @@ def test_a_measure_text_names_each_type_whose_hit_falls_and_not_one_that_holds(m
     out = _measure_cli(monkeypatch, capsys, {"lookup": (90.0, 40.0), "trace": (50.0, 60.0)}, False)
     lines = {line.split(":")[0].strip(): line for line in out.splitlines() if line.startswith("  ")}
     assert "LOWER" in lines["lookup"] and "LOWER" not in lines["trace"]
+
+
+def test_a_measure_of_semantic_weight_in_index_mode_carries_a_note(monkeypatch, capsys, tmp_path):
+    out = _measure_cli(monkeypatch, capsys, {}, True, {"semantic_weight": 0.7}, "index", tmp_path)
+    assert "semantic_weight" in json.loads(out)["notes"][0]
+    text = _measure_cli(monkeypatch, capsys, {}, False, {"semantic_weight": 0.7}, "off", tmp_path)
+    assert "note: semantic_weight" in text
+
+
+def test_a_measure_with_semantic_mode_on_or_no_weight_carries_no_note(monkeypatch, capsys, tmp_path):
+    on = {"semantic_mode": "on", "semantic_weight": 0.7}
+    out = _measure_cli(monkeypatch, capsys, {}, True, on, "on", tmp_path)
+    assert json.loads(out)["notes"] == []
+    out = _measure_cli(monkeypatch, capsys, {}, True, {"bm25_name": 2.0}, "index", tmp_path)
+    assert json.loads(out)["notes"] == []
 
 
 def test_a_hub_build_reads_the_ontology_of_the_strategy_its_settings_name():
