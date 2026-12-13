@@ -12,7 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 from evo_agents.hub import profiles
 from evo_agents.hub.blobs import gc as blob_gc
 from evo_agents.hub.blobs.core import BlobStoreUnavailable
-from evo_agents.hub.server import audit
+from evo_agents.hub.server import audit, sandbox
 from evo_agents.hub.server.accounts.service import pools as account_pools
 from evo_agents.hub.server.agent_accounts.service.accounts import retire_profile_accounts
 from evo_agents.hub.server.agents.models.packs import pinned_view
@@ -40,6 +40,7 @@ from evo_agents.hub.server.profile_store import Profile, create_pool, icon_url, 
 from evo_agents.hub.server.project_registry.models.projects import ProjectAccess
 from evo_agents.hub.server.project_registry.service.access import project_access
 from evo_agents.hub.server.security import Principal, holds
+from evo_agents.hub.tables import core as tables
 
 
 def agent_view(profile: Profile) -> Agent:
@@ -65,6 +66,8 @@ def agent_view(profile: Profile) -> Agent:
         created_at=profile.created_at,
         updated_at=profile.updated_at,
         deleted_at=profile.deleted_at,
+        sandboxed_at=profile.sandboxed_at,
+        sandboxed_by=profile.sandboxed_by,
     )
 
 
@@ -94,11 +97,16 @@ async def _readable(conn: AsyncConnection, user: Principal, project: str, handle
     return await _profile(conn, access, handle)
 
 
-async def list_agents(engine: AsyncEngine, user: Principal, project: str, deleted: bool) -> list[Agent]:
+async def list_agents(
+    engine: AsyncEngine, user: Principal, project: str, deleted: bool, shown: bool | None = None
+) -> list[Agent]:
     async with UnitOfWork(engine) as conn:
         access = await project_access(conn, user, project)
         _reader(access)
-        return [agent_view(found) for found in await repository.project_profiles(conn, access.project_id, deleted)]
+        listed = await repository.project_profiles(conn, access.project_id, deleted)
+        if not await sandbox.shows(conn, user, shown):
+            listed = [found for found in listed if found.sandboxed_at is None]
+        return [agent_view(found) for found in listed]
 
 
 async def show(engine: AsyncEngine, user: Principal, project: str, handle: str) -> Agent:
@@ -314,3 +322,16 @@ async def avatar(request: Request, project: str, handle: str, user: Principal) -
     if data is None or kind is None:
         raise NotFound(f"the avatar of @{handle} is not in the blob store")
     return data, kind, profile.avatar_sha256
+
+
+async def set_sandboxed(engine: AsyncEngine, user: Principal, project: str, handle: str, sandboxed: bool) -> Agent:
+    async with UnitOfWork(engine) as conn:
+        access = await project_access(conn, user, project)
+        _admin(access, "flagging as sandbox")
+        profile = await _profile(conn, access, handle, lock=True)
+        target = _target(profile)
+        if await sandbox.mark(
+            conn, user, tables.agent_profiles, profile.id, sandboxed, target=target, project_id=access.project_id
+        ):
+            profile = await _profile(conn, access, handle)
+        return agent_view(profile)

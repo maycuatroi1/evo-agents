@@ -273,7 +273,6 @@ def window_of(seen_at: datetime | None, now: datetime) -> tuple[datetime, str]:
 
 def _decision(row, wait: timedelta) -> TodayDecision:
     fields = dict(row._mapping)
-    fields.pop("total")
     parks = parks_at(fields, wait)
     fields.pop("run_state")
     return TodayDecision(**fields, parks_at=parks, link=NOTIFIER.decision_link(fields["id"]))
@@ -298,15 +297,16 @@ async def compute(conn: AsyncConnection, user, wait: timedelta, *, now: datetime
     accesses, pairs, granted, unplanned = await scope(conn, user)
     bound = {**parameters(user.user_id, pairs, granted, unplanned, since), "now": now}
     asked = await repository.needs_you(conn, bound)
+    waiting = await repository.needs_you_count(conn, user.user_id)
     found = await _found(conn, accesses, bound)
     listed, caught_up = found[:MAX_ITEMS], len(found) <= MAX_ITEMS
     return Today(
-        summary=summary(asked[0].total if asked else 0, listed, caught_up, window),
+        summary=summary(waiting, listed, caught_up, window),
         since=since,
         seen_at=seen_at,
         seen_until=now if caught_up else listed[-1].item.at,
         needs_you=[_decision(row, wait) for row in asked],
-        needs_you_count=asked[0].total if asked else 0,
+        needs_you_count=waiting,
         items=[each.item for each in listed],
         caught_up=caught_up,
     )

@@ -175,6 +175,10 @@ class Agent(BaseModel):
     created_at: datetime
     updated_at: datetime
     deleted_at: datetime | None = Field(description="when it was deleted: it takes no new run, and reads as before")
+    sandboxed_at: datetime | None = Field(
+        None, description="when it was flagged as sandbox: out of the lists people see, still running; null otherwise"
+    )
+    sandboxed_by: str | None = Field(None, description="the login of whoever flagged it as sandbox")
 
 
 class AgentVersion(BaseModel):

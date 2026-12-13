@@ -113,23 +113,24 @@ export function useGotoEntries({
   const tNav = useTranslations("nav");
   const tRoles = useTranslations("roles");
   const current = useCurrentProject();
-  const shown = useNavShown();
+  const shown = useNavShown(scope);
+  const projectAdmin = admin || grants.some((grant) => grant.project === scope && grant.role === "admin");
   const projectPages: Entry<OpenTarget>[] =
     scope === null
       ? []
-      : PROJECT_NAV.filter((item) => shown(item, scope)).map((item) => {
+      : PROJECT_NAV.filter((item) => (!item.adminOnly || projectAdmin) && shown(item, scope)).map((item) => {
           const label = t("goto.page", { page: tNav(item.label), project: scope });
           return {
             value: `goto:${scope}:${item.segment || "overview"}`,
             icon: item.icon,
             label: <span className="truncate">{label}</span>,
-            text: label,
+            text: item.section ? `${label} ${tNav(item.section)}` : label,
             shortcut: scope === current ? NAV_SHORTCUTS[item.label] : undefined,
             target: { kind: "page", href: projectHref(scope, item.segment) },
           };
         });
   const hubPages: Entry<OpenTarget>[] = [...HOME_NAV, ...HUB_NAV]
-    .filter((item) => (!item.adminOnly || admin) && shown(item))
+    .filter((item) => item.place !== "none" && (!item.adminOnly || admin) && shown(item))
     .map((item) => ({
       value: `goto:hub:${item.label}`,
       icon: item.icon,

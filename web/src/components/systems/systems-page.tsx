@@ -9,6 +9,7 @@ import { useCallback, useMemo } from "react";
 import { DataCard } from "@/components/data/data-card";
 import { CellMain, DataTable, dataTableColumns } from "@/components/data/data-table";
 import { NAME_LINK } from "@/components/data/identifier";
+import { SandboxBadge, SandboxButton } from "@/components/data/sandbox";
 import { useWriteFailure } from "@/components/feedback/notice";
 import { notifyFailure } from "@/components/feedback/toast";
 import { When } from "@/components/data/when";
@@ -21,7 +22,7 @@ import { browserApi } from "@/lib/api/browser";
 import { type ApiErrorInfo, isApiError } from "@/lib/api/errors";
 import { whoamiQuery } from "@/lib/queries";
 import { newSpec, nextSystemNumber, type SystemSummary } from "@/lib/systems";
-import { putSystem, systemHref, systemKeys, systemsQuery } from "@/lib/systems-queries";
+import { putSystem, sandboxSystem, systemHref, systemKeys, systemsQuery } from "@/lib/systems-queries";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { DefaultTag, NoDefaultBanner, SetDefaultButton, useSetDefault } from "./default-system";
@@ -35,10 +36,15 @@ function SystemsTable({ project, systems, admin }: { project: string; systems: S
   const { mutate } = setDefault;
   const action = useCallback(
     (system: SystemSummary) =>
-      admin && !system.default ? (
-        <SetDefaultButton name={system.name || system.slug} busy={pending === system.slug} onClick={() => mutate(system.slug)} />
+      admin ? (
+        <span className="flex items-center justify-end gap-2">
+          <SandboxButton item={system} put={(sandboxed) => sandboxSystem(browserApi(), project, system.slug, sandboxed)} />
+          {system.default ? null : (
+            <SetDefaultButton name={system.name || system.slug} busy={pending === system.slug} onClick={() => mutate(system.slug)} />
+          )}
+        </span>
       ) : null,
-    [admin, pending, mutate],
+    [admin, pending, mutate, project],
   );
   const columns = useMemo(() => {
     const helper = dataTableColumns<SystemSummary>();
@@ -56,6 +62,7 @@ function SystemsTable({ project, systems, admin }: { project: string; systems: S
                   {system.name || system.slug}
                 </Link>
                 {system.default ? <DefaultTag /> : null}
+                <SandboxBadge item={system} />
               </span>
             </CellMain>
           );
@@ -108,7 +115,12 @@ function SystemsTable({ project, systems, admin }: { project: string; systems: S
         title: system.name || system.slug,
         titleText: system.name || system.slug,
         href: systemHref(project, system.slug),
-        tags: system.default ? <DefaultTag /> : null,
+        tags: (
+          <>
+            {system.default ? <DefaultTag /> : null}
+            <SandboxBadge item={system} />
+          </>
+        ),
         meta: <span className="font-mono">{system.slug}</span>,
         metaText: system.slug,
         actions: action(system),

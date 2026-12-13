@@ -48,7 +48,6 @@
     "accounts.provider.form.workersHint",
     "accounts.provider.keyForm.description",
     "accounts.sharedWithYou.description",
-    "admin.branding.formDescription",
     "admin.branding.images.description",
     "admin.branding.nameHint",
     "admin.features.hubDescription",
@@ -526,6 +525,10 @@
     "srs.conflicts.description": {
       "kind": "consequence",
       "why": "an open conflict to decide holds the approval of its document until it is settled or waived"
+    },
+    "plugins.limit.description": {
+      "kind": "consequence",
+      "why": "leaving a project out cuts its access at once and keeps its enablements for when it is shown the plugin again"
     }
   }
 }

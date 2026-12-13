@@ -144,9 +144,7 @@ function Opportunities({ project, opportunities, writer, onNew }: { project: str
             <Plus aria-hidden="true" />
             {t("new")}
           </Button>
-        ) : (
-          <code className="rounded-xs bg-muted px-2 py-1 font-mono text-xs text-foreground">evo-agents hub opportunity set</code>
-        )}
+        ) : null}
       </EmptyState>
     );
   }

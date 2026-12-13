@@ -11,8 +11,8 @@ from evo_agents.hub.cli.base import HubRoutes, call_object
 class OrgChart(HubRoutes):
     base = "org"
 
-    def chart(self) -> dict:
-        return call_object(self.hub, "GET", self.path)
+    def chart(self, sandbox: bool = False) -> dict:
+        return call_object(self.hub, "GET", self.path + ("?sandbox=true" if sandbox else ""))
 
     def create_unit(self, body: dict) -> dict:
         return call_object(self.hub, "POST", f"{self.path}/units", body)
@@ -34,6 +34,9 @@ class OrgChart(HubRoutes):
 
     def end_seat(self, seat_id: int) -> dict:
         return call_object(self.hub, "POST", f"{self.path}/seats/{seat_id}/end")
+
+    def sandbox_seat(self, seat_id: int, off: bool) -> dict:
+        return call_object(self.hub, "PUT", f"{self.path}/seats/{seat_id}/sandbox", {"sandboxed": not off})
 
     def workers(self) -> list[dict]:
         return cast("list[dict]", self.hub.call("GET", f"{self.path}/workers"))

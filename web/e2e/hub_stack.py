@@ -59,7 +59,7 @@ worker does on each batch of its signals: each test card against the signals of 
 and proposals of a change of status.
 
 The SRS specs need the settle chat a review of @ba opens without waiting for the hub's worker: POST /plugins/deliver
-{project} runs one pass of the job hub.deliver_plugin_events (``evo_agents.hub.plugin_events``) over that project's
+{project} runs one pass of the job hub.deliver_plugin_events (``evo_agents.hub.plugin.events``) over that project's
 pending deliveries alone, so other specs' deliveries stay as they expect. The stack has no plugin host, so only a core
 plugin's contribution, which runs in the hub, is delivered: the srs contribution reviews, which opens the chat. The
 handle of @ba is the hub's, so one project of a stack enables it; the pages that only need a review with findings get
@@ -217,7 +217,7 @@ WARM_MODULES = (
     "evo_agents.hub.server.releases.service.cycles",
     "evo_agents.hub.server.canvas.value_check",
     "evo_agents.hub.server.probes.service.runs",
-    "evo_agents.hub.plugin_events",
+    "evo_agents.hub.plugin.events",
     "evo_agents.hub.kg.build.build",
     "evo_agents.hub.worker",
 )
@@ -647,12 +647,12 @@ def deliver_plugin_events(dsn: str, body: dict) -> dict:
     a transaction of its own as the job tries it: how many were delivered, are to be tried again, and failed."""
     import asyncio
 
-    from evo_agents.hub.plugin_events import _deliver_one
     from sqlalchemy import select
     from sqlalchemy.ext.asyncio import create_async_engine
     from sqlalchemy.pool import NullPool
 
-    from evo_agents.hub import tables
+    from evo_agents.hub.plugin.events import _deliver_one
+    from evo_agents.hub.tables import core as tables
 
     d, p = tables.plugin_deliveries, tables.projects
     pending = (
@@ -686,7 +686,7 @@ def seed_findings(dsn: str, body: dict) -> dict:
     from sqlalchemy.exc import NoResultFound
     from sqlalchemy.pool import NullPool
 
-    from evo_agents.hub import tables
+    from evo_agents.hub.tables import core as tables
 
     s, p, u = tables.srs, tables.projects, tables.users
     d, v, i, f = s.documents, s.versions, s.items, s.findings

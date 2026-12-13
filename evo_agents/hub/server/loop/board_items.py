@@ -193,7 +193,7 @@ def document_path(project: str, slug: str) -> str:
 
 
 def board_path(project: str) -> str:
-    return project_path(project, "decide")
+    return f"/inbox?project={quote(project, safe='')}"
 
 
 def ordered(items: Sequence[BoardItem]) -> list[BoardItem]:

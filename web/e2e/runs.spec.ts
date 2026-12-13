@@ -20,6 +20,7 @@ import {
   workerHeartbeat,
 } from "./support/runs";
 import { toast } from "./support/toast";
+import { expectNavCurrent, openNav } from "./support/nav";
 
 test.skip(isDeployed, "dispatches runs through the local stack");
 
@@ -31,11 +32,11 @@ test("the sidebar leads to Runs, which offers a writer to dispatch the first run
   const me = await member([{ role: "writer", maxLevel: "internal" }]);
   const project = me.projects[0];
   await page.goto(`/p/${project}`);
-  await page.getByTestId("nav-runs").click();
+  await openNav(page, "nav-runs");
   await page.waitForURL(`**/p/${project}/runs`);
   await expect(main(page).getByRole("heading", { level: 1, name: "Runs" })).toBeVisible();
   await expect(page.getByRole("navigation", { name: "Current location" })).toContainText("Runs");
-  await expect(page.getByTestId("nav-runs")).toHaveAttribute("aria-current", "page");
+  await expectNavCurrent(page, "nav-runs");
   const empty = main(page).getByTestId("state-empty");
   await expect(empty).toContainText("No run yet");
   await empty.getByTestId("runs-empty-dispatch").click();
@@ -160,11 +161,8 @@ test("the list filters by state and search, in the URL", async ({ page, member }
 
   await open(page, `/p/${project}/runs`);
   const facets = main(page).getByTestId("runs-facets");
-  await expect(facets.getByRole("button", { name: /^Running/ })).toHaveAttribute("aria-pressed", "true");
-  await expect(main(page).getByTestId("state-empty")).toContainText("No run matches");
-  await facets.getByRole("button", { name: /^All/ }).click();
-  await expect(page).toHaveURL(/\?state=all$/);
   await expect(facets.getByRole("button", { name: /^All/ })).toHaveAttribute("aria-pressed", "true");
+  await expect(page).toHaveURL(new RegExp(`/p/${project}/runs$`));
   await expect(main(page).getByTestId("summary-failed").locator("dd").first()).toHaveText("1");
   await expect(runRow(page, failing.id).getByTestId("run-state")).toHaveText("Failed");
   await expect(runRow(page, failing.id).getByTestId("run-error")).toHaveText("verify failed: pnpm test exited 1");
@@ -181,15 +179,14 @@ test("the list filters by state and search, in the URL", async ({ page, member }
   await expect(none).toContainText("No run matches");
   await expect(none.getByTestId("filters-in-use")).toHaveText("State:Done");
   await none.getByRole("button", { name: "Clear filters" }).click();
-  await expect(facets.getByRole("button", { name: /^Running/ })).toHaveAttribute("aria-pressed", "true");
-  await facets.getByRole("button", { name: /^All/ }).click();
+  await expect(facets.getByRole("button", { name: /^All/ })).toHaveAttribute("aria-pressed", "true");
   await expect(main(page).getByTestId("runs-table").locator("tbody tr")).toHaveCount(2);
 
   await page.keyboard.press("/");
   await expect(main(page).getByTestId("runs-search")).toBeFocused();
   await expect(main(page).getByTestId("runs-search")).toHaveValue("");
   await main(page).getByTestId("runs-search").fill(STEP_TITLES["4"]);
-  await expect(page).toHaveURL(new RegExp(`\\?state=all&q=${encodeURIComponent(STEP_TITLES["4"]).replace(/%20/g, "\\+")}$`));
+  await expect(page).toHaveURL(new RegExp(`\\?q=${encodeURIComponent(STEP_TITLES["4"]).replace(/%20/g, "\\+")}$`));
   await expect(main(page).getByTestId("runs-table").locator("tbody tr")).toHaveCount(1);
   await expect(runRow(page, waiting.id)).toBeVisible();
   await main(page).getByTestId("runs-search").fill(`#${failing.id}`);

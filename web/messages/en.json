@@ -210,7 +210,6 @@
     "hub": "Hub",
     "project": "Project",
     "overview": "Overview",
-    "decide": "Decisions",
     "problems": "Problems",
     "goals": "Goals",
     "loop": "Loop",
@@ -228,8 +227,6 @@
     "myMemories": "My memories",
     "globalSkills": "Shared skills",
     "workers": "Workers",
-    "secrets": "Secrets",
-    "accounts": "Accounts",
     "runDiff": "Diff",
     "inbox": "Inbox",
     "counts": {
@@ -263,16 +260,17 @@
     "org": "Org chart",
     "browser": "Browser",
     "groups": {
-      "business": "Business cycle",
-      "development": "Development cycle",
-      "improvement": "Improvement",
-      "knowledge": "Knowledge",
+      "delivery": "Delivery",
       "apps": "Apps",
       "settings": "Settings"
     },
     "opportunities": "Opportunities",
     "market": "Market",
-    "pools": "Pools"
+    "pools": "Pools",
+    "work": "Work",
+    "knowledge": "Knowledge",
+    "projectSettings": "Project settings",
+    "credentials": "Credentials"
   },
   "projectSwitcher": {
     "label": "Projects",
@@ -366,7 +364,7 @@
       "help": "Show keyboard shortcuts",
       "sidebar": "Show or hide the sidebar",
       "close": "Close a dialog or menu",
-      "goToday": "Today",
+      "goHome": "Home",
       "goInbox": "Inbox",
       "goPlans": "Plans",
       "goRuns": "Runs",
@@ -420,7 +418,8 @@
     "logout": "Sign out",
     "loggingOut": "Signing out…",
     "logoutFailed": "Sign-out did not go through. Try again in a moment.",
-    "notifications": "Notifications"
+    "notifications": "Notifications",
+    "showSandbox": "Show sandbox"
   },
   "locales": {
     "vi": "Tiếng Việt",
@@ -545,6 +544,7 @@
       "failedMeta": "#{run}: {error}",
       "failedMetaPlain": "#{run}, {project}",
       "failedNone": "none in the last 7 days",
+      "failedOlder": "open Runs for the details",
       "quietTitle": "All quiet.",
       "quietText": "No run is in progress and nothing waits for you.",
       "quietWeek": "Last 7 days: {done} done, {failed} failed, {lost} lost."
@@ -787,6 +787,99 @@
       "turnedOn": "Images of tools' results are kept",
       "turnedOff": "Images of tools' results are no longer kept",
       "failed": "Couldn't switch the images of tools' results"
+    },
+    "settings": "Settings"
+  },
+  "projectStatus": {
+    "open": "Open {label}",
+    "figures": {
+      "running": "Running",
+      "blocked": "Blocked",
+      "needsYou": "Needs you",
+      "failed": "Failed in {days} days",
+      "failedOf": "of {ended, number} runs"
+    },
+    "goals": {
+      "title": "Goals",
+      "empty": "No active goal. A project admin sets goals from Set up, in the project's settings.",
+      "goal": "Goal",
+      "progress": "Progress",
+      "status": "Status"
+    },
+    "work": {
+      "running": "Running",
+      "blocked": "Blocked",
+      "item": "Work",
+      "goal": "Goal",
+      "state": "State",
+      "waitingFor": "Waiting for"
+    },
+    "asks": {
+      "title": "Needs you",
+      "question": "Question",
+      "source": "From",
+      "asked": "Asked"
+    }
+  },
+  "projectSettings": {
+    "meta": "Settings of {project}",
+    "title": "{project} settings",
+    "admin": {
+      "title": "Project tools",
+      "plugins": "Plugins",
+      "pluginsCount": "{enabled, number} on of {total, number}",
+      "browser": "Browser identities",
+      "browserCount": "{count, plural, one {# identity} other {# identities}}",
+      "cron": "Cron jobs",
+      "cronCount": "{count, plural, one {# job} other {# jobs}}, {paused, number} paused",
+      "features": "Features",
+      "featuresNone": "None changed for this project",
+      "featureState": "{name} {state}",
+      "on": "on",
+      "off": "off",
+      "featureNames": {
+        "chats": "Chats",
+        "curator": "Curator",
+        "kg": "Knowledge graph",
+        "market": "Market",
+        "seller": "Seller",
+        "canvas": "Canvas",
+        "srs": "SRS",
+        "tasks": "Tasks",
+        "docs": "Docs"
+      },
+      "needsConfig": "Needs configuration",
+      "missingFields": "Missing {fields}"
+    },
+    "setup": {
+      "title": "Set up",
+      "done": "Every feature of this project is set up.",
+      "unavailable": "This hub cannot say which features are set up yet.",
+      "off": "Off",
+      "offBy": "A hub admin turns it on for this project.",
+      "copy": "Copy {command}",
+      "machine": "From a machine signed in to the hub",
+      "machineCommands": {
+        "backfill": "Send transcripts the hub lacks, from the machine the sessions ran on",
+        "kgHealth": "Measure the knowledge graph against the repos"
+      },
+      "features": {
+        "srs": "SRS documents",
+        "merge_queue": "Merge policy",
+        "releases": "Release schedule",
+        "cron_jobs": "Cron jobs",
+        "browser": "Browser identities",
+        "curator": "Curator charter",
+        "goals": "Goals",
+        "problems": "Problems",
+        "opportunities": "Opportunities",
+        "signals": "Signal keys",
+        "rules": "Rules",
+        "skills": "Project skills",
+        "memories": "Memories",
+        "plans": "Plans",
+        "kg": "Knowledge graph"
+      }
     }
   },
   "admin": {
@@ -798,8 +891,8 @@
         "membersMeta": "{count, plural, =0 {No one active} other {# active}} in the last {days} days",
         "tokens": "Live tokens",
         "tokensMeta": "{count, plural, =0 {None expire} one {# expires} other {# expire}} within {days} days",
-        "workers": "Workers",
-        "workersMeta": "{live, plural, =0 {None registered} other {{count, plural, =0 {All online} other {# offline}}}}",
+        "workers": "Workers online",
+        "workersMeta": "{live, plural, =0 {None registered} other {{count, plural, =0 {All {live} online} other {# of {live} offline}}}}",
         "storage": "Blob storage",
         "storageMeta": "{count, plural, one {# object} other {# objects}}",
         "audit": "Audit rows",
@@ -808,6 +901,8 @@
       "attention": {
         "title": "Needs attention",
         "count": "{count, plural, one {# item needs attention} other {# items need attention}}",
+        "nothingPressing": "Nothing needs action.",
+        "information": "{count, plural, one {# item for information} other {# items for information}}",
         "clearTitle": "All clear.",
         "clear": "No token expires within {expiring} days, no graph build failed in the last {days} days, and every worker is online.",
         "builds": {
@@ -843,7 +938,7 @@
         "writers": "{count, plural, one {# writer} other {# writers}}",
         "readers": "{count, plural, one {# reader} other {# readers}}",
         "nobody": "No one has access yet",
-        "noProjects": "No project is registered yet. Register one with <code>evo-agents hub project register</code>."
+        "noProjects": "No project is registered yet. A project is registered from its harness, on a machine signed in to the hub."
       },
       "diagnostics": "Row counts of every hub table are on <link>Diagnostics</link>."
     },
@@ -976,7 +1071,7 @@
       "project": "Project",
       "projectPlaceholder": "Pick a project",
       "projectRequired": "Pick a project.",
-      "noProjects": "The hub has no project yet. Register one with evo-agents hub project register, then come back here.",
+      "noProjects": "The hub has no project yet. Register one from its harness, then come back here.",
       "role": "Role",
       "roleHints": {
         "reader": "Reads the project's memories, plans, skills and knowledge graph, up to their visibility.",
@@ -1213,7 +1308,6 @@
       "version": "Version {version}",
       "unset": "Not set",
       "formTitle": "Name and colours",
-      "formDescription": "A token left empty keeps the colour of the design system.",
       "name": "Product name",
       "nameHint": "Empty: the web's own name, {name}.",
       "nameInvalid": "At most {max} characters, with no line break and no space at either end.",
@@ -1402,7 +1496,7 @@
       "title": "Plans",
       "cliNote": "Edited from the CLI",
       "emptyTitle": "The project has no plan on the hub yet",
-      "emptyDescription": "Plans show here once a member pushes the harness's plans with evo-agents hub plan import; plans labelled above your visibility stay hidden.",
+      "emptyDescription": "Plans show here once a member imports the harness's plans; plans labelled above your visibility stay hidden.",
       "views": "Open or completed plans",
       "viewOpen": "Open {count}",
       "viewCompleted": "Completed {count}",
@@ -1448,7 +1542,9 @@
       "stepsCount": "{done}/{total}",
       "changedBy": "Last changed by",
       "yesterday": "Yesterday",
-      "select": "Select {plan}"
+      "select": "Select {plan}",
+      "goal": "Goal",
+      "allGoals": "All goals"
     },
     "complete": {
       "button": "Done",
@@ -1805,9 +1901,9 @@
     "truncated": "There are more memories than this page loads: showing the first {count}. Use search to find the others.",
     "empty": {
       "projectTitle": "This project has no memories yet",
-      "projectDescription": "Members' Claude Code memory files show here once they run <code>evo-agents hub memory push</code> in the project's harness or one of its repos.",
+      "projectDescription": "Members' Claude Code memory files show here once they push them from the project's harness or one of its repos.",
       "personalTitle": "You have no personal memories yet",
-      "personalDescription": "Memories in directories outside every hub project are pushed with <code>evo-agents hub memory push --all</code> and kept in step across your machines."
+      "personalDescription": "Memories in directories outside every hub project show here once you push them, and stay in step across your machines."
     },
     "noResults": {
       "searchTitle": "No memories found for “{q}”",
@@ -1950,10 +2046,10 @@
     },
     "empty": {
       "projectTitle": "This project has no skills yet",
-      "projectDescription": "Writers publish one with <code>evo-agents hub skills publish DIR --scope project:{project}</code>, and <code>evo-agents hub skills sync</code> installs it into every runtime on a machine.",
+      "projectDescription": "Skills writers publish for {project} show here, and each member's machines install them.",
       "toGlobal": "See shared skills",
       "globalTitle": "The hub has no shared skills yet",
-      "globalDescription": "Hub admins publish one for every member with <code>evo-agents hub skills publish DIR</code>."
+      "globalDescription": "Skills hub admins publish for every member show here."
     },
     "filter": {
       "label": "Filter skills",
@@ -2322,9 +2418,9 @@
     "builds": {
       "history": "Build history",
       "emptyTitle": "No builds yet",
-      "emptyDescription": "The first build is queued when a member with the writer role pushes with <code>evo-agents hub kg push</code>.",
+      "emptyDescription": "The first build is queued when a member with the writer role pushes the project's data.",
       "noGraphTitle": "This project has no graph yet",
-      "noGraphDescription": "The graph appears after the first successful build. Push the project's data with <code>evo-agents hub kg push</code>."
+      "noGraphDescription": "The graph appears after the first successful build of the project's data."
     },
     "search": {
       "title": "Find a node",
@@ -2338,7 +2434,7 @@
       "visible": "{count, plural, =0 {You cannot see any node of this graph yet.} one {You can see # node of this graph, by kind:} other {You can see # nodes of this graph, by kind:}}",
       "byKind": "Nodes by kind",
       "nothingVisible": "Every node of the graph is labelled above your visibility.",
-      "seeLevels": "See the project's label ladder",
+      "seeLevels": "See the project's label levels",
       "count": "{count, plural, =0 {No results} one {# result} other {# results}} for “{query}”",
       "countKind": "{kind} nodes matching “{query}”: {count}",
       "emptyTitle": "No node matches “{query}”",
@@ -3541,7 +3637,7 @@
     "deleteLabel": "Delete secret {name}",
     "empty": {
       "title": "No secret yet",
-      "description": "Add what a run needs, such as <code>CLAUDE_CODE_OAUTH_TOKEN</code> for Claude Code or a GitLab access token for git, here or with <code>evo-agents hub secret set</code>."
+      "description": "Add what a run needs, such as <code>CLAUDE_CODE_OAUTH_TOKEN</code> for Claude Code or a GitLab access token for git."
     },
     "errors": {
       "forbidden": "The hub refused: a secret needs the writer role on each project it names, and binds only to your own workers that are not revoked.",
@@ -3592,7 +3688,7 @@
       "valueHint": "Sent once over HTTPS and sealed by the hub; this page forgets it as soon as it is sent.",
       "valueReplaceHint": "The new value, or the same one again; this page forgets it as soon as it is sent.",
       "valueOneLine": "One line, as git's credential protocol takes it.",
-      "valueLines": "One line here; a value of several lines goes in with evo-agents hub secret set, from stdin.",
+      "valueLines": "One line here; a value of several lines goes in from the CLI, through stdin.",
       "valueForgotten": "The value was not kept: paste it again before you retry.",
       "warning": "The agent of a run reads this value in clear and could leak it. Give a token with only the rights its runs need, and an end date.",
       "cancel": "Cancel",
@@ -3955,6 +4051,7 @@
       },
       "version": "v{version}",
       "everyPermission": "Every permission",
+      "everyPermissionWarning": "This agent has no limit: it can use every credential, tool, skill, worker, model and runtime of the project.",
       "limitsLabel": "Limits:",
       "onlyDefault": "Only the project's default agent so far. New agent gives one a name, instructions and narrower permissions.",
       "more": "+{count}"
@@ -5283,6 +5380,7 @@
   },
   "accounts": {
     "title": "Accounts",
+    "credentialsTitle": "Credentials",
     "count": "{count, plural, one {# account} other {# accounts}}",
     "caption": "Your accounts",
     "listSummary": "Yours alone, and no value is ever shown.",
@@ -5325,7 +5423,6 @@
       "limited": "Limit reached",
       "resetsIn": "Resets in {duration}",
       "resetsAt": "Resets {time}",
-      "wasReset": "Reset {time}",
       "duration": {
         "hoursMinutes": "{hours} hr {minutes} min",
         "hours": "{hours} hr",
@@ -5374,7 +5471,7 @@
     },
     "empty": {
       "title": "No model account yet",
-      "description": "Add one here or with <code>evo-agents hub account login</code>; with several for the same variable, runs take them in turn."
+      "description": "Add one here; with several for the same variable, runs take them in turn."
     },
     "errors": {
       "forbidden": "The hub refused: a policy needs the writer role on its project.",
@@ -5762,7 +5859,8 @@
         "models": "Models",
         "services": "Service credentials",
         "rotation": "Rotation",
-        "sharing": "Sharing"
+        "sharing": "Sharing",
+        "secrets": "Secrets"
       },
       "card": {
         "keys": "{count, plural, one {# key} other {# keys}}",
@@ -7199,7 +7297,6 @@
         "started": "Registered",
         "none": "None",
         "readOnly": "This session runs on a machine of its owner. The hub only shows it: it takes no control from here, and an answer to its question reaches it at its next turn.",
-        "unknown": "unknown",
         "plan": "Plan",
         "step": "Step"
       },
@@ -7267,7 +7364,7 @@
         "revokeLabel": "Revoke the hub access of run #{id}",
         "confirmTitle": "Stop run #{id} acting as you?",
         "confirmText": "Its token ends at once: the agent's next call to the hub gets a 401. The run goes on with its other credentials.",
-        "confirmAgain": "To let it act as you again: <code>evo-agents hub run access {id} --as-me</code>",
+        "confirmAgain": "Letting run {id} act as you again takes the CLI on your machine.",
         "confirm": "Revoke access",
         "pending": "Revoking…",
         "cancel": "Cancel",
@@ -7505,7 +7602,7 @@
         "timeoutHint": "Hours of agent time. The time the agent waits for your reply does not count.",
         "submit": "Start agent",
         "submitting": "Starting…",
-        "noHarness": "Project {project} was registered without its harness, where plans live, so an author run has nowhere to write. Register it again from its harness with evo-agents hub project register.",
+        "noHarness": "Project {project} was registered without its harness, where plans live, so an author run has nowhere to write. Register it again from its harness.",
         "errors": {
           "forbidden": "The hub refused: writing a plan needs the writer role on this project, and the worker must be one of yours.",
           "notFound": "The plan is no longer on the hub, or you can no longer read it.",
@@ -8335,6 +8432,7 @@
       "project": "Project",
       "allProjects": "All projects",
       "proposals": "Proposals",
+      "items": "To decide",
       "search": "Search notifications",
       "searchPlaceholder": "Search titles and text",
       "clearSearch": "Clear the search",
@@ -8434,7 +8532,8 @@
       "srs_adopt": "A plan holds use cases out of the Loop's builds",
       "tasks_assigned": "Task assigned to you",
       "rule_proposed": "An agent proposed a rule from your correction",
-      "channel_digest": "The digest of a chat channel"
+      "channel_digest": "The digest of a chat channel",
+      "decide_item": "Something waits for your decision"
     },
     "item": {
       "unread": "Unread",
@@ -8622,6 +8721,7 @@
     "markFailed": "Couldn't mark as read",
     "markedUnread": "Notification marked unread",
     "markUnreadFailed": "Couldn't mark unread",
+    "openItems": "{count, plural, one {# item waits for your decision} other {# items wait for your decision}}",
     "openProposals": "{count, plural, one {# proposal waits for an answer} other {# proposals wait for an answer}}",
     "proposal": {
       "title": "Proposal #{id}",
@@ -8895,7 +8995,7 @@
       "duty": "Night shift as {owner}, {start} to {end} {timezone}",
       "paused": "Paused by {login} <ago></ago>",
       "pausedByHub": "Paused by the circuit breaker <ago></ago>",
-      "dutyPaced": "Paced shift as {owner}, through the {period} outside quiet hours, {timezone}"
+      "dutyPaced": "Spread shift as {owner}, through the {period} outside quiet hours, {timezone}"
     },
     "pause": "Pause",
     "pausing": "Pausing",
@@ -8933,7 +9033,7 @@
     "empty": {
       "title": "No charter yet",
       "admin": "Write the charter",
-      "reader": "An admin of the project writes it, here or with <command></command>."
+      "reader": "An admin of the project writes it here."
     },
     "metrics": {
       "label": "The night shift now",
@@ -8941,6 +9041,10 @@
       "lastNight": "the night of {night}",
       "runsTonight": "Runs tonight",
       "runsLast": "Runs last night",
+      "runsThisPeriod": "Runs this period",
+      "runsLastPeriod": "Runs last period",
+      "thisPeriod": "this period",
+      "lastPeriod": "the period of {night}",
       "runsMeta": "of {max} a night",
       "runsMetaLast": "of {max}, {which}",
       "runsActive": "Run #{id} in flight",
@@ -9587,7 +9691,7 @@
       },
       "backfill": {
         "title": "{count, plural, one {# session the machines reported has no transcript on the hub} other {# sessions the machines reported have no transcript on the hub}}",
-        "text": "The hub holds only their digests. Run <command></command> on the machine they ran on: it sends what the hub lacks, and a second run sends nothing."
+        "text": "The hub holds only their digests. The machine they ran on can send the rest: a project admin finds how in Set up, in the project's settings."
       },
       "failed": {
         "title": "{count, plural, one {# facet failed its last attempt} other {# facets failed their last attempt}}",
@@ -9604,7 +9708,7 @@
         "stored": "{size} in the blob store, of {source} on the machines.",
         "since": "First part {at}.",
         "deleted": "{count, plural, one {# deleted by an admin or the retention.} other {# deleted by an admin or the retention.}}",
-        "hidden": "The transcripts' usage is for members who read the project's default label through its hub sink.",
+        "hidden": "The transcripts' usage is for members who read the project's default label through the hub's store.",
         "empty": "No transcript on the hub yet. The evo-hub plugin sends each session's transcript within an hour of its end."
       },
       "runs": {
@@ -9738,11 +9842,11 @@
     "graph": {
       "empty": {
         "title": "No measure of the graph yet",
-        "cli": "From a terminal: <command></command>."
+        "text": "A project admin finds how to measure the graph in Set up, in the project's settings."
       },
       "hidden": {
         "title": "The graph's health is not yours to read",
-        "description": "It is for members whose grant reaches the project's default label through its hub sink, as the night's figures are."
+        "description": "It is for members whose grant reaches the project's default label through the hub's store, as the night's figures are."
       },
       "strip": {
         "label": "The graph's health now",
@@ -10113,7 +10217,7 @@
     },
     "empty": {
       "title": "No release schedule yet",
-      "command": "An admin of the project sets it with <command></command>."
+      "text": "An admin of the project sets it from Set up, in the project's settings."
     },
     "problems": {
       "stopped": {
@@ -10763,7 +10867,13 @@
       "versionLabel": "Version",
       "enabledAt": "Enabled",
       "grantedAt": "Granted",
-      "by": "By {login}, <when></when>"
+      "by": "By {login}, <when></when>",
+      "needsConfig": "Needs configuration",
+      "tabs": {
+        "label": "Plugin lists",
+        "installed": "Installed",
+        "discover": "Discover"
+      }
     },
     "page": {
       "metaTitle": "{page} | {plugin} | {project}",
@@ -10790,6 +10900,17 @@
       "add": "Add note",
       "adding": "Adding",
       "added": "Note added"
+    },
+    "limit": {
+      "title": "Projects",
+      "description": "Projects left out stop seeing, enabling and calling it at once; their enablements come back when it is shown to them again.",
+      "every": "Every project",
+      "listed": "Only the projects picked",
+      "pickOne": "Pick at least one project.",
+      "save": "Save",
+      "saving": "Saving",
+      "savedEvery": "{name} is shown to every project",
+      "savedListed": "{name} is shown to {count, plural, one {# project} other {# projects}}"
     }
   },
   "srs": {
@@ -11512,7 +11633,7 @@
       "markdown": "Markdown",
       "readFile": "Read a file",
       "tooBig": "The Markdown is over 4 MiB.",
-      "markdownHint": "Headings follow the template (srs-basic by default). The CLI does the same: evo-agents hub srs import FILE --dry-run.",
+      "markdownHint": "Headings follow the template (srs-basic by default).",
       "previewed": "The preview is up to date.",
       "previewFirst": "Preview first: nothing is written until Import.",
       "preview": "Preview",
@@ -11970,7 +12091,7 @@
       "formLabel": "Import tasks from JSON",
       "json": "JSON in the format evo-tasks/1",
       "readFile": "Read a file",
-      "jsonHint": "Sprints, tasks, people by GitHub login, statuses mapped to the project's. The CLI does the same: evo-agents hub task import FILE --dry-run.",
+      "jsonHint": "Sprints, tasks, people by GitHub login, statuses mapped to the project's.",
       "notJson": "Not JSON: {error}",
       "notObject": "The file must be one JSON object with format and tasks.",
       "tooBig": "The file is over 8 MiB.",
@@ -12004,7 +12125,9 @@
       "readerTitle": "You read the documents of {project}",
       "readerText": "Readers open every document and its history. Writing a document needs the writer role.",
       "emptyTitle": "No document yet",
-      "emptyReader": "A writer of the project writes the first one; it shows here."
+      "emptyReader": "A writer of the project writes the first one; it shows here.",
+      "archived": "Archived",
+      "showArchived": "Show archived"
     },
     "head": {
       "version": "Version {number} of {latest}, saved by {author}",
@@ -12016,7 +12139,12 @@
         "history": "History",
         "versions": "{count, plural, one {# version} other {# versions}}",
         "edit": "Edit"
-      }
+      },
+      "archive": "Archive",
+      "unarchive": "Unarchive",
+      "archivedNow": "{title} archived",
+      "restored": "{title} restored",
+      "archiveFailed": "The document did not change. Try again in a moment."
     },
     "read": {
       "version": "Version",
@@ -12217,7 +12345,7 @@
       "useCasesPlaceholder": "UC ORD-1, UC ORD-2",
       "useCasesHelp": "Codes of the project's SRS use cases that realize the claim, separated by commas; at most {max}.",
       "signalKeys": "Signal keys that measure it",
-      "noKeys": "The project's registry has no signal keys yet. An admin adds them with evo-agents hub signal keys add.",
+      "noKeys": "The project's registry has no signal keys yet. An admin adds them from Set up, in the project's settings.",
       "keyKind": {
         "number": "number",
         "feedback": "feedback"
@@ -12522,7 +12650,7 @@
       "unknownKey": "The registry has no key {key}",
       "unknownKeyText": "It may have been archived. Pick a key from the list.",
       "emptyTitle": "No signal keys yet",
-      "emptyText": "An admin adds keys with evo-agents hub signal keys add and an ingest key with evo-agents hub signal ingest create."
+      "emptyText": "An admin adds signal keys and ingest keys from Set up, in the project's settings."
     },
     "keys": {
       "caption": "Signal keys of {project}",
@@ -12709,7 +12837,8 @@
       "paused": "Paused",
       "achieved": "Achieved",
       "dropped": "Dropped",
-      "expired": "Expired"
+      "expired": "Expired",
+      "closed": "Closed"
     },
     "switch": {
       "turnOn": "Turn on",
@@ -12819,7 +12948,7 @@
       "caption": "Goals of {project}",
       "decide": "Decisions",
       "emptyTitle": "No goal yet",
-      "emptyText": "An admin sets goals from the command line.",
+      "emptyText": "A project admin sets goals from Set up, in the project's settings.",
       "noMetric": "No metric: the Curator reads it, the Loop does nothing for it",
       "noSignal": "no signal yet",
       "now": "now {value, number}",
@@ -12833,7 +12962,12 @@
         "deadline": "Deadline",
         "owner": "Owner"
       },
-      "srsScope": "SRS {scope}"
+      "srsScope": "SRS {scope}",
+      "tabs": {
+        "label": "Goals and signals",
+        "goals": "Goals",
+        "signals": "Signals"
+      }
     },
     "goal": {
       "meta": "{code} of {project}",
@@ -12862,7 +12996,34 @@
       "notFoundText": "The project has no goal of that code or alias.",
       "srsScope": "SRS scope",
       "srsScopeHeading": "{document}, under {heading}",
-      "backlogTitle": "SRS backlog"
+      "backlogTitle": "SRS backlog",
+      "work": {
+        "title": "Work for this goal",
+        "none": "Nothing is linked to this goal yet.",
+        "plans": "Plans of this goal",
+        "kinds": {
+          "problem": "Problem",
+          "opportunity": "Opportunity",
+          "plan": "Plan",
+          "task": "Task"
+        },
+        "problem": {
+          "open": "Open",
+          "solved": "Solved",
+          "dropped": "Dropped"
+        },
+        "opportunity": {
+          "open": "Open",
+          "captured": "Captured",
+          "missed": "Missed",
+          "dropped": "Dropped"
+        },
+        "plan": {
+          "pending": "Not started",
+          "active": "In progress",
+          "done": "Done"
+        }
+      }
     },
     "chain": {
       "meta": "Work item {id} of {project}",
@@ -12917,9 +13078,9 @@
         "srs": "SRS"
       },
       "groupNote": {
-        "goal": "Gate 1",
-        "canvas": "Gate 2",
-        "policy": "Gate 3",
+        "goal": "Step 1 of the Loop",
+        "canvas": "Step 2 of the Loop",
+        "policy": "Step 3 of the Loop",
         "exception": "What the Loop could not settle",
         "srs": "Reviews in the Loop's chain"
       },
@@ -13097,7 +13258,7 @@
       "closeReason": "Why it closed",
       "note": "Note of this revision",
       "goalsTitle": "Goals that answer it",
-      "noGoals": "No goal answers this problem yet. An admin of the project names it on a goal with evo-agents hub goal set --problem.",
+      "noGoals": "No goal answers this problem yet. An admin of the project names it on a goal.",
       "goalClosed": "Closed",
       "claimsTitle": "Claims that link it",
       "noClaims": "No claim of a canvas links this problem.",
@@ -13251,7 +13412,8 @@
       "scope": "Scope",
       "status": "Status",
       "recurrences": "Recurrences"
-    }
+    },
+    "emptyText": "A project admin sets rules from Set up, in the project's settings."
   },
   "opportunities": {
     "status": {
@@ -13304,7 +13466,7 @@
     "evidence": {
       "title": "Evidence",
       "counts": "{lines, plural, one {# line} other {# lines}} from {sources, plural, one {# source} other {# sources}}",
-      "none": "No line of evidence yet. A writer adds one with evo-agents hub opportunity evidence add, or the intake skill proposes them.",
+      "none": "No line of evidence yet. Writers add it, or the intake skill proposes it.",
       "signalLabel": "Evidence of {signal}",
       "speaker": "said by {speaker}",
       "labels": {
@@ -13365,7 +13527,7 @@
       "answersTitle": "Problems it answers",
       "noAnswers": "This opportunity answers no problem yet.",
       "goalsTitle": "Goals that answer it",
-      "noGoals": "No goal answers this opportunity yet. An admin of the project names it on a goal with evo-agents hub goal set --opportunity.",
+      "noGoals": "No goal answers this opportunity yet. An admin of the project names it on a goal.",
       "loopTitle": "Loop chains",
       "openLoop": "Open the Loop",
       "noItems": "The Loop has made no work item for this opportunity yet.",
@@ -13538,7 +13700,7 @@
       "sharedWorkers": "Shared workers",
       "sharedWorker": "{name} (shared by {owner})",
       "workerHint": "The profile stays on this worker. Only workers with a browser installed are listed.",
-      "noWorkers": "No worker has a browser. Install one from a worker's page (Install browser under Detected runtimes), or run `evo-agents worker browser install` on it.",
+      "noWorkers": "No worker has a browser. Install one from a worker's page (Install browser under Detected runtimes).",
       "workerRequired": "Pick a worker.",
       "owner": "Owner",
       "ownerMember": "Me",
@@ -13959,8 +14121,8 @@
       "not_installed": "Not installed",
       "installed": "Installed",
       "upgrade": "Upgrade available",
-      "in_image": "In the image",
-      "not_in_image": "Not in the image",
+      "in_image": "Included with the hub",
+      "not_in_image": "Not included with the hub",
       "needs_license": "Needs a license",
       "unavailable": "Unavailable"
     },
@@ -14200,6 +14362,9 @@
         "paidOut": "Marked the share of {publisher} for {month} paid out",
         "payoutFailed": "Could not mark the share of {publisher} paid out"
       }
+    },
+    "noProject": {
+      "title": "No project to browse for"
     }
   },
   "kgUpload": {
@@ -14220,14 +14385,14 @@
       "sourceHint": "The graph keeps the archive's items under upload.{source}. Uploading again under the same name replaces them.",
       "sourceHintEmpty": "Left empty, the source is named after the archive. Uploading again under the same name replaces its items.",
       "label": "Label",
-      "labelHint": "Every item from the archive carries this label. The list stops at the highest label the project's hub sink clears.",
+      "labelHint": "Every item from the archive carries this label. The list stops at the highest label the project's hub store clears.",
       "start": "Upload",
       "resume": "Resume upload",
       "resumeHint": "This browser started uploading this file before. Only the parts the hub lacks are sent."
     },
     "levels": {
       "notWriter": "You can read this project's graph but not add to it. A project admin can make you a writer.",
-      "noHubSink": "This project has no hub sink, so the hub cannot hold an uploaded archive. A project admin can add one to the project's knowledge config."
+      "noHubSink": "This project has no hub store, so the hub cannot hold an uploaded archive. A project admin can add one to the project's knowledge config."
     },
     "progress": {
       "hashing": "Checking the file: {read} of {size}",
@@ -14302,7 +14467,7 @@
       "name": "Project name",
       "nameHint": "Lowercase letters, digits and dashes, starting with a letter or digit.",
       "nameInvalid": "Use lowercase letters, digits and dashes, starting with a letter or digit, up to 100 characters.",
-      "labelHint": "Every item from the archive carries this label. The new project's hub sink clears it.",
+      "labelHint": "Every item from the archive carries this label. The new project's hub store clears it.",
       "create": "Create project and upload",
       "done": "Project {name} is created and its archive is on the hub.",
       "open": "Open the project's uploads",
@@ -14555,5 +14720,16 @@
       "run": "Run #{run}",
       "asked": "asked <time></time>"
     }
+  },
+  "sandbox": {
+    "badge": "Sandbox",
+    "flaggedBy": "flagged by {login}",
+    "mark": "Mark as sandbox",
+    "unmark": "Remove from sandbox",
+    "markProject": "Mark {project} as sandbox",
+    "unmarkProject": "Remove {project} from sandbox",
+    "flagged": "Marked as sandbox",
+    "cleared": "Removed from sandbox",
+    "failed": "The sandbox flag did not change. Try again in a moment."
   }
 }

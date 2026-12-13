@@ -19,6 +19,7 @@ import { type ReactNode, type RefObject, useEffect, useId, useRef } from "react"
 
 import { NAME_LINK } from "@/components/data/identifier";
 import type { HubQueryState } from "@/components/states/query-view";
+import { useNeedsYou } from "@/components/shell/nav-counts";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { browserApi } from "@/lib/api/browser";
@@ -26,7 +27,7 @@ import { markTodaySeen, type Today, type TodayItem } from "@/lib/notification-qu
 import { cn } from "@/lib/utils";
 
 import { CARD_LINK, Relative } from "./parts";
-import { type ItemKind, summaryOf, type TodayWindow, windowOf } from "./today-model";
+import { type ItemKind, summaryOf, type TodayWindow, windowOf, withLiveAsks } from "./today-model";
 
 const SETTINGS_HREF = "/settings/notifications" as Route;
 
@@ -74,8 +75,8 @@ function useMarkSeen(today: Today, end: RefObject<HTMLElement | null>) {
 function useSummary() {
   const t = useTranslations("home.today.summary");
   const locale = useLocale();
-  return (today: Today) => {
-    if (locale === "en") return today.summary;
+  return (today: Today, served: boolean) => {
+    if (locale === "en" && served) return today.summary;
     const list = new Intl.ListFormat(locale, { type: "conjunction" });
     return summaryOf(today, {
       asks: (count) => t("asks", { count }),
@@ -137,12 +138,13 @@ function Frame({ window, children, testId }: { window: TodayWindow | null; child
 function TodayView({ today }: { today: Today }) {
   const t = useTranslations("home.today");
   const summary = useSummary();
+  const shown = withLiveAsks(today, useNeedsYou());
   const end = useRef<HTMLParagraphElement>(null);
   useMarkSeen(today, end);
   return (
     <Frame window={windowOf(today)} testId="today">
       <p className="px-4 py-3 text-[15px] leading-[22px] text-pretty text-foreground" data-testid="today-summary">
-        {summary(today)}
+        {summary(shown, shown === today)}
       </p>
       {today.items.length > 0 ? (
         <ul className="border-t" aria-label={t("items")} data-testid="today-items">

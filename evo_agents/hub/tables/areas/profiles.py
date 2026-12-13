@@ -21,7 +21,7 @@ from sqlalchemy import (
 )
 from sqlalchemy.dialects.postgresql import JSONB
 
-from evo_agents.hub.tables.columns import stamp
+from evo_agents.hub.tables.columns import sandbox_columns, stamp
 
 
 def _profile_of(table: Table) -> None:
@@ -60,6 +60,7 @@ def profile_tables(metadata: MetaData, runs: Table, credential_leases: Table) ->
         stamp("created_at"),
         stamp("updated_at"),
         Column("deleted_at", DateTime(timezone=True)),
+        *sandbox_columns("agent_profiles"),
         ForeignKeyConstraint(["created_by"], ["users.id"], ondelete="RESTRICT", name="agent_profiles_created_by_fkey"),
         ForeignKeyConstraint(
             ["project_id"], ["projects.id"], ondelete="RESTRICT", name="agent_profiles_project_id_fkey"

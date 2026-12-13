@@ -83,6 +83,9 @@ export async function agentAsks(live: LiveWorker, runId: number, text: string, q
       { key: "skip", label: "Skip it" },
     ],
     recommended: "retry",
+    recommended_reason: "The failure is timing related.",
+    reversible: false,
+    owner_only: "product_scope",
   })) as { id: number };
   await workerPost(live, `/v1/worker/runs/${runId}/state`, { state: "waiting" });
   return asked.id;

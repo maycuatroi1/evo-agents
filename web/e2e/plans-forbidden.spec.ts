@@ -31,7 +31,7 @@ test.describe("plans refused by the API", () => {
       await expect(state.getByRole("heading", { name: "Bạn không có quyền xem trang này" })).toBeVisible();
       await expect(page.getByTestId("plan-progress")).toHaveCount(0);
       await expect(page.getByTestId("step-evidence")).toHaveCount(0);
-      await expect(page.getByTestId("user-menu")).toBeVisible();
+      await expect(page.getByTestId("user-menu").filter({ visible: true })).toBeVisible();
     }
   });
 

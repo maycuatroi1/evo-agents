@@ -6,10 +6,11 @@ from fastapi import HTTPException
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from evo_agents.hub.server.base.unit_of_work import UnitOfWork
-from evo_agents.hub.server.loop import adopt, baseline, board, chain, items, verification
+from evo_agents.hub.server.loop import adopt, baseline, board, chain, goal_work, items, verification
 from evo_agents.hub.server.loop import breaker as loop_breaker
 from evo_agents.hub.server.loop.board_items import DecisionBoard
 from evo_agents.hub.server.loop.chain import LoopItemChain
+from evo_agents.hub.server.loop.goal_work import GoalWork
 from evo_agents.hub.server.loop.items import LoopGoal, LoopItems
 from evo_agents.hub.server.project_registry.models.projects import ProjectAccess
 from evo_agents.hub.server.project_registry.service.access import project_access
@@ -62,6 +63,15 @@ async def read_goals(engine: AsyncEngine, user: Principal, project: str) -> list
     async with UnitOfWork(engine) as conn:
         access = await _reader(conn, user, project, "the goals")
         return await items.goal_figures(conn, access.project_id)
+
+
+async def read_goal_work(engine: AsyncEngine, user: Principal, project: str, sink: str | None, ref: str) -> GoalWork:
+    async with UnitOfWork(engine) as conn:
+        access = await _reader(conn, user, project, "the work of a goal")
+        found = await goal_work.gathered(conn, await board.reading_of(conn, access, sink), ref)
+        if found is None:
+            raise HTTPException(404, f"project {project} has no goal {ref}")
+        return found
 
 
 async def read_board(engine: AsyncEngine, user: Principal, project: str, sink: str | None) -> DecisionBoard:

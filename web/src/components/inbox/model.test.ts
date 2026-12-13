@@ -14,6 +14,8 @@ import {
   initialOption,
   inboxSearch,
   isFiltered,
+  isOpenItem,
+  isWaiting,
   mergeAsk,
   noticeFacts,
   NO_FILTERS,
@@ -58,6 +60,7 @@ describe("inbox filters", () => {
     expect(readInboxFilters(new URLSearchParams(`q=${"x".repeat(250)}&run=-1`))).toEqual({ ...NO_FILTERS, q: "x".repeat(200) });
     expect(readInboxFilters(new URLSearchParams("kind=proposal&proposal=9"))).toEqual({ ...NO_FILTERS, kind: "proposal", proposal: 9 });
     expect(readInboxFilters(new URLSearchParams("handler=ops"))).toEqual({ ...NO_FILTERS, handler: "ops" });
+    expect(readInboxFilters(new URLSearchParams("kind=item&project=northwind"))).toEqual({ ...NO_FILTERS, kind: "item", project: "northwind" });
     expect(readInboxFilters(new URLSearchParams("handler=robot"))).toEqual(NO_FILTERS);
     expect(inboxSearch({ ...NO_FILTERS, handler: "person", unread: true })).toBe("?unread=1&handler=person");
     const bad = new URLSearchParams("kind=email&project=Bad%20Name&unread=yes&page=0&decision=-4");
@@ -171,6 +174,18 @@ describe("a page of notifications", () => {
     expect(waiting.map((item) => item.id)).toEqual([5, 4]);
     expect(rest.map((item) => item.id)).toEqual([9, 2]);
     expect(notificationOfProposal(page, 204)?.id).toBe(4);
+  });
+
+  it("puts the items to decide still open with the decisions, and settled ones with the rest", () => {
+    const item = (id: number, state: Notification["item_state"]) => note(id, { notice_kind: "decide_item", item_state: state, link: "/p/demo/merge-queue" });
+    const page = [decision(5, "open"), item(4, "open"), note(9), item(2, "settled")];
+    const { waiting, rest } = splitInbox(page);
+    expect(waiting.map((entry) => entry.id)).toEqual([5, 4]);
+    expect(rest.map((entry) => entry.id)).toEqual([9, 2]);
+    expect(isOpenItem(item(4, "open"))).toBe(true);
+    expect(isOpenItem(item(2, "settled"))).toBe(false);
+    expect(isWaiting(note(7, { notice_kind: "goal_review", item_state: "open" }))).toBe(true);
+    expect(isWaiting(note(7))).toBe(false);
   });
 
   it("lists the notices that only report last, apart from the rest", () => {

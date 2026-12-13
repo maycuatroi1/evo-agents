@@ -77,6 +77,10 @@ class Project(BaseModel):
         None, description="when it was archived: it takes no new run, kg push or build; null while it is live"
     )
     archived_by: str | None = Field(None, description="the login of whoever archived it; null while it is live")
+    sandboxed_at: datetime | None = Field(
+        None, description="when it was flagged as sandbox: out of the lists people see, still running; null otherwise"
+    )
+    sandboxed_by: str | None = Field(None, description="the login of whoever flagged it as sandbox")
 
 
 class Registered(Project):

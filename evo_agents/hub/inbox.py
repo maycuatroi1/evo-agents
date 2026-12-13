@@ -58,6 +58,7 @@ ACTION_NOTICES = frozenset(
         "editorial_gate",
         "run_stuck",
         "plan_idle",
+        "decide_item",
     }
 )
 QUIET_KINDS = frozenset(RUN_QUIET_KINDS)

@@ -158,7 +158,9 @@ class Notifications(HubCommand):
         shown = len(listed["notifications"])
         which = "unread notification(s)" if args.unread else "notification(s)"
         proposals = counts.get("open_proposals") or 0
+        items = counts.get("open_items") or 0
         waiting = f" and {proposals} proposal(s)" if proposals else ""
+        waiting += f" and {items} item(s) to decide" if items else ""
         lines = [
             f"{shown} of {listed['total']} {which}; {counts['unread']} unread in all, {counts['open_decisions']} "
             f"decision(s){waiting} waiting for your answer"

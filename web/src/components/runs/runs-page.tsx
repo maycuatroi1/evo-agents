@@ -24,18 +24,18 @@ import { browserApi } from "@/lib/api/browser";
 import type { ApiErrorInfo } from "@/lib/api/errors";
 
 import { useCanDispatch, useDispatchedToast, useViewer } from "./hooks";
-import { MAX_QUERY, runsQuery, runsSummaryQuery } from "./queries";
-import { DEFAULT_FACET, facetCount, filtersSearch, isFiltered, KIND_FILTERS, type KindFilter, listQuery, NO_FILTERS, readFilters, RUN_FACETS, type RunFacet, type RunFilters } from "./run-filters";
+import { MAX_QUERY, runsQuery, runsSummaryQuery, type StateCounts } from "./queries";
+import { defaultFacet, facetCount, filtersSearch, isFiltered, KIND_FILTERS, type KindFilter, listQuery, NO_FILTERS, readFilters, RUN_FACETS, type RunFacet, type RunFilters } from "./run-filters";
 import { type RunsSummary, summarizeRuns } from "./runs-summary";
 import { RunsTable } from "./runs-table";
 
 const DispatchDialog = dynamic(() => import("./dispatch-dialog").then((module) => module.DispatchDialog), { ssr: false });
 
-function useFilters(): [RunFilters, (next: RunFilters) => void] {
+function useFilters(fallback: RunFacet | null): [RunFilters, (next: RunFilters) => void] {
   const params = useSearchParams();
   const pathname = usePathname();
-  const filters = readFilters(params);
-  const set = (next: RunFilters) => window.history.replaceState(null, "", `${pathname}${filtersSearch(next)}`);
+  const filters = readFilters(params, fallback);
+  const set = (next: RunFilters) => window.history.replaceState(null, "", `${pathname}${filtersSearch(next, fallback)}`);
   return [filters, set];
 }
 
@@ -111,15 +111,17 @@ const FACET_ICONS: Record<RunFacet, LucideIcon> = {
 };
 const KIND_ICONS: Record<KindFilter, LucideIcon> = { local: Laptop, judge: Scale };
 
-function RunList({ project }: { project: string }) {
+function RunList({ project, counts }: { project: string; counts: StateCounts }) {
   const t = useTranslations("runs");
   const tStates = useTranslations("states.noResults");
   const viewer = useViewer();
-  const [filters, setFilters] = useFilters();
+  const [fallback] = useState(() => defaultFacet(counts));
+  const [filters, setFilters] = useFilters(fallback);
+  const filtered = isFiltered(filters, fallback);
   const { state, stale } = usePagedQuery(runsQuery(browserApi, project, listQuery(filters)), null, { live: true });
   const caption = t("caption", { project });
   const inUse: ActiveFilter[] = [
-    ...(filters.facet !== DEFAULT_FACET ? [{ label: t("facets.label"), value: t(`facets.${filters.facet ?? "all"}`) }] : []),
+    ...(filters.facet !== fallback ? [{ label: t("facets.label"), value: t(`facets.${filters.facet ?? "all"}`) }] : []),
     ...(filters.kind ? [{ label: t("local.kindLabel"), value: t(`local.${filters.kind}`) }] : []),
     ...(filters.account ? [{ label: t("local.accountLabel"), value: filters.account }] : []),
     ...(filters.q ? [{ label: tStates("search"), value: filters.q }] : []),
@@ -127,7 +129,7 @@ function RunList({ project }: { project: string }) {
 
   const count =
     state.status === "success"
-      ? isFiltered(filters)
+      ? filtered
         ? t("listSummary.filtered", { count: state.data.total })
         : t("listSummary.all", { count: state.data.total })
       : undefined;
@@ -144,9 +146,9 @@ function RunList({ project }: { project: string }) {
         testId="runs-search"
       />
       <ToolbarFilters
-        active={(filters.facet !== DEFAULT_FACET ? 1 : 0) + (filters.kind ? 1 : 0) + (filters.account ? 1 : 0)}
+        active={(filters.facet !== fallback ? 1 : 0) + (filters.kind ? 1 : 0) + (filters.account ? 1 : 0)}
         summary={count}
-        onClear={() => setFilters({ ...filters, facet: DEFAULT_FACET, kind: null, account: "", page: 1 })}
+        onClear={() => setFilters(NO_FILTERS)}
         testId="runs-filters"
       >
         <FacetGroup
@@ -266,7 +268,7 @@ export function RunsPage({ project, initialError }: { project: string; initialEr
           ) : (
             <div className="flex flex-col gap-6">
               <Summary summary={summarizeRuns(active)} onDispatch={canDispatch ? () => setDispatching(true) : null} />
-              <RunList project={project} />
+              <RunList project={project} counts={active.counts} />
             </div>
           )
         }

@@ -14,7 +14,6 @@ import { budgetShare, proposalSearch, NO_PROPOSAL_FILTERS } from "./model";
 import { useDay, useMoney } from "./parts";
 import { type CuratorStatus, curatorHref } from "./queries";
 
-const CHARTER_COMMAND = "evo-agents hub curator charter set";
 
 export function proposalsHref(project: string, filters: Partial<typeof NO_PROPOSAL_FILTERS>): Route {
   return `${curatorHref(project, "proposals")}${proposalSearch({ ...NO_PROPOSAL_FILTERS, ...filters })}` as Route;
@@ -27,7 +26,8 @@ export function NightStrip({ project, status }: { project: string; status: Curat
   const night = status.night;
   const last = status.last_review_run;
   if (!night) return null;
-  const which = night.in_window ? t("tonight") : t("lastNight", { night: day(night.night) });
+  const paced = Boolean(status.charter?.pacing);
+  const which = night.in_window ? t(paced ? "thisPeriod" : "tonight") : t(paced ? "lastPeriod" : "lastNight", { night: day(night.night) });
   return (
     <MetricStrip
       label={t("label")}
@@ -35,7 +35,7 @@ export function NightStrip({ project, status }: { project: string; status: Curat
       metrics={[
         {
           id: "runs",
-          label: night.in_window ? t("runsTonight") : t("runsLast"),
+          label: t(night.in_window ? (paced ? "runsThisPeriod" : "runsTonight") : paced ? "runsLastPeriod" : "runsLast"),
           icon: Activity,
           live: night.active_run_id !== null,
           tone: night.active_run_id !== null ? "running" : undefined,
@@ -87,7 +87,7 @@ export function NoCharter({ project }: { project: string }) {
       title={t("title")}
       description={
         rights.charter ? undefined : (
-          <p>{t.rich("reader", { command: () => <code className="rounded-xs bg-muted px-1 font-mono text-xs">{CHARTER_COMMAND}</code> })}</p>
+          <p>{t("reader")}</p>
         )
       }
     >

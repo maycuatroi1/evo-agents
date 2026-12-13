@@ -1,11 +1,12 @@
 "use client";
 
-import { Bot, Ellipsis, SlidersHorizontal, Hourglass, type LucideIcon, OctagonX, Pencil, Activity, Star, UserMinus } from "lucide-react";
+import { Bot, Ellipsis, FlaskConical, SlidersHorizontal, Hourglass, type LucideIcon, OctagonX, Pencil, Activity, Star, UserMinus } from "lucide-react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { Fragment } from "react";
 
 import { Tag } from "@/components/data/identifier";
+import { isSandboxed, SandboxBadge } from "@/components/data/sandbox";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -69,7 +70,7 @@ export function LevelLine({ of, seat }: { of: OrgUnit | OrgSeat; seat?: OrgSeat 
         {t("effective", { level: of.effective })}
       </span>
       <span>{sourceText(of.source, seat)}</span>
-      <span aria-hidden="true">·</span>
+      <span aria-hidden="true">-</span>
       <span data-testid="org-ceiling">{of.ceiling ? t("ceiling", { level: of.ceiling }) : t("noCeiling")}</span>
     </span>
   );
@@ -112,6 +113,7 @@ function RunsLink({ login }: { login: string }) {
 export function SeatRow({ seat }: { seat: OrgSeat }) {
   const t = useTranslations("org");
   const tRole = useTranslations("org.roles");
+  const tSandbox = useTranslations("sandbox");
   const { units, rights, today, autonomy, mayStop } = useOrgView();
   const note = today ? seatNote(units, seat, today) : null;
   const ends = endDay(units, seat);
@@ -120,6 +122,10 @@ export function SeatRow({ seat }: { seat: OrgSeat }) {
   const live = !seat.ended_at;
   if (live && rights.seat(seat.unit, seat.role)) items.push({ id: "edit-seat", label: t("actions.editSeat"), icon: Pencil, action: { kind: "editSeat", seat } });
   if (live && rights.seatCeiling(seat)) items.push({ id: "seat-ceiling", label: t("actions.setCeiling"), icon: SlidersHorizontal, action: { kind: "seatCeiling", seat } });
+  if (live && rights.sandbox) {
+    const label = isSandboxed(seat) ? tSandbox("unmark") : tSandbox("mark");
+    items.push({ id: "sandbox-seat", label, icon: FlaskConical, action: { kind: "sandboxSeat", seat } });
+  }
   const target = live ? seatTarget(seat) : null;
   const stop = target ? heldStop(autonomy, target) : undefined;
   if (target && autonomy && !stop && mayStop(target)) items.push({ id: "stop-runs", label: t("actions.stopRuns"), icon: OctagonX, action: { kind: "stop", target }, destructive: true });
@@ -140,6 +146,7 @@ export function SeatRow({ seat }: { seat: OrgSeat }) {
           </span>
           {seat.project ? <span className="font-mono text-xs text-muted-foreground">{seat.project}</span> : null}
           <Tag data-testid="org-seat-role">{tRole(seat.role)}</Tag>
+          <SandboxBadge item={seat} />
           {seat.primary ? (
             <Tag data-testid="org-seat-primary">
               <Star aria-hidden="true" />
@@ -159,7 +166,7 @@ export function SeatRow({ seat }: { seat: OrgSeat }) {
           ) : null}
           {stop ? <StopFlag stop={stop} testId="org-seat-stopped" /> : null}
         </div>
-        {details.length > 0 ? <p className="text-xs text-pretty text-muted-foreground [overflow-wrap:anywhere]">{details.join(" · ")}</p> : null}
+        {details.length > 0 ? <p className="text-xs text-pretty text-muted-foreground [overflow-wrap:anywhere]">{details.join(", ")}</p> : null}
         <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
           <LevelLine of={seat} seat={seat} />
           {seat.login ? <RunsLink login={seat.login} /> : null}

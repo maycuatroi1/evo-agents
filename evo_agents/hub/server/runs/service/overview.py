@@ -13,6 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
 from evo_agents.hub.server.base.unit_of_work import UnitOfWork
 from evo_agents.hub.server.curator.service.status import curator_overview
+from evo_agents.hub.server.notifications.repository import listing
 from evo_agents.hub.server.project_registry.models.projects import ProjectAccess
 from evo_agents.hub.server.project_registry.service.access import project_access
 from evo_agents.hub.server.runs.models.overview import (
@@ -87,7 +88,7 @@ def _decision(row, wait: timedelta) -> OverviewDecision:
     return OverviewDecision(**fields, parks_at=parks)
 
 
-def _counts(counted: list[Row], decision_counts: list[Row]) -> tuple[OverviewCounts, dict[date, int]]:
+def _counts(counted: list[Row], waiting: int) -> tuple[OverviewCounts, dict[date, int]]:
     by_state: dict[str, int] = {}
     done_on: dict[date, int] = {}
     for state, day, count in counted:
@@ -95,7 +96,7 @@ def _counts(counted: list[Row], decision_counts: list[Row]) -> tuple[OverviewCou
         if state == "done":
             done_on[day] = count
     counts = OverviewCounts(
-        waiting_on_you=sum(yours for _, _, yours in decision_counts),
+        waiting_on_you=waiting,
         running=sum(by_state.get(state, 0) for state in RUNNING_STATES),
         queued=by_state.get("queued", 0),
         done_7d=by_state.get("done", 0),
@@ -106,7 +107,7 @@ def _counts(counted: list[Row], decision_counts: list[Row]) -> tuple[OverviewCou
 
 
 def _projects(accesses: list[ProjectAccess], rows: repository.OverviewRows, curators: dict) -> list[OverviewProject]:
-    open_by_project = {project_id: total for project_id, total, _ in rows.decision_counts}
+    open_by_project = {project_id: total for project_id, total in rows.decision_counts}
     repos_and_plans = {project_id: (repos, plans) for project_id, repos, plans in rows.project_counts}
     return [
         OverviewProject(
@@ -129,9 +130,10 @@ async def overview(engine: AsyncEngine, user, wait: timedelta) -> Overview:
         since = datetime.combine(today - timedelta(days=DAYS - 1), time.min, tzinfo=UTC)
         bound = repository.parameters(user.user_id, pairs, granted, unplanned, since)
         rows = await repository.overview_rows(conn, bound)
+        waiting = (await conn.execute(listing.needs_you(user.user_id))).scalar_one()
         curators = await curator_overview(conn, accesses)
 
-    counts, done_on = _counts(rows.counted, rows.decision_counts)
+    counts, done_on = _counts(rows.counted, waiting)
     days = [today - timedelta(days=back) for back in range(DAYS - 1, -1, -1)]
     projects = _projects(accesses, rows, curators)
     log.debug("overview", extra={"login": user.login, "projects": len(projects), "plans": len(pairs)})

@@ -59,7 +59,7 @@ export function PlansToolbar({
 }: {
   filters: PlanListFilters;
   counts: Record<PlanListView, number>;
-  choices: { owners: string[]; problems: string[]; repos: string[] };
+  choices: { owners: string[]; problems: string[]; repos: string[]; goals: string[] };
   shown: string;
   onChange: (filters: PlanListFilters) => void;
 }) {
@@ -90,12 +90,13 @@ export function PlansToolbar({
       />
       <ToolbarFilters
         active={activeFilters(filters)}
-        onClear={() => set({ owner: null, problem: null, repo: null })}
+        onClear={() => set({ owner: null, problem: null, goal: null, repo: null })}
         summary={shown}
         testId="plans-filters"
       >
         <ChoiceSelect label={t("owner")} all={t("allOwners")} value={filters.owner} choices={choices.owners} onChange={(owner) => set({ owner })} testId="plans-owner" />
         <ChoiceSelect label={t("problem")} all={t("allProblems")} value={filters.problem} choices={choices.problems} onChange={(problem) => set({ problem })} testId="plans-problem" />
+        <ChoiceSelect label={t("goal")} all={t("allGoals")} value={filters.goal} choices={choices.goals} onChange={(goal) => set({ goal })} testId="plans-goal" />
         <ChoiceSelect label={t("repo")} all={t("allRepos")} value={filters.repo} choices={choices.repos} onChange={(repo) => set({ repo })} testId="plans-repo" />
         <ToolbarField label={t("group")}>
           {(id) => (

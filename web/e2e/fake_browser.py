@@ -23,8 +23,8 @@ import threading
 import time
 from urllib.parse import urlsplit
 
-from evo_agents.hub import browser_view as frames
-from evo_agents.hub.runs import PROTOCOL_HEADER, PROTOCOL_VERSION
+from evo_agents.hub.browser import view as frames
+from evo_agents.hub.runs.core import PROTOCOL_HEADER, PROTOCOL_VERSION
 from evo_agents.worker.browser.live import REFUSED_URL, mode, openable
 
 CONNECT_FOR = 30.0  # seconds the fake keeps trying while the hub refuses it

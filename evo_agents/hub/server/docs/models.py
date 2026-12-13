@@ -55,6 +55,10 @@ class DocumentRow:
     updated_by: str
     updated_at: datetime
     format: str = "markdown"
+    archived_at: datetime | None = None
+    archived_by: str | None = None
+    sandboxed_at: datetime | None = None
+    sandboxed_by: str | None = None
 
 
 @dataclass(frozen=True)
@@ -129,6 +133,14 @@ class DocsDocumentSummary(BaseModel):
     updated_by: str = Field(description="the author of its latest version")
     updated_at: datetime
     format: Format = Field("markdown", description="the format of its latest version")
+    archived_at: datetime | None = Field(
+        None, description="when it was archived: out of the list and the graph, read by its slug, no save; else null"
+    )
+    archived_by: str | None = Field(None, description="the login of whoever archived it")
+    sandboxed_at: datetime | None = Field(
+        None, description="when it was flagged as sandbox: out of the lists people see, unchanged otherwise"
+    )
+    sandboxed_by: str | None = Field(None, description="the login of whoever flagged it as sandbox")
 
 
 class DocsVersion(BaseModel):
@@ -229,6 +241,10 @@ def summary_model(row: DocumentRow) -> DocsDocumentSummary:
         updated_by=row.updated_by,
         updated_at=row.updated_at,
         format=cast(Format, row.format),
+        archived_at=row.archived_at,
+        archived_by=row.archived_by,
+        sandboxed_at=row.sandboxed_at,
+        sandboxed_by=row.sandboxed_by,
     )
 
 

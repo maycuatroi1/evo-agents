@@ -10,6 +10,7 @@ from sqlalchemy.dialects.postgresql import JSONB, aggregate_order_by
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncConnection
 
+from evo_agents.hub.server import sandbox
 from evo_agents.hub.server.paging import Page
 from evo_agents.hub.server.project_registry.models.projects import clearance_fields
 from evo_agents.hub.tables import core as tables
@@ -111,7 +112,7 @@ async def stranded_grants(conn: AsyncConnection, project_id: int, levels: list[s
     return found.all()
 
 
-def visible(user_id: int, admin: bool, run_project: str | None, name: str | None, archived: bool):
+def visible(user_id: int, admin: bool, run_project: str | None, name: str | None, archived: bool, sandboxed: bool):
     projects, grants, archiver = tables.projects, tables.grants, tables.users.alias("archiver")
     query = select(
         projects.c.id,
@@ -126,11 +127,15 @@ def visible(user_id: int, admin: bool, run_project: str | None, name: str | None
         projects.c.updated_at,
         projects.c.archived_at,
         archiver.c.login.label("archived_by"),
+        projects.c.sandboxed_at,
+        sandbox.by_login(projects),
         grants.c.role,
         grants.c.max_level,
     ).select_from(with_grant(user_id).outerjoin(archiver, archiver.c.id == projects.c.archived_by))
     if not archived:
         query = query.where(projects.c.archived_at.is_(None))
+    if not sandboxed:
+        query = query.where(projects.c.sandboxed_at.is_(None))
     if not admin:
         query = query.where(grants.c.user_id.is_not(None))
     if name is not None:
@@ -149,8 +154,9 @@ async def visible_rows(
     *,
     page: Page,
     archived: bool,
+    sandboxed: bool,
 ):
-    return await page.rows(conn, visible(user_id, admin, run_project, name, archived))
+    return await page.rows(conn, visible(user_id, admin, run_project, name, archived, sandboxed))
 
 
 async def sinks_of_projects(conn: AsyncConnection, ids: list[int]):

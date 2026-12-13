@@ -35,6 +35,7 @@ OPEN = "open"
 ASKING = ("run_decision", "author_question")
 HELD = ("blocked", "paused")
 IN_REVIEW = "in_review"
+DECIDE = "decide"
 SRS = "srs"
 MIN_WHY_CHARS = 40
 
@@ -144,6 +145,7 @@ async def _merges(conn: AsyncConnection, reading: Reading, crowd: People, waitin
             title = _held_title(row, row.plan_id or work.plan_id)
             refs = _refs(work, merge_request=row.id, repo=row.repo, plan=row.plan_id or work.plan_id)
             found.append(item("merge_held", title, row.updated_at, ADMIN, admins, queue, work_item=work.id, refs=refs))
+    found += await _blocked(conn, reading, crowd, set(held))
     writers = crowd.holding(WRITER)
     for work in waiting:
         if work.reason != "merge_manual" or not work.plan_id or work.plan_id not in reading.plans:
@@ -154,6 +156,22 @@ async def _merges(conn: AsyncConnection, reading: Reading, crowd: People, waitin
         )
         link, refs = project_path(reading.project, "plans", work.plan_id), _refs(work, plan=work.plan_id)
         found.append(item("merge_manual", title, work.updated_at, WRITER, writers, link, work_item=work.id, refs=refs))
+    return found
+
+
+async def _blocked(conn: AsyncConnection, reading: Reading, crowd: People, held: set[int]) -> list[BoardItem]:
+    q = tables.merge_queue
+    query = select(q.c.id, q.c.repo, q.c.iid, q.c.state, q.c.reason, q.c.plan_id, q.c.updated_at, q.c.source)
+    query = query.where(q.c.project_id == reading.project_id, q.c.state == "blocked")
+    if held:
+        query = query.where(q.c.id.not_in(sorted(held)))
+    admins, queue = crowd.holding(ADMIN), project_path(reading.project, "merge-queue")
+    found = []
+    for row in await conn.execute(query.order_by(q.c.id)):
+        if merge_gate.pass_refusal(row.state, row.reason, row.source) is not None or not reading.run(row.plan_id):
+            continue
+        refs = _refs(None, merge_request=row.id, repo=row.repo, plan=row.plan_id)
+        found.append(item("merge_held", _held_title(row, row.plan_id), row.updated_at, ADMIN, admins, queue, refs=refs))
     return found
 
 
@@ -283,14 +301,38 @@ async def srs_items(conn: AsyncConnection, reading: Reading, crowd: People, wait
     return found
 
 
+async def _open_findings(conn: AsyncConnection, reading: Reading, crowd: People, settled: set[str]) -> list:
+    f, d = tables.srs.findings, tables.srs.documents
+    query = (
+        select(d.c.slug, d.c.label, func.count().label("open"), func.min(f.c.created_at).label("since"))
+        .join_from(f, d, d.c.id == f.c.document_id)
+        .where(d.c.project_id == reading.project_id, d.c.archived_at.is_(None))
+        .where(f.c.status == OPEN, f.c.level == DECIDE)
+        .group_by(d.c.id, d.c.slug, d.c.label)
+        .order_by(d.c.slug)
+    )
+    writers = crowd.holding(WRITER)
+    found = []
+    for row in await conn.execute(query):
+        if row.slug in settled or not reading.label(row.label):
+            continue
+        title = f"SRS {row.slug}: {row.open} finding(s) of level decide to settle"
+        link = document_path(reading.project, row.slug)
+        found.append(item("srs_finding", title, row.since, WRITER, writers, link, refs={"document": row.slug}))
+    return found
+
+
 async def chain_items(conn: AsyncConnection, reading: Reading, crowd: People) -> list[BoardItem]:
     waiting = await _waiting(conn, reading.project_id)
+    srs = await srs_items(conn, reading, crowd, waiting)
+    chained = {str(found.refs["document"]) for found in srs if found.kind == "srs_finding"}
     return [
         *await _loop_decisions(conn, reading, crowd, waiting),
         *await _asking(conn, reading, crowd, waiting),
         *await _merges(conn, reading, crowd, waiting),
         *await _samples(conn, reading, crowd),
-        *await srs_items(conn, reading, crowd, waiting),
+        *srs,
+        *await _open_findings(conn, reading, crowd, chained),
     ]
 
 

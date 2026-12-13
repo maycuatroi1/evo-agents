@@ -99,10 +99,9 @@ test("a hub admin turns a feature off for a project, and its menu entry, page an
   await main.getByTestId(`features-save-${project}`).click();
   await expect(toast(page, `Features of ${project} saved`)).toBeVisible();
 
-  await page.goto(`/p/${project}`);
-  await expect(page.getByTestId("nav-overview")).toBeVisible();
-  await expect(page.getByTestId("nav-curator")).toBeAttached();
-  await expect(page.getByTestId("nav-kg")).toHaveCount(0);
+  await page.goto(`/p/${project}/memories`);
+  await expect(page.getByTestId("tab-memories")).toBeVisible();
+  await expect(page.getByTestId("tab-kg")).toHaveCount(0);
   await page.goto(`/p/${project}/kg`);
   await expect(main.getByTestId("state-not-found")).toBeVisible();
   const refused = await page.request.get(`/v1/kg/${project}/builds`);
@@ -134,10 +133,6 @@ test("a feature turned off for the whole hub leaves every member's menus, and it
   await setFeatures(null, { values: { chats: false, curator: false } });
   await setFeatures(project, { values: { curator: true } });
 
-  await page.goto(`/p/${project}`);
-  await expect(page.getByTestId("nav-plans")).toBeVisible();
-  await expect(page.getByTestId("nav-chats")).toHaveCount(0);
-  await expect(page.getByTestId("nav-curator")).toBeAttached();
   await page.goto("/chats");
   await expect(page.locator("#main").getByTestId("state-not-found")).toBeVisible();
   const chats = await page.request.get("/v1/chats");
@@ -145,8 +140,7 @@ test("a feature turned off for the whole hub leaves every member's menus, and it
   expect((await chats.json()).message).toContain("chats is turned off on this hub");
 
   await setFeatures(null, { unset: ["chats", "curator"] });
-  await page.goto(`/p/${project}`);
-  await expect(page.getByTestId("nav-chats")).toBeVisible();
-  for (const back of ["nav-curator", "nav-kg"]) await expect(page.getByTestId(back)).toBeAttached();
+  await page.goto(`/p/${project}/memories`);
+  await expect(page.getByTestId("tab-kg")).toBeVisible();
   expect((await page.request.get("/v1/chats")).status()).toBe(200);
 });

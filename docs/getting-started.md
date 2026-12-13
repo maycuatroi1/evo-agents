@@ -5,6 +5,13 @@ Choose a starting point:
 - [Build a project knowledge base](#build-a-project-knowledge-base) from uploaded archives or Git repositories on a hub.
 - [Run your first plan](#run-your-first-plan) with a team hub and a worker.
 
+## Find your way on the web
+
+The sidebar holds Home and Inbox, then the project's Overview, Goals, Work, Delivery, Knowledge, Agents and Apps; a
+project admin also sees Project settings. Everything that waits on you, decisions, credential requests and items to
+decide, is in the Inbox. Workers and Credentials are in the avatar menu, and Administration shows for hub admins. A page
+like Merge queue or Releases appears once the project sets it up.
+
 ## Run your first plan
 
 You'll need:

@@ -1,4 +1,5 @@
 from datetime import UTC, datetime
+from types import SimpleNamespace
 
 import pytest
 
@@ -13,6 +14,7 @@ from sqlalchemy import select, update
 from evo_agents.hub.server import collect
 from evo_agents.hub.server.app import create_app
 from evo_agents.hub.server.runs.service import local as local_runs
+from evo_agents.hub.server.runs.service.views import without_foreign_account
 from evo_agents.hub.tables import core as tables
 from tests.hub.live import sql
 from tests.hub.test_runs import PLAN, PROJECT, add_worker, claim, members, recover, state_of
@@ -413,3 +415,18 @@ def test_the_curator_figures_leave_local_runs_out(client, hub, hub_db):
     ended = collect._ended_runs(1, [PLAN], datetime(2000, 1, 1, tzinfo=UTC), datetime(2100, 1, 1, tzinfo=UTC))
     assert sql(hub_db, select(r.c.id).where(*ended, r.c.id == run["id"])) == []
     assert decision["id"]
+
+
+@pytest.mark.parametrize(
+    ("kind", "login", "admin", "shown"),
+    [
+        ("local", "ann", False, True),
+        ("local", "bob", True, True),
+        ("local", "bob", False, False),
+        ("step", "bob", False, True),
+    ],
+)
+def test_claude_email_is_shown_to_its_owner_only(kind, login, admin, shown):
+    view = SimpleNamespace(kind=kind, dispatched_by="ann", claude_email="ann@example.com")
+    found = without_foreign_account(view, SimpleNamespace(login=login, admin=admin))
+    assert (found.claude_email is not None) is shown

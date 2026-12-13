@@ -1,6 +1,6 @@
 "use client";
 
-import { BrainCircuit, Container, FolderKanban, KeyRound, type LucideIcon, Server, Sparkles, SquareTerminal, Wrench } from "lucide-react";
+import { BrainCircuit, Container, FolderKanban, KeyRound, type LucideIcon, Server, Sparkles, SquareTerminal, TriangleAlert, Wrench } from "lucide-react";
 import { useTranslations } from "next-intl";
 
 import { Tag } from "@/components/data/identifier";
@@ -26,7 +26,8 @@ export function AxisTags({ axes, testId = "agent-limits" }: { axes: readonly str
   const folded = known.slice(SHOWN_TAGS).map((axis) => t(`${axis}.title`));
   if (known.length === 0) {
     return (
-      <span className="text-[13px] text-fg-subtle" data-testid={testId} data-limits="">
+      <span className="inline-flex items-center gap-1 text-[13px] text-attention" title={tList("everyPermissionWarning")} data-testid={testId} data-limits="">
+        <TriangleAlert className="size-3.5" aria-hidden="true" />
         {tList("everyPermission")}
       </span>
     );

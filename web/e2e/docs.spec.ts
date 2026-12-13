@@ -5,7 +5,7 @@ import { signOut } from "./support/auth";
 import { expect, isDeployed, test } from "./support/fixtures";
 import { HubAdmin, newAccount } from "./support/hub";
 import { apiOf } from "./support/memories";
-import { revealNavItem } from "./support/nav";
+import { openNav } from "./support/nav";
 import { docsPath, enableDocs, GUIDE_TITLE, guidePath, seedGuide } from "./support/docs";
 import { toast } from "./support/toast";
 
@@ -31,8 +31,7 @@ test("Docs shows only where a project turned it on: no menu item, and its page a
 
   await enableDocs(me, project);
   await page.goto(`/p/${project}`);
-  await revealNavItem(page, "nav-plugin-docs-documents");
-  await page.getByTestId("nav-plugin-docs-documents").click();
+  await openNav(page, "nav-plugin-docs-documents");
   await expect(page).toHaveURL(docsPath(project, "/documents"));
   await expect(main(page).getByRole("heading", { level: 1 })).toHaveText("Docs");
   await expect(main(page).getByTestId("docs-documents-empty")).toBeVisible();

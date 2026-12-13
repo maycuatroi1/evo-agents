@@ -58,6 +58,17 @@ class MachineNotices(Job):
         return await sweep(hub_engine(context))
 
 
+class InboxItems(Job):
+    name = jobs.INBOX_ITEMS
+    cron = "* * * * *"
+    locked = True
+
+    async def run(self, context: JobContext, timestamp: int | None = None) -> dict:
+        from evo_agents.hub.server.loop.board_inbox import sync
+
+        return await sync(hub_engine(context))
+
+
 class RecoverRuns(Job):
     name = jobs.RECOVER_RUNS
     queue = jobs.LEASE

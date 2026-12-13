@@ -29,3 +29,7 @@ export function summaryOf(today: Pick<Today, "since" | "seen_at" | "needs_you_co
   if (counts.length === 0) return words.nothing(asks, window);
   return words.changed(asks, window, words.list(counts.map(({ kind, count }) => words.part(kind, count))), !today.caught_up);
 }
+
+export function withLiveAsks(today: Today, live: number | null): Today {
+  return live === null || live === today.needs_you_count ? today : { ...today, needs_you_count: live };
+}

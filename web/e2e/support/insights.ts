@@ -56,7 +56,7 @@ export function insightsPlanBody(id = RUN_PLAN) {
     id,
     title: "Insights fixtures",
     goal: "End runs on earlier days.",
-    repos: [{ repo: REPO, branch: "main", status: "pending" }],
+    repos: [{ repo: REPO, branch: "feat/fleet-rollout", status: "pending" }],
     steps: Array.from({ length: 8 }, (_, index) => ({
       id: index + 1,
       title: `Fixture step ${index + 1}`,

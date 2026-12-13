@@ -7328,6 +7328,25 @@ def test_0305_lets_the_orchestrator_answer_a_decision_by_nobody_and_going_back_p
     assert pg.migrate_in_steps(hub_db) == ALL[ALL.index("0305") :]
 
 
+def test_0308_adds_the_sandbox_flags_and_archived_docs_and_going_back_drops_them(hub_db):
+    flagged = ("projects", "agent_profiles", "agent_systems", "org_seats", "docs_documents")
+    move_to(hub_db, "0307")
+    with live.connect(hub_db) as conn:
+        seed(conn)
+    assert all(not {"sandboxed_at", "sandboxed_by"} & columns(hub_db, table) for table in flagged)
+    move_to(hub_db, "0308")
+    assert all({"sandboxed_at", "sandboxed_by"} <= columns(hub_db, table) for table in flagged)
+    assert {"archived_at", "archived_by"} <= columns(hub_db, "docs_documents")
+    p, u = hub_tables.projects, hub_tables.users
+    assert query(hub_db, select(p.c.sandboxed_at, p.c.sandboxed_by)) == [(None, None)]
+    assert {row[0] for row in query(hub_db, select(u.c.show_sandbox))} == {False}
+    move_to(hub_db, "0307", down=True)
+    assert all(not {"sandboxed_at", "sandboxed_by"} & columns(hub_db, table) for table in flagged)
+    assert not {"archived_at", "archived_by"} & columns(hub_db, "docs_documents")
+    assert "show_sandbox" not in columns(hub_db, "users")
+    assert pg.migrate_in_steps(hub_db) == ALL[ALL.index("0308") :]
+
+
 VERSIONS = Path(hub_migrate.__file__).parent / "migrations" / "versions"
 EXPAND_ONLY_MARK = "EXPAND_ONLY_EXCEPTION"
 GRANDFATHERED = {"0063", "0072", "0176", "0194"}

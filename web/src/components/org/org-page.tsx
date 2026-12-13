@@ -168,6 +168,9 @@ export function OrgPage({ initialError }: { initialError: ApiErrorInfo | null })
   const users = useQuery({ ...orgUsersQuery(browserApi), enabled: chart?.viewer.admin === true });
   const stops = useQuery({ ...orgAutonomyQuery(browserApi), enabled: chart?.viewer.admin === true });
   const logins = useMemo(() => (chart ? knownLogins(chart, users.data) : []), [chart, users.data]);
+  const tSandbox = useTranslations("sandbox");
+  const failure = useOrgFailure();
+  const { mutate: writeSeat } = useOrgWrite();
 
   const act = useMemo(
     () => (action: OrgAction) => {
@@ -183,9 +186,18 @@ export function OrgPage({ initialError }: { initialError: ApiErrorInfo | null })
       else if (action.kind === "addSeat") show("seat", { unit: action.unit, login: action.login });
       else if (action.kind === "editSeat") show("seat", { unit: action.seat.unit, seat: action.seat });
       else if (action.kind === "stop") show("stop", action.target);
-      else show("confirm", action);
+      else if (action.kind === "sandboxSeat") {
+        const sandboxed = !action.seat.sandboxed_at;
+        writeSeat(
+          { kind: "sandboxSeat", id: action.seat.id, sandboxed },
+          {
+            onSuccess: () => notify({ tone: "success", text: sandboxed ? tSandbox("flagged") : tSandbox("cleared") }),
+            onError: (error) => notify({ tone: "error", text: tSandbox("failed"), detail: failure(error).detail ?? null }),
+          },
+        );
+      } else show("confirm", action);
     },
-    [],
+    [writeSeat, tSandbox, failure],
   );
   const toggle = (key: keyof Open) => (next: boolean) => setOpen((current) => ({ ...current, [key]: next }));
 

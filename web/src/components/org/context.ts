@@ -15,7 +15,8 @@ export type OrgAction =
   | { kind: "editSeat"; seat: OrgSeat }
   | { kind: "endSeat"; seat: OrgSeat }
   | { kind: "seatCeiling"; seat: OrgSeat }
-  | { kind: "stop"; target: StopSet };
+  | { kind: "stop"; target: StopSet }
+  | { kind: "sandboxSeat"; seat: OrgSeat };
 
 export type OrgView = {
   units: readonly OrgUnit[];

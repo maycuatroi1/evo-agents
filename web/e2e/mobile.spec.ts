@@ -103,7 +103,7 @@ test("the runs list starts on the first screen, and its filters apply from a she
   expect(await fieldText(search)).toBe("16px");
   await expect(main(page).getByTestId("runs-facets")).toHaveCount(0);
   const filters = main(page).getByTestId("runs-filters-open");
-  await expect(filters).toHaveText("Filters (1)");
+  await expect(filters).toHaveText("Filters");
   await touchSized(filters, "Filters");
   expect(Math.abs((await box(filters)).y - (await box(search)).y), "Filters beside the search").toBeLessThan(2);
 
@@ -129,7 +129,7 @@ test("the runs list starts on the first screen, and its filters apply from a she
   await sheet.getByTestId("filter-sheet-clear").click();
   await expect(sheet).toBeHidden();
   await expect(filters).toHaveText("Filters");
-  await expect(rows).toHaveCount(0);
+  await expect(rows).toHaveCount(2);
   await filters.click();
   await sheet.locator('[data-facet-value=""]').first().click();
   await sheet.getByTestId("filter-sheet-done").click();
@@ -622,5 +622,5 @@ test("home on a phone: the rail is the first screen, a task opens on a screen of
 
   await page.getByTestId("home-main").getByTestId("home-back").tap();
   await rail.getByTestId("home-menu").tap();
-  await expect(page.getByRole("dialog").getByTestId("nav-today")).toBeVisible();
+  await expect(page.getByRole("dialog").getByTestId("nav-inbox")).toBeVisible();
 });

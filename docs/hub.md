@@ -22,7 +22,16 @@ The browser then sees the API on the web's own origin, and the session cookie re
 
 The web reads the API only through a client generated from its OpenAPI document (`pnpm gen:api`, below), with the
 session cookie. From 0.6.0 it follows the evo-agents hub UI kit, in light and dark; `web/DESIGN.md` describes the
-design and `web/README.md` how to run and test it. The pages that read a route of their own:
+design and `web/README.md` how to run and test it.
+
+The sidebar is Home and Inbox, then the project's Overview, Goals, Work, Delivery, Knowledge, Agents, Apps and, for
+project admins, Project settings. Work, Knowledge, Agents and Goals open their pages as tabs above the content, and a
+plugin's pages join the tabs of the area its manifest names. Workers, Credentials (Accounts and Secrets are its tabs) and
+the other personal pages are in the avatar menu; Administration shows for hub admins only. Merge queue, Releases, Cron
+jobs, Curator, Browser and the SRS pages stay out of the menu until the project sets them up
+(`GET /v1/projects/{project}/setup`, booleans only), and a page already open stays in it. The project's Overview shows
+its state; its configuration is in Project settings. Show sandbox in the avatar menu brings the flagged items back
+(Sandbox, below). An old route redirects to its page and keeps its query. The pages that read a route of their own:
 
 | Page | What it shows | Route |
 | --- | --- | --- |
@@ -393,6 +402,8 @@ below means that. The actions and their targets:
   (the project); `project.self_managed`, `<project> self_managed=true owners=<owners>` or `self_managed=false`;
   `project.network`, `<project> network=<name> kind=<create|update|delete> targets=<n>`; `dlp.policy`, `<project>
   mode=<m> kinds=<n> keywords=<n>`; `webhook.create|update|delete`, `<project> webhook=<id>`.
+- Sandbox: `sandbox.set`, `sandbox.clear`, the project, `<project>/@<handle> v<n>`, `<project> system=<slug>`,
+  `<project> docs=<slug>` or `seat:<id>`; `docs.archive`, `docs.unarchive`, `<project> docs=<slug>`.
 - Invite links: `invite.create`, `invite.accept`, `invite.revoke`, `invite:<id> kind=<kind> [project=<p> role=<r>
   max_level=<l>] [for=<login>]`; a join link's rows are in its project.
 - Knowledge graph: `blob.commit`, `kg.config`, `kg.ingest`, `kg.build` (the project); `kg.prune`, `<project>
@@ -467,7 +478,8 @@ below means that. The actions and their targets:
   image:<first 16 of its SHA-256>|none`; `chat.label`, `chat:<id> label:<level>|default`; `chat.bridge`,
   `chat.unbridge`, `chat:<id> bridge:<id> kind:<kind>[ via=<web|cli|bot|admin>]`; `chat.bridge_set`, `...
   state=<active|paused> bot_turns=<n>`.
-- Plugins: `plugin.publish|install|upgrade|remove|disable`, `plugin:<name>@<version>`;
+- Plugins: `plugin.publish|install|upgrade|remove|disable`, `plugin:<name>@<version>`; `plugin.limit`,
+  `plugin:<name> <project>,<project>|every project`;
   `plugin.publisher.add|remove`, `publisher:<id> signer:<signer>`; `market.source.add|remove`,
   `market:<OWNER/REPO>`; `market.request`, `<project>/market:<source id>/<plugin>`; `plugin.project-enable`,
   `plugin.grant`, `plugin.project-disable`, `<project>/plugin:<name>@<version>[ permissions=<names>]`;
@@ -692,6 +704,21 @@ holds, and members read it as before, but the hub starts nothing for it:
 Each change is audited as `project.archive` or `project.unarchive`; archiving an archived project changes nothing.
 The check on a new run takes the project's row `FOR KEY SHARE` and archiving takes it `FOR UPDATE`, so a run inserted
 while the project is archived is either seen by the archive (409) or refused.
+
+### Sandbox
+
+Projects, agents, agent systems, org seats and Docs documents made to try something out can be flagged as sandbox.
+A flagged one leaves the lists people see: the project list and picker, the agent and system lists, the chat roster,
+the Inbox's project filter, the org chart and the documents of a project. It still runs as before: its cron jobs,
+plugins and runs go on, and reading it by name works. The flag keeps who set it and when.
+
+- `evo-agents hub project sandbox demo` and `evo-agents hub org seat sandbox --seat 7` take a hub admin;
+  `evo-agents hub agent sandbox lumen-bot --project demo`, `evo-agents hub system sandbox review --project demo` and
+  `evo-agents hub docs sandbox guide --project demo` take an admin of the project. `--off` clears the flag. The agent
+  of a run never sets it.
+- Show sandbox brings the flagged ones back. The hub keeps it for each person (`PUT /v1/me/sandbox`, and `show_sandbox`
+  of `hub whoami`); a list's `sandbox=true|false` (`--sandbox` of the commands) overrides it, and the agent of a run
+  always sees everything.
 
 ### Copying a project to another hub
 
@@ -4161,13 +4188,15 @@ A writer who could not read the label a new document would carry gets 422 instea
 
 | Route | Who | What |
 | --- | --- | --- |
-| `GET /v1/x/docs/{project}/documents` | readers | the documents, each with its latest version |
+| `GET /v1/x/docs/{project}/documents` | readers | the documents, each with its latest version (`all`, `sandbox`) |
 | `GET .../documents/{slug}` | readers | the document, its versions, and one version whole (`version`, the latest by default) |
 | `GET .../documents/{slug}/versions` | readers | every version, the newest first |
 | `GET .../documents/{slug}/images/{sha256}` | readers | an image a version of the document shows |
 | `GET .../documents/{slug}/page` | readers | an HTML version as a page of its own, under a sandbox (`version`, the latest by default) |
 | `POST /v1/x/docs/{project}/images` | writers | upload an image; its hash, media type, size, and whether the project held it |
 | `PUT .../documents/{slug}` | writers | save the next version, or create the document at version 1 |
+| `POST .../documents/{slug}/archive`, `.../unarchive` | admins | take it out of the list and the graph, or bring it back |
+| `PUT .../documents/{slug}/sandbox` | admins | flag it as sandbox, or clear the flag (`sandboxed`) |
 
 `evo-agents hub docs list|show|history|put` is the client. `put FILE` uploads every image the Markdown shows from a
 file beside it, once each, renames a path the hub does not take as a name under `images/`, takes the title from the
@@ -4183,6 +4212,11 @@ evo-agents hub docs list --project demo
 evo-agents hub docs show guide --project demo --version 1 --out /tmp/guide
 evo-agents hub docs put board.html --project demo --summary "the board as an interactive page"
 ```
+
+An admin of the project archives a document it no longer needs: `evo-agents hub docs archive guide --project demo`
+(`POST .../documents/{slug}/archive`). It leaves `hub docs list` (`--all` lists it too), the agent's `docs__read` list
+and the knowledge graph, still reads by its slug, and takes no save (409) until
+`evo-agents hub docs unarchive guide --project demo` brings it back. Nothing is deleted.
 
 **In the knowledge graph.** The project's graph holds the latest version of each document, a source of the feature
 (`plugin.docs`, `evo_agents/hub/server/docs/kg.py`, extension point `kg_sources` of `docs/plugins.md`). A document is
@@ -5108,7 +5142,16 @@ evo-agents hub plugin show sandbox                   # every version, who signed
 evo-agents hub plugin install sandbox                # the newest version that runs on this hub, or --version 1.2.0
 evo-agents hub plugin upgrade sandbox                # the newest above the installed one, or --version
 evo-agents hub plugin remove sandbox                 # every version stays in the store
+evo-agents hub plugin limit sandbox --project atlas  # shown to atlas alone; --all shows it to every project again
 ```
+
+A plugin of the store shows to every project until a hub admin limits it to a list of projects (`PUT
+/v1/plugins/{name}/projects`, Administration, Plugins, or `hub plugin limit`). A project left out does not see it in
+its catalog (`GET /v1/projects/{project}/plugins`, Discover with `GET /v1/market?project=`), its menu or the API, and
+its runs do not call it; what the project enabled and configured stays, and comes back once the plugin is shown to it
+again. A plugin a project enabled whose config leaves a field of the manifest's `config.required` unset by the hub's
+and the project's layers names it in `missing_config`: the menu lists none of its pages, and Project settings shows it
+under Needs configuration with a link to its config form.
 
 Publishing reads the committed bundle back from the blob store and checks it whole before it records anything, and
 installing or upgrading checks the stored bytes again against the publishers and the release the hub has then. A
@@ -5557,6 +5600,9 @@ once the transaction commits. Jobs:
   (`docs/workers.md`).
 - `hub.machine_notices`, every minute: sends the owner of the workers of a machine that stopped taking runs the
   notice `machine_stopped`, once a stop (`docs/workers.md`, When a machine stops taking runs).
+- `hub.inbox_items`, every minute: puts each item of a project's decision board in the Inbox of each member who may
+  decide it, once, as the notice that announced it or else a notice `decide_item`, and settles the item once the
+  board no longer shows it (`docs/notifications.md`, Items to decide).
 - `hub.deliver_notifications`, every minute and once each transaction that stores a notification commits: hands each
   notification delivery that is due to its channel's class, or to the sender of its push device, after the member's
   quiet hours on the channels they hold, and tries a failing one again with a backoff,

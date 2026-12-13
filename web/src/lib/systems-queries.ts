@@ -119,3 +119,10 @@ export async function putSystem(api: ApiClient, project: string, slug: string, s
     }),
   );
 }
+
+export async function sandboxSystem(api: ApiClient, project: string, slug: string, sandboxed: boolean) {
+  const headers = await csrfHeaders(api);
+  return call(
+    api.PUT("/v1/projects/{project}/systems/{slug}/sandbox", { params: { path: { project, slug } }, body: { sandboxed }, headers }),
+  );
+}

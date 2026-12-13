@@ -23,6 +23,7 @@ from evo_agents.hub.server.runs.service.views import (
     sees_unplanned,
     visible_plans,
     with_spend,
+    without_foreign_account,
 )
 from evo_agents.hub.server.security import Principal
 from evo_agents.hub.tables import core as tables
@@ -223,7 +224,7 @@ async def run_list(
         page = runs_of(await conn.execute(page_query, bound))
         counts = {row.state: row.runs for row in await conn.execute(counts_query, bound)}
         page = await _with_progress(conn, access.project_id, page)
-        page = await with_spend(conn, page)
+        page = [without_foreign_account(view, user) for view in await with_spend(conn, page)]
     wanted = states or runs.SHOWN_STATES
     return RunList(
         runs=page,
@@ -237,4 +238,4 @@ async def run_list(
 async def shown_run(engine, user: Principal, project: str, run_id: int, sink: str | None) -> Run:
     async with engine.begin() as conn:
         await readable_run(conn, user, project, run_id, sink)
-        return await run_view(conn, run_id)
+        return without_foreign_account(await run_view(conn, run_id), user)

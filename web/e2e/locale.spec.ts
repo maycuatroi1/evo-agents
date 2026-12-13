@@ -48,7 +48,7 @@ test.describe("choosing the language", () => {
     await signInAs(newAccount("locale"));
     await expect(page.getByRole("heading", { level: 1, name: "Home", exact: true })).toBeVisible();
 
-    await page.getByTestId("user-menu").click();
+    await page.getByTestId("user-menu").filter({ visible: true }).click();
     await page.getByRole("menuitem", { name: "Language" }).click();
     const english = page.getByRole("menuitemradio", { name: "English" });
     await expect(english).toHaveAttribute("aria-checked", "true");
@@ -64,7 +64,7 @@ test.describe("choosing the language", () => {
     await page.reload();
     await expect(page.getByRole("heading", { level: 1, name: "Trang chủ", exact: true })).toBeVisible();
 
-    await page.getByTestId("user-menu").click();
+    await page.getByTestId("user-menu").filter({ visible: true }).click();
     await page.getByRole("menuitem", { name: "Ngôn ngữ" }).click();
     await page.getByRole("menuitemradio", { name: "English" }).click();
     await expect(page.getByRole("heading", { level: 1, name: "Home", exact: true })).toBeVisible();

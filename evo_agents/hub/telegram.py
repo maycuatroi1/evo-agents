@@ -43,6 +43,7 @@ NOTICE_WORDS = {
     "worker_doctor": "A shared worker's doctor found something high",
     "today": "Today on the hub",
     "channel_digest": "Digest of your notifications",
+    "decide_item": "Something waits for your decision",
 }
 
 

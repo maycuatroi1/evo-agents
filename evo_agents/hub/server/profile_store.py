@@ -54,6 +54,8 @@ class Profile:
     created_at: datetime
     updated_at: datetime
     deleted_at: datetime | None
+    sandboxed_at: datetime | None = None
+    sandboxed_by: str | None = None
 
     def snapshot(self) -> dict:
         return {key: getattr(self, key) for key in SNAPSHOT}
@@ -65,6 +67,7 @@ class Profile:
 
 def profile_select() -> Select:
     ap, p, u, wp = tables.agent_profiles, tables.projects, tables.users, tables.worker_pools
+    sandboxer = tables.users.alias("sandboxer")
     return (
         select(
             ap.c.id,
@@ -92,6 +95,11 @@ def profile_select() -> Select:
             ap.c.created_at,
             ap.c.updated_at,
             ap.c.deleted_at,
+            ap.c.sandboxed_at,
+            select(sandboxer.c.login)
+            .where(sandboxer.c.id == ap.c.sandboxed_by)
+            .scalar_subquery()
+            .label("sandboxed_by"),
         )
         .join_from(ap, p, p.c.id == ap.c.project_id)
         .join(u, u.c.id == ap.c.created_by)

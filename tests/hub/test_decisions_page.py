@@ -38,7 +38,7 @@ from tests.hub.test_value_check import NUMBER_KEY
 
 app_key = credentials_api.app_key
 BOARD = f"/v1/projects/{PROJECT}/decision-board"
-DECIDE = f"/p/{PROJECT}/decide"
+DECIDE = f"/inbox?project={PROJECT}"
 
 
 def board(client, headers) -> dict:
@@ -463,7 +463,13 @@ def test_decisions_page_lists_what_the_loops_chain_waits_on_and_who_answers_it(c
     i = tables.loop_items
     sql(hub_db, update(i).where(i.c.id.in_([held, by_hand])).values(state="watching", reason="merge_queue"))
     after = board(client, hub["reader"])
-    assert after["counts"]["exception"] == 3 and not of_kind(after, "run_decision") and not of_kind(after, "merge_held")
+    assert after["counts"]["exception"] == 4 and not of_kind(after, "run_decision")
+    (still,) = of_kind(after, "merge_held")
+    assert (still["work_item"], still["refs"]) == (
+        None,
+        {"merge_request": merge_id, "repo": REPO, "plan": "reorder-button"},
+    )
+    assert still["link"] == f"/p/{PROJECT}/merge-queue" and still["decided_by"] == "admin"
 
 
 def test_decisions_page_shows_a_decision_only_to_who_reads_its_run(client, hub, hub_db):
@@ -546,7 +552,7 @@ def test_brief_of_the_loop_goes_to_goal_owners_at_seven_when_the_curator_sends_n
         "(1 a decision after the third failure; 1 an SRS version to review)."
     )
     assert f"- work item #{brainstorm} (brainstorm): a decision after the third failure" in body
-    assert body.endswith(f"Decide on the decision board: {DECIDE}.")
+    assert body.endswith(f"Decide in the Inbox: {DECIDE}.")
     policy(client, hub, {"enabled": False})
     assert sent(client, seven + timedelta(days=1)) == {}, "no brief of the Loop once it is off"
 

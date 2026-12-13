@@ -76,7 +76,7 @@ from evo_agents.hub.tables.areas import triage as tables_triage
 from evo_agents.hub.tables.areas import workers as tables_workers
 from evo_agents.hub.tables.areas import workspace as tables_workspace
 from evo_agents.hub.tables.areas.chats import bridge_tables, chat_tables, share_table
-from evo_agents.hub.tables.columns import id_column, stamp, when
+from evo_agents.hub.tables.columns import id_column, sandbox_columns, stamp, when
 
 metadata = MetaData()
 
@@ -96,6 +96,7 @@ users = Table(
     Column("admin_login", Text),
     Column("admin_granted_at", DateTime(timezone=True)),
     Column("admin_granted_by", BigInteger),
+    Column("show_sandbox", Boolean, nullable=False, server_default=false()),
     PrimaryKeyConstraint("id", name="users_pkey"),
     ForeignKeyConstraint(["admin_granted_by"], ["users.id"], ondelete="SET NULL", name="users_admin_granted_by_fkey"),
     UniqueConstraint("github_id", name="users_github_id_key"),
@@ -140,6 +141,7 @@ projects = Table(
     Column("archived_at", DateTime(timezone=True)),
     Column("archived_by", BigInteger),
     Column("systems_seeded_at", DateTime(timezone=True)),
+    *sandbox_columns("projects"),
     ForeignKeyConstraint(["created_by"], ["users.id"], ondelete="RESTRICT", name="projects_created_by_fkey"),
     ForeignKeyConstraint(["archived_by"], ["users.id"], ondelete="RESTRICT", name="projects_archived_by_fkey"),
     CheckConstraint(column("archived_at").is_(None) == column("archived_by").is_(None), name="projects_archived_check"),

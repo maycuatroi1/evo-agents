@@ -30,7 +30,11 @@ const nextConfig: NextConfig = {
     return [{ source: "/:path*", headers: [...STATIC_SECURITY_HEADERS] }];
   },
   async redirects() {
-    return [{ source: "/monitor", destination: "/today", permanent: false }];
+    return [
+      { source: "/monitor", destination: "/today", permanent: false },
+      { source: "/accounts", destination: "/credentials", permanent: false },
+      { source: "/secrets", destination: "/credentials?tab=secrets", permanent: false },
+    ];
   },
   async rewrites() {
     return apiUrl ? { beforeFiles: [{ source: "/v1/:path*", destination: `${apiUrl}/v1/:path*` }] } : [];

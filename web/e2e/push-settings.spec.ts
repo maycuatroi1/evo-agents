@@ -49,7 +49,7 @@ test("push turns on for this browser from one click in the page the user menu op
   const subscription = fakeSubscription("on");
   await fakePush(page.context(), subscription);
   await open(page, "/");
-  await page.getByTestId("user-menu").click();
+  await page.getByTestId("user-menu").filter({ visible: true }).click();
   await page.getByTestId("user-menu-notifications").click();
   await expect(page).toHaveURL(new RegExp(`${PAGE}$`));
   await expect(main(page).getByRole("heading", { level: 1 })).toHaveText("Notifications");

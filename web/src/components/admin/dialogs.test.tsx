@@ -51,7 +51,7 @@ const USERS: AdminUser[] = [
     created_at: "2026-10-01T00:00:00Z",
     last_seen_at: null,
     active_tokens: 1,
-    grants: [{ project: "demo", role: "writer", max_level: "secret", granted_by: "admin", granted_at: "2026-10-01T00:00:00Z" }],
+    grants: [{ project: "demo", role: "writer", max_level: "secret", sandboxed: false, granted_by: "admin", granted_at: "2026-10-01T00:00:00Z" }],
   },
 ];
 

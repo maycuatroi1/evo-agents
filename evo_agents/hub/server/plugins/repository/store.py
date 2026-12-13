@@ -3,7 +3,8 @@ bundles the hub holds."""
 
 from __future__ import annotations
 
-from sqlalchemy import Text, func, insert, literal, select, update
+from sqlalchemy import Text, any_, case, func, insert, literal, select, update
+from sqlalchemy.dialects.postgresql import ARRAY, aggregate_order_by
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncConnection
 
@@ -33,6 +34,17 @@ def versions_query():
     ).outerjoin_from(v, u, u.c.id == v.c.published_by)
 
 
+def limited_names():
+    p, listed = tables.plugins, tables.projects.alias("listed")
+    names = (
+        select(func.array_agg(aggregate_order_by(listed.c.name, listed.c.name)))
+        .where(listed.c.id == any_(p.c.limited_to))
+        .scalar_subquery()
+    )
+    empty = literal([], ARRAY(Text))
+    return case((p.c.limited_to.is_(None), None), else_=func.coalesce(names, empty))
+
+
 def plugins_query():
     p, u, scope = tables.plugins, tables.users, tables.projects
     return (
@@ -48,6 +60,7 @@ def plugins_query():
             p.c.created_at,
             p.c.project_id,
             scope.c.name.label("project"),
+            limited_names().label("limited_to"),
         )
         .outerjoin_from(p, u, u.c.id == p.c.installed_by)
         .outerjoin(scope, scope.c.id == p.c.project_id)
@@ -164,3 +177,14 @@ async def left_image_rows(conn: AsyncConnection, kept: set[str]) -> list:
         .with_for_update(of=p)
     )
     return (await conn.execute(left)).all()  # pyright: ignore[reportReturnType]
+
+
+async def project_ids(conn: AsyncConnection, names: list[str]) -> dict[str, int]:
+    projects = tables.projects
+    rows = await conn.execute(select(projects.c.name, projects.c.id).where(projects.c.name.in_(names)))
+    return {row.name: row.id for row in rows}
+
+
+async def set_limited_to(conn: AsyncConnection, plugin_id: int, ids: list[int] | None) -> None:
+    plugins = tables.plugins
+    await conn.execute(update(plugins).where(plugins.c.id == plugin_id).values(limited_to=ids))

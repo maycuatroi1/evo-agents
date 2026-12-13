@@ -104,7 +104,7 @@ describe("RunAccess", () => {
     await user.click(screen.getByTestId("run-access-revoke"));
     const dialog = screen.getByTestId("run-access-dialog");
     expect(dialog).toHaveTextContent("Dừng run #12 chạy như bạn?");
-    expect(dialog).toHaveTextContent("evo-agents hub run access 12 --as-me");
+    expect(dialog).toHaveTextContent("Muốn run 12 lại hành động thay bạn thì phải dùng CLI trên máy bạn.");
     expect(api.seen.filter((request) => request.method === "PUT")).toHaveLength(0);
     await user.click(within(dialog).getByTestId("run-access-dialog-confirm"));
     await screen.findByText("Run #12 không còn chạy như bạn");

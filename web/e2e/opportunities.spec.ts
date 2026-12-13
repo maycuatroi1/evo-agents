@@ -7,6 +7,7 @@ import { goalsPath } from "./support/loop";
 import { dayFromToday, OPPORTUNITY, opportunitiesPath, putOpportunityByApi, seedOpportunities } from "./support/opportunities";
 import { open } from "./support/plans";
 import { toast } from "./support/toast";
+import { expectNavCurrent } from "./support/nav";
 
 test.skip(isDeployed, "seeds the opportunities through the local stack");
 
@@ -30,7 +31,7 @@ test("the list puts the nearest window first and the opportunity with no date la
 
   await open(page, opportunitiesPath(project));
   await expect(main(page).getByRole("heading", { level: 1, name: "Opportunities" })).toBeVisible();
-  await expect(page.getByTestId("nav-opportunities")).toHaveAttribute("aria-current", "page");
+  await expectNavCurrent(page, "nav-opportunities");
   const table = main(page).getByTestId("opportunities-table");
   await expect(table.getByTestId("opportunity-link")).toHaveCount(3);
   await expect(table.getByTestId("opportunity-link")).toHaveText([

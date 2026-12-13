@@ -101,7 +101,7 @@ test.describe("run outputs screenshots", () => {
         await settle(page);
         await shotOf("inbox", true);
 
-        await open(page, `/p/${project}`);
+        await open(page, `/p/${project}/settings`);
         await expect(page.getByTestId("project-tool-images")).toBeVisible();
         await page.getByTestId("project-output-settings").scrollIntoViewIfNeeded();
         await shotOf("project");

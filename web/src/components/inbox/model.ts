@@ -11,16 +11,16 @@ import {
   type InboxHandler,
   type InboxQuery,
   MAX_ANSWER_BYTES,
-  NOTIFICATION_KINDS,
+  INBOX_KINDS,
   type Notification,
-  type NotificationKind,
+  type InboxKind,
 } from "./queries";
 
 const MAX_PAGE = 2000;
 export const MAX_QUERY_CHARS = 200;
 
 export type InboxFilters = {
-  kind: NotificationKind | null;
+  kind: InboxKind | null;
   project: string | null;
   unread: boolean;
   q: string;
@@ -43,8 +43,8 @@ export const NO_FILTERS: InboxFilters = {
   handler: null,
 };
 
-function isKind(value: string | null): value is NotificationKind {
-  return (NOTIFICATION_KINDS as readonly string[]).includes(value ?? "");
+export function isInboxKind(value: string | null): value is InboxKind {
+  return (INBOX_KINDS as readonly string[]).includes(value ?? "");
 }
 
 export function readInboxFilters(source: ParamSource): InboxFilters {
@@ -53,7 +53,7 @@ export function readInboxFilters(source: ParamSource): InboxFilters {
   const page = Number(source.get("page") ?? "1");
   const handler = source.get("handler");
   return {
-    kind: isKind(kind) ? kind : null,
+    kind: isInboxKind(kind) ? kind : null,
     project: PROJECT_NAME.test(project) ? project : null,
     unread: source.get("unread") === "1",
     q: [...(source.get("q")?.trim() ?? "")].slice(0, MAX_QUERY_CHARS).join("").trim(),
@@ -106,8 +106,12 @@ export function isOpenProposal(notification: Pick<Notification, "kind" | "propos
   return notification.kind === "proposal" && notification.proposal_state === "open";
 }
 
-export function isWaiting(notification: Pick<Notification, "kind" | "decision_state" | "proposal_state">): boolean {
-  return isOpenDecision(notification) || isOpenProposal(notification);
+export function isOpenItem(notification: Pick<Notification, "item_state">): boolean {
+  return notification.item_state === "open";
+}
+
+export function isWaiting(notification: Pick<Notification, "kind" | "decision_state" | "proposal_state" | "item_state">): boolean {
+  return isOpenDecision(notification) || isOpenProposal(notification) || isOpenItem(notification);
 }
 
 export function splitInbox(notifications: readonly Notification[]): {

@@ -10,6 +10,7 @@ import type { MouseEvent } from "react";
 import { NAME_LINK, RunRef } from "@/components/data/identifier";
 import { useNow } from "@/components/kg/use-now";
 import { runHref } from "@/components/runs/queries";
+import { useNeedsYou } from "@/components/shell/nav-counts";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
@@ -50,8 +51,8 @@ export function NeedsYou({ overview, onAnswer }: { overview: Overview; onAnswer:
   const t = useTranslations("home.needs");
   const where = useWhere(overview);
   const decisions = decisionsForYou(overview);
+  const total = Math.max(useNeedsYou() ?? overview.counts.waiting_on_you, decisions.length);
   if (decisions.length === 0) return null;
-  const total = Math.max(overview.counts.waiting_on_you, decisions.length);
   const open = (decision: OverviewDecision) => (event: MouseEvent<HTMLAnchorElement>) => {
     // A plain click answers here; a click that opens a tab or a window follows the link to the Inbox.
     if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;

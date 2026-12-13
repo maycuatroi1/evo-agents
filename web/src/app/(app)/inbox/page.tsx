@@ -3,12 +3,13 @@ import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
 
 import { fromRecord } from "@/components/admin/data";
-import { InboxPage } from "@/components/inbox/inbox-page";
 import { inboxQuery, readInboxFilters } from "@/components/inbox/model";
 import { notificationCountQuery, notificationsQuery } from "@/components/inbox/queries";
 import { HydrationBoundary } from "@/lib/api/hydration-boundary";
 import { getQueryClient, prefetch } from "@/lib/api/prefetch";
 import { serverApi } from "@/lib/api/server";
+
+import { InboxScreen } from "./inbox-screen";
 
 type Props = { searchParams: Promise<Record<string, string | string[] | undefined>> };
 
@@ -27,7 +28,7 @@ export default async function InboxRoute({ searchParams }: Props) {
   ]);
   return (
     <HydrationBoundary state={dehydrate(client)}>
-      <InboxPage initialError={error} />
+      <InboxScreen initialError={error} />
     </HydrationBoundary>
   );
 }

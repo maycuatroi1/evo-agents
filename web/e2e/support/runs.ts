@@ -45,7 +45,7 @@ export function runPlanBody(id = RUN_PLAN) {
     id,
     title: "Worker fleet rollout",
     goal: "Run plan steps on workers.",
-    repos: [{ repo: REPO, branch: "main", status: "pending" }],
+    repos: [{ repo: REPO, branch: "feat/fleet-rollout", status: "pending" }],
     steps: [
       step(1, { status: "done", evidence: "api@abc1234: 40 tests pass" }),
       step(2, { status: "pending", depends_on: [1] }),
@@ -604,6 +604,9 @@ export async function askDecision(
         { key: "wait", label: "Wait until tomorrow" },
       ],
       recommended: "deploy",
+      recommended_reason: "Staging is idle tonight.",
+      reversible: false,
+      owner_only: "product_scope",
       step_key: step,
       ...ask,
     },

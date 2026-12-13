@@ -4,12 +4,10 @@ import {
   AlarmClock,
   Bandage,
   BookOpen,
-  BookMarked,
   Bot,
   Brain,
   Building2,
   ChartColumn,
-  Compass,
   FolderKanban,
   GitMerge,
   Globe,
@@ -17,41 +15,41 @@ import {
   Hammer,
   Inbox,
   IterationCw,
+  KeyRound,
   LayoutDashboard,
   LayoutGrid,
+  Library,
   ListChecks,
-  LockKeyhole,
   type LucideIcon,
   MessageCircle,
   MessagesSquare,
   MoonStar,
   Network,
   Puzzle,
-  RadioTower,
+  Rocket,
   ScrollText,
   Server,
   Settings,
   Shield,
-  Signpost,
   Sparkles,
   Store,
   Tags,
   Telescope,
-  TrendingUp,
-  UserRoundCog,
   Workflow,
 } from "lucide-react";
 import type { Route } from "next";
 
 import { browserApi } from "@/lib/api/browser";
-import { type FeatureId, featureOn, featuresQuery } from "@/lib/hub-settings";
+import { type FeatureId, type Features, featureOn, featuresQuery } from "@/lib/hub-settings";
+import { type ProjectSetup, projectSetupQuery, type SetupFeature, setupReady } from "@/lib/project-setup";
 
 export type NavLabel =
   | "home"
   | "today"
   | "inbox"
   | "overview"
-  | "decide"
+  | "work"
+  | "knowledge"
   | "plans"
   | "runs"
   | "mergeQueue"
@@ -74,33 +72,45 @@ export type NavLabel =
   | "skills"
   | "kg"
   | "plugins"
+  | "projectSettings"
   | "workers"
+  | "credentials"
   | "myMemories"
   | "globalSkills"
   | "market"
-  | "secrets"
-  | "accounts"
   | "admin";
 
 export type NavCount = "openDecisions" | "activeRuns" | "unreadChats";
 
-export type NavGroup = "business" | "development" | "improvement" | "knowledge" | "apps" | "settings";
+export type NavGroup = "delivery" | "apps";
 
 export const NAV_GROUPS: Record<NavGroup, LucideIcon> = {
-  business: Compass,
-  development: Hammer,
-  improvement: TrendingUp,
-  knowledge: BookMarked,
+  delivery: Rocket,
   apps: LayoutGrid,
-  settings: Settings,
 };
 
-export const NAV_GROUPS_OPEN: readonly NavGroup[] = ["business", "development"];
+export const NAV_GROUPS_OPEN: readonly NavGroup[] = ["delivery", "apps"];
 
-export const PLUGIN_AREAS: readonly NavGroup[] = ["business", "development", "improvement", "knowledge", "apps"];
+export type NavSection = "goals" | "work" | "knowledge" | "agents";
 
-export function pluginArea(area: string | null | undefined): NavGroup {
-  return PLUGIN_AREAS.find((group) => group === area) ?? "apps";
+export const NAV_SECTIONS: Record<NavSection, { icon: LucideIcon; count?: NavCount }> = {
+  goals: { icon: Goal },
+  work: { icon: Hammer, count: "activeRuns" },
+  knowledge: { icon: Library },
+  agents: { icon: Bot },
+};
+
+export type PluginPlace = NavSection | "apps";
+
+const AREA_PLACES: Record<string, NavSection> = {
+  business: "goals",
+  development: "work",
+  knowledge: "knowledge",
+  improvement: "agents",
+};
+
+export function pluginArea(area: string | null | undefined): PluginPlace {
+  return (area && Object.hasOwn(AREA_PLACES, area) ? AREA_PLACES[area] : undefined) ?? "apps";
 }
 
 export const NAV_GROUPS_COOKIE = "hub_nav_groups";
@@ -111,63 +121,73 @@ export type ProjectNavItem = {
   segment: string;
   count?: NavCount;
   feature?: FeatureId;
+  setup?: SetupFeature;
+  section?: NavSection;
   group?: NavGroup;
-  top?: boolean;
+  adminOnly?: boolean;
   pluginsBefore?: boolean;
 };
+
+export type HubPlace = "home" | "avatar" | "admin" | "none";
 
 export type HubNavItem = {
   label: NavLabel;
   icon: LucideIcon;
   href: Route;
+  place?: HubPlace;
   adminOnly?: boolean;
   count?: NavCount;
   feature?: FeatureId;
-  group?: NavGroup;
 };
 
 export const HOME_NAV: readonly HubNavItem[] = [
-  { label: "home", icon: MessageCircle, href: "/" },
-  { label: "today", icon: LayoutDashboard, href: "/today" },
+  { label: "home", icon: MessageCircle, href: "/", count: "unreadChats" },
   { label: "inbox", icon: Inbox, href: "/inbox", count: "openDecisions" },
-  { label: "chats", icon: MessagesSquare, href: "/chats", count: "unreadChats", feature: "chats" },
 ];
 
 export const PROJECT_NAV: readonly ProjectNavItem[] = [
   { label: "overview", icon: FolderKanban, segment: "" },
-  { label: "systems", icon: Workflow, segment: "systems", top: true },
-  { label: "kg", icon: Network, segment: "kg", feature: "kg", top: true },
-  { label: "decide", icon: Signpost, segment: "decide" },
-  { label: "signals", icon: RadioTower, segment: "signals", group: "business" },
-  { label: "problems", icon: Bandage, segment: "problems", group: "business" },
-  { label: "opportunities", icon: Telescope, segment: "opportunities", group: "business" },
-  { label: "goals", icon: Goal, segment: "goals", group: "business" },
-  { label: "plans", icon: ListChecks, segment: "plans", group: "development", pluginsBefore: true },
-  { label: "runs", icon: Activity, segment: "runs", count: "activeRuns", group: "development" },
-  { label: "loop", icon: IterationCw, segment: "loop", group: "development" },
-  { label: "mergeQueue", icon: GitMerge, segment: "merge-queue", group: "development" },
-  { label: "releases", icon: Tags, segment: "releases", group: "development" },
-  { label: "cronJobs", icon: AlarmClock, segment: "cron-jobs", group: "development" },
-  { label: "insights", icon: ChartColumn, segment: "insights", group: "improvement" },
-  { label: "curator", icon: MoonStar, segment: "curator", feature: "curator", group: "improvement" },
-  { label: "agents", icon: Bot, segment: "agents", group: "knowledge" },
-  { label: "memories", icon: BookOpen, segment: "memories", group: "knowledge" },
-  { label: "rules", icon: ScrollText, segment: "rules", group: "knowledge" },
-  { label: "skills", icon: Sparkles, segment: "skills", group: "knowledge" },
-  { label: "browser", icon: Globe, segment: "browser", group: "knowledge" },
+  { label: "goals", icon: Goal, segment: "goals", section: "goals" },
+  { label: "problems", icon: Bandage, segment: "problems", section: "goals" },
+  { label: "opportunities", icon: Telescope, segment: "opportunities", section: "goals" },
+  { label: "plans", icon: ListChecks, segment: "plans", section: "work", pluginsBefore: true },
+  { label: "loop", icon: IterationCw, segment: "loop", section: "work" },
+  { label: "runs", icon: Activity, segment: "runs", count: "activeRuns", section: "work" },
+  { label: "insights", icon: ChartColumn, segment: "insights", section: "work" },
+  { label: "cronJobs", icon: AlarmClock, segment: "cron-jobs", setup: "cron_jobs", section: "work" },
+  { label: "mergeQueue", icon: GitMerge, segment: "merge-queue", setup: "merge_queue", group: "delivery" },
+  { label: "releases", icon: Tags, segment: "releases", setup: "releases", group: "delivery" },
+  { label: "kg", icon: Network, segment: "kg", feature: "kg", section: "knowledge" },
+  { label: "memories", icon: BookOpen, segment: "memories", section: "knowledge", pluginsBefore: true },
+  { label: "rules", icon: ScrollText, segment: "rules", section: "knowledge" },
+  { label: "skills", icon: Sparkles, segment: "skills", section: "knowledge" },
+  { label: "systems", icon: Workflow, segment: "systems", section: "agents" },
+  { label: "agents", icon: Bot, segment: "agents", section: "agents" },
+  { label: "curator", icon: MoonStar, segment: "curator", feature: "curator", setup: "curator", section: "agents" },
+  { label: "browser", icon: Globe, segment: "browser", setup: "browser", section: "agents" },
   { label: "plugins", icon: Puzzle, segment: "plugins", group: "apps", pluginsBefore: true },
+  { label: "projectSettings", icon: Settings, segment: "settings", adminOnly: true },
 ];
 
 export const HUB_NAV: readonly HubNavItem[] = [
-  { label: "workers", icon: Server, href: "/workers" },
-  { label: "org", icon: Building2, href: "/org" },
-  { label: "myMemories", icon: Brain, href: "/memories" },
-  { label: "globalSkills", icon: Sparkles, href: "/skills" },
-  { label: "market", icon: Store, href: "/market", feature: "market" },
-  { label: "secrets", icon: LockKeyhole, href: "/secrets", group: "settings" },
-  { label: "accounts", icon: UserRoundCog, href: "/accounts", group: "settings" },
-  { label: "admin", icon: Shield, href: "/admin", adminOnly: true, group: "settings" },
+  { label: "today", icon: LayoutDashboard, href: "/today", place: "home" },
+  { label: "chats", icon: MessagesSquare, href: "/chats", place: "home", count: "unreadChats", feature: "chats" },
+  { label: "workers", icon: Server, href: "/workers", place: "avatar" },
+  { label: "credentials", icon: KeyRound, href: "/credentials", place: "avatar" },
+  { label: "org", icon: Building2, href: "/org", place: "avatar" },
+  { label: "myMemories", icon: Brain, href: "/memories", place: "avatar" },
+  { label: "globalSkills", icon: Sparkles, href: "/skills", place: "avatar" },
+  { label: "market", icon: Store, href: "/market", place: "none", feature: "market" },
+  { label: "admin", icon: Shield, href: "/admin", place: "admin", adminOnly: true },
 ];
+
+export function sectionItems(section: NavSection): ProjectNavItem[] {
+  return PROJECT_NAV.filter((item) => item.section === section);
+}
+
+export function homeActive(pathname: string): boolean {
+  return pathname === "/" || HUB_NAV.some((item) => item.place === "home" && isActive(pathname, item.href, false));
+}
 
 export type NavRow<T> = { kind: "item"; item: T } | { kind: "group"; group: NavGroup; items: T[] };
 
@@ -229,9 +249,17 @@ export function isActive(pathname: string, href: string, exact: boolean): boolea
   return pathname === href || pathname.startsWith(`${href}/`);
 }
 
-export function useNavShown(): (item: { feature?: FeatureId }, project?: string | null) => boolean {
+type Gated = { feature?: FeatureId; setup?: SetupFeature };
+
+export function navShown(features: Features | undefined, setup: ProjectSetup | undefined, item: Gated, project?: string | null, active = false): boolean {
+  if (!featureOn(features, item.feature, project)) return false;
+  return active || !project || setup?.project !== project || setupReady(setup, item.setup);
+}
+
+export function useNavShown(setupOf?: string | null): (item: Gated, project?: string | null, active?: boolean) => boolean {
   const { data: features } = useQuery(featuresQuery(browserApi));
-  return (item, project) => featureOn(features, item.feature, project);
+  const { data: setup } = useQuery({ ...projectSetupQuery(browserApi, setupOf ?? ""), enabled: Boolean(setupOf), retry: false });
+  return (item, project, active) => navShown(features, setup, item, project, active);
 }
 
 export function countText(count: number): string {

@@ -3,10 +3,12 @@
 
 from __future__ import annotations
 
-from sqlalchemy import select
+from sqlalchemy import cast, func, select, update
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncConnection
 
+from evo_agents.hub.runs import core as runs
 from evo_agents.hub.tables import core as tables
 
 
@@ -39,3 +41,19 @@ async def keep_result(conn: AsyncConnection, project_id: int, plugin_id: int, ke
     await conn.execute(
         k.update().where(k.c.project_id == project_id, k.c.plugin_id == plugin_id, k.c.key == key).values(result=result)
     )
+
+
+async def settle(conn: AsyncConnection, project_id: int, item_key: str) -> int:
+    n = tables.notifications
+    stamp = func.jsonb_build_object(runs.ITEM_SETTLED, func.now())
+    query = (
+        update(n)
+        .where(
+            n.c.project_id == project_id,
+            n.c.notice_kind == "plugin_notice",
+            n.c.details[runs.ITEM_KEY].astext == item_key,
+            n.c.details[runs.ITEM_SETTLED].astext.is_(None),
+        )
+        .values(details=n.c.details.op("||")(cast(stamp, JSONB)))
+    )
+    return (await conn.execute(query)).rowcount

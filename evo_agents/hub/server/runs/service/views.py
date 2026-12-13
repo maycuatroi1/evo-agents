@@ -227,6 +227,12 @@ async def run_views(conn: AsyncConnection, run_ids: list[int]) -> list[Run]:
     return await with_spend(conn, await with_networks(conn, await with_overlap(conn, views)))
 
 
+def without_foreign_account(view: Run, user: Principal) -> Run:
+    if view.kind == "local" and view.dispatched_by != user.login and not user.admin:
+        view.claude_email = None
+    return view
+
+
 async def run_view(conn: AsyncConnection, run_id: int) -> Run:
     (found,) = await run_views(conn, [run_id])
     return found

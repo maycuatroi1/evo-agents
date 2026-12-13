@@ -34,7 +34,7 @@ test.describe("signing in", () => {
     const account = newAccount("login");
     await signInAs(account);
     await expect(page.getByRole("heading", { level: 1, name: "Trang chủ" })).toBeVisible();
-    await expect(page.getByTestId("user-menu")).toContainText(account.login);
+    await expect(page.getByTestId("user-menu").filter({ visible: true })).toContainText(account.login);
     const session = (await context.cookies()).find((cookie) => cookie.name === SESSION_COOKIE);
     expect(session?.httpOnly).toBe(true);
     expect(session?.value).toMatch(/^evs_/);
@@ -50,7 +50,7 @@ test.describe("signing in", () => {
     await signInAs(newAccount("revoked"));
     const session = (await context.cookies()).find((cookie) => cookie.name === SESSION_COOKIE);
     expect(session).toBeDefined();
-    await page.getByTestId("user-menu").click();
+    await page.getByTestId("user-menu").filter({ visible: true }).click();
     await page.getByTestId("logout").click();
     await expect(page).toHaveURL(/\/login$/);
     await context.addCookies([{ ...session!, expires: -1 }]);

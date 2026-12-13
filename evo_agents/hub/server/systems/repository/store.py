@@ -27,6 +27,8 @@ class System:
     is_default: bool = False
     ops_paused_at: datetime | None = None
     ops_paused_reason: str | None = None
+    sandboxed_at: datetime | None = None
+    sandboxed_by: str | None = None
 
 
 @dataclass(frozen=True)
@@ -42,6 +44,7 @@ class Refs:
 
 def _select():
     s, u1, u2 = tables.agent_systems, tables.users.alias("creator"), tables.users.alias("changer")
+    u3 = tables.users.alias("sandboxer")
     return select(
         s.c.id,
         s.c.slug,
@@ -56,6 +59,8 @@ def _select():
         s.c.is_default,
         s.c.ops_paused_at,
         s.c.ops_paused_reason,
+        s.c.sandboxed_at,
+        select(u3.c.login).where(u3.c.id == s.c.sandboxed_by).scalar_subquery().label("sandboxed_by"),
     )
 
 

@@ -242,6 +242,7 @@ def websockets() -> Routers:
 
 
 def members() -> Routers:
+    from evo_agents.hub.server import sandbox
     from evo_agents.hub.server.accounts.routes import accounts as account_routes
     from evo_agents.hub.server.accounts.routes import capacity as account_capacity
     from evo_agents.hub.server.accounts.routes import pools as account_pools
@@ -338,6 +339,7 @@ def members() -> Routers:
         plan_systems.router,
         plan_run_choice.router,
         chat_home.router,
+        sandbox.router,
         chat_members.router,
         chat_images.router,
         chat_labels.router,
@@ -403,7 +405,7 @@ def store() -> Routers:
     from evo_agents.hub.server.plugins.routes import ui as plugin_ui
     from evo_agents.hub.server.problem_evidence import routes as problem_evidence
     from evo_agents.hub.server.problems import routes as problems
-    from evo_agents.hub.server.project_registry.routes import project_admin, project_archive
+    from evo_agents.hub.server.project_registry.routes import project_admin, project_archive, project_setup
     from evo_agents.hub.server.rules import routes as rules
     from evo_agents.hub.server.runs.routes import runnable_models
     from evo_agents.hub.server.seller.routes import api as seller_api
@@ -423,6 +425,7 @@ def store() -> Routers:
         project_admin.admin_router,
         project_admin.router,
         project_archive.router,
+        project_setup.router,
         project_plugins.router,
         plugin_ui.router,
         plugin_command_list.router,

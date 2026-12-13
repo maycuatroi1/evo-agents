@@ -4317,7 +4317,7 @@ export interface paths {
         };
         /**
          * List Notifications
-         * @description The caller's notifications, open decisions and proposals first, then newest first.
+         * @description The caller's notifications, open decisions, proposals and items to decide first, then newest first.
          */
         get: operations["list_notifications_v1_me_notifications_get"];
         put?: never;
@@ -4337,7 +4337,7 @@ export interface paths {
         };
         /**
          * Count Notifications
-         * @description How many of the caller's notifications are unread, and how many decisions wait for their answer.
+         * @description How many of the caller's notifications are unread, and what waits for their answer (``needs_you``).
          */
         get: operations["count_notifications_v1_me_notifications_count_get"];
         put?: never;
@@ -4357,7 +4357,7 @@ export interface paths {
         };
         /**
          * Attention Notifications
-         * @description How many decisions need the caller now: those that block a run, and those opened after ``since``.
+         * @description What waits for the caller's answer, the ``needs_you`` of the count, for the tab title and the app badge.
          */
         get: operations["attention_notifications_v1_me_notifications_attention_get"];
         put?: never;
@@ -6776,6 +6776,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/org/seats/{seat_id}/sandbox": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Seat Sandbox
+         * @description Flag a seat as sandbox, or clear the flag (a hub admin): it leaves the default chart and changes nothing else.
+         */
+        put: operations["set_seat_sandbox_v1_org_seats__seat_id__sandbox_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/org/ceilings": {
         parameters: {
             query?: never;
@@ -7695,7 +7715,8 @@ export interface paths {
         };
         /**
          * List Documents
-         * @description The documents of the project the caller sees, by title, each with its latest version.
+         * @description The documents of the project the caller sees, by title, each with its latest version; the archived ones only
+         *     with ``all``.
          */
         get: operations["list_documents_v1_x_docs__project__documents_get"];
         put?: never;
@@ -7805,6 +7826,68 @@ export interface paths {
          * @description Upload an image for the project's documents, kept once by its SHA-256; a version then shows it by a name.
          */
         post: operations["upload_image_v1_x_docs__project__images_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/x/docs/{project}/documents/{slug}/archive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Archive Document
+         * @description Archive a document, as an admin of the project: it leaves the list of documents (``all`` lists it), the agents'
+         *     list and the knowledge graph, is still read by its slug, and takes no save until it is unarchived. 409 when it is
+         *     archived already.
+         */
+        post: operations["archive_document_v1_x_docs__project__documents__slug__archive_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/x/docs/{project}/documents/{slug}/unarchive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Unarchive Document
+         * @description Open an archived document again, as an admin of the project. 409 when it is not archived.
+         */
+        post: operations["unarchive_document_v1_x_docs__project__documents__slug__unarchive_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/x/docs/{project}/documents/{slug}/sandbox": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Document Sandbox
+         * @description Flag a document as sandbox, or clear the flag, as an admin of the project: it leaves the lists people see.
+         */
+        put: operations["set_document_sandbox_v1_x_docs__project__documents__slug__sandbox_put"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -10546,6 +10629,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/projects/{project}/agents/{handle}/sandbox": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Sandbox
+         * @description Flag the agent as sandbox, or clear the flag: a sandboxed agent leaves the lists people see and keeps running.
+         */
+        put: operations["set_sandbox_v1_projects__project__agents__handle__sandbox_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/projects/{project}/agents/{handle}/avatar": {
         parameters: {
             query?: never;
@@ -10783,6 +10886,26 @@ export interface paths {
          */
         get: operations["system_revisions_v1_projects__project__systems__slug__revisions_get"];
         put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/projects/{project}/systems/{slug}/sandbox": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Sandbox
+         * @description Flag the agent system as sandbox, or clear the flag: it leaves the lists people see and keeps running.
+         */
+        put: operations["set_sandbox_v1_projects__project__systems__slug__sandbox_put"];
         post?: never;
         delete?: never;
         options?: never;
@@ -11698,6 +11821,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/plugin-api/projects/{project}/notifications/settle": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Settle Notice
+         * @description Settle the open items of a notice that asked (`ask` with `key`): what it asked was decided.
+         */
+        post: operations["settle_notice_v1_plugin_api_projects__project__notifications_settle_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/plugin-api/projects/{project}/records/{collection}": {
         parameters: {
             query?: never;
@@ -12233,6 +12376,26 @@ export interface paths {
          */
         get: operations["list_chat_agents_v1_me_chat_agents_get"];
         put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/sandbox": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Put Show Sandbox
+         * @description Turn your Show sandbox on or off: the hub remembers it for you, on every device.
+         */
+        put: operations["put_show_sandbox_v1_me_sandbox_put"];
         post?: never;
         delete?: never;
         options?: never;
@@ -13314,6 +13477,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/plugins/{name}/projects": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Limit Plugin
+         * @description Show plugin ``name`` to the projects listed alone, or to every project again: a project left out no longer sees
+         *     it in its catalog, its menu or the API, and what it enabled stays to come back with it.
+         */
+        put: operations["limit_plugin_v1_plugins__name__projects_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/plugins/{name}/backend": {
         parameters: {
             query?: never;
@@ -13639,7 +13823,8 @@ export interface paths {
         /**
          * Market
          * @description The plugins of every market this hub reads, by market then as each lists them; filtered by the words of
-         *     ``q`` (in the id, name, description and publisher), an industry, a category and a market.
+         *     ``q`` (in the id, name, description and publisher), an industry, a category and a market. With ``project``, a
+         *     plugin the hub shows to other projects alone is left out.
          */
         get: operations["market_v1_market_get"];
         put?: never;
@@ -14134,6 +14319,46 @@ export interface paths {
          * @description Make the archived project live again: its night shift, Loop and plugins' jobs run again as they are set.
          */
         post: operations["unarchive_v1_projects__project__unarchive_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/projects/{project}/sandbox": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Sandbox
+         * @description Flag the project as sandbox, or clear the flag: a sandboxed project leaves the lists people see and keeps running.
+         */
+        put: operations["set_sandbox_v1_projects__project__sandbox_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/projects/{project}/setup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Setup
+         * @description Whether each feature of the project is set up or holds data, for any member of the project.
+         */
+        get: operations["setup_v1_projects__project__setup_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -15658,6 +15883,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/projects/{project}/loop/goals/{ref}/work": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Goal Work Of
+         * @description What serves a goal: its problem and opportunity, the plans of its problem, the tasks and the work items.
+         */
+        get: operations["goal_work_of_v1_projects__project__loop_goals__ref__work_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/projects/{project}/loop/goals": {
         parameters: {
             query?: never;
@@ -16565,6 +16810,16 @@ export interface components {
              * @description when it was deleted: it takes no new run, and reads as before
              */
             deleted_at: string | null;
+            /**
+             * Sandboxed At
+             * @description when it was flagged as sandbox: out of the lists people see, still running; null otherwise
+             */
+            sandboxed_at?: string | null;
+            /**
+             * Sandboxed By
+             * @description the login of whoever flagged it as sandbox
+             */
+            sandboxed_by?: string | null;
         };
         /**
          * AgentAccount
@@ -17855,7 +18110,7 @@ export interface components {
         Attention: {
             /**
              * Count
-             * @description decisions that block a run (waiting or parked for the answer) or were opened after `since`: the number the tab title, the favicon and the app badge show
+             * @description needs_you of GET /v1/me/notifications/count: the tab title's and app badge's number
              */
             count: number;
         };
@@ -25359,6 +25614,26 @@ export interface components {
              */
             format: "markdown" | "html";
             /**
+             * Archived At
+             * @description when it was archived: out of the list and the graph, read by its slug, no save; else null
+             */
+            archived_at?: string | null;
+            /**
+             * Archived By
+             * @description the login of whoever archived it
+             */
+            archived_by?: string | null;
+            /**
+             * Sandboxed At
+             * @description when it was flagged as sandbox: out of the lists people see, unchanged otherwise
+             */
+            sandboxed_at?: string | null;
+            /**
+             * Sandboxed By
+             * @description the login of whoever flagged it as sandbox
+             */
+            sandboxed_by?: string | null;
+            /**
              * Versions
              * @description every version, the newest first
              */
@@ -25411,6 +25686,26 @@ export interface components {
              * @enum {string}
              */
             format: "markdown" | "html";
+            /**
+             * Archived At
+             * @description when it was archived: out of the list and the graph, read by its slug, no save; else null
+             */
+            archived_at?: string | null;
+            /**
+             * Archived By
+             * @description the login of whoever archived it
+             */
+            archived_by?: string | null;
+            /**
+             * Sandboxed At
+             * @description when it was flagged as sandbox: out of the lists people see, unchanged otherwise
+             */
+            sandboxed_at?: string | null;
+            /**
+             * Sandboxed By
+             * @description the login of whoever flagged it as sandbox
+             */
+            sandboxed_by?: string | null;
         };
         /** DocsImage */
         DocsImage: {
@@ -27527,6 +27822,22 @@ export interface components {
              */
             token: string;
         };
+        /**
+         * FeatureSetup
+         * @description One feature of the project and whether it is set up.
+         */
+        FeatureSetup: {
+            /**
+             * Id
+             * @enum {string}
+             */
+            id: "srs" | "merge_queue" | "releases" | "cron_jobs" | "browser" | "curator" | "goals" | "problems" | "opportunities" | "signals" | "rules" | "skills" | "memories" | "plans" | "kg";
+            /**
+             * Ready
+             * @description set up or holding data: srs has a live document, merge_queue a policy or a merge request, releases a schedule, cron_jobs a job, browser an identity, curator a charter whose schedules are not all paused or a review run, signals a live key, and the others one row of their own
+             */
+            ready: boolean;
+        };
         /** FeatureState */
         FeatureState: {
             /** Id */
@@ -28014,6 +28325,22 @@ export interface components {
              */
             changed: string[];
         };
+        /**
+         * GoalWork
+         * @description What serves a goal: linked by the goal's problem or opportunity, by the plan's problems and by work items.
+         */
+        GoalWork: {
+            /** Goal */
+            goal: string;
+            problem: components["schemas"]["WorkRef"] | null;
+            opportunity: components["schemas"]["WorkRef"] | null;
+            /** Plans */
+            plans: components["schemas"]["WorkRef"][];
+            /** Tasks */
+            tasks: components["schemas"]["WorkRef"][];
+            /** Items */
+            items: components["schemas"]["LoopItem"][];
+        };
         /** Grant */
         Grant: {
             /** Project */
@@ -28038,6 +28365,12 @@ export interface components {
             role: string;
             /** Max Level */
             max_level: string;
+            /**
+             * Sandboxed
+             * @description the project is flagged as sandbox
+             * @default false
+             */
+            sandboxed: boolean;
         };
         /** GrantRequest */
         GrantRequest: {
@@ -35101,6 +35434,11 @@ export interface components {
              * @description the state of the proposal now, for a notification of kind proposal
              */
             proposal_state?: ("open" | "accepted" | "rejected" | "deferred" | "dropped") | null;
+            /**
+             * Item State
+             * @description a notice that asks the member to decide something kept elsewhere (details.item_key names it): open until it is decided, settled after; null for any other notification
+             */
+            item_state?: ("open" | "settled") | null;
             /** Title */
             title: string;
             /** Body */
@@ -35142,12 +35480,12 @@ export interface components {
         NotificationCount: {
             /**
              * Unread
-             * @description notifications not read yet: the bell's number
+             * @description notifications not read yet
              */
             unread: number;
             /**
              * Open Decisions
-             * @description decisions that still wait for the member's answer, read or not
+             * @description open decisions that ask the member, read or not; a wait, which asks nobody, is not one
              */
             open_decisions: number;
             /**
@@ -35156,12 +35494,30 @@ export interface components {
              * @default 0
              */
             open_proposals: number;
+            /**
+             * Open Items
+             * @description notices that ask the member to decide something kept elsewhere (a gate, a held merge request, an SRS finding, a plugin's question) and stay open until it is decided
+             * @default 0
+             */
+            open_items: number;
+            /**
+             * Needs You
+             * @description what waits for the member's answer: open_decisions, open_proposals and open_items together. The one number of every place that says what needs you: the Inbox in the menu, the bell, the Inbox page, Home, Today, the tab title and the app badge
+             * @default 0
+             */
+            needs_you: number;
+            /**
+             * Waits
+             * @description open waits of the member's runs on other work: shown apart, never counted in needs_you
+             * @default 0
+             */
+            waits: number;
         };
         /** NotificationList */
         NotificationList: {
             /**
              * Notifications
-             * @description open decisions and proposals first, then newest first
+             * @description open decisions, proposals and items to decide first, then newest first
              */
             notifications: components["schemas"]["Notification"][];
             /**
@@ -36674,7 +37030,7 @@ export interface components {
             units: components["schemas"]["OrgUnitView"][];
             /**
              * Seats
-             * @description every seat, live and ended, by unit and id
+             * @description every seat, live and ended, by unit and id; the sandboxed ones only with Show sandbox on
              */
             seats: components["schemas"]["OrgSeatView"][];
             viewer: components["schemas"]["OrgViewer"];
@@ -36770,6 +37126,16 @@ export interface components {
              * @description unit:<slug> or seat:<id> that sets the effective level
              */
             source: string;
+            /**
+             * Sandboxed At
+             * @description when the seat was flagged as sandbox: out of the default chart, unchanged otherwise
+             */
+            sandboxed_at?: string | null;
+            /**
+             * Sandboxed By
+             * @description the login of whoever flagged it as sandbox
+             */
+            sandboxed_by?: string | null;
         };
         /** OrgUnitView */
         OrgUnitView: {
@@ -37093,7 +37459,7 @@ export interface components {
         OverviewCounts: {
             /**
              * Waiting On You
-             * @description open decisions asked of you, which you answer; a wait is not one
+             * @description what waits for your answer, decisions, proposals and items to decide: needs_you of GET /v1/me/notifications/count
              */
             waiting_on_you: number;
             /**
@@ -37172,6 +37538,12 @@ export interface components {
              * @description whether it is asked of you
              */
             yours: boolean;
+            /**
+             * Asks You
+             * @description whether it is one of the decisions waiting_on_you counts: in your Inbox and not a wait
+             * @default false
+             */
+            asks_you: boolean;
             /**
              * Asked At
              * Format: date-time
@@ -38436,6 +38808,11 @@ export interface components {
              */
             project?: string | null;
             /**
+             * Limited To
+             * @description the projects a hub admin shows it to, by name: no other project sees, enables or calls it; null for every project
+             */
+            limited_to?: string[] | null;
+            /**
              * Created At
              * Format: date-time
              */
@@ -38670,6 +39047,11 @@ export interface components {
              */
             project?: string | null;
             /**
+             * Limited To
+             * @description the projects a hub admin shows it to, by name: no other project sees, enables or calls it; null for every project
+             */
+            limited_to?: string[] | null;
+            /**
              * Created At
              * Format: date-time
              */
@@ -38707,6 +39089,14 @@ export interface components {
              * @description default: the newest that runs on this hub
              */
             version?: string | null;
+        };
+        /** PluginLimitIn */
+        PluginLimitIn: {
+            /**
+             * Projects
+             * @description the projects that see the plugin, by name; null shows it to every project again
+             */
+            projects: string[] | null;
         };
         /**
          * PluginMessageIn
@@ -38756,6 +39146,12 @@ export interface components {
              * @description a second call of the plugin in the project with the same key creates nothing
              */
             key?: string | null;
+            /**
+             * Ask
+             * @description it asks the members to decide something: an open item of the Inbox's needs-decision group until the plugin settles its key (POST .../notifications/settle); needs a key
+             * @default false
+             */
+            ask: boolean;
         };
         /** PluginNoticeSent */
         PluginNoticeSent: {
@@ -38779,6 +39175,22 @@ export interface components {
              * @description the key was used already: nothing new was created and this is the first answer
              */
             duplicate: boolean;
+        };
+        /** PluginNoticeSettle */
+        PluginNoticeSettle: {
+            /**
+             * Key
+             * @description the key of the notice that asked
+             */
+            key: string;
+        };
+        /** PluginNoticeSettled */
+        PluginNoticeSettled: {
+            /**
+             * Settled
+             * @description the open items of that key it settled: one per recipient, 0 when none was open
+             */
+            settled: number;
         };
         /**
          * PluginPage
@@ -41047,6 +41459,16 @@ export interface components {
              * @description the login of whoever archived it; null while it is live
              */
             archived_by?: string | null;
+            /**
+             * Sandboxed At
+             * @description when it was flagged as sandbox: out of the lists people see, still running; null otherwise
+             */
+            sandboxed_at?: string | null;
+            /**
+             * Sandboxed By
+             * @description the login of whoever flagged it as sandbox
+             */
+            sandboxed_by?: string | null;
         };
         /** ProjectAdminView */
         ProjectAdminView: {
@@ -41949,9 +42371,14 @@ export interface components {
             } | null;
             /**
              * Pages
-             * @description the pages it adds to the project's part of the web
+             * @description the pages it adds to the project's part of the web; the menu lists none while missing_config names a field
              */
             pages: components["schemas"]["PluginPage"][];
+            /**
+             * Missing Config
+             * @description the fields its config requires that no layer of the hub or the project sets, while enabled: a project admin sets them before the menu lists its pages
+             */
+            missing_config?: string[];
             /** Enabled By */
             enabled_by: string | null;
             /** Enabled At */
@@ -42303,6 +42730,16 @@ export interface components {
              * @description builds whose artifact was dropped: they keep their content hash and counts
              */
             builds: number;
+        };
+        /**
+         * ProjectSetup
+         * @description Which features of a project are set up; a feature the hub turns off is GET /v1/features's to say.
+         */
+        ProjectSetup: {
+            /** Project */
+            project: string;
+            /** Features */
+            features: components["schemas"]["FeatureSetup"][];
         };
         /** ProjectToolStats */
         ProjectToolStats: {
@@ -43847,6 +44284,16 @@ export interface components {
              * @description the login of whoever archived it; null while it is live
              */
             archived_by?: string | null;
+            /**
+             * Sandboxed At
+             * @description when it was flagged as sandbox: out of the lists people see, still running; null otherwise
+             */
+            sandboxed_at?: string | null;
+            /**
+             * Sandboxed By
+             * @description the login of whoever flagged it as sandbox
+             */
+            sandboxed_by?: string | null;
             /** Created */
             created: boolean;
             /**
@@ -47928,6 +48375,14 @@ export interface components {
             /** Note */
             note?: string | null;
         };
+        /** SandboxSet */
+        SandboxSet: {
+            /**
+             * Sandboxed
+             * @description true flags it as sandbox, false clears the flag
+             */
+            sandboxed: boolean;
+        };
         /** Schedule */
         Schedule: {
             /** Id */
@@ -49321,6 +49776,19 @@ export interface components {
              * @description how ``account`` of a dispatch names it: <owner>/<name>
              */
             pick: string;
+        };
+        /** ShowSandboxSet */
+        ShowSandboxSet: {
+            /**
+             * Show
+             * @description whether the lists you see hold the sandboxed projects, agents, systems and the rest
+             */
+            show: boolean;
+        };
+        /** ShowSandboxState */
+        ShowSandboxState: {
+            /** Show */
+            show: boolean;
         };
         /** Sign */
         Sign: {
@@ -52389,6 +52857,16 @@ export interface components {
              * @default false
              */
             default: boolean;
+            /**
+             * Sandboxed At
+             * @description when it was flagged as sandbox: out of the lists people see, still running; null otherwise
+             */
+            sandboxed_at?: string | null;
+            /**
+             * Sandboxed By
+             * @description the login of whoever flagged it as sandbox
+             */
+            sandboxed_by?: string | null;
         };
         /** SystemWritten */
         SystemWritten: {
@@ -53855,12 +54333,12 @@ export interface components {
             seen_until: string;
             /**
              * Needs You
-             * @description at most 20 open decisions asked of you, the oldest first
+             * @description at most 20 open decisions in your Inbox that ask you (a wait asks nobody), the oldest first
              */
             needs_you: components["schemas"]["TodayDecision"][];
             /**
              * Needs You Count
-             * @description all the open decisions asked of you
+             * @description what waits for your answer, decisions, proposals and items to decide: needs_you of GET /v1/me/notifications/count
              */
             needs_you_count: number;
             /**
@@ -55244,6 +55722,12 @@ export interface components {
             /** Max Level */
             max_level: string;
             /**
+             * Sandboxed
+             * @description the project is flagged as sandbox
+             * @default false
+             */
+            sandboxed: boolean;
+            /**
              * Granted By
              * @description the login of the admin who gave or last changed the grant
              */
@@ -55602,6 +56086,12 @@ export interface components {
             login: string;
             /** Admin */
             admin: boolean;
+            /**
+             * Show Sandbox
+             * @description your Show sandbox: the lists you see hold the sandboxed items too
+             * @default false
+             */
+            show_sandbox: boolean;
             token: components["schemas"]["TokenInfo"];
             /** Grants */
             grants: components["schemas"]["GrantInfo"][];
@@ -55919,6 +56409,21 @@ export interface components {
              * Format: date-time
              */
             at: string;
+        };
+        /**
+         * WorkRef
+         * @description One thing that serves a goal: what it is called, what it says and where it stands.
+         */
+        WorkRef: {
+            /**
+             * Code
+             * @description P-<number>, O-<number>, a plan's id or a task's number
+             */
+            code: string;
+            /** Title */
+            title: string;
+            /** Status */
+            status: string;
         };
         /** WorkSetIn */
         WorkSetIn: {
@@ -58898,6 +59403,8 @@ export interface operations {
             query?: {
                 /** @description list the archived projects too */
                 archived?: boolean;
+                /** @description list the sandboxed ones too (true) or not (false); the caller's Show sandbox when left out */
+                sandbox?: boolean | null;
                 /** @description at most this many items; without it, all of them */
                 limit?: number | null;
                 /** @description skip this many items first */
@@ -73083,7 +73590,8 @@ export interface operations {
             query?: {
                 /** @description only the notifications not read yet */
                 unread?: boolean;
-                kind?: ("decision" | "notice" | "proposal") | null;
+                /** @description only this kind; item: only the notices that ask you to decide something kept elsewhere */
+                kind?: ("decision" | "notice" | "proposal" | "item") | null;
                 /** @description only this project's */
                 project?: string | null;
                 /** @description only this run's */
@@ -73162,7 +73670,7 @@ export interface operations {
     attention_notifications_v1_me_notifications_attention_get: {
         parameters: {
             query?: {
-                /** @description the last time the caller opened the Inbox: decisions opened after it count */
+                /** @description ignored: kept for clients that still send it */
                 since?: string | null;
             };
             header?: never;
@@ -81586,7 +82094,10 @@ export interface operations {
     };
     show_org_v1_org_get: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description list the sandboxed ones too (true) or not (false); the caller's Show sandbox when left out */
+                sandbox?: boolean | null;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -81609,6 +82120,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -81999,6 +82519,77 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrgSeatView"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    set_seat_sandbox_v1_org_seats__seat_id__sandbox_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                seat_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SandboxSet"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {
@@ -85461,7 +86052,12 @@ export interface operations {
     };
     list_documents_v1_x_docs__project__documents_get: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description the archived documents too */
+                all?: boolean;
+                /** @description list the sandboxed ones too (true) or not (false); the caller's Show sandbox when left out */
+                sandbox?: boolean | null;
+            };
             header?: {
                 "X-Evo-Sink"?: string | null;
             };
@@ -86042,6 +86638,247 @@ export interface operations {
             };
             /** @description Service Unavailable */
             503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    archive_document_v1_x_docs__project__documents__slug__archive_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Evo-Sink"?: string | null;
+            };
+            path: {
+                project: string;
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocsDocumentSummary"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Request Entity Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    unarchive_document_v1_x_docs__project__documents__slug__unarchive_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Evo-Sink"?: string | null;
+            };
+            path: {
+                project: string;
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocsDocumentSummary"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Request Entity Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    set_document_sandbox_v1_x_docs__project__documents__slug__sandbox_put: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Evo-Sink"?: string | null;
+            };
+            path: {
+                project: string;
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SandboxSet"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocsDocumentSummary"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Request Entity Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -96440,6 +97277,8 @@ export interface operations {
             query?: {
                 /** @description include the deleted ones */
                 deleted?: boolean;
+                /** @description list the sandboxed ones too (true) or not (false); the caller's Show sandbox when left out */
+                sandbox?: boolean | null;
             };
             header?: never;
             path: {
@@ -96843,6 +97682,79 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["AccountPoolChoice"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Agent"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    set_sandbox_v1_projects__project__agents__handle__sandbox_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project: string;
+                /** @description the agent's handle, @ left out */
+                handle: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SandboxSet"];
             };
         };
         responses: {
@@ -97506,7 +98418,10 @@ export interface operations {
     };
     list_systems_v1_projects__project__systems_get: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description list the sandboxed ones too (true) or not (false); the caller's Show sandbox when left out */
+                sandbox?: boolean | null;
+            };
             header?: never;
             path: {
                 project: string;
@@ -97836,6 +98751,69 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SystemRevision"][];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_sandbox_v1_projects__project__systems__slug__sandbox_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project: string;
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SandboxSet"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SystemSummary"];
                 };
             };
             /** @description Unauthorized */
@@ -101669,6 +102647,59 @@ export interface operations {
             };
         };
     };
+    settle_notice_v1_plugin_api_projects__project__notifications_settle_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PluginNoticeSettle"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PluginNoticeSettled"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
     backend_list_v1_plugin_api_projects__project__records__collection__get: {
         parameters: {
             query?: {
@@ -104130,7 +105161,10 @@ export interface operations {
     };
     list_chat_agents_v1_me_chat_agents_get: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description list the sandboxed ones too (true) or not (false); the caller's Show sandbox when left out */
+                sandbox?: boolean | null;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -104153,6 +105187,57 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    put_show_sandbox_v1_me_sandbox_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ShowSandboxSet"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShowSandboxState"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -108114,6 +109199,87 @@ export interface operations {
             };
         };
     };
+    limit_plugin_v1_plugins__name__projects_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description the plugin's id, as its manifest gives it */
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PluginLimitIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Plugin"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
     plugin_backend_v1_plugins__name__backend_get: {
         parameters: {
             query?: never;
@@ -109285,6 +110451,7 @@ export interface operations {
                 industry?: string | null;
                 category?: string | null;
                 source?: number | null;
+                project?: string | null;
             };
             header?: never;
             path?: never;
@@ -111199,6 +112366,126 @@ export interface operations {
             };
             /** @description Conflict */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_sandbox_v1_projects__project__sandbox_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SandboxSet"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Project"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    setup_v1_projects__project__setup_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectSetup"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Not Found */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -117124,6 +118411,67 @@ export interface operations {
             };
             /** @description Conflict */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    goal_work_of_v1_projects__project__loop_goals__ref__work_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Evo-Sink"?: string | null;
+            };
+            path: {
+                project: string;
+                ref: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoalWork"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Not Found */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

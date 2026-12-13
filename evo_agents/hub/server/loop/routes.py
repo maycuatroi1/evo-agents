@@ -17,6 +17,7 @@ from evo_agents.hub.server.loop import adopt, baseline, item_state, items, servi
 from evo_agents.hub.server.loop.board_items import DecisionBoard
 from evo_agents.hub.server.loop.breaker import BREAKER_STATES
 from evo_agents.hub.server.loop.chain import LoopItemChain
+from evo_agents.hub.server.loop.goal_work import GoalWork
 from evo_agents.hub.server.loop.items import LoopGoal, LoopItems
 from evo_agents.hub.server.loop.model import KINDS, STATES
 from evo_agents.hub.server.plans.models import SINK_HEADER
@@ -132,6 +133,18 @@ async def set_item_state(
     view = await item_state.set_state(request.app.state.engine, user, project, item_id, body.state)
     log.info("loop item state set", extra={"project": project, "item_id": item_id, "state": view.state})
     return view
+
+
+@router.get("/{project}/loop/goals/{ref}/work", response_model=GoalWork, responses=REFUSALS)
+async def goal_work_of(
+    request: Request,
+    project: ProjectName,
+    ref: Annotated[str, Path(pattern=goals.REF)],
+    user: CurrentUser,
+    sink: Annotated[str | None, Header(alias=SINK_HEADER)] = None,
+) -> GoalWork:
+    """What serves a goal: its problem and opportunity, the plans of its problem, the tasks and the work items."""
+    return await service.read_goal_work(request.app.state.engine, user, project, sink, ref)
 
 
 @router.get("/{project}/loop/goals", response_model=list[LoopGoal], responses=REFUSALS)

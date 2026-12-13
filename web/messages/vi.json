@@ -210,7 +210,6 @@
     "hub": "Hub",
     "project": "Dự án",
     "overview": "Tổng quan",
-    "decide": "Quyết định",
     "problems": "Bài toán",
     "goals": "Goal",
     "loop": "Loop",
@@ -228,8 +227,6 @@
     "myMemories": "Memory cá nhân",
     "globalSkills": "Skill dùng chung",
     "workers": "Worker",
-    "secrets": "Secret",
-    "accounts": "Tài khoản",
     "runDiff": "Diff",
     "inbox": "Inbox",
     "counts": {
@@ -263,16 +260,17 @@
     "org": "Sơ đồ tổ chức",
     "browser": "Trình duyệt",
     "groups": {
-      "business": "Chu kỳ kinh doanh",
-      "development": "Chu kỳ phát triển",
-      "improvement": "Cải tiến",
-      "knowledge": "Tri thức",
+      "delivery": "Bàn giao",
       "apps": "Ứng dụng",
       "settings": "Cài đặt"
     },
     "opportunities": "Cơ hội",
     "market": "Chợ plugin",
-    "pools": "Pool"
+    "pools": "Pool",
+    "work": "Công việc",
+    "knowledge": "Tri thức",
+    "projectSettings": "Cài đặt dự án",
+    "credentials": "Thông tin xác thực"
   },
   "projectSwitcher": {
     "label": "Dự án",
@@ -366,7 +364,7 @@
       "help": "Xem các phím tắt",
       "sidebar": "Ẩn hoặc hiện thanh bên",
       "close": "Đóng hộp thoại hoặc menu",
-      "goToday": "Hôm nay",
+      "goHome": "Trang chủ",
       "goInbox": "Inbox",
       "goPlans": "Plans",
       "goRuns": "Run",
@@ -420,7 +418,8 @@
     "logout": "Đăng xuất",
     "loggingOut": "Đang đăng xuất…",
     "logoutFailed": "Chưa đăng xuất được. Thử lại sau ít phút.",
-    "notifications": "Thông báo"
+    "notifications": "Thông báo",
+    "showSandbox": "Hiện sandbox"
   },
   "locales": {
     "vi": "Tiếng Việt",
@@ -545,6 +544,7 @@
       "failedMeta": "#{run}: {error}",
       "failedMetaPlain": "#{run}, {project}",
       "failedNone": "không có trong 7 ngày qua",
+      "failedOlder": "mở Runs để xem chi tiết",
       "quietTitle": "Mọi thứ yên ắng.",
       "quietText": "Không run nào đang chạy và không có gì chờ bạn.",
       "quietWeek": "7 ngày qua: {done} xong, {failed} thất bại, {lost} mất lease."
@@ -787,6 +787,99 @@
       "turnedOn": "Đã bật giữ ảnh trong kết quả tool",
       "turnedOff": "Đã tắt giữ ảnh trong kết quả tool",
       "failed": "Không đổi được việc giữ ảnh trong kết quả tool"
+    },
+    "settings": "Cài đặt"
+  },
+  "projectStatus": {
+    "open": "Mở {label}",
+    "figures": {
+      "running": "Đang chạy",
+      "blocked": "Bị chặn",
+      "needsYou": "Cần bạn",
+      "failed": "Lỗi trong {days} ngày",
+      "failedOf": "trên {ended, number} lượt chạy"
+    },
+    "goals": {
+      "title": "Mục tiêu",
+      "empty": "Chưa có goal nào đang chạy. Admin của dự án đặt goal từ mục Thiết lập trong cài đặt dự án.",
+      "goal": "Mục tiêu",
+      "progress": "Tiến độ",
+      "status": "Trạng thái"
+    },
+    "work": {
+      "running": "Đang chạy",
+      "blocked": "Bị chặn",
+      "item": "Việc",
+      "goal": "Mục tiêu",
+      "state": "Trạng thái",
+      "waitingFor": "Đang chờ"
+    },
+    "asks": {
+      "title": "Cần bạn",
+      "question": "Câu hỏi",
+      "source": "Từ",
+      "asked": "Hỏi lúc"
+    }
+  },
+  "projectSettings": {
+    "meta": "Cài đặt của {project}",
+    "title": "Cài đặt {project}",
+    "admin": {
+      "title": "Công cụ của dự án",
+      "plugins": "Plugin",
+      "pluginsCount": "{enabled, number} bật trên {total, number}",
+      "browser": "Danh tính trình duyệt",
+      "browserCount": "{count, number} danh tính",
+      "cron": "Cron job",
+      "cronCount": "{count, number} job, {paused, number} tạm dừng",
+      "features": "Tính năng",
+      "featuresNone": "Dự án chưa đổi tính năng nào",
+      "featureState": "{name} {state}",
+      "on": "bật",
+      "off": "tắt",
+      "featureNames": {
+        "chats": "Chat",
+        "curator": "Curator",
+        "kg": "Knowledge graph",
+        "market": "Market",
+        "seller": "Seller",
+        "canvas": "Canvas",
+        "srs": "SRS",
+        "tasks": "Task",
+        "docs": "Tài liệu"
+      },
+      "needsConfig": "Cần cấu hình",
+      "missingFields": "Thiếu {fields}"
+    },
+    "setup": {
+      "title": "Thiết lập",
+      "done": "Mọi tính năng của dự án này đã được thiết lập.",
+      "unavailable": "Hub này chưa cho biết tính năng nào đã được thiết lập.",
+      "off": "Tắt",
+      "offBy": "Admin của hub bật nó cho dự án này.",
+      "copy": "Sao chép {command}",
+      "machine": "Từ một máy đã đăng nhập hub",
+      "machineCommands": {
+        "backfill": "Gửi transcript hub còn thiếu, từ máy đã chạy các phiên",
+        "kgHealth": "Đo knowledge graph so với các repo"
+      },
+      "features": {
+        "srs": "Tài liệu SRS",
+        "merge_queue": "Chính sách merge",
+        "releases": "Lịch phát hành",
+        "cron_jobs": "Cron job",
+        "browser": "Danh tính trình duyệt",
+        "curator": "Charter của curator",
+        "goals": "Goal",
+        "problems": "Bài toán",
+        "opportunities": "Cơ hội",
+        "signals": "Khoá tín hiệu",
+        "rules": "Quy tắc",
+        "skills": "Skill của dự án",
+        "memories": "Memory",
+        "plans": "Plan",
+        "kg": "Knowledge graph"
+      }
     }
   },
   "admin": {
@@ -798,8 +891,8 @@
         "membersMeta": "{count, plural, =0 {Không ai hoạt động} other {# người hoạt động}} trong {days} ngày qua",
         "tokens": "Token còn hiệu lực",
         "tokensMeta": "{count, plural, =0 {Không token nào hết hạn} other {# token hết hạn}} trong {days} ngày tới",
-        "workers": "Worker",
-        "workersMeta": "{live, plural, =0 {Chưa có worker nào} other {{count, plural, =0 {Tất cả đều online} other {# offline}}}}",
+        "workers": "Worker online",
+        "workersMeta": "{live, plural, =0 {Chưa có worker nào} other {{count, plural, =0 {Cả {live} đều online} other {# trên {live} đang offline}}}}",
         "storage": "Lưu trữ blob",
         "storageMeta": "{count, plural, other {# đối tượng}}",
         "audit": "Dòng audit",
@@ -808,6 +901,8 @@
       "attention": {
         "title": "Cần xử lý",
         "count": "{count, plural, other {# việc cần xử lý}}",
+        "nothingPressing": "Không có việc nào cần xử lý.",
+        "information": "{count, plural, other {# mục để biết}}",
         "clearTitle": "Mọi thứ ổn.",
         "clear": "Không token nào hết hạn trong {expiring} ngày tới, không build đồ thị nào lỗi trong {days} ngày qua, và mọi worker đều online.",
         "builds": {
@@ -843,7 +938,7 @@
         "writers": "{count, plural, other {# người ghi}}",
         "readers": "{count, plural, other {# người đọc}}",
         "nobody": "Chưa ai có quyền",
-        "noProjects": "Chưa có dự án nào được đăng ký. Đăng ký bằng <code>evo-agents hub project register</code>."
+        "noProjects": "Chưa có dự án nào được đăng ký. Dự án được đăng ký từ harness của nó, trên một máy đã đăng nhập hub."
       },
       "diagnostics": "Số dòng của từng bảng trong hub nằm ở trang <link>Chẩn đoán</link>."
     },
@@ -976,7 +1071,7 @@
       "project": "Dự án",
       "projectPlaceholder": "Chọn dự án",
       "projectRequired": "Chọn một dự án.",
-      "noProjects": "Hub chưa có dự án nào. Đăng ký dự án bằng lệnh evo-agents hub project register, rồi quay lại đây.",
+      "noProjects": "Hub chưa có dự án nào. Đăng ký một dự án từ harness của nó rồi quay lại đây.",
       "role": "Vai trò",
       "roleHints": {
         "reader": "Xem memories, plans, skills và knowledge graph của dự án, tới mức hiển thị được cấp.",
@@ -1213,7 +1308,6 @@
       "version": "Phiên bản {version}",
       "unset": "Chưa đặt",
       "formTitle": "Tên và màu",
-      "formDescription": "Token để trống giữ màu của hệ thiết kế.",
       "name": "Tên sản phẩm",
       "nameHint": "Để trống: dùng tên của web, {name}.",
       "nameInvalid": "Tối đa {max} ký tự, không xuống dòng và không có khoảng trắng ở hai đầu.",
@@ -1402,7 +1496,7 @@
       "title": "Plans",
       "cliNote": "Sửa từ CLI",
       "emptyTitle": "Dự án chưa có plan nào trên hub",
-      "emptyDescription": "Plan hiện ở đây khi một thành viên đẩy các plan trong harness lên bằng evo-agents hub plan import; plan có nhãn cao hơn mức hiển thị của bạn không hiện.",
+      "emptyDescription": "Plan hiện ở đây khi một thành viên nhập các plan của harness; plan có nhãn cao hơn quyền xem của bạn vẫn bị ẩn.",
       "views": "Plan đang mở hoặc đã xong",
       "viewOpen": "Đang mở {count}",
       "viewCompleted": "Đã xong {count}",
@@ -1448,7 +1542,9 @@
       "stepsCount": "{done}/{total}",
       "changedBy": "Sửa lần cuối bởi",
       "yesterday": "Hôm qua",
-      "select": "Chọn {plan}"
+      "select": "Chọn {plan}",
+      "goal": "Goal",
+      "allGoals": "Mọi goal"
     },
     "complete": {
       "button": "Done",
@@ -1805,9 +1901,9 @@
     "truncated": "Có nhiều memory hơn mức trang này tải: đang hiện {count} memory đầu tiên. Dùng ô tìm kiếm để tìm memory khác.",
     "empty": {
       "projectTitle": "Dự án chưa có memory nào",
-      "projectDescription": "Tệp memory của Claude Code do thành viên đẩy lên hiện ở đây khi họ chạy <code>evo-agents hub memory push</code> trong harness hoặc một repo của dự án.",
+      "projectDescription": "File memory Claude Code của các thành viên hiện ở đây khi họ đẩy chúng lên từ harness của dự án hoặc một repo của nó.",
       "personalTitle": "Bạn chưa có memory cá nhân nào",
-      "personalDescription": "Memory ở thư mục ngoài mọi dự án hub được đẩy lên bằng <code>evo-agents hub memory push --all</code> và đồng bộ giữa các máy của bạn."
+      "personalDescription": "Memory ở các thư mục ngoài mọi dự án của hub hiện ở đây khi bạn đẩy chúng lên, và được đồng bộ giữa các máy của bạn."
     },
     "noResults": {
       "searchTitle": "Không tìm thấy memory nào cho “{q}”",
@@ -1950,10 +2046,10 @@
     },
     "empty": {
       "projectTitle": "Dự án chưa có skill nào",
-      "projectDescription": "Người có vai trò Ghi xuất bản skill bằng <code>evo-agents hub skills publish DIR --scope project:{project}</code>, và <code>evo-agents hub skills sync</code> cài nó vào các runtime trên máy.",
+      "projectDescription": "Skill mà writer xuất bản cho {project} hiện ở đây, và các máy của từng thành viên cài chúng.",
       "toGlobal": "Xem skill dùng chung",
       "globalTitle": "Hub chưa có skill dùng chung nào",
-      "globalDescription": "Quản trị viên hub xuất bản skill cho mọi thành viên bằng <code>evo-agents hub skills publish DIR</code>."
+      "globalDescription": "Skill mà admin của hub xuất bản cho mọi thành viên hiện ở đây."
     },
     "filter": {
       "label": "Lọc skill",
@@ -2322,9 +2418,9 @@
     "builds": {
       "history": "Lịch sử build",
       "emptyTitle": "Chưa có build nào",
-      "emptyDescription": "Build đầu tiên được xếp khi một thành viên có quyền ghi đẩy dữ liệu bằng <code>evo-agents hub kg push</code>.",
+      "emptyDescription": "Lần build đầu được xếp hàng khi một thành viên có vai trò writer đẩy dữ liệu của dự án lên.",
       "noGraphTitle": "Dự án chưa có đồ thị",
-      "noGraphDescription": "Đồ thị có sau build thành công đầu tiên. Đẩy dữ liệu của dự án bằng <code>evo-agents hub kg push</code>."
+      "noGraphDescription": "Graph hiện ra sau lần build thành công đầu tiên từ dữ liệu của dự án."
     },
     "search": {
       "title": "Tìm node",
@@ -2338,7 +2434,7 @@
       "visible": "{count, plural, =0 {Bạn chưa xem được node nào trong đồ thị này.} other {Bạn xem được # node trong đồ thị này, theo loại:}}",
       "byKind": "Số node theo loại",
       "nothingVisible": "Mọi node của đồ thị đều có nhãn cao hơn mức hiển thị của bạn.",
-      "seeLevels": "Xem thang nhãn của dự án",
+      "seeLevels": "Xem các mức nhãn của dự án",
       "count": "{count, plural, =0 {Không có kết quả} other {# kết quả}} cho “{query}”",
       "countKind": "Node {kind} khớp “{query}”: {count}",
       "emptyTitle": "Không có node nào khớp “{query}”",
@@ -3541,7 +3637,7 @@
     "deleteLabel": "Xoá secret {name}",
     "empty": {
       "title": "Chưa có secret nào",
-      "description": "Thêm thứ run cần, như <code>CLAUDE_CODE_OAUTH_TOKEN</code> cho Claude Code hay access token GitLab cho git, ở đây hoặc bằng <code>evo-agents hub secret set</code>."
+      "description": "Thêm thứ một run cần, như <code>CLAUDE_CODE_OAUTH_TOKEN</code> cho Claude Code hay access token GitLab cho git."
     },
     "errors": {
       "forbidden": "Hub từ chối: secret cần vai trò writer ở mọi dự án nó gắn với, và chỉ gắn được với worker của chính bạn chưa bị thu hồi.",
@@ -3592,7 +3688,7 @@
       "valueHint": "Gửi một lần qua HTTPS và được hub niêm phong; trang này quên nó ngay khi gửi.",
       "valueReplaceHint": "Value mới, hoặc nhập lại value cũ; trang này quên nó ngay khi gửi.",
       "valueOneLine": "Một dòng, như giao thức credential của git yêu cầu.",
-      "valueLines": "Ở đây chỉ một dòng; value nhiều dòng thì gửi bằng evo-agents hub secret set, đọc từ stdin.",
+      "valueLines": "Ở đây chỉ một dòng; giá trị nhiều dòng thì nhập từ CLI, qua stdin.",
       "valueForgotten": "Value không được giữ lại: hãy dán lại trước khi thử lại.",
       "warning": "Agent của run đọc được value này ở dạng rõ và có thể làm lộ nó. Hãy dùng token chỉ có những quyền run cần, kèm ngày hết hạn.",
       "cancel": "Huỷ",
@@ -3955,6 +4051,7 @@
       },
       "version": "v{version}",
       "everyPermission": "Mọi quyền",
+      "everyPermissionWarning": "Agent này không bị giới hạn: nó dùng được mọi credential, công cụ, skill, worker, model và runtime của dự án.",
       "limitsLabel": "Giới hạn:",
       "onlyDefault": "Hiện dự án mới có agent mặc định. Bấm Agent mới để tạo một agent có tên, chỉ dẫn và quyền hẹp hơn.",
       "more": "+{count}"
@@ -5283,6 +5380,7 @@
   },
   "accounts": {
     "title": "Tài khoản",
+    "credentialsTitle": "Thông tin xác thực",
     "count": "{count, plural, other {# tài khoản}}",
     "caption": "Tài khoản của bạn",
     "listSummary": "Chỉ mình bạn thấy, và không giá trị nào được hiển thị.",
@@ -5325,7 +5423,6 @@
       "limited": "Đã chạm giới hạn",
       "resetsIn": "Đặt lại sau {duration}",
       "resetsAt": "Đặt lại {time}",
-      "wasReset": "Đã đặt lại {time}",
       "duration": {
         "hoursMinutes": "{hours} giờ {minutes} phút",
         "hours": "{hours} giờ",
@@ -5374,7 +5471,7 @@
     },
     "empty": {
       "title": "Chưa có tài khoản mô hình",
-      "description": "Thêm ở đây hoặc bằng <code>evo-agents hub account login</code>; có vài tài khoản cho cùng một biến thì các run lần lượt dùng chúng."
+      "description": "Thêm tài khoản tại đây; khi có nhiều tài khoản cho cùng một biến, các run dùng lần lượt."
     },
     "errors": {
       "forbidden": "Hub từ chối: một policy cần quyền writer trên dự án của nó.",
@@ -5762,7 +5859,8 @@
         "models": "Mô hình",
         "services": "Thông tin dịch vụ",
         "rotation": "Luân phiên",
-        "sharing": "Chia sẻ"
+        "sharing": "Chia sẻ",
+        "secrets": "Secret"
       },
       "card": {
         "keys": "{count, plural, other {# khóa}}",
@@ -7199,7 +7297,6 @@
         "started": "Đăng ký lúc",
         "none": "Không có",
         "readOnly": "Phiên này chạy trên máy của chủ nó. Hub chỉ hiển thị: không điều khiển được từ đây, và câu trả lời cho câu hỏi của phiên đến với nó ở lượt kế tiếp.",
-        "unknown": "không rõ",
         "plan": "Plan",
         "step": "Bước"
       },
@@ -7267,7 +7364,7 @@
         "revokeLabel": "Thu hồi quyền trên hub của run #{id}",
         "confirmTitle": "Dừng run #{id} chạy như bạn?",
         "confirmText": "Token của run hết hiệu lực ngay: lần gọi hub kế tiếp của agent nhận 401. Run vẫn chạy tiếp với các credential khác.",
-        "confirmAgain": "Muốn cho run chạy như bạn lại: <code>evo-agents hub run access {id} --as-me</code>",
+        "confirmAgain": "Muốn run {id} lại hành động thay bạn thì phải dùng CLI trên máy bạn.",
         "confirm": "Thu hồi quyền",
         "pending": "Đang thu hồi…",
         "cancel": "Huỷ",
@@ -7505,7 +7602,7 @@
         "timeoutHint": "Số giờ agent làm việc. Thời gian agent chờ bạn trả lời không tính.",
         "submit": "Chạy agent",
         "submitting": "Đang chạy…",
-        "noHarness": "Dự án {project} được đăng ký mà không có harness, nơi giữ các plan, nên author run không có chỗ để viết. Hãy đăng ký lại từ harness bằng evo-agents hub project register.",
+        "noHarness": "Dự án {project} được đăng ký mà không có harness, nơi chứa plan, nên run tác giả không có chỗ để ghi. Hãy đăng ký lại từ harness của nó.",
         "errors": {
           "forbidden": "Hub từ chối: viết plan cần vai writer trên dự án này, và worker phải là của bạn.",
           "notFound": "Plan không còn trên hub, hoặc bạn không còn quyền đọc.",
@@ -8335,6 +8432,7 @@
       "project": "Dự án",
       "allProjects": "Mọi dự án",
       "proposals": "Đề xuất",
+      "items": "Cần quyết định",
       "search": "Tìm thông báo",
       "searchPlaceholder": "Tìm trong tiêu đề và nội dung",
       "clearSearch": "Xoá ô tìm",
@@ -8434,7 +8532,8 @@
       "srs_adopt": "Một plan giữ use case ngoài các bản build của Loop",
       "tasks_assigned": "Được giao task",
       "rule_proposed": "Một agent đề xuất luật từ lần bạn sửa",
-      "channel_digest": "Bản tóm tắt của một kênh chat"
+      "channel_digest": "Bản tóm tắt của một kênh chat",
+      "decide_item": "Một việc chờ bạn quyết định"
     },
     "item": {
       "unread": "Chưa đọc",
@@ -8622,6 +8721,7 @@
     "markFailed": "Không đánh dấu đã đọc được",
     "markedUnread": "Đã đánh dấu thông báo là chưa đọc",
     "markUnreadFailed": "Không đánh dấu chưa đọc được",
+    "openItems": "{count, plural, other {# việc chờ bạn quyết định}}",
     "openProposals": "{count, plural, other {# đề xuất chờ trả lời}}",
     "proposal": {
       "title": "Đề xuất #{id}",
@@ -8895,7 +8995,7 @@
       "duty": "Ca đêm với tư cách {owner}, từ {start} đến {end} {timezone}",
       "paused": "{login} đã tạm dừng <ago></ago>",
       "pausedByHub": "Cầu dao đã tạm dừng <ago></ago>",
-      "dutyPaced": "Ca rải đều với tư cách {owner}, suốt {period} ngoài giờ nghỉ, {timezone}"
+      "dutyPaced": "Ca trải đều với tư cách {owner}, suốt {period} ngoài giờ nghỉ, {timezone}"
     },
     "pause": "Tạm dừng",
     "pausing": "Đang tạm dừng",
@@ -8933,7 +9033,7 @@
     "empty": {
       "title": "Chưa có charter",
       "admin": "Viết charter",
-      "reader": "Admin của dự án viết charter, tại đây hoặc bằng <command></command>."
+      "reader": "Admin của dự án viết charter tại đây."
     },
     "metrics": {
       "label": "Ca đêm lúc này",
@@ -8941,6 +9041,10 @@
       "lastNight": "đêm {night}",
       "runsTonight": "Run đêm nay",
       "runsLast": "Run đêm qua",
+      "runsThisPeriod": "Run trong kỳ này",
+      "runsLastPeriod": "Run kỳ trước",
+      "thisPeriod": "kỳ này",
+      "lastPeriod": "kỳ {night}",
       "runsMeta": "trên tối đa {max} một đêm",
       "runsMetaLast": "trên tối đa {max}, {which}",
       "runsActive": "Run #{id} đang chạy",
@@ -9587,7 +9691,7 @@
       },
       "backfill": {
         "title": "{count} phiên các máy đã báo chưa có transcript trên hub",
-        "text": "Hub chỉ giữ digest của chúng. Chạy <command></command> trên máy đã chạy các phiên đó: lệnh gửi phần hub còn thiếu, chạy lần hai không gửi gì."
+        "text": "Hub chỉ giữ digest của chúng. Máy đã chạy các phiên đó có thể gửi phần còn thiếu: admin của dự án xem cách làm ở mục Thiết lập trong cài đặt dự án."
       },
       "failed": {
         "title": "{count} facet bị lỗi ở lần thử cuối",
@@ -9604,7 +9708,7 @@
         "stored": "{size} trong blob store, từ {source} trên các máy.",
         "since": "Phần đầu tiên lúc {at}.",
         "deleted": "{count} transcript đã bị admin hoặc hạn giữ xoá.",
-        "hidden": "Chỉ thành viên đọc được nhãn mặc định của dự án qua hub sink mới xem được dung lượng transcript.",
+        "hidden": "Chỉ thành viên đọc được nhãn mặc định của dự án qua kho của hub mới xem được dung lượng transcript.",
         "empty": "Hub chưa có transcript nào. Plugin evo-hub gửi transcript của mỗi phiên trong vòng một giờ sau khi phiên kết thúc."
       },
       "runs": {
@@ -9738,11 +9842,11 @@
     "graph": {
       "empty": {
         "title": "Chưa có số đo nào của graph",
-        "cli": "Từ terminal: <command></command>."
+        "text": "Admin của dự án xem cách đo graph ở mục Thiết lập trong cài đặt dự án."
       },
       "hidden": {
         "title": "Bạn không đọc được sức khoẻ của graph",
-        "description": "Chỉ thành viên có quyền đọc nhãn mặc định của dự án qua hub sink mới xem được, như số liệu đêm."
+        "description": "Chỉ thành viên có quyền đọc nhãn mặc định của dự án qua kho của hub mới xem được, như số liệu đêm."
       },
       "strip": {
         "label": "Sức khoẻ graph lúc này",
@@ -10113,7 +10217,7 @@
     },
     "empty": {
       "title": "Chưa có lịch phát hành",
-      "command": "Admin của dự án đặt lịch bằng <command></command>."
+      "text": "Admin của dự án đặt lịch từ mục Thiết lập trong cài đặt dự án."
     },
     "problems": {
       "stopped": {
@@ -10763,7 +10867,13 @@
       "versionLabel": "Phiên bản",
       "enabledAt": "Bật",
       "grantedAt": "Cấp",
-      "by": "Bởi {login}, <when></when>"
+      "by": "Bởi {login}, <when></when>",
+      "needsConfig": "Cần cấu hình",
+      "tabs": {
+        "label": "Danh sách plugin",
+        "installed": "Đã cài",
+        "discover": "Khám phá"
+      }
     },
     "page": {
       "metaTitle": "{page} | {plugin} | {project}",
@@ -10790,6 +10900,17 @@
       "add": "Thêm ghi chú",
       "adding": "Đang thêm",
       "added": "Đã thêm ghi chú"
+    },
+    "limit": {
+      "title": "Project",
+      "description": "Project bị bỏ ra không còn thấy, bật hay gọi plugin ngay lập tức; khi được hiện lại, các lần bật cũ quay về.",
+      "every": "Mọi project",
+      "listed": "Chỉ các project đã chọn",
+      "pickOne": "Chọn ít nhất một project.",
+      "save": "Lưu",
+      "saving": "Đang lưu",
+      "savedEvery": "{name} hiện cho mọi project",
+      "savedListed": "{name} hiện cho {count, plural, other {# project}}"
     }
   },
   "srs": {
@@ -11512,7 +11633,7 @@
       "markdown": "Markdown",
       "readFile": "Đọc từ file",
       "tooBig": "Markdown lớn hơn 4 MiB.",
-      "markdownHint": "Heading theo template (mặc định là srs-basic). CLI làm việc tương tự: evo-agents hub srs import FILE --dry-run.",
+      "markdownHint": "Các heading theo template (mặc định là srs-basic).",
       "previewed": "Bản xem trước đã khớp nội dung.",
       "previewFirst": "Xem trước đã: chưa ghi gì cho tới khi bấm Nhập.",
       "preview": "Xem trước",
@@ -11970,7 +12091,7 @@
       "formLabel": "Nhập task từ JSON",
       "json": "JSON theo định dạng evo-tasks/1",
       "readFile": "Đọc một file",
-      "jsonHint": "Sprint, task, người theo login GitHub, trạng thái ánh xạ sang trạng thái của dự án. CLI làm việc tương tự: evo-agents hub task import FILE --dry-run.",
+      "jsonHint": "Sprint, task, người theo login GitHub, trạng thái ánh xạ sang trạng thái của dự án.",
       "notJson": "Không phải JSON: {error}",
       "notObject": "File phải là một object JSON có format và tasks.",
       "tooBig": "File lớn hơn 8 MiB.",
@@ -12004,7 +12125,9 @@
       "readerTitle": "Bạn đọc tài liệu của {project}",
       "readerText": "Người đọc mở được mọi tài liệu và lịch sử của nó. Viết tài liệu cần vai trò ghi.",
       "emptyTitle": "Chưa có tài liệu",
-      "emptyReader": "Người có vai trò ghi của dự án viết tài liệu đầu tiên; nó sẽ hiện ở đây."
+      "emptyReader": "Người có vai trò ghi của dự án viết tài liệu đầu tiên; nó sẽ hiện ở đây.",
+      "archived": "Đã lưu trữ",
+      "showArchived": "Hiện tài liệu đã lưu trữ"
     },
     "head": {
       "version": "Version {number} trên {latest}, {author} lưu",
@@ -12016,7 +12139,12 @@
         "history": "Lịch sử",
         "versions": "{count} version",
         "edit": "Sửa"
-      }
+      },
+      "archive": "Lưu trữ",
+      "unarchive": "Bỏ lưu trữ",
+      "archivedNow": "Đã lưu trữ {title}",
+      "restored": "Đã khôi phục {title}",
+      "archiveFailed": "Tài liệu chưa đổi. Thử lại sau giây lát."
     },
     "read": {
       "version": "Version",
@@ -12217,7 +12345,7 @@
       "useCasesPlaceholder": "UC ORD-1, UC ORD-2",
       "useCasesHelp": "Mã use case trong SRS của dự án hiện thực claim này, cách nhau bằng dấu phẩy; tối đa {max}.",
       "signalKeys": "Khoá tín hiệu đo claim này",
-      "noKeys": "Registry của dự án chưa có khoá tín hiệu nào. Admin thêm bằng evo-agents hub signal keys add.",
+      "noKeys": "Registry của dự án chưa có khoá tín hiệu nào. Admin thêm khoá từ mục Thiết lập trong cài đặt dự án.",
       "keyKind": {
         "number": "số",
         "feedback": "phản hồi"
@@ -12522,7 +12650,7 @@
       "unknownKey": "Registry không có khoá {key}",
       "unknownKeyText": "Có thể khoá đã được lưu trữ. Chọn một khoá trong danh sách.",
       "emptyTitle": "Chưa có khoá tín hiệu",
-      "emptyText": "Admin thêm khoá bằng evo-agents hub signal keys add và tạo ingest key bằng evo-agents hub signal ingest create."
+      "emptyText": "Admin thêm khoá tín hiệu và ingest key từ mục Thiết lập trong cài đặt dự án."
     },
     "keys": {
       "caption": "Khoá tín hiệu của {project}",
@@ -12709,7 +12837,8 @@
       "paused": "Tạm dừng",
       "achieved": "Đã đạt",
       "dropped": "Đã bỏ",
-      "expired": "Hết hạn"
+      "expired": "Hết hạn",
+      "closed": "Đã đóng"
     },
     "switch": {
       "turnOn": "Bật",
@@ -12819,7 +12948,7 @@
       "caption": "Goal của dự án {project}",
       "decide": "Quyết định",
       "emptyTitle": "Chưa có goal",
-      "emptyText": "Admin đặt goal từ dòng lệnh.",
+      "emptyText": "Admin của dự án đặt goal từ mục Thiết lập trong cài đặt dự án.",
       "noMetric": "Không có chỉ số: Curator đọc nó, Loop không làm gì cho nó",
       "noSignal": "chưa có signal",
       "now": "hiện {value, number}",
@@ -12833,7 +12962,12 @@
         "deadline": "Hạn",
         "owner": "Chủ"
       },
-      "srsScope": "SRS {scope}"
+      "srsScope": "SRS {scope}",
+      "tabs": {
+        "label": "Goals và signals",
+        "goals": "Goals",
+        "signals": "Signals"
+      }
     },
     "goal": {
       "meta": "{code} của {project}",
@@ -12862,7 +12996,34 @@
       "notFoundText": "Dự án không có goal nào mang mã hay bí danh đó.",
       "srsScope": "Phạm vi SRS",
       "srsScopeHeading": "{document}, dưới {heading}",
-      "backlogTitle": "Backlog SRS"
+      "backlogTitle": "Backlog SRS",
+      "work": {
+        "title": "Việc phục vụ goal này",
+        "none": "Chưa có gì gắn với goal này.",
+        "plans": "Plan của goal này",
+        "kinds": {
+          "problem": "Problem",
+          "opportunity": "Cơ hội",
+          "plan": "Plan",
+          "task": "Task"
+        },
+        "problem": {
+          "open": "Đang mở",
+          "solved": "Đã giải quyết",
+          "dropped": "Đã bỏ"
+        },
+        "opportunity": {
+          "open": "Đang mở",
+          "captured": "Đã nắm bắt",
+          "missed": "Đã lỡ",
+          "dropped": "Đã bỏ"
+        },
+        "plan": {
+          "pending": "Chưa bắt đầu",
+          "active": "Đang làm",
+          "done": "Xong"
+        }
+      }
     },
     "chain": {
       "meta": "Work item {id} của {project}",
@@ -12917,9 +13078,9 @@
         "srs": "SRS"
       },
       "groupNote": {
-        "goal": "Cổng 1",
-        "canvas": "Cổng 2",
-        "policy": "Cổng 3",
+        "goal": "Bước 1 của Loop",
+        "canvas": "Bước 2 của Loop",
+        "policy": "Bước 3 của Loop",
         "exception": "Những gì Loop không tự giải được",
         "srs": "Việc duyệt trong chuỗi của Loop"
       },
@@ -13097,7 +13258,7 @@
       "closeReason": "Lý do đóng",
       "note": "Ghi chú của revision này",
       "goalsTitle": "Goal trả lời nó",
-      "noGoals": "Chưa goal nào trả lời bài toán này. Admin của dự án gắn nó vào một goal bằng evo-agents hub goal set --problem.",
+      "noGoals": "Chưa goal nào trả lời bài toán này. Admin của dự án gắn nó vào một goal.",
       "goalClosed": "Đã đóng",
       "claimsTitle": "Claim trỏ tới nó",
       "noClaims": "Chưa claim nào của canvas trỏ tới bài toán này.",
@@ -13251,7 +13412,8 @@
       "scope": "Phạm vi",
       "status": "Trạng thái",
       "recurrences": "Lặp lại"
-    }
+    },
+    "emptyText": "Admin của dự án đặt quy tắc từ mục Thiết lập trong cài đặt dự án."
   },
   "opportunities": {
     "status": {
@@ -13304,7 +13466,7 @@
     "evidence": {
       "title": "Bằng chứng",
       "counts": "{lines, plural, other {# dòng}} từ {sources, plural, other {# nguồn}}",
-      "none": "Chưa có dòng bằng chứng nào. Writer thêm bằng evo-agents hub opportunity evidence add, hoặc skill intake đề xuất.",
+      "none": "Chưa có dòng bằng chứng nào. Writer thêm vào, hoặc skill intake đề xuất.",
       "signalLabel": "Bằng chứng: {signal}",
       "speaker": "do {speaker} nói",
       "labels": {
@@ -13365,7 +13527,7 @@
       "answersTitle": "Bài toán nó trả lời",
       "noAnswers": "Cơ hội này chưa trả lời bài toán nào.",
       "goalsTitle": "Goal trả lời nó",
-      "noGoals": "Chưa goal nào trả lời cơ hội này. Admin của dự án gắn nó vào một goal bằng evo-agents hub goal set --opportunity.",
+      "noGoals": "Chưa goal nào trả lời cơ hội này. Admin của dự án gắn nó vào một goal.",
       "loopTitle": "Chuỗi Loop",
       "openLoop": "Mở Loop",
       "noItems": "Loop chưa tạo work item nào cho cơ hội này.",
@@ -13538,7 +13700,7 @@
       "sharedWorkers": "Worker dùng chung",
       "sharedWorker": "{name} (do {owner} chia sẻ)",
       "workerHint": "Hồ sơ nằm lại trên worker này. Chỉ hiện các worker đã cài trình duyệt.",
-      "noWorkers": "Chưa có worker nào có trình duyệt. Cài từ trang của một worker (nút Cài trình duyệt trong thẻ runtime), hoặc chạy `evo-agents worker browser install` trên máy đó.",
+      "noWorkers": "Chưa có worker nào có trình duyệt. Cài từ trang của một worker (nút Cài trình duyệt trong thẻ runtime).",
       "workerRequired": "Chọn một worker.",
       "owner": "Chủ sở hữu",
       "ownerMember": "Tôi",
@@ -13959,8 +14121,8 @@
       "not_installed": "Chưa cài",
       "installed": "Đã cài",
       "upgrade": "Có bản nâng cấp",
-      "in_image": "Có sẵn trong image",
-      "not_in_image": "Không có trong image",
+      "in_image": "Có sẵn cùng hub",
+      "not_in_image": "Không đi kèm hub",
       "needs_license": "Cần giấy phép",
       "unavailable": "Không dùng được"
     },
@@ -14200,6 +14362,9 @@
         "paidOut": "Đã đánh dấu phần của {publisher} tháng {month} là đã trả",
         "payoutFailed": "Không đánh dấu được phần của {publisher} là đã trả"
       }
+    },
+    "noProject": {
+      "title": "Chưa có project để xem"
     }
   },
   "kgUpload": {
@@ -14220,14 +14385,14 @@
       "sourceHint": "Graph giữ các mục của tệp nén dưới upload.{source}. Tải lên lại với cùng tên sẽ thay thế chúng.",
       "sourceHintEmpty": "Để trống thì nguồn mang tên của tệp nén. Tải lên lại với cùng tên sẽ thay thế các mục của nó.",
       "label": "Nhãn",
-      "labelHint": "Mọi mục từ tệp nén mang nhãn này. Danh sách dừng ở nhãn cao nhất mà sink hub của dự án được phép.",
+      "labelHint": "Mọi mục từ tệp nén mang nhãn này. Danh sách dừng ở nhãn cao nhất mà kho của hub được phép.",
       "start": "Tải lên",
       "resume": "Tiếp tục tải lên",
       "resumeHint": "Trình duyệt này đã bắt đầu tải tệp này trước đó. Chỉ những phần hub còn thiếu được gửi."
     },
     "levels": {
       "notWriter": "Bạn đọc được graph của dự án này nhưng không thêm vào được. Admin dự án có thể cấp cho bạn quyền writer.",
-      "noHubSink": "Dự án này không có sink hub nên hub không giữ được tệp nén tải lên. Admin dự án có thể thêm một sink vào cấu hình knowledge của dự án."
+      "noHubSink": "Dự án này không có kho của hub nên hub không giữ được tệp nén tải lên. Admin dự án có thể thêm một kho vào cấu hình knowledge của dự án."
     },
     "progress": {
       "hashing": "Đang kiểm tra tệp: {read} trên {size}",
@@ -14555,5 +14720,16 @@
       "run": "Run #{run}",
       "asked": "hỏi <time></time>"
     }
+  },
+  "sandbox": {
+    "badge": "Sandbox",
+    "flaggedBy": "do {login} đánh dấu",
+    "mark": "Đánh dấu sandbox",
+    "unmark": "Bỏ khỏi sandbox",
+    "markProject": "Đánh dấu {project} là sandbox",
+    "unmarkProject": "Bỏ {project} khỏi sandbox",
+    "flagged": "Đã đánh dấu sandbox",
+    "cleared": "Đã bỏ khỏi sandbox",
+    "failed": "Cờ sandbox chưa đổi. Thử lại sau giây lát."
   }
 }

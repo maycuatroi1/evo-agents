@@ -63,8 +63,8 @@ describe("the rules list", () => {
     expect(within(screen.getByTestId("rules-table")).getAllByTestId("rule-content").map((cell) => cell.getAttribute("data-rule"))).toEqual(["R-2"]);
   });
 
-  it("names the command that writes one when there is none", () => {
+  it("points to Set up instead of a command when there is none", () => {
     rendered([]);
-    expect(screen.getByTestId("rules-empty")).toHaveTextContent("evo-agents hub rule set");
+    expect(screen.getByTestId("rules-empty")).toHaveTextContent("Admin của dự án đặt quy tắc từ mục Thiết lập trong cài đặt dự án.");
   });
 });

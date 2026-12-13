@@ -7,7 +7,7 @@ import { chatsOf } from "./support/chats";
 import { expect, isDeployed, test } from "./support/fixtures";
 import { newAccount, uniqueName } from "./support/hub";
 import { apiOf, markAgentMemory, memoryFile, putMemory } from "./support/memories";
-import { revealNavItem } from "./support/nav";
+import { expectNavCurrent, openNav } from "./support/nav";
 import { open } from "./support/plans";
 import { PLAN_RUN_PLAN, RUN_PLAN, runsOf, seedPlanRunPlan, seedRunPlan } from "./support/runs";
 import { putSecretByApi, secretValue } from "./support/secrets";
@@ -31,11 +31,10 @@ test("an admin creates an agent from the hub's own lists, with an avatar, and fi
   await heartbeat(gpu.id, { runtimes: { "claude-code": { available: true, version: "2.1.289", models: ["claude-opus-4-1"] } } });
 
   await open(page, `/p/${project}`);
-  await revealNavItem(page, "nav-agents");
-  await page.getByTestId("nav-agents").click();
+  await openNav(page, "nav-agents");
   await page.waitForURL(`**${agentsPath(project)}`);
   await expect(main(page).getByRole("heading", { level: 1, name: "Agents" })).toBeVisible();
-  await expect(page.getByTestId("nav-agents")).toHaveAttribute("aria-current", "page");
+  await expectNavCurrent(page, "nav-agents");
   const rows = main(page).getByTestId("agents-table").locator("tbody tr");
   await expect(rows).toHaveCount(1);
   await expect(rows.first()).toContainText(`@${project}`);

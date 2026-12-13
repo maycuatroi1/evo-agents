@@ -122,6 +122,23 @@ def test_plugin_notify_needs_a_live_plugin_token_and_the_grant_each_call(client,
     assert send(client, old_key).status_code == 401 and send(client, herald["key"]).status_code == 201
 
 
+def test_plugin_notify_an_ask_is_an_open_item_of_the_inbox_until_the_plugin_settles_it(client, herald, hub_db):
+    assert send(client, herald["key"], to=[OTHER], ask=True).status_code == 422, "an ask needs its key"
+    assert send(client, herald["key"], to=[OTHER, OWNER], ask=True, key="approve-7").status_code == 201
+    ((*_, details),) = [row for row in stored(hub_db) if row[0] == OTHER]
+    assert details["item_key"] == f"plugin:{PLUGIN}:approve-7"
+    count = client.get("/v1/me/notifications/count", headers=herald["other"]).json()
+    assert (count["open_items"], count["needs_you"]) == (1, 1)
+    listed = client.get("/v1/me/notifications", params={"kind": "item"}, headers=herald["other"]).json()
+    assert [entry["item_state"] for entry in listed["notifications"]] == ["open"]
+    settle = f"{PATH}/settle"
+    assert client.post(settle, json={"key": "approve-7"}, headers=herald["key"]).json() == {"settled": 2}
+    assert client.post(settle, json={"key": "approve-7"}, headers=herald["key"]).json() == {"settled": 0}
+    count = client.get("/v1/me/notifications/count", headers=herald["other"]).json()
+    assert (count["open_items"], count["needs_you"]) == (0, 0)
+    assert client.post(settle, json={"key": "approve-7"}, headers=herald["owner"]).status_code == 401
+
+
 def test_plugin_notify_refuses_a_wrong_body_and_a_link_outside_the_plugin_and_the_project(client, herald, hub_db):
     key = herald["key"]
     bad = (

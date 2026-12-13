@@ -41,6 +41,7 @@ import {
   ShieldAlert,
   ShieldCheck,
   ShieldQuestionMark,
+  Signpost,
   Store,
   Sunrise,
   Tags,
@@ -146,6 +147,7 @@ export const NOTICE_LOOK: Record<NoticeKind, { icon: LucideIcon }> = {
   srs_adopt: { icon: ListTree },
   rule_proposed: { icon: Gavel },
   channel_digest: { icon: Newspaper },
+  decide_item: { icon: Signpost },
   tasks_assigned: { icon: ClipboardList },
 };
 

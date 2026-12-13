@@ -15,24 +15,14 @@ import { ReleaseHeader } from "./release-header";
 import { ChecksTable, LastCheckCard, ScheduleCard } from "./schedule-card";
 import { releaseStatusQuery, type ReleaseStatus } from "./queries";
 
-const SET_COMMAND = "evo-agents hub release set --project";
-
-function NoSchedule({ project }: { project: string }) {
+function NoSchedule() {
   const t = useTranslations("releases.empty");
   return (
     <EmptyState
       icon={Tags}
       title={t("title")}
       description={
-        <p>
-          {t.rich("command", {
-              command: () => (
-                <code className="rounded-xs bg-muted px-1 font-mono text-xs [overflow-wrap:anywhere]" data-testid="release-set-command">
-                  {SET_COMMAND} {project}
-                </code>
-              ),
-            })}
-        </p>
+        <p>{t("text")}</p>
       }
     />
   );
@@ -40,7 +30,7 @@ function NoSchedule({ project }: { project: string }) {
 
 function Release({ project, status }: { project: string; status: ReleaseStatus }) {
   const schedule = status.schedule;
-  if (!schedule) return <NoSchedule project={project} />;
+  if (!schedule) return <NoSchedule />;
   const cycle = status.cycle;
   return (
     <>

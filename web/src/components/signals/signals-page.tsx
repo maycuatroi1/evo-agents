@@ -8,7 +8,6 @@ import { useCallback } from "react";
 
 import { DataCard } from "@/components/data/data-card";
 import { Banner } from "@/components/feedback/banner";
-import { PageHeader } from "@/components/shell/page-header";
 import { QueryView, useHubQuery } from "@/components/states/query-view";
 import { EmptyState, TableSkeleton } from "@/components/states/states";
 import { browserApi } from "@/lib/api/browser";
@@ -20,7 +19,7 @@ import { type SignalsQuery, searchOf } from "./model";
 import { Series } from "./series";
 
 function base(project: string): string {
-  return `/p/${encodeURIComponent(project)}/signals`;
+  return `/p/${encodeURIComponent(project)}/goals`;
 }
 
 function SignalsView({ project, keys, query, seriesError }: { project: string; keys: SignalKey[]; query: SignalsQuery; seriesError: ApiErrorInfo | null }) {
@@ -64,11 +63,9 @@ export function SignalsPage({
   initialError: ApiErrorInfo | null;
   seriesError: ApiErrorInfo | null;
 }) {
-  const t = useTranslations("signals.page");
   const state = useHubQuery(signalKeysQuery(browserApi, project), initialError);
   return (
     <div className="flex min-w-0 flex-col gap-6" data-testid="signals-page">
-      <PageHeader title={t("title")} />
       <QueryView state={state} loading={<TableSkeleton rows={3} />}>
         {(keys) => <SignalsView project={project} keys={keys} query={query} seriesError={seriesError} />}
       </QueryView>

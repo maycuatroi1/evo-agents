@@ -18,7 +18,15 @@ async def installed_plugins(conn: AsyncConnection) -> dict[str, dict]:
     p, v = tables.plugins, tables.plugin_versions
     image = func.bool_or(v.c.signature_kind == IMAGE)
     query = (
-        select(p.c.name, p.c.installed_version, p.c.publisher, p.c.disabled_reason, image.label("image"))
+        select(
+            p.c.name,
+            p.c.installed_version,
+            p.c.publisher,
+            p.c.disabled_reason,
+            p.c.project_id,
+            p.c.limited_to,
+            image.label("image"),
+        )
         .join_from(p, v, v.c.plugin_id == p.c.id, isouter=True)
         .group_by(p.c.id)
     )

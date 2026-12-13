@@ -17,7 +17,6 @@ type T = ReturnType<typeof useTranslations<"accounts.usage">>;
 
 const WEEKDAY = { weekday: "short", hour: "numeric", minute: "2-digit" } as const;
 const DATE = { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" } as const;
-const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 
 function useWindowName(name: string): string {
   const t = useTranslations("accounts.usage.windows");
@@ -27,7 +26,7 @@ function useWindowName(name: string): string {
   return t(label.key);
 }
 
-function resetText(t: T, format: Format, resetsAt: string, now: number | null): string {
+function resetText(t: T, format: Format, resetsAt: string, now: number | null): string | null {
   const when = now === null ? null : resetWhen(resetsAt, now);
   const at = new Date(resetsAt);
   if (when === null) return t("resetsAt", { time: format.dateTime(at, DATE) });
@@ -36,10 +35,7 @@ function resetText(t: T, format: Format, resetsAt: string, now: number | null): 
     const duration = hours && minutes ? t("duration.hoursMinutes", { hours, minutes }) : hours ? t("duration.hours", { hours }) : t("duration.minutes", { minutes });
     return t("resetsIn", { duration });
   }
-  if (when.kind === "past") {
-    const recent = (now ?? 0) - at.getTime() < WEEK_MS;
-    return t("wasReset", { time: format.dateTime(at, recent ? WEEKDAY : DATE) });
-  }
+  if (when.kind === "past") return null;
   return t("resetsAt", { time: format.dateTime(at, when.kind === "weekday" ? WEEKDAY : DATE) });
 }
 
@@ -61,6 +57,7 @@ function UsageWindow({ window, now }: { window: UsageWindowView; now: number | n
   const format = useFormatter();
   const name = useWindowName(window.name);
   const id = useId();
+  const resetLine = window.resetsAt ? resetText(t, format, window.resetsAt, now) : null;
   const figure = window.limited ? t("limited") : window.percent === null ? t("notReported") : t("percent", { percent: window.percent });
   return (
     <li className="flex min-w-0 flex-col gap-1.5" data-testid="account-usage-window" data-window={window.name} data-tone={window.tone}>
@@ -74,9 +71,9 @@ function UsageWindow({ window, now }: { window: UsageWindowView; now: number | n
       </div>
       {window.percent === null ? null : <Meter value={window.percent} tone={window.tone} labelledBy={id} valueText={figure} />}
       {now !== null && isWeekly(window.name) ? <PaceLabel window={window} now={now} /> : null}
-      {window.resetsAt ? (
-        <span className="text-xs text-fg-subtle" title={format.dateTime(new Date(window.resetsAt), { dateStyle: "full", timeStyle: "short" })}>
-          {resetText(t, format, window.resetsAt, now)}
+      {resetLine ? (
+        <span className="text-xs text-fg-subtle" title={format.dateTime(new Date(window.resetsAt ?? ""), { dateStyle: "full", timeStyle: "short" })}>
+          {resetLine}
         </span>
       ) : null}
     </li>

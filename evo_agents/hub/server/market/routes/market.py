@@ -7,6 +7,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query, Request
 
+from evo_agents.hub.server.base.models import PROJECT_NAME
 from evo_agents.hub.server.market.models.market import (
     ANSWERS,
     MAX_QUERY_CHARS,
@@ -37,10 +38,12 @@ async def market(
     industry: Annotated[str | None, Query(max_length=64)] = None,
     category: Annotated[str | None, Query(max_length=64)] = None,
     source: Annotated[int | None, Query(ge=1)] = None,
+    project: Annotated[str | None, Query(pattern=PROJECT_NAME)] = None,
 ) -> MarketList:
     """The plugins of every market this hub reads, by market then as each lists them; filtered by the words of
-    ``q`` (in the id, name, description and publisher), an industry, a category and a market."""
-    return await service.market_list(request.app.state.engine, q, industry, category, source)
+    ``q`` (in the id, name, description and publisher), an industry, a category and a market. With ``project``, a
+    plugin the hub shows to other projects alone is left out."""
+    return await service.market_list(request.app.state.engine, user, q, industry, category, source, project)
 
 
 @router.get("/{source}/{plugin}", response_model=MarketPluginDetail, responses=REFUSALS)

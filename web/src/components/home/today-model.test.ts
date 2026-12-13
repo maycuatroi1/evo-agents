@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { Today, TodayItem } from "@/lib/notification-queries";
 
-import { countsByKind, summaryOf, type SummaryWords, windowOf } from "./today-model";
+import { countsByKind, summaryOf, type SummaryWords, windowOf, withLiveAsks } from "./today-model";
 
 const item = (kind: TodayItem["kind"]): TodayItem => ({ kind, title: kind, body: null, at: "2026-10-25T01:00:00Z", project: "northwind", link: "/" });
 
@@ -48,5 +48,14 @@ describe("Today", () => {
     const changed = today({ seen_at: null, items: [item("step_done"), item("cost"), item("step_done")], caught_up: false });
     expect(summaryOf(changed, WORDS)).toBe("asks(0) day: step_donex2 & costx1 +more");
     expect(summaryOf({ ...changed, caught_up: true }, WORDS)).toBe("asks(0) day: step_donex2 & costx1");
+  });
+
+  it("says the live number of what needs you, not the one read when the page opened", () => {
+    const read = today({ needs_you_count: 3 });
+    expect(withLiveAsks(read, null)).toBe(read);
+    expect(withLiveAsks(read, 3)).toBe(read);
+    const answered = withLiveAsks(read, 1);
+    expect(answered.needs_you_count).toBe(1);
+    expect(summaryOf(answered, WORDS)).toBe("asks(1) nothing(seen)");
   });
 });

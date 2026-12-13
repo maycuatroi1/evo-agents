@@ -28,7 +28,7 @@ from evo_agents.hub.client import (
 )
 
 ENV_PAIR = f"{TOKEN_VARIABLE} and {URL_VARIABLE}"
-WHOAMI_KEYS = ("login", "admin", "token", "grants")
+WHOAMI_KEYS = ("login", "admin", "show_sandbox", "token", "grants")
 
 
 def last_url() -> str:

@@ -281,6 +281,10 @@ PLAN_IDLE_NOTICE = "plan_idle"
 HUB_BEHIND_NOTICE = "hub_behind"
 CHANNEL_DIGEST_NOTICE = "channel_digest"
 MENTION_BRIDGE_NOTICE = "chat_mention_bridge"
+DECIDE_ITEM_NOTICE = "decide_item"
+ITEM_KEY, ITEM_SETTLED = "item_key", "settled_at"
+ITEM_STATES = ("open", "settled")
+ITEM_FILTER = "item"
 NOTICE_KINDS = (
     *WORKER_NOTICE_KINDS,
     "curator_brief",
@@ -330,6 +334,7 @@ NOTICE_KINDS = (
     HUB_BEHIND_NOTICE,
     CHANNEL_DIGEST_NOTICE,
     MENTION_BRIDGE_NOTICE,
+    DECIDE_ITEM_NOTICE,
 )
 REPORT_NOTICE_KINDS = ("push_default_branch", "merge_default_branch", "plan_finished", OUTPUT_NOTICE)
 REPORT_ASK = "ask"

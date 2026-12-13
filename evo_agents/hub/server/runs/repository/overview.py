@@ -26,8 +26,8 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 
 from evo_agents.hub import author
 from evo_agents.hub.db import one_of
-from evo_agents.hub.runs import core as runs
 from evo_agents.hub.server.decisions.repository import asked_person
+from evo_agents.hub.server.notifications.repository import listing
 from evo_agents.hub.server.plans.repository import step_counts
 from evo_agents.hub.server.runs.models.overview import (
     AUTHOR_WAITING_STATES,
@@ -183,6 +183,7 @@ def _open_decisions(visible, user_id: ColumnElement, unplanned: ColumnElement[bo
     )
     asked = tables.users.alias("asked")
     yours = asked_person() == user_id
+    asks = listing.asks_member(user_id)
     return (
         select(
             decisions.c.id,
@@ -198,6 +199,7 @@ def _open_decisions(visible, user_id: ColumnElement, unplanned: ColumnElement[bo
             users.c.login.label("owner"),
             asked.c.login.label("asked_of"),
             yours.label("yours"),
+            asks.label("asks_you"),
             decisions.c.asked_at,
             runs_.c.waiting_since,
             runs_.c.parked_at,
@@ -212,7 +214,7 @@ def _open_decisions(visible, user_id: ColumnElement, unplanned: ColumnElement[bo
             )
         )
         .where(decisions.c.state == "open", decision_visible(visible, unplanned, user_id))
-        .order_by(yours.desc(), decisions.c.asked_at, decisions.c.id)
+        .order_by(asks.desc(), yours.desc(), decisions.c.asked_at, decisions.c.id)
         .limit(MAX_DECISIONS)
     )
 
@@ -273,13 +275,8 @@ def _author_waiting(visible, user_id, granted: ColumnElement[bool]):
 
 def _decision_counts(visible, user_id: ColumnElement, unplanned: ColumnElement[bool]):
     decisions, runs_ = tables.decisions, tables.runs
-    asks = decisions.c.category != runs.WAIT_DECISION_CATEGORY
     return (
-        select(
-            decisions.c.project_id,
-            func.count().label("total"),
-            func.count().filter(asked_person() == user_id, asks).label("yours"),
-        )
+        select(decisions.c.project_id, func.count().label("total"))
         .select_from(decisions.join(runs_, runs_.c.id == decisions.c.run_id))
         .where(decisions.c.state == "open", decision_visible(visible, unplanned, user_id))
         .group_by(decisions.c.project_id)

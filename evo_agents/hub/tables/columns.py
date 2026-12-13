@@ -24,3 +24,7 @@ def fkey(
 ) -> ForeignKeyConstraint:
     ref = target if "." in target else f"{target}.{field}"
     return ForeignKeyConstraint([column], [ref], ondelete=ondelete, name=f"{table}_{column}_fkey", use_alter=use_alter)
+
+
+def sandbox_columns(table: str) -> list:
+    return [when("sandboxed_at"), Column("sandboxed_by", BigInteger), fkey(table, "sandboxed_by", "users", ondelete="SET NULL")]

@@ -1,12 +1,10 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { ChevronRight, Plus } from "lucide-react";
-import type { Route } from "next";
-import Link from "next/link";
+import { Plus } from "lucide-react";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { useCallback, useMemo, useState } from "react";
+import { type ReactNode, useCallback, useMemo, useState } from "react";
 
 import { notify, notifyFailure } from "@/components/feedback/toast";
 import { PageHeader } from "@/components/shell/page-header";
@@ -30,9 +28,7 @@ import { catalogQuery, providerAccountsQuery } from "./provider-queries";
 import { ProvidersTab } from "./providers-tab";
 import { type Account, accountListQuery } from "./queries";
 
-const SECRETS_HREF = "/secrets" as Route;
-
-const TABS = ["providers", "models", "services", "rotation", "sharing"] as const;
+const TABS = ["providers", "models", "services", "rotation", "sharing", "secrets"] as const;
 type Tab = (typeof TABS)[number];
 const tabOf = (value: string | null): Tab => (TABS as readonly string[]).includes(value ?? "") ? (value as Tab) : "providers";
 
@@ -55,7 +51,7 @@ type Dialog<T> = { open: boolean; value: T } | null;
 const opened = <T,>(value: T): Dialog<T> => ({ open: true, value });
 const toggled = <T,>(current: Dialog<T>, open: boolean): Dialog<T> => (current ? { ...current, open } : current);
 
-export function AccountsPage({ initialError }: { initialError: ApiErrorInfo | null }) {
+export function AccountsPage({ initialError, secretsPanel }: { initialError: ApiErrorInfo | null; secretsPanel: ReactNode }) {
   const t = useTranslations("accounts");
   const tTabs = useTranslations("accounts.provider.tabs");
   const state = useHubQuery(accountListQuery(browserApi), initialError);
@@ -114,56 +110,65 @@ export function AccountsPage({ initialError }: { initialError: ApiErrorInfo | nu
   const actions = { onEdit: edit, onPause, onRenew: renew, onKey, onDelete, onBudget };
   const shared = useMemo(() => sharedVariables(accounts ?? []), [accounts]);
 
+  const onSecrets = tab === "secrets";
+
   return (
     <>
       <PageHeader
-        title={t("title")}
-        tags={accounts ? <Badge variant="secondary">{t("count", { count: accounts.length })}</Badge> : null}
+        title={t("credentialsTitle")}
+        tags={accounts && !onSecrets ? <Badge variant="secondary">{t("count", { count: accounts.length })}</Badge> : null}
         actions={
-          <>
-            <Button asChild variant="outline">
-              <Link href={SECRETS_HREF} data-testid="accounts-secrets-link">
-                {t("secrets")}
-                <ChevronRight aria-hidden="true" />
-              </Link>
-            </Button>
+          onSecrets ? null : (
             <Button onClick={openCatalog} onPointerEnter={preloadProvider} onFocus={preloadProvider} data-testid="accounts-add">
               <Plus aria-hidden="true" />
               {t("addProvider")}
             </Button>
-          </>
+          )
         }
-        sub={accounts && accounts.length > 0 ? <span data-testid="accounts-list-summary">{t("listSummary")}</span> : null}
+        sub={accounts && accounts.length > 0 && !onSecrets ? <span data-testid="accounts-list-summary">{t("listSummary")}</span> : null}
       />
-      <QueryView state={state} loading={<TableSkeleton rows={4} />}>
-        {(list) => (
-          <Tabs value={tab} onValueChange={setTab} className="min-w-0">
-            <TabsList aria-label={tTabs("label")}>
-              {TABS.map((item) => (
-                <TabsTrigger key={item} value={item} data-testid={`accounts-tab-${item}`}>
-                  {tTabs(item)}
-                </TabsTrigger>
-              ))}
-            </TabsList>
-            <TabsContent value="providers" data-testid="accounts-panel-providers">
-              <ProvidersTab accounts={list} now={now} onCatalog={openCatalog} onAdd={addTo} {...actions} />
-              <LazySharedWithYou now={now} hideEmpty />
-            </TabsContent>
-            <TabsContent value="models" data-testid="accounts-panel-models">
-              <LazyModelsTab accounts={list} onCatalog={openCatalog} />
-            </TabsContent>
-            <TabsContent value="services" data-testid="accounts-panel-services">
-              <LazyServicesTab accounts={list} shared={shared} now={now} {...actions} />
-            </TabsContent>
-            <TabsContent value="rotation" data-testid="accounts-panel-rotation">
-              <LazyPolicies accounts={list} />
-            </TabsContent>
-            <TabsContent value="sharing" data-testid="accounts-panel-sharing">
-              <LazyAccountSharing accounts={list} now={now} />
-            </TabsContent>
-          </Tabs>
-        )}
-      </QueryView>
+      <Tabs value={tab} onValueChange={setTab} className="min-w-0">
+        <TabsList aria-label={tTabs("label")}>
+          {TABS.map((item) => (
+            <TabsTrigger key={item} value={item} data-testid={`accounts-tab-${item}`}>
+              {tTabs(item)}
+            </TabsTrigger>
+          ))}
+        </TabsList>
+        <TabsContent value="providers" data-testid="accounts-panel-providers">
+          <QueryView state={state} loading={<TableSkeleton rows={4} />}>
+            {(list) => (
+              <>
+                <ProvidersTab accounts={list} now={now} onCatalog={openCatalog} onAdd={addTo} {...actions} />
+                <LazySharedWithYou now={now} hideEmpty />
+              </>
+            )}
+          </QueryView>
+        </TabsContent>
+        <TabsContent value="models" data-testid="accounts-panel-models">
+          <QueryView state={state} loading={<TableSkeleton rows={4} />}>
+            {(list) => <LazyModelsTab accounts={list} onCatalog={openCatalog} />}
+          </QueryView>
+        </TabsContent>
+        <TabsContent value="services" data-testid="accounts-panel-services">
+          <QueryView state={state} loading={<TableSkeleton rows={4} />}>
+            {(list) => <LazyServicesTab accounts={list} shared={shared} now={now} {...actions} />}
+          </QueryView>
+        </TabsContent>
+        <TabsContent value="rotation" data-testid="accounts-panel-rotation">
+          <QueryView state={state} loading={<TableSkeleton rows={4} />}>
+            {(list) => <LazyPolicies accounts={list} />}
+          </QueryView>
+        </TabsContent>
+        <TabsContent value="sharing" data-testid="accounts-panel-sharing">
+          <QueryView state={state} loading={<TableSkeleton rows={4} />}>
+            {(list) => <LazyAccountSharing accounts={list} now={now} />}
+          </QueryView>
+        </TabsContent>
+        <TabsContent value="secrets" data-testid="accounts-panel-secrets">
+          {secretsPanel}
+        </TabsContent>
+      </Tabs>
       {login ? (
         <LazyLoginDialog open={login.open} onOpenChange={(open) => setLogin((current) => toggled(current, open))} account={login.value} accounts={accounts ?? []} />
       ) : null}

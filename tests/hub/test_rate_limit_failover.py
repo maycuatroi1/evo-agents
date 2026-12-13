@@ -137,6 +137,19 @@ def test_the_usage_is_kept_window_by_window(client, hub, hub_db):
     assert account_row(hub_db, "claude-a")[2] == rejected
 
 
+def test_a_window_whose_reset_has_passed_is_not_kept_by_the_next_report(client, hub, hub_db):
+    three(client, hub["owner"])
+    worker = worker_of(client, hub["owner"], "mac-mini")
+    run_id = run_on(client, hub["owner"], worker, "evo-agents")
+    lease_id = lease_of(client, worker, run_id)
+    over = {"utilization": 0.9, "resets_at": "2020-05-01T12:00:00Z"}
+    week = {"utilization": 0.22, "resets_at": "2031-05-06T07:00:00Z"}
+    answer_of(client, worker, run_id, lease_id, "allowed", windows={"five_hour": over, "seven_day": week})
+    assert set(account_row(hub_db, "claude-a")[2]["windows"]) == {"five_hour", "seven_day"}
+    answer_of(client, worker, run_id, lease_id, "allowed", rate_limit_type="seven_day", windows={"seven_day": week})
+    assert account_row(hub_db, "claude-a")[2]["windows"] == {"seven_day": week}
+
+
 def test_a_rejected_report_cools_the_account_revokes_its_lease_and_fails_over(client, hub, hub_db):
     values = three(client, hub["owner"])
     worker = worker_of(client, hub["owner"], "mac-mini", slots=2)

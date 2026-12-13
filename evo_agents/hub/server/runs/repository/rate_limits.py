@@ -3,7 +3,7 @@ the account's last usage, and the lease's revocation."""
 
 from __future__ import annotations
 
-from sqlalchemy import and_, case, func, not_, select, update
+from sqlalchemy import TIMESTAMP, Text, and_, case, cast, column, func, not_, or_, select, update
 from sqlalchemy.dialects.postgresql import JSONB, insert
 from sqlalchemy.ext.asyncio import AsyncConnection
 
@@ -26,8 +26,17 @@ def _object(value):
     return case((func.jsonb_typeof(value) == "object", value), else_=func.jsonb_build_object(type_=JSONB))
 
 
+def _unexpired(kept):
+    empty = func.jsonb_build_object(type_=JSONB)
+    each = func.jsonb_each(_object(kept["windows"])).table_valued(column("key", Text), column("value", JSONB))
+    resets_at = each.c.value["resets_at"].astext
+    fresh = or_(resets_at.is_(None), cast(resets_at, TIMESTAMP(timezone=True)) > func.now())
+    found = select(func.coalesce(func.jsonb_object_agg(each.c.key, each.c.value), empty)).where(fresh)
+    return found.correlate(tables.accounts).scalar_subquery()
+
+
 def _merged(kept, new):
-    windows = _object(kept["windows"]).op("||", return_type=JSONB)(_object(new["windows"]))
+    windows = _unexpired(kept).op("||", return_type=JSONB)(_object(new["windows"]))
     listed = func.jsonb_build_object("windows", func.nullif(windows, func.jsonb_build_object(type_=JSONB)), type_=JSONB)
     return func.jsonb_strip_nulls(new.op("||", return_type=JSONB)(listed), type_=JSONB)
 

@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 from evo_agents.hub import telegram
 from evo_agents.hub.jobs import JobQueue
 from evo_agents.hub.kg.build.queue import queue_if_configured
+from evo_agents.hub.server import audit, sandbox
 from evo_agents.hub.server.docs import repository, typed
 from evo_agents.hub.server.docs.models import (
     DocsDocument,
@@ -28,6 +29,7 @@ from evo_agents.hub.server.docs.models import (
 from evo_agents.hub.server.project_registry.models.projects import ProjectAccess
 from evo_agents.hub.server.project_registry.service.access import project_access
 from evo_agents.hub.server.security import Principal, holds
+from evo_agents.hub.tables import core as tables
 
 
 def sink_of(access: ProjectAccess, sink: str | None) -> str | None:
@@ -71,9 +73,11 @@ async def documents(conn: AsyncConnection, access: ProjectAccess, sink: str | No
     return [row for row in await repository.documents(conn, access.project_id) if visible(access, sink, row.label)]
 
 
-async def document(conn: AsyncConnection, access: ProjectAccess, slug: str, sink: str | None) -> DocumentRow:
+async def document(
+    conn: AsyncConnection, access: ProjectAccess, slug: str, sink: str | None, *, lock: bool = False
+) -> DocumentRow:
     reader(access)
-    found = await repository.find(conn, access.project_id, slug)
+    found = await repository.find(conn, access.project_id, slug, lock=lock)
     if found is None or not visible(access, sink, found.label):
         raise missing(access.name, slug)
     return found
@@ -87,9 +91,64 @@ async def version(conn: AsyncConnection, doc: DocumentRow, number: int | None = 
     return found
 
 
-async def listed(conn: AsyncConnection, user: Principal, project: str, sink: str | None) -> list[DocsDocumentSummary]:
+async def listed(
+    conn: AsyncConnection,
+    user: Principal,
+    project: str,
+    sink: str | None,
+    with_archived: bool = False,
+    shown: bool | None = None,
+) -> list[DocsDocumentSummary]:
     access = await project_access(conn, user, project)
-    return [summary_model(row) for row in await documents(conn, access, sink)]
+    rows = await documents(conn, access, sink)
+    if not with_archived:
+        rows = [row for row in rows if row.archived_at is None]
+    if not await sandbox.shows(conn, user, shown):
+        rows = [row for row in rows if row.sandboxed_at is None]
+    return [summary_model(row) for row in rows]
+
+
+def admin(access: ProjectAccess, doing: str) -> None:
+    if not holds(access.role, "admin"):
+        raise DocsError(403, f"{doing} in project {access.name} needs the admin role on it")
+
+
+async def archive(
+    conn: AsyncConnection, user: Principal, project: str, slug: str, sink: str | None, archived: bool
+) -> DocsDocumentSummary:
+    access = await project_access(conn, user, project)
+    admin(access, f"{'archiving' if archived else 'unarchiving'} a document")
+    if user.acts_for_run is not None:
+        raise DocsError(403, f"archiving document {slug} is for a person, never for the agent of a run")
+    doc = await document(conn, access, slug, sink, lock=True)
+    if (doc.archived_at is not None) == archived:
+        state = "archived already" if archived else "not archived"
+        raise DocsError(409, f"document {slug} of project {project} is {state}; nothing changed")
+    await repository.set_archived(conn, doc.id, user.user_id if archived else None)
+    action = audit.DOCS_ARCHIVE if archived else audit.DOCS_UNARCHIVE
+    await audit.record(
+        conn,
+        actor_id=user.user_id,
+        token_id=user.token_id,
+        action=action,
+        target=f"{project} docs={slug}",
+        project_id=access.project_id,
+    )
+    await _graph_changed(conn, access)
+    return summary_model(await document(conn, access, slug, sink))
+
+
+async def set_sandboxed(
+    conn: AsyncConnection, user: Principal, project: str, slug: str, sink: str | None, sandboxed: bool
+) -> DocsDocumentSummary:
+    access = await project_access(conn, user, project)
+    admin(access, "flagging a document as sandbox")
+    doc = await document(conn, access, slug, sink, lock=True)
+    target = f"{project} docs={slug}"
+    await sandbox.mark(
+        conn, user, tables.docs.documents, doc.id, sandboxed, target=target, project_id=access.project_id
+    )
+    return summary_model(await document(conn, access, slug, sink))
 
 
 async def shown(
@@ -153,6 +212,12 @@ class DocumentSave(repository.DocumentStore):
                 raise missing(self.access.name, key)
             if self.label is not None:
                 raise DocsError(422, f"document {key} exists: its label was given when it was created")
+            if row.archived_at is not None:
+                raise DocsError(
+                    409,
+                    f"document {key} of project {self.access.name} is archived, so it takes no save: an admin of the "
+                    f"project unarchives it with `evo-agents hub docs unarchive {key} --project {self.access.name}`",
+                )
         await super().check(conn, key, row, base)
 
 

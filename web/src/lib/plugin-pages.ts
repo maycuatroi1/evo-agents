@@ -10,9 +10,13 @@ function showable(page: PluginPage): boolean {
   return page.native || page.url !== null;
 }
 
+export function needsConfig(plugin: ProjectPlugin): boolean {
+  return plugin.enabled && (plugin.missing_config?.length ?? 0) > 0;
+}
+
 export function menuPages(plugins: readonly ProjectPlugin[]): ShownPage[] {
   return plugins
-    .filter(pluginOn)
+    .filter((plugin) => pluginOn(plugin) && !needsConfig(plugin))
     .flatMap((plugin) => plugin.pages.filter((page) => page.menu && showable(page)).map((page) => ({ plugin, page })));
 }
 

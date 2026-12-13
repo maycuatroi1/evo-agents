@@ -96,7 +96,7 @@ function ProjectConfig({ project, plugin, admin }: { project: string; plugin: Pr
   const target = { plugin: plugin.name, project };
   return (
     <>
-      <Card className="min-w-0" data-testid="plugin-project-config">
+      <Card id="config" className="min-w-0 scroll-mt-20" data-testid="plugin-project-config">
         <CardHead icon={SlidersHorizontal} title={t("configTitle")} description={t("configDescription")} />
         <CardContent className="min-w-0">
           <QueryView state={layer} loading={<ListSkeleton rows={fields.length || 1} />}>

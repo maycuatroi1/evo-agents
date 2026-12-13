@@ -73,3 +73,10 @@ export const agentPoolQuery = (api: ApiSource, pool: string) =>
     queryKey: ["projects", "agent-pool", pool.toLowerCase()] as const,
     queryFn: ({ signal }) => call(api().GET("/v1/worker-pools/{name}", { params: { path: { name: pool } }, signal })),
   });
+
+export async function sandboxAgent(api: ApiClient, project: string, handle: string, sandboxed: boolean): Promise<Agent> {
+  const headers = await csrfHeaders(api);
+  return call(
+    api.PUT("/v1/projects/{project}/agents/{handle}/sandbox", { params: { path: { project, handle } }, body: { sandboxed }, headers }),
+  );
+}

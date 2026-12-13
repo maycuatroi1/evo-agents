@@ -15,6 +15,7 @@ import {
   type OverviewRun,
   ranFor,
   runningRuns,
+  runPlace,
   waitOfRun,
 } from "./model";
 
@@ -66,6 +67,7 @@ function decision(
     owner: yours ? "octo" : "hubot",
     asked_of: yours ? "octo" : "hubot",
     yours,
+    asks_you: yours && extra.category !== "wait",
     asked_at: "2026-10-07T01:00:00Z",
     parks_at: "2026-10-08T01:00:00Z",
     ...extra,
@@ -168,8 +170,18 @@ describe("what Home names", () => {
       run(8, "failed", { error: "no result file" }),
       run(7, "failed"),
     ];
-    expect(lastFailed({ recent_runs: recent })?.id).toBe(8);
-    expect(lastFailed({ recent_runs: [run(9, "done")] })).toBeNull();
+    const week = { done_by_day: [{ day: "2026-10-01", done: 0 }], counts: { failed_7d: 2 } };
+    expect(lastFailed({ recent_runs: recent, ...week })?.id).toBe(8);
+    expect(lastFailed({ recent_runs: [run(9, "done")], ...week })).toBeNull();
+    const older = [run(6, "failed", { finished_at: "2026-09-20T00:00:00Z" })];
+    expect(lastFailed({ recent_runs: older, ...week })).toBeNull();
+    expect(lastFailed({ recent_runs: recent, done_by_day: week.done_by_day, counts: { failed_7d: 0 } })).toBeNull();
+  });
+
+  it("places a local run on its machine and any other run on its worker", () => {
+    expect(runPlace(run(1, "running", { kind: "local", machine: "laptop", worker: null }))).toBe("laptop");
+    expect(runPlace(run(2, "running", { kind: "local", machine: null, worker: null }))).toBeNull();
+    expect(runPlace(run(3, "running"))).toBe("mini");
   });
 
   it("says how long a run ran, ticking while it runs", () => {

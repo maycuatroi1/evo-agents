@@ -66,9 +66,14 @@ class Today(BaseModel):
         "caught up, else the moment of the last item"
     )
     needs_you: list[TodayDecision] = Field(
-        max_length=MAX_NEEDS_YOU, description=f"at most {MAX_NEEDS_YOU} open decisions asked of you, the oldest first"
+        max_length=MAX_NEEDS_YOU,
+        description=f"at most {MAX_NEEDS_YOU} open decisions in your Inbox that ask you (a wait asks nobody), the oldest "
+        "first",
     )
-    needs_you_count: int = Field(description="all the open decisions asked of you")
+    needs_you_count: int = Field(
+        description="what waits for your answer, decisions, proposals and items to decide: needs_you of GET "
+        "/v1/me/notifications/count"
+    )
     items: list[TodayItem] = Field(
         max_length=MAX_ITEMS,
         description=f"at most {MAX_ITEMS} things that changed since the window's start, the first in the order they "

@@ -1547,6 +1547,13 @@ the member's own token (a writer of the project); `{run_id}` is the run's id.
 
 A plan write (`PUT` or `PATCH` of a plan) may name `run_id`: `plan_revisions.run_id` then points at the local run.
 
+The Claude account's email (`claude_email`) shows in a run view only to the member who owns the run and to a hub admin; a
+view read by anyone else carries `null` there and keeps the machine and the profile. The web's Local session card then
+leaves the Claude account row out.
+
+On the web, Workers is in the avatar menu with the other personal pages, not in the project's sidebar
+(`docs/hub.md`, The web).
+
 ## Decisions and notices
 
 A plan run's agent stops for its owner only on a decision of one of the categories `docs/notifications.md` lists

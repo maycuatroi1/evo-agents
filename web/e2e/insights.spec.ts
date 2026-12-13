@@ -4,6 +4,7 @@ import { expect, isDeployed, test } from "./support/fixtures";
 import { uniqueName } from "./support/hub";
 import { EXPECTED, seedInsights, utcDay } from "./support/insights";
 import { open } from "./support/plans";
+import { expectNavCurrent } from "./support/nav";
 
 test.skip(isDeployed, "seeds runs through the local stack");
 
@@ -42,7 +43,7 @@ test("the charts and their tables show the runs of each day, and the range lives
 
   await open(page, `/p/${project}/insights`);
   await expect(main(page).getByRole("heading", { level: 1, name: "Insights" })).toBeVisible();
-  await expect(page.getByTestId("nav-insights")).toHaveAttribute("aria-current", "page");
+  await expectNavCurrent(page, "nav-insights");
   await expect(page.getByTestId("insights-range-30")).toHaveAttribute("aria-pressed", "true");
   await expect(card(page, "outcomes").getByTestId("insights-outcomes-headline")).toHaveText(
     "7 runs ended: 3 done, 2 failed, 1 lost, 1 cancelled",

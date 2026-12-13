@@ -1,12 +1,13 @@
 "use client";
 
-import { Goal, Signpost } from "lucide-react";
+import { Goal, RadioTower, Signpost } from "lucide-react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
-import { useMemo } from "react";
+import { type ReactNode, useMemo } from "react";
 
 import { CellMain, DataTable, dataTableColumns } from "@/components/data/data-table";
 import { Identifier, NAME_LINK } from "@/components/data/identifier";
+import { TabNav, type TabLink } from "@/components/data/tab-nav";
 import { PageHeader } from "@/components/shell/page-header";
 import { QueryView, useHubQuery } from "@/components/states/query-view";
 import { EmptyState, TableSkeleton } from "@/components/states/states";
@@ -14,6 +15,7 @@ import { Button } from "@/components/ui/button";
 import { browserApi } from "@/lib/api/browser";
 import type { ApiErrorInfo } from "@/lib/api/errors";
 import { decideHref, goalsHref, goalsQuery, LOOP_REFRESH_MS, type LoopGoal, loopGoalsQuery, type ProjectGoal } from "@/lib/loop-queries";
+import { signalsHref } from "@/lib/signal-queries";
 import { cn } from "@/lib/utils";
 
 import { GoalStatusBadge } from "./badges";
@@ -57,7 +59,7 @@ function GoalsTable({ project, rows }: { project: string; rows: Row[] }) {
           return (
             <div className="flex min-w-0 items-center gap-3">
               <GoalProgress metric={goal.metric} figure={figure} />
-              {goal.metric ? <ReachedBadge figure={figure} /> : null}
+              {goal.metric && goal.status !== "closed" ? <ReachedBadge figure={figure} /> : null}
             </div>
           );
         },
@@ -108,11 +110,40 @@ function GoalsTable({ project, rows }: { project: string; rows: Row[] }) {
   );
 }
 
-export function GoalsPage({ project, initialError }: { project: string; initialError: ApiErrorInfo | null }) {
+function GoalsList({ project, initialError }: { project: string; initialError: ApiErrorInfo | null }) {
   const t = useTranslations("loop.goals");
   const state = useHubQuery(goalsQuery(browserApi, project), initialError);
   const figures = useHubQuery({ ...loopGoalsQuery(browserApi, project), refetchInterval: LOOP_REFRESH_MS });
   const byCode = new Map((figures.status === "success" ? figures.data : []).map((figure) => [figure.code, figure]));
+  return (
+    <QueryView state={state} loading={<TableSkeleton rows={3} />}>
+      {(goals) =>
+        goals.length === 0 ? (
+          <EmptyState icon={Goal} title={t("emptyTitle")} description={t("emptyText")} testId="goals-empty" />
+        ) : (
+          <GoalsTable project={project} rows={goals.map((goal) => ({ goal, figure: byCode.get(goal.code) ?? null }))} />
+        )
+      }
+    </QueryView>
+  );
+}
+
+export function GoalsPage({
+  project,
+  tab = "goals",
+  initialError = null,
+  children,
+}: {
+  project: string;
+  tab?: "goals" | "signals";
+  initialError?: ApiErrorInfo | null;
+  children?: ReactNode;
+}) {
+  const t = useTranslations("loop.goals");
+  const tabs: TabLink[] = [
+    { id: "goals", label: t("tabs.goals"), href: goalsHref(project), icon: Goal },
+    { id: "signals", label: t("tabs.signals"), href: signalsHref(project), icon: RadioTower },
+  ];
   return (
     <div className="flex min-w-0 flex-col gap-6" data-testid="goals-page">
       <PageHeader
@@ -126,17 +157,8 @@ export function GoalsPage({ project, initialError }: { project: string; initialE
           </Button>
         }
       />
-      <QueryView state={state} loading={<TableSkeleton rows={3} />}>
-        {(goals) =>
-          goals.length === 0 ? (
-            <EmptyState icon={Goal} title={t("emptyTitle")} description={t("emptyText")} testId="goals-empty">
-              <code className="rounded-xs bg-muted px-2 py-1 font-mono text-xs text-foreground">evo-agents hub goal set</code>
-            </EmptyState>
-          ) : (
-            <GoalsTable project={project} rows={goals.map((goal) => ({ goal, figure: byCode.get(goal.code) ?? null }))} />
-          )
-        }
-      </QueryView>
+      <TabNav label={t("tabs.label")} tabs={tabs} current={tab} testId="goals-tabs" tabTestId="goals-tab" />
+      {tab === "signals" ? children : <GoalsList project={project} initialError={initialError} />}
     </div>
   );
 }

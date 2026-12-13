@@ -144,9 +144,7 @@ function Problems({ project, problems, writer, onNew }: { project: string; probl
             <Plus aria-hidden="true" />
             {t("new")}
           </Button>
-        ) : (
-          <code className="rounded-xs bg-muted px-2 py-1 font-mono text-xs text-foreground">evo-agents hub problem set</code>
-        )}
+        ) : null}
       </EmptyState>
     );
   }

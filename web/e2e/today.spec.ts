@@ -48,9 +48,7 @@ test("an admin with an open decision and runs in flight sees them counted and li
   await open(page, "/today");
   await expect(main(page).getByRole("heading", { level: 1 })).toHaveText("Today");
   const sidebar = page.getByRole("navigation", { name: "Main navigation" });
-  await expect(sidebar.getByTestId("nav-today")).toHaveAttribute("aria-current", "page");
-  await expect(sidebar.getByTestId("nav-today")).toHaveAttribute("href", "/today");
-  await expect(sidebar.getByTestId("nav-home")).not.toHaveAttribute("aria-current", "page");
+  await expect(sidebar.getByTestId("nav-home")).toHaveAttribute("aria-current", "page");
   const strip = main(page).getByTestId("home-metrics");
   await expect(strip.getByTestId("summary-waiting-value")).toHaveText("1");
   await expect(strip.getByTestId("summary-running-value")).toHaveText("1");

@@ -158,8 +158,7 @@ def test_mark_unread(client, hub, hub_db):
         assert response.status_code == 200, response.text
         return response.json()["count"]
 
-    assert attention(since="2999-01-01T00:00:00Z") == 0 and attention() == 0
-    assert attention(since="2000-01-01T00:00:00Z") == 1
+    assert attention(since="2999-01-01T00:00:00Z") == attention() == count(client, hub["owner"])["needs_you"] == 1
     assert client.get("/v1/me/notifications/attention", headers=hub["other"]).json() == {"count": 0}
 
 
@@ -418,8 +417,22 @@ def test_a_member_lists_counts_and_reads_their_notifications(client, hub, hub_db
     assert listed(client, hub["owner"], kind="notice")["total"] == 2
     assert listed(client, hub["owner"], project="elsewhere")["total"] == 0
     assert listed(client, hub["owner"], limit=1, offset=1)["notifications"][0]["id"] == second["id"]
-    assert count(client, hub["owner"]) == {"unread": 2, "open_decisions": 1, "open_proposals": 0}
-    assert count(client, hub["other"]) == {"unread": 0, "open_decisions": 0, "open_proposals": 0}
+    assert count(client, hub["owner"]) == {
+        "unread": 2,
+        "open_decisions": 1,
+        "open_proposals": 0,
+        "open_items": 0,
+        "needs_you": 1,
+        "waits": 0,
+    }
+    assert count(client, hub["other"]) == {
+        "unread": 0,
+        "open_decisions": 0,
+        "open_proposals": 0,
+        "open_items": 0,
+        "needs_you": 0,
+        "waits": 0,
+    }
 
     marked = read(client, hub["owner"], ids=[first["id"], 999999])
     assert marked.status_code == 200 and marked.json() == {"read": 1, "unread": 1}
@@ -433,6 +446,9 @@ def test_a_member_lists_counts_and_reads_their_notifications(client, hub, hub_db
         "unread": 0,
         "open_decisions": 1,
         "open_proposals": 0,
+        "open_items": 0,
+        "needs_you": 1,
+        "waits": 0,
     }
     assert [row[:3] for row in audit_rows(hub_db, "notification")] == [
         ("notification.read", f"notifications:{first['id']}", OWNER),
@@ -443,7 +459,14 @@ def test_a_member_lists_counts_and_reads_their_notifications(client, hub, hub_db
     grants = f"/v1/admin/projects/{PROJECT}/grants/{OWNER}"
     assert client.delete(grants, headers=hub["admin"]).status_code in (200, 204)
     assert listed(client, hub["owner"])["total"] == 0
-    assert count(client, hub["owner"]) == {"unread": 0, "open_decisions": 0, "open_proposals": 0}
+    assert count(client, hub["owner"]) == {
+        "unread": 0,
+        "open_decisions": 0,
+        "open_proposals": 0,
+        "open_items": 0,
+        "needs_you": 0,
+        "waits": 0,
+    }
 
 
 def test_an_answered_decision_is_listed_by_age_and_the_project_filter_keeps_the_projects_own(client, hub):
@@ -539,7 +562,14 @@ def test_report_notices_are_read_wait_for_a_channels_digest_and_are_still_listed
         title="Was the merge of !4 fine?",
         details={"ask": "sample", "sample_id": 1},
     )
-    assert count(client, hub["owner"]) == {"unread": 2, "open_decisions": 0, "open_proposals": 0}
+    assert count(client, hub["owner"]) == {
+        "unread": 2,
+        "open_decisions": 0,
+        "open_proposals": 0,
+        "open_items": 0,
+        "needs_you": 0,
+        "waits": 0,
+    }
     page = listed(client, hub["owner"])
     shown = {item["id"]: item for item in page["notifications"]}
     assert page["total"] == 6 and set(ids.values()) | {failed["id"], asking} == set(shown)

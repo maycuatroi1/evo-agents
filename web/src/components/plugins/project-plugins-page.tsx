@@ -3,18 +3,20 @@
 import { Info, Puzzle } from "lucide-react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
-import { useMemo } from "react";
+import { usePathname, useSearchParams } from "next/navigation";
+import { type ReactNode, useMemo, useState } from "react";
 
 import { DataCard } from "@/components/data/data-card";
 import { CellMain, DataTable, dataTableColumns } from "@/components/data/data-table";
 import { NAME_LINK, Tag } from "@/components/data/identifier";
 import { PageHeader } from "@/components/shell/page-header";
-import { QueryView, useHubQuery } from "@/components/states/query-view";
+import { type HubQueryState, QueryView, useHubQuery } from "@/components/states/query-view";
 import { EmptyState, TableSkeleton } from "@/components/states/states";
 import { Badge } from "@/components/ui/badge";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { browserApi } from "@/lib/api/browser";
 import type { ApiErrorInfo } from "@/lib/api/errors";
-import { pendingPermissions, pluginOn } from "@/lib/plugin-pages";
+import { needsConfig, pendingPermissions, pluginOn } from "@/lib/plugin-pages";
 import { pluginPageHref, type ProjectPlugin, projectPluginHref, projectPluginsQuery } from "@/lib/plugin-queries";
 
 import { useProjectAdmin } from "./data";
@@ -29,6 +31,11 @@ function StateCell({ plugin }: { plugin: ProjectPlugin }) {
   return (
     <span className="inline-flex flex-wrap items-center gap-1.5">
       <ProjectStateBadge plugin={plugin} />
+      {needsConfig(plugin) ? (
+        <Tag className="bg-attention-soft text-attention" data-testid="plugin-needs-config">
+          {t("needsConfig")}
+        </Tag>
+      ) : null}
       {pending.length > 0 ? (
         <Tag className="bg-attention-soft text-attention" data-testid="plugin-pending">
           {t("pending", { count: pending.length })}
@@ -118,18 +125,26 @@ function PluginsTable({ project, plugins, admin }: { project: string; plugins: P
   );
 }
 
-export function ProjectPluginsPage({ project, initialError }: { project: string; initialError: ApiErrorInfo | null }) {
+const TABS = ["installed", "discover"] as const;
+type Tab = (typeof TABS)[number];
+const tabOf = (value: string | null): Tab => (value === "discover" ? "discover" : "installed");
+
+function useTab(): [Tab, (next: string) => void] {
+  const params = useSearchParams();
+  const pathname = usePathname();
+  const [tab, setTab] = useState<Tab>(() => tabOf(params.get("tab")));
+  const set = (next: string) => {
+    setTab(tabOf(next));
+    const query = tabOf(next) === "discover" ? "?tab=discover" : "";
+    window.history.replaceState(null, "", `${pathname}${query}`);
+  };
+  return [tab, set];
+}
+
+function InstalledPanel({ project, admin, state }: { project: string; admin: boolean; state: HubQueryState<ProjectPlugin[]> }) {
   const t = useTranslations("plugins.project");
-  const state = useHubQuery(projectPluginsQuery(browserApi, project), initialError);
-  const admin = useProjectAdmin(project);
-  const plugins = state.status === "success" ? state.data : null;
-  const enabled = (plugins ?? []).filter((plugin) => plugin.enabled).length;
   return (
-    <div className="flex flex-col gap-6" data-testid="project-plugins">
-      <PageHeader
-        title={t("title")}
-        tags={plugins && plugins.length > 0 ? <Badge variant="secondary">{t("enabledCount", { count: enabled, total: plugins.length })}</Badge> : null}
-      />
+    <div className="flex flex-col gap-4">
       {admin ? null : (
         <p className="flex items-start gap-2 rounded-md bg-surface-sunken px-3 py-2.5 text-[13px] text-muted-foreground" role="note" data-testid="plugins-read-only">
           <Info className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
@@ -152,6 +167,46 @@ export function ProjectPluginsPage({ project, initialError }: { project: string;
           )
         }
       </QueryView>
+    </div>
+  );
+}
+
+export function ProjectPluginsPage({
+  project,
+  initialError,
+  discover,
+}: {
+  project: string;
+  initialError: ApiErrorInfo | null;
+  discover: ReactNode;
+}) {
+  const t = useTranslations("plugins.project");
+  const state = useHubQuery(projectPluginsQuery(browserApi, project), initialError);
+  const admin = useProjectAdmin(project);
+  const [tab, setTab] = useTab();
+  const plugins = state.status === "success" ? state.data : null;
+  const enabled = (plugins ?? []).filter((plugin) => plugin.enabled).length;
+  return (
+    <div className="flex flex-col gap-6" data-testid="project-plugins">
+      <PageHeader
+        title={t("title")}
+        tags={plugins && plugins.length > 0 ? <Badge variant="secondary">{t("enabledCount", { count: enabled, total: plugins.length })}</Badge> : null}
+      />
+      <Tabs value={tab} onValueChange={setTab} className="min-w-0">
+        <TabsList aria-label={t("tabs.label")}>
+          {TABS.map((item) => (
+            <TabsTrigger key={item} value={item} data-testid={`plugins-tab-${item}`}>
+              {t(`tabs.${item}`)}
+            </TabsTrigger>
+          ))}
+        </TabsList>
+        <TabsContent value="installed" data-testid="plugins-panel-installed">
+          <InstalledPanel project={project} admin={admin} state={state} />
+        </TabsContent>
+        <TabsContent value="discover" data-testid="plugins-panel-discover">
+          {discover}
+        </TabsContent>
+      </Tabs>
     </div>
   );
 }
