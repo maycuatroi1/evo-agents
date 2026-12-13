@@ -10,6 +10,7 @@ const count = (extra: Partial<NotificationCount> = {}): NotificationCount => ({
   unread: 0,
   open_decisions: 0,
   open_proposals: 0,
+  open_items: 0,
   needs_you: 0,
   waits: 0,
   ...extra,

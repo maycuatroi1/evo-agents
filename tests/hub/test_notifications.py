@@ -421,6 +421,7 @@ def test_a_member_lists_counts_and_reads_their_notifications(client, hub, hub_db
         "unread": 2,
         "open_decisions": 1,
         "open_proposals": 0,
+        "open_items": 0,
         "needs_you": 1,
         "waits": 0,
     }
@@ -428,6 +429,7 @@ def test_a_member_lists_counts_and_reads_their_notifications(client, hub, hub_db
         "unread": 0,
         "open_decisions": 0,
         "open_proposals": 0,
+        "open_items": 0,
         "needs_you": 0,
         "waits": 0,
     }
@@ -444,6 +446,7 @@ def test_a_member_lists_counts_and_reads_their_notifications(client, hub, hub_db
         "unread": 0,
         "open_decisions": 1,
         "open_proposals": 0,
+        "open_items": 0,
         "needs_you": 1,
         "waits": 0,
     }
@@ -460,6 +463,7 @@ def test_a_member_lists_counts_and_reads_their_notifications(client, hub, hub_db
         "unread": 0,
         "open_decisions": 0,
         "open_proposals": 0,
+        "open_items": 0,
         "needs_you": 0,
         "waits": 0,
     }
@@ -562,6 +566,7 @@ def test_report_notices_are_read_wait_for_a_channels_digest_and_are_still_listed
         "unread": 2,
         "open_decisions": 0,
         "open_proposals": 0,
+        "open_items": 0,
         "needs_you": 0,
         "waits": 0,
     }

@@ -237,7 +237,7 @@ def test_the_brief_has_the_loops_part_once_the_projects_loop_is_on_and_none_whil
         "(1 a merge request held)."
     )
     assert f"\n\n{loop}\n\n- work item #{held} (deliver): a merge request held\n\n" in note["body"]
-    assert f"Decide on the decision board: /p/{PROJECT}/decide.\n\nPool {POOL}: 1 of 1 node ready." in note["body"]
+    assert f"Decide in the Inbox: /inbox?project={PROJECT}.\n\nPool {POOL}: 1 of 1 node ready." in note["body"]
 
     g, r, owner = tables.goals, tables.goal_revisions, user_id(hub_db, OWNER)
     ((goal,),) = sql(hub_db, insert(g).values(project_id=pid, number=1, revision=1).returning(g.c.id))

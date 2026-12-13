@@ -1,7 +1,7 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { Bell, CheckCheck, Inbox, Lightbulb, MessageCircleQuestionMark, SearchX } from "lucide-react";
+import { Bell, CheckCheck, Inbox, Lightbulb, MessageCircleQuestionMark, SearchX, Signpost } from "lucide-react";
 import type { Route } from "next";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useTimeZone, useTranslations } from "next-intl";
@@ -92,7 +92,13 @@ function ListSection({
 
 type ReadMarker = number | "all" | `run:${string}`;
 
-export function InboxPage({ initialError }: { initialError: ApiErrorInfo | null }) {
+export function InboxPage({
+  initialError,
+  projectPanels,
+}: {
+  initialError: ApiErrorInfo | null;
+  projectPanels?: (project: string) => ReactNode;
+}) {
   const t = useTranslations("inbox");
   const { filters, href, replace, push } = useInboxUrl();
   const viewer = useInboxViewer();
@@ -175,6 +181,12 @@ export function InboxPage({ initialError }: { initialError: ApiErrorInfo | null 
                   {t("openProposals", { count: counts.open_proposals })}
                 </Badge>
               ) : null}
+              {(counts.open_items ?? 0) > 0 ? (
+                <Badge variant="warning" data-testid="inbox-open-items" data-count={counts.open_items}>
+                  <Signpost aria-hidden="true" />
+                  {t("openItems", { count: counts.open_items })}
+                </Badge>
+              ) : null}
             </>
           ) : null
         }
@@ -230,6 +242,7 @@ export function InboxPage({ initialError }: { initialError: ApiErrorInfo | null 
             )}
           </QueryView>
         </section>
+        {filters.project && projectPanels ? projectPanels(filters.project) : null}
       </div>
       <DecisionSheet
         target={selected !== null ? { id: selected, project: selectedNotification?.project ?? null } : null}

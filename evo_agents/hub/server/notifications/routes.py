@@ -52,8 +52,8 @@ async def list_notifications(
     user: CurrentUser,
     unread: Annotated[bool, Query(description="only the notifications not read yet")] = False,
     kind: Annotated[
-        Literal[runs.NOTIFICATION_KINDS] | None,  # pyright: ignore[reportInvalidTypeForm]
-        Query(),
+        Literal[(*runs.NOTIFICATION_KINDS, runs.ITEM_FILTER)] | None,  # pyright: ignore[reportInvalidTypeForm]
+        Query(description="only this kind; item: only the notices that ask you to decide something kept elsewhere"),
     ] = None,
     project: Annotated[str | None, Query(pattern=PROJECT_NAME, description="only this project's")] = None,
     run: Annotated[int | None, Query(ge=1, le=MAX_ID, description="only this run's")] = None,
@@ -67,7 +67,7 @@ async def list_notifications(
     limit: Annotated[int, Query(ge=1, le=MAX_LIST)] = 50,
     offset: Annotated[int, Query(ge=0, le=MAX_OFFSET)] = 0,
 ) -> NotificationList:
-    """The caller's notifications, open decisions and proposals first, then newest first."""
+    """The caller's notifications, open decisions, proposals and items to decide first, then newest first."""
     return await reads.notification_list(
         request.app.state.engine,
         user.user_id,

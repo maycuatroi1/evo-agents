@@ -221,7 +221,6 @@ test.describe("shell", () => {
       "nav-systems",
       "nav-kg",
       "nav-overview",
-      "nav-decide",
       "nav-signals",
       "nav-problems",
       "nav-opportunities",

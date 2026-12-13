@@ -71,7 +71,8 @@ class Today(BaseModel):
         "first",
     )
     needs_you_count: int = Field(
-        description="what waits for your answer, decisions and proposals: needs_you of GET /v1/me/notifications/count"
+        description="what waits for your answer, decisions, proposals and items to decide: needs_you of GET "
+        "/v1/me/notifications/count"
     )
     items: list[TodayItem] = Field(
         max_length=MAX_ITEMS,

@@ -26,17 +26,15 @@ import {
 import type { Route } from "next";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
-import { type ReactNode, useState } from "react";
+import { useState } from "react";
 
 import { Tag } from "@/components/data/identifier";
 import { MetricStrip } from "@/components/data/metric-strip";
 import { When } from "@/components/data/when";
-import { PageHeader } from "@/components/shell/page-header";
 import { QueryView, useHubQuery } from "@/components/states/query-view";
 import { EmptyState, ListSkeleton } from "@/components/states/states";
 import { Button } from "@/components/ui/button";
 import { browserApi } from "@/lib/api/browser";
-import type { ApiErrorInfo } from "@/lib/api/errors";
 import {
   BOARD_GROUPS,
   type BoardGroup,
@@ -217,17 +215,14 @@ function Board({ project, board, login }: { project: string; board: DecisionBoar
   );
 }
 
-export function DecidePage({ project, initialError, extra }: { project: string; initialError: ApiErrorInfo | null; extra?: ReactNode }) {
-  const t = useTranslations("loop.decide");
+export function ProjectBoard({ project }: { project: string }) {
   const viewer = useLoopViewer(project);
-  const state = useHubQuery({ ...decisionBoardQuery(browserApi, project), refetchInterval: LOOP_REFRESH_MS }, initialError, { live: true });
+  const state = useHubQuery({ ...decisionBoardQuery(browserApi, project), refetchInterval: LOOP_REFRESH_MS }, null, { live: true });
   return (
-    <div className="flex min-w-0 flex-col gap-6" data-testid="decide-page">
-      <PageHeader title={t("title")} testId="decide-header" />
-      {extra}
+    <section className="flex min-w-0 flex-col gap-6" data-testid="decide-page">
       <QueryView state={state} loading={<ListSkeleton rows={6} metrics={5} />}>
         {(board) => <Board project={project} board={board} login={viewer?.login ?? null} />}
       </QueryView>
-    </div>
+    </section>
   );
 }

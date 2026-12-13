@@ -50,7 +50,6 @@ describe("nav", () => {
       ["overview", null],
       ["systems", null],
       ["kg", null],
-      ["decide", null],
       ["signals", "business"],
       ["problems", "business"],
       ["opportunities", "business"],

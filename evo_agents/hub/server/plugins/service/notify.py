@@ -21,6 +21,8 @@ from evo_agents.hub.server.plugins.models.notify import (
     ROLE_WORDS,
     PluginNoticeIn,
     PluginNoticeSent,
+    PluginNoticeSettle,
+    PluginNoticeSettled,
 )
 from evo_agents.hub.server.plugins.repository import notify as repository
 from evo_agents.hub.server.plugins.repository.enabled import enabled_in
@@ -79,6 +81,8 @@ async def send(conn: AsyncConnection, plugin_id: int, project: str, body: Plugin
             return PluginNoticeSent(**first, duplicate=True)  # pyright: ignore[reportCallIssue]
     chosen, skipped = await _recipients(conn, enabled.project_id, body.to)
     details = {"plugin": enabled.name, "version": enabled.installed_version, "topic": body.topic, "key": body.key}
+    if body.ask:
+        details[runs.ITEM_KEY] = item_key(enabled.name, body.key)
     for row in chosen:
         await NOTIFIER.notify(
             conn,
@@ -104,6 +108,23 @@ async def send(conn: AsyncConnection, plugin_id: int, project: str, body: Plugin
     )
     log.info("plugin notice sent", extra={"project": project, "plugin": enabled.name, "recipients": len(chosen)})
     return PluginNoticeSent(**result, duplicate=False)
+
+
+def item_key(plugin: str, key: str | None) -> str:
+    return f"plugin:{plugin}:{key}"
+
+
+async def settle(conn: AsyncConnection, plugin_id: int, project: str, body: PluginNoticeSettle) -> PluginNoticeSettled:
+    enabled = await _enabled(conn, plugin_id, project)
+    count = await repository.settle(conn, enabled.project_id, item_key(enabled.name, body.key))
+    return PluginNoticeSettled(settled=count)
+
+
+async def settle_as(
+    engine: AsyncEngine, plugin_of: Callable[[AsyncConnection], Awaitable[int]], project: str, body: PluginNoticeSettle
+) -> PluginNoticeSettled:
+    async with UnitOfWork(engine) as conn:
+        return await settle(conn, await plugin_of(conn), project, body)
 
 
 async def send_as(

@@ -1,6 +1,6 @@
 "use client";
 
-import { Bell, Bot, Lightbulb, MessageCircleQuestionMark, UserRound, X } from "lucide-react";
+import { Bell, Bot, Lightbulb, MessageCircleQuestionMark, Signpost, UserRound, X } from "lucide-react";
 import { useTranslations } from "next-intl";
 
 import { FacetGroup } from "@/components/data/facet-group";
@@ -9,7 +9,7 @@ import { SearchField } from "@/components/data/search-field";
 import { Button } from "@/components/ui/button";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 
-import { type InboxFilters, MAX_QUERY_CHARS, NO_FILTERS } from "./model";
+import { type InboxFilters, isInboxKind, MAX_QUERY_CHARS, NO_FILTERS } from "./model";
 
 export function InboxToolbar({
   filters,
@@ -59,10 +59,11 @@ export function InboxToolbar({
               { value: "decision", label: t("filters.decisions"), icon: MessageCircleQuestionMark },
               { value: "notice", label: t("filters.notices"), icon: Bell },
               { value: "proposal", label: t("filters.proposals"), icon: Lightbulb },
+              { value: "item", label: t("filters.items"), icon: Signpost },
             ]}
             selected={filters.kind}
             onSelect={(value) =>
-              onChange({ ...filters, kind: value === "decision" || value === "notice" || value === "proposal" ? value : null, page: 1 })
+              onChange({ ...filters, kind: isInboxKind(value) ? value : null, page: 1 })
             }
             countLabel={(n) => t("count", { count: n })}
             testId="inbox-facet-kind"

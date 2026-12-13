@@ -63,7 +63,7 @@ def every_number(client, headers) -> dict:
     count = counted(client, headers)
     return {
         "nav": count["needs_you"],
-        "parts": count["open_decisions"] + count["open_proposals"],
+        "parts": count["open_decisions"] + count["open_proposals"] + count["open_items"],
         "tab": attention(client, headers),
         "today": today_of(client, headers)["needs_you_count"],
         "home": overview(client, headers)["counts"]["waiting_on_you"],

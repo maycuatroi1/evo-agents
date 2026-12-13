@@ -4317,7 +4317,7 @@ export interface paths {
         };
         /**
          * List Notifications
-         * @description The caller's notifications, open decisions and proposals first, then newest first.
+         * @description The caller's notifications, open decisions, proposals and items to decide first, then newest first.
          */
         get: operations["list_notifications_v1_me_notifications_get"];
         put?: never;
@@ -11692,6 +11692,26 @@ export interface paths {
          * @description Send a notice to members of the project, as the plugin whose token the request carries.
          */
         post: operations["send_notice_v1_plugin_api_projects__project__notifications_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/plugin-api/projects/{project}/notifications/settle": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Settle Notice
+         * @description Settle the open items of a notice that asked (`ask` with `key`): what it asked was decided.
+         */
+        post: operations["settle_notice_v1_plugin_api_projects__project__notifications_settle_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -35101,6 +35121,11 @@ export interface components {
              * @description the state of the proposal now, for a notification of kind proposal
              */
             proposal_state?: ("open" | "accepted" | "rejected" | "deferred" | "dropped") | null;
+            /**
+             * Item State
+             * @description a notice that asks the member to decide something kept elsewhere (details.item_key names it): open until it is decided, settled after; null for any other notification
+             */
+            item_state?: ("open" | "settled") | null;
             /** Title */
             title: string;
             /** Body */
@@ -35157,8 +35182,14 @@ export interface components {
              */
             open_proposals: number;
             /**
+             * Open Items
+             * @description notices that ask the member to decide something kept elsewhere (a gate, a held merge request, an SRS finding, a plugin's question) and stay open until it is decided
+             * @default 0
+             */
+            open_items: number;
+            /**
              * Needs You
-             * @description what waits for the member's answer: open_decisions and open_proposals together. The one number of every place that says what needs you: the Inbox in the menu, the bell, the Inbox page, Home, Today, the tab title and the app badge
+             * @description what waits for the member's answer: open_decisions, open_proposals and open_items together. The one number of every place that says what needs you: the Inbox in the menu, the bell, the Inbox page, Home, Today, the tab title and the app badge
              * @default 0
              */
             needs_you: number;
@@ -35173,7 +35204,7 @@ export interface components {
         NotificationList: {
             /**
              * Notifications
-             * @description open decisions and proposals first, then newest first
+             * @description open decisions, proposals and items to decide first, then newest first
              */
             notifications: components["schemas"]["Notification"][];
             /**
@@ -37105,7 +37136,7 @@ export interface components {
         OverviewCounts: {
             /**
              * Waiting On You
-             * @description what waits for your answer, decisions and proposals: needs_you of GET /v1/me/notifications/count
+             * @description what waits for your answer, decisions, proposals and items to decide: needs_you of GET /v1/me/notifications/count
              */
             waiting_on_you: number;
             /**
@@ -38774,6 +38805,12 @@ export interface components {
              * @description a second call of the plugin in the project with the same key creates nothing
              */
             key?: string | null;
+            /**
+             * Ask
+             * @description it asks the members to decide something: an open item of the Inbox's needs-decision group until the plugin settles its key (POST .../notifications/settle); needs a key
+             * @default false
+             */
+            ask: boolean;
         };
         /** PluginNoticeSent */
         PluginNoticeSent: {
@@ -38797,6 +38834,22 @@ export interface components {
              * @description the key was used already: nothing new was created and this is the first answer
              */
             duplicate: boolean;
+        };
+        /** PluginNoticeSettle */
+        PluginNoticeSettle: {
+            /**
+             * Key
+             * @description the key of the notice that asked
+             */
+            key: string;
+        };
+        /** PluginNoticeSettled */
+        PluginNoticeSettled: {
+            /**
+             * Settled
+             * @description the open items of that key it settled: one per recipient, 0 when none was open
+             */
+            settled: number;
         };
         /**
          * PluginPage
@@ -53878,7 +53931,7 @@ export interface components {
             needs_you: components["schemas"]["TodayDecision"][];
             /**
              * Needs You Count
-             * @description what waits for your answer, decisions and proposals: needs_you of GET /v1/me/notifications/count
+             * @description what waits for your answer, decisions, proposals and items to decide: needs_you of GET /v1/me/notifications/count
              */
             needs_you_count: number;
             /**
@@ -73101,7 +73154,8 @@ export interface operations {
             query?: {
                 /** @description only the notifications not read yet */
                 unread?: boolean;
-                kind?: ("decision" | "notice" | "proposal") | null;
+                /** @description only this kind; item: only the notices that ask you to decide something kept elsewhere */
+                kind?: ("decision" | "notice" | "proposal" | "item") | null;
                 /** @description only this project's */
                 project?: string | null;
                 /** @description only this run's */
@@ -101656,6 +101710,59 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PluginNoticeSent"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    settle_notice_v1_plugin_api_projects__project__notifications_settle_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PluginNoticeSettle"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PluginNoticeSettled"];
                 };
             };
             /** @description Unauthorized */

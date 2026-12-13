@@ -642,6 +642,10 @@ Content-Type: application/json
   `plugin_notice`, whose details name the plugin, its version, the topic and the key. It goes to the outbox in the
   transaction of the call, so the Inbox and the member's channels get it as any notice. A login with no grant gets
   nothing and is named in `skipped` of the answer, next to `sent` (the number of recipients) and `recipients`.
+- **A notice that asks.** With `"ask": true` (and a `key`, else 422) each recipient's notice is an open item of the
+  Inbox's needs-decision group and counts in their `needs_you` until the plugin settles it with
+  `POST /v1/plugin-api/projects/{project}/notifications/settle` and `{"key": "..."}`, which answers `settled`, the
+  open items it closed (0 when none was).
 - **Codes.** 401: no live token, or the plugin was removed or turned off. 403: the project did not enable the plugin or
   grant `notifications:send` (checked at each call, against what the installed version still asks for). 422: a wrong
   body, or a `link` outside the plugin's pages and the project.

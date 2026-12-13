@@ -51,7 +51,7 @@ export function goalsHref(project: string, code?: string): Route {
 }
 
 export function decideHref(project: string): Route {
-  return `/p/${encodeURIComponent(project)}/decide` as Route;
+  return `/inbox?project=${encodeURIComponent(project)}` as Route;
 }
 
 export type ItemsFilter = {

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import re
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 from evo_agents.hub.runs import core as runs
 from evo_agents.hub.server.base.models import LOGIN_NAME, StrictModel
@@ -40,6 +40,11 @@ class PluginNoticeIn(StrictModel):
         max_length=MAX_KEY_CHARS,
         description="a second call of the plugin in the project with the same key creates nothing",
     )
+    ask: bool = Field(
+        False,
+        description="it asks the members to decide something: an open item of the Inbox's needs-decision group until "
+        "the plugin settles its key (POST .../notifications/settle); needs a key",
+    )
 
     @field_validator("to")
     @classmethod
@@ -63,6 +68,20 @@ class PluginNoticeIn(StrictModel):
         if key is not None and CONTROL.search(key):
             raise ValueError("the key has no control characters")
         return key
+
+    @model_validator(mode="after")
+    def _ask(self) -> PluginNoticeIn:
+        if self.ask and self.key is None:
+            raise ValueError("a notice that asks has a key, which settles it")
+        return self
+
+
+class PluginNoticeSettle(StrictModel):
+    key: str = Field(min_length=1, max_length=MAX_KEY_CHARS, description="the key of the notice that asked")
+
+
+class PluginNoticeSettled(BaseModel):
+    settled: int = Field(description="the open items of that key it settled: one per recipient, 0 when none was open")
 
 
 class PluginNoticeSent(BaseModel):

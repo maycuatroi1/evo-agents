@@ -210,7 +210,6 @@
     "hub": "Hub",
     "project": "Project",
     "overview": "Overview",
-    "decide": "Decisions",
     "problems": "Problems",
     "goals": "Goals",
     "loop": "Loop",
@@ -8339,6 +8338,7 @@
       "project": "Project",
       "allProjects": "All projects",
       "proposals": "Proposals",
+      "items": "To decide",
       "search": "Search notifications",
       "searchPlaceholder": "Search titles and text",
       "clearSearch": "Clear the search",
@@ -8438,7 +8438,8 @@
       "srs_adopt": "A plan holds use cases out of the Loop's builds",
       "tasks_assigned": "Task assigned to you",
       "rule_proposed": "An agent proposed a rule from your correction",
-      "channel_digest": "The digest of a chat channel"
+      "channel_digest": "The digest of a chat channel",
+      "decide_item": "Something waits for your decision"
     },
     "item": {
       "unread": "Unread",
@@ -8626,6 +8627,7 @@
     "markFailed": "Couldn't mark as read",
     "markedUnread": "Notification marked unread",
     "markUnreadFailed": "Couldn't mark unread",
+    "openItems": "{count, plural, one {# item waits for your decision} other {# items wait for your decision}}",
     "openProposals": "{count, plural, one {# proposal waits for an answer} other {# proposals wait for an answer}}",
     "proposal": {
       "title": "Proposal #{id}",

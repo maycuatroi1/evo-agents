@@ -4,7 +4,7 @@
 
 from __future__ import annotations
 
-from sqlalchemy import and_, exists, false, func, or_, select, update
+from sqlalchemy import and_, case, exists, false, func, literal, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from evo_agents.hub.runs import core as runs
@@ -43,6 +43,7 @@ def notification_rows():
         tables.decisions.c.state.label("decision_state"),
         stored.c.proposal_id,
         tables.proposals.c.state.label("proposal_state"),
+        item_state(stored).label("item_state"),
         stored.c.title,
         stored.c.body,
         stored.c.details,
@@ -57,6 +58,21 @@ async def notification(conn: AsyncConnection, notification_id: int) -> Notificat
     stored = notification_rows().where(tables.notifications.c.id == notification_id)
     (view,) = notifications_of((await conn.execute(stored)).all())
     return view
+
+
+def item(stored=None):
+    stored = tables.notifications if stored is None else stored
+    return and_(stored.c.kind == "notice", stored.c.details[runs.ITEM_KEY].astext.is_not(None))
+
+
+def open_item(stored=None):
+    stored = tables.notifications if stored is None else stored
+    return and_(item(stored), stored.c.details[runs.ITEM_SETTLED].astext.is_(None))
+
+
+def item_state(stored=None):
+    stored = tables.notifications if stored is None else stored
+    return case((open_item(stored), literal("open")), (item(stored), literal("settled")), else_=None)
 
 
 def visible(user_id: int):
@@ -82,7 +98,7 @@ def open_wait():
 
 
 def asks():
-    return or_(question(), open_proposal())
+    return or_(question(), open_proposal(), open_item())
 
 
 def asks_member(user_id, decisions=None):
@@ -109,7 +125,9 @@ def listed(
     found = [visible(user_id)]
     if unread:
         found.append(stored.c.read_at.is_(None))
-    if kind is not None:
+    if kind == runs.ITEM_FILTER:
+        found.append(item(stored))
+    elif kind is not None:
         found.append(stored.c.kind == kind)
     if project is not None:
         found.append(tables.projects.c.name == project)
@@ -124,7 +142,7 @@ def listed(
 
 
 async def page(conn: AsyncConnection, found: list, limit: int, offset: int) -> tuple[list[Notification], int]:
-    waiting = or_(open_decision(), open_proposal())
+    waiting = or_(open_decision(), open_proposal(), open_item())
     order = (func.coalesce(waiting, false()).desc(), tables.notifications.c.id.desc())
     listed_ = notification_rows().where(*found).order_by(*order).limit(limit).offset(offset)
     total = select(func.count()).select_from(shown()).where(*found)
@@ -139,6 +157,7 @@ def counts(user_id: int):
             func.count().filter(stored.c.read_at.is_(None)).label("unread"),
             func.count().filter(question()).label("open_decisions"),
             func.count().filter(open_proposal()).label("open_proposals"),
+            func.count().filter(open_item()).label("open_items"),
             func.count().filter(asks()).label("needs_you"),
             func.count().filter(open_wait()).label("waits"),
         )

@@ -5557,6 +5557,9 @@ once the transaction commits. Jobs:
   (`docs/workers.md`).
 - `hub.machine_notices`, every minute: sends the owner of the workers of a machine that stopped taking runs the
   notice `machine_stopped`, once a stop (`docs/workers.md`, When a machine stops taking runs).
+- `hub.inbox_items`, every minute: puts each item of a project's decision board in the Inbox of each member who may
+  decide it, once, as the notice that announced it or else a notice `decide_item`, and settles the item once the
+  board no longer shows it (`docs/notifications.md`, Items to decide).
 - `hub.deliver_notifications`, every minute and once each transaction that stores a notification commits: hands each
   notification delivery that is due to its channel's class, or to the sender of its push device, after the member's
   quiet hours on the channels they hold, and tries a failing one again with a backoff,

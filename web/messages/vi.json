@@ -210,7 +210,6 @@
     "hub": "Hub",
     "project": "Dự án",
     "overview": "Tổng quan",
-    "decide": "Quyết định",
     "problems": "Bài toán",
     "goals": "Goal",
     "loop": "Loop",
@@ -8339,6 +8338,7 @@
       "project": "Dự án",
       "allProjects": "Mọi dự án",
       "proposals": "Đề xuất",
+      "items": "Cần quyết định",
       "search": "Tìm thông báo",
       "searchPlaceholder": "Tìm trong tiêu đề và nội dung",
       "clearSearch": "Xoá ô tìm",
@@ -8438,7 +8438,8 @@
       "srs_adopt": "Một plan giữ use case ngoài các bản build của Loop",
       "tasks_assigned": "Được giao task",
       "rule_proposed": "Một agent đề xuất luật từ lần bạn sửa",
-      "channel_digest": "Bản tóm tắt của một kênh chat"
+      "channel_digest": "Bản tóm tắt của một kênh chat",
+      "decide_item": "Một việc chờ bạn quyết định"
     },
     "item": {
       "unread": "Chưa đọc",
@@ -8626,6 +8627,7 @@
     "markFailed": "Không đánh dấu đã đọc được",
     "markedUnread": "Đã đánh dấu thông báo là chưa đọc",
     "markUnreadFailed": "Không đánh dấu chưa đọc được",
+    "openItems": "{count, plural, other {# việc chờ bạn quyết định}}",
     "openProposals": "{count, plural, other {# đề xuất chờ trả lời}}",
     "proposal": {
       "title": "Đề xuất #{id}",

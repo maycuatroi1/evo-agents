@@ -136,8 +136,8 @@ test("the Decisions page gathers the three gates and the Loop's exceptions, and 
   await signInAs(reader);
 
   await open(page, decidePath(project));
-  await expect(main(page).getByRole("heading", { level: 1, name: "Decisions" })).toBeVisible();
-  await expect(page.getByTestId("nav-decide")).toHaveAttribute("aria-current", "page");
+  await expect(page).toHaveURL(`/inbox?project=${project}`);
+  await expect(main(page).getByRole("heading", { level: 1, name: "Inbox" })).toBeVisible();
   const groups = main(page).getByTestId("board-group");
   await expect(groups).toHaveCount(5);
   const group = (name: string) => main(page).locator(`[data-testid="board-group"][data-group="${name}"]`);

@@ -439,6 +439,7 @@ A notice needs no answer (`NOTICE_KINDS`):
 | `today` | the summary push of Today (Today and its summary push, below): a member with a push device, away from the hub for 8 hours, at their `digest_at` in their time zone, once a local day, when something changed since they last looked | the sentence of Today, which counts things and names none; no project; read when it is stored and delivered to the member's push devices alone, so the Inbox keeps a record and no channel repeats it |
 | `channel_digest` | what waited for the digest of one of the member's chat channels (Channel tiers, below), sent to that channel alone; no chat channel gets it by its tiers | what the digest gathered |
 | `chat_mention_bridge` | someone mentioned the member in a group chat bridged to a group of a chat channel (`docs/chat-bridges.md`), whose members read the message there already | as `chat_mention`; its hub tier on a chat channel is `off`, so the Inbox alone keeps it until the member chooses otherwise. A mention in a chat with a linked bridge (`chat_bridges`, of any kind) is this notice, whether a member or a run's agent wrote the message; a chat without one sends `chat_mention` |
+| `decide_item` | an item of the project's decision board that no other notice announced, to each member who may decide it (Items to decide, below), sent by `hub.inbox_items` | `item_key`, the board's `item` kind and `group`, `decided_by`, `work_item` and `refs`; `settled_at` once decided; a link to where it is decided |
 
 A worker sends only the first four (`runs.WORKER_NOTICE_KINDS`); the hub alone sends `curator_brief`,
 `curator_paused`, `release`, `merge_paused`, `loop_paused`, `goal_review`, `loop_brief`, `plugin_notice`, `author_waiting`, `pm_daily`,
@@ -453,6 +454,21 @@ branch and sends no notice.
 A core plugin adds kinds of its own (`notice_kinds` of its manifest, named with its table prefix, such as
 `tasks_assigned` of the hub feature tasks) and sends them through the core plugin API; they are notices like these,
 unread until the member opens them. `docs/plugin-notices.md` is how a plugin sends one.
+
+### Items to decide
+
+Every item of a project's decision board (goal, canvas and policy gates, the exceptions of the Loop's chain, blocked
+merge requests, SRS findings of level `decide`) is an open item in the Inbox of each member who may decide it. The job
+`hub.inbox_items` gathers the board every minute as each role and level of the project reads it, and keys each item
+by what waits (`details.item_key`, such as `board:{project_id}:merge_held:{merge request}`), so an item is in a
+member's Inbox once. The notice that announced it (`goal_review`, `canvas_baseline`, `builder_proposal`,
+`merge_paused`, `loop_paused`, `srs_adopt`, `srs_review`, a `merge_default_branch` that asks for a sample) takes the
+key; with none, a `decide_item` notice carries it. Once the board no longer shows the item, its notice gets
+`details.settled_at` and leaves the needs-decision group. A decision of the Loop or of a run is not an item: it is in
+the Inbox already as a decision. A plugin notice sent with `ask` is an item the plugin settles itself
+(`docs/plugins.md`, Notifications from a plugin). An open item counts in `needs_you` (`open_items` of
+`GET /v1/notifications/count`), and `kind=item` of `GET /v1/notifications` lists items, open and settled.
+`/p/{project}/decide` opens the Inbox filtered by the project.
 
 ### Notices that only report
 

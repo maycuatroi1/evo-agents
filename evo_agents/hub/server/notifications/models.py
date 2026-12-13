@@ -156,6 +156,11 @@ class Notification(BaseModel):
     proposal_state: Literal[review.PROPOSAL_STATES] | None = Field(  # pyright: ignore[reportInvalidTypeForm]
         None, description="the state of the proposal now, for a notification of kind proposal"
     )
+    item_state: Literal[runs.ITEM_STATES] | None = Field(  # pyright: ignore[reportInvalidTypeForm]
+        None,
+        description="a notice that asks the member to decide something kept elsewhere (details.item_key names it): "
+        "open until it is decided, settled after; null for any other notification",
+    )
     title: str
     body: str | None
     details: dict | None = Field(description="a notice's facts, such as the repo, branch and commits of a push")
@@ -185,7 +190,9 @@ def notifications_of(rows) -> list[Notification]:
 
 
 class NotificationList(BaseModel):
-    notifications: list[Notification] = Field(description="open decisions and proposals first, then newest first")
+    notifications: list[Notification] = Field(
+        description="open decisions, proposals and items to decide first, then newest first"
+    )
     total: int = Field(description="notifications that match the filters")
     limit: int
     offset: int
@@ -197,9 +204,15 @@ class NotificationCount(BaseModel):
         description="open decisions that ask the member, read or not; a wait, which asks nobody, is not one"
     )
     open_proposals: int = Field(0, description="proposals in the member's Inbox that wait for an answer, read or not")
+    open_items: int = Field(
+        0,
+        description="notices that ask the member to decide something kept elsewhere (a gate, a held merge request, an "
+        "SRS finding, a plugin's question) and stay open until it is decided",
+    )
     needs_you: int = Field(
         0,
-        description="what waits for the member's answer: open_decisions and open_proposals together. The one number "
+        description="what waits for the member's answer: open_decisions, open_proposals and open_items together. The "
+        "one number "
         "of every place that says what needs you: the Inbox in the menu, the bell, the Inbox page, Home, Today, the tab "
         "title and the app badge",
     )

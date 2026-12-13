@@ -56486,7 +56486,7 @@
             "notifications"
           ],
           "summary": "List Notifications",
-          "description": "The caller's notifications, open decisions and proposals first, then newest first.",
+          "description": "The caller's notifications, open decisions, proposals and items to decide first, then newest first.",
           "operationId": "list_notifications_v1_me_notifications_get",
           "parameters": [
             {
@@ -56511,7 +56511,8 @@
                     "enum": [
                       "decision",
                       "notice",
-                      "proposal"
+                      "proposal",
+                      "item"
                     ],
                     "type": "string"
                   },
@@ -56519,8 +56520,10 @@
                     "type": "null"
                   }
                 ],
+                "description": "only this kind; item: only the notices that ask you to decide something kept elsewhere",
                 "title": "Kind"
-              }
+              },
+              "description": "only this kind; item: only the notices that ask you to decide something kept elsewhere"
             },
             {
               "name": "project",
@@ -100329,6 +100332,80 @@
                 "application/json": {
                   "schema": {
                     "$ref": "#/components/schemas/PluginNoticeSent"
+                  }
+                }
+              }
+            },
+            "401": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Unauthorized"
+            },
+            "403": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Forbidden"
+            },
+            "422": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Unprocessable Entity"
+            }
+          }
+        }
+      },
+      "/v1/plugin-api/projects/{project}/notifications/settle": {
+        "post": {
+          "tags": [
+            "plugin api"
+          ],
+          "summary": "Settle Notice",
+          "description": "Settle the open items of a notice that asked (`ask` with `key`): what it asked was decided.",
+          "operationId": "settle_notice_v1_plugin_api_projects__project__notifications_settle_post",
+          "parameters": [
+            {
+              "name": "project",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "pattern": "^[a-z0-9][a-z0-9-]{0,99}$",
+                "title": "Project"
+              }
+            }
+          ],
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PluginNoticeSettle"
+                }
+              }
+            }
+          },
+          "responses": {
+            "200": {
+              "description": "Successful Response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/PluginNoticeSettled"
                   }
                 }
               }
@@ -167892,6 +167969,22 @@
               "title": "Proposal State",
               "description": "the state of the proposal now, for a notification of kind proposal"
             },
+            "item_state": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "enum": [
+                    "open",
+                    "settled"
+                  ]
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Item State",
+              "description": "a notice that asks the member to decide something kept elsewhere (details.item_key names it): open until it is decided, settled after; null for any other notification"
+            },
             "title": {
               "type": "string",
               "title": "Title"
@@ -168011,10 +168104,16 @@
               "description": "proposals in the member's Inbox that wait for an answer, read or not",
               "default": 0
             },
+            "open_items": {
+              "type": "integer",
+              "title": "Open Items",
+              "description": "notices that ask the member to decide something kept elsewhere (a gate, a held merge request, an SRS finding, a plugin's question) and stay open until it is decided",
+              "default": 0
+            },
             "needs_you": {
               "type": "integer",
               "title": "Needs You",
-              "description": "what waits for the member's answer: open_decisions and open_proposals together. The one number of every place that says what needs you: the Inbox in the menu, the bell, the Inbox page, Home, Today, the tab title and the app badge",
+              "description": "what waits for the member's answer: open_decisions, open_proposals and open_items together. The one number of every place that says what needs you: the Inbox in the menu, the bell, the Inbox page, Home, Today, the tab title and the app badge",
               "default": 0
             },
             "waits": {
@@ -168039,7 +168138,7 @@
               },
               "type": "array",
               "title": "Notifications",
-              "description": "open decisions and proposals first, then newest first"
+              "description": "open decisions, proposals and items to decide first, then newest first"
             },
             "total": {
               "type": "integer",
@@ -172507,7 +172606,7 @@
             "waiting_on_you": {
               "type": "integer",
               "title": "Waiting On You",
-              "description": "what waits for your answer, decisions and proposals: needs_you of GET /v1/me/notifications/count"
+              "description": "what waits for your answer, decisions, proposals and items to decide: needs_you of GET /v1/me/notifications/count"
             },
             "running": {
               "type": "integer",
@@ -176177,6 +176276,12 @@
               ],
               "title": "Key",
               "description": "a second call of the plugin in the project with the same key creates nothing"
+            },
+            "ask": {
+              "type": "boolean",
+              "title": "Ask",
+              "description": "it asks the members to decide something: an open item of the Inbox's needs-decision group until the plugin settles its key (POST .../notifications/settle); needs a key",
+              "default": false
             }
           },
           "additionalProperties": false,
@@ -176225,6 +176330,37 @@
             "duplicate"
           ],
           "title": "PluginNoticeSent"
+        },
+        "PluginNoticeSettle": {
+          "properties": {
+            "key": {
+              "type": "string",
+              "maxLength": 200,
+              "minLength": 1,
+              "title": "Key",
+              "description": "the key of the notice that asked"
+            }
+          },
+          "additionalProperties": false,
+          "type": "object",
+          "required": [
+            "key"
+          ],
+          "title": "PluginNoticeSettle"
+        },
+        "PluginNoticeSettled": {
+          "properties": {
+            "settled": {
+              "type": "integer",
+              "title": "Settled",
+              "description": "the open items of that key it settled: one per recipient, 0 when none was open"
+            }
+          },
+          "type": "object",
+          "required": [
+            "settled"
+          ],
+          "title": "PluginNoticeSettled"
         },
         "PluginPage": {
           "properties": {
@@ -210400,7 +210536,7 @@
             "needs_you_count": {
               "type": "integer",
               "title": "Needs You Count",
-              "description": "what waits for your answer, decisions and proposals: needs_you of GET /v1/me/notifications/count"
+              "description": "what waits for your answer, decisions, proposals and items to decide: needs_you of GET /v1/me/notifications/count"
             },
             "items": {
               "items": {

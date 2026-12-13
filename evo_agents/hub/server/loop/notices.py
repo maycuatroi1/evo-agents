@@ -95,7 +95,7 @@ def blocks(project: str, found: dict | None) -> list[str]:
         f"- work item #{entry['id']} ({entry['kind']}): {REASON_WORDS.get(entry['reason'], entry['reason'])}"
         for entry in found["listed"]
     ]
-    return [head, *(["\n".join(lines)] if lines else []), f"Decide on the decision board: {board_path(project)}."]
+    return [head, *(["\n".join(lines)] if lines else []), f"Decide in the Inbox: {board_path(project)}."]
 
 
 async def _holders(conn: AsyncConnection, project_id: int, user_ids, *, admins: bool = False) -> list[int]:
@@ -156,7 +156,7 @@ async def _goal_review(conn: AsyncConnection, project_id: int, project: str, loc
     late = sum(1 for row in active if row.deadline and row.deadline < today)
     body = "\n".join(
         [
-            f"Review the goals of project {project} for {month} on the decision board: an admin writes the next "
+            f"Review the goals of project {project} for {month} in the Inbox: an admin writes the next "
             "revision of a goal (`evo-agents hub goal set`), and a goal nobody changes stays as it is.",
             "",
             *await _goal_lines(conn, project_id, active, now, today),

@@ -25,7 +25,8 @@ ENDED_COUNTED = ("done", "failed", "lost")
 
 class OverviewCounts(BaseModel):
     waiting_on_you: int = Field(
-        description="what waits for your answer, decisions and proposals: needs_you of GET /v1/me/notifications/count"
+        description="what waits for your answer, decisions, proposals and items to decide: needs_you of GET "
+        "/v1/me/notifications/count"
     )
     running: int = Field(description=f"runs whose agent works: {', '.join(RUNNING_STATES)}")
     queued: int = Field(description="runs no worker has claimed yet")

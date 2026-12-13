@@ -22,6 +22,8 @@ export type DecisionOption = Schemas["DecisionOption"];
 export type AnswerRequest = Omit<Schemas["AnswerIn"], "as_rule"> & { as_rule?: boolean };
 
 export const NOTIFICATION_KINDS = ["decision", "notice", "proposal"] as const satisfies readonly NotificationKind[];
+export const INBOX_KINDS = [...NOTIFICATION_KINDS, "item"] as const;
+export type InboxKind = (typeof INBOX_KINDS)[number];
 export const NOTICE_KINDS = [
   "push_default_branch",
   "merge_default_branch",
@@ -71,6 +73,7 @@ export const NOTICE_KINDS = [
   "srs_adopt",
   "rule_proposed",
   "channel_digest",
+  "decide_item",
 ] as const satisfies readonly NoticeKind[];
 export const DECISION_STATES = ["open", "answered", "expired", "cancelled"] as const satisfies readonly DecisionState[];
 export const DECISION_CATEGORIES = [
@@ -97,7 +100,7 @@ export const INBOX_HREF = "/inbox" as Route;
 export { decisionHref, runHref };
 
 export type InboxQuery = {
-  kind: NotificationKind | null;
+  kind: InboxKind | null;
   project: string | null;
   unread: boolean;
   q: string;

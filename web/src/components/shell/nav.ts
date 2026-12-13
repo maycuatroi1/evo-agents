@@ -32,7 +32,6 @@ import {
   Server,
   Settings,
   Shield,
-  Signpost,
   Sparkles,
   Store,
   Tags,
@@ -51,7 +50,6 @@ export type NavLabel =
   | "today"
   | "inbox"
   | "overview"
-  | "decide"
   | "plans"
   | "runs"
   | "mergeQueue"
@@ -137,7 +135,6 @@ export const PROJECT_NAV: readonly ProjectNavItem[] = [
   { label: "overview", icon: FolderKanban, segment: "" },
   { label: "systems", icon: Workflow, segment: "systems", top: true },
   { label: "kg", icon: Network, segment: "kg", feature: "kg", top: true },
-  { label: "decide", icon: Signpost, segment: "decide" },
   { label: "signals", icon: RadioTower, segment: "signals", group: "business" },
   { label: "problems", icon: Bandage, segment: "problems", group: "business" },
   { label: "opportunities", icon: Telescope, segment: "opportunities", group: "business" },
