@@ -12,6 +12,7 @@ from fastapi import HTTPException
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
 from evo_agents.hub.blobs.core import BlobStore
+from evo_agents.hub.server import audit
 from evo_agents.hub.server.base.unit_of_work import UnitOfWork
 from evo_agents.hub.server.credentials.models.sealing import Sealer
 from evo_agents.hub.server.market.service.licenses import licence_problem
@@ -28,6 +29,7 @@ from evo_agents.hub.server.plugins.models.store import (
     NOTHING_PUBLISHED,
     Plugin,
     PluginDetail,
+    PluginLimitIn,
     PluginPublished,
     PluginPublishIn,
 )
@@ -146,6 +148,39 @@ async def remove(engine: AsyncEngine, user: Principal, name: str, hub_version: s
         result = await plugin(conn, name, hub_version)
         log.info("plugin removed", extra={"plugin": name})
         return result
+
+
+async def limit(engine: AsyncEngine, user: Principal, name: str, body: PluginLimitIn, hub_version: str) -> Plugin:
+    async with UnitOfWork(engine) as conn:
+        row = await repository.find(conn, name, lock=True)
+        if row is None:
+            raise not_found(name)
+        if row.project is not None:
+            raise HTTPException(
+                409, f"plugin {name} was installed for project {row.project} alone, which no other project sees"
+            )
+        ids = None
+        if body.projects is not None:
+            wanted = sorted(set(body.projects))
+            found = await repository.project_ids(conn, wanted)
+            unknown = [project for project in wanted if project not in found]
+            if unknown:
+                raise HTTPException(
+                    422,
+                    f"no project {', '.join(unknown)} on this hub: see `evo-agents hub project list`; nothing changed",
+                )
+            ids = [found[project] for project in wanted]
+        await repository.set_limited_to(conn, row.id, ids)
+        shown = "every project" if body.projects is None else ",".join(sorted(set(body.projects)))
+        await audit.record(
+            conn,
+            actor_id=user.user_id,
+            token_id=user.token_id,
+            action=audit.PLUGIN_LIMIT,
+            target=f"plugin:{name} {shown}",
+        )
+        log.info("plugin limited", extra={"plugin": name, "projects": body.projects})
+        return await plugin(conn, name, hub_version)
 
 
 async def backend_of(engine: AsyncEngine, name: str) -> BackendStatus:

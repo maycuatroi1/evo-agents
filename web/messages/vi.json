@@ -848,7 +848,9 @@
         "srs": "SRS",
         "tasks": "Task",
         "docs": "Tài liệu"
-      }
+      },
+      "needsConfig": "Cần cấu hình",
+      "missingFields": "Thiếu {fields}"
     }
   },
   "admin": {
@@ -10833,7 +10835,13 @@
       "versionLabel": "Phiên bản",
       "enabledAt": "Bật",
       "grantedAt": "Cấp",
-      "by": "Bởi {login}, <when></when>"
+      "by": "Bởi {login}, <when></when>",
+      "needsConfig": "Cần cấu hình",
+      "tabs": {
+        "label": "Danh sách plugin",
+        "installed": "Đã cài",
+        "discover": "Khám phá"
+      }
     },
     "page": {
       "metaTitle": "{page} | {plugin} | {project}",
@@ -10860,6 +10868,17 @@
       "add": "Thêm ghi chú",
       "adding": "Đang thêm",
       "added": "Đã thêm ghi chú"
+    },
+    "limit": {
+      "title": "Project",
+      "description": "Project bị bỏ ra không còn thấy, bật hay gọi plugin ngay lập tức; khi được hiện lại, các lần bật cũ quay về.",
+      "every": "Mọi project",
+      "listed": "Chỉ các project đã chọn",
+      "pickOne": "Chọn ít nhất một project.",
+      "save": "Lưu",
+      "saving": "Đang lưu",
+      "savedEvery": "{name} hiện cho mọi project",
+      "savedListed": "{name} hiện cho {count, plural, other {# project}}"
     }
   },
   "srs": {
@@ -14310,6 +14329,9 @@
         "paidOut": "Đã đánh dấu phần của {publisher} tháng {month} là đã trả",
         "payoutFailed": "Không đánh dấu được phần của {publisher} là đã trả"
       }
+    },
+    "noProject": {
+      "title": "Chưa có project để xem"
     }
   },
   "kgUpload": {

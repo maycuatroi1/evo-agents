@@ -848,7 +848,9 @@
         "srs": "SRS",
         "tasks": "Tasks",
         "docs": "Docs"
-      }
+      },
+      "needsConfig": "Needs configuration",
+      "missingFields": "Missing {fields}"
     }
   },
   "admin": {
@@ -10833,7 +10835,13 @@
       "versionLabel": "Version",
       "enabledAt": "Enabled",
       "grantedAt": "Granted",
-      "by": "By {login}, <when></when>"
+      "by": "By {login}, <when></when>",
+      "needsConfig": "Needs configuration",
+      "tabs": {
+        "label": "Plugin lists",
+        "installed": "Installed",
+        "discover": "Discover"
+      }
     },
     "page": {
       "metaTitle": "{page} | {plugin} | {project}",
@@ -10860,6 +10868,17 @@
       "add": "Add note",
       "adding": "Adding",
       "added": "Note added"
+    },
+    "limit": {
+      "title": "Projects",
+      "description": "Projects left out stop seeing, enabling and calling it at once; their enablements come back when it is shown to them again.",
+      "every": "Every project",
+      "listed": "Only the projects picked",
+      "pickOne": "Pick at least one project.",
+      "save": "Save",
+      "saving": "Saving",
+      "savedEvery": "{name} is shown to every project",
+      "savedListed": "{name} is shown to {count, plural, one {# project} other {# projects}}"
     }
   },
   "srs": {
@@ -14310,6 +14329,9 @@
         "paidOut": "Marked the share of {publisher} for {month} paid out",
         "payoutFailed": "Could not mark the share of {publisher} paid out"
       }
+    },
+    "noProject": {
+      "title": "No project to browse for"
     }
   },
   "kgUpload": {

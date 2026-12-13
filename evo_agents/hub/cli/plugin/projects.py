@@ -36,6 +36,7 @@ PROJECT_PLUGIN_KEYS = (
     "tier",
     "pages",
     "records_level",
+    "missing_config",
 )
 LAYER_KEYS = (
     "plugin",

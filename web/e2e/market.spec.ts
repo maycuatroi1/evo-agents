@@ -74,7 +74,8 @@ test("a hub admin adds a market, members browse it, and the admin installs, upgr
   await expect(sourceRow).toContainText("Northwind market");
 
   await page.goto("/market");
-  await expect(page.getByTestId("nav-market")).toHaveAttribute("aria-current", "page");
+  await expect(page).toHaveURL(/\/p\/[^/]+\/plugins\?tab=discover$/);
+  await expect(main(page).getByTestId("plugins-tab-discover")).toHaveAttribute("aria-selected", "true");
   const table = main(page).getByTestId("market-table");
   const free = table.locator(`[data-market-link="${seeded.plugin}"]`);
   const paid = table.locator(`[data-market-link="${seeded.plugin}-ledger"]`);

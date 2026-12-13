@@ -46,6 +46,7 @@ def plugin_tables(metadata: MetaData, runs: Table) -> tuple[Table, Table, Table,
         stamp("created_at"),
         Column("builtin", Boolean, nullable=False, server_default=false()),
         Column("project_id", BigInteger),
+        Column("limited_to", ARRAY(BigInteger)),
         ForeignKeyConstraint(["installed_by"], ["users.id"], ondelete="RESTRICT", name="plugins_installed_by_fkey"),
         ForeignKeyConstraint(["project_id"], ["projects.id"], ondelete="RESTRICT", name="plugins_project_id_fkey"),
         ForeignKeyConstraint(

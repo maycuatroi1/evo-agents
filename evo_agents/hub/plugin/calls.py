@@ -11,7 +11,7 @@ import math
 from dataclasses import dataclass
 from functools import cache
 
-from sqlalchemy import ARRAY, Text, literal, or_, select, union_all
+from sqlalchemy import ARRAY, Text, and_, any_, literal, or_, select, union_all
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
 from evo_agents.hub.api import host as host_api
@@ -168,6 +168,14 @@ def asked_for(manifest: dict) -> list[str]:
     return list(manifest.get("permissions") or [])
 
 
+def shown_in(project_id):
+    p = tables.plugins
+    return and_(
+        or_(p.c.project_id.is_(None), p.c.project_id == project_id),
+        or_(p.c.limited_to.is_(None), project_id == any_(p.c.limited_to)),
+    )
+
+
 def enablements():
     pp, p, projects = tables.project_plugins, tables.plugins, tables.projects
     every = literal(list(PERMISSIONS), ARRAY(Text))
@@ -199,7 +207,7 @@ def enabled_query():
         .join_from(e, p, p.c.id == e.c.plugin_id)
         .join(v, (v.c.plugin_id == p.c.id) & (v.c.version == p.c.installed_version))
         .join(projects, projects.c.id == e.c.project_id)
-        .where(p.c.disabled_reason.is_(None), or_(p.c.project_id.is_(None), p.c.project_id == e.c.project_id))
+        .where(p.c.disabled_reason.is_(None), shown_in(e.c.project_id))
     )
 
 

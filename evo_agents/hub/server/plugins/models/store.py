@@ -10,6 +10,7 @@ from typing import Annotated, Literal
 from fastapi import Path
 from pydantic import BaseModel, Field, model_validator
 
+from evo_agents.hub.server.base.models import PROJECT_NAME, StrictModel
 from evo_agents.plugins import signing
 from evo_agents.plugins.bundle import MAX_BUNDLE
 from evo_agents.plugins.manifest import PLUGIN_ID, TIERS, Manifest
@@ -74,6 +75,11 @@ class Plugin(BaseModel):
         description="the one project an admin of it installed the plugin for, which no other project sees or enables; "
         "null for a plugin the hub admins installed",
     )
+    limited_to: list[str] | None = Field(
+        None,
+        description="the projects a hub admin shows it to, by name: no other project sees, enables or calls it; null "
+        "for every project",
+    )
     created_at: datetime
 
 
@@ -98,6 +104,14 @@ class PluginPublishIn(BaseModel):
 
 class PluginInstallIn(BaseModel):
     version: str | None = Field(None, pattern=VERSION, description="default: the newest that runs on this hub")
+
+
+class PluginLimitIn(StrictModel):
+    projects: list[Annotated[str, Field(pattern=PROJECT_NAME)]] | None = Field(
+        max_length=500,
+        min_length=1,
+        description="the projects that see the plugin, by name; null shows it to every project again",
+    )
 
 
 class PluginPublished(BaseModel):

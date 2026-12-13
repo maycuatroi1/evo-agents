@@ -15,9 +15,11 @@ from evo_agents.hub.server import audit
 from evo_agents.hub.server.hub_admin.service import settings as hub_settings
 from evo_agents.hub.server.plugins.models.grants import PluginPermission, ProjectPlugin
 from evo_agents.hub.server.plugins.repository import grants as repository
+from evo_agents.hub.server.plugins.service.configs import stored_stacks
 from evo_agents.hub.server.plugins.service.pages import pages_of
 from evo_agents.hub.server.project_registry.models.projects import ProjectAccess
 from evo_agents.hub.server.security import Principal, holds
+from evo_agents.plugins import config as plugin_config
 from evo_agents.plugins.manifest import PERMISSION_TEXT, is_per_project
 
 log = logging.getLogger(__name__)
@@ -34,10 +36,23 @@ def check_admin(access: ProjectAccess, doing: str) -> None:
         raise HTTPException(403, f"{doing} needs the admin role on project {access.name}; you hold {held}")
 
 
-def view(row, project: str, secret: str | None) -> ProjectPlugin:
+async def missing_configs(conn: AsyncConnection, rows: list, project_id: int) -> dict[int, list[str]]:
+    enabled = [row for row in rows if row.enabled_id is not None and (row.manifest.get("config") or {}).get("required")]
+    stacks = await stored_stacks(conn, [row.id for row in enabled], project_id, None)
+    found = {}
+    for row in enabled:
+        schema = row.manifest["config"]
+        placed = plugin_config.merge(schema, stacks.get(row.id, [])).fields
+        found[row.id] = [name for name in schema["required"] if name not in placed]
+    return found
+
+
+def view(row, project: str, secret: str | None, missing: list[str] | None = None) -> ProjectPlugin:
     asked = asked_for(row.manifest)
     enabled = row.enabled_id is not None
     granted = list(effective_grant(row)) if enabled else []
+    missing = missing or []
+    pages = pages_of(row.manifest, row.name, project, row.sha256, enabled and not row.disabled_reason, secret)
     return ProjectPlugin(
         name=row.name,
         title=row.manifest.get("name") or row.name,
@@ -55,7 +70,8 @@ def view(row, project: str, secret: str | None) -> ProjectPlugin:
         granted=granted,
         pending=[name for name in asked if enabled and name not in granted],
         config_schema=row.manifest.get("config"),
-        pages=pages_of(row.manifest, row.name, project, row.sha256, enabled and not row.disabled_reason, secret),
+        pages=[page.model_copy(update={"menu": False}) for page in pages] if missing else pages,
+        missing_config=missing,
         enabled_by=row.enabled_by,
         enabled_at=row.enabled_at,
         granted_by=row.granted_by,
@@ -65,8 +81,9 @@ def view(row, project: str, secret: str | None) -> ProjectPlugin:
 
 
 async def list_project_plugins(conn: AsyncConnection, access: ProjectAccess, secret: str | None) -> list[ProjectPlugin]:
-    rows = await repository.project_rows(conn, access.project_id)
-    return [view(row, access.name, secret) for row in rows if is_per_project(row.manifest)]
+    rows = [row for row in await repository.project_rows(conn, access.project_id) if is_per_project(row.manifest)]
+    missing = await missing_configs(conn, rows, access.project_id)
+    return [view(row, access.name, secret, missing.get(row.id)) for row in rows]
 
 
 def not_installed(name: str) -> HTTPException:
@@ -93,7 +110,9 @@ async def installed_row(conn: AsyncConnection, access: ProjectAccess, name: str,
 
 
 async def project_plugin(conn: AsyncConnection, access: ProjectAccess, name: str, secret: str | None) -> ProjectPlugin:
-    return view(await installed_row(conn, access, name), access.name, secret)
+    row = await installed_row(conn, access, name)
+    missing = await missing_configs(conn, [row], access.project_id)
+    return view(row, access.name, secret, missing.get(row.id))
 
 
 def _target(access: ProjectAccess, row) -> str:

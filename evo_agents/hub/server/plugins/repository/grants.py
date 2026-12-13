@@ -3,10 +3,10 @@ enabled, and what it granted."""
 
 from __future__ import annotations
 
-from sqlalchemy import delete, insert, or_, select, update
+from sqlalchemy import delete, insert, select, update
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub.plugin.calls import effective_grant, enabled_query, enablements
+from evo_agents.hub.plugin.calls import effective_grant, enabled_query, enablements, shown_in
 from evo_agents.hub.tables import core as tables
 
 
@@ -32,7 +32,7 @@ def project_query(project_id: int):
             pp.c.records_level,
         )
         .join_from(p, v, (v.c.plugin_id == p.c.id) & (v.c.version == p.c.installed_version))
-        .where(or_(p.c.project_id.is_(None), p.c.project_id == project_id))
+        .where(shown_in(project_id))
         .outerjoin(e, (e.c.plugin_id == p.c.id) & (e.c.project_id == project_id))
         .outerjoin(pp, (pp.c.plugin_id == p.c.id) & (pp.c.project_id == project_id))
         .outerjoin(enabler, enabler.c.id == pp.c.enabled_by)

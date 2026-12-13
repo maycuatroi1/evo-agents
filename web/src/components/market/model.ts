@@ -20,8 +20,8 @@ export function parseFilters(params: { get: (name: string) => string | null }): 
   };
 }
 
-export function filtersSearch(filters: MarketFilters): string {
-  const params = new URLSearchParams();
+export function filtersSearch(filters: MarketFilters, first: Record<string, string> = {}): string {
+  const params = new URLSearchParams(first);
   if (filters.q) params.set("q", filters.q);
   if (filters.industry) params.set("industry", filters.industry);
   if (filters.category) params.set("category", filters.category);

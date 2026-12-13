@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
 
+import { menuPages } from "@/lib/plugin-pages";
+import type { PluginPage, ProjectPlugin } from "@/lib/plugin-queries";
+
 import {
   countText,
   HOME_NAV,
@@ -134,6 +137,51 @@ describe("nav", () => {
     expect(countText(1)).toBe("1");
     expect(countText(99)).toBe("99");
     expect(countText(100)).toBe("99+");
+  });
+});
+
+function boardPlugin(name: string, extra: Partial<ProjectPlugin> = {}): ProjectPlugin {
+  const board: PluginPage = {
+    name: "board",
+    title: "Board",
+    description: "",
+    icon: "puzzle",
+    menu: true,
+    native: false,
+    url: `/v1/plugin-ui/p/demo/1.a/${name}.html`,
+  };
+  return {
+    name,
+    title: name,
+    description: "",
+    tier: "isolated",
+    publisher: "acme",
+    version: "1.0.0",
+    state: "installed",
+    disabled_reason: null,
+    enabled: true,
+    builtin: false,
+    permissions: [],
+    granted: [],
+    pending: [],
+    config_schema: null,
+    pages: [board],
+    enabled_by: null,
+    enabled_at: null,
+    granted_by: null,
+    granted_at: null,
+    ...extra,
+  };
+}
+
+describe("plugin menu", () => {
+  it("gives an enabled plugin missing a required config field no page until the field is set", () => {
+    const plugins = [
+      boardPlugin("ready", { missing_config: [] }),
+      boardPlugin("unset", { missing_config: ["token"] }),
+      boardPlugin("older"),
+    ];
+    expect(menuPages(plugins).map(({ plugin }) => plugin.name)).toEqual(["ready", "older"]);
   });
 });
 

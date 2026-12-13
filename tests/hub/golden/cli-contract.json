@@ -20469,7 +20469,8 @@
           "description",
           "tier",
           "pages",
-          "records_level"
+          "records_level",
+          "missing_config"
         ],
         "schema": "ProjectPlugin"
       }
@@ -20540,7 +20541,8 @@
           "description",
           "tier",
           "pages",
-          "records_level"
+          "records_level",
+          "missing_config"
         ],
         "schema": "ProjectPlugin"
       }
@@ -20619,6 +20621,7 @@
           "latest_version",
           "upgrade_to",
           "project",
+          "limited_to",
           "created_at",
           "title",
           "description",
@@ -20636,6 +20639,65 @@
             "schema": "MarketInstalled"
           }
         }
+      }
+    },
+    "hub plugin limit": {
+      "positionals": [
+        {
+          "name": "name",
+          "metavar": "NAME",
+          "value": "string",
+          "required": true,
+          "repeatable": false
+        }
+      ],
+      "options": [
+        {
+          "flags": [
+            "--project"
+          ],
+          "value": "string",
+          "required": false,
+          "repeatable": true
+        },
+        {
+          "flags": [
+            "--all"
+          ],
+          "value": null,
+          "required": false,
+          "repeatable": false
+        },
+        {
+          "flags": [
+            "--json"
+          ],
+          "value": null,
+          "required": false,
+          "repeatable": false
+        }
+      ],
+      "json": {
+        "kind": "object",
+        "keys": [
+          "name",
+          "publisher",
+          "state",
+          "installed_version",
+          "installed_by",
+          "installed_at",
+          "disabled_reason",
+          "disabled_at",
+          "latest_version",
+          "upgrade_to",
+          "project",
+          "limited_to",
+          "created_at",
+          "title",
+          "description",
+          "tier"
+        ],
+        "schema": "Plugin"
       }
     },
     "hub plugin list": {
@@ -20672,6 +20734,7 @@
           "latest_version",
           "upgrade_to",
           "project",
+          "limited_to",
           "created_at",
           "title",
           "description",
@@ -20701,7 +20764,8 @@
               "description",
               "tier",
               "pages",
-              "records_level"
+              "records_level",
+              "missing_config"
             ],
             "schema": "ProjectPlugin"
           }
@@ -20891,6 +20955,7 @@
           "latest_version",
           "upgrade_to",
           "project",
+          "limited_to",
           "created_at",
           "title",
           "description",
@@ -21002,6 +21067,7 @@
           "latest_version",
           "upgrade_to",
           "project",
+          "limited_to",
           "created_at",
           "title",
           "description",
@@ -21054,6 +21120,7 @@
           "latest_version",
           "upgrade_to",
           "project",
+          "limited_to",
           "created_at",
           "title",
           "description",
@@ -110840,6 +110907,112 @@
           }
         }
       },
+      "/v1/plugins/{name}/projects": {
+        "put": {
+          "tags": [
+            "plugins"
+          ],
+          "summary": "Limit Plugin",
+          "description": "Show plugin ``name`` to the projects listed alone, or to every project again: a project left out no longer sees\nit in its catalog, its menu or the API, and what it enabled stays to come back with it.",
+          "operationId": "limit_plugin_v1_plugins__name__projects_put",
+          "parameters": [
+            {
+              "name": "name",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9-]{0,62}$",
+                "description": "the plugin's id, as its manifest gives it",
+                "title": "Name"
+              },
+              "description": "the plugin's id, as its manifest gives it"
+            }
+          ],
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PluginLimitIn"
+                }
+              }
+            }
+          },
+          "responses": {
+            "200": {
+              "description": "Successful Response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Plugin"
+                  }
+                }
+              }
+            },
+            "401": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Unauthorized"
+            },
+            "403": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Forbidden"
+            },
+            "404": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Not Found"
+            },
+            "409": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Conflict"
+            },
+            "422": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Unprocessable Entity"
+            },
+            "503": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Service Unavailable"
+            }
+          }
+        }
+      },
       "/v1/plugins/{name}/backend": {
         "get": {
           "tags": [
@@ -112330,7 +112503,7 @@
             "market"
           ],
           "summary": "Market",
-          "description": "The plugins of every market this hub reads, by market then as each lists them; filtered by the words of\n``q`` (in the id, name, description and publisher), an industry, a category and a market.",
+          "description": "The plugins of every market this hub reads, by market then as each lists them; filtered by the words of\n``q`` (in the id, name, description and publisher), an industry, a category and a market. With ``project``, a\nplugin the hub shows to other projects alone is left out.",
           "operationId": "market_v1_market_get",
           "parameters": [
             {
@@ -112399,6 +112572,23 @@
                   }
                 ],
                 "title": "Source"
+              }
+            },
+            {
+              "name": "project",
+              "in": "query",
+              "required": false,
+              "schema": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "pattern": "^[a-z0-9][a-z0-9-]{0,99}$"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Project"
               }
             }
           ],
@@ -177316,6 +177506,21 @@
               "title": "Project",
               "description": "the one project an admin of it installed the plugin for, which no other project sees or enables; null for a plugin the hub admins installed"
             },
+            "limited_to": {
+              "anyOf": [
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Limited To",
+              "description": "the projects a hub admin shows it to, by name: no other project sees, enables or calls it; null for every project"
+            },
             "created_at": {
               "type": "string",
               "format": "date-time",
@@ -177855,6 +178060,21 @@
               "title": "Project",
               "description": "the one project an admin of it installed the plugin for, which no other project sees or enables; null for a plugin the hub admins installed"
             },
+            "limited_to": {
+              "anyOf": [
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Limited To",
+              "description": "the projects a hub admin shows it to, by name: no other project sees, enables or calls it; null for every project"
+            },
             "created_at": {
               "type": "string",
               "format": "date-time",
@@ -177947,6 +178167,34 @@
           },
           "type": "object",
           "title": "PluginInstallIn"
+        },
+        "PluginLimitIn": {
+          "properties": {
+            "projects": {
+              "anyOf": [
+                {
+                  "items": {
+                    "type": "string",
+                    "pattern": "^[a-z0-9][a-z0-9-]{0,99}$"
+                  },
+                  "type": "array",
+                  "maxItems": 500,
+                  "minItems": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Projects",
+              "description": "the projects that see the plugin, by name; null shows it to every project again"
+            }
+          },
+          "additionalProperties": false,
+          "type": "object",
+          "required": [
+            "projects"
+          ],
+          "title": "PluginLimitIn"
         },
         "PluginMessageIn": {
           "properties": {
@@ -184998,7 +185246,15 @@
               },
               "type": "array",
               "title": "Pages",
-              "description": "the pages it adds to the project's part of the web"
+              "description": "the pages it adds to the project's part of the web; the menu lists none while missing_config names a field"
+            },
+            "missing_config": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array",
+              "title": "Missing Config",
+              "description": "the fields its config requires that no layer of the hub or the project sets, while enabled: a project admin sets them before the menu lists its pages"
             },
             "enabled_by": {
               "anyOf": [

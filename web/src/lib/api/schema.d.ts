@@ -13477,6 +13477,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/plugins/{name}/projects": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Limit Plugin
+         * @description Show plugin ``name`` to the projects listed alone, or to every project again: a project left out no longer sees
+         *     it in its catalog, its menu or the API, and what it enabled stays to come back with it.
+         */
+        put: operations["limit_plugin_v1_plugins__name__projects_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/plugins/{name}/backend": {
         parameters: {
             query?: never;
@@ -13802,7 +13823,8 @@ export interface paths {
         /**
          * Market
          * @description The plugins of every market this hub reads, by market then as each lists them; filtered by the words of
-         *     ``q`` (in the id, name, description and publisher), an industry, a category and a market.
+         *     ``q`` (in the id, name, description and publisher), an industry, a category and a market. With ``project``, a
+         *     plugin the hub shows to other projects alone is left out.
          */
         get: operations["market_v1_market_get"];
         put?: never;
@@ -38750,6 +38772,11 @@ export interface components {
              */
             project?: string | null;
             /**
+             * Limited To
+             * @description the projects a hub admin shows it to, by name: no other project sees, enables or calls it; null for every project
+             */
+            limited_to?: string[] | null;
+            /**
              * Created At
              * Format: date-time
              */
@@ -38984,6 +39011,11 @@ export interface components {
              */
             project?: string | null;
             /**
+             * Limited To
+             * @description the projects a hub admin shows it to, by name: no other project sees, enables or calls it; null for every project
+             */
+            limited_to?: string[] | null;
+            /**
              * Created At
              * Format: date-time
              */
@@ -39021,6 +39053,14 @@ export interface components {
              * @description default: the newest that runs on this hub
              */
             version?: string | null;
+        };
+        /** PluginLimitIn */
+        PluginLimitIn: {
+            /**
+             * Projects
+             * @description the projects that see the plugin, by name; null shows it to every project again
+             */
+            projects: string[] | null;
         };
         /**
          * PluginMessageIn
@@ -42295,9 +42335,14 @@ export interface components {
             } | null;
             /**
              * Pages
-             * @description the pages it adds to the project's part of the web
+             * @description the pages it adds to the project's part of the web; the menu lists none while missing_config names a field
              */
             pages: components["schemas"]["PluginPage"][];
+            /**
+             * Missing Config
+             * @description the fields its config requires that no layer of the hub or the project sets, while enabled: a project admin sets them before the menu lists its pages
+             */
+            missing_config?: string[];
             /** Enabled By */
             enabled_by: string | null;
             /** Enabled At */
@@ -109108,6 +109153,87 @@ export interface operations {
             };
         };
     };
+    limit_plugin_v1_plugins__name__projects_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description the plugin's id, as its manifest gives it */
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PluginLimitIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Plugin"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
     plugin_backend_v1_plugins__name__backend_get: {
         parameters: {
             query?: never;
@@ -110279,6 +110405,7 @@ export interface operations {
                 industry?: string | null;
                 category?: string | null;
                 source?: number | null;
+                project?: string | null;
             };
             header?: never;
             path?: never;

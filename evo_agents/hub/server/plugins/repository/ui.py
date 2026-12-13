@@ -5,6 +5,7 @@ from __future__ import annotations
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncConnection
 
+from evo_agents.hub.plugin.calls import shown_in
 from evo_agents.hub.tables import core as tables
 
 
@@ -15,7 +16,7 @@ def enabled_version_query():
         .join_from(p, v, (v.c.plugin_id == p.c.id) & (v.c.version == p.c.installed_version))
         .join(pp, pp.c.plugin_id == p.c.id)
         .join(pr, pr.c.id == pp.c.project_id)
-        .where(p.c.disabled_reason.is_(None))
+        .where(p.c.disabled_reason.is_(None), shown_in(pr.c.id))
     )
 
 

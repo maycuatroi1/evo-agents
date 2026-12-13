@@ -84,6 +84,23 @@ export function useStoreAction() {
   });
 }
 
+export function useLimitPlugin() {
+  const queryClient = useQueryClient();
+  const refresh = useRefresh();
+  return useMutation({
+    mutationFn: async ({ name, projects }: { name: string; projects: string[] | null }) => {
+      const api = browserApi();
+      const headers = await csrfHeaders(api);
+      return call(api.PUT("/v1/plugins/{name}/projects", { params: { path: { name } }, body: { projects }, headers }));
+    },
+    onError: signInAgainOn401,
+    onSettled: () => {
+      refresh(null);
+      void queryClient.invalidateQueries({ queryKey: ["market"] });
+    },
+  });
+}
+
 export function useEnablePlugin(project: string) {
   const refresh = useRefresh();
   return useMutation({
