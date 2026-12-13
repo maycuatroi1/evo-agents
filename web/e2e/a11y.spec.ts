@@ -394,9 +394,9 @@ const PAGES: Entry[] = [
     },
   },
   {
-    name: "project overview",
+    name: "project settings",
     open: async ({ page, me }) => {
-      await page.goto(`/p/${me.projects[0]}`);
+      await page.goto(`/p/${me.projects[0]}/settings`);
       await expect(page.getByTestId("label-ladder")).toBeVisible();
     },
   },

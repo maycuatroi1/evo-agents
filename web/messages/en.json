@@ -788,6 +788,67 @@
       "turnedOn": "Images of tools' results are kept",
       "turnedOff": "Images of tools' results are no longer kept",
       "failed": "Couldn't switch the images of tools' results"
+    },
+    "settings": "Settings"
+  },
+  "projectStatus": {
+    "open": "Open {label}",
+    "figures": {
+      "running": "Running",
+      "blocked": "Blocked",
+      "needsYou": "Needs you",
+      "failed": "Failed in {days} days",
+      "failedOf": "of {ended, number} runs"
+    },
+    "goals": {
+      "title": "Goals",
+      "empty": "No active goal. Set one with evo-agents hub goal set.",
+      "goal": "Goal",
+      "progress": "Progress",
+      "status": "Status"
+    },
+    "work": {
+      "running": "Running",
+      "blocked": "Blocked",
+      "item": "Work",
+      "goal": "Goal",
+      "state": "State",
+      "waitingFor": "Waiting for"
+    },
+    "asks": {
+      "title": "Needs you",
+      "question": "Question",
+      "source": "From",
+      "asked": "Asked"
+    }
+  },
+  "projectSettings": {
+    "meta": "Settings of {project}",
+    "title": "{project} settings",
+    "admin": {
+      "title": "Project tools",
+      "plugins": "Plugins",
+      "pluginsCount": "{enabled, number} on of {total, number}",
+      "browser": "Browser identities",
+      "browserCount": "{count, plural, one {# identity} other {# identities}}",
+      "cron": "Cron jobs",
+      "cronCount": "{count, plural, one {# job} other {# jobs}}, {paused, number} paused",
+      "features": "Features",
+      "featuresNone": "None changed for this project",
+      "featureState": "{name} {state}",
+      "on": "on",
+      "off": "off",
+      "featureNames": {
+        "chats": "Chats",
+        "curator": "Curator",
+        "kg": "Knowledge graph",
+        "market": "Market",
+        "seller": "Seller",
+        "canvas": "Canvas",
+        "srs": "SRS",
+        "tasks": "Tasks",
+        "docs": "Docs"
+      }
     }
   },
   "admin": {

@@ -38,7 +38,7 @@ test.describe("screenshots", () => {
       await expect(page.locator("#main").getByTestId("home-projects")).toBeVisible();
       await page.screenshot({ path: path.join(dir!, `shell-home-${scheme}.png`) });
       await page.goto(`/p/${main}`);
-      await expect(page.getByTestId("label-ladder")).toBeVisible();
+      await expect(page.getByTestId("project-figures")).toBeVisible();
       await page.screenshot({ path: path.join(dir!, `shell-project-${scheme}.png`), fullPage: true });
       await page.setViewportSize({ width: 375, height: 812 });
       await page.goto("/today");

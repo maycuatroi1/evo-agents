@@ -382,7 +382,7 @@ test("an agent's message in a group chat carries the files its run sent", async 
 test("an admin of the project switches the images of tools' results off, and a reader sees the switch only", async ({ page, member, admin, signInAs }) => {
   const me = await member([{ role: "admin", maxLevel: "internal" }]);
   const project = me.projects[0];
-  await open(page, `/p/${project}`);
+  await open(page, `/p/${project}/settings`);
   const card = main(page).getByTestId("project-output-settings");
   await expect(card.getByTestId("project-output-limits")).toContainText("500 files");
   const toggle = card.getByTestId("project-tool-images");
@@ -395,7 +395,7 @@ test("an admin of the project switches the images of tools' results off, and a r
   await admin.grant(project, reader.login, "reader", "internal");
   await signOut(page);
   await signInAs(reader);
-  await open(page, `/p/${project}`);
+  await open(page, `/p/${project}/settings`);
   await expect(main(page).getByTestId("project-tool-images")).toBeDisabled();
   await expect(main(page).getByTestId("project-tool-images")).toHaveAttribute("aria-checked", "false");
 });
