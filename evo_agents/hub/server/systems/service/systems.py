@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from sqlalchemy.ext.asyncio import AsyncEngine
 
-from evo_agents.hub.server import audit
+from evo_agents.hub.server import audit, sandbox
 from evo_agents.hub.server.base.auditor import Auditor
 from evo_agents.hub.server.base.errors import Forbidden, NotFound, Unprocessable
 from evo_agents.hub.server.base.unit_of_work import UnitOfWork
@@ -27,6 +27,7 @@ from evo_agents.hub.server.systems.models.systems import (
 )
 from evo_agents.hub.server.systems.repository import store as system_store
 from evo_agents.hub.system import spec as system_spec
+from evo_agents.hub.tables import core as tables
 
 
 def reader_only(access: ProjectAccess) -> None:
@@ -127,22 +128,28 @@ async def write_spec(
     return revision
 
 
-async def listed(conn, user: Principal, project: str) -> list[SystemSummary]:
+def summary(s: system_store.System) -> SystemSummary:
+    return SystemSummary(
+        slug=s.slug,
+        name=s.name,
+        revision=s.revision,
+        entry_agent=system_spec.entry_agent(s.spec),
+        nodes=len(s.spec.get("nodes") or ()),
+        edges=len(s.spec.get("edges") or ()),
+        updated_by=s.updated_by,
+        updated_at=s.updated_at,
+        default=s.is_default,
+        sandboxed_at=s.sandboxed_at,
+        sandboxed_by=s.sandboxed_by,
+    )
+
+
+async def listed(conn, user: Principal, project: str, shown: bool | None = None) -> list[SystemSummary]:
     access = await reader(conn, user, project)
-    return [
-        SystemSummary(
-            slug=s.slug,
-            name=s.name,
-            revision=s.revision,
-            entry_agent=system_spec.entry_agent(s.spec),
-            nodes=len(s.spec.get("nodes") or ()),
-            edges=len(s.spec.get("edges") or ()),
-            updated_by=s.updated_by,
-            updated_at=s.updated_at,
-            default=s.is_default,
-        )
-        for s in await system_store.listed(conn, access.project_id)
-    ]
+    held = await system_store.listed(conn, access.project_id)
+    if not await sandbox.shows(conn, user, shown):
+        held = [s for s in held if s.sandboxed_at is None]
+    return [summary(s) for s in held]
 
 
 async def validated(conn, user: Principal, project: str, body: SystemCheck) -> SystemChecked:
@@ -230,3 +237,18 @@ async def delete(engine: AsyncEngine, user: Principal, project: str, slug: str) 
         await system_store.remove(conn, held.id)
         await record(conn, user, access, audit.SYSTEM_DELETE, slug, held.revision)
         return SystemDeleted(project=project, deleted=slug)
+
+
+async def set_sandboxed(
+    engine: AsyncEngine, user: Principal, project: str, slug: str, sandboxed: bool
+) -> SystemSummary:
+    async with UnitOfWork(engine) as conn:
+        access = await project_access(conn, user, project)
+        admin_only(access, "flagging as sandbox")
+        held = await held_system(conn, access, slug, lock=True)
+        target = f"{access.name} system={slug}"
+        if await sandbox.mark(
+            conn, user, tables.agent_systems, held.id, sandboxed, target=target, project_id=access.project_id
+        ):
+            held = await held_system(conn, access, slug)
+        return summary(held)

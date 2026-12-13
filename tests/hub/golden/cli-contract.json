@@ -2583,7 +2583,9 @@
           "created_by",
           "created_at",
           "updated_at",
-          "deleted_at"
+          "deleted_at",
+          "sandboxed_at",
+          "sandboxed_by"
         ],
         "schema": "Agent"
       }
@@ -2733,7 +2735,9 @@
           "created_by",
           "created_at",
           "updated_at",
-          "deleted_at"
+          "deleted_at",
+          "sandboxed_at",
+          "sandboxed_by"
         ],
         "schema": "Agent"
       }
@@ -2789,7 +2793,9 @@
           "created_by",
           "created_at",
           "updated_at",
-          "deleted_at"
+          "deleted_at",
+          "sandboxed_at",
+          "sandboxed_by"
         ],
         "schema": "Agent"
       }
@@ -2981,7 +2987,9 @@
           "created_by",
           "created_at",
           "updated_at",
-          "deleted_at"
+          "deleted_at",
+          "sandboxed_at",
+          "sandboxed_by"
         ],
         "schema": "Agent"
       }
@@ -2992,6 +3000,14 @@
         {
           "flags": [
             "--deleted"
+          ],
+          "value": null,
+          "required": false,
+          "repeatable": false
+        },
+        {
+          "flags": [
+            "--sandbox"
           ],
           "value": null,
           "required": false,
@@ -3037,7 +3053,75 @@
           "created_by",
           "created_at",
           "updated_at",
-          "deleted_at"
+          "deleted_at",
+          "sandboxed_at",
+          "sandboxed_by"
+        ],
+        "schema": "Agent"
+      }
+    },
+    "hub agent sandbox": {
+      "positionals": [
+        {
+          "name": "handle",
+          "metavar": "HANDLE",
+          "value": "string",
+          "required": true,
+          "repeatable": false
+        }
+      ],
+      "options": [
+        {
+          "flags": [
+            "--project"
+          ],
+          "value": "string",
+          "required": false,
+          "repeatable": false
+        },
+        {
+          "flags": [
+            "--off"
+          ],
+          "value": null,
+          "required": false,
+          "repeatable": false
+        },
+        {
+          "flags": [
+            "--json"
+          ],
+          "value": null,
+          "required": false,
+          "repeatable": false
+        }
+      ],
+      "json": {
+        "kind": "object",
+        "keys": [
+          "handle",
+          "project",
+          "name",
+          "description",
+          "instructions",
+          "color",
+          "icon_url",
+          "avatar_sha256",
+          "starters",
+          "runs_on",
+          "is_default",
+          "permissions",
+          "restricted",
+          "packs",
+          "home_pool",
+          "account_pool",
+          "version",
+          "created_by",
+          "created_at",
+          "updated_at",
+          "deleted_at",
+          "sandboxed_at",
+          "sandboxed_by"
         ],
         "schema": "Agent"
       }
@@ -3093,7 +3177,9 @@
           "created_by",
           "created_at",
           "updated_at",
-          "deleted_at"
+          "deleted_at",
+          "sandboxed_at",
+          "sandboxed_by"
         ],
         "schema": "Agent"
       }
@@ -9478,6 +9564,54 @@
       ],
       "json": null
     },
+    "hub docs archive": {
+      "positionals": [
+        {
+          "name": "slug",
+          "metavar": "SLUG",
+          "value": "string",
+          "required": true,
+          "repeatable": false
+        }
+      ],
+      "options": [
+        {
+          "flags": [
+            "--project"
+          ],
+          "value": "string",
+          "required": true,
+          "repeatable": false
+        },
+        {
+          "flags": [
+            "--json"
+          ],
+          "value": null,
+          "required": false,
+          "repeatable": false
+        }
+      ],
+      "json": {
+        "kind": "object",
+        "keys": [
+          "slug",
+          "title",
+          "latest_version",
+          "label",
+          "created_by",
+          "created_at",
+          "updated_by",
+          "updated_at",
+          "format",
+          "archived_at",
+          "archived_by",
+          "sandboxed_at",
+          "sandboxed_by"
+        ],
+        "schema": "DocsDocumentSummary"
+      }
+    },
     "hub docs history": {
       "positionals": [
         {
@@ -9532,6 +9666,22 @@
         },
         {
           "flags": [
+            "--all"
+          ],
+          "value": null,
+          "required": false,
+          "repeatable": false
+        },
+        {
+          "flags": [
+            "--sandbox"
+          ],
+          "value": null,
+          "required": false,
+          "repeatable": false
+        },
+        {
+          "flags": [
             "--json"
           ],
           "value": null,
@@ -9550,7 +9700,11 @@
           "created_at",
           "updated_by",
           "updated_at",
-          "format"
+          "format",
+          "archived_at",
+          "archived_by",
+          "sandboxed_at",
+          "sandboxed_by"
         ],
         "schema": "DocsDocumentSummary"
       }
@@ -9635,6 +9789,62 @@
         "schema": "DocsSaved"
       }
     },
+    "hub docs sandbox": {
+      "positionals": [
+        {
+          "name": "slug",
+          "metavar": "SLUG",
+          "value": "string",
+          "required": true,
+          "repeatable": false
+        }
+      ],
+      "options": [
+        {
+          "flags": [
+            "--project"
+          ],
+          "value": "string",
+          "required": true,
+          "repeatable": false
+        },
+        {
+          "flags": [
+            "--off"
+          ],
+          "value": null,
+          "required": false,
+          "repeatable": false
+        },
+        {
+          "flags": [
+            "--json"
+          ],
+          "value": null,
+          "required": false,
+          "repeatable": false
+        }
+      ],
+      "json": {
+        "kind": "object",
+        "keys": [
+          "slug",
+          "title",
+          "latest_version",
+          "label",
+          "created_by",
+          "created_at",
+          "updated_by",
+          "updated_at",
+          "format",
+          "archived_at",
+          "archived_by",
+          "sandboxed_at",
+          "sandboxed_by"
+        ],
+        "schema": "DocsDocumentSummary"
+      }
+    },
     "hub docs show": {
       "positionals": [
         {
@@ -9691,10 +9901,62 @@
           "updated_by",
           "updated_at",
           "format",
+          "archived_at",
+          "archived_by",
+          "sandboxed_at",
+          "sandboxed_by",
           "versions",
           "shown"
         ],
         "schema": "DocsDocument"
+      }
+    },
+    "hub docs unarchive": {
+      "positionals": [
+        {
+          "name": "slug",
+          "metavar": "SLUG",
+          "value": "string",
+          "required": true,
+          "repeatable": false
+        }
+      ],
+      "options": [
+        {
+          "flags": [
+            "--project"
+          ],
+          "value": "string",
+          "required": true,
+          "repeatable": false
+        },
+        {
+          "flags": [
+            "--json"
+          ],
+          "value": null,
+          "required": false,
+          "repeatable": false
+        }
+      ],
+      "json": {
+        "kind": "object",
+        "keys": [
+          "slug",
+          "title",
+          "latest_version",
+          "label",
+          "created_by",
+          "created_at",
+          "updated_by",
+          "updated_at",
+          "format",
+          "archived_at",
+          "archived_by",
+          "sandboxed_at",
+          "sandboxed_by"
+        ],
+        "schema": "DocsDocumentSummary"
       }
     },
     "hub editorial export": {
@@ -18280,7 +18542,9 @@
           "ended_at",
           "ceiling",
           "effective",
-          "source"
+          "source",
+          "sandboxed_at",
+          "sandboxed_by"
         ],
         "schema": "OrgSeatView"
       }
@@ -18425,7 +18689,9 @@
           "ended_at",
           "ceiling",
           "effective",
-          "source"
+          "source",
+          "sandboxed_at",
+          "sandboxed_by"
         ],
         "schema": "OrgSeatView"
       }
@@ -18500,7 +18766,94 @@
           "ended_at",
           "ceiling",
           "effective",
-          "source"
+          "source",
+          "sandboxed_at",
+          "sandboxed_by"
+        ],
+        "schema": "OrgSeatView"
+      }
+    },
+    "hub org seat sandbox": {
+      "positionals": [
+        {
+          "name": "login",
+          "metavar": "LOGIN",
+          "value": "string",
+          "required": false,
+          "repeatable": false
+        }
+      ],
+      "options": [
+        {
+          "flags": [
+            "--seat"
+          ],
+          "value": "integer",
+          "required": false,
+          "repeatable": false
+        },
+        {
+          "flags": [
+            "--agent"
+          ],
+          "value": "string",
+          "required": false,
+          "repeatable": false
+        },
+        {
+          "flags": [
+            "--project"
+          ],
+          "value": "string",
+          "required": false,
+          "repeatable": false
+        },
+        {
+          "flags": [
+            "--unit"
+          ],
+          "value": "string",
+          "required": false,
+          "repeatable": false
+        },
+        {
+          "flags": [
+            "--off"
+          ],
+          "value": null,
+          "required": false,
+          "repeatable": false
+        },
+        {
+          "flags": [
+            "--json"
+          ],
+          "value": null,
+          "required": false,
+          "repeatable": false
+        }
+      ],
+      "json": {
+        "kind": "object",
+        "keys": [
+          "id",
+          "unit",
+          "login",
+          "agent",
+          "project",
+          "role",
+          "primary",
+          "reports_to",
+          "reports_to_seat",
+          "sponsor",
+          "starts_on",
+          "ends_on",
+          "ended_at",
+          "ceiling",
+          "effective",
+          "source",
+          "sandboxed_at",
+          "sandboxed_by"
         ],
         "schema": "OrgSeatView"
       }
@@ -18511,6 +18864,14 @@
         {
           "flags": [
             "--all"
+          ],
+          "value": null,
+          "required": false,
+          "repeatable": false
+        },
+        {
+          "flags": [
+            "--sandbox"
           ],
           "value": null,
           "required": false,
@@ -21630,7 +21991,9 @@
           "created_at",
           "updated_at",
           "archived_at",
-          "archived_by"
+          "archived_by",
+          "sandboxed_at",
+          "sandboxed_by"
         ],
         "schema": "Project"
       }
@@ -21695,6 +22058,14 @@
         },
         {
           "flags": [
+            "--sandbox"
+          ],
+          "value": null,
+          "required": false,
+          "repeatable": false
+        },
+        {
+          "flags": [
             "--json"
           ],
           "value": null,
@@ -21717,7 +22088,9 @@
           "created_at",
           "updated_at",
           "archived_at",
-          "archived_by"
+          "archived_by",
+          "sandboxed_at",
+          "sandboxed_by"
         ],
         "schema": "Project"
       }
@@ -21882,10 +22255,62 @@
           "updated_at",
           "archived_at",
           "archived_by",
+          "sandboxed_at",
+          "sandboxed_by",
           "created",
           "changed"
         ],
         "schema": "Registered"
+      }
+    },
+    "hub project sandbox": {
+      "positionals": [
+        {
+          "name": "project",
+          "metavar": "PROJECT",
+          "value": "string",
+          "required": true,
+          "repeatable": false
+        }
+      ],
+      "options": [
+        {
+          "flags": [
+            "--off"
+          ],
+          "value": null,
+          "required": false,
+          "repeatable": false
+        },
+        {
+          "flags": [
+            "--json"
+          ],
+          "value": null,
+          "required": false,
+          "repeatable": false
+        }
+      ],
+      "json": {
+        "kind": "object",
+        "keys": [
+          "name",
+          "harness",
+          "levels",
+          "locations",
+          "default_label",
+          "sinks",
+          "repos",
+          "role",
+          "max_level",
+          "created_at",
+          "updated_at",
+          "archived_at",
+          "archived_by",
+          "sandboxed_at",
+          "sandboxed_by"
+        ],
+        "schema": "Project"
       }
     },
     "hub project unarchive": {
@@ -21923,7 +22348,9 @@
           "created_at",
           "updated_at",
           "archived_at",
-          "archived_by"
+          "archived_by",
+          "sandboxed_at",
+          "sandboxed_by"
         ],
         "schema": "Project"
       }
@@ -29390,6 +29817,14 @@
         },
         {
           "flags": [
+            "--sandbox"
+          ],
+          "value": null,
+          "required": false,
+          "repeatable": false
+        },
+        {
+          "flags": [
             "--json"
           ],
           "value": null,
@@ -29408,7 +29843,9 @@
           "edges",
           "updated_by",
           "updated_at",
-          "default"
+          "default",
+          "sandboxed_at",
+          "sandboxed_by"
         ],
         "schema": "SystemSummary"
       }
@@ -29753,6 +30190,60 @@
           "changed"
         ],
         "schema": "SystemWritten"
+      }
+    },
+    "hub system sandbox": {
+      "positionals": [
+        {
+          "name": "slug",
+          "metavar": "SLUG",
+          "value": "string",
+          "required": true,
+          "repeatable": false
+        }
+      ],
+      "options": [
+        {
+          "flags": [
+            "--project"
+          ],
+          "value": "string",
+          "required": false,
+          "repeatable": false
+        },
+        {
+          "flags": [
+            "--off"
+          ],
+          "value": null,
+          "required": false,
+          "repeatable": false
+        },
+        {
+          "flags": [
+            "--json"
+          ],
+          "value": null,
+          "required": false,
+          "repeatable": false
+        }
+      ],
+      "json": {
+        "kind": "object",
+        "keys": [
+          "slug",
+          "name",
+          "revision",
+          "entry_agent",
+          "nodes",
+          "edges",
+          "updated_by",
+          "updated_at",
+          "default",
+          "sandboxed_at",
+          "sandboxed_by"
+        ],
+        "schema": "SystemSummary"
       }
     },
     "hub system show": {
@@ -30663,6 +31154,7 @@
         "keys": [
           "login",
           "admin",
+          "show_sandbox",
           "token",
           "grants",
           "url"
@@ -35405,6 +35897,24 @@
                 "title": "Archived"
               },
               "description": "list the archived projects too"
+            },
+            {
+              "name": "sandbox",
+              "in": "query",
+              "required": false,
+              "schema": {
+                "anyOf": [
+                  {
+                    "type": "boolean"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "list the sandboxed ones too (true) or not (false); the caller's Show sandbox when left out",
+                "title": "Sandbox"
+              },
+              "description": "list the sandboxed ones too (true) or not (false); the caller's Show sandbox when left out"
             },
             {
               "name": "limit",
@@ -69897,6 +70407,26 @@
           "summary": "Show Org",
           "description": "The whole org chart, with every ceiling and effective level, and the viewer's own.",
           "operationId": "show_org_v1_org_get",
+          "parameters": [
+            {
+              "name": "sandbox",
+              "in": "query",
+              "required": false,
+              "schema": {
+                "anyOf": [
+                  {
+                    "type": "boolean"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "list the sandboxed ones too (true) or not (false); the caller's Show sandbox when left out",
+                "title": "Sandbox"
+              },
+              "description": "list the sandboxed ones too (true) or not (false); the caller's Show sandbox when left out"
+            }
+          ],
           "responses": {
             "200": {
               "description": "Successful Response",
@@ -69909,11 +70439,21 @@
               }
             },
             "401": {
-              "description": "Unauthorized",
               "content": {
                 "application/json": {
                   "schema": {
                     "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Unauthorized"
+            },
+            "422": {
+              "description": "Validation Error",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/HTTPValidationError"
                   }
                 }
               }
@@ -70411,6 +70951,101 @@
               }
             }
           ],
+          "responses": {
+            "200": {
+              "description": "Successful Response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/OrgSeatView"
+                  }
+                }
+              }
+            },
+            "401": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Unauthorized"
+            },
+            "403": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Forbidden"
+            },
+            "404": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Not Found"
+            },
+            "409": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Conflict"
+            },
+            "422": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Unprocessable Entity"
+            }
+          }
+        }
+      },
+      "/v1/org/seats/{seat_id}/sandbox": {
+        "put": {
+          "tags": [
+            "org"
+          ],
+          "summary": "Set Seat Sandbox",
+          "description": "Flag a seat as sandbox, or clear the flag (a hub admin): it leaves the default chart and changes nothing else.",
+          "operationId": "set_seat_sandbox_v1_org_seats__seat_id__sandbox_put",
+          "parameters": [
+            {
+              "name": "seat_id",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "integer",
+                "maximum": 9223372036854775807,
+                "minimum": 1,
+                "title": "Seat Id"
+              }
+            }
+          ],
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SandboxSet"
+                }
+              }
+            }
+          },
           "responses": {
             "200": {
               "description": "Successful Response",
@@ -75832,7 +76467,7 @@
             "plugins"
           ],
           "summary": "List Documents",
-          "description": "The documents of the project the caller sees, by title, each with its latest version.",
+          "description": "The documents of the project the caller sees, by title, each with its latest version; the archived ones only\nwith ``all``.",
           "operationId": "list_documents_v1_x_docs__project__documents_get",
           "parameters": [
             {
@@ -75844,6 +76479,36 @@
                 "pattern": "^[a-z0-9][a-z0-9-]{0,99}$",
                 "title": "Project"
               }
+            },
+            {
+              "name": "all",
+              "in": "query",
+              "required": false,
+              "schema": {
+                "type": "boolean",
+                "description": "the archived documents too",
+                "default": false,
+                "title": "All"
+              },
+              "description": "the archived documents too"
+            },
+            {
+              "name": "sandbox",
+              "in": "query",
+              "required": false,
+              "schema": {
+                "anyOf": [
+                  {
+                    "type": "boolean"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "list the sandboxed ones too (true) or not (false); the caller's Show sandbox when left out",
+                "title": "Sandbox"
+              },
+              "description": "list the sandboxed ones too (true) or not (false); the caller's Show sandbox when left out"
             },
             {
               "name": "X-Evo-Sink",
@@ -76735,6 +77400,376 @@
                   "format": "binary"
                 }
               }
+            }
+          }
+        }
+      },
+      "/v1/x/docs/{project}/documents/{slug}/archive": {
+        "post": {
+          "tags": [
+            "plugins"
+          ],
+          "summary": "Archive Document",
+          "description": "Archive a document, as an admin of the project: it leaves the list of documents (``all`` lists it), the agents'\nlist and the knowledge graph, is still read by its slug, and takes no save until it is unarchived. 409 when it is\narchived already.",
+          "operationId": "archive_document_v1_x_docs__project__documents__slug__archive_post",
+          "parameters": [
+            {
+              "name": "project",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "pattern": "^[a-z0-9][a-z0-9-]{0,99}$",
+                "title": "Project"
+              }
+            },
+            {
+              "name": "slug",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "pattern": "^[a-z0-9][a-z0-9-]{0,99}$",
+                "title": "Slug"
+              }
+            },
+            {
+              "name": "X-Evo-Sink",
+              "in": "header",
+              "required": false,
+              "schema": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "X-Evo-Sink"
+              }
+            }
+          ],
+          "responses": {
+            "200": {
+              "description": "Successful Response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/DocsDocumentSummary"
+                  }
+                }
+              }
+            },
+            "401": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Unauthorized"
+            },
+            "403": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Forbidden"
+            },
+            "404": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Not Found"
+            },
+            "409": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Conflict"
+            },
+            "413": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Request Entity Too Large"
+            },
+            "422": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Unprocessable Entity"
+            }
+          }
+        }
+      },
+      "/v1/x/docs/{project}/documents/{slug}/unarchive": {
+        "post": {
+          "tags": [
+            "plugins"
+          ],
+          "summary": "Unarchive Document",
+          "description": "Open an archived document again, as an admin of the project. 409 when it is not archived.",
+          "operationId": "unarchive_document_v1_x_docs__project__documents__slug__unarchive_post",
+          "parameters": [
+            {
+              "name": "project",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "pattern": "^[a-z0-9][a-z0-9-]{0,99}$",
+                "title": "Project"
+              }
+            },
+            {
+              "name": "slug",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "pattern": "^[a-z0-9][a-z0-9-]{0,99}$",
+                "title": "Slug"
+              }
+            },
+            {
+              "name": "X-Evo-Sink",
+              "in": "header",
+              "required": false,
+              "schema": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "X-Evo-Sink"
+              }
+            }
+          ],
+          "responses": {
+            "200": {
+              "description": "Successful Response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/DocsDocumentSummary"
+                  }
+                }
+              }
+            },
+            "401": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Unauthorized"
+            },
+            "403": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Forbidden"
+            },
+            "404": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Not Found"
+            },
+            "409": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Conflict"
+            },
+            "413": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Request Entity Too Large"
+            },
+            "422": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Unprocessable Entity"
+            }
+          }
+        }
+      },
+      "/v1/x/docs/{project}/documents/{slug}/sandbox": {
+        "put": {
+          "tags": [
+            "plugins"
+          ],
+          "summary": "Set Document Sandbox",
+          "description": "Flag a document as sandbox, or clear the flag, as an admin of the project: it leaves the lists people see.",
+          "operationId": "set_document_sandbox_v1_x_docs__project__documents__slug__sandbox_put",
+          "parameters": [
+            {
+              "name": "project",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "pattern": "^[a-z0-9][a-z0-9-]{0,99}$",
+                "title": "Project"
+              }
+            },
+            {
+              "name": "slug",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "pattern": "^[a-z0-9][a-z0-9-]{0,99}$",
+                "title": "Slug"
+              }
+            },
+            {
+              "name": "X-Evo-Sink",
+              "in": "header",
+              "required": false,
+              "schema": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "X-Evo-Sink"
+              }
+            }
+          ],
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SandboxSet"
+                }
+              }
+            }
+          },
+          "responses": {
+            "200": {
+              "description": "Successful Response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/DocsDocumentSummary"
+                  }
+                }
+              }
+            },
+            "401": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Unauthorized"
+            },
+            "403": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Forbidden"
+            },
+            "404": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Not Found"
+            },
+            "409": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Conflict"
+            },
+            "413": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Request Entity Too Large"
+            },
+            "422": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Unprocessable Entity"
             }
           }
         }
@@ -92720,6 +93755,24 @@
                 "title": "Deleted"
               },
               "description": "include the deleted ones"
+            },
+            {
+              "name": "sandbox",
+              "in": "query",
+              "required": false,
+              "schema": {
+                "anyOf": [
+                  {
+                    "type": "boolean"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "list the sandboxed ones too (true) or not (false); the caller's Show sandbox when left out",
+                "title": "Sandbox"
+              },
+              "description": "list the sandboxed ones too (true) or not (false); the caller's Show sandbox when left out"
             }
           ],
           "responses": {
@@ -93284,6 +94337,112 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/AccountPoolChoice"
+                }
+              }
+            }
+          },
+          "responses": {
+            "200": {
+              "description": "Successful Response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Agent"
+                  }
+                }
+              }
+            },
+            "401": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Unauthorized"
+            },
+            "403": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Forbidden"
+            },
+            "404": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Not Found"
+            },
+            "409": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Conflict"
+            },
+            "422": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Unprocessable Entity"
+            }
+          }
+        }
+      },
+      "/v1/projects/{project}/agents/{handle}/sandbox": {
+        "put": {
+          "tags": [
+            "agents"
+          ],
+          "summary": "Set Sandbox",
+          "description": "Flag the agent as sandbox, or clear the flag: a sandboxed agent leaves the lists people see and keeps running.",
+          "operationId": "set_sandbox_v1_projects__project__agents__handle__sandbox_put",
+          "parameters": [
+            {
+              "name": "project",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "pattern": "^[a-z0-9][a-z0-9-]{0,99}$",
+                "title": "Project"
+              }
+            },
+            {
+              "name": "handle",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "pattern": "^[a-z0-9][a-z0-9-]{0,99}$",
+                "description": "the agent's handle, @ left out",
+                "title": "Handle"
+              },
+              "description": "the agent's handle, @ left out"
+            }
+          ],
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SandboxSet"
                 }
               }
             }
@@ -94321,6 +95480,24 @@
                 "pattern": "^[a-z0-9][a-z0-9-]{0,99}$",
                 "title": "Project"
               }
+            },
+            {
+              "name": "sandbox",
+              "in": "query",
+              "required": false,
+              "schema": {
+                "anyOf": [
+                  {
+                    "type": "boolean"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "list the sandboxed ones too (true) or not (false); the caller's Show sandbox when left out",
+                "title": "Sandbox"
+              },
+              "description": "list the sandboxed ones too (true) or not (false); the caller's Show sandbox when left out"
             }
           ],
           "responses": {
@@ -94801,6 +95978,102 @@
                       "$ref": "#/components/schemas/SystemRevision"
                     },
                     "title": "Response System Revisions V1 Projects  Project  Systems  Slug  Revisions Get"
+                  }
+                }
+              }
+            },
+            "401": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Unauthorized"
+            },
+            "403": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Forbidden"
+            },
+            "404": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Not Found"
+            },
+            "422": {
+              "description": "Validation Error",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/HTTPValidationError"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "/v1/projects/{project}/systems/{slug}/sandbox": {
+        "put": {
+          "tags": [
+            "systems"
+          ],
+          "summary": "Set Sandbox",
+          "description": "Flag the agent system as sandbox, or clear the flag: it leaves the lists people see and keeps running.",
+          "operationId": "set_sandbox_v1_projects__project__systems__slug__sandbox_put",
+          "parameters": [
+            {
+              "name": "project",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "pattern": "^[a-z0-9][a-z0-9-]{0,99}$",
+                "title": "Project"
+              }
+            },
+            {
+              "name": "slug",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 63,
+                "pattern": "^[a-z0-9][a-z0-9-]{0,62}$",
+                "title": "Slug"
+              }
+            }
+          ],
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SandboxSet"
+                }
+              }
+            }
+          },
+          "responses": {
+            "200": {
+              "description": "Successful Response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/SystemSummary"
                   }
                 }
               }
@@ -104028,17 +105301,89 @@
           "summary": "List Chat Agents",
           "description": "The agents you may chat with on any project you hold a grant on, the ones you wrote to last first.",
           "operationId": "list_chat_agents_v1_me_chat_agents_get",
+          "parameters": [
+            {
+              "name": "sandbox",
+              "in": "query",
+              "required": false,
+              "schema": {
+                "anyOf": [
+                  {
+                    "type": "boolean"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "list the sandboxed ones too (true) or not (false); the caller's Show sandbox when left out",
+                "title": "Sandbox"
+              },
+              "description": "list the sandboxed ones too (true) or not (false); the caller's Show sandbox when left out"
+            }
+          ],
           "responses": {
             "200": {
               "description": "Successful Response",
               "content": {
                 "application/json": {
                   "schema": {
+                    "type": "array",
                     "items": {
                       "$ref": "#/components/schemas/ChatHomeAgent"
                     },
-                    "type": "array",
                     "title": "Response List Chat Agents V1 Me Chat Agents Get"
+                  }
+                }
+              }
+            },
+            "401": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Unauthorized"
+            },
+            "422": {
+              "description": "Validation Error",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/HTTPValidationError"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "/v1/me/sandbox": {
+        "put": {
+          "tags": [
+            "auth"
+          ],
+          "summary": "Put Show Sandbox",
+          "description": "Turn your Show sandbox on or off: the hub remembers it for you, on every device.",
+          "operationId": "put_show_sandbox_v1_me_sandbox_put",
+          "requestBody": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShowSandboxSet"
+                }
+              }
+            },
+            "required": true
+          },
+          "responses": {
+            "200": {
+              "description": "Successful Response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ShowSandboxState"
                   }
                 }
               }
@@ -104049,6 +105394,16 @@
                 "application/json": {
                   "schema": {
                     "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              }
+            },
+            "422": {
+              "description": "Validation Error",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/HTTPValidationError"
                   }
                 }
               }
@@ -113405,6 +114760,100 @@
               }
             }
           ],
+          "responses": {
+            "200": {
+              "description": "Successful Response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Project"
+                  }
+                }
+              }
+            },
+            "401": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Unauthorized"
+            },
+            "403": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Forbidden"
+            },
+            "404": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Not Found"
+            },
+            "409": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Conflict"
+            },
+            "422": {
+              "description": "Validation Error",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/HTTPValidationError"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "/v1/projects/{project}/sandbox": {
+        "put": {
+          "tags": [
+            "projects"
+          ],
+          "summary": "Set Sandbox",
+          "description": "Flag the project as sandbox, or clear the flag: a sandboxed project leaves the lists people see and keeps running.",
+          "operationId": "set_sandbox_v1_projects__project__sandbox_put",
+          "parameters": [
+            {
+              "name": "project",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "pattern": "^[a-z0-9][a-z0-9-]{0,99}$",
+                "title": "Project"
+              }
+            }
+          ],
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SandboxSet"
+                }
+              }
+            }
+          },
           "responses": {
             "200": {
               "description": "Successful Response",
@@ -124856,6 +126305,31 @@
               ],
               "title": "Deleted At",
               "description": "when it was deleted: it takes no new run, and reads as before"
+            },
+            "sandboxed_at": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Sandboxed At",
+              "description": "when it was flagged as sandbox: out of the lists people see, still running; null otherwise"
+            },
+            "sandboxed_by": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Sandboxed By",
+              "description": "the login of whoever flagged it as sandbox"
             }
           },
           "type": "object",
@@ -145016,6 +146490,56 @@
               "description": "the format of its latest version",
               "default": "markdown"
             },
+            "archived_at": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Archived At",
+              "description": "when it was archived: out of the list and the graph, read by its slug, no save; else null"
+            },
+            "archived_by": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Archived By",
+              "description": "the login of whoever archived it"
+            },
+            "sandboxed_at": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Sandboxed At",
+              "description": "when it was flagged as sandbox: out of the lists people see, unchanged otherwise"
+            },
+            "sandboxed_by": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Sandboxed By",
+              "description": "the login of whoever flagged it as sandbox"
+            },
             "versions": {
               "items": {
                 "$ref": "#/components/schemas/DocsVersion"
@@ -145093,6 +146617,56 @@
               "title": "Format",
               "description": "the format of its latest version",
               "default": "markdown"
+            },
+            "archived_at": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Archived At",
+              "description": "when it was archived: out of the list and the graph, read by its slug, no save; else null"
+            },
+            "archived_by": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Archived By",
+              "description": "the login of whoever archived it"
+            },
+            "sandboxed_at": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Sandboxed At",
+              "description": "when it was flagged as sandbox: out of the lists people see, unchanged otherwise"
+            },
+            "sandboxed_by": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Sandboxed By",
+              "description": "the login of whoever flagged it as sandbox"
             }
           },
           "type": "object",
@@ -151168,6 +152742,12 @@
             "max_level": {
               "type": "string",
               "title": "Max Level"
+            },
+            "sandboxed": {
+              "type": "boolean",
+              "title": "Sandboxed",
+              "description": "the project is flagged as sandbox",
+              "default": false
             }
           },
           "type": "object",
@@ -171574,7 +173154,7 @@
               },
               "type": "array",
               "title": "Seats",
-              "description": "every seat, live and ended, by unit and id"
+              "description": "every seat, live and ended, by unit and id; the sandboxed ones only with Show sandbox on"
             },
             "viewer": {
               "$ref": "#/components/schemas/OrgViewer"
@@ -171792,6 +173372,31 @@
               "type": "string",
               "title": "Source",
               "description": "unit:<slug> or seat:<id> that sets the effective level"
+            },
+            "sandboxed_at": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Sandboxed At",
+              "description": "when the seat was flagged as sandbox: out of the default chart, unchanged otherwise"
+            },
+            "sandboxed_by": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Sandboxed By",
+              "description": "the login of whoever flagged it as sandbox"
             }
           },
           "type": "object",
@@ -181091,6 +182696,31 @@
               ],
               "title": "Archived By",
               "description": "the login of whoever archived it; null while it is live"
+            },
+            "sandboxed_at": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Sandboxed At",
+              "description": "when it was flagged as sandbox: out of the lists people see, still running; null otherwise"
+            },
+            "sandboxed_by": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Sandboxed By",
+              "description": "the login of whoever flagged it as sandbox"
             }
           },
           "type": "object",
@@ -187419,6 +189049,31 @@
               ],
               "title": "Archived By",
               "description": "the login of whoever archived it; null while it is live"
+            },
+            "sandboxed_at": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Sandboxed At",
+              "description": "when it was flagged as sandbox: out of the lists people see, still running; null otherwise"
+            },
+            "sandboxed_by": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Sandboxed By",
+              "description": "the login of whoever flagged it as sandbox"
             },
             "created": {
               "type": "boolean",
@@ -196451,6 +198106,21 @@
           ],
           "title": "SampleAnswer"
         },
+        "SandboxSet": {
+          "properties": {
+            "sandboxed": {
+              "type": "boolean",
+              "title": "Sandboxed",
+              "description": "true flags it as sandbox, false clears the flag"
+            }
+          },
+          "additionalProperties": false,
+          "type": "object",
+          "required": [
+            "sandboxed"
+          ],
+          "title": "SandboxSet"
+        },
         "Schedule": {
           "properties": {
             "id": {
@@ -199683,6 +201353,34 @@
           ],
           "title": "SharedAccount",
           "description": "An env account another member shares with the caller, as GET /v1/accounts/{name}?owner= gives it: its figures\nare the caller's own runs alone, its shares those that lend it to the caller, and its projects those of these\nshares its owner binds it to."
+        },
+        "ShowSandboxSet": {
+          "properties": {
+            "show": {
+              "type": "boolean",
+              "title": "Show",
+              "description": "whether the lists you see hold the sandboxed projects, agents, systems and the rest"
+            }
+          },
+          "additionalProperties": false,
+          "type": "object",
+          "required": [
+            "show"
+          ],
+          "title": "ShowSandboxSet"
+        },
+        "ShowSandboxState": {
+          "properties": {
+            "show": {
+              "type": "boolean",
+              "title": "Show"
+            }
+          },
+          "type": "object",
+          "required": [
+            "show"
+          ],
+          "title": "ShowSandboxState"
         },
         "Sign": {
           "properties": {
@@ -206833,6 +208531,31 @@
               "title": "Default",
               "description": "the project's default system (`hub system default`)",
               "default": false
+            },
+            "sandboxed_at": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Sandboxed At",
+              "description": "when it was flagged as sandbox: out of the lists people see, still running; null otherwise"
+            },
+            "sandboxed_by": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Sandboxed By",
+              "description": "the login of whoever flagged it as sandbox"
             }
           },
           "type": "object",
@@ -213287,6 +215010,12 @@
               "type": "string",
               "title": "Max Level"
             },
+            "sandboxed": {
+              "type": "boolean",
+              "title": "Sandboxed",
+              "description": "the project is flagged as sandbox",
+              "default": false
+            },
             "granted_by": {
               "anyOf": [
                 {
@@ -214279,6 +216008,12 @@
             "admin": {
               "type": "boolean",
               "title": "Admin"
+            },
+            "show_sandbox": {
+              "type": "boolean",
+              "title": "Show Sandbox",
+              "description": "your Show sandbox: the lists you see hold the sandboxed items too",
+              "default": false
             },
             "token": {
               "$ref": "#/components/schemas/TokenInfo"

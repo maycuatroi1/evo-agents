@@ -24,4 +24,6 @@ AGENT_KEYS = (
     "created_at",
     "updated_at",
     "deleted_at",
+    "sandboxed_at",
+    "sandboxed_by",
 )

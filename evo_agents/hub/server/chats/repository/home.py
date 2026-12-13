@@ -11,10 +11,12 @@ from evo_agents.hub.server.profile_store import Profile, profile_of, profile_sel
 from evo_agents.hub.tables import core as tables
 
 
-async def candidates(conn: AsyncConnection, user_id: int) -> list[Profile]:
-    ap, g = tables.agent_profiles, tables.grants
+async def candidates(conn: AsyncConnection, user_id: int, *, sandboxed: bool = True) -> list[Profile]:
+    ap, g, p = tables.agent_profiles, tables.grants, tables.projects
     projects = select(g.c.project_id).where(g.c.user_id == user_id)
     query = profile_select().where(ap.c.project_id.in_(projects), ap.c.deleted_at.is_(None))
+    if not sandboxed:
+        query = query.where(ap.c.sandboxed_at.is_(None), p.c.sandboxed_at.is_(None))
     return [profile_of(row) for row in await conn.execute(query)]
 
 

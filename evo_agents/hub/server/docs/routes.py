@@ -25,7 +25,8 @@ from evo_agents.hub.server.docs.models import (
     DocsVersion,
 )
 from evo_agents.hub.server.errors import ErrorBody, error_response
-from evo_agents.hub.server.security import CurrentUser
+from evo_agents.hub.server.sandbox import SandboxSet, ShowSandbox
+from evo_agents.hub.server.security import CurrentUser, Principal
 from evo_agents.hub.tables.areas.docs import SLUG
 
 REFUSALS = {code: {"model": ErrorBody} for code in (403, 404, 409, 413, 422)}
@@ -58,11 +59,19 @@ async def _answer(request: Request, work):
 
 
 @router.get("/{project}/documents", response_model=list[DocsDocumentSummary])
-async def list_documents(request: Request, project: ProjectName, user: CurrentUser, sink: Sink = None):
-    """The documents of the project the caller sees, by title, each with its latest version."""
+async def list_documents(
+    request: Request,
+    project: ProjectName,
+    user: CurrentUser,
+    with_archived: Annotated[bool, Query(alias="all", description="the archived documents too")] = False,
+    sandbox: ShowSandbox = None,
+    sink: Sink = None,
+):
+    """The documents of the project the caller sees, by title, each with its latest version; the archived ones only
+    with ``all``."""
 
     async def work(conn: AsyncConnection):
-        return await service.listed(conn, user, project, sink)
+        return await service.listed(conn, user, project, sink, with_archived, sandbox)
 
     return await _answer(request, work)
 
@@ -161,5 +170,39 @@ async def save_document(
 
     async def work(conn: AsyncConnection):
         return await service.saved(conn, user, project, slug, body, sink)
+
+    return await _answer(request, work)
+
+
+async def _archived(request: Request, project: str, slug: str, user: Principal, sink: str | None, archived: bool):
+
+    async def work(conn: AsyncConnection):
+        return await service.archive(conn, user, project, slug, sink, archived)
+
+    return await _answer(request, work)
+
+
+@router.post("/{project}/documents/{slug}/archive", response_model=DocsDocumentSummary)
+async def archive_document(request: Request, project: ProjectName, slug: Slug, user: CurrentUser, sink: Sink = None):
+    """Archive a document, as an admin of the project: it leaves the list of documents (``all`` lists it), the agents'
+    list and the knowledge graph, is still read by its slug, and takes no save until it is unarchived. 409 when it is
+    archived already."""
+    return await _archived(request, project, slug, user, sink, True)
+
+
+@router.post("/{project}/documents/{slug}/unarchive", response_model=DocsDocumentSummary)
+async def unarchive_document(request: Request, project: ProjectName, slug: Slug, user: CurrentUser, sink: Sink = None):
+    """Open an archived document again, as an admin of the project. 409 when it is not archived."""
+    return await _archived(request, project, slug, user, sink, False)
+
+
+@router.put("/{project}/documents/{slug}/sandbox", response_model=DocsDocumentSummary)
+async def set_document_sandbox(
+    request: Request, project: ProjectName, slug: Slug, body: SandboxSet, user: CurrentUser, sink: Sink = None
+):
+    """Flag a document as sandbox, or clear the flag, as an admin of the project: it leaves the lists people see."""
+
+    async def work(conn: AsyncConnection):
+        return await service.set_sandboxed(conn, user, project, slug, sink, body.sandboxed)
 
     return await _answer(request, work)

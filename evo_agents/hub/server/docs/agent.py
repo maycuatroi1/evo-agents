@@ -68,7 +68,8 @@ async def reader(conn: AsyncConnection, params: dict, context: CoreContext) -> R
 
 
 async def _documents(conn: AsyncConnection, who: Reader) -> str:
-    rows = [doc for doc in await service.documents(conn, who.access, who.sink) if who.sees(doc)]
+    listed = await service.documents(conn, who.access, who.sink)
+    rows = [doc for doc in listed if doc.archived_at is None and who.sees(doc)]
     if not rows:
         return f"Project {who.access.name} has no document that {who.login} sees."
     lines = [f"The documents of project {who.access.name}:"]

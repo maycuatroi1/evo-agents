@@ -21,7 +21,7 @@ from sqlalchemy import (
 )
 from sqlalchemy.dialects.postgresql import JSONB
 
-from evo_agents.hub.tables.columns import stamp
+from evo_agents.hub.tables.columns import sandbox_columns, stamp
 
 SLUG_PATTERN = r"^[a-z0-9][a-z0-9-]{0,62}$"
 
@@ -47,6 +47,7 @@ def system_tables(metadata: MetaData) -> tuple[Table, Table]:
         Column("ops_paused_at", DateTime(timezone=True)),
         Column("ops_paused_reason", Text),
         Column("ops_failures", Integer, nullable=False, server_default="0"),
+        *sandbox_columns(name),
         ForeignKeyConstraint(["project_id"], ["projects.id"], ondelete="CASCADE", name=f"{name}_project_id_fkey"),
         ForeignKeyConstraint(
             ["entry_profile_id"], ["agent_profiles.id"], ondelete="SET NULL", name=f"{name}_entry_profile_id_fkey"

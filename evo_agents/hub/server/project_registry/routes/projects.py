@@ -12,6 +12,7 @@ from evo_agents.hub.server.errors import ErrorBody
 from evo_agents.hub.server.paging import PAGED, WHOLE, Paging
 from evo_agents.hub.server.project_registry.models.projects import REFUSALS, Project, Registered, Registration
 from evo_agents.hub.server.project_registry.service import projects as service
+from evo_agents.hub.server.sandbox import ShowSandbox
 from evo_agents.hub.server.security import CurrentUser
 
 log = logging.getLogger(__name__)
@@ -25,8 +26,9 @@ async def list_projects(
     user: CurrentUser,
     page: Paging = WHOLE,
     archived: Annotated[bool, Query(description="list the archived projects too")] = False,
+    sandbox: ShowSandbox = None,
 ) -> list[Project]:
-    return await service.list_projects(request.app.state.engine, user, page, archived)
+    return await service.list_projects(request.app.state.engine, user, page, archived, sandbox)
 
 
 @router.get("/{project}", response_model=Project, responses={404: {"model": ErrorBody}})

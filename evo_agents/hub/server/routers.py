@@ -242,6 +242,7 @@ def websockets() -> Routers:
 
 
 def members() -> Routers:
+    from evo_agents.hub.server import sandbox
     from evo_agents.hub.server.accounts.routes import accounts as account_routes
     from evo_agents.hub.server.accounts.routes import capacity as account_capacity
     from evo_agents.hub.server.accounts.routes import pools as account_pools
@@ -338,6 +339,7 @@ def members() -> Routers:
         plan_systems.router,
         plan_run_choice.router,
         chat_home.router,
+        sandbox.router,
         chat_members.router,
         chat_images.router,
         chat_labels.router,

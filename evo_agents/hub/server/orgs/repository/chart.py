@@ -3,9 +3,9 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, datetime
 
-from sqlalchemy import and_, func, insert, select, update
+from sqlalchemy import and_, func, insert, or_, select, update
 from sqlalchemy.dialects.postgresql import distinct_on
 from sqlalchemy.ext.asyncio import AsyncConnection
 
@@ -129,6 +129,30 @@ async def names(conn: AsyncConnection, chart: org.Chart) -> Names:
     return Names(logins, profiles)
 
 
+@dataclass(frozen=True)
+class Sandboxed:
+    seats: dict[int, tuple[datetime, str | None]]
+    profiles: frozenset[int]
+
+    def hides(self, seat: org.Seat) -> bool:
+        return seat.id in self.seats or seat.profile_id in self.profiles
+
+
+async def sandboxed(conn: AsyncConnection) -> Sandboxed:
+    s, users, ap, p = tables.org_seats, tables.users, tables.agent_profiles, tables.projects
+    seat_rows = await conn.execute(
+        select(s.c.id, s.c.sandboxed_at, users.c.login)
+        .outerjoin(users, users.c.id == s.c.sandboxed_by)
+        .where(s.c.sandboxed_at.is_not(None))
+    )
+    profile_ids = await conn.scalars(
+        select(ap.c.id)
+        .join_from(ap, p, p.c.id == ap.c.project_id)
+        .where(or_(ap.c.sandboxed_at.is_not(None), p.c.sandboxed_at.is_not(None)))
+    )
+    return Sandboxed({row.id: (row.sandboxed_at, row.login) for row in seat_rows}, frozenset(profile_ids))
+
+
 def unit_view(chart: org.Chart, unit: org.Unit) -> OrgUnitView:
     reached = org.unit_effective(chart, unit.id)
     parent = None if unit.parent_id is None else chart.units[unit.parent_id].slug
@@ -146,8 +170,11 @@ def unit_view(chart: org.Chart, unit: org.Unit) -> OrgUnitView:
     )
 
 
-def seat_view(chart: org.Chart, seat: org.Seat, known: Names, today: date) -> OrgSeatView:
+def seat_view(
+    chart: org.Chart, seat: org.Seat, known: Names, today: date, flag: tuple[datetime, str | None] | None = None
+) -> OrgSeatView:
     reached = org.seat_effective(chart, seat, today)
+    sandboxed_at, sandboxed_by = flag or (None, None)
     above = None if seat.reports_to is None else chart.seats.get(seat.reports_to)
     handle, project = known.profiles.get(seat.profile_id, (None, None)) if seat.profile_id else (None, None)
     return OrgSeatView(
@@ -167,16 +194,20 @@ def seat_view(chart: org.Chart, seat: org.Seat, known: Names, today: date) -> Or
         ceiling=seat.ceiling,
         effective=reached.level,
         source=reached.source,
+        sandboxed_at=sandboxed_at,
+        sandboxed_by=sandboxed_by,
     )
 
 
-async def chart_view(conn: AsyncConnection, actor: org.Actor) -> OrgChartView:
+async def chart_view(conn: AsyncConnection, actor: org.Actor, *, shown: bool = True) -> OrgChartView:
     chart = await load(conn)
     day = await today(conn)
     known = await names(conn, chart)
+    flags = await sandboxed(conn)
     root = chart.root
     units = sorted(chart.units.values(), key=lambda unit: (unit.id != root.id, unit.slug))
-    seats = sorted(chart.seats.values(), key=lambda seat: (chart.units[seat.unit_id].slug, seat.id))
+    listed = [seat for seat in chart.seats.values() if shown or not flags.hides(seat)]
+    seats = sorted(listed, key=lambda seat: (chart.units[seat.unit_id].slug, seat.id))
     own = org.effective(chart, actor.user_id, day)
     viewer = OrgViewer(
         login=actor.login,
@@ -187,7 +218,7 @@ async def chart_view(conn: AsyncConnection, actor: org.Actor) -> OrgChartView:
     )
     return OrgChartView(
         units=[unit_view(chart, unit) for unit in units],
-        seats=[seat_view(chart, seat, known, day) for seat in seats],
+        seats=[seat_view(chart, seat, known, day, flags.seats.get(seat.id)) for seat in seats],
         viewer=viewer,
     )
 

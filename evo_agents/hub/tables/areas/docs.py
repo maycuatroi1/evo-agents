@@ -21,6 +21,8 @@ from sqlalchemy import (
 )
 from sqlalchemy.dialects.postgresql import JSONB
 
+from evo_agents.hub.tables.columns import sandbox_columns
+
 SLUG = r"^[a-z0-9][a-z0-9-]{0,99}$"
 IMAGE_NAME = r"^[A-Za-z0-9_][A-Za-z0-9._-]{0,99}(/[A-Za-z0-9_][A-Za-z0-9._-]{0,99}){0,4}$"
 IMAGE_TYPES = ("image/png", "image/jpeg", "image/webp", "image/gif")
@@ -61,8 +63,12 @@ def _documents(metadata: MetaData) -> Table:
         Column("created_by", BigInteger, nullable=False),
         Column("created_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
         Column("updated_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
+        Column("archived_at", DateTime(timezone=True)),
+        Column("archived_by", BigInteger),
+        *sandbox_columns(name),
         _key(name, ["project_id"], "projects", ["id"], ondelete="RESTRICT"),
         _key(name, ["created_by"], "users", ["id"], ondelete="RESTRICT"),
+        _key(name, ["archived_by"], "users", ["id"], ondelete="SET NULL"),
         PrimaryKeyConstraint("id", name="docs_documents_pkey"),
         UniqueConstraint("project_id", "slug", name="docs_documents_slug_key"),
     )

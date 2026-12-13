@@ -25,6 +25,7 @@ from evo_agents.clikit import (
     returns_object,
 )
 from evo_agents.hub.api import FeatureResource
+from evo_agents.hub.cli import sandbox as sandboxed
 from evo_agents.hub.cli.base import HubCommand, HubContext, when
 
 SUMMARY_KEYS = (
@@ -37,6 +38,10 @@ SUMMARY_KEYS = (
     "updated_by",
     "updated_at",
     "format",
+    "archived_at",
+    "archived_by",
+    "sandboxed_at",
+    "sandboxed_by",
 )
 DOCUMENT_KEYS = (*SUMMARY_KEYS, "versions", "shown")
 VERSION_KEYS = ("number", "title", "summary", "author", "created_at", "format")
@@ -67,8 +72,14 @@ SLUG_ARG = Arg("slug", metavar="SLUG")
 class Documents(FeatureResource):
     feature = "docs"
 
-    def list(self) -> list[dict]:
-        return self.call("GET", "documents")
+    def list(self, archived: bool = False, sandbox: bool = False) -> list[dict]:
+        return self.call("GET", "documents", all="true" if archived else None, sandbox=sandboxed.shown(sandbox))
+
+    def archive(self, slug: str, action: str) -> dict:
+        return self.call("POST", "documents", slug, action)
+
+    def sandbox(self, slug: str, off: bool) -> dict:
+        return self.call("PUT", "documents", slug, "sandbox", body=sandboxed.body(off))
 
     def get(self, slug: str, version: int | None) -> dict:
         return self.call("GET", "documents", slug, version=version)
@@ -109,11 +120,11 @@ def write_out(documents: Documents, directory: Path, doc: dict) -> Path:
 class DocsList(HubCommand):
     name = "list"
     help = "the documents, with their latest version"
-    arguments = (PROJECT,)
+    arguments = (PROJECT, Arg("--all", action="store_true", help="the archived documents too"), sandboxed.SHOWN)
     output = returns_array(*SUMMARY_KEYS, schema="DocsDocumentSummary")
 
     def run(self, ctx: HubContext) -> Result:
-        found = Documents.of(ctx).list()
+        found = Documents.of(ctx).list(ctx.args.all, ctx.args.sandbox)
         rows = [(d["slug"], d["latest_version"], d["updated_by"], when(d["updated_at"]), d["title"]) for d in found]
         empty = f"Project {ctx.project} has no document: `evo-agents hub docs put FILE --project {ctx.project}`."
         return Result(found, Table(("SLUG", "VERSION", "BY", "UPDATED", "TITLE"), rows, empty))
@@ -316,8 +327,53 @@ class DocsPut(HubCommand):
         return documents.put(slug, body)
 
 
+ONE_SUMMARY = returns_object(*SUMMARY_KEYS, schema="DocsDocumentSummary")
+
+
+def archive_view(slug: str, project: str, found: dict) -> Text:
+    if found["archived_at"]:
+        return Text(
+            f"Archived {slug}: it is out of `docs list`, the agents' list and the knowledge graph, still read by its "
+            f"slug, and takes no save; `evo-agents hub docs unarchive {slug} --project {project}` opens it again."
+        )
+    return Text(f"Unarchived {slug}: it is in `docs list` again and takes saves.")
+
+
+class DocsArchive(HubCommand):
+    name = "archive"
+    help = "archive a document: out of the list and the graph, closed to saves (an admin of the project)"
+    arguments = (SLUG_ARG, PROJECT)
+    output = ONE_SUMMARY
+
+    def run(self, ctx: HubContext) -> Result:
+        found = Documents.of(ctx).archive(ctx.args.slug, "archive")
+        return Result(found, archive_view(ctx.args.slug, ctx.project, found))
+
+
+class DocsUnarchive(HubCommand):
+    name = "unarchive"
+    help = "open an archived document again (an admin of the project)"
+    arguments = (SLUG_ARG, PROJECT)
+    output = ONE_SUMMARY
+
+    def run(self, ctx: HubContext) -> Result:
+        found = Documents.of(ctx).archive(ctx.args.slug, "unarchive")
+        return Result(found, archive_view(ctx.args.slug, ctx.project, found))
+
+
+class DocsSandbox(HubCommand):
+    name = "sandbox"
+    help = "flag a document as sandbox, out of the lists people see, or clear it with --off (an admin of the project)"
+    arguments = (SLUG_ARG, PROJECT, sandboxed.OFF)
+    output = ONE_SUMMARY
+
+    def run(self, ctx: HubContext) -> Result:
+        found = Documents.of(ctx).sandbox(ctx.args.slug, ctx.args.off)
+        return Result(found, sandboxed.view(f"Document {ctx.args.slug}", found))
+
+
 DOCS = Group(
     "docs",
     "a project's documents: Markdown with images or HTML pages, each save a version (feature docs)",
-    [DocsList(), DocsShow(), DocsHistory(), DocsPut()],
+    [DocsList(), DocsShow(), DocsHistory(), DocsPut(), DocsArchive(), DocsUnarchive(), DocsSandbox()],
 )

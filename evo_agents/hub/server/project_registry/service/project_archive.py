@@ -6,7 +6,7 @@ from __future__ import annotations
 from fastapi import HTTPException
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
-from evo_agents.hub.server import audit
+from evo_agents.hub.server import audit, sandbox
 from evo_agents.hub.server.autonomy.service import hold as autonomy_hold
 from evo_agents.hub.server.base.unit_of_work import UnitOfWork
 from evo_agents.hub.server.project_registry.models.projects import Project
@@ -14,6 +14,7 @@ from evo_agents.hub.server.project_registry.repository import project_archive as
 from evo_agents.hub.server.project_registry.service.access import project_access
 from evo_agents.hub.server.project_registry.service.projects import project_view
 from evo_agents.hub.server.security import Principal, holds
+from evo_agents.hub.tables import core as tables
 
 MAX_NAMED_RUNS = 20
 
@@ -81,5 +82,18 @@ async def set_archived(conn: AsyncConnection, user: Principal, project: str, *, 
 async def archive(engine: AsyncEngine, user: Principal, project: str, *, archive: bool) -> tuple[bool, Project]:
     async with UnitOfWork(engine) as conn:
         changed = await set_archived(conn, user, project, archive=archive)
+        found = await project_view(conn, user, project)
+    return changed, found
+
+
+async def set_sandboxed(engine: AsyncEngine, user: Principal, project: str, sandboxed: bool) -> tuple[bool, Project]:
+    async with UnitOfWork(engine) as conn:
+        access = await project_access(conn, user, project)
+        if not user.admin or user.acts_for_run is not None:
+            raise HTTPException(403, f"flagging project {project} as sandbox, or clearing it, needs a hub admin")
+        await repository.lock(conn, access.project_id)
+        changed = await sandbox.mark(
+            conn, user, tables.projects, access.project_id, sandboxed, target=project, project_id=access.project_id
+        )
         found = await project_view(conn, user, project)
     return changed, found

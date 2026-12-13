@@ -8,6 +8,7 @@ import sys
 from pathlib import Path
 
 from evo_agents.clikit import Arg, Group, Result, Table, Text, UsageError, returns_array, returns_object
+from evo_agents.hub.cli import sandbox as sandboxed
 from evo_agents.hub.cli.account_pool import ACCOUNT_POOL, AGENT_ACCOUNT_POOL
 from evo_agents.hub.cli.agent.account import AGENT_ACCOUNT
 from evo_agents.hub.cli.agent.keys import AGENT_KEYS
@@ -25,8 +26,11 @@ NOTHING_TO_CHANGE = (
 class Agents(ProjectResource):
     collection = "agents"
 
-    def list(self, deleted: bool) -> list[dict]:
-        return self.call("GET", deleted="true" if deleted else None)
+    def list(self, deleted: bool, sandbox: bool = False) -> list[dict]:
+        return self.call("GET", deleted="true" if deleted else None, sandbox=sandboxed.shown(sandbox))
+
+    def sandbox(self, handle: str, off: bool) -> dict:
+        return self.call("PUT", handle.removeprefix("@"), "sandbox", body=sandboxed.body(off))
 
     def get(self, handle: str) -> dict:
         return self.call("GET", handle.removeprefix("@"))
@@ -82,12 +86,12 @@ HANDLE = Arg("handle", metavar="HANDLE", help="the agent's handle, with or witho
 class AgentList(HubCommand):
     name = "list"
     help = "the project's agents, the default first, with the axes each one limits"
-    arguments = (Arg("--deleted", action="store_true", help="include the deleted ones"), PROJECT)
+    arguments = (Arg("--deleted", action="store_true", help="include the deleted ones"), sandboxed.SHOWN, PROJECT)
     output = returns_array(*AGENT_KEYS, schema="Agent")
     columns = ("HANDLE", "NAME", "VERSION", "DEFAULT", "LIMITS", "POOL", "DELETED (UTC)")
 
     def run(self, ctx: HubContext) -> Result:
-        found = Agents.of(ctx).list(ctx.args.deleted)
+        found = Agents.of(ctx).list(ctx.args.deleted, ctx.args.sandbox)
         if not found:
             return Result(found, Text(f"Project {ctx.project} has no agent you can see."))
         return Result(found, Table(self.columns, [self.row(agent) for agent in found]))
@@ -297,9 +301,29 @@ class AgentDelete(HubCommand):
         return done(Agents.of(ctx).delete(ctx.args.handle), "Deleted")
 
 
+class AgentSandbox(HubCommand):
+    name = "sandbox"
+    help = "flag an agent as sandbox: out of the lists people see, running as before; --off clears it (an admin)"
+    arguments = (HANDLE, PROJECT, sandboxed.OFF)
+    output = ONE_AGENT
+
+    def run(self, ctx: HubContext) -> Result:
+        found = Agents.of(ctx).sandbox(ctx.args.handle, ctx.args.off)
+        return Result(found, sandboxed.view(f"Agent @{found['handle']}", found))
+
+
 AGENT_GROUP = Group(
     "agent",
     "the agent profiles of a project: who its agents are and what they may use",
-    [AgentList(), AgentShow(), AgentCreate(), AgentEdit(), AgentDelete(), AGENT_ACCOUNT, AGENT_ACCOUNT_POOL],
+    [
+        AgentList(),
+        AgentShow(),
+        AgentCreate(),
+        AgentEdit(),
+        AgentDelete(),
+        AgentSandbox(),
+        AGENT_ACCOUNT,
+        AGENT_ACCOUNT_POOL,
+    ],
 )
 AGENT = Commands((AGENT_GROUP, ACCOUNT_POOL))

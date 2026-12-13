@@ -393,6 +393,8 @@ below means that. The actions and their targets:
   (the project); `project.self_managed`, `<project> self_managed=true owners=<owners>` or `self_managed=false`;
   `project.network`, `<project> network=<name> kind=<create|update|delete> targets=<n>`; `dlp.policy`, `<project>
   mode=<m> kinds=<n> keywords=<n>`; `webhook.create|update|delete`, `<project> webhook=<id>`.
+- Sandbox: `sandbox.set`, `sandbox.clear`, the project, `<project>/@<handle> v<n>`, `<project> system=<slug>`,
+  `<project> docs=<slug>` or `seat:<id>`; `docs.archive`, `docs.unarchive`, `<project> docs=<slug>`.
 - Invite links: `invite.create`, `invite.accept`, `invite.revoke`, `invite:<id> kind=<kind> [project=<p> role=<r>
   max_level=<l>] [for=<login>]`; a join link's rows are in its project.
 - Knowledge graph: `blob.commit`, `kg.config`, `kg.ingest`, `kg.build` (the project); `kg.prune`, `<project>
@@ -692,6 +694,21 @@ holds, and members read it as before, but the hub starts nothing for it:
 Each change is audited as `project.archive` or `project.unarchive`; archiving an archived project changes nothing.
 The check on a new run takes the project's row `FOR KEY SHARE` and archiving takes it `FOR UPDATE`, so a run inserted
 while the project is archived is either seen by the archive (409) or refused.
+
+### Sandbox
+
+Projects, agents, agent systems, org seats and Docs documents made to try something out can be flagged as sandbox.
+A flagged one leaves the lists people see: the project list and picker, the agent and system lists, the chat roster,
+the Inbox's project filter, the org chart and the documents of a project. It still runs as before: its cron jobs,
+plugins and runs go on, and reading it by name works. The flag keeps who set it and when.
+
+- `evo-agents hub project sandbox demo` and `evo-agents hub org seat sandbox --seat 7` take a hub admin;
+  `evo-agents hub agent sandbox lumen-bot --project demo`, `evo-agents hub system sandbox review --project demo` and
+  `evo-agents hub docs sandbox guide --project demo` take an admin of the project. `--off` clears the flag. The agent
+  of a run never sets it.
+- Show sandbox brings the flagged ones back. The hub keeps it for each person (`PUT /v1/me/sandbox`, and `show_sandbox`
+  of `hub whoami`); a list's `sandbox=true|false` (`--sandbox` of the commands) overrides it, and the agent of a run
+  always sees everything.
 
 ### Copying a project to another hub
 
@@ -4161,13 +4178,15 @@ A writer who could not read the label a new document would carry gets 422 instea
 
 | Route | Who | What |
 | --- | --- | --- |
-| `GET /v1/x/docs/{project}/documents` | readers | the documents, each with its latest version |
+| `GET /v1/x/docs/{project}/documents` | readers | the documents, each with its latest version (`all`, `sandbox`) |
 | `GET .../documents/{slug}` | readers | the document, its versions, and one version whole (`version`, the latest by default) |
 | `GET .../documents/{slug}/versions` | readers | every version, the newest first |
 | `GET .../documents/{slug}/images/{sha256}` | readers | an image a version of the document shows |
 | `GET .../documents/{slug}/page` | readers | an HTML version as a page of its own, under a sandbox (`version`, the latest by default) |
 | `POST /v1/x/docs/{project}/images` | writers | upload an image; its hash, media type, size, and whether the project held it |
 | `PUT .../documents/{slug}` | writers | save the next version, or create the document at version 1 |
+| `POST .../documents/{slug}/archive`, `.../unarchive` | admins | take it out of the list and the graph, or bring it back |
+| `PUT .../documents/{slug}/sandbox` | admins | flag it as sandbox, or clear the flag (`sandboxed`) |
 
 `evo-agents hub docs list|show|history|put` is the client. `put FILE` uploads every image the Markdown shows from a
 file beside it, once each, renames a path the hub does not take as a name under `images/`, takes the title from the
@@ -4183,6 +4202,11 @@ evo-agents hub docs list --project demo
 evo-agents hub docs show guide --project demo --version 1 --out /tmp/guide
 evo-agents hub docs put board.html --project demo --summary "the board as an interactive page"
 ```
+
+An admin of the project archives a document it no longer needs: `evo-agents hub docs archive guide --project demo`
+(`POST .../documents/{slug}/archive`). It leaves `hub docs list` (`--all` lists it too), the agent's `docs__read` list
+and the knowledge graph, still reads by its slug, and takes no save (409) until
+`evo-agents hub docs unarchive guide --project demo` brings it back. Nothing is deleted.
 
 **In the knowledge graph.** The project's graph holds the latest version of each document, a source of the feature
 (`plugin.docs`, `evo_agents/hub/server/docs/kg.py`, extension point `kg_sources` of `docs/plugins.md`). A document is

@@ -44,6 +44,10 @@ class SystemSummary(BaseModel):
     updated_by: str | None
     updated_at: datetime
     default: bool = Field(False, description="the project's default system (`hub system default`)")
+    sandboxed_at: datetime | None = Field(
+        None, description="when it was flagged as sandbox: out of the lists people see, still running; null otherwise"
+    )
+    sandboxed_by: str | None = Field(None, description="the login of whoever flagged it as sandbox")
 
 
 class SystemOut(BaseModel):

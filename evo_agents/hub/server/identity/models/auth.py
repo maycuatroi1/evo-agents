@@ -43,10 +43,12 @@ class GrantInfo(BaseModel):
     project: str
     role: str
     max_level: str
+    sandboxed: bool = Field(False, description="the project is flagged as sandbox")
 
 
 class WhoAmI(BaseModel):
     login: str
     admin: bool
+    show_sandbox: bool = Field(False, description="your Show sandbox: the lists you see hold the sandboxed items too")
     token: TokenInfo
     grants: list[GrantInfo]
