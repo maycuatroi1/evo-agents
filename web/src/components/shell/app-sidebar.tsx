@@ -231,7 +231,7 @@ export function AppSidebar({ openGroups = NAV_GROUPS_OPEN }: { openGroups?: read
   const { isMobile, setOpenMobile } = useSidebar();
   const { data: me } = useQuery(whoamiQuery(browserApi));
   const { data: branding } = useQuery(brandingQuery(browserApi));
-  const shown = useNavShown();
+  const shown = useNavShown(project);
   const pluginLinks = usePluginNavLinks(project, pathname);
   const [kept, setKept] = useState<ReadonlySet<NavGroup>>(() => new Set(openGroups));
   const [shut, setShut] = useState<{ group: NavGroup; path: string } | null>(null);
@@ -266,11 +266,12 @@ export function AppSidebar({ openGroups = NAV_GROUPS_OPEN }: { openGroups?: read
       group: item.group,
     };
   };
+  const onPage = (item: (typeof PROJECT_NAV)[number], at: string) => isActive(pathname, projectHref(at, item.segment), item.segment === "");
   const homeLinks = [
     ...HOME_NAV.filter((item) => shown(item)).map(hubLink),
-    ...(project ? PROJECT_NAV.filter((item) => item.top && shown(item, project)).map((item) => projectLink(item, project)) : []),
+    ...(project ? PROJECT_NAV.filter((item) => item.top && shown(item, project, onPage(item, project))).map((item) => projectLink(item, project)) : []),
   ];
-  const ownItems = project ? PROJECT_NAV.filter((item) => !item.top && shown(item, project)) : [];
+  const ownItems = project ? PROJECT_NAV.filter((item) => !item.top && shown(item, project, onPage(item, project))) : [];
   const projectLinks: NavLink[] = project
     ? withPluginPages(
         ownItems,

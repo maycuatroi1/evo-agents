@@ -119,9 +119,7 @@ function GoalsList({ project, initialError }: { project: string; initialError: A
     <QueryView state={state} loading={<TableSkeleton rows={3} />}>
       {(goals) =>
         goals.length === 0 ? (
-          <EmptyState icon={Goal} title={t("emptyTitle")} description={t("emptyText")} testId="goals-empty">
-            <code className="rounded-xs bg-muted px-2 py-1 font-mono text-xs text-foreground">evo-agents hub goal set</code>
-          </EmptyState>
+          <EmptyState icon={Goal} title={t("emptyTitle")} description={t("emptyText")} testId="goals-empty" />
         ) : (
           <GoalsTable project={project} rows={goals.map((goal) => ({ goal, figure: byCode.get(goal.code) ?? null }))} />
         )

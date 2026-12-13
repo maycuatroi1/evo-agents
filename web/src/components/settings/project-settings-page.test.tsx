@@ -35,6 +35,8 @@ beforeAll(() => {
   );
 });
 
+const SETUP_IDS = ["srs", "merge_queue", "releases", "cron_jobs", "browser", "curator", "goals", "problems", "opportunities", "signals", "rules", "skills", "memories", "plans", "kg"];
+
 function project(role: string | null) {
   return {
     name: "demo",
@@ -58,7 +60,17 @@ function show(role: string | null) {
     "/v1/projects/demo/plugins": [{ name: "canvas", enabled: true }, { name: "tasks", enabled: false }],
     "/v1/projects/demo/browser-identities": [{ id: 1 }],
     "/v1/projects/demo/cron-jobs": [{ name: "nightly", paused: true }, { name: "weekly", paused: false }],
-    "/v1/features": { features: [{ id: "chats", layers: ["instance", "project"], enabled: true }], projects: [{ project: "demo", values: { chats: false } }] },
+    "/v1/features": {
+      features: [
+        { id: "chats", layers: ["instance", "project"], enabled: true },
+        { id: "kg", layers: ["instance", "project"], enabled: true },
+      ],
+      projects: [{ project: "demo", values: { chats: false, kg: false } }],
+    },
+    "/v1/projects/demo/setup": {
+      project: "demo",
+      features: SETUP_IDS.map((id) => ({ id, ready: !["merge_queue", "releases", "rules"].includes(id) })),
+    },
   };
   renderVi(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
@@ -88,13 +100,27 @@ describe("ProjectSettings", () => {
     expect(within(tools).getByTestId("admin-plugins").querySelector("a")).toHaveAttribute("href", "/p/demo/plugins");
     expect(await within(tools).findByText("1 danh tính")).toBeInTheDocument();
     expect(await within(tools).findByText("2 job, 1 tạm dừng")).toBeInTheDocument();
-    expect(await within(tools).findByText("Chat tắt")).toBeInTheDocument();
+    expect(await within(tools).findByText("Chat tắt, Knowledge graph tắt")).toBeInTheDocument();
+  });
+
+  it("lists to its admin the features the project has not set up, with a web link or a command to copy", async () => {
+    show("admin");
+    const setup = await screen.findByTestId("project-setup");
+    await within(setup).findAllByTestId("setup-step");
+    const steps = within(setup).getAllByTestId("setup-step");
+    expect(steps.map((step) => step.getAttribute("data-feature"))).toEqual(["merge_queue", "releases", "rules", "kg"]);
+    expect(within(steps[0]).getByRole("link", { name: "Chính sách merge" })).toHaveAttribute("href", "/p/demo/merge-queue/policy");
+    expect(steps[1]).toHaveTextContent("evo-agents hub release set --project demo");
+    expect(within(steps[1]).getByRole("button", { name: "Sao chép evo-agents hub release set --project demo" })).toBeInTheDocument();
+    expect(steps[3]).toHaveTextContent("Admin của hub bật nó cho dự án này.");
+    expect(within(setup).getAllByTestId("setup-machine")[0]).toHaveTextContent("evo-agents hub sessions backfill --project demo");
   });
 
   it("gives a writer and a reader the read-only part and no admin tools", async () => {
     show("reader");
     expect(await screen.findByTestId("label-ladder")).toBeInTheDocument();
     expect(screen.queryByTestId("project-admin-tools")).toBeNull();
+    expect(screen.queryByTestId("project-setup")).toBeNull();
     expect(await screen.findByTestId("project-tool-images")).toBeDisabled();
   });
 });

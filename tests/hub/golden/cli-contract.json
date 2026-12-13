@@ -115185,6 +115185,70 @@
           }
         }
       },
+      "/v1/projects/{project}/setup": {
+        "get": {
+          "tags": [
+            "projects"
+          ],
+          "summary": "Setup",
+          "description": "Whether each feature of the project is set up or holds data, for any member of the project.",
+          "operationId": "setup_v1_projects__project__setup_get",
+          "parameters": [
+            {
+              "name": "project",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "pattern": "^[a-z0-9][a-z0-9-]{0,99}$",
+                "title": "Project"
+              }
+            }
+          ],
+          "responses": {
+            "200": {
+              "description": "Successful Response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ProjectSetup"
+                  }
+                }
+              }
+            },
+            "401": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Unauthorized"
+            },
+            "404": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Not Found"
+            },
+            "422": {
+              "description": "Validation Error",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/HTTPValidationError"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
       "/v1/projects/{project}/plugins": {
         "get": {
           "tags": [
@@ -151998,6 +152062,43 @@
           ],
           "title": "FcmDeviceIn"
         },
+        "FeatureSetup": {
+          "properties": {
+            "id": {
+              "type": "string",
+              "enum": [
+                "srs",
+                "merge_queue",
+                "releases",
+                "cron_jobs",
+                "browser",
+                "curator",
+                "goals",
+                "problems",
+                "opportunities",
+                "signals",
+                "rules",
+                "skills",
+                "memories",
+                "plans",
+                "kg"
+              ],
+              "title": "Id"
+            },
+            "ready": {
+              "type": "boolean",
+              "title": "Ready",
+              "description": "set up or holding data: srs has a live document, merge_queue a policy or a merge request, releases a schedule, cron_jobs a job, browser an identity, curator a charter whose schedules are not all paused or a review run, signals a live key, and the others one row of their own"
+            }
+          },
+          "type": "object",
+          "required": [
+            "id",
+            "ready"
+          ],
+          "title": "FeatureSetup",
+          "description": "One feature of the project and whether it is set up."
+        },
         "FeatureState": {
           "properties": {
             "id": {
@@ -185967,6 +186068,28 @@
             "builds"
           ],
           "title": "ProjectPruned"
+        },
+        "ProjectSetup": {
+          "properties": {
+            "project": {
+              "type": "string",
+              "title": "Project"
+            },
+            "features": {
+              "items": {
+                "$ref": "#/components/schemas/FeatureSetup"
+              },
+              "type": "array",
+              "title": "Features"
+            }
+          },
+          "type": "object",
+          "required": [
+            "project",
+            "features"
+          ],
+          "title": "ProjectSetup",
+          "description": "Which features of a project are set up; a feature the hub turns off is GET /v1/features's to say."
         },
         "ProjectToolStats": {
           "properties": {

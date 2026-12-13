@@ -1,3 +1,7 @@
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+
 import { describe, expect, it } from "vitest";
 
 import en from "./en.json";
@@ -13,6 +17,16 @@ function leaves(tree: Tree, prefix = ""): Map<string, string> {
     else for (const [inner, text] of leaves(value, path)) found.set(inner, text);
   }
   return found;
+}
+
+const CLI = /evo-agents (?:hub|worker)\b|<command>/;
+const MACHINE_KEYS = ["login.", "invite.", "workers.", "admin.revokeToken.", "plugins.admin.publishCommand", "market.seller.", "projectSettings.setup."];
+const MACHINE_FILES = ["workers/", "invites/commands.ts", "product/commands.ts", "runs/run-actions.tsx", "settings/setup-model.ts"];
+
+function sources(dir: string): string[] {
+  return readdirSync(dir, { withFileTypes: true, recursive: true })
+    .filter((entry) => entry.isFile() && /\.tsx?$/.test(entry.name) && !/\.test\.tsx?$/.test(entry.name))
+    .map((entry) => join(entry.parentPath, entry.name));
 }
 
 const placeholders = (text: string) => [...text.matchAll(/(?<!\b(?:\d+|other)\s*)\{(\w+)\s*[,}]/g)].map((match) => match[1]).sort();
@@ -36,6 +50,19 @@ describe("messages", () => {
     for (const [key, text] of [...viLeaves, ...enLeaves]) {
       expect(text.trim(), key).not.toBe("");
       expect(text, key).not.toContain("·");
+    }
+  });
+
+  it("no CLI command outside the screens of machines", () => {
+    for (const [key, text] of [...viLeaves, ...enLeaves]) {
+      if (MACHINE_KEYS.some((prefix) => key.startsWith(prefix))) continue;
+      expect(text, key).not.toMatch(CLI);
+    }
+    const components = fileURLToPath(new URL("../src/components", import.meta.url));
+    for (const file of sources(components)) {
+      const path = file.slice(components.length + 1);
+      if (MACHINE_FILES.some((allowed) => path.startsWith(allowed))) continue;
+      expect(readFileSync(file, "utf8"), path).not.toMatch(CLI);
     }
   });
 

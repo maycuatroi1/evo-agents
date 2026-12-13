@@ -33,7 +33,6 @@ test("the sidebar leads to Secrets, which offers to add the first one", async ({
   await expect(page.getByTestId("nav-secrets")).toHaveAttribute("aria-current", "page");
   const empty = main(page).getByTestId("state-empty");
   await expect(empty).toContainText("No secret yet");
-  await expect(empty).toContainText("evo-agents hub secret set");
   await empty.getByTestId("secrets-empty-add").click();
   await expect(page.getByTestId("secret-dialog")).toHaveAttribute("data-mode", "add");
 });

@@ -10,6 +10,7 @@ import {
   isActive,
   NAV_GROUPS,
   navRows,
+  navShown,
   parseNavGroups,
   pluginArea,
   PROJECT_NAV,
@@ -26,6 +27,27 @@ describe("nav", () => {
       ["curator", "curator"],
       ["market", "market"],
     ]);
+  });
+
+  it("names what a project must hold before the menu shows an item", () => {
+    expect(PROJECT_NAV.filter((item) => item.setup).map((item) => [item.label, item.setup])).toEqual([
+      ["mergeQueue", "merge_queue"],
+      ["releases", "releases"],
+      ["cronJobs", "cron_jobs"],
+      ["curator", "curator"],
+      ["browser", "browser"],
+    ]);
+  });
+
+  it("hides an item of a feature the project has not set up, unless its page is open or the setup is unknown", () => {
+    const setup = { project: "demo", features: [{ id: "releases" as const, ready: false }, { id: "cron_jobs" as const, ready: true }] };
+    const features = { features: [{ id: "curator" as const, layers: ["instance" as const, "project" as const], enabled: true }], projects: [{ project: "demo", values: { curator: false } }] };
+    expect(navShown(undefined, setup, { setup: "releases" }, "demo")).toBe(false);
+    expect(navShown(undefined, setup, { setup: "releases" }, "demo", true)).toBe(true);
+    expect(navShown(undefined, setup, { setup: "cron_jobs" }, "demo")).toBe(true);
+    expect(navShown(undefined, setup, { setup: "releases" }, "other")).toBe(true);
+    expect(navShown(undefined, undefined, { setup: "releases" }, "demo")).toBe(true);
+    expect(navShown(features, setup, { feature: "curator", setup: "curator" }, "demo", true)).toBe(false);
   });
 
   it("builds project links", () => {

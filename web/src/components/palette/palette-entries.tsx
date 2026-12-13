@@ -113,7 +113,7 @@ export function useGotoEntries({
   const tNav = useTranslations("nav");
   const tRoles = useTranslations("roles");
   const current = useCurrentProject();
-  const shown = useNavShown();
+  const shown = useNavShown(scope);
   const projectPages: Entry<OpenTarget>[] =
     scope === null
       ? []

@@ -128,7 +128,7 @@ test("a project without a schedule says what the daily release does and how an a
   const project = me.projects[0];
   await open(page, `/p/${project}/releases`);
   await expect(main(page).getByTestId("state-empty")).toContainText("No release schedule yet");
-  await expect(main(page).getByTestId("release-set-command")).toHaveText(`evo-agents hub release set --project ${project}`);
+  await expect(main(page).getByTestId("state-empty")).toContainText("Set up, in the project's settings");
   await expect(main(page).getByTestId("release-run-now")).toHaveCount(0);
   await expectNoSeriousViolations(page, "Releases without a schedule");
 

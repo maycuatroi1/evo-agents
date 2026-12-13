@@ -802,7 +802,7 @@
     },
     "goals": {
       "title": "Goals",
-      "empty": "No active goal. Set one with evo-agents hub goal set.",
+      "empty": "No active goal. A project admin sets goals from Set up, in the project's settings.",
       "goal": "Goal",
       "progress": "Progress",
       "status": "Status"
@@ -851,6 +851,36 @@
       },
       "needsConfig": "Needs configuration",
       "missingFields": "Missing {fields}"
+    },
+    "setup": {
+      "title": "Set up",
+      "done": "Every feature of this project is set up.",
+      "unavailable": "This hub cannot say which features are set up yet.",
+      "off": "Off",
+      "offBy": "A hub admin turns it on for this project.",
+      "copy": "Copy {command}",
+      "machine": "From a machine signed in to the hub",
+      "machineCommands": {
+        "backfill": "Send transcripts the hub lacks, from the machine the sessions ran on",
+        "kgHealth": "Measure the knowledge graph against the repos"
+      },
+      "features": {
+        "srs": "SRS documents",
+        "merge_queue": "Merge policy",
+        "releases": "Release schedule",
+        "cron_jobs": "Cron jobs",
+        "browser": "Browser identities",
+        "curator": "Curator charter",
+        "goals": "Goals",
+        "problems": "Problems",
+        "opportunities": "Opportunities",
+        "signals": "Signal keys",
+        "rules": "Rules",
+        "skills": "Project skills",
+        "memories": "Memories",
+        "plans": "Plans",
+        "kg": "Knowledge graph"
+      }
     }
   },
   "admin": {
@@ -909,7 +939,7 @@
         "writers": "{count, plural, one {# writer} other {# writers}}",
         "readers": "{count, plural, one {# reader} other {# readers}}",
         "nobody": "No one has access yet",
-        "noProjects": "No project is registered yet. Register one with <code>evo-agents hub project register</code>."
+        "noProjects": "No project is registered yet. A project is registered from its harness, on a machine signed in to the hub."
       },
       "diagnostics": "Row counts of every hub table are on <link>Diagnostics</link>."
     },
@@ -1042,7 +1072,7 @@
       "project": "Project",
       "projectPlaceholder": "Pick a project",
       "projectRequired": "Pick a project.",
-      "noProjects": "The hub has no project yet. Register one with evo-agents hub project register, then come back here.",
+      "noProjects": "The hub has no project yet. Register one from its harness, then come back here.",
       "role": "Role",
       "roleHints": {
         "reader": "Reads the project's memories, plans, skills and knowledge graph, up to their visibility.",
@@ -1468,7 +1498,7 @@
       "title": "Plans",
       "cliNote": "Edited from the CLI",
       "emptyTitle": "The project has no plan on the hub yet",
-      "emptyDescription": "Plans show here once a member pushes the harness's plans with evo-agents hub plan import; plans labelled above your visibility stay hidden.",
+      "emptyDescription": "Plans show here once a member imports the harness's plans; plans labelled above your visibility stay hidden.",
       "views": "Open or completed plans",
       "viewOpen": "Open {count}",
       "viewCompleted": "Completed {count}",
@@ -1873,9 +1903,9 @@
     "truncated": "There are more memories than this page loads: showing the first {count}. Use search to find the others.",
     "empty": {
       "projectTitle": "This project has no memories yet",
-      "projectDescription": "Members' Claude Code memory files show here once they run <code>evo-agents hub memory push</code> in the project's harness or one of its repos.",
+      "projectDescription": "Members' Claude Code memory files show here once they push them from the project's harness or one of its repos.",
       "personalTitle": "You have no personal memories yet",
-      "personalDescription": "Memories in directories outside every hub project are pushed with <code>evo-agents hub memory push --all</code> and kept in step across your machines."
+      "personalDescription": "Memories in directories outside every hub project show here once you push them, and stay in step across your machines."
     },
     "noResults": {
       "searchTitle": "No memories found for “{q}”",
@@ -2018,10 +2048,10 @@
     },
     "empty": {
       "projectTitle": "This project has no skills yet",
-      "projectDescription": "Writers publish one with <code>evo-agents hub skills publish DIR --scope project:{project}</code>, and <code>evo-agents hub skills sync</code> installs it into every runtime on a machine.",
+      "projectDescription": "Skills writers publish for {project} show here, and each member's machines install them.",
       "toGlobal": "See shared skills",
       "globalTitle": "The hub has no shared skills yet",
-      "globalDescription": "Hub admins publish one for every member with <code>evo-agents hub skills publish DIR</code>."
+      "globalDescription": "Skills hub admins publish for every member show here."
     },
     "filter": {
       "label": "Filter skills",
@@ -2390,9 +2420,9 @@
     "builds": {
       "history": "Build history",
       "emptyTitle": "No builds yet",
-      "emptyDescription": "The first build is queued when a member with the writer role pushes with <code>evo-agents hub kg push</code>.",
+      "emptyDescription": "The first build is queued when a member with the writer role pushes the project's data.",
       "noGraphTitle": "This project has no graph yet",
-      "noGraphDescription": "The graph appears after the first successful build. Push the project's data with <code>evo-agents hub kg push</code>."
+      "noGraphDescription": "The graph appears after the first successful build of the project's data."
     },
     "search": {
       "title": "Find a node",
@@ -3609,7 +3639,7 @@
     "deleteLabel": "Delete secret {name}",
     "empty": {
       "title": "No secret yet",
-      "description": "Add what a run needs, such as <code>CLAUDE_CODE_OAUTH_TOKEN</code> for Claude Code or a GitLab access token for git, here or with <code>evo-agents hub secret set</code>."
+      "description": "Add what a run needs, such as <code>CLAUDE_CODE_OAUTH_TOKEN</code> for Claude Code or a GitLab access token for git."
     },
     "errors": {
       "forbidden": "The hub refused: a secret needs the writer role on each project it names, and binds only to your own workers that are not revoked.",
@@ -3660,7 +3690,7 @@
       "valueHint": "Sent once over HTTPS and sealed by the hub; this page forgets it as soon as it is sent.",
       "valueReplaceHint": "The new value, or the same one again; this page forgets it as soon as it is sent.",
       "valueOneLine": "One line, as git's credential protocol takes it.",
-      "valueLines": "One line here; a value of several lines goes in with evo-agents hub secret set, from stdin.",
+      "valueLines": "One line here; a value of several lines goes in from the CLI, through stdin.",
       "valueForgotten": "The value was not kept: paste it again before you retry.",
       "warning": "The agent of a run reads this value in clear and could leak it. Give a token with only the rights its runs need, and an end date.",
       "cancel": "Cancel",
@@ -5442,7 +5472,7 @@
     },
     "empty": {
       "title": "No model account yet",
-      "description": "Add one here or with <code>evo-agents hub account login</code>; with several for the same variable, runs take them in turn."
+      "description": "Add one here; with several for the same variable, runs take them in turn."
     },
     "errors": {
       "forbidden": "The hub refused: a policy needs the writer role on its project.",
@@ -7336,7 +7366,7 @@
         "revokeLabel": "Revoke the hub access of run #{id}",
         "confirmTitle": "Stop run #{id} acting as you?",
         "confirmText": "Its token ends at once: the agent's next call to the hub gets a 401. The run goes on with its other credentials.",
-        "confirmAgain": "To let it act as you again: <code>evo-agents hub run access {id} --as-me</code>",
+        "confirmAgain": "Letting run {id} act as you again takes the CLI on your machine.",
         "confirm": "Revoke access",
         "pending": "Revoking…",
         "cancel": "Cancel",
@@ -7574,7 +7604,7 @@
         "timeoutHint": "Hours of agent time. The time the agent waits for your reply does not count.",
         "submit": "Start agent",
         "submitting": "Starting…",
-        "noHarness": "Project {project} was registered without its harness, where plans live, so an author run has nowhere to write. Register it again from its harness with evo-agents hub project register.",
+        "noHarness": "Project {project} was registered without its harness, where plans live, so an author run has nowhere to write. Register it again from its harness.",
         "errors": {
           "forbidden": "The hub refused: writing a plan needs the writer role on this project, and the worker must be one of yours.",
           "notFound": "The plan is no longer on the hub, or you can no longer read it.",
@@ -9005,7 +9035,7 @@
     "empty": {
       "title": "No charter yet",
       "admin": "Write the charter",
-      "reader": "An admin of the project writes it, here or with <command></command>."
+      "reader": "An admin of the project writes it here."
     },
     "metrics": {
       "label": "The night shift now",
@@ -9659,7 +9689,7 @@
       },
       "backfill": {
         "title": "{count, plural, one {# session the machines reported has no transcript on the hub} other {# sessions the machines reported have no transcript on the hub}}",
-        "text": "The hub holds only their digests. Run <command></command> on the machine they ran on: it sends what the hub lacks, and a second run sends nothing."
+        "text": "The hub holds only their digests. The machine they ran on can send the rest: a project admin finds how in Set up, in the project's settings."
       },
       "failed": {
         "title": "{count, plural, one {# facet failed its last attempt} other {# facets failed their last attempt}}",
@@ -9810,7 +9840,7 @@
     "graph": {
       "empty": {
         "title": "No measure of the graph yet",
-        "cli": "From a terminal: <command></command>."
+        "text": "A project admin finds how to measure the graph in Set up, in the project's settings."
       },
       "hidden": {
         "title": "The graph's health is not yours to read",
@@ -10185,7 +10215,7 @@
     },
     "empty": {
       "title": "No release schedule yet",
-      "command": "An admin of the project sets it with <command></command>."
+      "text": "An admin of the project sets it from Set up, in the project's settings."
     },
     "problems": {
       "stopped": {
@@ -11601,7 +11631,7 @@
       "markdown": "Markdown",
       "readFile": "Read a file",
       "tooBig": "The Markdown is over 4 MiB.",
-      "markdownHint": "Headings follow the template (srs-basic by default). The CLI does the same: evo-agents hub srs import FILE --dry-run.",
+      "markdownHint": "Headings follow the template (srs-basic by default).",
       "previewed": "The preview is up to date.",
       "previewFirst": "Preview first: nothing is written until Import.",
       "preview": "Preview",
@@ -12059,7 +12089,7 @@
       "formLabel": "Import tasks from JSON",
       "json": "JSON in the format evo-tasks/1",
       "readFile": "Read a file",
-      "jsonHint": "Sprints, tasks, people by GitHub login, statuses mapped to the project's. The CLI does the same: evo-agents hub task import FILE --dry-run.",
+      "jsonHint": "Sprints, tasks, people by GitHub login, statuses mapped to the project's.",
       "notJson": "Not JSON: {error}",
       "notObject": "The file must be one JSON object with format and tasks.",
       "tooBig": "The file is over 8 MiB.",
@@ -12313,7 +12343,7 @@
       "useCasesPlaceholder": "UC ORD-1, UC ORD-2",
       "useCasesHelp": "Codes of the project's SRS use cases that realize the claim, separated by commas; at most {max}.",
       "signalKeys": "Signal keys that measure it",
-      "noKeys": "The project's registry has no signal keys yet. An admin adds them with evo-agents hub signal keys add.",
+      "noKeys": "The project's registry has no signal keys yet. An admin adds them from Set up, in the project's settings.",
       "keyKind": {
         "number": "number",
         "feedback": "feedback"
@@ -12618,7 +12648,7 @@
       "unknownKey": "The registry has no key {key}",
       "unknownKeyText": "It may have been archived. Pick a key from the list.",
       "emptyTitle": "No signal keys yet",
-      "emptyText": "An admin adds keys with evo-agents hub signal keys add and an ingest key with evo-agents hub signal ingest create."
+      "emptyText": "An admin adds signal keys and ingest keys from Set up, in the project's settings."
     },
     "keys": {
       "caption": "Signal keys of {project}",
@@ -12916,7 +12946,7 @@
       "caption": "Goals of {project}",
       "decide": "Decisions",
       "emptyTitle": "No goal yet",
-      "emptyText": "An admin sets goals from the command line.",
+      "emptyText": "A project admin sets goals from Set up, in the project's settings.",
       "noMetric": "No metric: the Curator reads it, the Loop does nothing for it",
       "noSignal": "no signal yet",
       "now": "now {value, number}",
@@ -13226,7 +13256,7 @@
       "closeReason": "Why it closed",
       "note": "Note of this revision",
       "goalsTitle": "Goals that answer it",
-      "noGoals": "No goal answers this problem yet. An admin of the project names it on a goal with evo-agents hub goal set --problem.",
+      "noGoals": "No goal answers this problem yet. An admin of the project names it on a goal.",
       "goalClosed": "Closed",
       "claimsTitle": "Claims that link it",
       "noClaims": "No claim of a canvas links this problem.",
@@ -13380,7 +13410,8 @@
       "scope": "Scope",
       "status": "Status",
       "recurrences": "Recurrences"
-    }
+    },
+    "emptyText": "A project admin sets rules from Set up, in the project's settings."
   },
   "opportunities": {
     "status": {
@@ -13433,7 +13464,7 @@
     "evidence": {
       "title": "Evidence",
       "counts": "{lines, plural, one {# line} other {# lines}} from {sources, plural, one {# source} other {# sources}}",
-      "none": "No line of evidence yet. A writer adds one with evo-agents hub opportunity evidence add, or the intake skill proposes them.",
+      "none": "No line of evidence yet. Writers add it, or the intake skill proposes it.",
       "signalLabel": "Evidence of {signal}",
       "speaker": "said by {speaker}",
       "labels": {
@@ -13494,7 +13525,7 @@
       "answersTitle": "Problems it answers",
       "noAnswers": "This opportunity answers no problem yet.",
       "goalsTitle": "Goals that answer it",
-      "noGoals": "No goal answers this opportunity yet. An admin of the project names it on a goal with evo-agents hub goal set --opportunity.",
+      "noGoals": "No goal answers this opportunity yet. An admin of the project names it on a goal.",
       "loopTitle": "Loop chains",
       "openLoop": "Open the Loop",
       "noItems": "The Loop has made no work item for this opportunity yet.",
@@ -13667,7 +13698,7 @@
       "sharedWorkers": "Shared workers",
       "sharedWorker": "{name} (shared by {owner})",
       "workerHint": "The profile stays on this worker. Only workers with a browser installed are listed.",
-      "noWorkers": "No worker has a browser. Install one from a worker's page (Install browser under Detected runtimes), or run `evo-agents worker browser install` on it.",
+      "noWorkers": "No worker has a browser. Install one from a worker's page (Install browser under Detected runtimes).",
       "workerRequired": "Pick a worker.",
       "owner": "Owner",
       "ownerMember": "Me",

@@ -16,6 +16,7 @@ import { projectQuery } from "@/lib/queries";
 import { AdminTools } from "./admin-tools";
 import { Details, Ladder, Repos, Sinks } from "./project-config";
 import { OutputSettingsCard } from "./output-settings";
+import { ProjectSetupCard } from "./setup";
 
 function Settings({ project }: { project: Project }) {
   const t = useTranslations("projectSettings");
@@ -38,6 +39,7 @@ function Settings({ project }: { project: Project }) {
         <div className="flex min-w-0 flex-col gap-6">
           <Repos project={project} />
           <Sinks project={project} />
+          {project.role === "admin" ? <ProjectSetupCard project={project.name} /> : null}
           {project.role === "admin" ? <AdminTools project={project.name} /> : null}
         </div>
       </div>

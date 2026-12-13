@@ -35,7 +35,6 @@ import { useInsightFormat } from "./insight-format";
 import { NUMBER, Panel, PanelLine, PanelSkeleton, PanelTable, TABLE_CELL, TABLE_HEAD } from "./panel";
 import type { CuratorStatus } from "./queries";
 
-const BACKFILL_COMMAND = "evo-agents hub sessions backfill --project";
 
 function useFilters(): [HistoryFilters, (next: HistoryFilters) => void] {
   const params = useSearchParams();
@@ -228,13 +227,7 @@ function HistoryBody({ project }: { project: string }) {
       </div>
       {coverage && coverage.waiting > 0 ? (
         <Banner icon={HardDriveUpload} tone="attention" title={t("backfill.title", { count: coverage.waiting })} testId="history-backfill">
-          {t.rich("backfill.text", {
-            command: () => (
-              <code className="rounded-xs bg-card px-1 font-mono text-xs text-foreground">
-                {BACKFILL_COMMAND} {project}
-              </code>
-            ),
-          })}
+          {t("backfill.text")}
         </Banner>
       ) : null}
       {failed > 0 ? (

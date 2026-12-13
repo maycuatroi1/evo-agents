@@ -96,9 +96,7 @@ function Rules({ project, rules }: { project: string; rules: Rule[] }) {
   const [status, setStatus] = useState<RuleStatus | null>(null);
   if (rules.length === 0) {
     return (
-      <EmptyState icon={ScrollText} title={t("emptyTitle")} testId="rules-empty">
-        <code className="rounded-xs bg-muted px-2 py-1 font-mono text-xs text-foreground">evo-agents hub rule set</code>
-      </EmptyState>
+      <EmptyState icon={ScrollText} title={t("emptyTitle")} description={t("emptyText")} testId="rules-empty" />
     );
   }
   const shown = status ? rules.filter((rule) => rule.status === status) : rules;

@@ -43,7 +43,8 @@ import {
 import type { Route } from "next";
 
 import { browserApi } from "@/lib/api/browser";
-import { type FeatureId, featureOn, featuresQuery } from "@/lib/hub-settings";
+import { type FeatureId, type Features, featureOn, featuresQuery } from "@/lib/hub-settings";
+import { type ProjectSetup, projectSetupQuery, type SetupFeature, setupReady } from "@/lib/project-setup";
 
 export type NavLabel =
   | "home"
@@ -109,6 +110,7 @@ export type ProjectNavItem = {
   segment: string;
   count?: NavCount;
   feature?: FeatureId;
+  setup?: SetupFeature;
   group?: NavGroup;
   top?: boolean;
   pluginsBefore?: boolean;
@@ -142,16 +144,16 @@ export const PROJECT_NAV: readonly ProjectNavItem[] = [
   { label: "plans", icon: ListChecks, segment: "plans", group: "development", pluginsBefore: true },
   { label: "runs", icon: Activity, segment: "runs", count: "activeRuns", group: "development" },
   { label: "loop", icon: IterationCw, segment: "loop", group: "development" },
-  { label: "mergeQueue", icon: GitMerge, segment: "merge-queue", group: "development" },
-  { label: "releases", icon: Tags, segment: "releases", group: "development" },
-  { label: "cronJobs", icon: AlarmClock, segment: "cron-jobs", group: "development" },
+  { label: "mergeQueue", icon: GitMerge, segment: "merge-queue", setup: "merge_queue", group: "development" },
+  { label: "releases", icon: Tags, segment: "releases", setup: "releases", group: "development" },
+  { label: "cronJobs", icon: AlarmClock, segment: "cron-jobs", setup: "cron_jobs", group: "development" },
   { label: "insights", icon: ChartColumn, segment: "insights", group: "improvement" },
-  { label: "curator", icon: MoonStar, segment: "curator", feature: "curator", group: "improvement" },
+  { label: "curator", icon: MoonStar, segment: "curator", feature: "curator", setup: "curator", group: "improvement" },
   { label: "agents", icon: Bot, segment: "agents", group: "knowledge" },
   { label: "memories", icon: BookOpen, segment: "memories", group: "knowledge" },
   { label: "rules", icon: ScrollText, segment: "rules", group: "knowledge" },
   { label: "skills", icon: Sparkles, segment: "skills", group: "knowledge" },
-  { label: "browser", icon: Globe, segment: "browser", group: "knowledge" },
+  { label: "browser", icon: Globe, segment: "browser", setup: "browser", group: "knowledge" },
   { label: "plugins", icon: Puzzle, segment: "plugins", group: "apps", pluginsBefore: true },
 ];
 
@@ -226,9 +228,17 @@ export function isActive(pathname: string, href: string, exact: boolean): boolea
   return pathname === href || pathname.startsWith(`${href}/`);
 }
 
-export function useNavShown(): (item: { feature?: FeatureId }, project?: string | null) => boolean {
+type Gated = { feature?: FeatureId; setup?: SetupFeature };
+
+export function navShown(features: Features | undefined, setup: ProjectSetup | undefined, item: Gated, project?: string | null, active = false): boolean {
+  if (!featureOn(features, item.feature, project)) return false;
+  return active || !project || setup?.project !== project || setupReady(setup, item.setup);
+}
+
+export function useNavShown(setupOf?: string | null): (item: Gated, project?: string | null, active?: boolean) => boolean {
   const { data: features } = useQuery(featuresQuery(browserApi));
-  return (item, project) => featureOn(features, item.feature, project);
+  const { data: setup } = useQuery({ ...projectSetupQuery(browserApi, setupOf ?? ""), enabled: Boolean(setupOf), retry: false });
+  return (item, project, active) => navShown(features, setup, item, project, active);
 }
 
 export function countText(count: number): string {

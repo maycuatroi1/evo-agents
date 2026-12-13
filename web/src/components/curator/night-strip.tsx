@@ -14,7 +14,6 @@ import { budgetShare, proposalSearch, NO_PROPOSAL_FILTERS } from "./model";
 import { useDay, useMoney } from "./parts";
 import { type CuratorStatus, curatorHref } from "./queries";
 
-const CHARTER_COMMAND = "evo-agents hub curator charter set";
 
 export function proposalsHref(project: string, filters: Partial<typeof NO_PROPOSAL_FILTERS>): Route {
   return `${curatorHref(project, "proposals")}${proposalSearch({ ...NO_PROPOSAL_FILTERS, ...filters })}` as Route;
@@ -87,7 +86,7 @@ export function NoCharter({ project }: { project: string }) {
       title={t("title")}
       description={
         rights.charter ? undefined : (
-          <p>{t.rich("reader", { command: () => <code className="rounded-xs bg-muted px-1 font-mono text-xs">{CHARTER_COMMAND}</code> })}</p>
+          <p>{t("reader")}</p>
         )
       }
     >

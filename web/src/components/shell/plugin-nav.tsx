@@ -8,6 +8,7 @@ import type { Route } from "next";
 import { browserApi } from "@/lib/api/browser";
 import { menuPages, shownPage } from "@/lib/plugin-pages";
 import { pluginPageHref, projectPluginsQuery } from "@/lib/plugin-queries";
+import { PLUGIN_SETUP, projectSetupQuery, setupReady } from "@/lib/project-setup";
 
 import { isActive, type NavGroup, pluginArea } from "./nav";
 
@@ -30,18 +31,21 @@ export function usePluginNavLinks(project: string | null, pathname: string): Plu
     retry: false,
     staleTime: 60_000,
   });
+  const { data: setup } = useQuery({ ...projectSetupQuery(browserApi, project ?? ""), enabled: Boolean(project), retry: false });
   if (!project) return [];
-  return menuPages(data ?? []).map(({ plugin, page }) => {
+  return menuPages(data ?? []).flatMap(({ plugin, page }) => {
     const href = pluginPageHref(project, plugin.name, page.name);
-    return {
+    const active = isActive(pathname, href, false);
+    if (!active && !setupReady(setup, PLUGIN_SETUP[plugin.name])) return [];
+    return [{
       key: `${plugin.name}/${page.name}`,
       testId: `nav-plugin-${plugin.name}-${page.name}`,
       name: page.title,
       icon: <PluginIcon name={page.icon} />,
       href,
-      active: isActive(pathname, href, false),
+      active,
       group: pluginArea(page.area),
-    };
+    }];
   });
 }
 

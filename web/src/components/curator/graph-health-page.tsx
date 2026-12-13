@@ -21,7 +21,6 @@ import type { CuratorStatus } from "./queries";
 import { TrendCard } from "./trend-card";
 import { series, sparkValues, type TrendRow } from "./trend-model";
 
-const HEALTH_COMMAND = "evo-agents hub kg health --project";
 
 function spark(rows: TrendRow[], key: string, label: string) {
   const values = sparkValues(rows, key);
@@ -64,7 +63,7 @@ function GraphBody({ project, view, sync, retrieval }: { project: string; view: 
         icon={Network}
         title={t("empty.title")}
         description={
-          <p>{t.rich("empty.cli", { command: () => <code className="rounded-xs bg-muted px-1 font-mono text-xs">{`${HEALTH_COMMAND} ${project}`}</code> })}</p>
+          <p>{t("empty.text")}</p>
         }
         testId="graph-empty"
       />

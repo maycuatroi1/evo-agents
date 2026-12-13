@@ -14345,6 +14345,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/projects/{project}/setup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Setup
+         * @description Whether each feature of the project is set up or holds data, for any member of the project.
+         */
+        get: operations["setup_v1_projects__project__setup_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/projects/{project}/plugins": {
         parameters: {
             query?: never;
@@ -27801,6 +27821,22 @@ export interface components {
              * @description the registration token
              */
             token: string;
+        };
+        /**
+         * FeatureSetup
+         * @description One feature of the project and whether it is set up.
+         */
+        FeatureSetup: {
+            /**
+             * Id
+             * @enum {string}
+             */
+            id: "srs" | "merge_queue" | "releases" | "cron_jobs" | "browser" | "curator" | "goals" | "problems" | "opportunities" | "signals" | "rules" | "skills" | "memories" | "plans" | "kg";
+            /**
+             * Ready
+             * @description set up or holding data: srs has a live document, merge_queue a policy or a merge request, releases a schedule, cron_jobs a job, browser an identity, curator a charter whose schedules are not all paused or a review run, signals a live key, and the others one row of their own
+             */
+            ready: boolean;
         };
         /** FeatureState */
         FeatureState: {
@@ -42694,6 +42730,16 @@ export interface components {
              * @description builds whose artifact was dropped: they keep their content hash and counts
              */
             builds: number;
+        };
+        /**
+         * ProjectSetup
+         * @description Which features of a project are set up; a feature the hub turns off is GET /v1/features's to say.
+         */
+        ProjectSetup: {
+            /** Project */
+            project: string;
+            /** Features */
+            features: components["schemas"]["FeatureSetup"][];
         };
         /** ProjectToolStats */
         ProjectToolStats: {
@@ -112391,6 +112437,55 @@ export interface operations {
             };
             /** @description Conflict */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    setup_v1_projects__project__setup_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectSetup"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Not Found */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
