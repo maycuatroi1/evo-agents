@@ -5286,6 +5286,7 @@
   },
   "accounts": {
     "title": "Accounts",
+    "credentialsTitle": "Credentials",
     "count": "{count, plural, one {# account} other {# accounts}}",
     "caption": "Your accounts",
     "listSummary": "Yours alone, and no value is ever shown.",
@@ -5764,7 +5765,8 @@
         "models": "Models",
         "services": "Service credentials",
         "rotation": "Rotation",
-        "sharing": "Sharing"
+        "sharing": "Sharing",
+        "secrets": "Secrets"
       },
       "card": {
         "keys": "{count, plural, one {# key} other {# keys}}",

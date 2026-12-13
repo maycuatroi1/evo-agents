@@ -5286,6 +5286,7 @@
   },
   "accounts": {
     "title": "Tài khoản",
+    "credentialsTitle": "Thông tin xác thực",
     "count": "{count, plural, other {# tài khoản}}",
     "caption": "Tài khoản của bạn",
     "listSummary": "Chỉ mình bạn thấy, và không giá trị nào được hiển thị.",
@@ -5764,7 +5765,8 @@
         "models": "Mô hình",
         "services": "Thông tin dịch vụ",
         "rotation": "Luân phiên",
-        "sharing": "Chia sẻ"
+        "sharing": "Chia sẻ",
+        "secrets": "Secret"
       },
       "card": {
         "keys": "{count, plural, other {# khóa}}",
