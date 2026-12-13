@@ -171,7 +171,7 @@ export function HubMenuButton({ className }: { className?: string }) {
       type="button"
       variant="ghost"
       size="icon"
-      className={cn("shrink-0 max-md:size-11", className)}
+      className={cn("shrink-0 max-md:size-11 lg:hidden", className)}
       aria-label={t("menu")}
       aria-keyshortcuts="Control+B Meta+B"
       title={t("menu")}

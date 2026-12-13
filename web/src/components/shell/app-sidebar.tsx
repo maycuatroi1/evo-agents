@@ -38,6 +38,7 @@ import { FleetLine } from "./fleet-line";
 import {
   countText,
   HOME_NAV,
+  homeActive,
   HUB_NAV,
   isActive,
   NAV_GROUPS,
@@ -45,14 +46,12 @@ import {
   type NavCount,
   type NavGroup,
   navRows,
-  PROJECT_NAV,
-  projectHref,
   useNavShown,
   writeNavGroups,
 } from "./nav";
 import { useNavCounts } from "./nav-counts";
-import { foldCounts, type NavLink, withPluginPages } from "./nav-links";
-import { usePluginNavLinks } from "./plugin-nav";
+import { foldCounts, type NavLink } from "./nav-links";
+import { useProjectMenu } from "./project-menu";
 import { ProjectSwitcher, useSelectedProject } from "./project-switcher";
 import { NAV_SHORTCUTS, ShortcutKeys } from "./shortcuts";
 import { UserMenu } from "./user-menu";
@@ -232,7 +231,7 @@ export function AppSidebar({ openGroups = NAV_GROUPS_OPEN }: { openGroups?: read
   const { data: me } = useQuery(whoamiQuery(browserApi));
   const { data: branding } = useQuery(brandingQuery(browserApi));
   const shown = useNavShown(project);
-  const pluginLinks = usePluginNavLinks(project, pathname);
+  const menu = useProjectMenu(project, pathname);
   const [kept, setKept] = useState<ReadonlySet<NavGroup>>(() => new Set(openGroups));
   const [shut, setShut] = useState<{ group: NavGroup; path: string } | null>(null);
   const closeOnMobile = () => {
@@ -245,46 +244,27 @@ export function AppSidebar({ openGroups = NAV_GROUPS_OPEN }: { openGroups?: read
     name: t(item.label),
     icon: <item.icon aria-hidden="true" />,
     href: item.href,
-    active: isActive(pathname, item.href, false),
+    active: item.href === "/" ? homeActive(pathname) : isActive(pathname, item.href, false),
     shortcut: NAV_SHORTCUTS[item.label],
     count: item.count,
     value: item.count ? counts[item.count] : null,
-    group: item.group,
   });
-  const projectLink = (item: (typeof PROJECT_NAV)[number], at: string): NavLink => {
-    const href = projectHref(at, item.segment);
-    return {
-      key: item.label,
-      testId: `nav-${item.label}`,
-      name: t(item.label),
-      icon: <item.icon aria-hidden="true" />,
-      href,
-      active: isActive(pathname, href, item.segment === ""),
-      shortcut: NAV_SHORTCUTS[item.label],
-      count: item.count,
-      value: item.count ? counts[item.count] : null,
-      group: item.group,
-    };
-  };
-  const onPage = (item: (typeof PROJECT_NAV)[number], at: string) => isActive(pathname, projectHref(at, item.segment), item.segment === "");
-  const homeLinks = [
-    ...HOME_NAV.filter((item) => shown(item)).map(hubLink),
-    ...(project ? PROJECT_NAV.filter((item) => item.top && shown(item, project, onPage(item, project))).map((item) => projectLink(item, project)) : []),
-  ];
-  const ownItems = project ? PROJECT_NAV.filter((item) => !item.top && shown(item, project, onPage(item, project))) : [];
-  const projectLinks: NavLink[] = project
-    ? withPluginPages(
-        ownItems,
-        ownItems.map((item) => projectLink(item, project)),
-        pluginLinks,
-      )
+  const homeLinks = HOME_NAV.filter((item) => shown(item)).map(hubLink);
+  const projectLinks: NavLink[] = menu
+    ? [
+        menu.page("overview"),
+        menu.section("goals"),
+        menu.section("work"),
+        ...menu.fold("delivery"),
+        menu.section("knowledge"),
+        menu.section("agents"),
+        ...menu.fold("apps"),
+        menu.page("projectSettings"),
+      ].filter((link): link is NavLink => link !== null)
     : [];
-  const hubLinks = HUB_NAV.filter((item) => (!item.adminOnly || me?.admin) && shown(item)).map(hubLink);
+  const hubLinks = HUB_NAV.filter((item) => item.place === "admin" && (!item.adminOnly || me?.admin) && shown(item)).map(hubLink);
 
-  const pluginFold: NavGroup = "apps";
-  const pageFold =
-    [...projectLinks, ...hubLinks].find((link) => link.active && link.group)?.group ??
-    (project && pathname.startsWith(`${projectHref(project)}/x/`) ? pluginFold : undefined);
+  const pageFold = projectLinks.find((link) => link.active && link.group)?.group;
   const isOpen = (group: NavGroup) =>
     kept.has(group) || (group === pageFold && !(shut?.group === group && shut.path === pathname));
   const setFold = (group: NavGroup, open: boolean) => {
@@ -335,10 +315,12 @@ export function AppSidebar({ openGroups = NAV_GROUPS_OPEN }: { openGroups?: read
               <SidebarMenu className="gap-px">{rows(projectLinks)}</SidebarMenu>
             </SidebarGroup>
           ) : null}
-          <SidebarGroup className="p-0">
-            <SidebarGroupLabel>{t("hub")}</SidebarGroupLabel>
-            <SidebarMenu className="gap-px">{rows(hubLinks)}</SidebarMenu>
-          </SidebarGroup>
+          {hubLinks.length ? (
+            <SidebarGroup className="p-0">
+              <SidebarGroupLabel>{t("hub")}</SidebarGroupLabel>
+              <SidebarMenu className="gap-px">{rows(hubLinks)}</SidebarMenu>
+            </SidebarGroup>
+          ) : null}
         </nav>
       </SidebarContent>
       <SidebarFooter className="gap-2 p-3">

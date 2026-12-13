@@ -6,15 +6,18 @@ import type { PluginPage, ProjectPlugin } from "@/lib/plugin-queries";
 import {
   countText,
   HOME_NAV,
+  homeActive,
   HUB_NAV,
   isActive,
   NAV_GROUPS,
+  NAV_SECTIONS,
   navRows,
   navShown,
   parseNavGroups,
   pluginArea,
   PROJECT_NAV,
   projectHref,
+  sectionItems,
 } from "./nav";
 import { activeRunCount } from "./nav-counts";
 
@@ -22,18 +25,18 @@ describe("nav", () => {
   it("names the feature a hub admin may turn off on the items it hides", () => {
     const tagged = [...HOME_NAV, ...PROJECT_NAV, ...HUB_NAV].filter((item) => item.feature);
     expect(tagged.map((item) => [item.label, item.feature])).toEqual([
-      ["chats", "chats"],
       ["kg", "kg"],
       ["curator", "curator"],
+      ["chats", "chats"],
       ["market", "market"],
     ]);
   });
 
   it("names what a project must hold before the menu shows an item", () => {
     expect(PROJECT_NAV.filter((item) => item.setup).map((item) => [item.label, item.setup])).toEqual([
+      ["cronJobs", "cron_jobs"],
       ["mergeQueue", "merge_queue"],
       ["releases", "releases"],
-      ["cronJobs", "cron_jobs"],
       ["curator", "curator"],
       ["browser", "browser"],
     ]);
@@ -64,95 +67,100 @@ describe("nav", () => {
     expect(isActive("/p/demo", "/p/demo", true)).toBe(true);
   });
 
-  it("lists the groups in the kit's order, counting the inbox's decisions, unread chats and the project's active runs", () => {
+  it("puts the project's pages in the role menu: Overview, the tabs of Goals, Work, Knowledge and Agents, Delivery and Apps, settings for its admins", () => {
     expect(HOME_NAV.map((item) => [item.label, item.href, item.count ?? null])).toEqual([
-      ["home", "/", null],
-      ["today", "/today", null],
+      ["home", "/", "unreadChats"],
       ["inbox", "/inbox", "openDecisions"],
-      ["chats", "/chats", "unreadChats"],
     ]);
-    expect(PROJECT_NAV.map((item) => [item.label, item.group ?? null])).toEqual([
-      ["overview", null],
-      ["systems", null],
-      ["kg", null],
-      ["signals", "business"],
-      ["problems", "business"],
-      ["opportunities", "business"],
-      ["goals", "business"],
-      ["plans", "development"],
-      ["runs", "development"],
-      ["loop", "development"],
-      ["mergeQueue", "development"],
-      ["releases", "development"],
-      ["cronJobs", "development"],
-      ["insights", "improvement"],
-      ["curator", "improvement"],
-      ["agents", "knowledge"],
+    const place = (item: (typeof PROJECT_NAV)[number]) => item.section ?? item.group ?? (item.adminOnly ? "admin" : "top");
+    expect(PROJECT_NAV.map((item) => [item.label, place(item)])).toEqual([
+      ["overview", "top"],
+      ["goals", "goals"],
+      ["problems", "goals"],
+      ["opportunities", "goals"],
+      ["plans", "work"],
+      ["loop", "work"],
+      ["runs", "work"],
+      ["insights", "work"],
+      ["cronJobs", "work"],
+      ["mergeQueue", "delivery"],
+      ["releases", "delivery"],
+      ["kg", "knowledge"],
       ["memories", "knowledge"],
       ["rules", "knowledge"],
       ["skills", "knowledge"],
-      ["browser", "knowledge"],
+      ["systems", "agents"],
+      ["agents", "agents"],
+      ["curator", "agents"],
+      ["browser", "agents"],
       ["plugins", "apps"],
+      ["projectSettings", "admin"],
     ]);
-    expect(PROJECT_NAV.filter((item) => item.count).map((item) => [item.label, item.count])).toEqual([
-      ["runs", "activeRuns"],
-    ]);
-    expect(PROJECT_NAV.filter((item) => item.top).map((item) => item.label)).toEqual(["systems", "kg"]);
-    expect(HUB_NAV.map((item) => [item.label, item.group ?? null])).toEqual([
-      ["workers", null],
-      ["org", null],
-      ["myMemories", null],
-      ["globalSkills", null],
-      ["market", null],
-      ["secrets", "settings"],
-      ["accounts", "settings"],
-      ["admin", "settings"],
+    expect(sectionItems("work").map((item) => item.label)).toEqual(["plans", "loop", "runs", "insights", "cronJobs"]);
+    expect(Object.keys(NAV_SECTIONS)).toEqual(["goals", "work", "knowledge", "agents"]);
+    expect(HUB_NAV.map((item) => [item.label, item.place])).toEqual([
+      ["today", "home"],
+      ["chats", "home"],
+      ["workers", "avatar"],
+      ["credentials", "avatar"],
+      ["org", "avatar"],
+      ["myMemories", "avatar"],
+      ["globalSkills", "avatar"],
+      ["market", "none"],
+      ["admin", "admin"],
     ]);
     expect(HUB_NAV.filter((item) => item.adminOnly).map((item) => item.label)).toEqual(["admin"]);
   });
 
+  it("keeps Home active on Today and the group chats, which are parts of it", () => {
+    expect(homeActive("/")).toBe(true);
+    expect(homeActive("/today")).toBe(true);
+    expect(homeActive("/chats/12")).toBe(true);
+    expect(homeActive("/inbox")).toBe(false);
+  });
+
   it("keeps the items of a fold next to each other", () => {
-    for (const list of [HOME_NAV, PROJECT_NAV, HUB_NAV]) {
-      const groups = list.map((item) => item.group ?? null);
-      for (const group of Object.keys(NAV_GROUPS)) {
-        const at = groups.flatMap((name, index) => (name === group ? [index] : []));
-        if (at.length) expect(at.at(-1)! - at[0] + 1).toBe(at.length);
-      }
+    const groups = PROJECT_NAV.map((item) => item.group ?? null);
+    for (const group of Object.keys(NAV_GROUPS)) {
+      const at = groups.flatMap((name, index) => (name === group ? [index] : []));
+      if (at.length) expect(at.at(-1)! - at[0] + 1).toBe(at.length);
     }
   });
 
   it("rows a section: items on their own, a fold at its first item, and a fold of one as its item", () => {
     const rows = navRows([
       { id: 1 },
-      { id: 2, group: "development" as const },
-      { id: 3, group: "development" as const },
+      { id: 2, group: "delivery" as const },
+      { id: 3, group: "delivery" as const },
       { id: 4 },
       { id: 5, group: "apps" as const },
     ]);
     expect(rows).toEqual([
       { kind: "item", item: { id: 1 } },
-      { kind: "group", group: "development", items: [{ id: 2, group: "development" }, { id: 3, group: "development" }] },
+      { kind: "group", group: "delivery", items: [{ id: 2, group: "delivery" }, { id: 3, group: "delivery" }] },
       { kind: "item", item: { id: 4 } },
       { kind: "item", item: { id: 5, group: "apps" } },
     ]);
   });
 
-  it("reads the open folds from the cookie: the two cycles until closed, with those opened, leaving out unknown names", () => {
-    const cycles = ["business", "development"];
-    expect(parseNavGroups(undefined)).toEqual(cycles);
-    expect(parseNavGroups("")).toEqual(cycles);
-    expect(parseNavGroups(encodeURIComponent("apps,knowledge,apps,bogus"))).toEqual([...cycles, "knowledge", "apps"]);
-    expect(parseNavGroups(encodeURIComponent("-business,improvement,-bogus,delivery"))).toEqual(["development", "improvement"]);
-    expect(parseNavGroups("%E0%A4%A")).toEqual(cycles);
+  it("reads the open folds from the cookie: both open until closed, leaving out unknown names", () => {
+    const open = ["delivery", "apps"];
+    expect(parseNavGroups(undefined)).toEqual(open);
+    expect(parseNavGroups("")).toEqual(open);
+    expect(parseNavGroups(encodeURIComponent("apps,apps,bogus"))).toEqual(open);
+    expect(parseNavGroups(encodeURIComponent("-delivery,-bogus,business"))).toEqual(["apps"]);
+    expect(parseNavGroups("%E0%A4%A")).toEqual(open);
   });
 
-  it("puts a plugin's page in the fold its manifest names, and in Apps when it names none a project's menu has", () => {
-    expect(pluginArea("business")).toBe("business");
-    expect(pluginArea("development")).toBe("development");
+  it("puts a plugin's page under the item of the area its manifest names, and in Apps when it names none the menu has", () => {
+    expect(pluginArea("business")).toBe("goals");
+    expect(pluginArea("development")).toBe("work");
+    expect(pluginArea("knowledge")).toBe("knowledge");
+    expect(pluginArea("improvement")).toBe("agents");
     expect(pluginArea(null)).toBe("apps");
     expect(pluginArea(undefined)).toBe("apps");
     expect(pluginArea("settings")).toBe("apps");
-    expect(pluginArea("sales")).toBe("apps");
+    expect(pluginArea("constructor")).toBe("apps");
   });
 
   it("writes a count up to 99, then 99+", () => {

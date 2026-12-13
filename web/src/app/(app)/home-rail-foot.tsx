@@ -51,7 +51,9 @@ export function HomeRailFoot() {
           </Link>
         </Button>
       </div>
-      <UserMenu />
+      <div className="lg:hidden">
+        <UserMenu />
+      </div>
     </>
   );
 }

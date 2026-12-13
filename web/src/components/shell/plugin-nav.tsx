@@ -10,7 +10,7 @@ import { menuPages, shownPage } from "@/lib/plugin-pages";
 import { pluginPageHref, projectPluginsQuery } from "@/lib/plugin-queries";
 import { PLUGIN_SETUP, projectSetupQuery, setupReady } from "@/lib/project-setup";
 
-import { isActive, type NavGroup, pluginArea } from "./nav";
+import { isActive, pluginArea, type PluginPlace } from "./nav";
 
 const PluginIcon = dynamic(() => import("./plugin-icons"), { ssr: false, loading: () => <Puzzle aria-hidden="true" /> });
 
@@ -21,7 +21,7 @@ export type PluginNavLink = {
   icon: React.ReactNode;
   href: Route;
   active: boolean;
-  group: NavGroup;
+  place: PluginPlace;
 };
 
 export function usePluginNavLinks(project: string | null, pathname: string): PluginNavLink[] {
@@ -44,7 +44,7 @@ export function usePluginNavLinks(project: string | null, pathname: string): Plu
       icon: <PluginIcon name={page.icon} />,
       href,
       active,
-      group: pluginArea(page.area),
+      place: pluginArea(page.area),
     }];
   });
 }

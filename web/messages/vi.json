@@ -227,8 +227,6 @@
     "myMemories": "Memory cá nhân",
     "globalSkills": "Skill dùng chung",
     "workers": "Worker",
-    "secrets": "Secret",
-    "accounts": "Tài khoản",
     "runDiff": "Diff",
     "inbox": "Inbox",
     "counts": {
@@ -262,16 +260,17 @@
     "org": "Sơ đồ tổ chức",
     "browser": "Trình duyệt",
     "groups": {
-      "business": "Chu kỳ kinh doanh",
-      "development": "Chu kỳ phát triển",
-      "improvement": "Cải tiến",
-      "knowledge": "Tri thức",
+      "delivery": "Bàn giao",
       "apps": "Ứng dụng",
       "settings": "Cài đặt"
     },
     "opportunities": "Cơ hội",
     "market": "Chợ plugin",
-    "pools": "Pool"
+    "pools": "Pool",
+    "work": "Công việc",
+    "knowledge": "Tri thức",
+    "projectSettings": "Cài đặt dự án",
+    "credentials": "Thông tin xác thực"
   },
   "projectSwitcher": {
     "label": "Dự án",
@@ -365,7 +364,7 @@
       "help": "Xem các phím tắt",
       "sidebar": "Ẩn hoặc hiện thanh bên",
       "close": "Đóng hộp thoại hoặc menu",
-      "goToday": "Hôm nay",
+      "goHome": "Trang chủ",
       "goInbox": "Inbox",
       "goPlans": "Plans",
       "goRuns": "Run",

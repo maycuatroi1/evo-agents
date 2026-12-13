@@ -34,9 +34,11 @@ import { type ApiClient, call } from "@/lib/api/client";
 import { csrfHeaders } from "@/lib/api/csrf";
 import { isApiError } from "@/lib/api/errors";
 import { LOCALE_COOKIE, LOGIN_PATH } from "@/lib/config";
+import { featureOn, featuresQuery } from "@/lib/hub-settings";
 import { projectsQuery, whoamiQuery } from "@/lib/queries";
 import { initials } from "@/lib/utils";
 
+import { HUB_NAV } from "./nav";
 import { SWITCH_CLASS, useSelectedProject } from "./project-switcher";
 import { roleLabelKey } from "./role-badge";
 import { ShortcutKeys, useOpenShortcuts } from "./shortcuts";
@@ -75,6 +77,8 @@ function useShowSandbox() {
 
 export function UserMenu() {
   const t = useTranslations("userMenu");
+  const tNav = useTranslations("nav");
+  const { data: features } = useQuery(featuresQuery(browserApi));
   const tRoles = useTranslations("roles");
   const levelName = useVisibilityName();
   const tLocales = useTranslations("locales");
@@ -176,6 +180,17 @@ export function UserMenu() {
                 </span>
               ) : null}
             </DropdownMenuLabel>
+            <DropdownMenuSeparator />
+            <DropdownMenuGroup data-testid="user-menu-pages">
+              {HUB_NAV.filter((item) => item.place === "avatar" && featureOn(features, item.feature)).map((item) => (
+                <DropdownMenuItem key={item.label} asChild data-testid={`user-menu-${item.label}`}>
+                  <Link href={item.href}>
+                    <item.icon aria-hidden="true" />
+                    {tNav(item.label)}
+                  </Link>
+                </DropdownMenuItem>
+              ))}
+            </DropdownMenuGroup>
             <DropdownMenuSeparator />
             <DropdownMenuGroup>
               <DropdownMenuSub>

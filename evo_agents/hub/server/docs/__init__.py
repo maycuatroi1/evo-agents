@@ -38,11 +38,13 @@ TABLES = (
     ("docs_version_images", "The images a version shows, by the name its Markdown gives each"),
 )
 
-PAGES = {"documents": {"title": "Docs", "icon": "book-open", "description": "The project's documents"}}
+PAGES = {
+    "documents": {"title": "Docs", "icon": "book-open", "description": "The project's documents", "area": "knowledge"}
+}
 
 MANIFEST = {
     "id": "docs",
-    "version": "1.2.0",
+    "version": "1.2.1",
     "publisher": "evo-agents",
     "tier": "core",
     "name": "Docs",

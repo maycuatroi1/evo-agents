@@ -227,8 +227,6 @@
     "myMemories": "My memories",
     "globalSkills": "Shared skills",
     "workers": "Workers",
-    "secrets": "Secrets",
-    "accounts": "Accounts",
     "runDiff": "Diff",
     "inbox": "Inbox",
     "counts": {
@@ -262,16 +260,17 @@
     "org": "Org chart",
     "browser": "Browser",
     "groups": {
-      "business": "Business cycle",
-      "development": "Development cycle",
-      "improvement": "Improvement",
-      "knowledge": "Knowledge",
+      "delivery": "Delivery",
       "apps": "Apps",
       "settings": "Settings"
     },
     "opportunities": "Opportunities",
     "market": "Market",
-    "pools": "Pools"
+    "pools": "Pools",
+    "work": "Work",
+    "knowledge": "Knowledge",
+    "projectSettings": "Project settings",
+    "credentials": "Credentials"
   },
   "projectSwitcher": {
     "label": "Projects",
@@ -365,7 +364,7 @@
       "help": "Show keyboard shortcuts",
       "sidebar": "Show or hide the sidebar",
       "close": "Close a dialog or menu",
-      "goToday": "Today",
+      "goHome": "Home",
       "goInbox": "Inbox",
       "goPlans": "Plans",
       "goRuns": "Runs",
