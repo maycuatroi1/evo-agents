@@ -58,6 +58,10 @@ class OrgSeatView(BaseModel):
     ceiling: Level | None
     effective: Level = Field(description="A0 once the seat ended, else the lowest ceiling of it and its units")
     source: str = Field(description="unit:<slug> or seat:<id> that sets the effective level")
+    sandboxed_at: datetime | None = Field(
+        None, description="when the seat was flagged as sandbox: out of the default chart, unchanged otherwise"
+    )
+    sandboxed_by: str | None = Field(None, description="the login of whoever flagged it as sandbox")
 
 
 class OrgViewer(BaseModel):
@@ -70,7 +74,9 @@ class OrgViewer(BaseModel):
 
 class OrgChartView(BaseModel):
     units: list[OrgUnitView] = Field(description="every unit, the root first, then by slug")
-    seats: list[OrgSeatView] = Field(description="every seat, live and ended, by unit and id")
+    seats: list[OrgSeatView] = Field(
+        description="every seat, live and ended, by unit and id; the sandboxed ones only with Show sandbox on"
+    )
     viewer: OrgViewer
 
 

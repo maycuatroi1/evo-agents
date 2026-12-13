@@ -24,6 +24,7 @@ from evo_agents.hub.server.orgs.models.chart import (
 )
 from evo_agents.hub.server.orgs.service import chart as service
 from evo_agents.hub.server.orgs.service import expiry as org_expiry
+from evo_agents.hub.server.sandbox import SandboxSet, ShowSandbox
 from evo_agents.hub.server.security import CurrentUser
 
 MAX_SEAT_ID = 2**63 - 1
@@ -42,9 +43,9 @@ async def _revoke(request: Request, run_ids: list[int]) -> None:
 
 
 @router.get("", response_model=OrgChartView)
-async def show_org(request: Request, user: CurrentUser) -> OrgChartView:
+async def show_org(request: Request, user: CurrentUser, sandbox: ShowSandbox = None) -> OrgChartView:
     """The whole org chart, with every ceiling and effective level, and the viewer's own."""
-    return await service.show(request.app.state.engine, user)
+    return await service.show(request.app.state.engine, user, sandbox)
 
 
 @router.get("/runs", response_model=OrgRuns)
@@ -93,6 +94,12 @@ async def end_seat(request: Request, seat_id: SeatId, user: CurrentUser) -> OrgS
     view, taken = await service.end_seat(request.app.state.engine, user, seat_id)
     await _revoke(request, taken)
     return view
+
+
+@router.put("/seats/{seat_id}/sandbox", response_model=OrgSeatView, responses=WRITE_REFUSALS)
+async def set_seat_sandbox(request: Request, seat_id: SeatId, body: SandboxSet, user: CurrentUser) -> OrgSeatView:
+    """Flag a seat as sandbox, or clear the flag (a hub admin): it leaves the default chart and changes nothing else."""
+    return await service.set_sandboxed(request.app.state.engine, user, seat_id, body.sandboxed)
 
 
 @router.put("/ceilings", response_model=CeilingWritten, responses=WRITE_REFUSALS)

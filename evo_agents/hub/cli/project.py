@@ -5,6 +5,7 @@ from __future__ import annotations
 from urllib.parse import quote
 
 from evo_agents.clikit import Arg, Group, Result, Table, Text, returns_array, returns_object
+from evo_agents.hub.cli import sandbox as sandboxed
 from evo_agents.hub.cli.base import HubCommand, HubContext, HubRoutes, when
 from evo_agents.hub.cli.network import NETWORK
 from evo_agents.hub.cli.project_copy import ProjectCopy
@@ -23,6 +24,8 @@ PROJECT_KEYS = (
     "updated_at",
     "archived_at",
     "archived_by",
+    "sandboxed_at",
+    "sandboxed_by",
 )
 COLUMNS = ("PROJECT", "ROLE", "MAX LEVEL", "HUB SINK", "REPOS", "UPDATED (UTC)")
 
@@ -34,14 +37,18 @@ class Projects(HubRoutes):
     def one(project: str) -> str:
         return f"/{quote(project, safe='')}"
 
-    def list(self, archived: bool) -> list[dict]:
-        return self.call("GET", "?archived=true" if archived else "")
+    def list(self, archived: bool, sandbox: bool = False) -> list[dict]:
+        asked = [name for name, on in (("archived", archived), ("sandbox", sandbox)) if on]
+        return self.call("GET", "?" + "&".join(f"{name}=true" for name in asked) if asked else "")
 
     def register(self, project: str, body: dict) -> dict:
         return self.call("PUT", self.one(project), body)
 
     def change_state(self, project: str, action: str) -> dict:
         return self.call("POST", f"{self.one(project)}/{action}")
+
+    def sandbox(self, project: str, off: bool) -> dict:
+        return self.call("PUT", f"{self.one(project)}/sandbox", sandboxed.body(off))
 
 
 def hub_sink(project: dict) -> str:
@@ -97,12 +104,12 @@ class ProjectRegister(HubCommand):
 class ProjectList(HubCommand):
     name = "list"
     help = "the projects you see, with your role and the hub sink of each"
-    arguments = (Arg("--archived", action="store_true", help="the archived projects too, with when"),)
+    arguments = (Arg("--archived", action="store_true", help="the archived projects too, with when"), sandboxed.SHOWN)
     output = returns_array(*PROJECT_KEYS, schema="Project")
 
     def run(self, ctx: HubContext) -> Result:
         archived = ctx.args.archived
-        projects = Projects(ctx.hub).list(archived)
+        projects = Projects(ctx.hub).list(archived, ctx.args.sandbox)
         header = (*COLUMNS, "ARCHIVED (UTC)") if archived else COLUMNS
         return Result(projects, Table(header, [self.row(p, archived) for p in projects], bare=True))
 
@@ -151,9 +158,20 @@ class ProjectUnarchive(HubCommand):
         return change_state(ctx, "unarchive")
 
 
+class ProjectSandbox(HubCommand):
+    name = "sandbox"
+    help = "flag a project as sandbox: out of the lists people see, running as before; --off clears it (a hub admin)"
+    arguments = (*STATE_ARGUMENTS, sandboxed.OFF)
+    output = STATE_OUTPUT
+
+    def run(self, ctx: HubContext) -> Result:
+        project = Projects(ctx.hub).sandbox(ctx.args.project, ctx.args.off)
+        return Result(project, sandboxed.view(f"Project {project['name']}", project))
+
+
 PROJECT_LIST = ProjectList()
 PROJECT = Group(
     "project",
     "projects on the hub, registered from their harness",
-    [ProjectRegister(), PROJECT_LIST, ProjectArchive(), ProjectUnarchive(), ProjectCopy(), NETWORK],
+    [ProjectRegister(), PROJECT_LIST, ProjectArchive(), ProjectUnarchive(), ProjectSandbox(), ProjectCopy(), NETWORK],
 )

@@ -86,7 +86,8 @@ export type OrgWrite =
   | { kind: "endSeat"; id: number }
   | { kind: "setCeiling"; body: CeilingSet }
   | { kind: "stop"; body: StopSet }
-  | { kind: "lift"; body: StopSet };
+  | { kind: "lift"; body: StopSet }
+  | { kind: "sandboxSeat"; id: number; sandboxed: boolean };
 
 export async function writeOrg(api: ApiClient, write: OrgWrite): Promise<unknown> {
   const headers = await csrfHeaders(api);
@@ -109,5 +110,9 @@ export async function writeOrg(api: ApiClient, write: OrgWrite): Promise<unknown
       return call(api.POST("/v1/autonomy/stops", { body: write.body, headers }));
     case "lift":
       return call(api.POST("/v1/autonomy/stops/lift", { body: write.body, headers }));
+    case "sandboxSeat":
+      return call(
+        api.PUT("/v1/org/seats/{seat_id}/sandbox", { params: { path: { seat_id: write.id } }, body: { sandboxed: write.sandboxed }, headers }),
+      );
   }
 }

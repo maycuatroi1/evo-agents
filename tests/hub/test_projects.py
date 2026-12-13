@@ -637,7 +637,7 @@ def test_a_channel_sink_is_stored_at_register_and_listed_by_project_list_json(
             return client.request(method, path, headers=who["member"]).json()
 
     monkeypatch.setattr(base, "signed_in", lambda: (Hub(), None))
-    assert PROJECT_LIST(type("Args", (), {"json": True, "archived": False})()) == 0
+    assert PROJECT_LIST(type("Args", (), {"json": True, "archived": False, "sandbox": False})()) == 0
     (listed,) = json.loads(capsys.readouterr().out)
     assert [s for s in listed["sinks"] if s["kind"] == "channel"] == [TELEGRAM_SINK]
 

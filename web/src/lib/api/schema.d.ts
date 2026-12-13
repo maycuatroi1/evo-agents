@@ -6776,6 +6776,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/org/seats/{seat_id}/sandbox": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Seat Sandbox
+         * @description Flag a seat as sandbox, or clear the flag (a hub admin): it leaves the default chart and changes nothing else.
+         */
+        put: operations["set_seat_sandbox_v1_org_seats__seat_id__sandbox_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/org/ceilings": {
         parameters: {
             query?: never;
@@ -7695,7 +7715,8 @@ export interface paths {
         };
         /**
          * List Documents
-         * @description The documents of the project the caller sees, by title, each with its latest version.
+         * @description The documents of the project the caller sees, by title, each with its latest version; the archived ones only
+         *     with ``all``.
          */
         get: operations["list_documents_v1_x_docs__project__documents_get"];
         put?: never;
@@ -7805,6 +7826,68 @@ export interface paths {
          * @description Upload an image for the project's documents, kept once by its SHA-256; a version then shows it by a name.
          */
         post: operations["upload_image_v1_x_docs__project__images_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/x/docs/{project}/documents/{slug}/archive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Archive Document
+         * @description Archive a document, as an admin of the project: it leaves the list of documents (``all`` lists it), the agents'
+         *     list and the knowledge graph, is still read by its slug, and takes no save until it is unarchived. 409 when it is
+         *     archived already.
+         */
+        post: operations["archive_document_v1_x_docs__project__documents__slug__archive_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/x/docs/{project}/documents/{slug}/unarchive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Unarchive Document
+         * @description Open an archived document again, as an admin of the project. 409 when it is not archived.
+         */
+        post: operations["unarchive_document_v1_x_docs__project__documents__slug__unarchive_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/x/docs/{project}/documents/{slug}/sandbox": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Document Sandbox
+         * @description Flag a document as sandbox, or clear the flag, as an admin of the project: it leaves the lists people see.
+         */
+        put: operations["set_document_sandbox_v1_x_docs__project__documents__slug__sandbox_put"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -10546,6 +10629,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/projects/{project}/agents/{handle}/sandbox": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Sandbox
+         * @description Flag the agent as sandbox, or clear the flag: a sandboxed agent leaves the lists people see and keeps running.
+         */
+        put: operations["set_sandbox_v1_projects__project__agents__handle__sandbox_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/projects/{project}/agents/{handle}/avatar": {
         parameters: {
             query?: never;
@@ -10783,6 +10886,26 @@ export interface paths {
          */
         get: operations["system_revisions_v1_projects__project__systems__slug__revisions_get"];
         put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/projects/{project}/systems/{slug}/sandbox": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Sandbox
+         * @description Flag the agent system as sandbox, or clear the flag: it leaves the lists people see and keeps running.
+         */
+        put: operations["set_sandbox_v1_projects__project__systems__slug__sandbox_put"];
         post?: never;
         delete?: never;
         options?: never;
@@ -12253,6 +12376,26 @@ export interface paths {
          */
         get: operations["list_chat_agents_v1_me_chat_agents_get"];
         put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/sandbox": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Put Show Sandbox
+         * @description Turn your Show sandbox on or off: the hub remembers it for you, on every device.
+         */
+        put: operations["put_show_sandbox_v1_me_sandbox_put"];
         post?: never;
         delete?: never;
         options?: never;
@@ -14154,6 +14297,26 @@ export interface paths {
          * @description Make the archived project live again: its night shift, Loop and plugins' jobs run again as they are set.
          */
         post: operations["unarchive_v1_projects__project__unarchive_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/projects/{project}/sandbox": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Sandbox
+         * @description Flag the project as sandbox, or clear the flag: a sandboxed project leaves the lists people see and keeps running.
+         */
+        put: operations["set_sandbox_v1_projects__project__sandbox_put"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -16585,6 +16748,16 @@ export interface components {
              * @description when it was deleted: it takes no new run, and reads as before
              */
             deleted_at: string | null;
+            /**
+             * Sandboxed At
+             * @description when it was flagged as sandbox: out of the lists people see, still running; null otherwise
+             */
+            sandboxed_at?: string | null;
+            /**
+             * Sandboxed By
+             * @description the login of whoever flagged it as sandbox
+             */
+            sandboxed_by?: string | null;
         };
         /**
          * AgentAccount
@@ -25379,6 +25552,26 @@ export interface components {
              */
             format: "markdown" | "html";
             /**
+             * Archived At
+             * @description when it was archived: out of the list and the graph, read by its slug, no save; else null
+             */
+            archived_at?: string | null;
+            /**
+             * Archived By
+             * @description the login of whoever archived it
+             */
+            archived_by?: string | null;
+            /**
+             * Sandboxed At
+             * @description when it was flagged as sandbox: out of the lists people see, unchanged otherwise
+             */
+            sandboxed_at?: string | null;
+            /**
+             * Sandboxed By
+             * @description the login of whoever flagged it as sandbox
+             */
+            sandboxed_by?: string | null;
+            /**
              * Versions
              * @description every version, the newest first
              */
@@ -25431,6 +25624,26 @@ export interface components {
              * @enum {string}
              */
             format: "markdown" | "html";
+            /**
+             * Archived At
+             * @description when it was archived: out of the list and the graph, read by its slug, no save; else null
+             */
+            archived_at?: string | null;
+            /**
+             * Archived By
+             * @description the login of whoever archived it
+             */
+            archived_by?: string | null;
+            /**
+             * Sandboxed At
+             * @description when it was flagged as sandbox: out of the lists people see, unchanged otherwise
+             */
+            sandboxed_at?: string | null;
+            /**
+             * Sandboxed By
+             * @description the login of whoever flagged it as sandbox
+             */
+            sandboxed_by?: string | null;
         };
         /** DocsImage */
         DocsImage: {
@@ -28058,6 +28271,12 @@ export interface components {
             role: string;
             /** Max Level */
             max_level: string;
+            /**
+             * Sandboxed
+             * @description the project is flagged as sandbox
+             * @default false
+             */
+            sandboxed: boolean;
         };
         /** GrantRequest */
         GrantRequest: {
@@ -36717,7 +36936,7 @@ export interface components {
             units: components["schemas"]["OrgUnitView"][];
             /**
              * Seats
-             * @description every seat, live and ended, by unit and id
+             * @description every seat, live and ended, by unit and id; the sandboxed ones only with Show sandbox on
              */
             seats: components["schemas"]["OrgSeatView"][];
             viewer: components["schemas"]["OrgViewer"];
@@ -36813,6 +37032,16 @@ export interface components {
              * @description unit:<slug> or seat:<id> that sets the effective level
              */
             source: string;
+            /**
+             * Sandboxed At
+             * @description when the seat was flagged as sandbox: out of the default chart, unchanged otherwise
+             */
+            sandboxed_at?: string | null;
+            /**
+             * Sandboxed By
+             * @description the login of whoever flagged it as sandbox
+             */
+            sandboxed_by?: string | null;
         };
         /** OrgUnitView */
         OrgUnitView: {
@@ -41118,6 +41347,16 @@ export interface components {
              * @description the login of whoever archived it; null while it is live
              */
             archived_by?: string | null;
+            /**
+             * Sandboxed At
+             * @description when it was flagged as sandbox: out of the lists people see, still running; null otherwise
+             */
+            sandboxed_at?: string | null;
+            /**
+             * Sandboxed By
+             * @description the login of whoever flagged it as sandbox
+             */
+            sandboxed_by?: string | null;
         };
         /** ProjectAdminView */
         ProjectAdminView: {
@@ -43918,6 +44157,16 @@ export interface components {
              * @description the login of whoever archived it; null while it is live
              */
             archived_by?: string | null;
+            /**
+             * Sandboxed At
+             * @description when it was flagged as sandbox: out of the lists people see, still running; null otherwise
+             */
+            sandboxed_at?: string | null;
+            /**
+             * Sandboxed By
+             * @description the login of whoever flagged it as sandbox
+             */
+            sandboxed_by?: string | null;
             /** Created */
             created: boolean;
             /**
@@ -47999,6 +48248,14 @@ export interface components {
             /** Note */
             note?: string | null;
         };
+        /** SandboxSet */
+        SandboxSet: {
+            /**
+             * Sandboxed
+             * @description true flags it as sandbox, false clears the flag
+             */
+            sandboxed: boolean;
+        };
         /** Schedule */
         Schedule: {
             /** Id */
@@ -49392,6 +49649,19 @@ export interface components {
              * @description how ``account`` of a dispatch names it: <owner>/<name>
              */
             pick: string;
+        };
+        /** ShowSandboxSet */
+        ShowSandboxSet: {
+            /**
+             * Show
+             * @description whether the lists you see hold the sandboxed projects, agents, systems and the rest
+             */
+            show: boolean;
+        };
+        /** ShowSandboxState */
+        ShowSandboxState: {
+            /** Show */
+            show: boolean;
         };
         /** Sign */
         Sign: {
@@ -52460,6 +52730,16 @@ export interface components {
              * @default false
              */
             default: boolean;
+            /**
+             * Sandboxed At
+             * @description when it was flagged as sandbox: out of the lists people see, still running; null otherwise
+             */
+            sandboxed_at?: string | null;
+            /**
+             * Sandboxed By
+             * @description the login of whoever flagged it as sandbox
+             */
+            sandboxed_by?: string | null;
         };
         /** SystemWritten */
         SystemWritten: {
@@ -55315,6 +55595,12 @@ export interface components {
             /** Max Level */
             max_level: string;
             /**
+             * Sandboxed
+             * @description the project is flagged as sandbox
+             * @default false
+             */
+            sandboxed: boolean;
+            /**
              * Granted By
              * @description the login of the admin who gave or last changed the grant
              */
@@ -55673,6 +55959,12 @@ export interface components {
             login: string;
             /** Admin */
             admin: boolean;
+            /**
+             * Show Sandbox
+             * @description your Show sandbox: the lists you see hold the sandboxed items too
+             * @default false
+             */
+            show_sandbox: boolean;
             token: components["schemas"]["TokenInfo"];
             /** Grants */
             grants: components["schemas"]["GrantInfo"][];
@@ -58969,6 +59261,8 @@ export interface operations {
             query?: {
                 /** @description list the archived projects too */
                 archived?: boolean;
+                /** @description list the sandboxed ones too (true) or not (false); the caller's Show sandbox when left out */
+                sandbox?: boolean | null;
                 /** @description at most this many items; without it, all of them */
                 limit?: number | null;
                 /** @description skip this many items first */
@@ -81658,7 +81952,10 @@ export interface operations {
     };
     show_org_v1_org_get: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description list the sandboxed ones too (true) or not (false); the caller's Show sandbox when left out */
+                sandbox?: boolean | null;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -81681,6 +81978,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -82071,6 +82377,77 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrgSeatView"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    set_seat_sandbox_v1_org_seats__seat_id__sandbox_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                seat_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SandboxSet"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {
@@ -85533,7 +85910,12 @@ export interface operations {
     };
     list_documents_v1_x_docs__project__documents_get: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description the archived documents too */
+                all?: boolean;
+                /** @description list the sandboxed ones too (true) or not (false); the caller's Show sandbox when left out */
+                sandbox?: boolean | null;
+            };
             header?: {
                 "X-Evo-Sink"?: string | null;
             };
@@ -86114,6 +86496,247 @@ export interface operations {
             };
             /** @description Service Unavailable */
             503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    archive_document_v1_x_docs__project__documents__slug__archive_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Evo-Sink"?: string | null;
+            };
+            path: {
+                project: string;
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocsDocumentSummary"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Request Entity Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    unarchive_document_v1_x_docs__project__documents__slug__unarchive_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Evo-Sink"?: string | null;
+            };
+            path: {
+                project: string;
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocsDocumentSummary"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Request Entity Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    set_document_sandbox_v1_x_docs__project__documents__slug__sandbox_put: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Evo-Sink"?: string | null;
+            };
+            path: {
+                project: string;
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SandboxSet"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocsDocumentSummary"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Request Entity Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -96512,6 +97135,8 @@ export interface operations {
             query?: {
                 /** @description include the deleted ones */
                 deleted?: boolean;
+                /** @description list the sandboxed ones too (true) or not (false); the caller's Show sandbox when left out */
+                sandbox?: boolean | null;
             };
             header?: never;
             path: {
@@ -96915,6 +97540,79 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["AccountPoolChoice"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Agent"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    set_sandbox_v1_projects__project__agents__handle__sandbox_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project: string;
+                /** @description the agent's handle, @ left out */
+                handle: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SandboxSet"];
             };
         };
         responses: {
@@ -97578,7 +98276,10 @@ export interface operations {
     };
     list_systems_v1_projects__project__systems_get: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description list the sandboxed ones too (true) or not (false); the caller's Show sandbox when left out */
+                sandbox?: boolean | null;
+            };
             header?: never;
             path: {
                 project: string;
@@ -97908,6 +98609,69 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SystemRevision"][];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_sandbox_v1_projects__project__systems__slug__sandbox_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project: string;
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SandboxSet"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SystemSummary"];
                 };
             };
             /** @description Unauthorized */
@@ -104255,7 +105019,10 @@ export interface operations {
     };
     list_chat_agents_v1_me_chat_agents_get: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description list the sandboxed ones too (true) or not (false); the caller's Show sandbox when left out */
+                sandbox?: boolean | null;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -104278,6 +105045,57 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    put_show_sandbox_v1_me_sandbox_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ShowSandboxSet"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShowSandboxState"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -111285,6 +112103,77 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Project"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_sandbox_v1_projects__project__sandbox_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SandboxSet"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {

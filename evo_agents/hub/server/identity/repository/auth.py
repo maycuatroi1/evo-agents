@@ -99,9 +99,19 @@ async def token_info(conn: AsyncConnection, token_id: int):
 async def grants_of(conn: AsyncConnection, user_id: int):
     grants, projects = tables.grants, tables.projects
     held = await conn.execute(
-        select(projects.c.name.label("project"), grants.c.role, grants.c.max_level)
+        select(
+            projects.c.name.label("project"),
+            grants.c.role,
+            grants.c.max_level,
+            projects.c.sandboxed_at.is_not(None).label("sandboxed"),
+        )
         .join_from(grants, projects, projects.c.id == grants.c.project_id)
         .where(grants.c.user_id == user_id)
         .order_by(projects.c.name)
     )
     return held.all()
+
+
+async def shows_sandbox(conn: AsyncConnection, user_id: int) -> bool:
+    users = tables.users
+    return bool(await conn.scalar(select(users.c.show_sandbox).where(users.c.id == user_id)))

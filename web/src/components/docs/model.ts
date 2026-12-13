@@ -13,6 +13,10 @@ export function canWrite(viewer: Viewer | null): boolean {
   return viewer?.role === "writer" || viewer?.role === "admin";
 }
 
+export function canArchive(viewer: Viewer | null): boolean {
+  return viewer?.role === "admin";
+}
+
 export function versionParam(value: string | string[] | undefined): number | null {
   const text = Array.isArray(value) ? value[0] : value;
   if (!text || !/^[1-9][0-9]{0,8}$/.test(text)) return null;

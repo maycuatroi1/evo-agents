@@ -419,7 +419,8 @@
     "logout": "Đăng xuất",
     "loggingOut": "Đang đăng xuất…",
     "logoutFailed": "Chưa đăng xuất được. Thử lại sau ít phút.",
-    "notifications": "Thông báo"
+    "notifications": "Thông báo",
+    "showSandbox": "Hiện sandbox"
   },
   "locales": {
     "vi": "Tiếng Việt",
@@ -12010,7 +12011,9 @@
       "readerTitle": "Bạn đọc tài liệu của {project}",
       "readerText": "Người đọc mở được mọi tài liệu và lịch sử của nó. Viết tài liệu cần vai trò ghi.",
       "emptyTitle": "Chưa có tài liệu",
-      "emptyReader": "Người có vai trò ghi của dự án viết tài liệu đầu tiên; nó sẽ hiện ở đây."
+      "emptyReader": "Người có vai trò ghi của dự án viết tài liệu đầu tiên; nó sẽ hiện ở đây.",
+      "archived": "Đã lưu trữ",
+      "showArchived": "Hiện tài liệu đã lưu trữ"
     },
     "head": {
       "version": "Version {number} trên {latest}, {author} lưu",
@@ -12022,7 +12025,12 @@
         "history": "Lịch sử",
         "versions": "{count} version",
         "edit": "Sửa"
-      }
+      },
+      "archive": "Lưu trữ",
+      "unarchive": "Bỏ lưu trữ",
+      "archivedNow": "Đã lưu trữ {title}",
+      "restored": "Đã khôi phục {title}",
+      "archiveFailed": "Tài liệu chưa đổi. Thử lại sau giây lát."
     },
     "read": {
       "version": "Version",
@@ -14562,5 +14570,16 @@
       "run": "Run #{run}",
       "asked": "hỏi <time></time>"
     }
+  },
+  "sandbox": {
+    "badge": "Sandbox",
+    "flaggedBy": "do {login} đánh dấu",
+    "mark": "Đánh dấu sandbox",
+    "unmark": "Bỏ khỏi sandbox",
+    "markProject": "Đánh dấu {project} là sandbox",
+    "unmarkProject": "Bỏ {project} khỏi sandbox",
+    "flagged": "Đã đánh dấu sandbox",
+    "cleared": "Đã bỏ khỏi sandbox",
+    "failed": "Cờ sandbox chưa đổi. Thử lại sau giây lát."
   }
 }

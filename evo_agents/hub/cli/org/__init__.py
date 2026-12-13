@@ -7,6 +7,7 @@ from datetime import date
 
 from evo_agents.clikit import Arg, Group, Result, Text, UsageError
 from evo_agents.clikit.json_output import returns_object
+from evo_agents.hub.cli import sandbox as sandboxed
 from evo_agents.hub.cli.base import HubCommand, HubContext
 from evo_agents.hub.cli.org.resources import OrgChart
 from evo_agents.hub.cli.org.workers import WORKER
@@ -33,6 +34,8 @@ SEAT_KEYS = (
     "ceiling",
     "effective",
     "source",
+    "sandboxed_at",
+    "sandboxed_by",
 )
 UNIT_OUTPUT = returns_object(*UNIT_KEYS, schema="OrgUnitView")
 SEAT_OUTPUT = returns_object(*SEAT_KEYS, schema="OrgSeatView")
@@ -121,11 +124,11 @@ def holder_line(chart: dict) -> str:
 class OrgShow(HubCommand):
     name = "show"
     help = "the tree of units and seats, with ceilings and effective levels"
-    arguments = (Arg("--all", action="store_true", help="archived units and ended seats too"),)
+    arguments = (Arg("--all", action="store_true", help="archived units and ended seats too"), sandboxed.SHOWN)
     output = returns_object(*CHART_KEYS, schema="OrgChartView")
 
     def run(self, ctx: HubContext) -> Result:
-        chart = OrgChart(ctx.hub).chart()
+        chart = OrgChart(ctx.hub).chart(ctx.args.sandbox)
         return Result(chart, Text("\n".join(tree_lines(chart, ctx.args.all)), holder_line(chart)))
 
 
@@ -344,7 +347,7 @@ class SeatEdit(HubCommand):
     def run(self, ctx: HubContext) -> Result:
         body = seat_changes(ctx.args)
         chart = OrgChart(ctx.hub)
-        changed = chart.edit_seat(find_seat(chart.chart(), ctx.args)["id"], body)
+        changed = chart.edit_seat(find_seat(chart.chart(sandbox=True), ctx.args)["id"], body)
         today = date.today().isoformat()
         return Result(changed, Text(f"Changed {_seat_line(changed, today)}"))
 
@@ -357,8 +360,20 @@ class SeatEnd(HubCommand):
 
     def run(self, ctx: HubContext) -> Result:
         chart = OrgChart(ctx.hub)
-        ended = chart.end_seat(find_seat(chart.chart(), ctx.args)["id"])
+        ended = chart.end_seat(find_seat(chart.chart(sandbox=True), ctx.args)["id"])
         return Result(ended, Text(f"Ended seat {ended['id']} of {_holder(ended)} in unit {ended['unit']}."))
+
+
+class SeatSandbox(HubCommand):
+    name = "sandbox"
+    help = "flag a seat as sandbox: out of the default chart, unchanged otherwise; --off clears it (a hub admin)"
+    arguments = (SEAT_ID, *holder_args(required_unit=False), sandboxed.OFF)
+    output = SEAT_OUTPUT
+
+    def run(self, ctx: HubContext) -> Result:
+        chart = OrgChart(ctx.hub)
+        found = chart.sandbox_seat(find_seat(chart.chart(sandbox=True), ctx.args)["id"], ctx.args.off)
+        return Result(found, sandboxed.view(f"Seat {found['id']} of {_holder(found)}", found))
 
 
 UNIT = Group(
@@ -370,7 +385,7 @@ UNIT = Group(
 SEAT = Group(
     "seat",
     "add, change and end the seats of people and agents in the org chart",
-    [SeatAdd(), SeatEdit(), SeatEnd()],
+    [SeatAdd(), SeatEdit(), SeatEnd(), SeatSandbox()],
     dest="org_seat_command",
 )
 ORG = Group(

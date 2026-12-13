@@ -16,6 +16,7 @@ from evo_agents.hub.tables import core as tables
 def _documents_query(project_id: int):
     d, v, u = tables.docs.documents, tables.docs.versions, tables.users
     creator, author = u.alias("creator"), u.alias("author")
+    archiver, sandboxer = u.alias("archiver"), u.alias("sandboxer")
     return (
         select(
             d.c.id,
@@ -28,6 +29,10 @@ def _documents_query(project_id: int):
             author.c.login.label("updated_by"),
             d.c.updated_at,
             v.c.format,
+            d.c.archived_at,
+            select(archiver.c.login).where(archiver.c.id == d.c.archived_by).scalar_subquery().label("archived_by"),
+            d.c.sandboxed_at,
+            select(sandboxer.c.login).where(sandboxer.c.id == d.c.sandboxed_by).scalar_subquery().label("sandboxed_by"),
         )
         .select_from(
             d.join(creator, creator.c.id == d.c.created_by)
@@ -51,6 +56,12 @@ async def find(conn: AsyncConnection, project_id: int, slug: str, *, lock: bool 
         await conn.execute(held)
     row = (await conn.execute(_documents_query(project_id).where(d.c.slug == slug))).first()
     return None if row is None else DocumentRow(**row._mapping)
+
+
+async def set_archived(conn: AsyncConnection, document_id: int, archived_by: int | None) -> None:
+    d = tables.docs.documents
+    archived_at = func.now() if archived_by is not None else None
+    await conn.execute(update(d).values(archived_at=archived_at, archived_by=archived_by).where(d.c.id == document_id))
 
 
 def _versions_query(document_id: int):
@@ -101,7 +112,7 @@ async def kg_documents(conn: AsyncConnection, project_id: int) -> list[KgDocumen
         .select_from(
             d.join(v, (v.c.document_id == d.c.id) & (v.c.number == d.c.latest_version)).join(u, u.c.id == v.c.author_id)
         )
-        .where(d.c.project_id == project_id)
+        .where(d.c.project_id == project_id, d.c.archived_at.is_(None))
         .order_by(d.c.slug)
     )
     return [KgDocument(**row._mapping) for row in await conn.execute(query)]

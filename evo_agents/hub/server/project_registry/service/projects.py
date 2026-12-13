@@ -10,7 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 from evo_agents.harness import channel_sink_id, channel_sink_problem
 from evo_agents.hub.access import CHANNEL_KIND, HUB_KIND, ProjectRules
 from evo_agents.hub.kg.store import semantic as kg_semantic
-from evo_agents.hub.server import audit
+from evo_agents.hub.server import audit, sandbox
 from evo_agents.hub.server.base.unit_of_work import UnitOfWork
 from evo_agents.hub.server.identity.service import invites
 from evo_agents.hub.server.paging import WHOLE, Page
@@ -110,14 +110,22 @@ def _project(row, user: Principal, sinks: dict[int, list[Sink]], repos: dict[int
         updated_at=row.updated_at,
         archived_at=row.archived_at,
         archived_by=row.archived_by,
+        sandboxed_at=row.sandboxed_at,
+        sandboxed_by=row.sandboxed_by,
     )
 
 
 async def projects_of(
-    conn: AsyncConnection, user: Principal, name: str | None = None, page: Page = WHOLE, *, archived: bool = True
+    conn: AsyncConnection,
+    user: Principal,
+    name: str | None = None,
+    page: Page = WHOLE,
+    *,
+    archived: bool = True,
+    sandboxed: bool = True,
 ) -> list[Project]:
     rows = await repository.visible_rows(
-        conn, user.user_id, user.admin, user.run_project, name, page=page, archived=archived
+        conn, user.user_id, user.admin, user.run_project, name, page=page, archived=archived, sandboxed=sandboxed
     )
     ids = [row.id for row in rows]
     sinks: dict[int, list[Sink]] = {}
@@ -132,9 +140,12 @@ async def projects_of(
     return [_project(row, user, sinks, repos) for row in rows]
 
 
-async def list_projects(engine: AsyncEngine, user: Principal, page: Page, archived: bool) -> list[Project]:
+async def list_projects(
+    engine: AsyncEngine, user: Principal, page: Page, archived: bool, shown: bool | None = None
+) -> list[Project]:
     async with UnitOfWork(engine) as conn:
-        return await projects_of(conn, user, page=page, archived=archived)
+        sandboxed = await sandbox.shows(conn, user, shown)
+        return await projects_of(conn, user, page=page, archived=archived, sandboxed=sandboxed)
 
 
 async def project_view(conn: AsyncConnection, user: Principal, project: str) -> Project:

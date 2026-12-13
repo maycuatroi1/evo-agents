@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from sqlalchemy.ext.asyncio import AsyncEngine
 
+from evo_agents.hub.server import sandbox
 from evo_agents.hub.server.agents.service import tasking as agent_tasking
 from evo_agents.hub.server.base.unit_of_work import UnitOfWork
 from evo_agents.hub.server.chats.models.home import ChatHomeAgent
@@ -12,9 +13,9 @@ from evo_agents.hub.server.profile_store import icon_url
 from evo_agents.hub.server.security import Principal
 
 
-async def chat_agents(engine: AsyncEngine, user: Principal) -> list[ChatHomeAgent]:
+async def chat_agents(engine: AsyncEngine, user: Principal, shown: bool | None = None) -> list[ChatHomeAgent]:
     async with UnitOfWork(engine) as conn:
-        candidates = await store.candidates(conn, user.user_id)
+        candidates = await store.candidates(conn, user.user_id, sandboxed=await sandbox.shows(conn, user, shown))
         working = await agent_tasking.takes_work(conn, [profile.id for profile in candidates])
         chats = await store.direct_chats(conn, user.user_id)
         found = []

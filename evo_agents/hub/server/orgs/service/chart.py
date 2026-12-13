@@ -8,6 +8,7 @@ from fastapi import HTTPException
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
 from evo_agents.hub import org
+from evo_agents.hub.server import sandbox
 from evo_agents.hub.server.base.unit_of_work import UnitOfWork
 from evo_agents.hub.server.orgs.models.chart import (
     CeilingSet,
@@ -22,11 +23,20 @@ from evo_agents.hub.server.orgs.models.chart import (
     UnitCreate,
     UnitEdit,
 )
-from evo_agents.hub.server.orgs.repository.chart import chart_view, load, names, seat_view, today, unit_view
+from evo_agents.hub.server.orgs.repository.chart import (
+    chart_view,
+    load,
+    names,
+    sandboxed,
+    seat_view,
+    today,
+    unit_view,
+)
 from evo_agents.hub.server.orgs.service import expiry as org_expiry
 from evo_agents.hub.server.orgs.service import writes as org_writes
 from evo_agents.hub.server.runs.service.overview import running_by_member
 from evo_agents.hub.server.security import Principal
+from evo_agents.hub.tables import core as tables
 
 
 def actor(user: Principal) -> org.Actor:
@@ -48,16 +58,18 @@ async def unit(conn: AsyncConnection, slug: str) -> OrgUnitView:
 
 async def seat(conn: AsyncConnection, seat_id: int) -> OrgSeatView:
     chart = await load(conn)
-    return seat_view(chart, chart.seats[seat_id], await names(conn, chart), await today(conn))
+    flag = (await sandboxed(conn)).seats.get(seat_id)
+    return seat_view(chart, chart.seats[seat_id], await names(conn, chart), await today(conn), flag)
 
 
 async def take_back(conn: AsyncConnection, user: Principal) -> list[int]:
     return await org_expiry.take_back_now(conn, actor_id=user.user_id, token_id=user.token_id, by=org_expiry.BY_WRITE)
 
 
-async def show(engine: AsyncEngine, user: Principal) -> OrgChartView:
+async def show(engine: AsyncEngine, user: Principal, shown: bool | None = None) -> OrgChartView:
     async with UnitOfWork(engine) as conn:
-        return await chart_view(conn, org.Actor(user_id=user.user_id, login=user.login, admin=user.admin))
+        viewer = org.Actor(user_id=user.user_id, login=user.login, admin=user.admin)
+        return await chart_view(conn, viewer, shown=await sandbox.shows(conn, user, shown))
 
 
 async def runs(engine: AsyncEngine, user: Principal) -> OrgRuns:
@@ -108,6 +120,18 @@ async def end_seat(engine: AsyncEngine, user: Principal, seat_id: int) -> tuple[
         taken = await take_back(conn, user)
         view = await seat(conn, seat_id)
     return view, taken
+
+
+async def set_sandboxed(engine: AsyncEngine, user: Principal, seat_id: int, flagged: bool) -> OrgSeatView:
+    async with UnitOfWork(engine) as conn:
+        actor(user)
+        if not user.admin:
+            raise HTTPException(403, f"flagging seat {seat_id} as sandbox, or clearing it, needs a hub admin")
+        chart = await load(conn)
+        if seat_id not in chart.seats:
+            raise HTTPException(404, f"the org chart has no seat {seat_id}: see `evo-agents hub org show`")
+        await sandbox.mark(conn, user, tables.org_seats, seat_id, flagged, target=f"seat:{seat_id}", project_id=None)
+        return await seat(conn, seat_id)
 
 
 async def set_ceiling(engine: AsyncEngine, user: Principal, body: CeilingSet) -> CeilingWritten:

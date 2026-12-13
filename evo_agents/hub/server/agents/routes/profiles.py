@@ -26,6 +26,7 @@ from evo_agents.hub.server.agents.service import profiles as service
 from evo_agents.hub.server.autonomy.service import guards as route_autonomy
 from evo_agents.hub.server.base.models import ProjectName
 from evo_agents.hub.server.errors import ErrorBody
+from evo_agents.hub.server.sandbox import SandboxSet, ShowSandbox
 from evo_agents.hub.server.security import CurrentUser
 
 log = logging.getLogger(__name__)
@@ -41,9 +42,10 @@ async def list_agents(
     project: ProjectName,
     user: CurrentUser,
     deleted: Annotated[bool, Query(description="include the deleted ones")] = False,
+    sandbox: ShowSandbox = None,
 ) -> list[Agent]:
     """The agent profiles of the project, the default first, then by handle."""
-    return await service.list_agents(request.app.state.engine, user, project, deleted)
+    return await service.list_agents(request.app.state.engine, user, project, deleted, sandbox)
 
 
 @router.get("/{project}/agents/{handle}", response_model=Agent, responses=READ_REFUSALS)
@@ -88,6 +90,16 @@ async def set_account_pool(
     agent has one, and a pool may serve many agents. In pool mode its runs lease the accounts of that pool alone."""
     view = await service.set_account_pool(request.app.state.engine, user, project, handle, body)
     log.info("agent account pool changed", extra={"project": project, "handle": handle})
+    return view
+
+
+@router.put("/{project}/agents/{handle}/sandbox", response_model=Agent, responses=WRITE_REFUSALS)
+async def set_sandbox(
+    request: Request, body: SandboxSet, project: ProjectName, handle: Handle, user: CurrentUser
+) -> Agent:
+    """Flag the agent as sandbox, or clear the flag: a sandboxed agent leaves the lists people see and keeps running."""
+    view = await service.set_sandboxed(request.app.state.engine, user, project, handle, body.sandboxed)
+    log.info("agent sandbox", extra={"project": project, "handle": handle, "sandboxed": body.sandboxed})
     return view
 
 

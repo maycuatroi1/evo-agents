@@ -11,6 +11,7 @@ from fastapi.responses import JSONResponse
 from evo_agents.hub.server.autonomy.service import guards as route_autonomy
 from evo_agents.hub.server.base.models import ProjectName
 from evo_agents.hub.server.errors import CODES, ErrorBody
+from evo_agents.hub.server.sandbox import SandboxSet, ShowSandbox
 from evo_agents.hub.server.security import CurrentUser
 from evo_agents.hub.server.systems.models.systems import (
     WRITE_REFUSALS,
@@ -51,10 +52,12 @@ def _refusal(request: Request, exc: Refused) -> JSONResponse:
     response_model=list[SystemSummary],
     responses={403: {"model": ErrorBody}, 404: {"model": ErrorBody}},
 )
-async def list_systems(request: Request, project: ProjectName, user: CurrentUser) -> list[SystemSummary]:
+async def list_systems(
+    request: Request, project: ProjectName, user: CurrentUser, sandbox: ShowSandbox = None
+) -> list[SystemSummary]:
     """The agent systems of the project, by slug."""
     async with request.app.state.engine.connect() as conn:
-        return await service.listed(conn, user, project)
+        return await service.listed(conn, user, project, sandbox)
 
 
 @router.post(
@@ -117,3 +120,17 @@ async def put_system(request: Request, project: ProjectName, slug: Slug, body: S
 async def delete_system(request: Request, project: ProjectName, slug: Slug, user: CurrentUser) -> SystemDeleted:
     """Delete an agent system with its revisions; its profiles, graphs and runs stay."""
     return await service.delete(request.app.state.engine, user, project, slug)
+
+
+@router.put(
+    "/{project}/systems/{slug}/sandbox",
+    response_model=SystemSummary,
+    responses={403: {"model": ErrorBody}, 404: {"model": ErrorBody}},
+)
+async def set_sandbox(
+    request: Request, project: ProjectName, slug: Slug, body: SandboxSet, user: CurrentUser
+) -> SystemSummary:
+    """Flag the agent system as sandbox, or clear the flag: it leaves the lists people see and keeps running."""
+    found = await service.set_sandboxed(request.app.state.engine, user, project, slug, body.sandboxed)
+    log.info("agent system sandbox", extra={"project": project, "system": slug, "sandboxed": body.sandboxed})
+    return found

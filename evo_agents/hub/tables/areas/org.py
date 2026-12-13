@@ -21,7 +21,7 @@ from sqlalchemy import (
 )
 from sqlalchemy.dialects.postgresql import ARRAY, JSONB
 
-from evo_agents.hub.tables.columns import fkey, stamp
+from evo_agents.hub.tables.columns import fkey, sandbox_columns, stamp
 
 
 def units_table(metadata: MetaData) -> Table:
@@ -67,6 +67,7 @@ def seats_table(metadata: MetaData) -> Table:
         Column("created_by", BigInteger),
         stamp("created_at"),
         stamp("updated_at"),
+        *sandbox_columns("org_seats"),
         fkey("org_seats", "unit_id", "org_units", "RESTRICT"),
         fkey("org_seats", "user_id", "users", "CASCADE"),
         fkey("org_seats", "profile_id", "agent_profiles", "CASCADE"),

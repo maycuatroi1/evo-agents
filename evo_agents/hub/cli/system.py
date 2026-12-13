@@ -22,11 +22,24 @@ from evo_agents.clikit import (
     returns_array,
     returns_object,
 )
+from evo_agents.hub.cli import sandbox as sandboxed
 from evo_agents.hub.cli.base import PROJECT, HubCommand, HubContext, ProjectResource, call_object, when
 from evo_agents.hub.client import EXIT_FAILED, HubError
 from evo_agents.hub.system import spec as system_spec
 
-SUMMARY_KEYS = ("slug", "name", "revision", "entry_agent", "nodes", "edges", "updated_by", "updated_at", "default")
+SUMMARY_KEYS = (
+    "slug",
+    "name",
+    "revision",
+    "entry_agent",
+    "nodes",
+    "edges",
+    "updated_by",
+    "updated_at",
+    "default",
+    "sandboxed_at",
+    "sandboxed_by",
+)
 SYSTEM_KEYS = (
     "project",
     "slug",
@@ -85,8 +98,11 @@ class Systems(ProjectResource):
     def object(self, method: str, *parts: Any, body: dict | None = None, **query: Any) -> dict:
         return call_object(self.hub, method, self.path(*parts, **query), body)
 
-    def list(self) -> list[dict]:
-        return self.call("GET")
+    def list(self, sandbox: bool = False) -> list[dict]:
+        return self.call("GET", sandbox=sandboxed.shown(sandbox))
+
+    def sandbox(self, slug: str, off: bool) -> dict:
+        return self.object("PUT", slug, "sandbox", body=sandboxed.body(off))
 
     def get(self, slug: str, revision: int | None) -> dict:
         return self.object("GET", slug, revision=revision or None)
@@ -187,12 +203,12 @@ FILE = Arg("file", metavar="FILE", help="the YAML file, - for stdin")
 class SystemList(HubCommand):
     name = "list"
     help = "the agent systems of a project"
-    arguments = (PROJECT,)
+    arguments = (PROJECT, sandboxed.SHOWN)
     output = returns_array(*SUMMARY_KEYS, schema="SystemSummary")
     columns = ("SYSTEM", "NAME", "REV", "ENTRY AGENT", "NODES/EDGES", "CHANGED")
 
     def run(self, ctx: HubContext) -> Result:
-        found = Systems.of(ctx).list()
+        found = Systems.of(ctx).list(ctx.args.sandbox)
         if not found:
             return Result(found, Text(NO_SYSTEM.format(project=ctx.project)))
         view: View = Table(self.columns, [self.row(s) for s in found])
@@ -348,6 +364,17 @@ class SystemDelete(HubCommand):
         found = Systems.of(ctx).delete(ctx.args.slug)
         said = f"deleted system {found['deleted']} of project {found['project']}; its agents, graphs and runs stay"
         return Result(found, Text(said))
+
+
+class SystemSandbox(HubCommand):
+    name = "sandbox"
+    help = "flag a system as sandbox: out of the lists people see, running as before; --off clears it (an admin)"
+    arguments = (SLUG, PROJECT, sandboxed.OFF)
+    output = returns_object(*SUMMARY_KEYS, schema="SystemSummary")
+
+    def run(self, ctx: HubContext) -> Result:
+        found = Systems.of(ctx).sandbox(ctx.args.slug, ctx.args.off)
+        return Result(found, sandboxed.view(f"System {found['slug']}", found))
 
 
 def figure(value, digits: int = 2) -> str:
@@ -569,6 +596,7 @@ SYSTEM = Group(
         SystemExport(),
         SystemValidate(),
         SystemDelete(),
+        SystemSandbox(),
         SystemMetrics(),
         SystemDefault(),
         OPS,

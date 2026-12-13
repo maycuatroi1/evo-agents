@@ -112,9 +112,11 @@ async def whoami(engine: AsyncEngine, user: Principal) -> WhoAmI:
     async with UnitOfWork(engine) as conn:
         token = await repository.token_info(conn, user.token_id)
         grant_rows = await repository.grants_of(conn, user.user_id)
+        show_sandbox = await repository.shows_sandbox(conn, user.user_id)
     return WhoAmI(
         login=user.login,
         admin=user.admin,
+        show_sandbox=show_sandbox,
         token=TokenInfo(**token._mapping),
         grants=[GrantInfo(**row._mapping) for row in grant_rows],
     )
