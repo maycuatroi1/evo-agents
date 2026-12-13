@@ -12,6 +12,7 @@ export type PlanListFilters = {
   q: string;
   owner: string | null;
   problem: string | null;
+  goal: string | null;
   repo: string | null;
   group: PlanGroupBy;
   sort: PlanSort;
@@ -23,6 +24,7 @@ export const DEFAULT_FILTERS: PlanListFilters = {
   q: "",
   owner: null,
   problem: null,
+  goal: null,
   repo: null,
   group: "none",
   sort: "updated",
@@ -48,6 +50,7 @@ export function readFilters(params: URLSearchParams): PlanListFilters {
     q: (params.get("q") ?? "").trim().slice(0, MAX_QUERY),
     owner: value(params, "owner"),
     problem: value(params, "problem"),
+    goal: value(params, "goal"),
     repo: value(params, "repo"),
     group: oneOf(PLAN_GROUPS, params.get("group"), DEFAULT_FILTERS.group),
     sort: oneOf(PLAN_SORTS, params.get("sort"), DEFAULT_FILTERS.sort),
@@ -57,7 +60,7 @@ export function readFilters(params: URLSearchParams): PlanListFilters {
 
 export function writeFilters(filters: PlanListFilters): string {
   const params = new URLSearchParams();
-  for (const name of ["view", "q", "owner", "problem", "repo", "group", "sort", "plan"] as const) {
+  for (const name of ["view", "q", "owner", "problem", "goal", "repo", "group", "sort", "plan"] as const) {
     const current = filters[name];
     if (current && current !== DEFAULT_FILTERS[name]) params.set(name, current);
   }
@@ -66,7 +69,7 @@ export function writeFilters(filters: PlanListFilters): string {
 }
 
 export function activeFilters(filters: PlanListFilters): number {
-  return [filters.owner, filters.problem, filters.repo].filter(Boolean).length;
+  return [filters.owner, filters.problem, filters.goal, filters.repo].filter(Boolean).length;
 }
 
 const NAME_LENGTH = 120;
@@ -114,7 +117,7 @@ export function matchesQuery(plan: Pick<PlanSummary, "plan_id" | "title" | "goal
   return [plan.plan_id, plan.title ?? "", plan.goal ?? ""].some((text) => text.toLocaleLowerCase("vi").includes(needle));
 }
 
-export function filterPlans(plans: readonly PlanSummary[], filters: PlanListFilters): PlanSummary[] {
+export function filterPlans(plans: readonly PlanSummary[], filters: PlanListFilters, goalPlans: ReadonlySet<string> = new Set()): PlanSummary[] {
   const area = filters.view === "open" ? "active" : "completed";
   return plans.filter(
     (plan) =>
@@ -122,6 +125,7 @@ export function filterPlans(plans: readonly PlanSummary[], filters: PlanListFilt
       matchesQuery(plan, filters.q) &&
       (filters.owner === null || plan.updated_by === filters.owner) &&
       (filters.problem === null || (plan.problems ?? []).includes(filters.problem)) &&
+      (filters.goal === null || goalPlans.has(plan.plan_id)) &&
       (filters.repo === null || (plan.repos ?? []).includes(filters.repo)),
   );
 }

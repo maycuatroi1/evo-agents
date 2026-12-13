@@ -1451,7 +1451,9 @@
       "stepsCount": "{done}/{total}",
       "changedBy": "Last changed by",
       "yesterday": "Yesterday",
-      "select": "Select {plan}"
+      "select": "Select {plan}",
+      "goal": "Goal",
+      "allGoals": "All goals"
     },
     "complete": {
       "button": "Done",
@@ -12838,7 +12840,12 @@
         "deadline": "Deadline",
         "owner": "Owner"
       },
-      "srsScope": "SRS {scope}"
+      "srsScope": "SRS {scope}",
+      "tabs": {
+        "label": "Goals and signals",
+        "goals": "Goals",
+        "signals": "Signals"
+      }
     },
     "goal": {
       "meta": "{code} of {project}",
@@ -12867,7 +12874,34 @@
       "notFoundText": "The project has no goal of that code or alias.",
       "srsScope": "SRS scope",
       "srsScopeHeading": "{document}, under {heading}",
-      "backlogTitle": "SRS backlog"
+      "backlogTitle": "SRS backlog",
+      "work": {
+        "title": "Work for this goal",
+        "none": "Nothing is linked to this goal yet.",
+        "plans": "Plans of this goal",
+        "kinds": {
+          "problem": "Problem",
+          "opportunity": "Opportunity",
+          "plan": "Plan",
+          "task": "Task"
+        },
+        "problem": {
+          "open": "Open",
+          "solved": "Solved",
+          "dropped": "Dropped"
+        },
+        "opportunity": {
+          "open": "Open",
+          "captured": "Captured",
+          "missed": "Missed",
+          "dropped": "Dropped"
+        },
+        "plan": {
+          "pending": "Not started",
+          "active": "In progress",
+          "done": "Done"
+        }
+      }
     },
     "chain": {
       "meta": "Work item {id} of {project}",

@@ -12,14 +12,14 @@ describe("the Signals page's address", () => {
   });
 
   it("writes it back without the defaults", () => {
-    expect(searchOf({ key: "checkout.conversion", tenant: null, days: 90 })).toBe("?key=checkout.conversion");
-    expect(searchOf({ key: "checkout.conversion", tenant: "lumen co", days: 7 })).toBe("?key=checkout.conversion&tenant=lumen+co&days=7");
-    expect(searchOf({ key: null, tenant: null, days: 90 })).toBe("");
+    expect(searchOf({ key: "checkout.conversion", tenant: null, days: 90 })).toBe("?tab=signals&key=checkout.conversion");
+    expect(searchOf({ key: "checkout.conversion", tenant: "lumen co", days: 7 })).toBe("?tab=signals&key=checkout.conversion&tenant=lumen+co&days=7");
+    expect(searchOf({ key: null, tenant: null, days: 90 })).toBe("?tab=signals");
   });
 
   it("is the page the value check links from its evidence", () => {
-    expect(signalsHref("demo", "checkout.conversion", "northwind")).toBe("/p/demo/signals?key=checkout.conversion&tenant=northwind");
-    expect(signalsHref("demo")).toBe("/p/demo/signals");
+    expect(signalsHref("demo", "checkout.conversion", "northwind")).toBe("/p/demo/goals?tab=signals&key=checkout.conversion&tenant=northwind");
+    expect(signalsHref("demo")).toBe("/p/demo/goals?tab=signals");
   });
 });
 

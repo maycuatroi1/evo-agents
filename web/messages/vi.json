@@ -1451,7 +1451,9 @@
       "stepsCount": "{done}/{total}",
       "changedBy": "Sửa lần cuối bởi",
       "yesterday": "Hôm qua",
-      "select": "Chọn {plan}"
+      "select": "Chọn {plan}",
+      "goal": "Goal",
+      "allGoals": "Mọi goal"
     },
     "complete": {
       "button": "Done",
@@ -12838,7 +12840,12 @@
         "deadline": "Hạn",
         "owner": "Chủ"
       },
-      "srsScope": "SRS {scope}"
+      "srsScope": "SRS {scope}",
+      "tabs": {
+        "label": "Goals và signals",
+        "goals": "Goals",
+        "signals": "Signals"
+      }
     },
     "goal": {
       "meta": "{code} của {project}",
@@ -12867,7 +12874,34 @@
       "notFoundText": "Dự án không có goal nào mang mã hay bí danh đó.",
       "srsScope": "Phạm vi SRS",
       "srsScopeHeading": "{document}, dưới {heading}",
-      "backlogTitle": "Backlog SRS"
+      "backlogTitle": "Backlog SRS",
+      "work": {
+        "title": "Việc phục vụ goal này",
+        "none": "Chưa có gì gắn với goal này.",
+        "plans": "Plan của goal này",
+        "kinds": {
+          "problem": "Problem",
+          "opportunity": "Cơ hội",
+          "plan": "Plan",
+          "task": "Task"
+        },
+        "problem": {
+          "open": "Đang mở",
+          "solved": "Đã giải quyết",
+          "dropped": "Đã bỏ"
+        },
+        "opportunity": {
+          "open": "Đang mở",
+          "captured": "Đã nắm bắt",
+          "missed": "Đã lỡ",
+          "dropped": "Đã bỏ"
+        },
+        "plan": {
+          "pending": "Chưa bắt đầu",
+          "active": "Đang làm",
+          "done": "Xong"
+        }
+      }
     },
     "chain": {
       "meta": "Work item {id} của {project}",

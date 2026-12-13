@@ -16,6 +16,8 @@ export type LoopChainStages = Schemas["LoopChainStages"];
 export type LoopItemEvent = Schemas["LoopItemEvent"];
 export type LoopGoal = Schemas["LoopGoal"];
 export type ProjectGoal = Schemas["ProjectGoal"];
+export type GoalWork = Schemas["GoalWork"];
+export type WorkRef = Schemas["WorkRef"];
 export type GoalMetric = Schemas["GoalMetric"];
 export type DecisionBoard = Schemas["DecisionBoard"];
 export type BoardItem = Schemas["BoardItem"];
@@ -50,6 +52,10 @@ export function goalsHref(project: string, code?: string): Route {
   return (code ? `${base}/${encodeURIComponent(code)}` : base) as Route;
 }
 
+export function plansOfGoalHref(project: string, code: string): Route {
+  return `/p/${encodeURIComponent(project)}/plans?goal=${encodeURIComponent(code)}` as Route;
+}
+
 export function decideHref(project: string): Route {
   return `/p/${encodeURIComponent(project)}/decide` as Route;
 }
@@ -69,6 +75,7 @@ export const loopKeys = {
   items: (project: string, filter: ItemsFilter) => ["projects", project, "loop", "items", filter] as const,
   item: (project: string, id: number) => ["projects", project, "loop", "item", id] as const,
   goals: (project: string) => ["projects", project, "loop", "goals"] as const,
+  goalWork: (project: string, ref: string) => ["projects", project, "loop", "goals", ref, "work"] as const,
   goalList: (project: string) => ["projects", project, "goals"] as const,
   goal: (project: string, ref: string) => ["projects", project, "goals", ref] as const,
   board: (project: string) => ["projects", project, "loop", "board"] as const,
@@ -115,6 +122,13 @@ export const loopGoalsQuery = (api: ApiSource, project: string) =>
   queryOptions({
     queryKey: loopKeys.goals(project),
     queryFn: ({ signal }) => call(api().GET("/v1/projects/{project}/loop/goals", { params: { path: { project } }, signal })),
+  });
+
+export const goalWorkQuery = (api: ApiSource, project: string, ref: string) =>
+  queryOptions({
+    queryKey: loopKeys.goalWork(project, ref),
+    queryFn: ({ signal }) =>
+      call(api().GET("/v1/projects/{project}/loop/goals/{ref}/work", { params: { path: { project, ref } }, signal })),
   });
 
 export const goalsQuery = (api: ApiSource, project: string) =>

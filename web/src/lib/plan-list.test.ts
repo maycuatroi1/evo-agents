@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { changeKind, firstSentence, groupPlans, readFilters, sortPlans, writeFilters } from "./plan-list";
+import { changeKind, filterPlans, firstSentence, groupPlans, readFilters, sortPlans, writeFilters } from "./plan-list";
 import type { PlanSummary } from "./plans";
 
 function plan(id: string, fields: Partial<PlanSummary> = {}): PlanSummary {
@@ -21,10 +21,18 @@ function plan(id: string, fields: Partial<PlanSummary> = {}): PlanSummary {
 describe("plan list filters", () => {
   it("reads junk in the address as the defaults and writes only what differs from them", () => {
     const filters = readFilters(new URLSearchParams("view=archived&group=repo&sort=nope&q=%20kg%20&owner=&plan=Not%20a%20plan"));
-    expect(filters).toEqual({ view: "open", q: "kg", owner: null, problem: null, repo: null, group: "repo", sort: "updated", plan: null });
+    expect(filters).toEqual({ view: "open", q: "kg", owner: null, problem: null, goal: null, repo: null, group: "repo", sort: "updated", plan: null });
     expect(writeFilters(filters)).toBe("?q=kg&group=repo");
     expect(writeFilters(readFilters(new URLSearchParams("plan=kg-wiring&view=completed")))).toBe("?view=completed&plan=kg-wiring");
     expect(writeFilters(readFilters(new URLSearchParams()))).toBe("");
+  });
+
+  it("keeps the plans that serve the goal and none while its plans are unknown", () => {
+    const plans = [plan("a"), plan("b")];
+    const filters = readFilters(new URLSearchParams("goal=G-1"));
+    expect(filters.goal).toBe("G-1");
+    expect(filterPlans(plans, filters, new Set(["b"])).map((found) => found.plan_id)).toEqual(["b"]);
+    expect(filterPlans(plans, filters)).toEqual([]);
   });
 });
 

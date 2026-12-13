@@ -28,6 +28,7 @@ import {
   sortPlans,
   writeFilters,
 } from "@/lib/plan-list";
+import { goalsQuery, goalWorkQuery } from "@/lib/loop-queries";
 import { plansQuery } from "@/lib/plan-queries";
 import type { PlanSummary } from "@/lib/plans";
 
@@ -124,8 +125,11 @@ function Plans({ project, plans, slots }: { project: string; plans: PlanSummary[
   const [filters, setFilters] = useFilters();
   const summary = useQuery(runsSummaryQuery(browserApi, project));
   const runs = useMemo(() => summary.data?.runs ?? [], [summary.data?.runs]);
+  const goals = useQuery(goalsQuery(browserApi, project));
+  const goalWork = useQuery({ ...goalWorkQuery(browserApi, project, filters.goal ?? ""), enabled: filters.goal !== null });
+  const goalPlans = useMemo(() => new Set((goalWork.data?.plans ?? []).map((plan) => plan.code)), [goalWork.data]);
   const inView = useMemo(() => filterPlans(plans, { ...DEFAULT_FILTERS, view: filters.view }), [plans, filters.view]);
-  const shown = useMemo(() => sortPlans(filterPlans(plans, filters), filters.sort), [plans, filters]);
+  const shown = useMemo(() => sortPlans(filterPlans(plans, filters, goalPlans), filters.sort), [plans, filters, goalPlans]);
   const groups = useMemo(() => groupPlans(shown, filters.group), [shown, filters.group]);
   const phone = useIsMobile();
   const { Peek, canWrite } = slots;
@@ -161,7 +165,7 @@ function Plans({ project, plans, slots }: { project: string; plans: PlanSummary[
     <PlansToolbar
       filters={filters}
       counts={counts}
-      choices={filterChoices(inView)}
+      choices={{ ...filterChoices(inView), goals: (goals.data ?? []).map((goal) => goal.code) }}
       shown={narrowed ? t("shown", { shown: shown.length, total: inView.length }) : t("total", { count: inView.length })}
       onChange={setFilters}
     />
@@ -170,6 +174,7 @@ function Plans({ project, plans, slots }: { project: string; plans: PlanSummary[
     filters.q ? { label: tStates("search"), value: filters.q } : null,
     filters.owner ? { label: t("owner"), value: filters.owner } : null,
     filters.problem ? { label: t("problem"), value: filters.problem } : null,
+    filters.goal ? { label: t("goal"), value: filters.goal } : null,
     filters.repo ? { label: t("repo"), value: filters.repo } : null,
   ].filter((filter) => filter !== null);
   const peeked = phone ? null : filters.plan;
@@ -186,7 +191,7 @@ function Plans({ project, plans, slots }: { project: string; plans: PlanSummary[
       <NoResults
         title={t("noMatchTitle")}
         filters={used}
-        onClear={() => setFilters({ ...filters, q: "", owner: null, problem: null, repo: null })}
+        onClear={() => setFilters({ ...filters, q: "", owner: null, problem: null, goal: null, repo: null })}
       />
     );
   } else if (filters.group === "none") {

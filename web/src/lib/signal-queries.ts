@@ -55,9 +55,8 @@ export const signalsQuery = (api: ApiSource, project: string, filter: SignalsFil
   });
 
 export function signalsHref(project: string, key: string | null = null, tenant: string | null = null): Route {
-  const search = new URLSearchParams();
+  const search = new URLSearchParams({ tab: "signals" });
   if (key) search.set("key", key);
   if (tenant) search.set("tenant", tenant);
-  const query = search.toString();
-  return `/p/${encodeURIComponent(project)}/signals${query ? `?${query}` : ""}` as Route;
+  return `/p/${encodeURIComponent(project)}/goals?${search.toString()}` as Route;
 }
