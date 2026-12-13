@@ -48,8 +48,17 @@ export function oldestQueued(overview: Pick<Overview, "active_runs">): OverviewR
   return overview.active_runs.filter((run) => run.state === "queued").at(-1) ?? null;
 }
 
-export function lastFailed(overview: Pick<Overview, "recent_runs">): OverviewRun | null {
-  return overview.recent_runs.find((run) => run.state === "failed") ?? null;
+export function lastFailed(
+  overview: Pick<Overview, "recent_runs" | "done_by_day"> & { counts: Pick<Overview["counts"], "failed_7d"> },
+): OverviewRun | null {
+  if (overview.counts.failed_7d === 0) return null;
+  const since = overview.done_by_day[0] ? Date.parse(overview.done_by_day[0].day) : Number.NEGATIVE_INFINITY;
+  const inWindow = (run: OverviewRun) => run.finished_at === null || Date.parse(run.finished_at) >= since;
+  return overview.recent_runs.find((run) => run.state === "failed" && inWindow(run)) ?? null;
+}
+
+export function runPlace(run: Pick<OverviewRun, "kind" | "machine" | "worker">): string | null {
+  return run.kind === "local" ? (run.machine ?? null) : (run.worker ?? null);
 }
 
 export function decisionOfRun(overview: Pick<Overview, "open_decisions">, run: Pick<OverviewRun, "id" | "project">): OverviewDecision | null {

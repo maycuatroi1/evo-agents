@@ -7,7 +7,7 @@ from datetime import UTC, datetime
 from typing import Literal
 
 from pydantic import BaseModel, Field
-from sqlalchemy import false, func, select
+from sqlalchemy import false, select
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from evo_agents.hub import goals, opportunities, problems
@@ -293,24 +293,32 @@ async def listed(
 async def goal_figures(conn: AsyncConnection, project_id: int) -> list[LoopGoal]:
     g, r, i = tables.goals, tables.goal_revisions, tables.loop_items
     query = (
-        select(g.c.id, g.c.number, r.c.metric, r.c.rank)
+        select(g.c.id, g.c.number, r.c.metric, r.c.rank, r.c.status, r.c.problem_id, r.c.opportunity_id)
         .join_from(g, r, (r.c.goal_id == g.c.id) & (r.c.revision == g.c.revision))
         .where(g.c.project_id == project_id)
         .order_by(r.c.rank, g.c.number)
     )
     rows = list(await conn.execute(query))
     counted: dict[int, dict[str, int]] = {row.id: dict.fromkeys(STATES, 0) for row in rows}
-    by_state = select(i.c.goal_id, i.c.state, func.count()).where(i.c.project_id == project_id)
-    for goal_id, state, count in await conn.execute(by_state.group_by(i.c.goal_id, i.c.state)):
-        if goal_id in counted and state in counted[goal_id]:
-            counted[goal_id][state] = count
+    placed = select(i.c.goal_id, i.c.problem_id, i.c.opportunity_id, i.c.state).where(i.c.project_id == project_id)
+    items = list(await conn.execute(placed))
+    for row in rows:
+        for item in items:
+            serves = (
+                item.goal_id == row.id
+                or (row.problem_id is not None and item.problem_id == row.problem_id)
+                or (row.opportunity_id is not None and item.opportunity_id == row.opportunity_id)
+            )
+            if serves and item.state in counted[row.id]:
+                counted[row.id][item.state] += 1
     now = datetime.now(UTC)
     found = []
     for row in rows:
         metric = row.metric or None
         value = await measure(conn, project_id, metric, now, goal_id=row.id) if metric else None
         comparator, target = (metric or {}).get("comparator"), (metric or {}).get("target")
-        reached = None if value is None or comparator not in COMPARE else COMPARE[comparator](value, target)
+        measured = value is not None and comparator in COMPARE and row.status == goals.ACTIVE
+        reached = COMPARE[comparator](value, target) if measured else None
         found.append(LoopGoal(code=goals.code(row.number), value=value, reached=reached, items=counted[row.id]))
     return found
 

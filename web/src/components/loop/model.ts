@@ -54,7 +54,7 @@ export const KIND_ICONS: Record<ItemKind, LucideIcon> = {
   act: ClipboardCheck,
 };
 
-export type GoalWord = "active" | "paused" | "achieved" | "dropped" | "expired";
+export type GoalWord = "active" | "paused" | "achieved" | "dropped" | "expired" | "closed";
 
 export const GOAL_LOOKS: Record<GoalWord, StatusLook> = {
   active: { tone: "neutral", icon: CircleDot },
@@ -62,10 +62,11 @@ export const GOAL_LOOKS: Record<GoalWord, StatusLook> = {
   achieved: { tone: "success", icon: CircleCheck },
   dropped: { tone: "outline", icon: CircleMinus },
   expired: { tone: "neutral", icon: TimerOff },
+  closed: { tone: "outline", icon: CircleMinus },
 };
 
 export function goalWord(goal: Pick<ProjectGoal, "status" | "close_reason">): GoalWord {
-  if (goal.status === "closed") return goal.close_reason ?? "dropped";
+  if (goal.status === "closed") return goal.close_reason ?? "closed";
   return goal.status;
 }
 

@@ -54,7 +54,7 @@ function MetricCard({ project, goal }: { project: string; goal: ProjectGoal }) {
         <h2 id="goal-metric-title" className="text-[15px] leading-[22px] font-semibold">
           {t("metricTitle")}
         </h2>
-        {goal.metric ? <ReachedBadge figure={figure} /> : null}
+        {goal.metric && goal.status !== "closed" ? <ReachedBadge figure={figure} /> : null}
         {goal.metric ? (
           <Link href={signalsHref(project, goal.metric.key)} className="ml-auto inline-flex items-center gap-1.5 text-[13px] text-brand hover:text-brand-hover" data-testid="goal-signals">
             <ChartLine className="size-4" aria-hidden="true" />

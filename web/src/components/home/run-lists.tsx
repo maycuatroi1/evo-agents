@@ -24,7 +24,7 @@ import { queryKeys } from "@/lib/queries";
 import { useRuntimeName } from "@/lib/runtimes";
 import { cn } from "@/lib/utils";
 
-import { canRerun, decisionOfRun, isRunningState, type Overview, type OverviewRun, ranFor, waitOfRun } from "./model";
+import { canRerun, decisionOfRun, isRunningState, type Overview, type OverviewRun, ranFor, runPlace, waitOfRun } from "./model";
 import { HomeCard, LiveDot, Relative, Row, useDuration } from "./parts";
 
 function RunTitle({ run }: { run: OverviewRun }) {
@@ -50,6 +50,7 @@ function useRunWhere() {
 
 function WorkerChip({ run, viewer }: { run: OverviewRun; viewer: string | null }) {
   const t = useTranslations("home.flight");
+  if (run.kind === "local") return run.machine ? <Identifier value={run.machine} className="h-[18px]" /> : <span>{t("noWorker")}</span>;
   if (run.worker_id === null || !run.worker) return <span>{t("noWorker")}</span>;
   return <Identifier value={run.worker} href={viewer === run.dispatched_by ? workerHref(run.worker_id) : undefined} className="h-[18px]" />;
 }
@@ -202,7 +203,7 @@ function RecentSub({ run }: { run: OverviewRun }) {
   } else if (run.state === "cancelled") {
     outcome = <span>{t("cancelled", { owner: run.dispatched_by })}</span>;
   } else if (ms !== null) {
-    outcome = <span>{run.worker ? t("ranOn", { duration: duration(ms), worker: run.worker }) : t("ran", { duration: duration(ms) })}</span>;
+    outcome = <span>{runPlace(run) ? t("ranOn", { duration: duration(ms), worker: runPlace(run) ?? "" }) : t("ran", { duration: duration(ms) })}</span>;
   }
   return (
     <>
