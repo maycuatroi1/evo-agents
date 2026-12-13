@@ -1,12 +1,12 @@
 """The sandbox flag of projects, agents, systems, org seats and documents, a member's Show sandbox, and archived docs.
 
-Revision ID: 0307 (revises 0306). Columns only: an api of 0306 never reads them."""
+Revision ID: 0308 (revises 0307). Columns only: an api of 0307 never reads them."""
 
 import sqlalchemy as sa
 from alembic import op
 
-revision = "0307"
-down_revision = "0306"
+revision = "0308"
+down_revision = "0307"
 branch_labels = None
 depends_on = None
 
