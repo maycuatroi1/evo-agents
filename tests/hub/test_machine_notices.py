@@ -59,17 +59,59 @@ def test_disk_low_sends_one_notice_per_machine(client, hub, hub_db):  # noqa: F8
 
     assert sweep(client)["sent"] == 0 and len(notices(hub_db)) == 1, "once a stop, however many passes"
 
+    sql(hub_db, insert(tables.notification_mutes).values(user_id=user_id(hub_db, OWNER), notice_kind="machine_stopped"))
     for worker in (first, second):
         beat(client, worker, health=FINE)
-    assert sweep(client)["ended"] == 1 and len(notices(hub_db)) == 1, "no notice when the stop ends"
-    beat(client, first, health=LOW)
-    assert sweep(client)["sent"] == 1 and len(notices(hub_db)) == 2, "the next stop is told again"
+    assert sweep(client)["ended"] == 0
+    stable(hub_db)
+    assert sweep(client) == {"opened": 0, "sent": 0, "ended": 1}, "a member who turned the kind off gets none"
+    assert len(notices(hub_db)) == 1
 
-    beat(client, first, health=FINE)
+
+def stable(db) -> None:
+    t = tables.machine_stops
+    sql(db, update(t).where(t.c.healthy_since.is_not(None)).values(healthy_since=func.now() - timedelta(hours=2)))
+
+
+def stops(db) -> list:
+    s = tables.machine_stops
+    return sql(db, select(s.c.machine, s.c.healthy_since).order_by(s.c.machine))
+
+
+def test_flapping_machine_sends_one_notice_per_incident(client, hub, hub_db):  # noqa: F811
+    worker = add_worker(client, hub["owner"], "flaps")
+    beat(client, worker, machine=FIRST, health=LOW)
+    assert sweep(client)["sent"] == 1
+
+    for _ in range(3):
+        beat(client, worker, health=FINE)
+        assert sweep(client) == {"opened": 0, "sent": 0, "ended": 0}, "recovery not held long enough"
+        ((_, since),) = stops(hub_db)
+        assert since is not None
+        beat(client, worker, health=LOW)
+        assert sweep(client) == {"opened": 0, "sent": 0, "ended": 0}, "the same incident, no new notice"
+        assert stops(hub_db)[0][1] is None
+
+    assert len(notices(hub_db)) == 1
+
+
+def test_recovery_sends_one_notice(client, hub, hub_db):  # noqa: F811
+    worker = add_worker(client, hub["owner"], "mends")
+    beat(client, worker, machine=FIRST, health=LOW)
     sweep(client)
-    sql(hub_db, insert(tables.notification_mutes).values(user_id=user_id(hub_db, OWNER), notice_kind="machine_stopped"))
-    beat(client, first, health=LOW)
-    assert sweep(client) == {"opened": 1, "sent": 0, "ended": 0}, "a member who turned the kind off gets none"
+
+    beat(client, worker, health=FINE)
+    sweep(client)
+    stable(hub_db)
+    assert sweep(client) == {"opened": 0, "sent": 1, "ended": 1}
+    assert stops(hub_db) == []
+    assert sweep(client)["sent"] == 0
+    first, second = notices(hub_db)
+    assert second[2]["state"] == "recovered" and second[2]["machine"] == FIRST
+    assert "takes runs again" in second[1] and first[1] != second[1]
+
+    beat(client, worker, health=LOW)
+    assert sweep(client)["sent"] == 1 and len(notices(hub_db)) == 3, "a new incident is told again"
 
 
 def test_offline_past_15_minutes_sends_notice(client, hub, hub_db):  # noqa: F811

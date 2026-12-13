@@ -181,6 +181,7 @@ def machine_stops_table(metadata: MetaData) -> Table:
         Column("owner_id", BigInteger, nullable=False),
         Column("state", Text, nullable=False),
         Column("opened_at", DateTime(timezone=True), nullable=False),
+        Column("healthy_since", DateTime(timezone=True)),
         ForeignKeyConstraint(["owner_id"], ["users.id"], ondelete="CASCADE", name="machine_stops_owner_id_fkey"),
         PrimaryKeyConstraint("machine", "owner_id", name="machine_stops_pkey"),
     )

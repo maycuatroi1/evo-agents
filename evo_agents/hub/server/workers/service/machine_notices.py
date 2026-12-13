@@ -1,9 +1,9 @@
-"""The notice machine_stopped, sent once when a machine stops taking runs."""
+"""The notice machine_stopped: once when a machine stops taking runs, once when it takes them again."""
 
 from __future__ import annotations
 
 import logging
-from datetime import datetime
+from datetime import datetime, timedelta
 from urllib.parse import quote
 
 from sqlalchemy.ext.asyncio import AsyncEngine
@@ -19,6 +19,8 @@ from evo_agents.hub.server.workers.service.machines import NEVER, worker_facts
 from evo_agents.hub.server.workers.service.views import workers
 
 log = logging.getLogger(__name__)
+
+STABLE_FOR = timedelta(minutes=60)
 
 WHY = {
     "no_runs_disk": "its free disk is under the reserve",
@@ -74,6 +76,20 @@ async def _notify(conn, owner_id: int, found: dict) -> None:
     )
 
 
+async def _notify_recovered(conn, owner_id: int, key: str, group: list[Worker]) -> None:
+    host = max(group, key=lambda w: (w.last_heartbeat_at or NEVER, w.id)).hostname
+    await NOTIFIER.notify(
+        conn,
+        user_id=owner_id,
+        kind="notice",
+        notice_kind=runs.MACHINE_STOPPED_NOTICE,
+        title=f"Machine {host} takes runs again",
+        body=f"Machine {host} has taken runs steadily for {STABLE_FOR // timedelta(minutes=1)} minutes.",
+        details={"machine": key, "hostname": host, "state": "recovered", "worker_ids": sorted(w.id for w in group)},
+        link=link(key),
+    )
+
+
 async def sweep(engine: AsyncEngine, now: datetime | None = None) -> dict:
     async with UnitOfWork(engine) as conn:
         groups: dict[tuple[str, str], list[Worker]] = {}
@@ -86,7 +102,8 @@ async def sweep(engine: AsyncEngine, now: datetime | None = None) -> dict:
             for (key, owner), group in groups.items()
             if owner in ids
         }
-        ended = await store.end_stops(conn, {pair for pair, (_, v) in verdicts.items() if machines.stopping(v)})
+        stopping = {pair for pair, (_, v) in verdicts.items() if machines.stopping(v)}
+        ended = await store.settle_stops(conn, set(verdicts), stopping, now, STABLE_FOR)
         opening = [
             {"machine": key, "owner_id": owner_id, "state": state}
             for (key, owner_id), (_, verdict) in verdicts.items()
@@ -94,12 +111,17 @@ async def sweep(engine: AsyncEngine, now: datetime | None = None) -> dict:
         ]
         opened = await store.open_stops(conn, opening, now)
         muted = await store.muted(conn, {owner_id for _, owner_id in opened}, runs.MACHINE_STOPPED_NOTICE)
+        muted_ended = await store.muted(conn, {owner_id for _, owner_id, _ in ended}, runs.MACHINE_STOPPED_NOTICE)
         sent = 0
         for row in opening:
             pair = (row["machine"], row["owner_id"])
             if pair in opened and row["owner_id"] not in muted:
                 await _notify(conn, row["owner_id"], details(row["machine"], verdicts[pair][0], row["state"]))
                 sent += 1
+        for key, owner_id, _ in ended:
+            if owner_id not in muted_ended:
+                await _notify_recovered(conn, owner_id, key, verdicts[(key, owner_id)][0])
+                sent += 1
     if opened or ended:
-        log.info("machine stops", extra={"opened": len(opened), "sent": sent, "ended": ended})
-    return {"opened": len(opened), "sent": sent, "ended": ended}
+        log.info("machine stops", extra={"opened": len(opened), "sent": sent, "ended": len(ended)})
+    return {"opened": len(opened), "sent": sent, "ended": len(ended)}
