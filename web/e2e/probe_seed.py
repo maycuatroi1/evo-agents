@@ -17,7 +17,7 @@ def seed(dsn: str, body: dict) -> dict:
     import psycopg
     from psycopg.types.json import Jsonb
 
-    from evo_agents.hub import probes
+    from evo_agents.hub.curator import probes
     from evo_agents.hub.server.probes.service.runs import probe_models
 
     probe_id = int(body["probe_id"])

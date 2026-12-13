@@ -76,7 +76,7 @@ class KgSeeder:
         return hub.call("GET", f"/v1/kg/{project}/builds/{build['id']}")
 
     def config(self):
-        from evo_agents.hub.config import HubConfig
+        from evo_agents.hub.config.core import HubConfig
 
         return HubConfig(
             dsn=self.dsn,
@@ -89,7 +89,7 @@ class KgSeeder:
 
     async def _extract(self) -> None:
         """One pass of ``hub.extract_uploads`` as the worker runs it, its builds queued through procrastinate."""
-        from evo_agents.hub.blobs import BlobStore
+        from evo_agents.hub.blobs.core import BlobStore
         from evo_agents.hub.kg.build.upload_extract import extract_pending
         from evo_agents.hub.worker import HubContext, connector, queue
 
@@ -107,7 +107,7 @@ class KgSeeder:
             store.close()
 
     async def _run(self, project: str, build_id: int, job_id: int | None) -> None:
-        from evo_agents.hub.blobs import BlobStore
+        from evo_agents.hub.blobs.core import BlobStore
         from evo_agents.hub.db import open_pool
         from evo_agents.hub.kg.build.build import run_build
         from evo_agents.hub.worker import HubContext

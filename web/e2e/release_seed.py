@@ -43,7 +43,7 @@ def seed_release(dsn: str, body: dict) -> dict:
 async def _schedule(conn, project: str):
     from sqlalchemy import select
 
-    from evo_agents.hub import tables
+    from evo_agents.hub.tables import core as tables
 
     s, p = tables.release_schedules, tables.projects
     row = (await conn.execute(select(s).join(p, p.c.id == s.c.project_id).where(p.c.name == project))).one_or_none()
@@ -55,7 +55,7 @@ async def _schedule(conn, project: str):
 async def _cycle(conn, row, day: date, **values) -> int:
     from sqlalchemy import insert
 
-    from evo_agents.hub import tables
+    from evo_agents.hub.tables import core as tables
 
     c = tables.release_cycles
     cycle = {"project_id": row.project_id, "schedule_id": row.id, "start": "cut", "owner_id": row.owner_id}
@@ -68,7 +68,7 @@ async def _ran(conn, run_id: int, worker_id: int, cost: float, version: str, tag
     """Run ``run_id`` ended done on ``worker_id`` at ``cost``, having pushed ``version``, which the hub tagged."""
     from sqlalchemy import func, update
 
-    from evo_agents.hub import tables
+    from evo_agents.hub.tables import core as tables
 
     r, rr = tables.runs, tables.release_runs
     ran = {"worker_id": worker_id, "leased_at": func.now(), "started_at": func.now(), "finished_at": func.now()}
@@ -82,7 +82,7 @@ async def _ran(conn, run_id: int, worker_id: int, cost: float, version: str, tag
 async def _tag(conn, cycle_id: int, run_id: int, tag: str, ci_state: str, **values) -> None:
     from sqlalchemy import func, insert
 
-    from evo_agents.hub import tables
+    from evo_agents.hub.tables import core as tables
 
     row = {"cycle_id": cycle_id, "tag": tag, "commit": MERGES[tag], "run_id": run_id, "ci_state": ci_state}
     row |= {"workflow_run_id": 7001, "workflow_url": WORKFLOW_URL, "run_attempt": 1, "checked_at": func.now()}
@@ -92,7 +92,7 @@ async def _tag(conn, cycle_id: int, run_id: int, tag: str, ci_state: str, **valu
 async def _end(conn, cycle_id: int, state: str, **values) -> None:
     from sqlalchemy import func, update
 
-    from evo_agents.hub import tables
+    from evo_agents.hub.tables import core as tables
 
     c = tables.release_cycles
     await conn.execute(update(c).values(state=state, ended_at=func.now(), **values).where(c.c.id == cycle_id))
@@ -101,7 +101,7 @@ async def _end(conn, cycle_id: int, state: str, **values) -> None:
 async def _check(conn, row, day: date, outcome: str, reason: str, **values) -> None:
     from sqlalchemy import insert
 
-    from evo_agents.hub import tables
+    from evo_agents.hub.tables import core as tables
 
     check = {"project_id": row.project_id, "schedule_id": row.id, "trigger": "schedule", "local_day": day}
     check |= {"outcome": outcome, "reason": reason, "base_tag": "v0.24.0", "base_commit": MERGES["v0.24.0"]}
