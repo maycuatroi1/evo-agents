@@ -1,9 +1,9 @@
 "use client";
 
-import { BookOpen, Plus } from "lucide-react";
+import { Archive, BookOpen, Plus } from "lucide-react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 
 import { DataCard } from "@/components/data/data-card";
 import { CellMain, DataTable, dataTableColumns } from "@/components/data/data-table";
@@ -18,6 +18,7 @@ import { browserApi } from "@/lib/api/browser";
 import type { ApiErrorInfo } from "@/lib/api/errors";
 
 import { type DocsDocumentSummary, docsDocumentsQuery } from "./api";
+import { DocumentBadges } from "./document-badges";
 import { useDocsViewer } from "./hooks";
 import { documentHref, newDocumentHref } from "./links";
 import { canWrite } from "./model";
@@ -37,9 +38,12 @@ function DocumentsTable({ project, documents }: { project: string; documents: Do
           const doc = info.row.original;
           return (
             <CellMain sub={<span className="font-mono">{doc.slug}</span>} subTitle={doc.slug}>
-              <Link href={documentHref(project, doc.slug)} className={`${NAME_LINK} truncate`} data-document-link={doc.slug}>
-                {doc.title}
-              </Link>
+              <span className="flex min-w-0 items-center gap-2">
+                <Link href={documentHref(project, doc.slug)} className={`${NAME_LINK} truncate`} data-document-link={doc.slug}>
+                  {doc.title}
+                </Link>
+                <DocumentBadges doc={doc} />
+              </span>
             </CellMain>
           );
         },
@@ -79,7 +83,8 @@ function DocumentsTable({ project, documents }: { project: string; documents: Do
 
 export function DocumentsPage({ project, title, initialError }: { project: string; title: string; initialError: ApiErrorInfo | null }) {
   const t = useTranslations("docs.documents");
-  const state = useHubQuery(docsDocumentsQuery(browserApi, project), initialError);
+  const [archived, setArchived] = useState(false);
+  const state = useHubQuery(docsDocumentsQuery(browserApi, project, archived), archived ? null : initialError);
   const viewer = useDocsViewer(project);
   const writer = canWrite(viewer);
   const create = writer ? (
@@ -90,9 +95,18 @@ export function DocumentsPage({ project, title, initialError }: { project: strin
       </Link>
     </Button>
   ) : null;
+  const actions = (
+    <>
+      <Button variant="outline" aria-pressed={archived} onClick={() => setArchived((on) => !on)} data-testid="docs-show-archived">
+        <Archive aria-hidden="true" />
+        {t("showArchived")}
+      </Button>
+      {create}
+    </>
+  );
   return (
     <div className="flex flex-col gap-6" data-testid="docs-documents">
-      <PageHeader title={title} actions={create} />
+      <PageHeader title={title} actions={actions} />
       {viewer && !writer ? (
         <Banner icon={BookOpen} title={t("readerTitle", { project })} testId="docs-read-only">
           {t("readerText")}

@@ -4,10 +4,11 @@ import { Ban, Info, Star } from "lucide-react";
 import { useTranslations } from "next-intl";
 
 import { Tag } from "@/components/data/identifier";
+import { SandboxBadge } from "@/components/data/sandbox";
 import { Badge } from "@/components/ui/badge";
 import type { Agent } from "@/lib/agents";
 
-export function AgentBadges({ agent }: { agent: Pick<Agent, "is_default" | "deleted_at"> }) {
+export function AgentBadges({ agent }: { agent: Pick<Agent, "is_default" | "deleted_at" | "sandboxed_at" | "sandboxed_by"> }) {
   const t = useTranslations("agents");
   return (
     <>
@@ -23,6 +24,7 @@ export function AgentBadges({ agent }: { agent: Pick<Agent, "is_default" | "dele
           {t("deleted")}
         </Badge>
       ) : null}
+      <SandboxBadge item={agent} className="shrink-0" />
     </>
   );
 }

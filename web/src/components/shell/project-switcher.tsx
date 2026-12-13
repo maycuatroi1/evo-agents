@@ -80,10 +80,11 @@ export type SwitcherProject = {
   repos: number;
   activePlans: number | null;
   openDecisions: number | null;
+  sandboxed?: boolean;
 };
 
 export function switcherProjects(
-  projects: readonly Pick<Project, "name" | "role" | "max_level" | "repos">[],
+  projects: readonly (Pick<Project, "name" | "role" | "max_level" | "repos"> & { sandboxed_at?: string | null })[],
   counts: readonly { name: string; active_plans: number; open_decisions: number; repos: number }[] | undefined,
 ): SwitcherProject[] {
   return projects.map((project) => {
@@ -95,6 +96,7 @@ export function switcherProjects(
       repos: known?.repos ?? project.repos.length,
       activePlans: known?.active_plans ?? null,
       openDecisions: known?.open_decisions ?? null,
+      ...(project.sandboxed_at ? { sandboxed: true } : {}),
     };
   });
 }
@@ -108,8 +110,10 @@ export function matchProjects<T extends { name: string }>(projects: readonly T[]
 function ProjectOption({ project, current, onPick }: { project: SwitcherProject; current: boolean; onPick: () => void }) {
   const t = useTranslations("projectSwitcher");
   const tRoles = useTranslations("roles");
+  const tSandbox = useTranslations("sandbox");
   const visibility = useVisibilityName();
   const facts = [
+    project.sandboxed ? tSandbox("badge") : null,
     tRoles(roleLabelKey(project.role)),
     project.maxLevel ? t("visibility", { level: visibility(project.maxLevel) }) : null,
     t("repos", { count: project.repos }),

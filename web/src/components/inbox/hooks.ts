@@ -28,7 +28,8 @@ import {
 
 export function useInboxViewer(): { login: string | null; projects: string[] } {
   const { data } = useQuery(whoamiQuery(browserApi));
-  return { login: data?.login ?? null, projects: data ? data.grants.map((grant) => grant.project) : [] };
+  const grants = data ? data.grants.filter((grant) => data.show_sandbox || !grant.sandboxed) : [];
+  return { login: data?.login ?? null, projects: grants.map((grant) => grant.project) };
 }
 
 export function useMarkRead() {

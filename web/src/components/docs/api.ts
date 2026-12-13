@@ -27,11 +27,16 @@ export const docsKeys = {
     [...docsKeys.document(project, slug), "version", version ?? "latest"] as const,
 };
 
-export const docsDocumentsQuery = (api: ApiSource, project: string) =>
+export const docsDocumentsQuery = (api: ApiSource, project: string, archived = false) =>
   queryOptions({
-    queryKey: docsKeys.documents(project),
+    queryKey: archived ? [...docsKeys.all(project), "documents-archived"] : docsKeys.documents(project),
     queryFn: ({ signal }) =>
-      call(api().GET("/v1/x/docs/{project}/documents", { params: { path: { project } }, signal })),
+      call(
+        api().GET("/v1/x/docs/{project}/documents", {
+          params: { path: { project }, query: archived ? { all: true } : {} },
+          signal,
+        }),
+      ),
   });
 
 export const docsDocumentQuery = (api: ApiSource, project: string, slug: string, version: number | null) =>
@@ -49,6 +54,21 @@ export const docsDocumentQuery = (api: ApiSource, project: string, slug: string,
 export async function saveDocument(api: ApiClient, project: string, slug: string, body: DocsSave): Promise<DocsSaved> {
   const headers = await csrfHeaders(api);
   return call(api.PUT("/v1/x/docs/{project}/documents/{slug}", { params: { path: { project, slug } }, body, headers }));
+}
+
+export async function archiveDocument(api: ApiClient, project: string, slug: string, archived: boolean) {
+  const headers = await csrfHeaders(api);
+  const params = { path: { project, slug } };
+  return archived
+    ? call(api.POST("/v1/x/docs/{project}/documents/{slug}/archive", { params, headers }))
+    : call(api.POST("/v1/x/docs/{project}/documents/{slug}/unarchive", { params, headers }));
+}
+
+export async function sandboxDocument(api: ApiClient, project: string, slug: string, sandboxed: boolean) {
+  const headers = await csrfHeaders(api);
+  return call(
+    api.PUT("/v1/x/docs/{project}/documents/{slug}/sandbox", { params: { path: { project, slug } }, body: { sandboxed }, headers }),
+  );
 }
 
 export async function uploadImage(project: string, file: File): Promise<DocsUploadedImage> {

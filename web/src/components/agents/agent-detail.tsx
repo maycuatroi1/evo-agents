@@ -6,13 +6,14 @@ import { type ReactNode, useState } from "react";
 
 import { AgentAvatar } from "@/components/data/agent-avatar";
 import { Identifier, Tag } from "@/components/data/identifier";
+import { SandboxButton } from "@/components/data/sandbox";
 import { When } from "@/components/data/when";
 import { PageHeader } from "@/components/shell/page-header";
 import { QueryView, useHubQuery } from "@/components/states/query-view";
 import { NotFoundState, PageSkeleton } from "@/components/states/states";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { agentQuery } from "@/lib/agent-queries";
+import { agentQuery, sandboxAgent } from "@/lib/agent-queries";
 import type { Agent } from "@/lib/agents";
 import { browserApi } from "@/lib/api/browser";
 import type { ApiErrorInfo } from "@/lib/api/errors";
@@ -101,6 +102,7 @@ function AgentPage({
             <ChatWithAgent agent={agent} />
             {admin && live ? (
               <>
+                <SandboxButton item={agent} put={(sandboxed) => sandboxAgent(browserApi(), project, agent.handle, sandboxed)} />
                 <Button variant="outline" onClick={() => setEditing(true)} data-testid="agent-edit">
                   <Pencil aria-hidden="true" />
                   {t("edit")}

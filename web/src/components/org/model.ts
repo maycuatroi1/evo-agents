@@ -93,6 +93,7 @@ export type Rights = {
   editUnit: (unit: OrgUnit) => boolean;
   seat: (unit: string, role: SeatRole) => boolean;
   seatCeiling: (seat: OrgSeat) => boolean;
+  sandbox: boolean;
   roles: (unit: string) => SeatRole[];
   levels: Level[];
   any: boolean;
@@ -108,6 +109,7 @@ export function rightsOf(viewer: OrgViewer, units: readonly OrgUnit[]): Rights {
     editUnit: (unit) => viewer.admin || below(unit.slug),
     seat,
     seatCeiling: (target) => viewer.admin || (target.login !== viewer.login && seat(target.unit, target.role)),
+    sandbox: viewer.admin,
     roles: (unit) => ROLES.filter((role) => seat(unit, role)),
     levels: viewer.admin ? [...LEVELS] : LEVELS.filter((level) => levelRank(level) <= levelRank(viewer.effective)),
     any: viewer.admin || led.length > 0,

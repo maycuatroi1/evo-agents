@@ -420,7 +420,8 @@
     "logout": "Sign out",
     "loggingOut": "Signing out…",
     "logoutFailed": "Sign-out did not go through. Try again in a moment.",
-    "notifications": "Notifications"
+    "notifications": "Notifications",
+    "showSandbox": "Show sandbox"
   },
   "locales": {
     "vi": "Tiếng Việt",
@@ -12004,7 +12005,9 @@
       "readerTitle": "You read the documents of {project}",
       "readerText": "Readers open every document and its history. Writing a document needs the writer role.",
       "emptyTitle": "No document yet",
-      "emptyReader": "A writer of the project writes the first one; it shows here."
+      "emptyReader": "A writer of the project writes the first one; it shows here.",
+      "archived": "Archived",
+      "showArchived": "Show archived"
     },
     "head": {
       "version": "Version {number} of {latest}, saved by {author}",
@@ -12016,7 +12019,12 @@
         "history": "History",
         "versions": "{count, plural, one {# version} other {# versions}}",
         "edit": "Edit"
-      }
+      },
+      "archive": "Archive",
+      "unarchive": "Unarchive",
+      "archivedNow": "{title} archived",
+      "restored": "{title} restored",
+      "archiveFailed": "The document did not change. Try again in a moment."
     },
     "read": {
       "version": "Version",
@@ -14555,5 +14563,16 @@
       "run": "Run #{run}",
       "asked": "asked <time></time>"
     }
+  },
+  "sandbox": {
+    "badge": "Sandbox",
+    "flaggedBy": "flagged by {login}",
+    "mark": "Mark as sandbox",
+    "unmark": "Remove from sandbox",
+    "markProject": "Mark {project} as sandbox",
+    "unmarkProject": "Remove {project} from sandbox",
+    "flagged": "Marked as sandbox",
+    "cleared": "Removed from sandbox",
+    "failed": "The sandbox flag did not change. Try again in a moment."
   }
 }
