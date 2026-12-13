@@ -150,7 +150,7 @@ test.describe("members and grants", () => {
 
     await member.page.reload();
     await expect(member.page.getByRole("link", { name: `Mở dự án ${project}` })).toBeVisible();
-    await member.page.goto(`/p/${project}`);
+    await member.page.goto(`/p/${project}/settings`);
     await expect(member.page.getByTestId("label-ladder")).toBeVisible();
 
     await row.getByRole("link", { name: `Quản lý ${account.login}` }).click();

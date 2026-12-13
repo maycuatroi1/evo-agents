@@ -133,7 +133,7 @@ test.describe("shell", () => {
     await menu.locator(`[data-project="${first}"]`).click();
     await expect(page).toHaveURL(new RegExp(`/p/${first}$`));
     await expect(page.getByRole("heading", { level: 1, name: first })).toBeVisible();
-    await expect(page.getByTestId("label-ladder").getByRole("listitem")).toHaveCount(4);
+    await expect(page.getByTestId("project-figures")).toBeVisible();
     await expect(page.getByTestId("project-switcher")).toHaveAccessibleName(`Chọn dự án, đang chọn ${first}`);
     await page.getByTestId("user-menu").click();
     await expect(page.getByTestId("user-project-role")).toHaveText(`${first}: Đọc, mức hiển thị Internal`);

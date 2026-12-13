@@ -788,6 +788,67 @@
       "turnedOn": "Đã bật giữ ảnh trong kết quả tool",
       "turnedOff": "Đã tắt giữ ảnh trong kết quả tool",
       "failed": "Không đổi được việc giữ ảnh trong kết quả tool"
+    },
+    "settings": "Cài đặt"
+  },
+  "projectStatus": {
+    "open": "Mở {label}",
+    "figures": {
+      "running": "Đang chạy",
+      "blocked": "Bị chặn",
+      "needsYou": "Cần bạn",
+      "failed": "Lỗi trong {days} ngày",
+      "failedOf": "trên {ended, number} lượt chạy"
+    },
+    "goals": {
+      "title": "Mục tiêu",
+      "empty": "Chưa có mục tiêu nào đang theo. Đặt bằng evo-agents hub goal set.",
+      "goal": "Mục tiêu",
+      "progress": "Tiến độ",
+      "status": "Trạng thái"
+    },
+    "work": {
+      "running": "Đang chạy",
+      "blocked": "Bị chặn",
+      "item": "Việc",
+      "goal": "Mục tiêu",
+      "state": "Trạng thái",
+      "waitingFor": "Đang chờ"
+    },
+    "asks": {
+      "title": "Cần bạn",
+      "question": "Câu hỏi",
+      "source": "Từ",
+      "asked": "Hỏi lúc"
+    }
+  },
+  "projectSettings": {
+    "meta": "Cài đặt của {project}",
+    "title": "Cài đặt {project}",
+    "admin": {
+      "title": "Công cụ của dự án",
+      "plugins": "Plugin",
+      "pluginsCount": "{enabled, number} bật trên {total, number}",
+      "browser": "Danh tính trình duyệt",
+      "browserCount": "{count, number} danh tính",
+      "cron": "Cron job",
+      "cronCount": "{count, number} job, {paused, number} tạm dừng",
+      "features": "Tính năng",
+      "featuresNone": "Dự án chưa đổi tính năng nào",
+      "featureState": "{name} {state}",
+      "on": "bật",
+      "off": "tắt",
+      "featureNames": {
+        "chats": "Chat",
+        "curator": "Curator",
+        "kg": "Knowledge graph",
+        "market": "Market",
+        "seller": "Seller",
+        "canvas": "Canvas",
+        "srs": "SRS",
+        "tasks": "Task",
+        "docs": "Tài liệu"
+      }
     }
   },
   "admin": {
