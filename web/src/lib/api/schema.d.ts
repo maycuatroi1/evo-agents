@@ -15841,6 +15841,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/projects/{project}/loop/goals/{ref}/work": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Goal Work Of
+         * @description What serves a goal: its problem and opportunity, the plans of its problem, the tasks and the work items.
+         */
+        get: operations["goal_work_of_v1_projects__project__loop_goals__ref__work_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/projects/{project}/loop/goals": {
         parameters: {
             query?: never;
@@ -28246,6 +28266,22 @@ export interface components {
              * @description the fields whose value differs from the revision before
              */
             changed: string[];
+        };
+        /**
+         * GoalWork
+         * @description What serves a goal: linked by the goal's problem or opportunity, by the plan's problems and by work items.
+         */
+        GoalWork: {
+            /** Goal */
+            goal: string;
+            problem: components["schemas"]["WorkRef"] | null;
+            opportunity: components["schemas"]["WorkRef"] | null;
+            /** Plans */
+            plans: components["schemas"]["WorkRef"][];
+            /** Tasks */
+            tasks: components["schemas"]["WorkRef"][];
+            /** Items */
+            items: components["schemas"]["LoopItem"][];
         };
         /** Grant */
         Grant: {
@@ -56282,6 +56318,21 @@ export interface components {
              * Format: date-time
              */
             at: string;
+        };
+        /**
+         * WorkRef
+         * @description One thing that serves a goal: what it is called, what it says and where it stands.
+         */
+        WorkRef: {
+            /**
+             * Code
+             * @description P-<number>, O-<number>, a plan's id or a task's number
+             */
+            code: string;
+            /** Title */
+            title: string;
+            /** Status */
+            status: string;
         };
         /** WorkSetIn */
         WorkSetIn: {
@@ -118138,6 +118189,67 @@ export interface operations {
             };
             /** @description Conflict */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    goal_work_of_v1_projects__project__loop_goals__ref__work_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Evo-Sink"?: string | null;
+            };
+            path: {
+                project: string;
+                ref: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoalWork"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Not Found */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

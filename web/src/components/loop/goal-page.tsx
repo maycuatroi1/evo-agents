@@ -15,6 +15,7 @@ import { When } from "@/components/data/when";
 import { PageHeader } from "@/components/shell/page-header";
 import { QueryView, useHubQuery } from "@/components/states/query-view";
 import { NotFoundState, PageSkeleton, TableSkeleton } from "@/components/states/states";
+import { signalsHref } from "@/lib/signal-queries";
 import { browserApi } from "@/lib/api/browser";
 import type { ApiErrorInfo } from "@/lib/api/errors";
 import {
@@ -23,8 +24,10 @@ import {
   ITEM_STATES,
   type ItemState,
   LOOP_REFRESH_MS,
+  goalWorkQuery,
   loopGoalsQuery,
-  loopItemsQuery,
+  plansOfGoalHref,
+  type LoopItem,
   type ProjectGoal,
 } from "@/lib/loop-queries";
 
@@ -32,12 +35,9 @@ import { GoalStatusBadge } from "./badges";
 import { BaselinePanel } from "./baseline-panel";
 import { GoalProgress, ReachedBadge, useMetricText } from "./goal-parts";
 import { useLoopViewer } from "./hooks";
+import { GoalWorkCard } from "./goal-work";
 import { ItemsTable } from "./items-table";
-import { byState, countOf, STATE_LOOKS, totalCount } from "./model";
-
-function signalsHref(project: string, key: string): Route {
-  return `/p/${encodeURIComponent(project)}/signals?key=${encodeURIComponent(key)}` as Route;
-}
+import { byState, STATE_LOOKS } from "./model";
 
 function canvasHref(project: string, slug: string): Route {
   return `/p/${encodeURIComponent(project)}/x/canvas/canvases/${encodeURIComponent(slug)}` as Route;
@@ -56,7 +56,7 @@ function MetricCard({ project, goal }: { project: string; goal: ProjectGoal }) {
         </h2>
         {goal.metric && goal.status !== "closed" ? <ReachedBadge figure={figure} /> : null}
         {goal.metric ? (
-          <Link href={signalsHref(project, goal.metric.key)} className="ml-auto inline-flex items-center gap-1.5 text-[13px] text-brand hover:text-brand-hover" data-testid="goal-signals">
+          <Link href={signalsHref(project, goal.metric.key, goal.metric.tenant ?? null)} className="ml-auto inline-flex items-center gap-1.5 text-[13px] text-brand hover:text-brand-hover" data-testid="goal-signals">
             <ChartLine className="size-4" aria-hidden="true" />
             {t("series")}
           </Link>
@@ -124,25 +124,23 @@ function FactsCard({ project, goal }: { project: string; goal: ProjectGoal }) {
   );
 }
 
-function GoalItems({ project, goal }: { project: string; goal: ProjectGoal }) {
+function GoalItems({ project, goal, items: all }: { project: string; goal: ProjectGoal; items: LoopItem[] }) {
   const t = useTranslations("loop.goal");
   const items = useTranslations("loop.items");
   const words = useTranslations("loop.state");
   const [state, setState] = useState<ItemState | null>(null);
-  const figures = useHubQuery(loopGoalsQuery(browserApi, project));
-  const counts = figures.status === "success" ? figures.data.find((found) => found.code === goal.code)?.items : undefined;
-  const found = useHubQuery({ ...loopItemsQuery(browserApi, project, { state, kind: null, goal: goal.code, open: false }), refetchInterval: LOOP_REFRESH_MS });
+  const counts = Object.fromEntries(ITEM_STATES.map((value) => [value, all.filter((item) => item.state === value).length]));
   const options = [
-    { value: null, label: items("all"), count: counts ? totalCount(counts) : undefined },
-    ...ITEM_STATES.map((value) => ({ value, label: words(value), icon: STATE_LOOKS[value].icon, count: counts ? countOf(counts, value) : undefined })),
+    { value: null, label: items("all"), count: all.length },
+    ...ITEM_STATES.map((value) => ({ value, label: words(value), icon: STATE_LOOKS[value].icon, count: counts[value] })),
   ];
-  const shown = found.status === "success" ? found.data.items : [];
+  const shown = state === null ? all : all.filter((item) => item.state === state);
   return (
     <section aria-labelledby="goal-items-title" className="min-w-0">
       <h2 id="goal-items-title" className="mb-3 text-[15px] leading-[22px] font-semibold">
         {t("itemsTitle")}
       </h2>
-      <DataCard testId="goal-items" busy={found.status === "loading"}>
+      <DataCard testId="goal-items">
         <DataToolbar label={t("itemsSearch", { goal: goal.code })} count={items("count", { count: shown.length })}>
           <FacetGroup
             label={items("stateLabel")}
@@ -153,11 +151,35 @@ function GoalItems({ project, goal }: { project: string; goal: ProjectGoal }) {
             testId="goal-item-states"
           />
         </DataToolbar>
-        <QueryView state={found} loading={<TableSkeleton rows={4} />}>
-          {(data) => <ItemsTable project={project} items={byState(data.items)} caption={t("itemsCaption", { goal: goal.code })} withGoal={false} testId="goal-items-table" />}
-        </QueryView>
+        <ItemsTable project={project} items={byState(shown)} caption={t("itemsCaption", { goal: goal.code })} withGoal={false} testId="goal-items-table" />
       </DataCard>
     </section>
+  );
+}
+
+function GoalWork({ project, goal }: { project: string; goal: ProjectGoal }) {
+  const t = useTranslations("loop.goal.work");
+  const work = useHubQuery({ ...goalWorkQuery(browserApi, project, goal.code), refetchInterval: LOOP_REFRESH_MS });
+  return (
+    <QueryView state={work} loading={<TableSkeleton rows={4} />}>
+      {(found) => (
+        <>
+          <GoalWorkCard
+            project={project}
+            problem={found.problem}
+            opportunity={found.opportunity}
+            plans={found.plans}
+            tasks={found.tasks}
+            plansLink={
+              <Link href={plansOfGoalHref(project, goal.code)} className="text-brand hover:text-brand-hover" data-testid="goal-plans-link">
+                {t("plans")}
+              </Link>
+            }
+          />
+          <GoalItems project={project} goal={goal} items={found.items} />
+        </>
+      )}
+    </QueryView>
   );
 }
 
@@ -192,7 +214,7 @@ export function GoalPage({ project, code, initialError }: { project: string; cod
             <FactsCard project={project} goal={goal} />
           </div>
           {goal.srs_document ? <BacklogCard project={project} goal={goal} /> : null}
-          <GoalItems project={project} goal={goal} />
+          <GoalWork project={project} goal={goal} />
         </div>
       )}
     </QueryView>

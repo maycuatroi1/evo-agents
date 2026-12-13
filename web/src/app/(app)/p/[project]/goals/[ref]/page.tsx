@@ -7,7 +7,7 @@ import { NotFoundState } from "@/components/states/states";
 import { HydrationBoundary } from "@/lib/api/hydration-boundary";
 import { getQueryClient, prefetch } from "@/lib/api/prefetch";
 import { serverApi } from "@/lib/api/server";
-import { goalQuery, loopGoalsQuery, loopItemsQuery } from "@/lib/loop-queries";
+import { goalQuery, loopGoalsQuery, goalWorkQuery } from "@/lib/loop-queries";
 import { PROJECT_NAME } from "@/lib/queries";
 
 type Props = { params: Promise<{ project: string; ref: string }> };
@@ -38,7 +38,7 @@ export default async function ProjectGoalPage({ params }: Props) {
   const [error] = await Promise.all([
     prefetch(client, goalQuery(() => api, project, ref)),
     prefetch(client, loopGoalsQuery(() => api, project)),
-    prefetch(client, loopItemsQuery(() => api, project, { state: null, kind: null, goal: ref, open: false })),
+    prefetch(client, goalWorkQuery(() => api, project, ref)),
   ]);
   return (
     <HydrationBoundary state={dehydrate(client)}>

@@ -40,12 +40,11 @@ export function latestFilter(key: string): SignalsFilter {
 }
 
 export function searchOf(query: SignalsQuery): string {
-  const search = new URLSearchParams();
+  const search = new URLSearchParams({ tab: "signals" });
   if (query.key) search.set("key", query.key);
   if (query.tenant) search.set("tenant", query.tenant);
   if (query.days !== DEFAULT_RANGE) search.set("days", String(query.days));
-  const text = search.toString();
-  return text ? `?${text}` : "";
+  return `?${search.toString()}`;
 }
 
 export type Point = { at: number; time: string; value: number; tenant: string | null; synthetic: boolean };

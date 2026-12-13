@@ -259,6 +259,62 @@ def test_a_goal_counts_the_work_items_made_for_it_and_for_its_problem(hub, hub_d
 
 
 @needs_pg
+def test_goal_lists_the_work_that_serves_it(hub, hub_db):
+    _problem(hub, "P-1")
+    _written(_put(hub, "owner", "G-1", {"statement": "Fewer searches find nothing", "problem": "P-1"}))
+    _written(_put(hub, "owner", "G-2", {"statement": "Answer every ticket in a day"}))
+    project = live.sql(hub_db, select(tables.projects.c.id).where(tables.projects.c.name == PROJECT))[0][0]
+    owner = live.sql(hub_db, select(tables.users.c.id).where(tables.users.c.login == "owner"))[0][0]
+    goal = live.sql(hub_db, select(tables.goals.c.id).where(tables.goals.c.number == 1))[0][0]
+    problem = live.sql(hub_db, select(tables.problems.c.id).where(tables.problems.c.number == 1))[0][0]
+    label = {"level": "internal", "location": "any", "integrity": "U", "projects": [PROJECT]}
+    for plan_id, problems in (("by-problem", ["P-1"]), ("by-item", []), ("unrelated", [])):
+        body = {"title": plan_id, "problems": problems, "steps": [{"id": 1, "status": "done"}]}
+        live.sql(
+            hub_db,
+            insert(tables.plans).values(
+                project_id=project,
+                plan_id=plan_id,
+                area="active",
+                label=label,
+                body=body,
+                digest="sha256:" + "0" * 64,
+                updated_by=owner,
+            ),
+        )
+    live.sql(
+        hub_db,
+        insert(tables.tasks.items).values(
+            project_id=project, number=7, title="Fix search", status="todo", label=label, created_by=owner
+        ),
+    )
+    task = live.sql(hub_db, select(tables.tasks.items.c.id))[0][0]
+    base = {"project_id": project, "kind": "build", "cycle": "development", "engine": "rules/2"}
+    for key, state, links in (
+        ("a", "running", {"goal_id": goal, "plan_id": "by-item", "task_id": task}),
+        ("b", "queued", {"problem_id": problem}),
+    ):
+        live.sql(hub_db, insert(tables.loop_items).values(**base, key=key, state=state, **links))
+
+    def work(ref: str) -> dict:
+        found = hub.client.get(
+            f"/v1/projects/{PROJECT}/loop/goals/{ref}/work", headers={**hub.headers["reader"], "X-Evo-Sink": "hub"}
+        )
+        assert found.status_code == 200, found.text
+        return found.json()
+
+    served = work("G-1")
+    assert served["problem"]["code"] == "P-1" and served["opportunity"] is None
+    assert {plan["code"]: plan["status"] for plan in served["plans"]} == {"by-problem": "done", "by-item": "done"}
+    assert [(task["code"], task["title"], task["status"]) for task in served["tasks"]] == [("7", "Fix search", "todo")]
+    assert sorted(item["state"] for item in served["items"]) == ["queued", "running"]
+    bare = work("G-2")
+    assert (bare["problem"], bare["plans"], bare["tasks"], bare["items"]) == (None, [], [], [])
+    missing = hub.client.get(f"/v1/projects/{PROJECT}/loop/goals/G-9/work", headers=hub.headers["reader"])
+    assert missing.status_code == 404
+
+
+@needs_pg
 def test_goal_writes_name_each_problem_of_their_metric_canvas_and_owner(hub, hub_db):
     _signal_keys(hub.client, hub.headers["owner"])
     _canvas(hub_db, "northwind")
