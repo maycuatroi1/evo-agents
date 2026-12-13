@@ -66,6 +66,7 @@ function decision(
     owner: yours ? "octo" : "hubot",
     asked_of: yours ? "octo" : "hubot",
     yours,
+    asks_you: yours && extra.category !== "wait",
     asked_at: "2026-10-07T01:00:00Z",
     parks_at: "2026-10-08T01:00:00Z",
     ...extra,

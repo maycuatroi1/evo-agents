@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { ownFavicon, readInboxSeen, readShowCount, titleWithCount } from "./attention-badge";
+import { ownFavicon, readShowCount, titleWithCount } from "./attention-badge";
 
 describe("attention badge", () => {
   it("puts, changes and takes off the count before the title", () => {
@@ -10,13 +10,11 @@ describe("attention badge", () => {
     expect(titleWithCount("Inbox | Hub", 0)).toBe("Inbox | Hub");
   });
 
-  it("shows the count until the member turns it off, and reads the last Inbox visit", () => {
+  it("shows the count until the member turns it off", () => {
     const store = (value: string | null) => ({ getItem: () => value });
     expect(readShowCount(store(null))).toBe(true);
     expect(readShowCount(store("on"))).toBe(true);
     expect(readShowCount(store("off"))).toBe(false);
-    expect(readInboxSeen(store(null))).toBeNull();
-    expect(readInboxSeen(store("2026-01-01T00:00:00.000Z"))).toBe("2026-01-01T00:00:00.000Z");
   });
 
   it("draws the dot only on a favicon of the page's own origin", () => {

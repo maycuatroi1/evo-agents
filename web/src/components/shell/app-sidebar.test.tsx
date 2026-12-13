@@ -59,7 +59,7 @@ function baseAnswers(): Answers {
   return {
     "/v1/auth/whoami": { login: "octo", admin: false, grants: [{ project: "demo" }] },
     "/v1/projects": [{ name: "demo", role: "writer", max_level: "internal" }],
-    "/v1/me/notifications/count": { unread: 4, open_decisions: 2 },
+    "/v1/me/notifications/count": { unread: 4, open_decisions: 1, open_proposals: 1, needs_you: 2, waits: 1 },
     "/v1/projects/demo/runs": { runs: [], total: 3, counts: COUNTS, limit: 200, offset: 0 },
     "/v1/machines": machines([
       machine({ key: "a", slots: { held: 1, total: 4 }, states: ["busy"] }),
@@ -396,7 +396,7 @@ describe("AppSidebar", () => {
   });
 
   it("hides a count at zero, and outside a project shows the group of the project the switcher stands in with", async () => {
-    api.answers["/v1/me/notifications/count"] = { unread: 0, open_decisions: 0 };
+    api.answers["/v1/me/notifications/count"] = { unread: 0, open_decisions: 0, open_proposals: 0, needs_you: 0, waits: 0 };
     nav.pathname = "/inbox";
     nav.project = undefined;
     setup();
@@ -464,7 +464,7 @@ describe("AppSidebar", () => {
   it("raises the bell's count beside the glyph in attention, not over it", async () => {
     setup();
     const count = await screen.findByTestId("inbox-bell-count");
-    expect(count).toHaveTextContent("4");
+    expect(count).toHaveTextContent("2");
     expect(count.className).toContain("bg-attention-soft");
     expect(count.className).not.toContain("absolute");
     expect(screen.getByTestId("inbox-bell-glyph").nextElementSibling).toBe(count);

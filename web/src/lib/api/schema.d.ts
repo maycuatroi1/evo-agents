@@ -4337,7 +4337,7 @@ export interface paths {
         };
         /**
          * Count Notifications
-         * @description How many of the caller's notifications are unread, and how many decisions wait for their answer.
+         * @description How many of the caller's notifications are unread, and what waits for their answer (``needs_you``).
          */
         get: operations["count_notifications_v1_me_notifications_count_get"];
         put?: never;
@@ -4357,7 +4357,7 @@ export interface paths {
         };
         /**
          * Attention Notifications
-         * @description How many decisions need the caller now: those that block a run, and those opened after ``since``.
+         * @description What waits for the caller's answer, the ``needs_you`` of the count, for the tab title and the app badge.
          */
         get: operations["attention_notifications_v1_me_notifications_attention_get"];
         put?: never;
@@ -17855,7 +17855,7 @@ export interface components {
         Attention: {
             /**
              * Count
-             * @description decisions that block a run (waiting or parked for the answer) or were opened after `since`: the number the tab title, the favicon and the app badge show
+             * @description needs_you of GET /v1/me/notifications/count: the tab title's and app badge's number
              */
             count: number;
         };
@@ -35142,12 +35142,12 @@ export interface components {
         NotificationCount: {
             /**
              * Unread
-             * @description notifications not read yet: the bell's number
+             * @description notifications not read yet
              */
             unread: number;
             /**
              * Open Decisions
-             * @description decisions that still wait for the member's answer, read or not
+             * @description open decisions that ask the member, read or not; a wait, which asks nobody, is not one
              */
             open_decisions: number;
             /**
@@ -35156,6 +35156,18 @@ export interface components {
              * @default 0
              */
             open_proposals: number;
+            /**
+             * Needs You
+             * @description what waits for the member's answer: open_decisions and open_proposals together. The one number of every place that says what needs you: the Inbox in the menu, the bell, the Inbox page, Home, Today, the tab title and the app badge
+             * @default 0
+             */
+            needs_you: number;
+            /**
+             * Waits
+             * @description open waits of the member's runs on other work: shown apart, never counted in needs_you
+             * @default 0
+             */
+            waits: number;
         };
         /** NotificationList */
         NotificationList: {
@@ -37093,7 +37105,7 @@ export interface components {
         OverviewCounts: {
             /**
              * Waiting On You
-             * @description open decisions asked of you, which you answer; a wait is not one
+             * @description what waits for your answer, decisions and proposals: needs_you of GET /v1/me/notifications/count
              */
             waiting_on_you: number;
             /**
@@ -37172,6 +37184,12 @@ export interface components {
              * @description whether it is asked of you
              */
             yours: boolean;
+            /**
+             * Asks You
+             * @description whether it is one of the decisions waiting_on_you counts: in your Inbox and not a wait
+             * @default false
+             */
+            asks_you: boolean;
             /**
              * Asked At
              * Format: date-time
@@ -53855,12 +53873,12 @@ export interface components {
             seen_until: string;
             /**
              * Needs You
-             * @description at most 20 open decisions asked of you, the oldest first
+             * @description at most 20 open decisions in your Inbox that ask you (a wait asks nobody), the oldest first
              */
             needs_you: components["schemas"]["TodayDecision"][];
             /**
              * Needs You Count
-             * @description all the open decisions asked of you
+             * @description what waits for your answer, decisions and proposals: needs_you of GET /v1/me/notifications/count
              */
             needs_you_count: number;
             /**
@@ -73162,7 +73180,7 @@ export interface operations {
     attention_notifications_v1_me_notifications_attention_get: {
         parameters: {
             query?: {
-                /** @description the last time the caller opened the Inbox: decisions opened after it count */
+                /** @description ignored: kept for clients that still send it */
                 since?: string | null;
             };
             header?: never;

@@ -383,7 +383,13 @@ def test_the_notification_count_is_cached_and_dropped_by_a_write_here_or_elsewhe
     assert count(client, hub["owner"])["unread"] == 1
     assert read(client, hub["owner"], all=True).json()["read"] == 1
     assert count(client, hub["owner"])["unread"] == 0
-    assert count(client, hub["owner"]) == {"unread": 0, "open_decisions": 0, "open_proposals": 0}
+    assert count(client, hub["owner"]) == {
+        "unread": 0,
+        "open_decisions": 0,
+        "open_proposals": 0,
+        "needs_you": 0,
+        "waits": 0,
+    }
 
     without_commit_drops(client, monkeypatch)
     sql(hub_db, update(tables.notifications).values(read_at=None))

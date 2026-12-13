@@ -84,7 +84,7 @@ async def list_notifications(
 
 @router.get("/notifications/count", response_model=NotificationCount)
 async def count_notifications(request: Request, user: CurrentUser) -> NotificationCount:
-    """How many of the caller's notifications are unread, and how many decisions wait for their answer."""
+    """How many of the caller's notifications are unread, and what waits for their answer (``needs_you``)."""
     return await reads.notification_count(request.app.state.engine, request.app.state.cache, user.user_id)
 
 
@@ -92,12 +92,10 @@ async def count_notifications(request: Request, user: CurrentUser) -> Notificati
 async def attention_notifications(
     request: Request,
     user: CurrentUser,
-    since: Annotated[
-        datetime | None, Query(description="the last time the caller opened the Inbox: decisions opened after it count")
-    ] = None,
+    since: Annotated[datetime | None, Query(description="ignored: kept for clients that still send it")] = None,
 ) -> Attention:
-    """How many decisions need the caller now: those that block a run, and those opened after ``since``."""
-    return await reads.attention(request.app.state.engine, user.user_id, since)
+    """What waits for the caller's answer, the ``needs_you`` of the count, for the tab title and the app badge."""
+    return await reads.attention(request.app.state.engine, request.app.state.cache, user.user_id)
 
 
 @router.post("/notifications/unread", response_model=UnreadResult, responses={422: {"model": ErrorBody}})

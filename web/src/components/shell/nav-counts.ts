@@ -1,8 +1,8 @@
 "use client";
 
-import { useQuery } from "@tanstack/react-query";
+import { type QueryClient, useQuery } from "@tanstack/react-query";
 
-import { notificationCountQuery } from "@/components/inbox/queries";
+import { inboxKeys, type NotificationCount, notificationCountQuery } from "@/components/inbox/queries";
 import { ACTIVE_STATES, IDLE_REFRESH_MS, type RunList, runsSummaryQuery } from "@/components/runs/queries";
 import { type MachineFleet, machineFleet } from "@/lib/machines";
 import { machinesQuery } from "@/components/workers/queries";
@@ -15,9 +15,20 @@ export function activeRunCount(list: Pick<RunList, "counts">): number {
   return ACTIVE_STATES.reduce((sum, state) => sum + list.counts[state], 0);
 }
 
-export function useOpenDecisions(): number | null {
-  const { data } = useQuery(notificationCountQuery(browserApi));
-  return data ? data.open_decisions + (data.open_proposals ?? 0) : null;
+export function needsYouOf(count: Pick<NotificationCount, "needs_you"> | undefined): number | null {
+  return count ? count.needs_you : null;
+}
+
+export function useNeedsYou(refetchInterval?: () => number): number | null {
+  const { data } = useQuery({
+    ...notificationCountQuery(browserApi),
+    ...(refetchInterval ? { refetchInterval, refetchIntervalInBackground: true } : {}),
+  });
+  return needsYouOf(data);
+}
+
+export function refreshNeedsYou(client: QueryClient): Promise<void> {
+  return client.invalidateQueries({ queryKey: inboxKeys.count });
 }
 
 export function useActiveRuns(project: string | null): number | null {
@@ -35,7 +46,7 @@ export function useUnreadChats(): number | null {
 }
 
 export function useNavCounts(project: string | null): Record<NavCount, number | null> {
-  return { openDecisions: useOpenDecisions(), activeRuns: useActiveRuns(project), unreadChats: useUnreadChats() };
+  return { openDecisions: useNeedsYou(), activeRuns: useActiveRuns(project), unreadChats: useUnreadChats() };
 }
 
 export type FleetState = { status: "loading" } | { status: "error" } | { status: "ready"; fleet: MachineFleet };

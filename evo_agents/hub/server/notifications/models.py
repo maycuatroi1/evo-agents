@@ -192,15 +192,25 @@ class NotificationList(BaseModel):
 
 
 class NotificationCount(BaseModel):
-    unread: int = Field(description="notifications not read yet: the bell's number")
-    open_decisions: int = Field(description="decisions that still wait for the member's answer, read or not")
+    unread: int = Field(description="notifications not read yet")
+    open_decisions: int = Field(
+        description="open decisions that ask the member, read or not; a wait, which asks nobody, is not one"
+    )
     open_proposals: int = Field(0, description="proposals in the member's Inbox that wait for an answer, read or not")
+    needs_you: int = Field(
+        0,
+        description="what waits for the member's answer: open_decisions and open_proposals together. The one number "
+        "of every place that says what needs you: the Inbox in the menu, the bell, the Inbox page, Home, Today, the tab "
+        "title and the app badge",
+    )
+    waits: int = Field(
+        0, description="open waits of the member's runs on other work: shown apart, never counted in needs_you"
+    )
 
 
 class Attention(BaseModel):
     count: int = Field(
-        description="decisions that block a run (waiting or parked for the answer) or were opened after `since`: "
-        "the number the tab title, the favicon and the app badge show"
+        description="needs_you of GET /v1/me/notifications/count: the tab title's and app badge's number"
     )
 
 

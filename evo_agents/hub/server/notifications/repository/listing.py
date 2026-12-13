@@ -1,10 +1,8 @@
 """A member's notifications in SQL: the FROM and the columns every view of them reads (``shown``,
-``notification_rows``), the notices that only report (``report_notice``), the list's filters, the bell's count and
-the mark of a read."""
+``notification_rows``), the notices that only report (``report_notice``), the list's filters, what asks the member
+(``asks``, the one source of every "needs you" number) and the mark of a read."""
 
 from __future__ import annotations
-
-from datetime import datetime
 
 from sqlalchemy import and_, exists, false, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncConnection
@@ -75,6 +73,25 @@ def open_proposal():
     return and_(tables.notifications.c.kind == "proposal", tables.proposals.c.state == "open")
 
 
+def question():
+    return and_(open_decision(), tables.decisions.c.category != runs.WAIT_DECISION_CATEGORY)
+
+
+def open_wait():
+    return and_(open_decision(), tables.decisions.c.category == runs.WAIT_DECISION_CATEGORY)
+
+
+def asks():
+    return or_(question(), open_proposal())
+
+
+def asks_member(user_id, decisions=None):
+    decisions = tables.decisions if decisions is None else decisions
+    stored = tables.notifications
+    told = exists().where(stored.c.decision_id == decisions.c.id, stored.c.kind == "decision", visible(user_id))
+    return and_(decisions.c.category != runs.WAIT_DECISION_CATEGORY, told)
+
+
 def _like(text: str) -> str:
     return "%" + text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
 
@@ -120,23 +137,18 @@ def counts(user_id: int):
     return (
         select(
             func.count().filter(stored.c.read_at.is_(None)).label("unread"),
-            func.count().filter(open_decision()).label("open_decisions"),
+            func.count().filter(question()).label("open_decisions"),
             func.count().filter(open_proposal()).label("open_proposals"),
+            func.count().filter(asks()).label("needs_you"),
+            func.count().filter(open_wait()).label("waits"),
         )
         .select_from(shown())
         .where(visible(user_id))
     )
 
 
-def attention(user_id: int, since: datetime | None):
-    stored, decisions = tables.notifications, tables.decisions
-    blocking = exists().where(
-        tables.runs.c.id == decisions.c.run_id,
-        tables.runs.c.state.in_(("waiting", "parked")),
-        decisions.c.category != runs.WAIT_DECISION_CATEGORY,
-    )
-    fresh = stored.c.created_at > since if since is not None else false()
-    return select(func.count()).select_from(shown()).where(visible(user_id), open_decision(), or_(blocking, fresh))
+def needs_you(user_id):
+    return select(func.count()).select_from(shown()).where(visible(user_id), asks())
 
 
 async def mark_unread(conn: AsyncConnection, user_id: int, ids: list[int]) -> list[int]:

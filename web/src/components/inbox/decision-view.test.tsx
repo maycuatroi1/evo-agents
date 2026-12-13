@@ -476,9 +476,9 @@ describe("DecisionChannels", () => {
 describe("InboxBell", () => {
   afterEach(() => vi.useRealTimers());
 
-  it("links to the Inbox and says the unread number and the decisions waiting in its name", async () => {
+  it("links to the Inbox, says the unread number and the decisions waiting in its name, and counts what needs you", async () => {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-    api.answer = () => Response.json({ unread: 120, open_decisions: 2 });
+    api.answer = () => Response.json({ unread: 3, open_decisions: 120, open_proposals: 0, needs_you: 120, waits: 1 });
     renderVi(
       <QueryClientProvider client={client}>
         <InboxBell />
@@ -486,8 +486,9 @@ describe("InboxBell", () => {
     );
     const bell = screen.getByTestId("inbox-bell");
     expect(bell).toHaveAttribute("href", "/inbox");
-    await waitFor(() => expect(bell).toHaveAttribute("data-unread", "120"));
-    expect(bell).toHaveAccessibleName("Inbox: 120 thông báo chưa đọc, 2 quyết định chờ bạn trả lời");
+    await waitFor(() => expect(bell).toHaveAttribute("data-needs-you", "120"));
+    expect(bell).toHaveAttribute("data-unread", "3");
+    expect(bell).toHaveAccessibleName("Inbox: 3 thông báo chưa đọc, 120 quyết định chờ bạn trả lời");
     expect(screen.getByTestId("inbox-bell-count")).toHaveTextContent("99+");
   });
 });

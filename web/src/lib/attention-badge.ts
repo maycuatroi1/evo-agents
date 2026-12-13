@@ -1,5 +1,4 @@
 export const TAB_COUNT_KEY = "evo.attention.tab";
-export const INBOX_SEEN_KEY = "evo.inbox.seen";
 export const TAB_COUNT_EVENT = "evo:attention-tab";
 
 const PREFIX = /^\(\d+\) /;
@@ -25,22 +24,6 @@ export function writeShowCount(on: boolean): void {
     // Storage is blocked: the switch holds for this page only.
   }
   window.dispatchEvent(new Event(TAB_COUNT_EVENT));
-}
-
-export function readInboxSeen(storage: Pick<Storage, "getItem"> = window.localStorage): string | null {
-  try {
-    return storage.getItem(INBOX_SEEN_KEY);
-  } catch {
-    return null;
-  }
-}
-
-export function writeInboxSeen(now: Date = new Date()): void {
-  try {
-    window.localStorage.setItem(INBOX_SEEN_KEY, now.toISOString());
-  } catch {
-    // Without storage every decision counts as new, which only makes the number larger.
-  }
 }
 
 export async function setAppBadge(count: number): Promise<void> {

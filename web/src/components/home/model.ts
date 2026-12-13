@@ -37,7 +37,7 @@ export function homeRefreshInterval(query: { state: { data?: Overview } }): numb
 }
 
 export function decisionsForYou(overview: Pick<Overview, "open_decisions">): OverviewDecision[] {
-  return overview.open_decisions.filter((decision) => decision.yours && !isWait(decision));
+  return overview.open_decisions.filter((decision) => decision.asks_you);
 }
 
 export function runningRuns(overview: Pick<Overview, "active_runs">): OverviewRun[] {

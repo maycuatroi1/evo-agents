@@ -4,6 +4,7 @@ import { Activity, CircleCheck, CircleX, Clock, MessageSquare } from "lucide-rea
 import { useFormatter, useTranslations } from "next-intl";
 
 import { type Metric, MetricStrip, QuietLine } from "@/components/data/metric-strip";
+import { useNeedsYou } from "@/components/shell/nav-counts";
 
 import { decisionsForYou, hasWork, lastFailed, oldestQueued, type Overview, runningRuns, utcDay } from "./model";
 import { Relative } from "./parts";
@@ -13,6 +14,7 @@ export function HomeMetrics({ overview }: { overview: Overview }) {
   const format = useFormatter();
   const { counts } = overview;
   const mine = decisionsForYou(overview);
+  const waiting = useNeedsYou() ?? counts.waiting_on_you;
   const running = runningRuns(overview);
   const queued = oldestQueued(overview);
   const failed = lastFailed(overview);
@@ -37,7 +39,7 @@ export function HomeMetrics({ overview }: { overview: Overview }) {
       icon: MessageSquare,
       tone: "attention",
       inFlight: true,
-      value: counts.waiting_on_you,
+      value: waiting,
       meta: mine[0] ? t.rich("waitingMeta", { run: mine[0].run_id, time: () => <Relative value={mine[0].asked_at} /> }) : t("waitingNone"),
     },
     {
