@@ -123506,6 +123506,106 @@
           }
         }
       },
+      "/v1/projects/{project}/loop/goals/{ref}/work": {
+        "get": {
+          "tags": [
+            "loop"
+          ],
+          "summary": "Goal Work Of",
+          "description": "What serves a goal: its problem and opportunity, the plans of its problem, the tasks and the work items.",
+          "operationId": "goal_work_of_v1_projects__project__loop_goals__ref__work_get",
+          "parameters": [
+            {
+              "name": "project",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "pattern": "^[a-z0-9][a-z0-9-]{0,99}$",
+                "title": "Project"
+              }
+            },
+            {
+              "name": "ref",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "pattern": "^(?:G-[1-9][0-9]{0,8}|[a-z0-9][a-z0-9-]{0,63})$",
+                "title": "Ref"
+              }
+            },
+            {
+              "name": "X-Evo-Sink",
+              "in": "header",
+              "required": false,
+              "schema": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "X-Evo-Sink"
+              }
+            }
+          ],
+          "responses": {
+            "200": {
+              "description": "Successful Response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/GoalWork"
+                  }
+                }
+              }
+            },
+            "401": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Unauthorized"
+            },
+            "403": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Forbidden"
+            },
+            "404": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Not Found"
+            },
+            "422": {
+              "description": "Validation Error",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/HTTPValidationError"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
       "/v1/projects/{project}/loop/goals": {
         "get": {
           "tags": [
@@ -152771,6 +152871,66 @@
             "changed"
           ],
           "title": "GoalRevision"
+        },
+        "GoalWork": {
+          "properties": {
+            "goal": {
+              "type": "string",
+              "title": "Goal"
+            },
+            "problem": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/WorkRef"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "opportunity": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/WorkRef"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "plans": {
+              "items": {
+                "$ref": "#/components/schemas/WorkRef"
+              },
+              "type": "array",
+              "title": "Plans"
+            },
+            "tasks": {
+              "items": {
+                "$ref": "#/components/schemas/WorkRef"
+              },
+              "type": "array",
+              "title": "Tasks"
+            },
+            "items": {
+              "items": {
+                "$ref": "#/components/schemas/LoopItem"
+              },
+              "type": "array",
+              "title": "Items"
+            }
+          },
+          "type": "object",
+          "required": [
+            "goal",
+            "problem",
+            "opportunity",
+            "plans",
+            "tasks",
+            "items"
+          ],
+          "title": "GoalWork",
+          "description": "What serves a goal: linked by the goal's problem or opportunity, by the plan's problems and by work items."
         },
         "Grant": {
           "properties": {
@@ -216948,6 +217108,31 @@
             "at"
           ],
           "title": "WorkDecision"
+        },
+        "WorkRef": {
+          "properties": {
+            "code": {
+              "type": "string",
+              "title": "Code",
+              "description": "P-<number>, O-<number>, a plan's id or a task's number"
+            },
+            "title": {
+              "type": "string",
+              "title": "Title"
+            },
+            "status": {
+              "type": "string",
+              "title": "Status"
+            }
+          },
+          "type": "object",
+          "required": [
+            "code",
+            "title",
+            "status"
+          ],
+          "title": "WorkRef",
+          "description": "One thing that serves a goal: what it is called, what it says and where it stands."
         },
         "WorkSetIn": {
           "properties": {
