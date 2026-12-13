@@ -96,11 +96,13 @@ def _fetch(repo: Path, ref: str):
     remote, _, branch = ref.partition("/")
     if remote != "origin" or not branch:
         yield {"type": "log", "level": "warning", "message": f"fetch: true ignored: ref {ref!r} is not origin/<branch>"}
-        return
+        return True
     try:
         gitcli.fetch(repo, remote, branch)
     except (gitcli.GitError, OSError) as exc:
         yield {"type": "log", "level": "warning", "message": f"fetch failed, reading {ref} as the clone has it: {exc}"}
+        return False
+    return True
 
 
 def blob_item(item_id: str, path: str, sha: str, data: bytes, *, rev_time: str, uri: str | None, assets: bool):
@@ -114,12 +116,18 @@ def blob_item(item_id: str, path: str, sha: str, data: bytes, *, rev_time: str, 
     return item
 
 
-def read_cursor(repo: Path, ref: str, commit: str, *, origin: str, branch: str, default: str | None) -> dict:
+def read_cursor(
+    repo: Path, ref: str, commit: str, *, origin: str, branch: str, default: str | None, fetched: bool = True
+) -> dict:
     cursor: dict = {"commit": commit, "ref": ref, "at": dt.datetime.now(dt.UTC).strftime("%Y-%m-%dT%H:%M:%SZ")}
-    default = default or gitcli.remote_head(repo)
-    count = gitcli.behind(repo, commit, f"origin/{default}") if default else None
-    if count is not None:
-        cursor.update(base=f"origin/{default}", behind=count)
+    if fetched:
+        default = default or gitcli.remote_head(repo)
+        count = gitcli.behind(repo, commit, f"origin/{default}") if default else None
+        if count is not None:
+            cursor.update(base=f"origin/{default}", behind=count)
+    else:
+        # The unfetched origin/<default> is as old as the clone, so any count against it would read 0 behind.
+        cursor["fetched"] = False
     url = gitcli.commit_url(origin, commit) if origin else None
     if url:
         cursor["url"] = url
@@ -264,8 +272,7 @@ class GitConnector(SourceConnector):
     def items(self):
         ctx = self.ctx
         repo, ref = self._checkout()
-        if ctx.source.get("fetch"):
-            yield from _fetch(repo, ref)
+        fetched = (yield from _fetch(repo, ref)) if ctx.source.get("fetch") else True
         try:
             commit = gitcli.resolve(repo, ref)
         except gitcli.GitError as exc:
@@ -276,7 +283,8 @@ class GitConnector(SourceConnector):
         repo_name = ctx.source.get("repo") or repo.name
         count = yield from self._files(repo, commit, origin, branch, repo_name)
         pulls = yield from history_and_pulls(ctx, repo, commit, repo_name, origin)
-        cursor = read_cursor(repo, ref, commit, origin=origin, branch=branch, default=entry.get("default_branch"))
+        default = entry.get("default_branch")
+        cursor = read_cursor(repo, ref, commit, origin=origin, branch=branch, default=default, fetched=fetched)
         yield {"type": "state", "cursor": {**cursor, "input": read_input(ctx), **({"pulls": pulls} if pulls else {})}}
         yield {"type": "listing", "scope": f"{ctx.source_id}:file:", "complete": True, "count": count}
 
