@@ -342,8 +342,8 @@ def test_a_renamed_github_account_keeps_its_row_and_its_grants(client, github, h
         me = client.get("/v1/auth/whoami", headers=bearer(token)).json()
         assert me["login"] == "alicia"
         assert me["grants"] == [
-            {"project": "demo", "role": "writer", "max_level": "public"},
-            {"project": "other", "role": "reader", "max_level": "internal"},
+            {"project": "demo", "role": "writer", "max_level": "public", "sandboxed": False},
+            {"project": "other", "role": "reader", "max_level": "internal", "sandboxed": False},
         ]
     logins = sql(
         hub_db,

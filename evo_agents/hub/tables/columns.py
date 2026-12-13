@@ -27,4 +27,4 @@ def fkey(
 
 
 def sandbox_columns(table: str) -> list:
-    return [when("sandboxed_at"), Column("sandboxed_by", BigInteger), fkey(table, "sandboxed_by", "users", "SET NULL")]
+    return [when("sandboxed_at"), Column("sandboxed_by", BigInteger), fkey(table, "sandboxed_by", "users", ondelete="SET NULL")]
