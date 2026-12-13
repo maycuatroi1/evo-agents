@@ -8,6 +8,7 @@ from pathlib import Path
 import pytest
 
 from evo_agents.harness import Harness, plan_digest
+from evo_agents.kg import freshness
 from evo_agents.kg.connectors import _files, gitcli
 from evo_agents.kg.connectors import git as git_connector
 from evo_agents.kg.connectors import github as github_api
@@ -280,6 +281,20 @@ def test_git_fetch_failure_is_a_warning_and_the_run_stays_ok(tmp_path):
     assert len(warnings) == 1 and "fetch failed" in warnings[0]["message"]
     assert "docs/guide.md" in items_by_path(msgs) and "docs/new.md" not in items_by_path(msgs)
     assert msgs[-1]["status"] == "ok"
+
+
+def test_git_fetch_failure_leaves_the_lag_unknown(tmp_path):
+    _, clone = clone_behind(tmp_path)
+    sh(clone, "remote", "set-url", "origin", str(tmp_path / "gone"))
+    head = sh(clone, "rev-parse", "HEAD").strip()
+    cursor = cursor_of(run_git(clone, ref="origin/main", fetch=True))
+    assert cursor == {"commit": head, "ref": "origin/main", "fetched": False}
+    read = freshness.read_of(cursor)
+    assert read["base"] is None and read["behind"] is None
+    assert (
+        freshness.brief([{"source": "app", **read}])
+        == f"commits read: 1 source, 0 current; behind unknown: app {head[:7]}"
+    )
 
 
 def test_git_fetch_ignores_a_ref_that_is_not_an_origin_branch(tmp_path, monkeypatch):
