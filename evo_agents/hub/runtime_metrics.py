@@ -88,6 +88,7 @@ class Item:
     kind: str | None = None
     plan_id: str | None = None
     usage: Mapping | None = None
+    own_usd: float | None = None
 
 
 def run_cost(usage) -> float | None:
@@ -192,7 +193,8 @@ def _runs(runs: list[Item]) -> dict:
     reads, writes, cold = [], [], 0
     for item in runs:
         usage = _map(item.usage)
-        found, cost = _tokens_of(usage), run_cost(usage)
+        found = _tokens_of(usage)
+        cost = item.own_usd if item.own_usd is not None else run_cost(usage)
         context = _map(item.body.get("context"))
         first = sum(count(usage.get(key)) or 0 for key in FIRST_REQUEST) or context.get("first")
         spend.add(found, cost, usage.get(PEAK_CONTEXT) or context.get("peak"), first, item.body)

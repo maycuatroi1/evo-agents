@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections import defaultdict
 from datetime import datetime
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from evo_agents.hub import runtime_metrics
@@ -26,11 +26,18 @@ def _session_item(session: Session) -> Item:
 
 
 async def _runs(conn: AsyncConnection, ended: tuple) -> list[Item]:
-    r, f = tables.runs, tables.session_facets
+    r, f, p = tables.runs, tables.session_facets, tables.run_spend
+    own = (
+        select(p.c.run_id, func.sum(func.coalesce(p.c.reported_usd, p.c.estimated_usd)).label("own_usd"))
+        .group_by(p.c.run_id)
+        .subquery()
+    )
     parts = [f.c.body[name].label(name) for name in RUN_PARTS]
     rows = await conn.execute(
-        select(r.c.id, r.c.kind, r.c.plan_id, r.c.usage, *parts)
-        .select_from(r.outerjoin(f, (f.c.run_id == r.c.id) & (f.c.kind == "run")))
+        select(r.c.id, r.c.kind, r.c.plan_id, r.c.usage, own.c.own_usd, *parts)
+        .select_from(
+            r.outerjoin(f, (f.c.run_id == r.c.id) & (f.c.kind == "run")).outerjoin(own, own.c.run_id == r.c.id)
+        )
         .where(*ended)
         .order_by(r.c.id)
     )
@@ -42,6 +49,7 @@ async def _runs(conn: AsyncConnection, ended: tuple) -> list[Item]:
             kind=row.kind,
             plan_id=row.plan_id,
             usage=row.usage if isinstance(row.usage, dict) else None,
+            own_usd=None if row.own_usd is None else float(row.own_usd),
         )
         for row in rows
     ]

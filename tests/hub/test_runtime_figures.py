@@ -322,3 +322,29 @@ def test_schema_0061_takes_the_two_lenses_and_going_back_deletes_what_they_wrote
     assert migrate(busy.db.dsn).applied == ALL[ALL.index("0061") :]
     again = finding(client, worker, run_id, lens="runtime", title="again", evidence=evidence)
     assert again.status_code == 201, again.text
+
+
+def add_spend(db, run_id: int, session: str, usd: float | None, estimated: float | None = None) -> None:
+    values = {"reported_usd": usd, "estimated_usd": estimated}
+    sql(
+        db,
+        insert(tables.run_spend).values(run_id=run_id, session=session, model="opus", reports=1, ends={}, **values),
+    )
+
+
+def test_a_resumed_run_costs_its_own_share_and_a_run_without_ledger_rows_keeps_its_usage(busy):
+    db = busy.db
+    first = ended_run(busy, SHIPPED, {"total_cost_usd": 1.0, "input_tokens": 1}, hours=2)
+    second = ended_run(busy, SHIPPED, {"total_cost_usd": 1.7, "input_tokens": 1}, hours=1)
+    add_spend(db, first, "sess-resume", 1.0)
+    add_spend(db, second, "sess-resume", None, 0.7)
+    held_review(busy)
+    ((figures,),) = sql(db, select(tables.curator_figures.c.figures))
+    runs = figures["runtime"]["runs"]
+    assert runs["cost_usd"] == 2.3, "0.6 of a run without ledger rows, then 1.0 and 0.7, not 1.0 and 1.7"
+    assert {entry["run"]: entry["cost_usd"] for entry in runs["heaviest"]} == {
+        f"run:{first}": 1.0,
+        f"run:{second}": 0.7,
+        f"run:{busy.shipped_run}": 0.6,
+    }
+    assert {entry["kind"]: entry["cost_usd"] for entry in runs["by_kind"]} == {"step": 2.3}
