@@ -145,6 +145,7 @@ def plugin_model(row, versions: list[PluginVersion], manifest: dict) -> dict:
         "latest_version": versions[0].version,
         "upgrade_to": _upgrade_to(row.installed_version, versions),
         "project": row.project,
+        "limited_to": row.limited_to,
         "created_at": row.created_at,
     }
 

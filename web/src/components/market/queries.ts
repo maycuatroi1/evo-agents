@@ -25,6 +25,7 @@ export type RevenueLine = components["schemas"]["RevenueLine"];
 export const marketKeys = {
   all: ["market"] as const,
   list: ["market", "list"] as const,
+  catalog: (project: string | null) => ["market", "list", project] as const,
   one: (source: number, plugin: string) => ["market", "one", source, plugin] as const,
   sources: ["market", "sources"] as const,
   licenses: ["market", "licenses"] as const,
@@ -38,10 +39,10 @@ export const sellerKeys = {
   revenue: (month: string) => ["seller", "revenue", month] as const,
 };
 
-export const marketQuery = (api: ApiSource) =>
+export const marketQuery = (api: ApiSource, project: string | null = null) =>
   queryOptions({
-    queryKey: marketKeys.list,
-    queryFn: ({ signal }) => call(api().GET("/v1/market", { signal })),
+    queryKey: marketKeys.catalog(project),
+    queryFn: ({ signal }) => call(api().GET("/v1/market", { params: { query: project ? { project } : {} }, signal })),
   });
 
 export const marketPluginQuery = (api: ApiSource, source: number, plugin: string) =>

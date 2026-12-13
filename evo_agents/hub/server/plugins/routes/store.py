@@ -12,6 +12,7 @@ from evo_agents.hub.server.plugins.models.store import (
     Plugin,
     PluginDetail,
     PluginInstallIn,
+    PluginLimitIn,
     PluginName,
     PluginPublished,
     PluginPublishIn,
@@ -66,6 +67,13 @@ async def upgrade_plugin(request: Request, name: PluginName, body: PluginInstall
 async def remove_plugin(request: Request, name: PluginName, user: AdminUser) -> Plugin:
     """Remove the installed version of plugin ``name``; every version stays in the store."""
     return await actions.remove(request.app.state.engine, user, name, request.app.state.hub_version)
+
+
+@router.put("/{name}/projects", response_model=Plugin, responses=WRITE_REFUSALS)  # pyright: ignore[reportArgumentType]
+async def limit_plugin(request: Request, name: PluginName, body: PluginLimitIn, user: AdminUser) -> Plugin:
+    """Show plugin ``name`` to the projects listed alone, or to every project again: a project left out no longer sees
+    it in its catalog, its menu or the API, and what it enabled stays to come back with it."""
+    return await actions.limit(request.app.state.engine, user, name, body, request.app.state.hub_version)
 
 
 @router.get("/{name}/backend", response_model=BackendStatus, responses=READ_REFUSALS)  # pyright: ignore[reportArgumentType]

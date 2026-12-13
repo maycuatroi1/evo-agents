@@ -467,7 +467,8 @@ below means that. The actions and their targets:
   image:<first 16 of its SHA-256>|none`; `chat.label`, `chat:<id> label:<level>|default`; `chat.bridge`,
   `chat.unbridge`, `chat:<id> bridge:<id> kind:<kind>[ via=<web|cli|bot|admin>]`; `chat.bridge_set`, `...
   state=<active|paused> bot_turns=<n>`.
-- Plugins: `plugin.publish|install|upgrade|remove|disable`, `plugin:<name>@<version>`;
+- Plugins: `plugin.publish|install|upgrade|remove|disable`, `plugin:<name>@<version>`; `plugin.limit`,
+  `plugin:<name> <project>,<project>|every project`;
   `plugin.publisher.add|remove`, `publisher:<id> signer:<signer>`; `market.source.add|remove`,
   `market:<OWNER/REPO>`; `market.request`, `<project>/market:<source id>/<plugin>`; `plugin.project-enable`,
   `plugin.grant`, `plugin.project-disable`, `<project>/plugin:<name>@<version>[ permissions=<names>]`;
@@ -5108,7 +5109,16 @@ evo-agents hub plugin show sandbox                   # every version, who signed
 evo-agents hub plugin install sandbox                # the newest version that runs on this hub, or --version 1.2.0
 evo-agents hub plugin upgrade sandbox                # the newest above the installed one, or --version
 evo-agents hub plugin remove sandbox                 # every version stays in the store
+evo-agents hub plugin limit sandbox --project atlas  # shown to atlas alone; --all shows it to every project again
 ```
+
+A plugin of the store shows to every project until a hub admin limits it to a list of projects (`PUT
+/v1/plugins/{name}/projects`, Administration, Plugins, or `hub plugin limit`). A project left out does not see it in
+its catalog (`GET /v1/projects/{project}/plugins`, Discover with `GET /v1/market?project=`), its menu or the API, and
+its runs do not call it; what the project enabled and configured stays, and comes back once the plugin is shown to it
+again. A plugin a project enabled whose config leaves a field of the manifest's `config.required` unset by the hub's
+and the project's layers names it in `missing_config`: the menu lists none of its pages, and Project settings shows it
+under Needs configuration with a link to its config form.
 
 Publishing reads the committed bundle back from the blob store and checks it whole before it records anything, and
 installing or upgrading checks the stored bytes again against the publishers and the release the hub has then. A

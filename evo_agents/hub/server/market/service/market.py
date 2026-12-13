@@ -27,7 +27,9 @@ from evo_agents.hub.server.market.models.market import (
 )
 from evo_agents.hub.server.market.repository import market as repository
 from evo_agents.hub.server.market.repository.market import installed_plugins, source_rows
+from evo_agents.hub.server.plugins.service.grants import check_reader
 from evo_agents.hub.server.plugins.service.store import trusted_publishers
+from evo_agents.hub.server.project_registry.service.access import project_access
 from evo_agents.hub.server.security import Principal
 from evo_agents.plugins.compat import plugin_version_key
 from evo_agents.plugins.manifest import PERMISSION_TEXT
@@ -137,15 +139,35 @@ def brief(row) -> dict:
     }
 
 
+def shown_to(held: dict | None, project_id: int | None) -> bool:
+    if held is None or project_id is None:
+        return True
+    limited = held["limited_to"]
+    return held["project_id"] in (None, project_id) and (limited is None or project_id in limited)
+
+
 async def market_list(
-    engine: AsyncEngine, q: str | None, industry: str | None, category: str | None, source: int | None
+    engine: AsyncEngine,
+    user: Principal,
+    q: str | None,
+    industry: str | None,
+    category: str | None,
+    source: int | None,
+    project: str | None = None,
 ) -> MarketList:
     async with UnitOfWork(engine) as conn:
+        project_id = None
+        if project is not None:
+            access = await project_access(conn, user, project)
+            check_reader(access)
+            project_id = access.project_id
         rows = await source_rows(conn)
         held = await installed_plugins(conn)
         found, industries, categories = [], set(), set()
         for row in rows:
             for item in (row.index or {}).get("plugins", ()):
+                if not shown_to(held.get(item["id"]), project_id):
+                    continue
                 industries.update(item["industries"])
                 categories.update(item["categories"])
                 if (source is None or row.id == source) and _matches(item, q, industry, category):

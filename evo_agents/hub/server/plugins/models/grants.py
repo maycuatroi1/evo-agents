@@ -52,7 +52,15 @@ class ProjectPlugin(BaseModel):
         "records (records:use); none: they reach none",
     )
     config_schema: dict | None = Field(description="the JSON Schema of its config, secret fields marked x-secret")
-    pages: list[PluginPage] = Field(description="the pages it adds to the project's part of the web")
+    pages: list[PluginPage] = Field(
+        description="the pages it adds to the project's part of the web; the menu lists none while missing_config "
+        "names a field"
+    )
+    missing_config: list[str] = Field(
+        default_factory=list,
+        description="the fields its config requires that no layer of the hub or the project sets, while enabled: a "
+        "project admin sets them before the menu lists its pages",
+    )
     enabled_by: str | None
     enabled_at: datetime | None
     granted_by: str | None

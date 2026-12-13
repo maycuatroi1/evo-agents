@@ -39,6 +39,7 @@ PLUGIN_KEYS = (
     "latest_version",
     "upgrade_to",
     "project",
+    "limited_to",
     "created_at",
     "title",
     "description",
@@ -66,6 +67,9 @@ class PluginStore:
 
     def act(self, name: str, action: str, body: dict | None = None) -> Any:
         return self.hub.call("POST", self.path(name, action), body)
+
+    def limit(self, name: str, projects: list[str] | None) -> Any:
+        return self.hub.call("PUT", self.path(name, "projects"), {"projects": projects})
 
 
 class Blobs:
@@ -143,6 +147,8 @@ def plugin_lines(plugin: dict) -> list[str]:
         lines.append(f"  turned off at {when(plugin['disabled_at'])} UTC: {plugin['disabled_reason']}")
     if plugin["upgrade_to"]:
         lines.append(f"  upgrade waiting: {plugin['upgrade_to']}")
+    if plugin.get("limited_to") is not None:
+        lines.append(f"  shown to projects: {', '.join(plugin['limited_to']) or 'none'}")
     for version in plugin["versions"]:
         runs = "runs here" if version["compatible"] else f"does not run here: {version['incompatible_reason']}"
         lines.append(
@@ -271,6 +277,25 @@ class Remove(HubCommand):
         return changed(PluginStore(ctx.hub).act(args.name, "remove"), "Removed")
 
 
+class Limit(HubCommand):
+    name = "limit"
+    help = "show a plugin to the projects named alone, or with --all to every project again"
+    arguments = (
+        NAME,
+        Arg("--project", metavar="PROJECT", action="append", help="a project that sees it; repeat for more"),
+        Arg("--all", action="store_true", help="show it to every project"),
+    )
+    output = returns_object(*PLUGIN_KEYS, schema="Plugin")
+
+    def run(self, ctx: HubContext) -> Result:
+        args = ctx.args
+        if bool(args.project) == args.all:
+            raise HubError("name the projects that see it with --project, or show it to every project with --all")
+        plugin = PluginStore(ctx.hub).limit(args.name, None if args.all else args.project)
+        shown = "every project" if plugin["limited_to"] is None else ", ".join(plugin["limited_to"])
+        return Result(plugin, Text(f"Plugin {plugin['name']} is shown to {shown}."))
+
+
 PLUGIN = Group(
     "plugin",
     "the hub's plugins: publish and install them (hub admins), enable and configure them per project",
@@ -281,6 +306,7 @@ PLUGIN = Group(
         Install(),
         Upgrade(),
         Remove(),
+        Limit(),
         ENABLE,
         DISABLE,
         CONFIG,

@@ -3,24 +3,25 @@
 import { useQuery } from "@tanstack/react-query";
 import { Settings2, Store } from "lucide-react";
 import Link from "next/link";
-import { usePathname, useSearchParams } from "next/navigation";
+import type { Route } from "next";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { useMemo } from "react";
+import { useEffect, useMemo } from "react";
 
 import { DataCard, DataToolbar } from "@/components/data/data-card";
 import { CellMain, DataTable, dataTableColumns } from "@/components/data/data-table";
 import { ToolbarField, ToolbarFilters } from "@/components/data/filter-sheet";
 import { NAME_LINK, Tag } from "@/components/data/identifier";
 import { SearchField } from "@/components/data/search-field";
-import { PageHeader } from "@/components/shell/page-header";
+import { useSelectedProject } from "@/components/shell/project-switcher";
 import { QueryView, useHubQuery } from "@/components/states/query-view";
 import { type ActiveFilter, EmptyState, NoResults, TableSkeleton } from "@/components/states/states";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { browserApi } from "@/lib/api/browser";
 import type { ApiErrorInfo } from "@/lib/api/errors";
-import { whoamiQuery } from "@/lib/queries";
+import { projectPluginsHref } from "@/lib/plugin-queries";
+import { projectsQuery, whoamiQuery } from "@/lib/queries";
 import { cn } from "@/lib/utils";
 
 import { activeFilters, filterPlugins, filtersSearch, type MarketFilters, NO_FILTERS, parseFilters } from "./model";
@@ -205,15 +206,15 @@ function MarketBody({ market, filters, setFilters }: { market: MarketList; filte
   );
 }
 
-export function MarketPage({ initialError }: { initialError: ApiErrorInfo | null }) {
+export function MarketDiscover({ project, initialError }: { project: string; initialError: ApiErrorInfo | null }) {
   const t = useTranslations("market");
   const params = useSearchParams();
   const pathname = usePathname();
   const filters = parseFilters(params);
-  const state = useHubQuery(marketQuery(browserApi), initialError);
+  const state = useHubQuery(marketQuery(browserApi, project), initialError);
   const { data: me } = useQuery(whoamiQuery(browserApi));
   // The History API: Next.js syncs useSearchParams with it, and the list is filtered here without a round trip.
-  const setFilters = (next: MarketFilters) => window.history.replaceState(null, "", `${pathname}${filtersSearch(next)}`);
+  const setFilters = (next: MarketFilters) => window.history.replaceState(null, "", `${pathname}${filtersSearch(next, { tab: "discover" })}`);
   const manage = me?.admin ? (
     <Button asChild variant="outline" size="sm">
       <Link href={adminMarketHref()} data-testid="market-manage">
@@ -224,23 +225,35 @@ export function MarketPage({ initialError }: { initialError: ApiErrorInfo | null
   ) : null;
 
   return (
-    <>
-      <PageHeader
-        title={t("title")}
-        tags={state.status === "success" ? <Badge variant="secondary">{t("count", { count: state.data.plugins.length })}</Badge> : null}
-        actions={manage}
-      />
-      <QueryView state={state} loading={<TableSkeleton rows={5} toolbar />}>
-        {(market) =>
-          market.plugins.length === 0 && market.markets.length === 0 ? (
-            <EmptyState icon={Store} title={t("empty.title")} description={me?.admin ? t("empty.admin") : t("empty.member")} testId="market-empty">
-              {manage}
-            </EmptyState>
-          ) : (
+    <QueryView state={state} loading={<TableSkeleton rows={5} toolbar />}>
+      {(market) =>
+        market.plugins.length === 0 && market.markets.length === 0 ? (
+          <EmptyState icon={Store} title={t("empty.title")} description={me?.admin ? t("empty.admin") : t("empty.member")} testId="market-empty">
+            {manage}
+          </EmptyState>
+        ) : (
+          <div className="flex flex-col gap-3">
+            {manage ? <div className="flex justify-end">{manage}</div> : null}
             <MarketBody market={market} filters={filters} setFilters={setFilters} />
-          )
-        }
-      </QueryView>
-    </>
+          </div>
+        )
+      }
+    </QueryView>
   );
+}
+
+export function MarketRedirect() {
+  const t = useTranslations("market");
+  const router = useRouter();
+  const params = useSearchParams();
+  const project = useSelectedProject();
+  const { data: projects } = useQuery(projectsQuery(browserApi));
+  const search = filtersSearch(parseFilters(params), { tab: "discover" });
+  useEffect(() => {
+    if (project) router.replace(`${projectPluginsHref(project)}${search}` as Route);
+  }, [project, router, search]);
+  if (projects && projects.length === 0) {
+    return <EmptyState icon={Store} title={t("noProject.title")} testId="market-no-project" />;
+  }
+  return <TableSkeleton rows={5} toolbar />;
 }

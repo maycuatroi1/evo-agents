@@ -19,6 +19,7 @@ import { ConfigForm } from "./config-form";
 import { ConfigHistory } from "./config-history";
 import { fieldsOf } from "./config-model";
 import { ContributionTags, DetailCard, Fact } from "./detail-parts";
+import { PluginProjectsCard } from "./plugin-projects-card";
 import { PermissionList, StoreStateBadge, TierTag } from "./parts";
 import { isFromImage, StoreActions } from "./store-actions";
 import { VersionsTable } from "./versions-table";
@@ -153,6 +154,7 @@ function DetailBody({ plugin }: { plugin: PluginDetail }) {
         </div>
         <div className="flex min-w-0 flex-col gap-6">
           <DetailCard plugin={plugin} />
+          {installed && !plugin.project ? <PluginProjectsCard plugin={plugin} /> : null}
           {installed && plugin.tier === "isolated" ? <BackendCard name={plugin.name} /> : null}
         </div>
       </div>

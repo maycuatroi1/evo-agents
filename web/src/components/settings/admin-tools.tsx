@@ -6,13 +6,14 @@ import Link from "next/link";
 import { useTranslations } from "next-intl";
 import type { ReactNode } from "react";
 
-import { NAME_LINK } from "@/components/data/identifier";
+import { NAME_LINK, Tag } from "@/components/data/identifier";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCaption, TableCell, TableRow } from "@/components/ui/table";
 import { browserApi } from "@/lib/api/browser";
 import { call } from "@/lib/api/client";
 import { FEATURE_IDS, featureOn, featuresQuery } from "@/lib/hub-settings";
-import { projectPluginsHref, projectPluginsQuery } from "@/lib/plugin-queries";
+import { needsConfig } from "@/lib/plugin-pages";
+import { projectPluginHref, projectPluginsHref, projectPluginsQuery } from "@/lib/plugin-queries";
 
 function useBrowserIdentities(project: string) {
   return useQuery({
@@ -51,6 +52,7 @@ export function AdminTools({ project }: { project: string }) {
   const features = useQuery(featuresQuery(browserApi));
   const pending = "...";
   const enabledPlugins = plugins.data?.filter((plugin) => plugin.enabled).length;
+  const unconfigured = plugins.data?.filter(needsConfig) ?? [];
   const pausedJobs = cron.data?.filter((job) => job.paused).length;
   const own = features.data?.projects.find((entry) => entry.project === project)?.values ?? {};
   const changed = FEATURE_IDS.filter((id) => id in own);
@@ -69,6 +71,14 @@ export function AdminTools({ project }: { project: string }) {
               <Row name={t("plugins")} href={projectPluginsHref(project)} testId="admin-plugins">
                 {plugins.data ? t("pluginsCount", { enabled: enabledPlugins ?? 0, total: plugins.data.length }) : pending}
               </Row>
+              {unconfigured.map((plugin) => (
+                <Row key={plugin.name} name={plugin.title} href={`${projectPluginHref(project, plugin.name)}#config` as Route} testId="admin-plugin-needs-config">
+                  <span className="inline-flex flex-wrap items-center gap-1.5">
+                    <Tag className="bg-attention-soft text-attention">{t("needsConfig")}</Tag>
+                    <span>{t("missingFields", { fields: (plugin.missing_config ?? []).join(", ") })}</span>
+                  </span>
+                </Row>
+              ))}
               <Row name={t("browser")} href={`${base}/browser` as Route} testId="admin-browser">
                 {identities.data ? t("browserCount", { count: identities.data.length }) : pending}
               </Row>
