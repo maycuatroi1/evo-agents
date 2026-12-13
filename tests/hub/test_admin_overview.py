@@ -282,6 +282,17 @@ def test_the_counts_match_the_rows_on_each_side_of_every_window(client, hub_db, 
     }
 
 
+def test_attention_count_matches_its_items(client, hub_db, admin):
+    seed(hub_db)
+    counts = client.get(OVERVIEW, headers=admin).json()["workers"]
+    listed = client.get("/v1/workers", params={"limit": 200}, headers=admin)
+    assert listed.status_code == 200, listed.text
+    statuses = [worker["status"] for worker in listed.json()]
+    assert counts["offline"] == statuses.count("offline")
+    assert counts["live"] == len([status for status in statuses if status != "revoked"])
+    assert counts["live"] - counts["offline"] == statuses.count("online") + statuses.count("draining")
+
+
 def test_the_token_lists_hold_what_the_overview_counts(client, hub_db, admin):
     tokens = seed(hub_db)["tokens"]
     counts = client.get(OVERVIEW, headers=admin).json()["tokens"]

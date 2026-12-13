@@ -5,7 +5,7 @@ import { useFormatter, useTranslations } from "next-intl";
 
 import { type Metric, MetricStrip, QuietLine } from "@/components/data/metric-strip";
 
-import { decisionsForYou, hasWork, lastFailed, oldestQueued, type Overview, runningRuns, utcDay } from "./model";
+import { decisionsForYou, hasWork, lastFailed, oldestQueued, type Overview, runningRuns, runPlace, utcDay } from "./model";
 import { Relative } from "./parts";
 
 export function HomeMetrics({ overview }: { overview: Overview }) {
@@ -50,8 +50,8 @@ export function HomeMetrics({ overview }: { overview: Overview }) {
       value: counts.running,
       meta: firstRunning
         ? counts.running > 1
-          ? t("runningMetaMore", { run: firstRunning.id, worker: firstRunning.worker ?? "-", more: counts.running - 1 })
-          : t("runningMeta", { run: firstRunning.id, worker: firstRunning.worker ?? "-" })
+          ? t("runningMetaMore", { run: firstRunning.id, worker: runPlace(firstRunning) ?? "-", more: counts.running - 1 })
+          : t("runningMeta", { run: firstRunning.id, worker: runPlace(firstRunning) ?? "-" })
         : t("runningNone"),
     },
     {
@@ -73,7 +73,9 @@ export function HomeMetrics({ overview }: { overview: Overview }) {
         ? failed.error
           ? t("failedMeta", { run: failed.id, error: failed.error })
           : t("failedMetaPlain", { run: failed.id, project: failed.project })
-        : t("failedNone"),
+        : counts.failed_7d > 0
+          ? t("failedOlder")
+          : t("failedNone"),
     },
   ];
   return (

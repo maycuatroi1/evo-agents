@@ -14,6 +14,10 @@ export const FACET_STATES: Record<RunFacet, readonly RunState[]> = {
 
 export const DEFAULT_FACET: RunFacet = "running";
 
+export function defaultFacet(counts: StateCounts): RunFacet | null {
+  return facetCount(counts, DEFAULT_FACET) > 0 ? DEFAULT_FACET : null;
+}
+
 export const ALL_STATES: readonly RunState[] = RUN_STATES.filter((state) => state !== "idle");
 
 export function isRunFacet(value: string | null | undefined): value is RunFacet {
@@ -35,17 +39,17 @@ export type RunFilters = {
   page: number;
 };
 
-export const NO_FILTERS: RunFilters = { facet: DEFAULT_FACET, kind: null, account: "", q: "", page: 1 };
+export const NO_FILTERS: RunFilters = { facet: null, kind: null, account: "", q: "", page: 1 };
 export const MAX_PAGE = Math.floor(100_000 / RUNS_PAGE) + 1;
 
 type Params = { get(name: string): string | null };
 
-export function readFilters(source: Params): RunFilters {
+export function readFilters(source: Params, fallback: RunFacet | null = DEFAULT_FACET): RunFilters {
   const facet = source.get("state");
   const kind = source.get("kind");
   const page = Number(source.get("page") ?? "1");
   return {
-    facet: isRunFacet(facet) ? facet : facet === "all" ? null : DEFAULT_FACET,
+    facet: isRunFacet(facet) ? facet : facet === "all" ? null : fallback,
     kind: isKindFilter(kind) ? kind : null,
     account: (source.get("account") ?? "").trim().slice(0, MAX_QUERY),
     q: (source.get("q") ?? "").trim().slice(0, MAX_QUERY),
@@ -53,9 +57,9 @@ export function readFilters(source: Params): RunFilters {
   };
 }
 
-export function filtersSearch(filters: RunFilters): string {
+export function filtersSearch(filters: RunFilters, fallback: RunFacet | null = DEFAULT_FACET): string {
   const params = new URLSearchParams();
-  if (filters.facet !== DEFAULT_FACET) params.set("state", filters.facet ?? "all");
+  if (filters.facet !== fallback) params.set("state", filters.facet ?? "all");
   if (filters.kind) params.set("kind", filters.kind);
   if (filters.account) params.set("account", filters.account);
   if (filters.q) params.set("q", filters.q);
@@ -64,8 +68,8 @@ export function filtersSearch(filters: RunFilters): string {
   return text ? `?${text}` : "";
 }
 
-export function isFiltered(filters: RunFilters): boolean {
-  return filters.facet !== DEFAULT_FACET || filters.kind !== null || filters.account !== "" || filters.q !== "";
+export function isFiltered(filters: RunFilters, fallback: RunFacet | null = DEFAULT_FACET): boolean {
+  return filters.facet !== fallback || filters.kind !== null || filters.account !== "" || filters.q !== "";
 }
 
 export function listQuery(filters: RunFilters): RunQuery {

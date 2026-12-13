@@ -104,7 +104,7 @@ describe("goals", () => {
   it("say a closed goal by why it closed", () => {
     expect(goalWord({ status: "active", close_reason: null })).toBe("active");
     expect(goalWord({ status: "closed", close_reason: "achieved" })).toBe("achieved");
-    expect(goalWord({ status: "closed", close_reason: null })).toBe("dropped");
+    expect(goalWord({ status: "closed", close_reason: null })).toBe("closed");
   });
 
   it("measure how near their value is to the target, whichever way the target points", () => {
