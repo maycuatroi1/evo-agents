@@ -9,6 +9,7 @@ import { open } from "./support/plans";
 import { enablePlugin } from "./support/plugins";
 import { INTAKE_CANDIDATE, PROBLEM, problemsPath, proposeByIntake, putProblemByApi, seedProblems } from "./support/problems";
 import { toast } from "./support/toast";
+import { expectNavCurrent } from "./support/nav";
 
 test.skip(isDeployed, "seeds the problems through the local stack");
 
@@ -32,7 +33,7 @@ test("a writer adds a problem, edits it, closes it as dropped and reopens it", a
 
   await open(page, problemsPath(project));
   await expect(main(page).getByRole("heading", { level: 1, name: "Problems" })).toBeVisible();
-  await expect(page.getByTestId("nav-problems")).toHaveAttribute("aria-current", "page");
+  await expectNavCurrent(page, "nav-problems");
   const table = main(page).getByTestId("problems-table");
   await expect(table.locator("tbody tr")).toHaveCount(1);
   await expect(table.getByTestId("problem-link")).toHaveText(PROBLEM.statement);

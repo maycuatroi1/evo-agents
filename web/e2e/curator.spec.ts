@@ -8,6 +8,7 @@ import { newAccount, uniqueName } from "./support/hub";
 import { open } from "./support/plans";
 import { liveWorker, REPO } from "./support/runs";
 import { toast } from "./support/toast";
+import { expectNavCurrent } from "./support/nav";
 
 test.skip(isDeployed, "writes charters and plays the night's worker through the local stack");
 
@@ -26,7 +27,7 @@ test("an admin writes the charter from the web, and pauses and resumes the night
 
   await open(page, `/p/${project}/curator`);
   await expect(main(page).getByRole("heading", { level: 1, name: "Curator" })).toBeVisible();
-  await expect(page.getByTestId("nav-curator")).toHaveAttribute("aria-current", "page");
+  await expectNavCurrent(page, "nav-curator");
   await expect(main(page).getByTestId("curator-header").getByTestId("curator-state")).toHaveText("Not set up");
   await expect(main(page).getByTestId("state-empty")).toContainText("No charter yet");
   await expectNoSeriousViolations(page, "Curator without a charter");

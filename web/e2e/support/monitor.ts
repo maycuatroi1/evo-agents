@@ -10,7 +10,7 @@ export function monitorPlanBody(steps = MONITOR_STEPS) {
     id: RUN_PLAN,
     title: "Monitor fixtures",
     goal: "Fill the grid.",
-    repos: [{ repo: REPO, branch: "main", status: "pending" }],
+    repos: [{ repo: REPO, branch: "feat/fleet-rollout", status: "pending" }],
     steps: Array.from({ length: steps }, (_, index) => ({
       id: index + 1,
       title: `Monitor step ${index + 1}`,

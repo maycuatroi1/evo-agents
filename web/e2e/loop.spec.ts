@@ -8,6 +8,7 @@ import { decidePath, goalsPath, HELD_PLAN, itemPath, loopPath, PROPOSED, RELEASE
 import { open } from "./support/plans";
 import { submitVersion } from "./support/srs";
 import { toast } from "./support/toast";
+import { expectNavCurrent } from "./support/nav";
 
 test.skip(isDeployed, "seeds the Loop through the local stack");
 
@@ -23,7 +24,7 @@ test("goals show their metric against the target, and a goal's page its work ite
 
   await open(page, goalsPath(project));
   await expect(main(page).getByRole("heading", { level: 1, name: "Goals" })).toBeVisible();
-  await expect(page.getByTestId("nav-goals")).toHaveAttribute("aria-current", "page");
+  await expectNavCurrent(page, "nav-goals");
   const table = main(page).getByTestId("goals-table");
   await expect(table.locator("tbody tr")).toHaveCount(2);
   const first = table.locator("tbody tr").filter({ hasText: "Shops check out in one tap" });

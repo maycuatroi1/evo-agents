@@ -18,7 +18,7 @@ test.describe("refusals from the API", () => {
     await expect(state.getByRole("heading", { name: "Bạn không có quyền xem trang này" })).toBeVisible();
     await expect(state.getByRole("link", { name: "Về trang chủ" })).toHaveAttribute("href", "/");
     await expect(page.getByTestId("admin-overview")).toHaveCount(0);
-    await expect(page.getByTestId("user-menu")).toBeVisible();
+    await expect(page.getByTestId("user-menu").filter({ visible: true })).toBeVisible();
   });
 
   test("a project the user holds no grant on is not found, as the API answers", async ({ page, member, admin }) => {
@@ -34,6 +34,6 @@ test.describe("refusals from the API", () => {
     await member();
     await page.goto("/no/such/page");
     await expect(page.getByTestId("state-not-found")).toContainText("Không tìm thấy trang");
-    await expect(page.getByTestId("user-menu")).toBeVisible();
+    await expect(page.getByTestId("user-menu").filter({ visible: true })).toBeVisible();
   });
 });

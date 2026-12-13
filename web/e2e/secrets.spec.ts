@@ -2,7 +2,7 @@ import type { Page } from "@playwright/test";
 
 import { expect, isDeployed, test } from "./support/fixtures";
 import { uniqueName } from "./support/hub";
-import { revealNavItem } from "./support/nav";
+import { openNav } from "./support/nav";
 import { claimRun, dispatch, leaseCredentials, liveWorker, seedRunPlan, startRun } from "./support/runs";
 import { putSecretByApi, recordResponses, type RunLease, runCredentialsOf, type SecretWrite, secretsOf, secretValue } from "./support/secrets";
 import { otherMember, shareByApi } from "./support/sharing";
@@ -23,14 +23,13 @@ function dayFromNow(days: number): string {
   return new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10);
 }
 
-test("the sidebar leads to Secrets, which offers to add the first one", async ({ page, member }) => {
+test("the avatar menu leads to the Secrets tab of Credentials, which offers to add the first one", async ({ page, member }) => {
   await member([{ role: "writer", maxLevel: "internal" }]);
-  await revealNavItem(page, "nav-secrets");
-  await page.getByTestId("nav-secrets").click();
-  await page.waitForURL("**/secrets");
-  await expect(page.getByRole("heading", { level: 1, name: "Secrets" })).toBeVisible();
-  await expect(page.getByRole("navigation", { name: "Current location" })).toContainText("Secrets");
-  await expect(page.getByTestId("nav-secrets")).toHaveAttribute("aria-current", "page");
+  await openNav(page, "nav-credentials");
+  await main(page).getByTestId("accounts-tab-secrets").click();
+  await page.waitForURL("**/credentials?tab=secrets");
+  await expect(page.getByRole("heading", { level: 1, name: "Credentials" })).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Current location" })).toContainText("Credentials");
   const empty = main(page).getByTestId("state-empty");
   await expect(empty).toContainText("No secret yet");
   await empty.getByTestId("secrets-empty-add").click();

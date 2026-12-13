@@ -33,7 +33,7 @@ function main(page: Page) {
   return page.locator("#main");
 }
 
-test("the bell counts unread notifications, and the Inbox lists open decisions first, then notices, then reports", async ({ page, member }) => {
+test("the bell counts what waits on you, and the Inbox lists open decisions first, then notices, then reports", async ({ page, member }) => {
   const me = await member([{ role: "writer", maxLevel: "internal" }]);
   const project = me.projects[0];
   await seedPlanRunPlan(me, project);
@@ -47,18 +47,20 @@ test("the bell counts unread notifications, and the Inbox lists open decisions f
     commits: [COMMIT, SHA_2],
   });
   await sendNotice(live, run.id, { kind: "run_failed", title: `Run #${run.id} failed at step 2`, body: "pnpm test failed: 2 of 48 tests." });
-  expect(await notificationCount(me)).toEqual({ unread: 2, open_decisions: 1, open_proposals: 0 });
+  expect(await notificationCount(me)).toMatchObject({ unread: 2, open_decisions: 1, open_proposals: 0, needs_you: 1 });
 
   await open(page, "/");
   const bell = page.getByTestId("inbox-bell");
   await expect(bell).toHaveAttribute("data-unread", "2");
   await expect(bell).toHaveAccessibleName("Inbox: 2 unread notifications, 1 decision waits for your answer");
-  await expect(page.getByTestId("inbox-bell-count")).toHaveText("2");
+  await expect(bell).toHaveAttribute("data-needs-you", "1");
+  await expect(page.getByTestId("inbox-bell-count")).toHaveText("1");
 
   const second = await askDecision(live, run.id, SECOND, "4");
   await expect(bell).toHaveAttribute("data-unread", "3", { timeout: 15_000 });
   await expect(bell).toHaveAccessibleName("Inbox: 3 unread notifications, 2 decisions wait for your answer");
   await expect(page.getByTestId("inbox-bell-live")).toHaveText("1 new notification in your inbox.");
+  await expect(bell).toHaveAttribute("data-needs-you", "2");
 
   await bell.click();
   await expect(page).toHaveURL(/\/inbox$/);
@@ -121,9 +123,9 @@ test("the bell counts unread notifications, and the Inbox lists open decisions f
   await expect(toast(page, "2 notifications marked as read")).toBeVisible();
   await expect(bell).toHaveAttribute("data-unread", "0");
   await expect(bell).toHaveAccessibleName("Inbox: no unread notification, 2 decisions wait for your answer");
-  await expect(page.getByTestId("inbox-bell-count")).toHaveCount(0);
+  await expect(page.getByTestId("inbox-bell-count")).toHaveText("2");
   await expect(main(page).getByTestId("inbox-waiting").getByTestId("notification")).toHaveCount(2);
-  expect(await notificationCount(me)).toEqual({ unread: 0, open_decisions: 2, open_proposals: 0 });
+  expect(await notificationCount(me)).toMatchObject({ unread: 0, open_decisions: 2, open_proposals: 0, needs_you: 2 });
 });
 
 test("a notice of a plugin names the plugin and its topic, links to its page and is filtered like any notice", async ({ page, member }) => {

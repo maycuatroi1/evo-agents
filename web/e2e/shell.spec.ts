@@ -3,7 +3,7 @@ import type { Page } from "@playwright/test";
 import { cspSources } from "./support/csp";
 import { expect, isDeployed, test } from "./support/fixtures";
 import { ADMIN_ACCOUNT, newAccount, uniqueName } from "./support/hub";
-import { revealNavItem } from "./support/nav";
+import { expectNavCurrent, openNav } from "./support/nav";
 import { open } from "./support/plans";
 import { planRunUnderway, seedPlanRunPlan } from "./support/runs";
 
@@ -90,7 +90,7 @@ test.describe("security headers", () => {
     const tags = html.match(/<script\b[^>]*>/g) ?? [];
     expect(tags.length).toBeGreaterThan(0);
     expect(tags.filter((tag) => !tag.includes(`nonce="${nonce}"`))).toEqual([]);
-    await page.getByTestId("user-menu").click();
+    await page.getByTestId("user-menu").filter({ visible: true }).click();
     await expect(page.getByTestId("user-menu-content")).toBeVisible();
     expect(blocked, "nothing was blocked by the policy").toEqual([]);
     const again = await page.request.get("/");
@@ -135,7 +135,7 @@ test.describe("shell", () => {
     await expect(page.getByRole("heading", { level: 1, name: first })).toBeVisible();
     await expect(page.getByTestId("project-figures")).toBeVisible();
     await expect(page.getByTestId("project-switcher")).toHaveAccessibleName(`Chọn dự án, đang chọn ${first}`);
-    await page.getByTestId("user-menu").click();
+    await page.getByTestId("user-menu").filter({ visible: true }).click();
     await expect(page.getByTestId("user-project-role")).toHaveText(`${first}: Đọc, mức hiển thị Internal`);
   });
 
@@ -151,14 +151,14 @@ test.describe("shell", () => {
 
   test("the user menu shows the login and hub role, and signing out ends the session", async ({ page, member }) => {
     const me = await member();
-    await page.getByTestId("user-menu").click();
+    await page.getByTestId("user-menu").filter({ visible: true }).click();
     await expect(page.getByTestId("user-login")).toHaveText(me.login);
     await expect(page.getByTestId("user-role")).toHaveText("Thành viên");
     await page.keyboard.press("Escape");
     await open(page, "/today");
-    await expect(page.getByTestId("nav-today")).toBeVisible();
+    await expect(page.getByTestId("nav-home")).toHaveAttribute("aria-current", "page");
     await expect(page.getByTestId("nav-admin")).toHaveCount(0);
-    await page.getByTestId("user-menu").click();
+    await page.getByTestId("user-menu").filter({ visible: true }).click();
     await page.getByTestId("logout").click();
     await expect(page).toHaveURL(/\/login$/);
     expect((await page.request.get("/v1/auth/whoami")).status()).toBe(401);
@@ -168,11 +168,10 @@ test.describe("shell", () => {
 
   test("a hub admin sees the admin link and the hub's overview", async ({ page, signInAs }) => {
     await signInAs(ADMIN_ACCOUNT);
-    await page.getByTestId("user-menu").click();
+    await page.getByTestId("user-menu").filter({ visible: true }).click();
     await expect(page.getByTestId("user-role")).toHaveText("Quản trị viên hub");
     await page.keyboard.press("Escape");
-    await revealNavItem(page, "nav-admin");
-    await page.getByTestId("nav-admin").click();
+    await openNav(page, "nav-admin");
     await expect(page).toHaveURL(/\/admin$/);
     await expect(page.getByRole("heading", { level: 1, name: "Quản trị hub" })).toBeVisible();
     await expect(page.getByTestId("admin-summary")).toContainText("Thành viên");
@@ -194,14 +193,14 @@ test.describe("shell", () => {
     await expect(sheet).toBeVisible();
     await expect(sheet.getByTestId("fleet-line")).toBeVisible();
     expect((await sheet.getByTestId("nav-inbox").boundingBox())?.height).toBe(44);
-    await sheet.getByTestId("nav-today").click();
-    await expect(page).toHaveURL(/\/today$/);
+    await sheet.getByTestId("nav-inbox").click();
+    await expect(page).toHaveURL(/\/inbox$/);
     await expect(sheet).toBeHidden();
     expect((await page.getByTestId("top-bar").boundingBox())?.height).toBe(52);
     expect((await page.getByTestId("inbox-bell").boundingBox())?.height).toBe(44);
   });
 
-  test("the sidebar is the kit's AppShell: groups, counts in their tones, the fleet line, and a 52 px top bar", async ({
+  test("the sidebar is the kit's AppShell: sections, counts in their tones, the fleet line, and a 52 px top bar", async ({
     page,
     member,
   }) => {
@@ -215,69 +214,31 @@ test.describe("shell", () => {
     const sidebar = page.getByRole("navigation", { name: "Điều hướng chính" });
     const expected = [
       "nav-home",
-      "nav-today",
       "nav-inbox",
-      "nav-chats",
-      "nav-systems",
-      "nav-kg",
       "nav-overview",
-      "nav-signals",
-      "nav-problems",
-      "nav-opportunities",
       "nav-goals",
-      "nav-plans",
-      "nav-runs",
-      "nav-loop",
-      "nav-mergeQueue",
-      "nav-releases",
-      "nav-cronJobs",
-      "nav-insights",
-      "nav-curator",
+      "nav-work",
+      "nav-knowledge",
       "nav-agents",
-      "nav-memories",
-      "nav-rules",
-      "nav-skills",
-      "nav-browser",
       "nav-plugins",
-      "nav-workers",
-      "nav-org",
-      "nav-myMemories",
-      "nav-globalSkills",
-      "nav-market",
-      "nav-secrets",
-      "nav-accounts",
     ];
     const links = sidebar.getByRole("link", { includeHidden: true });
     await expect(links).toHaveCount(expected.length);
     const order = await links.evaluateAll((items) => items.map((link) => link.getAttribute("data-testid")));
     expect(order).toEqual(expected);
-    await expect(sidebar.getByRole("link")).toHaveCount(24);
-    const folds = sidebar.locator('[data-testid^="nav-group-"]');
-    expect(await folds.evaluateAll((items) => items.map((fold) => fold.getAttribute("data-testid")))).toEqual([
-      "nav-group-business",
-      "nav-group-development",
-      "nav-group-improvement",
-      "nav-group-knowledge",
-      "nav-group-settings",
-    ]);
-    await sidebar.getByTestId("nav-group-improvement").click();
-    await expect(sidebar.getByTestId("nav-curator")).toBeVisible();
-    await page.reload();
-    await expect(sidebar.getByTestId("nav-group-improvement")).toHaveAttribute("aria-expanded", "true");
-    await sidebar.getByTestId("nav-group-improvement").click();
-    await expect(sidebar.getByTestId("nav-curator")).toBeHidden();
+    await expect(page.getByTestId("section-tabs")).toHaveAttribute("data-section", "work");
     await expect(page.getByTestId("brand")).toHaveText("Evo Agent Hub");
 
     await expect(page.getByTestId("nav-inbox-count")).toHaveText("1");
     await expect(page.getByTestId("nav-inbox")).toHaveAccessibleName("Inbox, 1 quyết định hoặc đề xuất chờ bạn trả lời");
-    await expect(page.getByTestId("nav-runs-count")).toHaveText("1");
-    await expect(page.getByTestId("nav-runs")).toHaveAccessibleName("Run, 1 run đang hoạt động");
+    await expect(page.getByTestId("nav-work-count")).toHaveText("1");
+    await expect(page.getByTestId("nav-work")).toHaveAccessibleName("Công việc, 1 run đang hoạt động");
 
-    await expect(page.getByTestId("nav-runs")).toHaveAttribute("aria-current", "page");
-    const active = await itemColours(page, "nav-runs");
+    await expectNavCurrent(page, "nav-runs");
+    const active = await itemColours(page, "nav-work");
     expect(active.background).toBe(active.selected);
     expect(active.icon).toBe(active.brand);
-    const idle = await itemColours(page, "nav-plans");
+    const idle = await itemColours(page, "nav-knowledge");
     expect(idle.icon).toBe(idle.muted);
 
     const fleet = page.getByTestId("fleet-line");
@@ -303,6 +264,5 @@ test.describe("shell", () => {
 
     await fleet.click();
     await expect(page).toHaveURL(/\/workers$/);
-    await expect(page.getByTestId("nav-workers")).toHaveAttribute("aria-current", "page");
   });
 });

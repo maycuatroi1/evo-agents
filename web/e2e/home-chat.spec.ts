@@ -143,9 +143,12 @@ test("home rail lists the agent's tasks", async ({ page, member }) => {
   await open(page, `/?agent=${system.lead}`);
   await expect(rail(page)).toHaveAttribute("data-agent", system.lead);
   await expect(page.getByTestId("top-bar")).toHaveCount(0);
-  await expect(page.locator('[data-slot="sidebar-container"]')).toHaveCount(0);
-  for (const testId of ["home-menu", "home-new-task", "home-rail-search", "home-rail-direct", "palette-trigger", "inbox-bell", "chat-home-today", "user-menu"]) {
+  await expect(page.locator('[data-slot="sidebar-container"]')).toBeVisible();
+  for (const testId of ["home-new-task", "home-rail-search", "home-rail-direct", "palette-trigger", "inbox-bell", "chat-home-today"]) {
     await expect(rail(page).getByTestId(testId), testId).toBeVisible();
+  }
+  for (const testId of ["home-menu", "user-menu"]) {
+    await expect(rail(page).getByTestId(testId), testId).toBeHidden();
   }
 
   await expect(rail(page).getByTestId("home-task")).toHaveCount(3);
@@ -176,14 +179,16 @@ test("home rail lists the agent's tasks", async ({ page, member }) => {
   await expect(rail(page).getByTestId("home-task")).toHaveCount(0);
   await expect(rail(page).getByTestId("home-rail-empty")).toBeVisible();
 
+  await page.setViewportSize({ width: 1000, height: 900 });
+  await expect(rail(page).getByTestId("home-menu")).toBeVisible();
   await page.keyboard.press("ControlOrMeta+b");
   const sheet = page.getByRole("dialog");
-  await expect(sheet.getByTestId("nav-today")).toBeVisible();
+  await expect(sheet.getByTestId("nav-inbox")).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(sheet).toBeHidden();
   await rail(page).getByTestId("home-menu").click();
-  await sheet.getByTestId("nav-today").click();
-  await expect(page).toHaveURL(/\/today$/);
+  await sheet.getByTestId("nav-inbox").click();
+  await expect(page).toHaveURL(/\/inbox$/);
   await expect(page.getByTestId("top-bar")).toBeVisible();
 });
 

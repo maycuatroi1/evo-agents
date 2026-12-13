@@ -3,7 +3,7 @@ import type { Locator, Page } from "@playwright/test";
 import { createAgentByApi } from "./support/agents";
 import { expect, isDeployed, test } from "./support/fixtures";
 import { HubAdmin, uniqueName } from "./support/hub";
-import { revealNavItem } from "./support/nav";
+import { expectNavCurrent, openNav } from "./support/nav";
 import { open } from "./support/plans";
 import { bumpAgentByApi, chainSpec, putSystemByApi, systemOf, systemPath, systemsPath } from "./support/systems";
 
@@ -50,11 +50,10 @@ test("an admin creates a system from the nav at once, renames it, adds two agent
   await createAgentByApi(me, project, { handle: billing, name: "Billing", permissions: {} });
 
   await open(page, `/p/${project}`);
-  await revealNavItem(page, "nav-systems");
-  await page.getByTestId("nav-systems").click();
+  await openNav(page, "nav-systems");
   await page.waitForURL(`**${systemsPath(project)}`);
   await expect(main(page).getByRole("heading", { level: 1, name: "Agent systems" })).toBeVisible();
-  await expect(page.getByTestId("nav-systems")).toHaveAttribute("aria-current", "page");
+  await expectNavCurrent(page, "nav-systems");
   await expect(main(page).getByTestId("systems-empty")).toBeVisible();
 
   await main(page).getByTestId("systems-new").first().click();
@@ -120,6 +119,7 @@ test("dragging from an agent's handle offers only the nodes an edge fits, and dr
   spec.nodes.push({ id: back, kind: "agent", profile: back, version: second.version, position: { x: 300, y: 260 } });
   spec.nodes.push({ id: "curator", kind: "curator", position: { x: 0, y: 260 } });
   await putSystemByApi(me, project, "drag", spec);
+  await page.setViewportSize({ width: 1280, height: 900 });
   await open(page, systemPath(project, "drag"));
   await designerAt(page, 1);
 

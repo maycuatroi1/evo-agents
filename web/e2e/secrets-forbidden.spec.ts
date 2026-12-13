@@ -123,7 +123,7 @@ test("a hub admin sees only their own secrets and not the credentials of another
 
   await signInAs(ADMIN_ACCOUNT);
   await page.goto("/secrets");
-  await expect(main(page).getByRole("heading", { level: 1, name: "Secrets" })).toBeVisible();
+  await expect(main(page).getByRole("heading", { level: 1, name: "Credentials" })).toBeVisible();
   const listed = await page.request.get("/v1/secrets");
   expect(listed.status()).toBe(200);
   const text = await listed.text();

@@ -5,7 +5,7 @@ import { agentPath, createAgentByApi, poolAccountsOf, putAgentAccountByApi } fro
 import { API_URL } from "./support/env";
 import { expect, isDeployed, type Member, test } from "./support/fixtures";
 import { uniqueName } from "./support/hub";
-import { revealNavItem } from "./support/nav";
+import { openNav } from "./support/nav";
 import { claimRun, dispatch, leaseCredentials, type LiveWorker, liveWorker, openRunDetails, runPath, seedRunPlan, startRun } from "./support/runs";
 import { FAKE_MODELS, providerKey, providersOf, putProviderByApi } from "./support/providers";
 import { putSecretByApi, recordResponses, secretsOf, secretValue } from "./support/secrets";
@@ -62,16 +62,15 @@ async function rateLimit(live: LiveWorker, runId: number, body: Record<string, u
   return response.json();
 }
 
-test("the sidebar leads to Accounts, which points to the Secrets page while there is none", async ({ page, member }) => {
+test("the avatar menu leads to Credentials, whose Secrets tab sits beside the accounts while there is none", async ({ page, member }) => {
   await member([{ role: "writer", maxLevel: "internal" }]);
-  await revealNavItem(page, "nav-accounts");
-  await page.getByTestId("nav-accounts").click();
-  await page.waitForURL("**/accounts");
-  await expect(page.getByRole("heading", { level: 1, name: "Accounts" })).toBeVisible();
-  await expect(page.getByTestId("nav-accounts")).toHaveAttribute("aria-current", "page");
+  await openNav(page, "nav-credentials");
+  await page.waitForURL("**/credentials");
+  await expect(page.getByRole("heading", { level: 1, name: "Credentials" })).toBeVisible();
   const empty = main(page).getByTestId("state-empty");
   await expect(empty).toContainText("No model account yet");
-  await expect(main(page).getByTestId("accounts-secrets-link")).toHaveAttribute("href", "/secrets");
+  await main(page).getByTestId("accounts-tab-secrets").click();
+  await expect(page).toHaveURL(/\/credentials\?tab=secrets$/);
 });
 
 test("Add Claude account signs in on claude.ai and keeps the token it buys, and Renew token takes a pasted token and keeps the bindings", async ({
@@ -279,7 +278,14 @@ test("the rotation policy of a project is set on the page and reset to the defau
     dialog.getByTestId("policy-dialog-save").click(),
   ]);
   expect(put.headers()["x-evo-csrf"]).toBeTruthy();
-  expect(put.postDataJSON()).toEqual({ strategy: "fill-first", cooldown_seconds: 1800, failover: false, max_failovers: 3 });
+  expect(put.postDataJSON()).toEqual({
+    strategy: "fill-first",
+    cooldown_seconds: 1800,
+    failover: false,
+    max_failovers: 3,
+    five_hour_ceiling_pct: 90,
+    hard_reserve_pct: 10,
+  });
   await expect(toast(page, `Policy for ${project} saved`)).toBeVisible();
   await expect(policy.getByTestId("policy-origin")).toHaveText("Yours");
   await expect(policy.getByTestId("policy-strategy-text")).toHaveText("Fill first");
@@ -316,7 +322,7 @@ test("the run page names the account a run took and the usage limit it moved on 
   await expect(card.getByTestId("run-accounts-link")).toHaveAttribute("href", "/accounts");
 
   await card.getByTestId("run-accounts-link").click();
-  await page.waitForURL("**/accounts");
+  await page.waitForURL("**/credentials");
   await expect(row(page, "claude-a").getByTestId("account-state")).toHaveAttribute("data-state", "cooling");
   await expect(row(page, "claude-a").getByTestId("account-cooling-until")).toBeVisible();
   await expect(row(page, "claude-b").getByRole("link", { name: `Open run #${run.id} of ${project}` })).toBeVisible();

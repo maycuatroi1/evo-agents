@@ -23,7 +23,6 @@ import {
 } from "./support/chats";
 import { expect, GITHUB_AVATARS, isDeployed, test } from "./support/fixtures";
 import { uniqueName } from "./support/hub";
-import { revealNavItem } from "./support/nav";
 import { open } from "./support/plans";
 import { runsOf } from "./support/runs";
 import { toast } from "./support/toast";
@@ -134,12 +133,9 @@ test("a member makes a chat, mentions its agent through the suggestions and foll
   const mai = await signedInPerson("mai", [project]);
   const live = await chatWorker(me, project, uniqueName("mini"), 1, handle);
 
-  await open(page, "/");
-  await revealNavItem(page, "nav-chats");
-  await page.getByTestId("nav-chats").click();
-  await page.waitForURL("**/chats");
+  await open(page, "/chats");
   await expect(main(page).getByRole("heading", { level: 1, name: "Chats" })).toBeVisible();
-  await expect(page.getByTestId("nav-chats")).toHaveAttribute("aria-current", "page");
+  await expect(page.getByTestId("nav-home")).toHaveAttribute("aria-current", "page");
   await expect(main(page).getByTestId("chats-empty")).toBeVisible();
 
   await main(page).getByTestId("chats-empty-new").click();
@@ -227,15 +223,15 @@ test("reactions: a member puts an emoji and takes it off, another's arrives live
   const hello = await sendByApi(mai, chat.id, "The docs are up for review.");
 
   await open(page, "/chats");
-  await expect(page.getByTestId("nav-chats-count")).toHaveText("1");
-  await expect(page.getByTestId("nav-chats")).toHaveAccessibleName("Chats, 1 unread chat message");
+  await expect(page.getByTestId("nav-home-count")).toHaveText("1");
+  await expect(page.getByTestId("nav-home")).toHaveAccessibleName("Home, 1 unread chat message");
   const row = main(page).locator(`[data-testid="chat-row"][data-chat-id="${chat.id}"]`);
   await expect(row).toHaveAttribute("data-unread", "1");
   await expect(row).toHaveAccessibleName("Docs week, 1 unread message");
   await row.click();
   await page.waitForURL(`**/chats/${chat.id}`);
   await expect(row).toHaveAttribute("data-unread", "0");
-  await expect(page.getByTestId("nav-chats-count")).toHaveCount(0);
+  await expect(page.getByTestId("nav-home-count")).toHaveCount(0);
   await expect.poll(async () => (await chatsOf(me)).find((item) => item.id === chat.id)?.unread).toBe(0);
 
   const message = messageOf(page, "The docs are up for review.");

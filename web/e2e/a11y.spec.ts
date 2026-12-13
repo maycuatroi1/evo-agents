@@ -389,7 +389,7 @@ const PAGES: Entry[] = [
     deployed: true,
     open: async ({ page }) => {
       await page.goto("/");
-      await page.getByTestId("user-menu").click();
+      await page.getByTestId("user-menu").filter({ visible: true }).click();
       await expect(page.getByTestId("user-menu-content")).toBeVisible();
     },
   },
@@ -1366,8 +1366,8 @@ const PAGES: Entry[] = [
       await open(page, `/p/${me.projects[0]}/runs`);
       await expect(page.getByTestId("palette-trigger-key")).toBeAttached();
       await expect(page.locator('#main [data-testid="runs-dispatch"] [data-shortcut="dispatch"]')).toBeVisible();
-      await page.getByTestId("nav-workers").hover();
-      await expect(page.locator('[data-testid="nav-workers"] [data-shortcut="goWorkers"]')).toBeVisible();
+      await page.getByTestId("nav-inbox").hover();
+      await expect(page.locator('[data-testid="nav-inbox"] [data-shortcut="goInbox"]')).toBeVisible();
       await expectNoSeriousViolations(page, "the keys beside their actions");
       await page.keyboard.press("Shift+Slash");
       await expect(page.getByTestId("shortcuts-dialog")).toBeVisible();

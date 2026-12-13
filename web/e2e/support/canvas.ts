@@ -43,7 +43,7 @@ export function baselinePath(project: string, number: number, slug = CANVAS_SLUG
 }
 
 export function signalsPath(project: string, query = ""): string {
-  return `/p/${project}/signals${query}`;
+  return `/p/${project}/goals?tab=signals${query.replace(/^\?/, "&")}`;
 }
 
 export async function enableCanvas(account: Account, project: string) {
