@@ -453,7 +453,7 @@ cost (its usage, as above) is counted on the model accounts the run took, and `c
 for a `service` account, which `account list` shows as `-` and `account show` leaves out; a run that took a Claude
 account and a GitLab token costs the Claude account alone. `runs_24h` and `runs_7d` count for every account.
 
-The web's Accounts page (next to Secrets in the sidebar) shows the same and edits weight, priority, pause and each
+The web's Accounts page (a tab of Credentials, in the avatar menu, next to Secrets) shows the same and edits weight, priority, pause and each
 project's policy; the run page shows the run's accounts and their failovers. Under the row of each Claude account, and
 of any account a run reported usage for, the page draws a bar per window the hub kept, as claude.ai's Usage page does:
 "Session (5 hours)" for `five_hour`, "Weekly, all models" for `seven_day`, "Weekly, Opus" for `seven_day_opus` (any

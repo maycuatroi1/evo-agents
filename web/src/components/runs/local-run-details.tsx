@@ -16,9 +16,11 @@ export function LocalRunDetails({ run, plan, step }: { run: Run; plan: ReactNode
         <Fact label={t("machine")} testId="run-machine">
           <Identifier value={run.machine ?? t("none")} />
         </Fact>
-        <Fact label={t("account")} testId="run-account">
-          <span className="font-mono text-xs">{run.claude_email ?? t("unknown")}</span>
-        </Fact>
+        {run.claude_email ? (
+          <Fact label={t("account")} testId="run-account">
+            <span className="font-mono text-xs">{run.claude_email}</span>
+          </Fact>
+        ) : null}
         {run.claude_profile ? (
           <Fact label={t("profile")} testId="run-claude-profile">
             <span className="font-mono text-xs">{run.claude_profile}</span>

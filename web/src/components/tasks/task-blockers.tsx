@@ -74,13 +74,13 @@ function BlockerLine({ project, task, blocker, writer }: { project: string; task
       </div>
       <p className="flex min-w-0 flex-wrap items-center gap-x-1.5 text-xs text-muted-foreground">
         <Waiting project={project} blocker={blocker} />
-        <span aria-hidden="true">·</span>
+        <span aria-hidden="true">-</span>
         <span>
           {t("since")} <When value={blocker.since} />
         </span>
         {blocker.set_by ? (
           <>
-            <span aria-hidden="true">·</span>
+            <span aria-hidden="true">-</span>
             <span>{t("setBy", { login: blocker.set_by })}</span>
           </>
         ) : null}

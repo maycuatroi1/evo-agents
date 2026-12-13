@@ -26,7 +26,8 @@ export function NightStrip({ project, status }: { project: string; status: Curat
   const night = status.night;
   const last = status.last_review_run;
   if (!night) return null;
-  const which = night.in_window ? t("tonight") : t("lastNight", { night: day(night.night) });
+  const paced = Boolean(status.charter?.pacing);
+  const which = night.in_window ? t(paced ? "thisPeriod" : "tonight") : t(paced ? "lastPeriod" : "lastNight", { night: day(night.night) });
   return (
     <MetricStrip
       label={t("label")}
@@ -34,7 +35,7 @@ export function NightStrip({ project, status }: { project: string; status: Curat
       metrics={[
         {
           id: "runs",
-          label: night.in_window ? t("runsTonight") : t("runsLast"),
+          label: t(night.in_window ? (paced ? "runsThisPeriod" : "runsTonight") : paced ? "runsLastPeriod" : "runsLast"),
           icon: Activity,
           live: night.active_run_id !== null,
           tone: night.active_run_id !== null ? "running" : undefined,

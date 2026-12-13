@@ -1308,7 +1308,6 @@
       "version": "Phiên bản {version}",
       "unset": "Chưa đặt",
       "formTitle": "Tên và màu",
-      "formDescription": "Token để trống giữ màu của hệ thiết kế.",
       "name": "Tên sản phẩm",
       "nameHint": "Để trống: dùng tên của web, {name}.",
       "nameInvalid": "Tối đa {max} ký tự, không xuống dòng và không có khoảng trắng ở hai đầu.",
@@ -2435,7 +2434,7 @@
       "visible": "{count, plural, =0 {Bạn chưa xem được node nào trong đồ thị này.} other {Bạn xem được # node trong đồ thị này, theo loại:}}",
       "byKind": "Số node theo loại",
       "nothingVisible": "Mọi node của đồ thị đều có nhãn cao hơn mức hiển thị của bạn.",
-      "seeLevels": "Xem thang nhãn của dự án",
+      "seeLevels": "Xem các mức nhãn của dự án",
       "count": "{count, plural, =0 {Không có kết quả} other {# kết quả}} cho “{query}”",
       "countKind": "Node {kind} khớp “{query}”: {count}",
       "emptyTitle": "Không có node nào khớp “{query}”",
@@ -4052,6 +4051,7 @@
       },
       "version": "v{version}",
       "everyPermission": "Mọi quyền",
+      "everyPermissionWarning": "Agent này không bị giới hạn: nó dùng được mọi credential, công cụ, skill, worker, model và runtime của dự án.",
       "limitsLabel": "Giới hạn:",
       "onlyDefault": "Hiện dự án mới có agent mặc định. Bấm Agent mới để tạo một agent có tên, chỉ dẫn và quyền hẹp hơn.",
       "more": "+{count}"
@@ -7297,7 +7297,6 @@
         "started": "Đăng ký lúc",
         "none": "Không có",
         "readOnly": "Phiên này chạy trên máy của chủ nó. Hub chỉ hiển thị: không điều khiển được từ đây, và câu trả lời cho câu hỏi của phiên đến với nó ở lượt kế tiếp.",
-        "unknown": "không rõ",
         "plan": "Plan",
         "step": "Bước"
       },
@@ -8996,7 +8995,7 @@
       "duty": "Ca đêm với tư cách {owner}, từ {start} đến {end} {timezone}",
       "paused": "{login} đã tạm dừng <ago></ago>",
       "pausedByHub": "Cầu dao đã tạm dừng <ago></ago>",
-      "dutyPaced": "Ca rải đều với tư cách {owner}, suốt {period} ngoài giờ nghỉ, {timezone}"
+      "dutyPaced": "Ca trải đều với tư cách {owner}, suốt {period} ngoài giờ nghỉ, {timezone}"
     },
     "pause": "Tạm dừng",
     "pausing": "Đang tạm dừng",
@@ -9042,6 +9041,10 @@
       "lastNight": "đêm {night}",
       "runsTonight": "Run đêm nay",
       "runsLast": "Run đêm qua",
+      "runsThisPeriod": "Run trong kỳ này",
+      "runsLastPeriod": "Run kỳ trước",
+      "thisPeriod": "kỳ này",
+      "lastPeriod": "kỳ {night}",
       "runsMeta": "trên tối đa {max} một đêm",
       "runsMetaLast": "trên tối đa {max}, {which}",
       "runsActive": "Run #{id} đang chạy",
@@ -9705,7 +9708,7 @@
         "stored": "{size} trong blob store, từ {source} trên các máy.",
         "since": "Phần đầu tiên lúc {at}.",
         "deleted": "{count} transcript đã bị admin hoặc hạn giữ xoá.",
-        "hidden": "Chỉ thành viên đọc được nhãn mặc định của dự án qua hub sink mới xem được dung lượng transcript.",
+        "hidden": "Chỉ thành viên đọc được nhãn mặc định của dự án qua kho của hub mới xem được dung lượng transcript.",
         "empty": "Hub chưa có transcript nào. Plugin evo-hub gửi transcript của mỗi phiên trong vòng một giờ sau khi phiên kết thúc."
       },
       "runs": {
@@ -9843,7 +9846,7 @@
       },
       "hidden": {
         "title": "Bạn không đọc được sức khoẻ của graph",
-        "description": "Chỉ thành viên có quyền đọc nhãn mặc định của dự án qua hub sink mới xem được, như số liệu đêm."
+        "description": "Chỉ thành viên có quyền đọc nhãn mặc định của dự án qua kho của hub mới xem được, như số liệu đêm."
       },
       "strip": {
         "label": "Sức khoẻ graph lúc này",
@@ -13075,9 +13078,9 @@
         "srs": "SRS"
       },
       "groupNote": {
-        "goal": "Cổng 1",
-        "canvas": "Cổng 2",
-        "policy": "Cổng 3",
+        "goal": "Bước 1 của Loop",
+        "canvas": "Bước 2 của Loop",
+        "policy": "Bước 3 của Loop",
         "exception": "Những gì Loop không tự giải được",
         "srs": "Việc duyệt trong chuỗi của Loop"
       },
@@ -14118,8 +14121,8 @@
       "not_installed": "Chưa cài",
       "installed": "Đã cài",
       "upgrade": "Có bản nâng cấp",
-      "in_image": "Có sẵn trong image",
-      "not_in_image": "Không có trong image",
+      "in_image": "Có sẵn cùng hub",
+      "not_in_image": "Không đi kèm hub",
       "needs_license": "Cần giấy phép",
       "unavailable": "Không dùng được"
     },
@@ -14382,14 +14385,14 @@
       "sourceHint": "Graph giữ các mục của tệp nén dưới upload.{source}. Tải lên lại với cùng tên sẽ thay thế chúng.",
       "sourceHintEmpty": "Để trống thì nguồn mang tên của tệp nén. Tải lên lại với cùng tên sẽ thay thế các mục của nó.",
       "label": "Nhãn",
-      "labelHint": "Mọi mục từ tệp nén mang nhãn này. Danh sách dừng ở nhãn cao nhất mà sink hub của dự án được phép.",
+      "labelHint": "Mọi mục từ tệp nén mang nhãn này. Danh sách dừng ở nhãn cao nhất mà kho của hub được phép.",
       "start": "Tải lên",
       "resume": "Tiếp tục tải lên",
       "resumeHint": "Trình duyệt này đã bắt đầu tải tệp này trước đó. Chỉ những phần hub còn thiếu được gửi."
     },
     "levels": {
       "notWriter": "Bạn đọc được graph của dự án này nhưng không thêm vào được. Admin dự án có thể cấp cho bạn quyền writer.",
-      "noHubSink": "Dự án này không có sink hub nên hub không giữ được tệp nén tải lên. Admin dự án có thể thêm một sink vào cấu hình knowledge của dự án."
+      "noHubSink": "Dự án này không có kho của hub nên hub không giữ được tệp nén tải lên. Admin dự án có thể thêm một kho vào cấu hình knowledge của dự án."
     },
     "progress": {
       "hashing": "Đang kiểm tra tệp: {read} trên {size}",

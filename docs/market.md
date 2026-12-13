@@ -92,10 +92,13 @@ the permissions the release asks for, its price and its status:
 | `not_installed` | a free isolated plugin this hub can install |
 | `installed` | installed here from this publisher |
 | `upgrade` | installed, and a newer release is out |
-| `in_image` | a core plugin in this hub's image: a project's admin enables it from the project's Plugins |
-| `not_in_image` | a core plugin this hub's image lacks |
+| `in_image` | a core plugin included with this hub: a project's admin enables it from the project's Plugins |
+| `not_in_image` | a core plugin this hub does not include |
 | `needs_license` | a paid plugin |
 | `unavailable` | its latest release does not read, or it has none |
+
+The web lists each plugin on one line in the catalog and shows the whole description on its page. One catalog serves a
+project: a plugin a hub admin limited to other projects does not appear in it (`docs/plugins.md`).
 
 ```sh
 evo-agents hub market list --search notes --industry education

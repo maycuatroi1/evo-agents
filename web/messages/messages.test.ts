@@ -49,7 +49,7 @@ describe("messages", () => {
   it("has no empty text and no middle dot used as a separator", () => {
     for (const [key, text] of [...viLeaves, ...enLeaves]) {
       expect(text.trim(), key).not.toBe("");
-      expect(text, key).not.toContain("·");
+      expect(text, key).not.toContain("\u00b7");
     }
   });
 

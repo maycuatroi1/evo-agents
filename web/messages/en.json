@@ -1308,7 +1308,6 @@
       "version": "Version {version}",
       "unset": "Not set",
       "formTitle": "Name and colours",
-      "formDescription": "A token left empty keeps the colour of the design system.",
       "name": "Product name",
       "nameHint": "Empty: the web's own name, {name}.",
       "nameInvalid": "At most {max} characters, with no line break and no space at either end.",
@@ -2435,7 +2434,7 @@
       "visible": "{count, plural, =0 {You cannot see any node of this graph yet.} one {You can see # node of this graph, by kind:} other {You can see # nodes of this graph, by kind:}}",
       "byKind": "Nodes by kind",
       "nothingVisible": "Every node of the graph is labelled above your visibility.",
-      "seeLevels": "See the project's label ladder",
+      "seeLevels": "See the project's label levels",
       "count": "{count, plural, =0 {No results} one {# result} other {# results}} for “{query}”",
       "countKind": "{kind} nodes matching “{query}”: {count}",
       "emptyTitle": "No node matches “{query}”",
@@ -4052,6 +4051,7 @@
       },
       "version": "v{version}",
       "everyPermission": "Every permission",
+      "everyPermissionWarning": "This agent has no limit: it can use every credential, tool, skill, worker, model and runtime of the project.",
       "limitsLabel": "Limits:",
       "onlyDefault": "Only the project's default agent so far. New agent gives one a name, instructions and narrower permissions.",
       "more": "+{count}"
@@ -7297,7 +7297,6 @@
         "started": "Registered",
         "none": "None",
         "readOnly": "This session runs on a machine of its owner. The hub only shows it: it takes no control from here, and an answer to its question reaches it at its next turn.",
-        "unknown": "unknown",
         "plan": "Plan",
         "step": "Step"
       },
@@ -8996,7 +8995,7 @@
       "duty": "Night shift as {owner}, {start} to {end} {timezone}",
       "paused": "Paused by {login} <ago></ago>",
       "pausedByHub": "Paused by the circuit breaker <ago></ago>",
-      "dutyPaced": "Paced shift as {owner}, through the {period} outside quiet hours, {timezone}"
+      "dutyPaced": "Spread shift as {owner}, through the {period} outside quiet hours, {timezone}"
     },
     "pause": "Pause",
     "pausing": "Pausing",
@@ -9042,6 +9041,10 @@
       "lastNight": "the night of {night}",
       "runsTonight": "Runs tonight",
       "runsLast": "Runs last night",
+      "runsThisPeriod": "Runs this period",
+      "runsLastPeriod": "Runs last period",
+      "thisPeriod": "this period",
+      "lastPeriod": "the period of {night}",
       "runsMeta": "of {max} a night",
       "runsMetaLast": "of {max}, {which}",
       "runsActive": "Run #{id} in flight",
@@ -9705,7 +9708,7 @@
         "stored": "{size} in the blob store, of {source} on the machines.",
         "since": "First part {at}.",
         "deleted": "{count, plural, one {# deleted by an admin or the retention.} other {# deleted by an admin or the retention.}}",
-        "hidden": "The transcripts' usage is for members who read the project's default label through its hub sink.",
+        "hidden": "The transcripts' usage is for members who read the project's default label through the hub's store.",
         "empty": "No transcript on the hub yet. The evo-hub plugin sends each session's transcript within an hour of its end."
       },
       "runs": {
@@ -9843,7 +9846,7 @@
       },
       "hidden": {
         "title": "The graph's health is not yours to read",
-        "description": "It is for members whose grant reaches the project's default label through its hub sink, as the night's figures are."
+        "description": "It is for members whose grant reaches the project's default label through the hub's store, as the night's figures are."
       },
       "strip": {
         "label": "The graph's health now",
@@ -13075,9 +13078,9 @@
         "srs": "SRS"
       },
       "groupNote": {
-        "goal": "Gate 1",
-        "canvas": "Gate 2",
-        "policy": "Gate 3",
+        "goal": "Step 1 of the Loop",
+        "canvas": "Step 2 of the Loop",
+        "policy": "Step 3 of the Loop",
         "exception": "What the Loop could not settle",
         "srs": "Reviews in the Loop's chain"
       },
@@ -14118,8 +14121,8 @@
       "not_installed": "Not installed",
       "installed": "Installed",
       "upgrade": "Upgrade available",
-      "in_image": "In the image",
-      "not_in_image": "Not in the image",
+      "in_image": "Included with the hub",
+      "not_in_image": "Not included with the hub",
       "needs_license": "Needs a license",
       "unavailable": "Unavailable"
     },
@@ -14382,14 +14385,14 @@
       "sourceHint": "The graph keeps the archive's items under upload.{source}. Uploading again under the same name replaces them.",
       "sourceHintEmpty": "Left empty, the source is named after the archive. Uploading again under the same name replaces its items.",
       "label": "Label",
-      "labelHint": "Every item from the archive carries this label. The list stops at the highest label the project's hub sink clears.",
+      "labelHint": "Every item from the archive carries this label. The list stops at the highest label the project's hub store clears.",
       "start": "Upload",
       "resume": "Resume upload",
       "resumeHint": "This browser started uploading this file before. Only the parts the hub lacks are sent."
     },
     "levels": {
       "notWriter": "You can read this project's graph but not add to it. A project admin can make you a writer.",
-      "noHubSink": "This project has no hub sink, so the hub cannot hold an uploaded archive. A project admin can add one to the project's knowledge config."
+      "noHubSink": "This project has no hub store, so the hub cannot hold an uploaded archive. A project admin can add one to the project's knowledge config."
     },
     "progress": {
       "hashing": "Checking the file: {read} of {size}",
@@ -14464,7 +14467,7 @@
       "name": "Project name",
       "nameHint": "Lowercase letters, digits and dashes, starting with a letter or digit.",
       "nameInvalid": "Use lowercase letters, digits and dashes, starting with a letter or digit, up to 100 characters.",
-      "labelHint": "Every item from the archive carries this label. The new project's hub sink clears it.",
+      "labelHint": "Every item from the archive carries this label. The new project's hub store clears it.",
       "create": "Create project and upload",
       "done": "Project {name} is created and its archive is on the hub.",
       "open": "Open the project's uploads",

@@ -7,7 +7,7 @@ import { type FormEvent, useId, useState } from "react";
 import { InlineError, useWriteFailure } from "@/components/feedback/notice";
 import { notify } from "@/components/feedback/toast";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { BRAND_TOKENS, type BrandToken, THEMES, type Theme } from "@/lib/hub-settings";
@@ -89,7 +89,6 @@ export function BrandingForm({ layer, defaultName }: { layer: SettingsLayer; def
         <CardTitle>
           <h2 id={`${ids}-title`}>{t("formTitle")}</h2>
         </CardTitle>
-        <CardDescription>{t("formDescription")}</CardDescription>
       </CardHeader>
       <CardContent className="min-w-0">
         <form

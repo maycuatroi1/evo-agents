@@ -70,7 +70,7 @@ export function LevelLine({ of, seat }: { of: OrgUnit | OrgSeat; seat?: OrgSeat 
         {t("effective", { level: of.effective })}
       </span>
       <span>{sourceText(of.source, seat)}</span>
-      <span aria-hidden="true">·</span>
+      <span aria-hidden="true">-</span>
       <span data-testid="org-ceiling">{of.ceiling ? t("ceiling", { level: of.ceiling }) : t("noCeiling")}</span>
     </span>
   );
@@ -166,7 +166,7 @@ export function SeatRow({ seat }: { seat: OrgSeat }) {
           ) : null}
           {stop ? <StopFlag stop={stop} testId="org-seat-stopped" /> : null}
         </div>
-        {details.length > 0 ? <p className="text-xs text-pretty text-muted-foreground [overflow-wrap:anywhere]">{details.join(" · ")}</p> : null}
+        {details.length > 0 ? <p className="text-xs text-pretty text-muted-foreground [overflow-wrap:anywhere]">{details.join(", ")}</p> : null}
         <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
           <LevelLine of={seat} seat={seat} />
           {seat.login ? <RunsLink login={seat.login} /> : null}

@@ -17,7 +17,7 @@ type Props = { entries: ServiceEntry[]; shared: Set<string>; now: number } & Act
 function GroupCell({ entry, open, onToggle }: { entry: ServiceEntry; open: boolean; onToggle: () => void }) {
   const t = useTranslations("accounts");
   const name = t(`providers.${entry.provider}`);
-  const sub = entry.accounts.map((account) => account.env_var).join(" · ");
+  const sub = entry.accounts.map((account) => account.env_var).join(", ");
   return (
     <div className="flex min-w-0 items-center gap-2.5">
       <ProviderLogo provider={entry.provider} />

@@ -57,3 +57,6 @@ The fixes:
   hop toggle and relation filters are 44 px tall, and each neighbour's open link has a 44 px hit area.
 - The h1 of the sign-in page and of the invite page take the page-title role.
 - `web/e2e/demo/screenshots.shots.ts` shows a plan's graph from the top of its card on a phone.
+- No page puts a middle dot between two facts: the account rows, the seat line, provenance and task blockers join them
+  with commas or a hyphen. The agent list marks an agent with no limit ("Every permission") with a warning icon and
+  a title that says it reaches every credential, tool, skill, worker, model and runtime of the project.

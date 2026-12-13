@@ -39,7 +39,7 @@ export function AccountCell({ account, ranked, shared = false }: { account: Acco
   const t = useTranslations("accounts");
   const sub = [t(`providers.${account.provider}`), account.env_var, ranked ? t("rank", { weight: account.weight, priority: account.priority }) : null]
     .filter(Boolean)
-    .join(" · ");
+    .join(", ");
   return (
     // The name is what a row is read by: its column keeps room for it (CellMain alone adds no width to the table).
     <div className="flex min-w-48 items-center gap-2.5 sm:min-w-60">

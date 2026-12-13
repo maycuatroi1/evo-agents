@@ -59,7 +59,7 @@ export function ProvenanceLine({
     >
       {parts.map((part, index) => (
         <span key={index} className="inline-flex items-center gap-1.5">
-          {index > 0 ? <span aria-hidden="true">·</span> : null}
+          {index > 0 ? <span aria-hidden="true">-</span> : null}
           {part}
         </span>
       ))}

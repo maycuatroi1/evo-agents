@@ -36,7 +36,7 @@ function EventItem({ event }: { event: RunAccountEvent }) {
     <li className="flex items-start gap-2 text-xs" data-testid="run-account-event" data-action={event.action}>
       <Icon className={event.action === "stop" ? "mt-0.5 size-3.5 shrink-0 text-danger" : "mt-0.5 size-3.5 shrink-0 text-attention"} aria-hidden="true" />
       <span className="min-w-0 text-pretty text-muted-foreground [overflow-wrap:anywhere]">
-        <When at={event.at} /> · {t.rich(event.action, { ...names, b: STRONG })}
+        <When at={event.at} /> - {t.rich(event.action, { ...names, b: STRONG })}
         {event.cooldown_until ? <> {t.rich("cooling", { time: () => <When at={event.cooldown_until ?? ""} /> })}</> : null}
       </span>
     </li>
@@ -59,7 +59,7 @@ function AccountItem({ taken }: { taken: RunAccount }) {
         </Badge>
       </div>
       <p className="text-xs text-pretty text-muted-foreground [overflow-wrap:anywhere]">
-        <span className="font-mono">{taken.env_var}</span> · {t.rich("chosen", { time: () => <When at={taken.chosen_at} /> })}
+        <span className="font-mono">{taken.env_var}</span> - {t.rich("chosen", { time: () => <When at={taken.chosen_at} /> })}
       </p>
       {taken.events.length > 0 ? (
         <ol className="flex flex-col gap-1.5" data-testid="run-account-events">

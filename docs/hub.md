@@ -22,7 +22,16 @@ The browser then sees the API on the web's own origin, and the session cookie re
 
 The web reads the API only through a client generated from its OpenAPI document (`pnpm gen:api`, below), with the
 session cookie. From 0.6.0 it follows the evo-agents hub UI kit, in light and dark; `web/DESIGN.md` describes the
-design and `web/README.md` how to run and test it. The pages that read a route of their own:
+design and `web/README.md` how to run and test it.
+
+The sidebar is Home and Inbox, then the project's Overview, Goals, Work, Delivery, Knowledge, Agents, Apps and, for
+project admins, Project settings. Work, Knowledge, Agents and Goals open their pages as tabs above the content, and a
+plugin's pages join the tabs of the area its manifest names. Workers, Credentials (Accounts and Secrets are its tabs) and
+the other personal pages are in the avatar menu; Administration shows for hub admins only. Merge queue, Releases, Cron
+jobs, Curator, Browser and the SRS pages stay out of the menu until the project sets them up
+(`GET /v1/projects/{project}/setup`, booleans only), and a page already open stays in it. The project's Overview shows
+its state; its configuration is in Project settings. Show sandbox in the avatar menu brings the flagged items back
+(Sandbox, below). An old route redirects to its page and keeps its query. The pages that read a route of their own:
 
 | Page | What it shows | Route |
 | --- | --- | --- |
