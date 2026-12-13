@@ -298,7 +298,7 @@ function DeleteSecret({ secret, open, onOpenChange }: { secret: Secret | null; o
   );
 }
 
-export function SecretsPage({ initialError }: { initialError: ApiErrorInfo | null }) {
+export function SecretsPage({ initialError, embedded = false }: { initialError: ApiErrorInfo | null; embedded?: boolean }) {
   const t = useTranslations("secrets");
   const state = useHubQuery(secretsQuery(browserApi), initialError);
   const [editing, setEditing] = useState<{ open: boolean; secret: Secret | null }>({ open: false, secret: null });
@@ -312,17 +312,29 @@ export function SecretsPage({ initialError }: { initialError: ApiErrorInfo | nul
 
   return (
     <>
-      <PageHeader
-        title={t("title")}
-        tags={secrets ? <Badge variant="secondary">{t("count", { count: secrets.length })}</Badge> : null}
-        actions={
+      {embedded ? (
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+          <p className="text-[13px] leading-[18px] text-pretty text-muted-foreground" data-testid="secrets-list-summary">
+            {secrets && secrets.length > 0 ? t("listSummary", { count: secrets.length }) : null}
+          </p>
           <Button onClick={add} data-testid="secrets-add">
             <Plus aria-hidden="true" />
             {t("addButton")}
           </Button>
-        }
-        sub={secrets && secrets.length > 0 ? <span data-testid="secrets-list-summary">{t("listSummary", { count: secrets.length })}</span> : null}
-      />
+        </div>
+      ) : (
+        <PageHeader
+          title={t("title")}
+          tags={secrets ? <Badge variant="secondary">{t("count", { count: secrets.length })}</Badge> : null}
+          actions={
+            <Button onClick={add} data-testid="secrets-add">
+              <Plus aria-hidden="true" />
+              {t("addButton")}
+            </Button>
+          }
+          sub={secrets && secrets.length > 0 ? <span data-testid="secrets-list-summary">{t("listSummary", { count: secrets.length })}</span> : null}
+        />
+      )}
       <QueryView state={state} loading={<TableSkeleton rows={4} />}>
         {(list) =>
           list.length === 0 ? (

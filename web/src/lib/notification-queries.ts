@@ -30,7 +30,6 @@ export const notificationKeys = {
   pushConfig: ["push", "config"] as const,
   devices: ["me", "push", "devices"] as const,
   today: ["me", "today"] as const,
-  attention: ["me", "notifications", "attention"] as const,
 };
 
 export const notificationSettingsQuery = (api: ApiSource) =>
@@ -99,12 +98,3 @@ export async function markTodaySeen(api: ApiClient, seenAt: string): Promise<str
   const moved = await call(api.POST("/v1/me/today/seen", { body: { seen_at: seenAt }, headers }));
   return moved.seen_at;
 }
-
-export const attentionQuery = (api: ApiSource, seen: () => string | null) =>
-  queryOptions({
-    queryKey: notificationKeys.attention,
-    queryFn: ({ signal }) => {
-      const since = seen();
-      return call(api().GET("/v1/me/notifications/attention", { params: { query: since ? { since } : {} }, signal }));
-    },
-  });

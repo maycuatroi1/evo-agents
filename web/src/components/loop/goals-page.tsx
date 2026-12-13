@@ -57,7 +57,7 @@ function GoalsTable({ project, rows }: { project: string; rows: Row[] }) {
           return (
             <div className="flex min-w-0 items-center gap-3">
               <GoalProgress metric={goal.metric} figure={figure} />
-              {goal.metric ? <ReachedBadge figure={figure} /> : null}
+              {goal.metric && goal.status !== "closed" ? <ReachedBadge figure={figure} /> : null}
             </div>
           );
         },

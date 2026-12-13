@@ -57,6 +57,14 @@ export function attentionItems(overview: AdminOverview): Attention[] {
   return items.sort((a, b) => TONE_ORDER[a.tone] - TONE_ORDER[b.tone]);
 }
 
+export function attentionKey(item: Attention): string {
+  return item.kind === "builds" ? `builds-${item.builds.project}` : item.kind;
+}
+
+export function splitAttention(items: readonly Attention[]): { pressing: Attention[]; information: Attention[] } {
+  return { pressing: items.filter((item) => item.tone !== "neutral"), information: items.filter((item) => item.tone === "neutral") };
+}
+
 export function grantTotal(grants: { admins: number; writers: number; readers: number }): number {
   return grants.admins + grants.writers + grants.readers;
 }

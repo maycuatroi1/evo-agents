@@ -4,8 +4,9 @@ import { Activity, CircleCheck, CircleX, Clock, MessageSquare } from "lucide-rea
 import { useFormatter, useTranslations } from "next-intl";
 
 import { type Metric, MetricStrip, QuietLine } from "@/components/data/metric-strip";
+import { useNeedsYou } from "@/components/shell/nav-counts";
 
-import { decisionsForYou, hasWork, lastFailed, oldestQueued, type Overview, runningRuns, utcDay } from "./model";
+import { decisionsForYou, hasWork, lastFailed, oldestQueued, type Overview, runningRuns, runPlace, utcDay } from "./model";
 import { Relative } from "./parts";
 
 export function HomeMetrics({ overview }: { overview: Overview }) {
@@ -13,6 +14,7 @@ export function HomeMetrics({ overview }: { overview: Overview }) {
   const format = useFormatter();
   const { counts } = overview;
   const mine = decisionsForYou(overview);
+  const waiting = useNeedsYou() ?? counts.waiting_on_you;
   const running = runningRuns(overview);
   const queued = oldestQueued(overview);
   const failed = lastFailed(overview);
@@ -37,7 +39,7 @@ export function HomeMetrics({ overview }: { overview: Overview }) {
       icon: MessageSquare,
       tone: "attention",
       inFlight: true,
-      value: counts.waiting_on_you,
+      value: waiting,
       meta: mine[0] ? t.rich("waitingMeta", { run: mine[0].run_id, time: () => <Relative value={mine[0].asked_at} /> }) : t("waitingNone"),
     },
     {
@@ -50,8 +52,8 @@ export function HomeMetrics({ overview }: { overview: Overview }) {
       value: counts.running,
       meta: firstRunning
         ? counts.running > 1
-          ? t("runningMetaMore", { run: firstRunning.id, worker: firstRunning.worker ?? "-", more: counts.running - 1 })
-          : t("runningMeta", { run: firstRunning.id, worker: firstRunning.worker ?? "-" })
+          ? t("runningMetaMore", { run: firstRunning.id, worker: runPlace(firstRunning) ?? "-", more: counts.running - 1 })
+          : t("runningMeta", { run: firstRunning.id, worker: runPlace(firstRunning) ?? "-" })
         : t("runningNone"),
     },
     {
@@ -73,7 +75,9 @@ export function HomeMetrics({ overview }: { overview: Overview }) {
         ? failed.error
           ? t("failedMeta", { run: failed.id, error: failed.error })
           : t("failedMetaPlain", { run: failed.id, project: failed.project })
-        : t("failedNone"),
+        : counts.failed_7d > 0
+          ? t("failedOlder")
+          : t("failedNone"),
     },
   ];
   return (

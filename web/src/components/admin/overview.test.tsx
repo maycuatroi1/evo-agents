@@ -105,7 +105,8 @@ describe("the overview page", () => {
     expect(within(strip).getByTestId("summary-tokens-value")).toHaveTextContent("1.234");
     expect(within(strip).getByTestId("summary-storage-value")).toHaveTextContent("1,5 GB");
     expect(within(strip).getByTestId("summary-tokens")).toHaveTextContent("3 token hết hạn trong 14 ngày tới");
-    expect(within(strip).getByTestId("summary-workers")).toHaveTextContent("1 offline");
+    expect(within(strip).getByTestId("summary-workers")).toHaveTextContent("1 trên 3 đang offline");
+    expect(within(strip).getByTestId("summary-workers-value")).toHaveTextContent("2");
     const links = Object.fromEntries(
       ["members", "tokens", "workers", "storage", "audit"].map((id) => [id, within(strip).getByTestId(`summary-${id}-link`).getAttribute("href")]),
     );
@@ -122,6 +123,10 @@ describe("the overview page", () => {
     const attention = screen.getByTestId("admin-attention");
     expect(within(attention).getByRole("heading", { level: 2, name: "Cần xử lý" })).toBeInTheDocument();
     expect(within(attention).getByTestId("admin-attention-count")).toHaveTextContent("3");
+    const pressing = within(attention).getByRole("list", { name: "Cần xử lý" });
+    expect(within(pressing).getAllByTestId("attention-item")).toHaveLength(3);
+    expect(within(attention).getByTestId("admin-information")).toHaveTextContent("Build mới nhất #41 đã thành công");
+    expect(within(attention).getByTestId("admin-information-title")).toHaveTextContent("4 mục để biết");
     const rows = within(attention).getAllByTestId("attention-item");
     expect(rows.map((row) => row.dataset.kind)).toEqual(["builds", "offline", "expiring", "builds", "unused", "notSignedIn", "deletions"]);
     expect(rows[0]).toHaveTextContent("2 lần build đồ thị lỗi ở evo-agents");

@@ -1,21 +1,11 @@
 "use client";
 
-import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { usePathname } from "next/navigation";
+import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useSyncExternalStore } from "react";
 
-import { browserApi } from "@/lib/api/browser";
-import {
-  INBOX_SEEN_KEY,
-  readInboxSeen,
-  readShowCount,
-  setAppBadge,
-  setFaviconDot,
-  TAB_COUNT_EVENT,
-  titleWithCount,
-  writeInboxSeen,
-} from "@/lib/attention-badge";
-import { attentionQuery, notificationKeys } from "@/lib/notification-queries";
+import { readShowCount, setAppBadge, setFaviconDot, TAB_COUNT_EVENT, titleWithCount } from "@/lib/attention-badge";
+
+import { refreshNeedsYou, useNeedsYou } from "./nav-counts";
 
 export const HIDDEN_REFRESH_MS = 60_000;
 const VISIBLE_REFRESH_MS = 10_000;
@@ -34,30 +24,16 @@ export function useShowCount(): boolean {
 }
 
 export function useAttentionBadge(): void {
-  const pathname = usePathname();
   const enabled = useShowCount();
   const queryClient = useQueryClient();
-  const { data, dataUpdatedAt } = useQuery({
-    ...attentionQuery(browserApi, readInboxSeen),
-    refetchInterval: () => (typeof document !== "undefined" && document.hidden ? HIDDEN_REFRESH_MS : VISIBLE_REFRESH_MS), // no document while the server renders
-    refetchIntervalInBackground: true,
-  });
-  const count = enabled ? (data?.count ?? 0) : 0;
-
-  // The Inbox is open: what came before this moment is seen, and the count is asked again without it.
-  const inbox = pathname === "/inbox";
-  useEffect(() => {
-    if (inbox) void queryClient.invalidateQueries({ queryKey: notificationKeys.attention });
-  }, [inbox, queryClient]);
-  useEffect(() => {
-    if (inbox) writeInboxSeen();
-  }, [inbox, dataUpdatedAt]);
+  const needsYou = useNeedsYou(() => (typeof document !== "undefined" && document.hidden ? HIDDEN_REFRESH_MS : VISIBLE_REFRESH_MS)); // no document while the server renders
+  const count = enabled ? (needsYou ?? 0) : 0;
 
   useEffect(() => {
     const worker = navigator.serviceWorker;
     if (!worker) return;
     const onMessage = (event: MessageEvent) => {
-      if (event.data?.type === "attention") void queryClient.invalidateQueries({ queryKey: notificationKeys.attention });
+      if (event.data?.type === "attention") void refreshNeedsYou(queryClient);
     };
     worker.addEventListener("message", onMessage);
     return () => worker.removeEventListener("message", onMessage);
@@ -81,12 +57,4 @@ export function useAttentionBadge(): void {
     void setFaviconDot(count > 0);
     void setAppBadge(count);
   }, [count]);
-
-  useEffect(() => {
-    const onStorage = (event: StorageEvent) => {
-      if (event.key === INBOX_SEEN_KEY) void queryClient.invalidateQueries({ queryKey: notificationKeys.attention });
-    };
-    window.addEventListener("storage", onStorage);
-    return () => window.removeEventListener("storage", onStorage);
-  }, [queryClient]);
 }

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from datetime import datetime, timedelta
 
-from sqlalchemy import BigInteger, any_, delete, func, literal, select, true, tuple_
+from sqlalchemy import BigInteger, any_, delete, func, literal, select, true, tuple_, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncConnection
 
@@ -87,12 +87,26 @@ async def owner_ids(conn: AsyncConnection, logins: set[str]) -> dict[str, int]:
     return dict((await conn.execute(found)).all())
 
 
-async def end_stops(conn: AsyncConnection, going: set[tuple[str, int]]) -> int:
+async def settle_stops(
+    conn: AsyncConnection,
+    present: set[tuple[str, int]],
+    stopping: set[tuple[str, int]],
+    now: datetime,
+    stable: timedelta,
+) -> list[tuple[str, int, str]]:
     stops = tables.machine_stops
-    ended = delete(stops)
-    if going:
-        ended = ended.where(tuple_(stops.c.machine, stops.c.owner_id).not_in(sorted(going)))
-    return (await conn.execute(ended)).rowcount
+    pair = tuple_(stops.c.machine, stops.c.owner_id)
+    if not present:
+        await conn.execute(delete(stops))
+        return []
+    await conn.execute(delete(stops).where(pair.not_in(sorted(present))))
+    if stopping:
+        await conn.execute(update(stops).where(pair.in_(sorted(stopping))).values(healthy_since=None))
+    healthy = pair.not_in(sorted(stopping)) if stopping else true()
+    await conn.execute(update(stops).where(healthy, stops.c.healthy_since.is_(None)).values(healthy_since=now))
+    closed = delete(stops).where(healthy, stops.c.healthy_since <= now - stable)
+    found = await conn.execute(closed.returning(stops.c.machine, stops.c.owner_id, stops.c.state))
+    return [(machine, owner_id, state) for machine, owner_id, state in found]
 
 
 async def open_stops(conn: AsyncConnection, opening: list[dict], at: datetime) -> set[tuple[str, int]]:

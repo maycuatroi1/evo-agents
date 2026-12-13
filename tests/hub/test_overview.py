@@ -145,7 +145,16 @@ def add_decision(db, run_id: int, asked_at: datetime, *, answered_by: str | None
         "answered_at": asked_at + timedelta(minutes=1) if answered else None,
     }
     found = select(*given(decisions, values)).where(runs.c.id == run_id)
-    return sql(db, insert(decisions).from_select(list(values), found).returning(decisions.c.id))[0][0]
+    decision_id = sql(db, insert(decisions).from_select(list(values), found).returning(decisions.c.id))[0][0]
+    told = {"user_id": runs.c.dispatched_by, "kind": "decision", "project_id": runs.c.project_id, "run_id": runs.c.id}
+    told |= {"decision_id": decision_id, "title": f"Run {run_id} asks", "link": f"/inbox?decision={decision_id}"}
+    sql(
+        db,
+        insert(tables.notifications).from_select(
+            list(told), select(*given(tables.notifications, told)).where(runs.c.id == run_id)
+        ),
+    )
+    return decision_id
 
 
 @pytest.fixture
@@ -275,7 +284,8 @@ def test_a_hub_sink_below_the_grant_limits_what_is_shown(client, members, world)
     assert everything(insider) == everything(reader)
     mine = overview(client, members[OWNER])
     assert world["beta_running"] in everything(mine)[0]
-    assert (mine["counts"]["waiting_on_you"], mine["counts"]["running"], mine["counts"]["done_7d"]) == (1, 3, 2)
+    assert (mine["counts"]["waiting_on_you"], mine["counts"]["running"], mine["counts"]["done_7d"]) == (2, 3, 2)
+    assert [item["id"] for item in mine["open_decisions"] if item["asks_you"]] == [world["d_mine"]]
 
 
 def test_a_project_without_a_hub_sink_shows_nothing(client, members, world):
@@ -284,7 +294,8 @@ def test_a_project_without_a_hub_sink_shows_nothing(client, members, world):
     )
     for login in (READER, INSIDER, OTHER):
         shown = overview(client, members[login])
-        assert shown["counts"] == dict.fromkeys(shown["counts"], 0), login
+        inbox = client.get("/v1/me/notifications/count", headers=members[login]).json()["needs_you"]
+        assert shown["counts"] == dict.fromkeys(shown["counts"], 0) | {"waiting_on_you": inbox}, login
         assert [item["done"] for item in shown["done_by_day"]] == [0] * DAYS
         assert (shown["active_runs"], shown["recent_runs"], shown["open_decisions"]) == ([], [], [])
         (project,) = shown["projects"]
@@ -389,6 +400,8 @@ def ask_of(db, decision_id: int, login: str) -> None:
     users, decisions = tables.users, tables.decisions
     asked = select(users.c.id).where(users.c.login == login).scalar_subquery()
     sql(db, decisions.update().values(asked_of=asked).where(decisions.c.id == decision_id))
+    told = tables.notifications
+    sql(db, told.update().values(user_id=asked).where(told.c.decision_id == decision_id))
 
 
 def test_waiting_on_you_counts_the_questions_asked_of_you_not_those_of_your_runs(client, members, world, hub_db):

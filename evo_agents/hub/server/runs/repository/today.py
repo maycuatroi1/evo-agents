@@ -15,7 +15,7 @@ from evo_agents.hub import problems
 from evo_agents.hub.db import one_of
 from evo_agents.hub.runs import core as runs
 from evo_agents.hub.server.curator.repository.night_cost import usage_cost
-from evo_agents.hub.server.decisions.repository import asked_person
+from evo_agents.hub.server.notifications.repository import listing
 from evo_agents.hub.server.notifications.repository.listing import report_notice
 from evo_agents.hub.server.runs.models.today import DONE_IDS, FAILED, MAX_ITEMS, MAX_NEEDS_YOU, MAX_PROPOSALS
 from evo_agents.hub.server.runs.repository.overview import UNPLANNED, VISIBLE, decision_visible, of_visible, shown_run
@@ -39,14 +39,13 @@ def _needs_you(visible, user_id, unplanned):
             d.c.asked_at,
             r.c.waiting_since,
             r.c.parked_at,
-            func.count().over().label("total"),
         )
         .select_from(
             d.join(r, r.c.id == d.c.run_id)
             .join(projects, projects.c.id == d.c.project_id)
             .outerjoin(plans, and_(plans.c.project_id == d.c.project_id, plans.c.plan_id == d.c.plan_id))
         )
-        .where(d.c.state == "open", asked_person() == user_id, decision_visible(visible, unplanned, user_id))
+        .where(d.c.state == "open", listing.asks_member(user_id), decision_visible(visible, unplanned, user_id))
         .order_by(d.c.asked_at, d.c.id)
         .limit(MAX_NEEDS_YOU)
     )
@@ -252,6 +251,10 @@ async def seen_mark(conn: AsyncConnection, user_id: int) -> datetime | None:
 
 async def needs_you(conn: AsyncConnection, bound: dict) -> list[Row]:
     return list((await conn.execute(_NEEDS_YOU, bound)).all())
+
+
+async def needs_you_count(conn: AsyncConnection, user_id: int) -> int:
+    return (await conn.execute(listing.needs_you(user_id))).scalar_one()
 
 
 async def source(conn: AsyncConnection, name: str, bound: dict) -> list[Row]:

@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import logging
-from datetime import datetime
 
 from evo_agents.hub import cache
 from evo_agents.hub.server import audit
@@ -61,9 +60,8 @@ async def notification_count(engine, hub_cache, user_id: int) -> NotificationCou
     return NotificationCount(**await hub_cache.fetch(cache.HUB, key, COUNT_TTL_SECONDS, load))
 
 
-async def attention(engine, user_id: int, since: datetime | None) -> Attention:
-    async with engine.begin() as conn:
-        return Attention(count=(await conn.execute(listing.attention(user_id, since))).scalar_one())
+async def attention(engine, hub_cache, user_id: int) -> Attention:
+    return Attention(count=(await notification_count(engine, hub_cache, user_id)).needs_you)
 
 
 async def mark_unread(engine, user: Principal, body: UnreadRequest) -> UnreadResult:

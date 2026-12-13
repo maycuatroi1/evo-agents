@@ -24,7 +24,9 @@ ENDED_COUNTED = ("done", "failed", "lost")
 
 
 class OverviewCounts(BaseModel):
-    waiting_on_you: int = Field(description="open decisions asked of you, which you answer; a wait is not one")
+    waiting_on_you: int = Field(
+        description="what waits for your answer, decisions and proposals: needs_you of GET /v1/me/notifications/count"
+    )
     running: int = Field(description=f"runs whose agent works: {', '.join(RUNNING_STATES)}")
     queued: int = Field(description="runs no worker has claimed yet")
     done_7d: int = Field(description=f"runs that ended done in the last {DAYS} days in UTC, today included")
@@ -88,6 +90,10 @@ class OverviewDecision(BaseModel):
         "run's owner (the principal of an autonomy gate's run)"
     )
     yours: bool = Field(description="whether it is asked of you")
+    asks_you: bool = Field(
+        False,
+        description="whether it is one of the decisions waiting_on_you counts: in your Inbox and not a wait",
+    )
     asked_at: datetime
     parks_at: datetime | None = Field(
         description="when the run parks for want of an answer: EVO_HUB_DECISION_WAIT_SECONDS after it started "

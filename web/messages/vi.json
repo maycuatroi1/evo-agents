@@ -546,6 +546,7 @@
       "failedMeta": "#{run}: {error}",
       "failedMetaPlain": "#{run}, {project}",
       "failedNone": "không có trong 7 ngày qua",
+      "failedOlder": "mở Runs để xem chi tiết",
       "quietTitle": "Mọi thứ yên ắng.",
       "quietText": "Không run nào đang chạy và không có gì chờ bạn.",
       "quietWeek": "7 ngày qua: {done} xong, {failed} thất bại, {lost} mất lease."
@@ -799,8 +800,8 @@
         "membersMeta": "{count, plural, =0 {Không ai hoạt động} other {# người hoạt động}} trong {days} ngày qua",
         "tokens": "Token còn hiệu lực",
         "tokensMeta": "{count, plural, =0 {Không token nào hết hạn} other {# token hết hạn}} trong {days} ngày tới",
-        "workers": "Worker",
-        "workersMeta": "{live, plural, =0 {Chưa có worker nào} other {{count, plural, =0 {Tất cả đều online} other {# offline}}}}",
+        "workers": "Worker online",
+        "workersMeta": "{live, plural, =0 {Chưa có worker nào} other {{count, plural, =0 {Cả {live} đều online} other {# trên {live} đang offline}}}}",
         "storage": "Lưu trữ blob",
         "storageMeta": "{count, plural, other {# đối tượng}}",
         "audit": "Dòng audit",
@@ -809,6 +810,8 @@
       "attention": {
         "title": "Cần xử lý",
         "count": "{count, plural, other {# việc cần xử lý}}",
+        "nothingPressing": "Không có việc nào cần xử lý.",
+        "information": "{count, plural, other {# mục để biết}}",
         "clearTitle": "Mọi thứ ổn.",
         "clear": "Không token nào hết hạn trong {expiring} ngày tới, không build đồ thị nào lỗi trong {days} ngày qua, và mọi worker đều online.",
         "builds": {
@@ -5284,6 +5287,7 @@
   },
   "accounts": {
     "title": "Tài khoản",
+    "credentialsTitle": "Thông tin xác thực",
     "count": "{count, plural, other {# tài khoản}}",
     "caption": "Tài khoản của bạn",
     "listSummary": "Chỉ mình bạn thấy, và không giá trị nào được hiển thị.",
@@ -5326,7 +5330,6 @@
       "limited": "Đã chạm giới hạn",
       "resetsIn": "Đặt lại sau {duration}",
       "resetsAt": "Đặt lại {time}",
-      "wasReset": "Đã đặt lại {time}",
       "duration": {
         "hoursMinutes": "{hours} giờ {minutes} phút",
         "hours": "{hours} giờ",
@@ -5763,7 +5766,8 @@
         "models": "Mô hình",
         "services": "Thông tin dịch vụ",
         "rotation": "Luân phiên",
-        "sharing": "Chia sẻ"
+        "sharing": "Chia sẻ",
+        "secrets": "Secret"
       },
       "card": {
         "keys": "{count, plural, other {# khóa}}",
@@ -12717,7 +12721,8 @@
       "paused": "Tạm dừng",
       "achieved": "Đã đạt",
       "dropped": "Đã bỏ",
-      "expired": "Hết hạn"
+      "expired": "Hết hạn",
+      "closed": "Đã đóng"
     },
     "switch": {
       "turnOn": "Bật",

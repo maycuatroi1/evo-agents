@@ -81,6 +81,7 @@ function decision(id: number, yours: boolean): OverviewDecision {
     owner: yours ? "octo" : "hubot",
     asked_of: yours ? "octo" : "hubot",
     yours,
+    asks_you: yours,
     asked_at: "2026-10-07T01:00:00Z",
     parks_at: "2026-10-08T01:00:00Z",
   };
@@ -173,7 +174,7 @@ describe("HomePage", () => {
         counts: { waiting_on_you: 1, running: 0, queued: 0, done_7d: 0, failed_7d: 0, lost_7d: 0 },
         active_runs: [run(12, "waiting", { dispatched_by: "octo" }), run(15, "waiting", { dispatched_by: "hubot" })],
         open_decisions: [
-          { ...decision(8, false), run_id: 15, owner: "hubot", asked_of: "octo", yours: true },
+          { ...decision(8, false), run_id: 15, owner: "hubot", asked_of: "octo", yours: true, asks_you: true },
           { ...decision(7, false), run_id: 12, owner: "octo", asked_of: "mai", yours: false },
         ],
       }),

@@ -33,7 +33,7 @@ import type { ApiErrorInfo } from "@/lib/api/errors";
 import { cn } from "@/lib/utils";
 
 import { type AdminOverview, adminOverviewQuery, type ProjectGrantCounts } from "./data";
-import { type Attention, type AttentionTone, attentionItems, grantTotal, membersHref } from "./overview-model";
+import { type Attention, type AttentionTone, attentionItems, attentionKey, grantTotal, membersHref, splitAttention } from "./overview-model";
 
 const TITLE = "line-clamp-2 text-sm leading-5 font-medium text-foreground [overflow-wrap:anywhere]";
 
@@ -175,19 +175,39 @@ function AttentionRow({ item }: { item: Attention }) {
 function NeedsAttention({ overview }: { overview: AdminOverview }) {
   const t = useTranslations("admin.overview.attention");
   const items = attentionItems(overview);
-  const pressing = items.filter((item) => item.tone !== "neutral").length;
+  const { pressing, information } = splitAttention(items);
   return (
     <HomeCard
       title={t("title")}
-      count={{ value: pressing, tone: "attention", words: t("count", { count: pressing }) }}
+      count={{ value: pressing.length, tone: "attention", words: t("count", { count: pressing.length }) }}
       testId="admin-attention"
     >
       {items.length > 0 ? (
-        <ul role="list" aria-label={t("title")}>
-          {items.map((item) => (
-            <AttentionRow key={item.kind === "builds" ? `builds-${item.builds.project}` : item.kind} item={item} />
-          ))}
-        </ul>
+        <>
+          {pressing.length > 0 ? (
+            <ul role="list" aria-label={t("title")}>
+              {pressing.map((item) => (
+                <AttentionRow key={attentionKey(item)} item={item} />
+              ))}
+            </ul>
+          ) : (
+            <p className="px-4 py-3 text-[13px] leading-[18px] text-muted-foreground" data-testid="admin-nothing-pressing">
+              {t("nothingPressing")}
+            </p>
+          )}
+          {information.length > 0 ? (
+            <>
+              <h3 className="border-t px-4 pt-3 text-xs font-medium text-muted-foreground" data-testid="admin-information-title">
+                {t("information", { count: information.length })}
+              </h3>
+              <ul role="list" aria-label={t("information", { count: information.length })} data-testid="admin-information">
+                {information.map((item) => (
+                  <AttentionRow key={attentionKey(item)} item={item} />
+                ))}
+              </ul>
+            </>
+          ) : null}
+        </>
       ) : (
         <p className="flex items-start gap-3 px-4 py-5 text-[13px] leading-[18px] text-muted-foreground" data-testid="admin-all-clear">
           <CircleCheck className="mt-px size-4 shrink-0 text-success" aria-hidden="true" />
@@ -277,8 +297,8 @@ function Overview({ overview }: { overview: AdminOverview }) {
       id: "workers",
       label: t("metrics.workers"),
       icon: Server,
-      value: workers.live,
-      display: format.number(workers.live),
+      value: workers.live - workers.offline,
+      display: format.number(workers.live - workers.offline),
       meta: t("metrics.workersMeta", { count: workers.offline, live: workers.live }),
       href: "/workers" as Route,
     },

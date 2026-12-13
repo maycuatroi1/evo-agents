@@ -546,6 +546,7 @@
       "failedMeta": "#{run}: {error}",
       "failedMetaPlain": "#{run}, {project}",
       "failedNone": "none in the last 7 days",
+      "failedOlder": "open Runs for the details",
       "quietTitle": "All quiet.",
       "quietText": "No run is in progress and nothing waits for you.",
       "quietWeek": "Last 7 days: {done} done, {failed} failed, {lost} lost."
@@ -799,8 +800,8 @@
         "membersMeta": "{count, plural, =0 {No one active} other {# active}} in the last {days} days",
         "tokens": "Live tokens",
         "tokensMeta": "{count, plural, =0 {None expire} one {# expires} other {# expire}} within {days} days",
-        "workers": "Workers",
-        "workersMeta": "{live, plural, =0 {None registered} other {{count, plural, =0 {All online} other {# offline}}}}",
+        "workers": "Workers online",
+        "workersMeta": "{live, plural, =0 {None registered} other {{count, plural, =0 {All {live} online} other {# of {live} offline}}}}",
         "storage": "Blob storage",
         "storageMeta": "{count, plural, one {# object} other {# objects}}",
         "audit": "Audit rows",
@@ -809,6 +810,8 @@
       "attention": {
         "title": "Needs attention",
         "count": "{count, plural, one {# item needs attention} other {# items need attention}}",
+        "nothingPressing": "Nothing needs action.",
+        "information": "{count, plural, one {# item for information} other {# items for information}}",
         "clearTitle": "All clear.",
         "clear": "No token expires within {expiring} days, no graph build failed in the last {days} days, and every worker is online.",
         "builds": {
@@ -5284,6 +5287,7 @@
   },
   "accounts": {
     "title": "Accounts",
+    "credentialsTitle": "Credentials",
     "count": "{count, plural, one {# account} other {# accounts}}",
     "caption": "Your accounts",
     "listSummary": "Yours alone, and no value is ever shown.",
@@ -5326,7 +5330,6 @@
       "limited": "Limit reached",
       "resetsIn": "Resets in {duration}",
       "resetsAt": "Resets {time}",
-      "wasReset": "Reset {time}",
       "duration": {
         "hoursMinutes": "{hours} hr {minutes} min",
         "hours": "{hours} hr",
@@ -5763,7 +5766,8 @@
         "models": "Models",
         "services": "Service credentials",
         "rotation": "Rotation",
-        "sharing": "Sharing"
+        "sharing": "Sharing",
+        "secrets": "Secrets"
       },
       "card": {
         "keys": "{count, plural, one {# key} other {# keys}}",
@@ -12717,7 +12721,8 @@
       "paused": "Paused",
       "achieved": "Achieved",
       "dropped": "Dropped",
-      "expired": "Expired"
+      "expired": "Expired",
+      "closed": "Closed"
     },
     "switch": {
       "turnOn": "Turn on",
