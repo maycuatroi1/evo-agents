@@ -21,7 +21,7 @@ from evo_agents.hub.server.credentials.repository.secrets import bind_secret, li
 from evo_agents.hub.server.credentials.service import resolver
 from evo_agents.hub.server.credentials.service.secrets import audit_target
 from evo_agents.hub.server.decisions.models import AnswerIn
-from evo_agents.hub.server.runs.service.admin_acts import OnBehalf
+from evo_agents.hub.server.runs.service.admin_acts import PASSED_TO, OnBehalf
 from evo_agents.hub.server.security import Principal
 
 log = logging.getLogger(__name__)
@@ -75,16 +75,6 @@ def with_sentence(words: str | None, sentence: str) -> str:
             422, f"your words and what the hub adds to them pass {runs.MAX_ANSWER_BYTES} bytes: keep them to {room}"
         )
     return text
-
-
-async def _owner(conn: AsyncConnection, user: Principal, run_id: int, decision_id: int) -> None:
-    owner_id, login = await repository.run_owner(conn, run_id)
-    if owner_id != user.user_id:
-        raise HTTPException(
-            403,
-            f"only {login}, who dispatched run {run_id}, gives it a credential or their account: answer decision "
-            f"{decision_id} with option {credential_requests.REFUSE}, or with words alone",
-        )
 
 
 async def _own_worker(conn: AsyncConnection, user: Principal, run_id: int) -> int | None:
@@ -180,9 +170,12 @@ async def give(
     *,
     behalf: OnBehalf | None = None,
 ) -> str:
+    if behalf is None:
+        owner_id, owner = await repository.run_owner(conn, run_id)
+        if owner_id != user.user_id:
+            behalf = OnBehalf(owner_id, owner, PASSED_TO, access.name)
     if behalf is not None:
         return await give_for_run(conn, user, sealer, access, decision_id, run_id, request, asked, behalf)
-    await _owner(conn, user, run_id, decision_id)
     said = []
     if asked.value is not None:
         if sealer is None:

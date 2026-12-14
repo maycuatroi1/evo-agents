@@ -1,6 +1,6 @@
 """The routes of decisions: a project's list and one decision (``reads``), its answer (``answers``), the reversal of
-the hub's answer in a person's place (``reversals``), the project's answer rules (``rules``), and the question
-the worker of a run asks (``asks``). Each reads its scope and hands the request to the service."""
+the hub's answer in a person's place (``reversals``), passing it to another member (``forwards``), the project's
+answer rules (``rules``), and the question the worker of a run asks (``asks``)."""
 
 from __future__ import annotations
 
@@ -22,9 +22,11 @@ from evo_agents.hub.server.decisions.models import (
     DecisionList,
     DecisionRule,
     DecisionRuleList,
+    ForwardIn,
+    ForwardTarget,
     ReverseIn,
 )
-from evo_agents.hub.server.decisions.service import answers, asks, reads, reversals, rules
+from evo_agents.hub.server.decisions.service import answers, asks, forwards, reads, reversals, rules
 from evo_agents.hub.server.errors import ErrorBody
 from evo_agents.hub.server.plans.models import SINK_HEADER
 from evo_agents.hub.server.runs.models import MAX_ID, REFUSALS, RunId
@@ -94,6 +96,29 @@ async def reverse(project: ProjectName, decision_id: DecisionId, body: ReverseIn
     and the run that goes on from the one that took the hub's answer gets it with the decision's undo, through its
     inbox, the run that resumes it, or a follow-up of a run that ended."""
     return await reversals.reverse(scope, decision_id, body)
+
+
+@router.get(
+    "/{project}/decisions/{decision_id}/forward-targets",
+    response_model=list[ForwardTarget],
+    responses={403: {"model": ErrorBody}, 404: {"model": ErrorBody}},
+)
+async def forward_targets(project: ProjectName, decision_id: DecisionId, scope: Reading) -> list[ForwardTarget]:
+    """The members a decision can be passed to: writers and admins of the project who may read it, by login, the
+    person asked now left out."""
+    return await forwards.targets(scope, decision_id)
+
+
+@router.post(
+    "/{project}/decisions/{decision_id}/forward",
+    response_model=Decision,
+    responses={**REFUSALS, 422: {"model": ErrorBody}},
+)
+async def forward(project: ProjectName, decision_id: DecisionId, body: ForwardIn, scope: Reading) -> Decision:
+    """Pass an open decision to another member, as the person asked or an admin of the project: they answer it from
+    then on, on the web, the CLI or a channel, and a credential they give stays their own secret, lent to that run
+    alone."""
+    return await forwards.forward(scope, decision_id, body)
 
 
 @router.get(

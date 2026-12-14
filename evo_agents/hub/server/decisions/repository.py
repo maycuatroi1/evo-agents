@@ -6,7 +6,22 @@ from __future__ import annotations
 
 from datetime import timedelta
 
-from sqlalchemy import BigInteger, Text, and_, case, exists, false, func, insert, literal, or_, select, true, update
+from sqlalchemy import (
+    BigInteger,
+    Text,
+    and_,
+    case,
+    delete,
+    exists,
+    false,
+    func,
+    insert,
+    literal,
+    or_,
+    select,
+    true,
+    update,
+)
 from sqlalchemy.ext.asyncio import AsyncConnection
 from sqlalchemy.ext.compiler import compiles
 from sqlalchemy.sql import Select
@@ -223,6 +238,29 @@ async def answered(
 async def held(conn: AsyncConnection, decision_id: int) -> None:
     d = tables.decisions
     await conn.execute(update(d).values(held_at=func.now()).where(d.c.id == decision_id))
+
+
+async def pass_to(conn: AsyncConnection, decision_id: int, user_id: int) -> None:
+    d = tables.decisions
+    await conn.execute(update(d).values(asked_of=user_id).where(d.c.id == decision_id))
+
+
+async def forget_notification(conn: AsyncConnection, decision_id: int, user_id: int) -> None:
+    n = tables.notifications
+    await conn.execute(delete(n).where(n.c.decision_id == decision_id, n.c.user_id == user_id))
+
+
+async def answering_members(conn: AsyncConnection, project_id: int, login: str | None = None) -> list:
+    u, g = tables.users, tables.grants
+    query = (
+        select(u.c.id, u.c.login, g.c.role)
+        .join_from(g, u, u.c.id == g.c.user_id)
+        .where(g.c.project_id == project_id, g.c.role.in_(("writer", "admin")))
+        .order_by(u.c.login)
+    )
+    if login is not None:
+        query = query.where(func.lower(u.c.login) == login.lower())
+    return list(await conn.execute(query))
 
 
 async def read_notification(conn: AsyncConnection, decision_id: int, user_id: int) -> None:

@@ -13,6 +13,7 @@ from evo_agents.hub import approval_heads, decision_asks, outputs
 from evo_agents.hub.credentials import requests as credential_requests
 from evo_agents.hub.credentials.core import MAX_SECRET_BYTES
 from evo_agents.hub.runs import core as runs
+from evo_agents.hub.server.base.models import LOGIN_NAME
 from evo_agents.hub.server.outputs.models import RunOutput
 from evo_agents.hub.server.runs.models import LINE, MAX_ID
 from evo_agents.hub.server.waiting_on import WaitingOn
@@ -23,6 +24,7 @@ DESCRIPTION_CHARS = 1000
 MAX_OPTIONS_BYTES = 16 * 1024
 MAX_LIST = 200
 MAX_OFFSET = 100_000
+FORWARD_NOTE_CHARS = 1000
 
 DecisionId = Annotated[int, Path(ge=1, le=MAX_ID)]
 
@@ -455,6 +457,30 @@ class AnswerIn(BaseModel):
         if self.option is None and self.text is None and self.secret is None:
             raise ValueError("an answer names an option, gives text, or both")
         return self
+
+
+class ForwardIn(BaseModel):
+    to: str = Field(
+        pattern=LOGIN_NAME,
+        description="the login of the member who answers the decision from now on: a writer or an admin of the "
+        "project who may read it",
+    )
+    note: str | None = Field(
+        None, min_length=1, max_length=FORWARD_NOTE_CHARS, description="words to them, shown in their notification"
+    )
+
+    @model_validator(mode="after")
+    def _words(self):
+        if self.note is not None and not self.note.strip():
+            raise ValueError("a note needs some words")
+        return self
+
+
+class ForwardTarget(BaseModel):
+    """A member a decision can be passed to: one who may read it and answer it."""
+
+    login: str
+    role: str = Field(description="the role of their grant on the project: writer or admin")
 
 
 class DecisionRule(BaseModel):

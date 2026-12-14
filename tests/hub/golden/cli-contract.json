@@ -9249,6 +9249,99 @@
         "schema": "Decision"
       }
     },
+    "hub decision forward": {
+      "positionals": [
+        {
+          "name": "decision",
+          "metavar": "DECISION",
+          "value": "integer",
+          "required": true,
+          "repeatable": false
+        }
+      ],
+      "options": [
+        {
+          "flags": [
+            "--to"
+          ],
+          "value": "string",
+          "required": true,
+          "repeatable": false
+        },
+        {
+          "flags": [
+            "--note"
+          ],
+          "value": "string",
+          "required": false,
+          "repeatable": false
+        },
+        {
+          "flags": [
+            "--project"
+          ],
+          "value": "string",
+          "required": false,
+          "repeatable": false
+        },
+        {
+          "flags": [
+            "--json"
+          ],
+          "value": null,
+          "required": false,
+          "repeatable": false
+        }
+      ],
+      "json": {
+        "kind": "object",
+        "keys": [
+          "id",
+          "project",
+          "run_id",
+          "run_state",
+          "plan_id",
+          "step_key",
+          "category",
+          "question",
+          "context",
+          "options",
+          "recommended",
+          "recommended_reason",
+          "reversible",
+          "undo",
+          "evidence",
+          "owner_only",
+          "state",
+          "owner",
+          "asked_of",
+          "answer_option",
+          "answer_text",
+          "answered_by",
+          "answered_via",
+          "answer_run_id",
+          "asked_at",
+          "answered_at",
+          "delivered_at",
+          "held_at",
+          "reminded_at",
+          "reversed_at",
+          "merged_into",
+          "rule_id",
+          "precedent_id",
+          "wake_at",
+          "wake_on",
+          "waiting_on",
+          "outputs",
+          "credential_request",
+          "approval",
+          "label",
+          "label_given",
+          "channel_deliveries"
+        ],
+        "schema": "Decision"
+      }
+    },
     "hub decision list": {
       "positionals": [],
       "options": [
@@ -55922,6 +56015,200 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ReverseIn"
+                }
+              }
+            }
+          },
+          "responses": {
+            "200": {
+              "description": "Successful Response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Decision"
+                  }
+                }
+              }
+            },
+            "401": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Unauthorized"
+            },
+            "403": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Forbidden"
+            },
+            "404": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Not Found"
+            },
+            "409": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Conflict"
+            },
+            "422": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Unprocessable Entity"
+            }
+          }
+        }
+      },
+      "/v1/projects/{project}/decisions/{decision_id}/forward-targets": {
+        "get": {
+          "tags": [
+            "decisions"
+          ],
+          "summary": "Forward Targets",
+          "description": "The members a decision can be passed to: writers and admins of the project who may read it, by login, the\nperson asked now left out.",
+          "operationId": "forward_targets_v1_projects__project__decisions__decision_id__forward_targets_get",
+          "parameters": [
+            {
+              "name": "project",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "pattern": "^[a-z0-9][a-z0-9-]{0,99}$",
+                "title": "Project"
+              }
+            },
+            {
+              "name": "decision_id",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "integer",
+                "maximum": 9223372036854775807,
+                "minimum": 1,
+                "title": "Decision Id"
+              }
+            }
+          ],
+          "responses": {
+            "200": {
+              "description": "Successful Response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/ForwardTarget"
+                    },
+                    "title": "Response Forward Targets V1 Projects  Project  Decisions  Decision Id  Forward Targets Get"
+                  }
+                }
+              }
+            },
+            "401": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Unauthorized"
+            },
+            "403": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Forbidden"
+            },
+            "404": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Not Found"
+            },
+            "422": {
+              "description": "Validation Error",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/HTTPValidationError"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "/v1/projects/{project}/decisions/{decision_id}/forward": {
+        "post": {
+          "tags": [
+            "decisions"
+          ],
+          "summary": "Forward",
+          "description": "Pass an open decision to another member, as the person asked or an admin of the project: they answer it from\nthen on, on the web, the CLI or a channel, and a credential they give stays their own secret, lent to that run\nalone.",
+          "operationId": "forward_v1_projects__project__decisions__decision_id__forward_post",
+          "parameters": [
+            {
+              "name": "project",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "pattern": "^[a-z0-9][a-z0-9-]{0,99}$",
+                "title": "Project"
+              }
+            },
+            {
+              "name": "decision_id",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "integer",
+                "maximum": 9223372036854775807,
+                "minimum": 1,
+                "title": "Decision Id"
+              }
+            }
+          ],
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ForwardIn"
                 }
               }
             }
@@ -152442,6 +152729,55 @@
             "of_run_id"
           ],
           "title": "FollowUp"
+        },
+        "ForwardIn": {
+          "properties": {
+            "to": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,99}$",
+              "title": "To",
+              "description": "the login of the member who answers the decision from now on: a writer or an admin of the project who may read it"
+            },
+            "note": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 1000,
+                  "minLength": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Note",
+              "description": "words to them, shown in their notification"
+            }
+          },
+          "type": "object",
+          "required": [
+            "to"
+          ],
+          "title": "ForwardIn"
+        },
+        "ForwardTarget": {
+          "properties": {
+            "login": {
+              "type": "string",
+              "title": "Login"
+            },
+            "role": {
+              "type": "string",
+              "title": "Role",
+              "description": "the role of their grant on the project: writer or admin"
+            }
+          },
+          "type": "object",
+          "required": [
+            "login",
+            "role"
+          ],
+          "title": "ForwardTarget",
+          "description": "A member a decision can be passed to: one who may read it and answer it."
         },
         "Found": {
           "properties": {

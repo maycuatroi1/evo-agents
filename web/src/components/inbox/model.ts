@@ -265,6 +265,15 @@ export function askedOf(decision: Pick<Decision, "owner"> & Partial<Pick<Decisio
   return decision.asked_of ?? decision.owner;
 }
 
+export function mayForward(
+  decision: Pick<Decision, "state" | "owner" | "category" | "project"> & Partial<Pick<Decision, "asked_of">>,
+  login: string | null,
+  adminOf: readonly string[],
+): boolean {
+  if (decision.state !== "open" || login === null || isHubDecision(decision)) return false;
+  return login === askedOf(decision) || adminOf.includes(decision.project);
+}
+
 export function answerAccess(
   decision: Pick<Decision, "state" | "owner" | "run_state" | "category"> & Partial<Pick<Decision, "asked_of">>,
   login: string | null,

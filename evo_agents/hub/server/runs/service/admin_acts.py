@@ -13,6 +13,7 @@ from evo_agents.hub.server.security import Principal, holds
 
 ADMIN_NOTICE = "run_admin_action"
 PROJECT_ADMIN, HUB_ADMIN = "project_admin", "hub_admin"
+PASSED_TO = "passed_to"
 
 
 @dataclass(frozen=True)
@@ -26,6 +27,8 @@ class OnBehalf:
     def as_what(self) -> str:
         if self.standing == PROJECT_ADMIN:
             return f"an admin of project {self.project}"
+        if self.standing == PASSED_TO:
+            return "whom the decision was passed to"
         return "a hub admin"
 
 

@@ -108,6 +108,9 @@ class Decisions(ProjectResource):
     def reverse(self, decision_id: int, body: dict) -> dict:
         return self.call("POST", decision_id, "reverse", body=body)
 
+    def forward(self, decision_id: int, body: dict) -> dict:
+        return self.call("POST", decision_id, "forward", body=body)
+
 
 class DecisionRules(ProjectResource):
     collection = "decision-rules"
@@ -568,6 +571,37 @@ class DecisionReverse(HubCommand):
         return Result(decision, Text(*lines))
 
 
+class DecisionForward(HubCommand):
+    name = "forward"
+    help = (
+        "pass an open decision to another member, as the person asked or an admin of the project: they answer it "
+        "from then on, and a credential they give stays their own secret, lent to that run alone"
+    )
+    arguments = (
+        DECISION_ARG,
+        Arg(
+            "--to",
+            required=True,
+            metavar="LOGIN",
+            help="the member who answers it: a writer or an admin of the project",
+        ),
+        Arg("--note", metavar="TEXT", help="words to them, shown in their notification; - reads them from stdin"),
+        PROJECT,
+    )
+    output = DECISION_OUTPUT
+
+    def run(self, ctx: HubContext) -> Result:
+        note = sys.stdin.read() if ctx.args.note == "-" else ctx.args.note
+        body = {"to": ctx.args.to} | ({} if note is None else {"note": note})
+        decision = Decisions.of(ctx).forward(ctx.args.decision, body)
+        if ctx.args.json:
+            return Result(decision)
+        line = (
+            f"Passed decision #{decision['id']} to {decision['asked_of']}: they answer it now, and the hub told them."
+        )
+        return Result(decision, Text(line))
+
+
 class DecisionRulesCommand(HubCommand):
     name = "rules"
     help = (
@@ -618,5 +652,5 @@ class DecisionRulesCommand(HubCommand):
 DECISION = Group(
     "decision",
     "the decisions the agents of your plan runs and author runs ask you, and your answers",
-    [DecisionList(), DecisionShow(), DecisionAnswer(), DecisionReverse(), DecisionRulesCommand()],
+    [DecisionList(), DecisionShow(), DecisionAnswer(), DecisionReverse(), DecisionForward(), DecisionRulesCommand()],
 )
