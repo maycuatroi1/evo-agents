@@ -239,6 +239,27 @@ export async function reverseDecision(api: ApiClient, project: string, id: numbe
   );
 }
 
+export type ForwardRequest = Schemas["ForwardIn"];
+export type ForwardTarget = Schemas["ForwardTarget"];
+
+export const forwardTargetsQuery = (api: ApiSource, project: string, id: number) =>
+  queryOptions({
+    queryKey: [...decisionKeys(project).one(id), "forward-targets"] as const,
+    queryFn: ({ signal }) =>
+      call(api().GET("/v1/projects/{project}/decisions/{decision_id}/forward-targets", { params: { path: { project, decision_id: id } }, signal })),
+  });
+
+export async function forwardDecision(api: ApiClient, project: string, id: number, body: ForwardRequest): Promise<Decision> {
+  const headers = await csrfHeaders(api);
+  return call(
+    api.POST("/v1/projects/{project}/decisions/{decision_id}/forward", {
+      params: { path: { project, decision_id: id } },
+      body,
+      headers,
+    }),
+  );
+}
+
 export const answeredDecisionsQuery = (api: ApiSource, project: string) =>
   queryOptions({
     queryKey: [...decisionKeys(project).all, "answered"] as const,

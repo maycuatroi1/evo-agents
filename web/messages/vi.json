@@ -8651,7 +8651,20 @@
       "reversed": "Câu trả lời của hub đã được lật lại",
       "byOrchestrator": "bởi Orchestrator",
       "viaPrecedent": "Hub đã trả lời: như decision #{id}",
-      "viaOrchestrator": "Orchestrator đã trả lời"
+      "viaOrchestrator": "Orchestrator đã trả lời",
+      "forward": {
+        "button": "Chuyển",
+        "title": "Chuyển quyết định #{id}",
+        "consequence": "Từ giờ họ trả lời quyết định này trên web, CLI hoặc kênh nhắn; bạn không trả lời được nữa. Credential họ đưa vẫn là secret của họ, chỉ cho run này mượn.",
+        "to": "Người trả lời",
+        "note": "Lời nhắn cho họ",
+        "submit": "Chuyển",
+        "cancel": "Huỷ",
+        "loading": "Đang tải thành viên…",
+        "none": "Không còn writer hay admin nào khác của project đọc được quyết định này.",
+        "done": "Đã chuyển quyết định #{id} cho {login}",
+        "failed": "Không chuyển được quyết định"
+      }
     },
     "answer": {
       "title": "Trả lời quyết định #{id}",

@@ -4097,6 +4097,49 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/projects/{project}/decisions/{decision_id}/forward-targets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Forward Targets
+         * @description The members a decision can be passed to: writers and admins of the project who may read it, by login, the
+         *     person asked now left out.
+         */
+        get: operations["forward_targets_v1_projects__project__decisions__decision_id__forward_targets_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/projects/{project}/decisions/{decision_id}/forward": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Forward
+         * @description Pass an open decision to another member, as the person asked or an admin of the project: they answer it from
+         *     then on, on the web, the CLI or a channel, and a credential they give stays their own secret, lent to that run
+         *     alone.
+         */
+        post: operations["forward_v1_projects__project__decisions__decision_id__forward_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/projects/{project}/decision-rules": {
         parameters: {
             query?: never;
@@ -27989,6 +28032,32 @@ export interface components {
              * @description the worker a reopened follow-up is pinned to; null otherwise
              */
             worker?: string | null;
+        };
+        /** ForwardIn */
+        ForwardIn: {
+            /**
+             * To
+             * @description the login of the member who answers the decision from now on: a writer or an admin of the project who may read it
+             */
+            to: string;
+            /**
+             * Note
+             * @description words to them, shown in their notification
+             */
+            note?: string | null;
+        };
+        /**
+         * ForwardTarget
+         * @description A member a decision can be passed to: one who may read it and answer it.
+         */
+        ForwardTarget: {
+            /** Login */
+            login: string;
+            /**
+             * Role
+             * @description the role of their grant on the project: writer or admin
+             */
+            role: string;
         };
         /** Found */
         Found: {
@@ -72802,6 +72871,137 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["ReverseIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Decision"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    forward_targets_v1_projects__project__decisions__decision_id__forward_targets_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project: string;
+                decision_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ForwardTarget"][];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    forward_v1_projects__project__decisions__decision_id__forward_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project: string;
+                decision_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ForwardIn"];
             };
         };
         responses: {

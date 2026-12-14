@@ -84,17 +84,19 @@ def _no_decision(project: str, decision_id: int) -> NotFound:
     return NotFound(f"project {project} has no decision {decision_id}: see GET /v1/projects/{project}/decisions")
 
 
+async def sees(conn: AsyncConnection, user_id: int, access: ProjectAccess, decision_id: int, sink: str | None) -> bool:
+    found = await repository.run_of(conn, access.project_id, decision_id)
+    if found is None or (found.kind == "local" and found.dispatched_by != user_id):
+        return False
+    if found[0] is None:
+        return sees_unplanned(access, sink)
+    return found[0] in await visible_plans(conn, access, sink)
+
+
 async def visible(
     conn: AsyncConnection, user: Principal, access: ProjectAccess, decision_id: int, sink: str | None
 ) -> None:
-    found = await repository.run_of(conn, access.project_id, decision_id)
-    if found is None or (found.kind == "local" and found.dispatched_by != user.user_id):
-        raise _no_decision(access.name, decision_id)
-    if found[0] is None:
-        seen = sees_unplanned(access, sink)
-    else:
-        seen = found[0] in await visible_plans(conn, access, sink)
-    if not seen:
+    if not await sees(conn, user.user_id, access, decision_id, sink):
         raise _no_decision(access.name, decision_id)
 
 

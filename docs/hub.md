@@ -440,7 +440,8 @@ below means that. The actions and their targets:
   `ops.plan_dispatch`; `work.set`, `work.handled`; `system.create`, `system.update`, `system.delete`,
   `system.default`, `system.ops-pause`, `system.ops-resume`, `<project> system=<slug> revision=<n>`.
 - Decisions and notifications: `decision.answer`, `<project>/<plan>[#<step>] decision:<id> run:<id> option=<k>`;
-  `decision.remind`, `decision:<id> run:<id> backups=<n>`; `decision.reverse`, `... option=<k>
+  `decision.remind`, `decision:<id> run:<id> backups=<n>`; `decision.forward`, `... decision:<id> run:<id>
+  from=<login> to=<login> [as=<standing>]`; `decision.reverse`, `... option=<k>
   reverses=<via>:<option> sent=<inbox|resumed|follow_up> run:<id>`; `decision.rule`, `decision.rule_drop`, `<project>
   rule:<id> decision:<id> category=<c> option=<k>` or `<project> rule:<id>`; `notification.read`,
   `notification.unread`, `notifications:<id>,<id>` or `:all`; `notification.settings`, `notifications:settings
@@ -2929,10 +2930,20 @@ evo-agents hub decision list --state open                     # newest first; --
 evo-agents hub decision show 7                                # the question, its context, the options, the answer;
                                                               # why the pick, how to undo it, its evidence
 evo-agents hub decision answer 7 --option postgres            # or --text "...", or both; --text - reads stdin
+evo-agents hub decision forward 7 --to lumen-dev --note "..."  # lumen-dev answers it from now on
 evo-agents hub notifications --unread                         # yours, open decisions and proposals first, then newest
 evo-agents hub notifications --read all                       # or --read 12,14
 evo-agents hub notifications --mark-unread 12,14              # read ones back to unread
 ```
+
+`decision forward` (`POST .../decisions/{id}/forward`) passes an open decision to another member, as the person it is
+asked of or an admin of the project: a writer or an admin of the project who may read it, whom `GET
+.../decisions/{id}/forward-targets` lists and the Inbox offers under Pass on. From then on they are the person it is
+asked of: they answer it on the web, the CLI or a channel, and the person before them no longer may. The hub marks the
+earlier notification read, tells them with your note, and writes the pass in the run's log; an admin's pass is also a
+`run_admin_action` notice to the dispatcher. A credential they give stays their own secret, lent to that run alone (as
+an admin's, below); lending the run the dispatcher's own account or secret stays the dispatcher's. A decision of the
+hub's own (release, loop, autonomy gate), one merged into another, or one no longer open is not passed on.
 
 `decision list` and `decision show` read the decisions of the plans you may read (`GET
 /v1/projects/{project}/decisions`, `.../decisions/{id}`), and find the project as `run` does. `decision show` prints

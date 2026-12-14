@@ -8651,7 +8651,20 @@
       "reversed": "The hub's answer was reversed",
       "byOrchestrator": "by the Orchestrator",
       "viaPrecedent": "Answered by the hub: same as decision #{id}",
-      "viaOrchestrator": "Answered by the Orchestrator"
+      "viaOrchestrator": "Answered by the Orchestrator",
+      "forward": {
+        "button": "Pass on",
+        "title": "Pass decision #{id} on",
+        "consequence": "They answer it from now on, on the web, the CLI or a channel; you no longer can. A credential they give stays their own secret, lent to this run alone.",
+        "to": "Answered by",
+        "note": "Note to them",
+        "submit": "Pass on",
+        "cancel": "Cancel",
+        "loading": "Loading members…",
+        "none": "No other writer or admin of this project may read this decision.",
+        "done": "Decision #{id} passed to {login}",
+        "failed": "Could not pass the decision on"
+      }
     },
     "answer": {
       "title": "Answer decision #{id}",

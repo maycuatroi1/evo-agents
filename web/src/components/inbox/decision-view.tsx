@@ -27,9 +27,10 @@ import { useCredentialAnswer } from "./credential-decisions";
 import { DecisionGrounds } from "./decision-grounds";
 import { DecisionChannels } from "./decision-channels";
 import { ClosedNote, DecisionFiles, DeliveryNote, NoFormNote } from "./decision-notes";
+import { ForwardButton } from "./forward-decision";
 import { type HeadingLevel, OptionList, Question } from "./decision-options";
 import { useAnswerDecision, useAnswerFailure, useDecisionRunTitle, useDecisionTerminalHref, useInboxViewer, useParksAt } from "./hooks";
-import { type AnswerAccess, answerAccess, answerBody, answerProblem, mayBeRule, optionWaits, isHubDecision, runLinkWords, type AnswerProblem, chosenOption, initialOption, parkTiming } from "./model";
+import { type AnswerAccess, answerAccess, answerBody, mayForward, answerProblem, mayBeRule, optionWaits, isHubDecision, runLinkWords, type AnswerProblem, chosenOption, initialOption, parkTiming } from "./model";
 import { type Decision, MAX_ANSWER_BYTES } from "./queries";
 import { WaitCard } from "./wait-card";
 
@@ -306,8 +307,9 @@ export function DecisionCard({
   inThread?: boolean;
 }) {
   const ids = useId();
-  const { login } = useInboxViewer();
+  const { login, adminOf } = useInboxViewer();
   const access = answerAccess(decision, login);
+  const forwards = mayForward(decision, login, adminOf);
   const parksAt = useParksAt(decision, knownParksAt);
   const level: HeadingLevel = where === "inbox" ? 2 : 3;
   const open = decision.state === "open";
@@ -334,6 +336,7 @@ export function DecisionCard({
         {decision.state === "answered" ? <AnswerSummary decision={decision} /> : null}
         <ClosedNote decision={decision} />
         <DecisionChannels decision={decision} />
+        {forwards ? <ForwardButton decision={decision} /> : null}
         {open && access !== "answer" ? (
           <>
             <OptionList decision={decision} />

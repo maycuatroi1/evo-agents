@@ -16,6 +16,7 @@ import {
   isFiltered,
   isOpenItem,
   isWaiting,
+  mayForward,
   mergeAsk,
   noticeFacts,
   NO_FILTERS,
@@ -255,6 +256,17 @@ describe("answers", () => {
     expect(answerAccess({ ...open, run_state: "review" }, "octo")).toBe("runGone");
     expect(answerAccess({ ...open, state: "answered" }, "octo")).toBe("closed");
     expect(answerAccess({ ...open, state: "expired" }, "mona")).toBe("closed");
+  });
+
+  it("lets the person asked or an admin of the project pass an open decision of a run on", () => {
+    const open = { state: "open", owner: "octo", asked_of: "mona", category: "credential", project: "lumen" } as const;
+    expect(mayForward(open, "mona", [])).toBe(true);
+    expect(mayForward(open, "octo", [])).toBe(false);
+    expect(mayForward(open, "octo", ["lumen"])).toBe(true);
+    expect(mayForward(open, "octo", ["northwind"])).toBe(false);
+    expect(mayForward({ ...open, state: "answered" }, "mona", ["lumen"])).toBe(false);
+    expect(mayForward({ ...open, category: "release" }, "mona", ["lumen"])).toBe(false);
+    expect(mayForward(open, null, ["lumen"])).toBe(false);
   });
 
   it("names the run a decision names by what it is", () => {
