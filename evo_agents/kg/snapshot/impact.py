@@ -3,7 +3,15 @@
 from __future__ import annotations
 
 from evo_agents.kg.impact import Impact, seed_coverage
-from evo_agents.kg.serve.impact import IMPACT_MIN_RANK, IMPACT_SEED_EDGES, IMPACT_STATUSES, WALKED_RELS
+from evo_agents.kg.serve.impact import (
+    FORWARD_RELS,
+    IMPACT_MIN_RANK,
+    IMPACT_SEED_EDGES,
+    IMPACT_STATUSES,
+    WALKED_RELS,
+    add_step,
+    via,
+)
 from evo_agents.kg.serve.walk import HUB_DEGREE, STATUS_RANK
 from evo_agents.kg.snapshot.search import SnapshotSearch, node_json
 
@@ -67,6 +75,18 @@ def edges_back(reader: SnapshotSearch, found: Impact, nid: str, hop: int) -> lis
     ]
 
 
+def edges_forward(reader: SnapshotSearch, nid: str) -> list[dict]:
+    return [
+        e
+        for e in reader.view.edges_of(nid, direction="out", limit=HUB_DEGREE + 1)
+        if e["src"] == nid
+        and e["dst"] != nid
+        and e["rel"] in FORWARD_RELS
+        and STATUS_RANK.get(e["status"], 0) >= IMPACT_MIN_RANK
+        and reader.visibility.seen(e)
+    ]
+
+
 def walk_back(reader: SnapshotSearch, found: Impact) -> None:
     frontier = sorted(found.seeds)
     for hop in range(found.depth + 1):
@@ -76,18 +96,18 @@ def walk_back(reader: SnapshotSearch, found: Impact) -> None:
             for e in edges_back(reader, found, nid, hop):
                 if e["rel"] == "mentions":
                     found.mentions.setdefault(e["src"], []).append(e)
-                elif hop < found.depth and e["src"] not in found.seeds and e["src"] not in found.reached:
-                    links.setdefault((e["src"], e["dst"]), set()).add(e["rel"])
-                    key = (-STATUS_RANK[e["status"]], e["rel"], e["dst"])
-                    if e["src"] not in step or key < step[e["src"]][0]:
-                        step[e["src"]] = (key, e)
+                elif hop < found.depth:
+                    add_step(found, step, links, e, e["src"], nid)
+            if hop < found.depth:
+                for e in edges_forward(reader, nid):
+                    add_step(found, step, links, e, e["dst"], nid)
         nodes = reader.view.nodes(step)
         frontier = []
         for other in sorted(step):
             node = nodes.get(other)
             if node is not None and shows(reader, node):
-                e = step[other][1]
-                rels = sorted(links[(other, e["dst"])])
+                _, e, through = step[other]
+                rels = sorted(links[(other, through)])
                 found.reached[other] = {"hop": hop + 1, "node": node, "edge": e, "rels": rels, "hub": False}
                 frontier.append(other)
 
@@ -124,7 +144,7 @@ def impact_data(found: Impact) -> dict:
                 "rel": r["edge"]["rel"],
                 "rels": r["rels"],
                 "status": r["edge"]["status"],
-                "to": r["edge"]["dst"],
+                "to": via(r),
                 "hub": r["hub"],
             }
             for r in found.reached.values()

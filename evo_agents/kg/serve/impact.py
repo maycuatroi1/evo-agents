@@ -27,6 +27,8 @@ IMPACT_RELS = (
 IMPACT_MIN_RANK = STATUS_RANK["resolved"]
 IMPACT_STATUSES = tuple(status for status, rank in STATUS_RANK.items() if rank >= IMPACT_MIN_RANK)
 WALKED_RELS = (*IMPACT_RELS, "mentions")
+# walked out of a node rather than into it: what a Table depends on is the code defining it
+FORWARD_RELS = ("defined_by",)
 IMPACT_SEED_EDGES = 2_000
 IMPACT_MENTIONS_SHOWN = 3
 
@@ -139,20 +141,31 @@ class KgImpact(Tool):
                 for e in self._edges_back(store, found, nid, hop):
                     if e["rel"] == "mentions":
                         found.mentions.setdefault(e["src"], []).append(e)
-                    elif hop < found.depth and e["src"] not in found.seeds and e["src"] not in found.reached:
-                        links.setdefault((e["src"], e["dst"]), set()).add(e["rel"])
-                        key = (-STATUS_RANK[e["status"]], e["rel"], e["dst"])
-                        if e["src"] not in step or key < step[e["src"]][0]:
-                            step[e["src"]] = (key, e)
+                    elif hop < found.depth:
+                        add_step(found, step, links, e, e["src"], nid)
+                if hop < found.depth:
+                    for e in self._edges_forward(store, nid):
+                        add_step(found, step, links, e, e["dst"], nid)
             nodes = store.nodes(step)
             frontier = []
             for other in sorted(step):
                 node = nodes.get(other)
                 if node is not None and self.visibility.shows(node):
-                    e = step[other][1]
-                    rels = sorted(links[(other, e["dst"])])
+                    _, e, via = step[other]
+                    rels = sorted(links[(other, via)])
                     found.reached[other] = {"hop": hop + 1, "node": node, "edge": e, "rels": rels, "hub": False}
                     frontier.append(other)
+
+    def _edges_forward(self, store: SnapshotView, nid: str) -> list[dict]:
+        return [
+            e
+            for e in store.edges_of(nid, direction="out", limit=HUB_DEGREE + 1)
+            if e["src"] == nid
+            and e["dst"] != nid
+            and e["rel"] in FORWARD_RELS
+            and STATUS_RANK.get(e["status"], 0) >= IMPACT_MIN_RANK
+            and self.visibility.seen(e)
+        ]
 
     def _edges_back(self, store: SnapshotView, found: Impact, nid: str, hop: int) -> list[dict]:
         if hop == 0:
@@ -220,8 +233,13 @@ class KgImpact(Tool):
             lines.append(f"hop {hop}:" + (f" first {found.limit} of {total}" if total > found.limit else ""))
             for r in hops[hop]:
                 e, also = r["edge"], [rel for rel in r["rels"] if rel != r["edge"]["rel"]]
+                arrow = (
+                    f"<-{e['rel']}- [{readable(e['src'])}]"
+                    if e["dst"] == r["node"]["id"]
+                    else f"-{e['rel']}-> [{readable(e['dst'])}]"
+                )
                 lines.append(
-                    f"  {self.text.line(r['node'], shared)} -{e['rel']}-> [{readable(e['dst'])}] ({e['status']})"
+                    f"  {self.text.line(r['node'], shared)} {arrow} ({e['status']})"
                     + (f" (also {', '.join(also)})" if also else "")
                     + (" (hub, not expanded)" if r["hub"] else "")
                 )
@@ -274,7 +292,7 @@ class KgImpact(Tool):
                     "rel": r["edge"]["rel"],
                     "rels": r["rels"],
                     "status": r["edge"]["status"],
-                    "to": r["edge"]["dst"],
+                    "to": via(r),
                     "hub": r["hub"],
                 }
                 for r in found.reached.values()
@@ -300,3 +318,17 @@ class KgImpact(Tool):
             },
             "summary": f"{len(found.reached)} dependents, {len(found.docs)} documents{cut}",
         }
+
+
+def add_step(found: Impact, step: dict, links: dict, e: dict, other: str, via: str) -> None:
+    if other in found.seeds or other in found.reached:
+        return
+    links.setdefault((other, via), set()).add(e["rel"])
+    key = (-STATUS_RANK[e["status"]], e["rel"], via)
+    if other not in step or key < step[other][0]:
+        step[other] = (key, e, via)
+
+
+def via(reached: dict) -> str:
+    e = reached["edge"]
+    return e["src"] if e["dst"] == reached["node"]["id"] else e["dst"]
