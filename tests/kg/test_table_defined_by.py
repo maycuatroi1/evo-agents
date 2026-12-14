@@ -4,6 +4,7 @@ from evo_agents.kg.extract import tabledefs
 from evo_agents.kg.project import load_project_at
 from evo_agents.kg.sync import sync_project
 from tests.kg import built
+from tests.kg.hub_graph import hub_session
 from tests.kg.projects import commit, make_project, write
 from tests.kg.test_sql_connector import TABLE, fixture_db
 
@@ -80,6 +81,7 @@ def project(tmp_path, kg_env):
     app = tmp_path / "demo-app"
     write(app / "app/tables.py", CORE)
     write(app / "app/orm.py", DECLARATIVE)
+    write(app / "app/billing.py", "from app import tables\n\n\ndef total():\n    return tables.invoice\n")
     write(app / "crm/__init__.py", "")
     write(app / "crm/models.py", DJANGO)
     write(app / "legacy/payments.py", "import sqlalchemy as sa\n\nt = sa.Table('billing_payment', sa.MetaData())\n")
@@ -135,3 +137,14 @@ def test_a_graph_with_no_table_parses_no_file_for_one(tmp_path, kg_env, monkeypa
     assert report.ok, report.errors
     assert calls == []
     assert not [e for e in built.edges_of(project) if e["rel"] == "defined_by"]
+
+
+def test_impact_from_a_table_reaches_the_file_defining_it_and_what_imports_that_file(project):
+    assert built.build(project).ok
+    files = {n["props"]["path"]: n["id"] for n in built.nodes_of(project) if n["kind"] == "File"}
+    result = hub_session(project, "agent").call("kg_impact", {"id": TABLE + "billing_invoice", "depth": 2})
+    reached = {r["node"]["id"]: (r["hop"], r["rel"], r["to"]) for r in result["structuredContent"]["impacted"]}
+    assert reached[files["app/tables.py"]] == (1, "defined_by", TABLE + "billing_invoice")
+    assert reached[files["app/billing.py"]] == (2, "imports", files["app/tables.py"])
+    text = result["content"][0]["text"]
+    assert f"<-defined_by- [{TABLE}billing_invoice] (resolved)" in text

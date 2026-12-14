@@ -120,7 +120,7 @@
     },
     {
       "name": "kg_impact",
-      "description": "What a change reaches: give node ids, repo:path paths or a unified diff. Walks back over callers (in other files too), importers, members, definers, dependants, implementations, tests, subclasses (inherits) and overriding methods (overrides); documents that mention a reached node come back as a separate group to re-check. Each hop lists its first `limit` dependents, strongest first, and counts the rest. Each result notes, per language of its seeds, whether calls across files, inheritance and overrides are covered, and names a seed with more incoming edges than it reads, with their number.",
+      "description": "What a change reaches: give node ids, repo:path paths or a unified diff. Walks back over callers (in other files too), importers, members, definers, dependants, implementations, tests, subclasses (inherits) and overriding methods (overrides), and from a table on to the code defining it (defined_by); documents that mention a reached node come back as a separate group to re-check. Each hop lists its first `limit` dependents, strongest first, and counts the rest. Each result notes, per language of its seeds, whether calls across files, inheritance and overrides are covered, and names a seed with more incoming edges than it reads, with their number.",
       "inputSchema": {
         "type": "object",
         "properties": {

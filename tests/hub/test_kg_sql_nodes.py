@@ -1,5 +1,4 @@
-"""The nodes of a sql source reach the graph the hub serves: pushed, built, stored and read back by kg_node."""
-
+import re
 import sqlite3
 from pathlib import Path
 
@@ -67,3 +66,7 @@ def test_a_sql_source_is_served_as_tables_columns_and_defined_by_edges(hub, tmp_
         assert found["kind"] == kind, node_id
     node = tool_ok(hub, "kg_node", {"id": TABLE})["structuredContent"]
     assert any(e["rel"] == "defined_by" and e["node"] == FILE for e in node["out"]), node
+    impact = tool_ok(hub, "kg_impact", {"id": TABLE})["structuredContent"]["impacted"]
+    assert {(r["node"]["id"], r["rel"], r["to"]) for r in impact} >= {(FILE, "defined_by", TABLE)}, impact
+    status = tool_ok(hub, "kg_status", {})["content"][0]["text"]
+    assert re.search(r"^  shop .* refs 1/1 resolved", status, re.M), status

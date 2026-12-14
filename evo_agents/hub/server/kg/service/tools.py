@@ -113,6 +113,7 @@ async def tool_result(
     narrow: Callable[[Label | None], Label | None] | None = None,
     whole: bool = False,
 ) -> dict:
+    system_graph: tuple[str, frozenset[str]] | None = None
     with phase("db"):
         async with held_reads.Reads(state.engine) as reads:
             with phase("db_access"):
@@ -140,6 +141,7 @@ async def tool_result(
                     default = await system_traces.default_graph(await reads.conn(), run_id, access.project_id)
                     if default is not None:
                         arguments, named = {**arguments, "graph": default[0]}, {default[0]: default[1]}
+                        system_graph = default
             found = None
             if graphs and not whole and tool == "kg_search" and isinstance(arguments.get("query"), str):
                 with phase("db_rankers"):
@@ -179,9 +181,22 @@ async def tool_result(
     if run_id is not None and narrow is None:
         graph = arguments.get("graph") if isinstance(arguments, dict) else None
         _trace_later(state.engine, run_id, tool, graph if isinstance(graph, str) else None, result)
+    if system_graph is not None and result.get("isError"):
+        result = _narrowed_note(result, *system_graph)
     if whole:
         return result
     return await _reranked_and_noted(state, user, access, arguments, result, found)
+
+
+def _narrowed_note(result: dict, graph: str, sources: frozenset[str]) -> dict:
+    note = (
+        f"note: read through graph {graph!r} of your agent system, sources {', '.join(sorted(sources)) or 'none'};"
+        f" graph={DEFAULT_GRAPH!r} reads every source"
+    )
+    content = [dict(block) for block in result.get("content") or []]
+    if content and content[0].get("type") == "text":
+        content[0]["text"] = f"{content[0]['text']}\n{note}"
+    return {**result, "content": content}
 
 
 def _refusal(project: str, arguments: dict, why: str | None, named: dict | None, branch) -> dict | None:

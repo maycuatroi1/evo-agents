@@ -164,6 +164,8 @@ code sources for SQLAlchemy Core `Table("name", metadata, ...)` (over any number
 model's default name, `<app_label>_<model in lower case>` (the app label is `Meta.app_label`, else the directory of
 `models.py`). A name that several files define gets no edge: it counts as an ambiguous mention of the table and the
 review queue lists it as `ambiguous_match`, the files in its samples. A file with none of those marks is not parsed.
+`kg_impact` from a `Table` follows `defined_by` out to that file or class and walks on back from there, and `kg_status`
+counts the edges per source as `refs RESOLVED/ALL resolved`.
 
 ## Validation in CI
 

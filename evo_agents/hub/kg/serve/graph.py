@@ -275,9 +275,10 @@ class HubStatus(Tool):
                 lines.append(f"  {src['id']:<22} {src['items']:>6} items you can read")
                 continue
             read = f", read {freshness.describe(src['read'])}" if isinstance(src.get("read"), dict) else ""
+            refs = f", refs {src.get('refs_resolved', 0)}/{src['refs']} resolved" if src.get("refs") else ""
             lines.append(
                 f"  {src['id']:<22} {src['items']:>6} items, mentions {src['resolved']}/{src['mentions']}"
-                f" ({src['resolved_ratio']:.0%}), {src['dangling']} dangling{read}"
+                f" ({src['resolved_ratio']:.0%}), {src['dangling']} dangling{refs}{read}"
             )
             if src.get("code"):
                 lines.append(f"    {status_text.code_line(src['code'])}")
