@@ -18,7 +18,8 @@ export function WorkRootCard({ work }: { work: WorkCard }) {
   const id = useId();
   const done = work.status === "done";
   return (
-    <section
+    <div
+      role="group"
       aria-labelledby={`${id}-title`}
       className="flex w-full max-w-[46rem] min-w-0 flex-col gap-2 rounded-md border bg-card px-3 py-2.5 shadow-raised"
       data-testid="work-root-card"
@@ -46,6 +47,6 @@ export function WorkRootCard({ work }: { work: WorkCard }) {
           </Link>
         </Button>
       ) : null}
-    </section>
+    </div>
   );
 }
