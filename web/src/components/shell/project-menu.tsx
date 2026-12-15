@@ -63,7 +63,7 @@ export function useProjectMenu(project: string | null, pathname: string): Projec
   const pluginLinks = (place: PluginPlace): NavLink[] =>
     plugins
       .filter((page) => page.place === place)
-      .map(({ key, testId, name, icon, href, active }) => ({
+      .map(({ key, testId, name, icon, href, active, pinned }) => ({
         key,
         testId,
         name,
@@ -72,6 +72,7 @@ export function useProjectMenu(project: string | null, pathname: string): Projec
         active,
         value: null,
         plugin: true,
+        pinned,
         group: place === "apps" ? "apps" : undefined,
       }));
   const placed = (own: ProjectNavItem[], place: PluginPlace) => withPluginPages(own, own.map(link), pluginLinks(place));

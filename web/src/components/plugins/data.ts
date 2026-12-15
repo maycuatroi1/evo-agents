@@ -111,6 +111,22 @@ export function useEnablePlugin(project: string) {
   });
 }
 
+export type PinnedPage = { plugin: string; page: string };
+
+export function usePinPages(project: string) {
+  const refresh = useRefresh();
+  return useMutation({
+    mutationFn: async (pinned: PinnedPage[]) => {
+      const api = browserApi();
+      const headers = await csrfHeaders(api);
+      const params = { path: { project } };
+      return call(api.PUT("/v1/projects/{project}/plugin-menu", { params, body: { pinned }, headers }));
+    },
+    onError: signInAgainOn401,
+    onSettled: () => refresh(project),
+  });
+}
+
 export function useDisablePlugin(project: string) {
   const refresh = useRefresh();
   return useMutation({

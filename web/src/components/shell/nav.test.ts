@@ -20,6 +20,7 @@ import {
   sectionItems,
 } from "./nav";
 import { activeRunCount } from "./nav-counts";
+import { fitMenu, MENU_MAX, type NavLink } from "./nav-links";
 
 describe("nav", () => {
   it("names the feature a hub admin may turn off on the items it hides", () => {
@@ -179,6 +180,7 @@ function boardPlugin(name: string, extra: Partial<ProjectPlugin> = {}): ProjectP
     menu: true,
     native: false,
     url: `/v1/plugin-ui/p/demo/1.a/${name}.html`,
+    pinned: false,
   };
   return {
     name,
@@ -212,6 +214,39 @@ describe("plugin menu", () => {
       boardPlugin("older"),
     ];
     expect(menuPages(plugins).map(({ plugin }) => plugin.name)).toEqual(["ready", "older"]);
+  });
+});
+
+describe("menu of 15 items", () => {
+  const link = (key: string, extra: Partial<NavLink> = {}): NavLink => ({
+    key,
+    testId: `nav-${key}`,
+    name: key,
+    icon: null,
+    href: `/p/demo/${key}` as NavLink["href"],
+    active: false,
+    value: null,
+    ...extra,
+  });
+  const page = (key: string, extra: Partial<NavLink> = {}) => link(key, { plugin: true, group: "apps", ...extra });
+  const core = ["overview", "goals", "work", "mergeQueue", "releases", "knowledge", "agents"].map((key) => link(key));
+  const plugins = link("plugins", { group: "apps" });
+
+  it("keeps the Apps pages of plugins only while the menu holds 15 items, then marks Plugins for a page left out", () => {
+    const pages = Array.from({ length: 12 }, (_, at) => page(`p${at}`, { active: at === 11 }));
+    const fitted = fitMenu([...core, ...pages, plugins], MENU_MAX - 2);
+    expect(fitted).toHaveLength(13);
+    expect(fitted.filter((item) => item.plugin).map((item) => item.key)).toEqual(["p0", "p1", "p2", "p3", "p4"]);
+    expect(fitted.find((item) => item.key === "plugins")?.active).toBe(true);
+  });
+
+  it("lists the pinned pages alone once an admin pinned one, within 15 items for every role", () => {
+    const pages = Array.from({ length: 30 }, (_, at) => page(`p${at}`, { pinned: at % 10 === 3 }));
+    const admin = [...core, ...pages, plugins, link("projectSettings")];
+    const fitted = fitMenu(admin, MENU_MAX - 3);
+    expect(fitted.filter((item) => item.plugin).map((item) => item.key)).toEqual(["p3", "p13", "p23"]);
+    expect(fitted.length + 3).toBeLessThanOrEqual(15);
+    expect(fitted.find((item) => item.key === "plugins")?.active).toBe(false);
   });
 });
 

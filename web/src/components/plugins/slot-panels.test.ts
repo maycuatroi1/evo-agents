@@ -5,7 +5,7 @@ import type { PluginPage, ProjectPlugin } from "@/lib/plugin-queries";
 import { slotPages } from "./slot-panels";
 
 function page(name: string, extra: Partial<PluginPage> = {}): PluginPage {
-  return { name, title: name, description: "", icon: "puzzle", menu: false, native: false, url: `/v1/plugin-ui/x/demo/1/${name}.html`, slot: null, ...extra };
+  return { name, title: name, description: "", icon: "puzzle", menu: false, native: false, url: `/v1/plugin-ui/x/demo/1/${name}.html`, slot: null, pinned: false, ...extra };
 }
 
 function plugin(name: string, pages: PluginPage[], extra: Partial<ProjectPlugin> = {}): ProjectPlugin {

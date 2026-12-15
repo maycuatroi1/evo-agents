@@ -14449,6 +14449,32 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/projects/{project}/plugin-menu": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Plugin Menu
+         * @description The plugin pages pinned to the project's menu, in their order. With none pinned, the web lists the Apps pages
+         *     of the enabled plugins while the menu holds 15 items; with one pinned, it lists the pinned alone.
+         */
+        get: operations["plugin_menu_v1_projects__project__plugin_menu_get"];
+        /**
+         * Pin Plugin Pages
+         * @description Pin these plugin pages to the project's menu, in this order, in place of those pinned (project admins). Each is
+         *     a menu page of a plugin the project enabled whose manifest names no section of the menu for it.
+         */
+        put: operations["pin_plugin_pages_v1_projects__project__plugin_menu_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/projects/{project}/plugins/{name}": {
         parameters: {
             query?: never;
@@ -38159,6 +38185,22 @@ export interface components {
             /** Version */
             version: string;
         };
+        /**
+         * PinnedPage
+         * @description A plugin page pinned to a project's menu.
+         */
+        PinnedPage: {
+            /**
+             * Plugin
+             * @description the plugin's id, as its manifest gives it
+             */
+            plugin: string;
+            /**
+             * Page
+             * @description the page's name, as the plugin's manifest gives it
+             */
+            page: string;
+        };
         /** Plan */
         Plan: {
             /** Project */
@@ -39203,6 +39245,27 @@ export interface components {
             projects: string[] | null;
         };
         /**
+         * PluginMenu
+         * @description The plugin pages pinned to a project's menu, in their order.
+         */
+        PluginMenu: {
+            /** Pinned */
+            pinned: components["schemas"]["PinnedPage"][];
+            /**
+             * Limit
+             * @description how many pages a project may pin
+             */
+            limit: number;
+        };
+        /**
+         * PluginMenuWrite
+         * @description The plugin pages to pin to the project's menu, in their order; an empty list unpins every page.
+         */
+        PluginMenuWrite: {
+            /** Pinned */
+            pinned: components["schemas"]["PinnedPage"][];
+        };
+        /**
          * PluginMessageIn
          * @description A message of the plugin: its text, and the message it answers.
          */
@@ -39340,6 +39403,12 @@ export interface components {
              * @description the area of the project's menu its item sits in: business (the Business cycle), development (the Development cycle), improvement, knowledge or apps; null when the manifest names none, which the web shows in apps
              */
             area?: string | null;
+            /**
+             * Pinned
+             * @description whether an admin of the project pinned it to the project's menu; the menu lists only the pages pinned once one is, and the Plugins page lists every page
+             * @default false
+             */
+            pinned: boolean;
         };
         /** PluginPermission */
         PluginPermission: {
@@ -112822,6 +112891,144 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    plugin_menu_v1_projects__project__plugin_menu_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PluginMenu"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    pin_plugin_pages_v1_projects__project__plugin_menu_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PluginMenuWrite"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PluginMenu"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
                 };
             };
         };

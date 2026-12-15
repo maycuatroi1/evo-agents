@@ -261,6 +261,48 @@ describe("AppSidebar", () => {
     expect(within(tabs).getByTestId("tab-plugin-ledger-sprint")).toHaveAttribute("aria-current", "page");
   });
 
+  it("keeps the menu of a project with many plugins within 15 items, the pinned pages alone once one is pinned", async () => {
+    const plugin = (name: string, pinned = false) => ({
+      name,
+      title: name,
+      description: "",
+      tier: "isolated",
+      publisher: "acme",
+      version: "1.0.0",
+      state: "installed",
+      disabled_reason: null,
+      enabled: true,
+      permissions: [],
+      granted: [],
+      pending: [],
+      config_schema: null,
+      pages: [{ name: "board", title: `Board ${name}`, description: "", icon: "kanban", menu: true, native: false, url: `/v1/plugin-ui/${name}/demo/1.a/board.html`, pinned }],
+      enabled_by: null,
+      enabled_at: null,
+      granted_by: null,
+      granted_at: null,
+    });
+    const names = Array.from({ length: 12 }, (_, at) => `app${at}`);
+    const linkIds = () =>
+      within(screen.getByRole("navigation", { name: "Điều hướng chính" }))
+        .getAllByRole("link", { hidden: true })
+        .map((link) => link.getAttribute("data-testid"));
+    api.answers["/v1/projects/demo/plugins"] = names.map((name) => plugin(name));
+    const first = setup();
+    await screen.findByTestId("nav-plugin-app0-board");
+    expect(linkIds()).toHaveLength(15);
+    expect(screen.queryByTestId("nav-plugin-app5-board")).toBeNull();
+    first.unmount();
+
+    api.answers["/v1/projects/demo/plugins"] = names.map((name) => plugin(name, name === "app4" || name === "app9"));
+    nav.pathname = "/p/demo/x/app7/board";
+    setup();
+    await screen.findByTestId("nav-plugin-app9-board");
+    expect(linkIds().filter((id) => id?.startsWith("nav-plugin-"))).toEqual(["nav-plugin-app4-board", "nav-plugin-app9-board"]);
+    expect(linkIds().length).toBeLessThanOrEqual(15);
+    expect(screen.getByTestId("nav-plugins")).toHaveAttribute("aria-current", "page");
+  });
+
   it("shows the tabs of the section of the page open, none on a page of its own", async () => {
     nav.pathname = "/p/demo/memories";
     const first = setup();

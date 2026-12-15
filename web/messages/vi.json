@@ -10859,6 +10859,10 @@
         "actions": "Thao tác"
       },
       "noPages": "Không có",
+      "pin": "Ghim {page} vào menu",
+      "unpin": "Bỏ ghim {page} khỏi menu",
+      "pinFull": "Menu đã ghim đủ {limit} trang: bỏ ghim một trang để ghim trang này",
+      "pinFailed": "Không đổi được các trang ghim vào menu",
       "pending": "{count, plural, other {Xin thêm # quyền}}",
       "enable": "Bật",
       "review": "{count, plural, other {Xem # quyền mới}}",

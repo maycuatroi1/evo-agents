@@ -22,6 +22,7 @@ export type PluginNavLink = {
   href: Route;
   active: boolean;
   place: PluginPlace;
+  pinned: boolean;
 };
 
 export function usePluginNavLinks(project: string | null, pathname: string): PluginNavLink[] {
@@ -45,6 +46,7 @@ export function usePluginNavLinks(project: string | null, pathname: string): Plu
       href,
       active,
       place: pluginArea(page.area),
+      pinned: page.pinned ?? false,
     }];
   });
 }

@@ -1,4 +1,5 @@
-"""``evo-agents hub plugin list --project|enable|disable|config|rollback``: plugins of a project and config."""
+"""``evo-agents hub plugin list --project|enable|disable|config|rollback|pin``: plugins of a project, their config
+and the pages pinned to its menu."""
 
 from __future__ import annotations
 
@@ -78,6 +79,16 @@ class ProjectPlugins(ProjectResource):
 
     def effective(self, name: str, agent: str | None) -> Any:
         return self.call("GET", name, "config", "effective", agent=agent)
+
+
+class PluginMenu(ProjectResource):
+    collection = "plugin-menu"
+
+    def get(self) -> Any:
+        return self.call("GET")
+
+    def put(self, pinned: list[dict]) -> Any:
+        return self.call("PUT", body={"pinned": pinned})
 
 
 class RunPlugins(ProjectResource):
@@ -367,7 +378,49 @@ class Rollback(HubCommand):
         return Result(layer, Text(said))
 
 
+def pinned_page(text: str) -> dict:
+    plugin, sep, page = text.partition("/")
+    if not sep or not plugin or not page:
+        raise HubError(f"name a page as PLUGIN/PAGE, not {text!r}")
+    return {"plugin": plugin, "page": page}
+
+
+def menu_lines(project: str, menu: dict) -> list[str]:
+    if not menu["pinned"]:
+        return [
+            f"Project {project} pins no plugin page: its menu lists the Apps pages of its plugins while it holds 15 "
+            "items."
+        ]
+    lines = [f"Pinned to the menu of project {project} ({len(menu['pinned'])} of {menu['limit']}):"]
+    return lines + [f"  {item['plugin']}/{item['page']}" for item in menu["pinned"]]
+
+
+class Pin(HubCommand):
+    name = "pin"
+    help = "the plugin pages pinned to a project's menu: print them, or pin these in their place (project admins)"
+    arguments = (
+        Arg("pages", metavar="PLUGIN/PAGE", nargs="*", help="the pages to pin, in their order; at most 3"),
+        PROJECT,
+        Arg("--none", action="store_true", help="unpin every page"),
+    )
+    output = returns_object("pinned", "limit", schema="PluginMenu")
+
+    def check(self, args: argparse.Namespace) -> None:
+        if args.none and args.pages:
+            raise HubError("--none unpins every page: leave out the pages, or --none")
+
+    def run(self, ctx: HubContext) -> Result:
+        args = ctx.args
+        menu = PluginMenu(ctx.hub, args.project)
+        if args.pages or args.none:
+            found = menu.put([pinned_page(text) for text in args.pages])
+        else:
+            found = menu.get()
+        return Result(found, Text(*menu_lines(args.project, found)))
+
+
 ENABLE = EnablePlugin()
 DISABLE = DisablePlugin()
 CONFIG = Config()
 ROLLBACK = Rollback()
+PIN = Pin()
