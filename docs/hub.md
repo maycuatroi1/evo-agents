@@ -1024,7 +1024,7 @@ stored as it is. With ops on, the hub reads the project's operations events (`ru
 and puts each that no
 rule of tier 0 handled in the open batch of its cause key (kind, cause, then the worker for a cause of the
 environment, else the plan; a worker's `disk_low` alone keys by its machine, `host:<hostname>`, since the workers of
-one machine share its drive); a batch closes `debounce_minutes` after it opened or once it holds `max_items`, and one
+one machine share its drive); a `decision.opened` of a decision no longer open is no item, and one a closing batch still holds that was answered or cancelled meanwhile leaves it (`handled_by` `answered`); a `question` that a local session asks the person who runs it waits 10 minutes before the queue reads it, and is raised only if still open then; a batch closes `debounce_minutes` after it opened or once it holds `max_items`, and one
 whose items tier 0 all handled closes empty, with no run. `evo-agents hub system ops show|pause|resume|batches SLUG
 --project P` reads the ops of a system and its batches; pausing (admin) holds closed batches, and the queue still
 gathers.

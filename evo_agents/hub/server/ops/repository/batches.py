@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import and_, case, delete, exists, func, insert, literal_column, or_, select, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
@@ -51,6 +51,7 @@ WORKER_CAUSES = (
     "os_permission",
 )
 REFUSED_QUIET_MINUTES = 240
+OWNER_QUESTION_HOLD = timedelta(minutes=10)
 TAKE_LIMIT = hub_events.MAX_READ
 
 Rule = Callable[[AsyncConnection, int, hub_events.HubEvent], Awaitable[bool]]
@@ -385,9 +386,21 @@ async def _recovered(conn: AsyncConnection, batch_id: int) -> int:
     return done.rowcount or 0
 
 
+async def _answered(conn: AsyncConnection, batch_id: int) -> int:
+    i, d = tables.ops_items, tables.decisions
+    settled = exists().where(d.c.id == i.c.decision_id, d.c.state != "open")
+    done = await conn.execute(
+        update(i)
+        .values(state="handled", handled_by="answered", handled_at=func.now())
+        .where(i.c.batch_id == batch_id, i.c.state == "pending", i.c.kind == hub_events.DECISION_OPENED, settled)
+    )
+    return done.rowcount or 0
+
+
 async def close_batch(conn: AsyncConnection, batch_id: int) -> str | None:
     b, i = tables.ops_batches, tables.ops_items
     await _recovered(conn, batch_id)
+    await _answered(conn, batch_id)
     left = select(func.count()).where(i.c.batch_id == batch_id, i.c.state == "pending").scalar_subquery()
     state = case((left > 0, "ready"), else_="empty")
     closing = update(b).values(state=state, closed_at=func.now()).where(b.c.id == batch_id, b.c.state == "open")
@@ -445,6 +458,30 @@ async def _repeats(conn: AsyncConnection, project_id: int, config: OpsConfig, ca
     return bool(await conn.scalar(query))
 
 
+async def _decision_state(conn: AsyncConnection, payload: dict) -> str | None:
+    decision_id = payload.get("decision_id")
+    if not isinstance(decision_id, int):
+        return None
+    return await conn.scalar(select(tables.decisions.c.state).where(tables.decisions.c.id == decision_id))
+
+
+async def _owner_question(conn: AsyncConnection, payload: dict) -> bool:
+    run_id = payload.get("run_id")
+    if payload.get("category") != "question" or not isinstance(run_id, int):
+        return False
+    r = tables.runs
+    row = (await conn.execute(select(r.c.kind, r.c.dispatched_by).where(r.c.id == run_id))).first()
+    return row is not None and row.kind == "local" and row.dispatched_by == payload.get("asked_of")
+
+
+async def _held(conn: AsyncConnection, event: hub_events.HubEvent) -> bool:
+    if event.kind != hub_events.DECISION_OPENED:
+        return False
+    if datetime.now(UTC) - event.created_at >= OWNER_QUESTION_HOLD:
+        return False
+    return await _owner_question(conn, event.payload or {})
+
+
 async def take(conn: AsyncConnection, project_id: int, rules: Sequence[Rule] = ()) -> int:
     config = await ops_config(conn, project_id)
     cursor = await _cursor(conn, project_id, config.enabled)
@@ -452,7 +489,16 @@ async def take(conn: AsyncConnection, project_id: int, rules: Sequence[Rule] = (
         return 0
     events = await hub_events.after(conn, project_id, cursor, TAKE_LIMIT)
     queued = 0
+    reached = None
     for event in events:
+        if event.kind == hub_events.DECISION_OPENED:
+            state = await _decision_state(conn, event.payload or {})
+            if state is not None and state != "open":
+                reached = event.id
+                continue
+            if await _held(conn, event):
+                break
+        reached = event.id
         if event.kind not in hub_events.OPS or await _ruled(conn, project_id, event, rules):
             continue
         cause = await cause_of(conn, event, project_id)
@@ -460,9 +506,9 @@ async def take(conn: AsyncConnection, project_id: int, rules: Sequence[Rule] = (
             continue
         await enqueue(conn, project_id, config, event.id, cause)
         queued += 1
-    if events:
+    if reached is not None:
         c = tables.ops_cursors
-        moved = update(c).values(cursor=events[-1].id, updated_at=func.now()).where(c.c.project_id == project_id)
+        moved = update(c).values(cursor=reached, updated_at=func.now()).where(c.c.project_id == project_id)
         await conn.execute(moved)
     return queued
 

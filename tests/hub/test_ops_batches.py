@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+from datetime import timedelta
 
 import pytest
 
@@ -191,6 +192,101 @@ def test_a_run_back_before_its_batch_closes_leaves_it(client, hub, hub_db):
         (still, "pending", None),
         (9901, "pending", None),
     ], "a run back in the queue leaves; one still failed, or one the hub does not know, stays"
+
+
+def a_local_run(db, session_id: str) -> int:
+    u, r = tables.users, tables.runs
+    owner = sql(db, select(u.c.id).where(u.c.login == OWNER))[0][0]
+    row = {"project_id": project_id(db), "dispatched_by": owner, "kind": "local", "session_id": session_id}
+    row |= {"requested_runtime": "claude-code", "runtime": "claude-code", "mode": "interactive", "approval": "auto"}
+    row |= {
+        "timeout_s": 86400,
+        "state": "running",
+        "machine": "mac",
+        "cwd": "/work",
+        "claude_email": "me@lumen.example",
+    }
+    row |= {"last_activity_at": func.now()}
+    return sql(db, insert(r).values(row).returning(r.c.id))[0][0]
+
+
+def a_decision(db, run_id: int, state: str = "open") -> int:
+    d, u = tables.decisions, tables.users
+    owner = sql(db, select(u.c.id).where(u.c.login == OWNER))[0][0]
+    row = {"run_id": run_id, "project_id": project_id(db), "category": "question", "question": "Which one?"}
+    row |= {"options": [{"key": "a", "label": "A"}, {"key": "b", "label": "B"}], "state": state, "asked_of": owner}
+    return sql(db, insert(d).values(row).returning(d.c.id))[0][0]
+
+
+def opened(client, db, run_id: int, decision_id: int, category: str = "question") -> int:
+    u = tables.users
+    owner = sql(db, select(u.c.id).where(u.c.login == OWNER))[0][0]
+    return record(
+        client, db, hub_events.DECISION_OPENED,
+        run_id=run_id, decision_id=decision_id, category=category, asked_of=owner,
+    )  # fmt: skip
+
+
+def answer(db, decision_id: int) -> None:
+    d, u = tables.decisions, tables.users
+    owner = sql(db, select(u.c.id).where(u.c.login == OWNER))[0][0]
+    values = {"state": "answered", "answer_option": "a", "answered_by": owner, "answered_at": func.now()}
+    sql(db, update(d).values(values).where(d.c.id == decision_id))
+
+
+def aged(db, event_id: int, minutes: int) -> None:
+    e = tables.hub_events
+    sql(db, update(e).values(created_at=func.now() - timedelta(minutes=minutes)).where(e.c.id == event_id))
+
+
+def test_a_decision_answered_before_its_batch_closes_makes_no_batch(client, hub, hub_db):
+    system(hub_db, {"enabled": True})
+    run_pass(client)
+    run_id = a_run(client, hub_db, "queued")
+    decision_id = a_decision(hub_db, run_id)
+    opened(client, hub_db, run_id, decision_id, "approval")
+    assert run_pass(client)["queued"] == 1
+    answer(hub_db, decision_id)
+    due(hub_db)
+    assert run_pass(client)["empty"] == 1
+    assert batches(hub_db) == [
+        (
+            "decision.opened|approval|user:"
+            + str(sql(hub_db, select(tables.users.c.id).where(tables.users.c.login == OWNER))[0][0]),
+            "empty",
+            0,
+            None,
+        )
+    ]
+    i = tables.ops_items
+    assert sql(hub_db, select(i.c.handled_by)) == [("answered",)]
+
+
+def test_an_owner_question_of_a_local_session_waits_ten_minutes_then_is_raised_only_if_open(client, hub, hub_db):
+    system(hub_db, {"enabled": True})
+    run_pass(client)
+    run_id = a_local_run(hub_db, "owner-session")
+    answered, still = a_decision(hub_db, run_id), a_decision(hub_db, run_id)
+    first = opened(client, hub_db, run_id, answered)
+    opened(client, hub_db, run_id, still)
+    assert run_pass(client)["queued"] == 0, "held for the owner at the machine"
+    assert not batches(hub_db)
+    answer(hub_db, answered)
+    aged(hub_db, first, 11)
+    assert run_pass(client)["queued"] == 0, "answered meanwhile: dropped, and the next one is still held"
+    e = tables.hub_events
+    aged(hub_db, sql(hub_db, select(func.max(e.c.id)))[0][0], 11)
+    assert run_pass(client)["queued"] == 1, "still open after the hold"
+    assert [state for _, state, _, _ in batches(hub_db)] == ["open"]
+
+
+def test_a_question_of_a_worker_run_is_raised_at_once(client, hub, hub_db):
+    system(hub_db, {"enabled": True})
+    run_pass(client)
+    run_id = a_run(client, hub_db, "queued")
+    opened(client, hub_db, run_id, a_decision(hub_db, run_id))
+    assert run_pass(client)["queued"] == 1
+    assert [state for _, state, _, _ in batches(hub_db)] == ["open"]
 
 
 def test_read_ops_defaults_and_bounds():
