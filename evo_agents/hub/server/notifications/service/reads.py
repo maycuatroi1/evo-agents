@@ -61,7 +61,7 @@ async def notification_count(engine, hub_cache, user_id: int) -> NotificationCou
 
 
 async def attention(engine, hub_cache, user_id: int) -> Attention:
-    return Attention(count=(await notification_count(engine, hub_cache, user_id)).needs_you)
+    return Attention(count=(await notification_count(engine, hub_cache, user_id)).needs_you_unread)
 
 
 async def mark_unread(engine, user: Principal, body: UnreadRequest) -> UnreadResult:

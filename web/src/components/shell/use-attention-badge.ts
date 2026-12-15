@@ -5,7 +5,7 @@ import { useEffect, useSyncExternalStore } from "react";
 
 import { readShowCount, setAppBadge, setFaviconDot, TAB_COUNT_EVENT, titleWithCount } from "@/lib/attention-badge";
 
-import { refreshNeedsYou, useNeedsYou } from "./nav-counts";
+import { refreshNeedsYou, useNeedsYouBadge } from "./nav-counts";
 
 export const HIDDEN_REFRESH_MS = 60_000;
 const VISIBLE_REFRESH_MS = 10_000;
@@ -26,7 +26,7 @@ export function useShowCount(): boolean {
 export function useAttentionBadge(): void {
   const enabled = useShowCount();
   const queryClient = useQueryClient();
-  const needsYou = useNeedsYou(() => (typeof document !== "undefined" && document.hidden ? HIDDEN_REFRESH_MS : VISIBLE_REFRESH_MS)); // no document while the server renders
+  const needsYou = useNeedsYouBadge(() => (typeof document !== "undefined" && document.hidden ? HIDDEN_REFRESH_MS : VISIBLE_REFRESH_MS)); // no document while the server renders
   const count = enabled ? (needsYou ?? 0) : 0;
 
   useEffect(() => {

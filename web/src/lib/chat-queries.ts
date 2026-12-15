@@ -99,6 +99,11 @@ export async function markChatRead(api: ApiClient, id: number, seq: number): Pro
   return call(api.POST("/v1/chats/{chat_id}/read", { params: { path: { chat_id: id } }, body: { seq }, headers }));
 }
 
+export async function markAllChatsRead(api: ApiClient): Promise<{ chats: number }> {
+  const headers = await csrfHeaders(api);
+  return call(api.POST("/v1/chats/read", { headers }));
+}
+
 export async function addChatPerson(api: ApiClient, id: number, login: string): Promise<Chat> {
   const headers = await csrfHeaders(api);
   return call(api.PUT("/v1/chats/{chat_id}/people/{login}", { params: { path: { chat_id: id, login } }, headers }));

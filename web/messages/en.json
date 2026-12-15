@@ -4904,6 +4904,9 @@
     "list": {
       "title": "Chats",
       "unreadTotal": "{count, plural, one {# unread} other {# unread}}",
+      "markAllRead": "Mark all as read",
+      "markedAllRead": "{count, plural, =0 {Nothing was left to mark as read} one {# chat marked as read} other {# chats marked as read}}",
+      "markAllReadFailed": "Couldn't mark the chats as read",
       "new": "New chat",
       "filter": "Filter chats",
       "filterChip": "Filter",

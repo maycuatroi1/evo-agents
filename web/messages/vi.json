@@ -4904,6 +4904,9 @@
     "list": {
       "title": "Chat",
       "unreadTotal": "{count, plural, other {# chưa đọc}}",
+      "markAllRead": "Đánh dấu tất cả đã đọc",
+      "markedAllRead": "{count, plural, =0 {Không còn chat nào chưa đọc} other {Đã đánh dấu # chat là đã đọc}}",
+      "markAllReadFailed": "Không đánh dấu được các chat là đã đọc",
       "new": "Chat mới",
       "filter": "Lọc chat",
       "filterChip": "Lọc",

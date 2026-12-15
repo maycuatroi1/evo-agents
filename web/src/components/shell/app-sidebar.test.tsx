@@ -60,7 +60,7 @@ function baseAnswers(): Answers {
   return {
     "/v1/auth/whoami": { login: "octo", admin: false, grants: [{ project: "demo" }] },
     "/v1/projects": [{ name: "demo", role: "writer", max_level: "internal" }],
-    "/v1/me/notifications/count": { unread: 4, open_decisions: 1, open_proposals: 1, needs_you: 2, waits: 1 },
+    "/v1/me/notifications/count": { unread: 4, open_decisions: 1, open_proposals: 1, needs_you: 2, needs_you_unread: 2, waits: 1 },
     "/v1/projects/demo/runs": { runs: [], total: 3, counts: COUNTS, limit: 200, offset: 0 },
     "/v1/machines": machines([
       machine({ key: "a", slots: { held: 1, total: 4 }, states: ["busy"] }),
@@ -334,7 +334,7 @@ describe("AppSidebar", () => {
   });
 
   it("hides a count at zero, and outside a project shows the menu of the project the switcher stands in with", async () => {
-    api.answers["/v1/me/notifications/count"] = { unread: 0, open_decisions: 0, open_proposals: 0, needs_you: 0, waits: 0 };
+    api.answers["/v1/me/notifications/count"] = { unread: 0, open_decisions: 0, open_proposals: 0, needs_you: 0, needs_you_unread: 0, waits: 0 };
     nav.pathname = "/inbox";
     nav.project = undefined;
     setup();

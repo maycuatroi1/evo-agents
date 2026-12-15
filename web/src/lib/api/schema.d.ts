@@ -4400,7 +4400,8 @@ export interface paths {
         };
         /**
          * Attention Notifications
-         * @description What waits for the caller's answer, the ``needs_you`` of the count, for the tab title and the app badge.
+         * @description What waits for the caller's answer unread, the ``needs_you_unread`` of the count, for the tab title and the app
+         *     badge.
          */
         get: operations["attention_notifications_v1_me_notifications_attention_get"];
         put?: never;
@@ -12230,6 +12231,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/chats/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Read All Chats
+         * @description Mark every chat the caller is in read to its last message.
+         */
+        post: operations["read_all_chats_v1_chats_read_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/chats/{chat_id}": {
         parameters: {
             query?: never;
@@ -18153,7 +18174,7 @@ export interface components {
         Attention: {
             /**
              * Count
-             * @description needs_you of GET /v1/me/notifications/count: the tab title's and app badge's number
+             * @description needs_you_unread of GET /v1/me/notifications/count: the tab title's and app badge's number
              */
             count: number;
         };
@@ -22818,6 +22839,14 @@ export interface components {
              * @description why it failed, the first line, clipped; null unless it failed
              */
             error?: string | null;
+        };
+        /** ChatsRead */
+        ChatsRead: {
+            /**
+             * Chats
+             * @description the chats that had unread messages and are now read to their last
+             */
+            chats: number;
         };
         /** Checked */
         Checked: {
@@ -35571,10 +35600,16 @@ export interface components {
             open_items: number;
             /**
              * Needs You
-             * @description what waits for the member's answer: open_decisions, open_proposals and open_items together. The one number of every place that says what needs you: the Inbox in the menu, the bell, the Inbox page, Home, Today, the tab title and the app badge
+             * @description what waits for the member's answer, read or not: open_decisions, open_proposals and open_items together. The number of the places that say how much waits: the Inbox page, Home and Today
              * @default 0
              */
             needs_you: number;
+            /**
+             * Needs You Unread
+             * @description the part of needs_you the member has not read yet: the number of the Inbox in the menu, the bell, the tab title and the app badge, which marking read clears
+             * @default 0
+             */
+            needs_you_unread: number;
             /**
              * Waits
              * @description open waits of the member's runs on other work: shown apart, never counted in needs_you
@@ -104593,6 +104628,35 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_all_chats_v1_chats_read_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatsRead"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
                 };
             };
         };

@@ -211,10 +211,13 @@ class NotificationCount(BaseModel):
     )
     needs_you: int = Field(
         0,
-        description="what waits for the member's answer: open_decisions, open_proposals and open_items together. The "
-        "one number "
-        "of every place that says what needs you: the Inbox in the menu, the bell, the Inbox page, Home, Today, the tab "
-        "title and the app badge",
+        description="what waits for the member's answer, read or not: open_decisions, open_proposals and open_items "
+        "together. The number of the places that say how much waits: the Inbox page, Home and Today",
+    )
+    needs_you_unread: int = Field(
+        0,
+        description="the part of needs_you the member has not read yet: the number of the Inbox in the menu, the bell, "
+        "the tab title and the app badge, which marking read clears",
     )
     waits: int = Field(
         0, description="open waits of the member's runs on other work: shown apart, never counted in needs_you"
@@ -223,7 +226,7 @@ class NotificationCount(BaseModel):
 
 class Attention(BaseModel):
     count: int = Field(
-        description="needs_you of GET /v1/me/notifications/count: the tab title's and app badge's number"
+        description="needs_you_unread of GET /v1/me/notifications/count: the tab title's and app badge's number"
     )
 
 

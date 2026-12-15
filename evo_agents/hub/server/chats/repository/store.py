@@ -125,6 +125,22 @@ async def mark_read(conn: AsyncConnection, member_id: int, seq: int) -> int:
     return (await conn.execute(statement)).scalar_one()
 
 
+async def mark_all_read(conn: AsyncConnection, user_id: int) -> list[int]:
+    m, c = tables.chat_members, tables.chats
+    statement = (
+        update(m)
+        .values(last_read_seq=c.c.event_seq)
+        .where(
+            m.c.chat_id == c.c.id,
+            m.c.user_id == user_id,
+            m.c.removed_at.is_(None),
+            m.c.last_read_seq < c.c.event_seq,
+        )
+        .returning(m.c.chat_id)
+    )
+    return sorted((await conn.execute(statement)).scalars().all())
+
+
 async def message_row(
     conn: AsyncConnection,
     chat: ChatAccess,

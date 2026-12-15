@@ -389,6 +389,7 @@ def test_the_notification_count_is_cached_and_dropped_by_a_write_here_or_elsewhe
         "open_proposals": 0,
         "open_items": 0,
         "needs_you": 0,
+        "needs_you_unread": 0,
         "waits": 0,
     }
 

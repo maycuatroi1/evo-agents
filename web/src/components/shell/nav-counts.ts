@@ -19,12 +19,24 @@ export function needsYouOf(count: Pick<NotificationCount, "needs_you"> | undefin
   return count ? count.needs_you : null;
 }
 
-export function useNeedsYou(refetchInterval?: () => number): number | null {
+export function badgeOf(count: Pick<NotificationCount, "needs_you_unread"> | undefined): number | null {
+  return count ? count.needs_you_unread : null;
+}
+
+function useNotificationCount(refetchInterval?: () => number): NotificationCount | undefined {
   const { data } = useQuery({
     ...notificationCountQuery(browserApi),
     ...(refetchInterval ? { refetchInterval, refetchIntervalInBackground: true } : {}),
   });
-  return needsYouOf(data);
+  return data;
+}
+
+export function useNeedsYou(refetchInterval?: () => number): number | null {
+  return needsYouOf(useNotificationCount(refetchInterval));
+}
+
+export function useNeedsYouBadge(refetchInterval?: () => number): number | null {
+  return badgeOf(useNotificationCount(refetchInterval));
 }
 
 export function refreshNeedsYou(client: QueryClient): Promise<void> {
@@ -46,7 +58,7 @@ export function useUnreadChats(): number | null {
 }
 
 export function useNavCounts(project: string | null): Record<NavCount, number | null> {
-  return { openDecisions: useNeedsYou(), activeRuns: useActiveRuns(project), unreadChats: useUnreadChats() };
+  return { openDecisions: useNeedsYouBadge(), activeRuns: useActiveRuns(project), unreadChats: useUnreadChats() };
 }
 
 export type FleetState = { status: "loading" } | { status: "error" } | { status: "ready"; fleet: MachineFleet };

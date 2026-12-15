@@ -76,3 +76,7 @@ class ChatReadIn(BaseModel):
 class ChatRead(BaseModel):
     last_read_seq: int
     unread: int
+
+
+class ChatsRead(BaseModel):
+    chats: int = Field(description="the chats that had unread messages and are now read to their last")

@@ -123,9 +123,9 @@ test("the bell counts what waits on you, and the Inbox lists open decisions firs
   await expect(toast(page, "2 notifications marked as read")).toBeVisible();
   await expect(bell).toHaveAttribute("data-unread", "0");
   await expect(bell).toHaveAccessibleName("Inbox: no unread notification, 2 decisions wait for your answer");
-  await expect(page.getByTestId("inbox-bell-count")).toHaveText("2");
+  await expect(page.getByTestId("inbox-bell-count")).toHaveCount(0);
   await expect(main(page).getByTestId("inbox-waiting").getByTestId("notification")).toHaveCount(2);
-  expect(await notificationCount(me)).toMatchObject({ unread: 0, open_decisions: 2, open_proposals: 0, needs_you: 2 });
+  expect(await notificationCount(me)).toMatchObject({ unread: 0, open_decisions: 2, open_proposals: 0, needs_you: 2, needs_you_unread: 0 });
 });
 
 test("a notice of a plugin names the plugin and its topic, links to its page and is filtered like any notice", async ({ page, member }) => {

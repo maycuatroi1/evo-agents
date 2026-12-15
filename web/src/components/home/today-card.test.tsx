@@ -23,7 +23,7 @@ vi.mock("@/lib/api/browser", () => ({
       fetch: async (request) => {
         const path = new URL(request.url).pathname;
         if (path === "/v1/auth/web/csrf") return Response.json({ csrf: "csrf-1", header: "X-Evo-CSRF" });
-        if (path === "/v1/me/notifications/count") return Response.json({ unread: 0, open_decisions: 1, open_proposals: 0, needs_you: 1, waits: 0 });
+        if (path === "/v1/me/notifications/count") return Response.json({ unread: 0, open_decisions: 1, open_proposals: 0, needs_you: 1, needs_you_unread: 1, waits: 0 });
         api.seen.push({ path, body: await request.clone().text() });
         if (api.fail) return Response.json({ error: "server", message: "down" }, { status: 503 });
         return Response.json({ seen_at: "2026-10-25T03:00:00Z" });

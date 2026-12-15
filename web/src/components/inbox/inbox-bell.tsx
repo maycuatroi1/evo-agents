@@ -8,7 +8,7 @@ import { useTranslations } from "next-intl";
 import { useState } from "react";
 
 import { browserApi } from "@/lib/api/browser";
-import { needsYouOf } from "@/components/shell/nav-counts";
+import { badgeOf } from "@/components/shell/nav-counts";
 import { cn } from "@/lib/utils";
 
 import { bellNumber } from "./model";
@@ -21,7 +21,7 @@ export function InboxBell() {
   const unread = data?.unread ?? 0;
   const decisions = data?.open_decisions ?? 0;
   const proposals = data?.open_proposals ?? 0;
-  const needsYou = needsYouOf(data) ?? 0;
+  const needsYou = badgeOf(data) ?? 0;
   const [seen, setSeen] = useState<number | null>(null);
   const [arrived, setArrived] = useState(0);
   // Compare each count with the last one seen while rendering (no effect): more unread than before is news.

@@ -1,5 +1,5 @@
 """The routes of group chats: GET and POST /v1/chats, GET /v1/chats/{id}, GET and POST .../messages, POST and DELETE
-.../messages/{message}/reactions and POST .../read. ``chats.service.chats`` says what each does and
+.../messages/{message}/reactions, POST .../read and POST /v1/chats/read. ``chats.service.chats`` says what each does and
 ``chats.service.messages`` what a message hands the agents."""
 
 from __future__ import annotations
@@ -19,6 +19,7 @@ from evo_agents.hub.server.chats.models.messages import (
     ChatReactionIn,
     ChatRead,
     ChatReadIn,
+    ChatsRead,
     MessageId,
 )
 from evo_agents.hub.server.chats.models.views import Chat, ChatPage, ChatSummary, GroupMessage, TurnRetry
@@ -45,6 +46,14 @@ async def create_chat(request: Request, body: ChatCreate, user: CurrentUser) -> 
     view, chat_id, people, agents = await service.create_chat(request.app.state.engine, user, body)
     log.info("chat created", extra={"chat_id": chat_id, "people": people, "agents": agents})
     return view
+
+
+@router.post("/read", response_model=ChatsRead)
+async def read_all_chats(request: Request, user: CurrentUser) -> ChatsRead:
+    """Mark every chat the caller is in read to its last message."""
+    read = await service.read_all_chats(request.app.state.engine, user)
+    log.info("chats read", extra={"login": user.login, "chats": read.chats})
+    return read
 
 
 @router.get("/{chat_id}", response_model=Chat, responses=REFUSALS)
