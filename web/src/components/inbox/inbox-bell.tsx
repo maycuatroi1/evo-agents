@@ -19,8 +19,7 @@ export function InboxBell() {
   const pathname = usePathname();
   const { data } = useQuery(notificationCountQuery(browserApi));
   const unread = data?.unread ?? 0;
-  const decisions = data?.open_decisions ?? 0;
-  const proposals = data?.open_proposals ?? 0;
+  const waiting = data?.needs_you ?? 0;
   const needsYou = badgeOf(data) ?? 0;
   const [seen, setSeen] = useState<number | null>(null);
   const [arrived, setArrived] = useState(0);
@@ -31,7 +30,7 @@ export function InboxBell() {
     setSeen(unread);
   }
   const current = pathname === INBOX_HREF;
-  const label = data ? t("label", { unread, decisions, proposals }) : t("labelUnknown");
+  const label = data ? t("label", { waiting, unread }) : t("labelUnknown");
 
   return (
     <>
@@ -48,7 +47,7 @@ export function InboxBell() {
         )}
         data-testid="inbox-bell"
         data-unread={data ? unread : undefined}
-        data-decisions={data ? decisions : undefined}
+        data-decisions={data ? data.open_decisions : undefined}
         data-needs-you={data ? needsYou : undefined}
       >
         <Bell className="size-4 shrink-0 max-md:size-5" aria-hidden="true" data-testid="inbox-bell-glyph" />

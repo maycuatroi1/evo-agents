@@ -222,6 +222,7 @@ export function InboxPage({
           <QueryView state={state} loading={<TableSkeleton rows={4} />}>
             {(page) => (
               <InboxList
+                needsYou={counts ? counts.needs_you : null}
                 page={page}
                 filters={filters}
                 stale={stale}
@@ -259,8 +260,9 @@ export function InboxPage({
   );
 }
 
-function InboxList({
+export function InboxList({
   page,
+  needsYou,
   filters,
   stale,
   selected,
@@ -278,6 +280,7 @@ function InboxList({
   onPage,
 }: {
   page: NotificationList;
+  needsYou: number | null;
   filters: InboxFilters;
   stale: boolean;
   selected: number | null;
@@ -300,6 +303,7 @@ function InboxList({
   const days = groupInbox(rest, timeZone);
   const reportDays = groupInbox(reports, timeZone);
   const filtered = isFiltered(filters);
+  const waitingTotal = filtered || needsYou === null ? waiting.length : Math.max(needsYou, waiting.length);
   const props = (notification: Notification) => ({
     notification,
     href:
@@ -353,8 +357,13 @@ function InboxList({
       ) : (
         <>
           {waiting.length > 0 ? (
-            <ListSection title={t("waitingTitle")} count={waiting.length} testId="inbox-waiting">
+            <ListSection title={t("waitingTitle")} count={waitingTotal} testId="inbox-waiting">
               {waiting.map(item)}
+              {waitingTotal > waiting.length ? (
+                <li className="text-xs text-muted-foreground" data-testid="inbox-waiting-more">
+                  {t("waitingMore", { shown: waiting.length, total: waitingTotal })}
+                </li>
+              ) : null}
             </ListSection>
           ) : null}
           {filtered ? null : <InboxWaits href={decisionHref} selected={selected} onOpen={onOpenDecision} />}

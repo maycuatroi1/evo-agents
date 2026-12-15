@@ -488,7 +488,7 @@ describe("InboxBell", () => {
     expect(bell).toHaveAttribute("href", "/inbox");
     await waitFor(() => expect(bell).toHaveAttribute("data-needs-you", "3"));
     expect(bell).toHaveAttribute("data-unread", "3");
-    expect(bell).toHaveAccessibleName("Inbox: 3 thông báo chưa đọc, 120 quyết định chờ bạn trả lời");
+    expect(bell).toHaveAccessibleName("Inbox: 120 việc chờ bạn, 3 thông báo chưa đọc");
     expect(screen.getByTestId("inbox-bell-count")).toHaveTextContent("3");
   });
 });

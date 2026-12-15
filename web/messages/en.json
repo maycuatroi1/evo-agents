@@ -8415,6 +8415,7 @@
     "markedAll": "{count, plural, =0 {Nothing was left to mark as read} one {# notification marked as read} other {# notifications marked as read}}",
     "count": "{count, plural, one {# notification} other {# notifications}}",
     "waitingTitle": "Waiting for your answer",
+    "waitingMore": "{shown} of {total} are on this page; the rest follow on the next pages.",
     "restTitle": "Notices and past decisions and proposals",
     "allTitle": "Notifications",
     "reportsTitle": "Reports only: pushes, merges, plans finished, files of runs",
@@ -8455,7 +8456,7 @@
       "clear": "Clear the filters"
     },
     "bell": {
-      "label": "Inbox: {unread, plural, =0 {no unread notification} one {# unread notification} other {# unread notifications}}{decisions, plural, =0 {} one {, # decision waits for your answer} other {, # decisions wait for your answer}}{proposals, plural, =0 {} one {, # proposal waits for an answer} other {, # proposals wait for an answer}}",
+      "label": "Inbox: {waiting, plural, =0 {nothing waits for you} one {# item waits for you} other {# items wait for you}}, {unread, plural, =0 {no unread notification} one {# unread notification} other {# unread notifications}}",
       "labelUnknown": "Inbox",
       "arrived": "{count, plural, one {# new notification in your inbox.} other {# new notifications in your inbox.}}"
     },
