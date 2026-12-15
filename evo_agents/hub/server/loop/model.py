@@ -28,6 +28,7 @@ CYCLE_OF = {
 PLUGIN_KINDS = ("growth_idea", "growth_draft", "growth_publish", "growth_invite", "growth_review")
 CYCLE_OF.update(dict.fromkeys(PLUGIN_KINDS, BUSINESS))
 ACCEPTANCE_GAP = "acceptance_gap"
+PLAN_HELD = "plan_held"
 PLUGIN_OFF = "plugin_off"
 PLUGIN_ENGINE = "plugin/{}"
 
@@ -48,6 +49,7 @@ REASONS = {
         "loop_decision",
         "merge_blocked",
         "merge_manual",
+        PLAN_HELD,
     ),
     DONE: (),
     CANCELLED: (
@@ -247,6 +249,17 @@ class MergeView:
 
 
 @dataclass(frozen=True)
+class PlanSteps:
+    repos: tuple[str, ...] = ()
+    pending: bool = False
+    held: tuple[str, ...] = ()
+
+    @property
+    def done(self) -> bool:
+        return not self.pending and not self.held
+
+
+@dataclass(frozen=True)
 class Cover:
     plan_id: str
     completed: bool = False
@@ -287,6 +300,7 @@ class View:
     drafts: Mapping[int, VersionView] = field(default_factory=dict)
     manual: frozenset[str] = frozenset()
     released: Mapping[str, frozenset[str]] = field(default_factory=dict)
+    plans: Mapping[str, PlanSteps] = field(default_factory=dict)
     use_cases: bool = True
     backlogs: Mapping[int, tuple[Group, ...]] = field(default_factory=dict)
     srs_keys: frozenset[str] = frozenset()

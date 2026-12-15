@@ -26,7 +26,7 @@ from evo_agents.hub.server.loop.board_items import (
     project_path,
     self_approval,
 )
-from evo_agents.hub.server.loop.model import KINDS, WAITING_HUMAN
+from evo_agents.hub.server.loop.model import KINDS, PLAN_HELD, WAITING_HUMAN
 from evo_agents.hub.server.loop.view import run_chains
 from evo_agents.hub.server.notifications.service.notifier import NOTIFIER
 from evo_agents.hub.tables import core as tables
@@ -41,11 +41,12 @@ MIN_WHY_CHARS = 40
 
 
 async def _waiting(conn: AsyncConnection, project_id: int) -> list:
-    i, g = tables.loop_items, tables.goals
+    i, g, r = tables.loop_items, tables.goals, tables.goal_revisions
     query = (
         select(i.c.id, i.c.kind, i.c.reason, i.c.detail, i.c.plan_id, i.c.run_id, i.c.use_case, i.c.updated_at)
-        .add_columns(g.c.number.label("goal"))
+        .add_columns(i.c.owner, g.c.number.label("goal"), r.c.owner_id.label("goal_owner"))
         .join_from(i, g, g.c.id == i.c.goal_id, isouter=True)
+        .join(r, (r.c.goal_id == g.c.id) & (r.c.revision == g.c.revision), isouter=True)
         .where(i.c.project_id == project_id, i.c.state == WAITING_HUMAN, i.c.kind.in_(KINDS))
         .order_by(i.c.id)
     )
@@ -156,6 +157,23 @@ async def _merges(conn: AsyncConnection, reading: Reading, crowd: People, waitin
         )
         link, refs = project_path(reading.project, "plans", work.plan_id), _refs(work, plan=work.plan_id)
         found.append(item("merge_manual", title, work.updated_at, WRITER, writers, link, work_item=work.id, refs=refs))
+    return found
+
+
+def _plans_held(reading: Reading, crowd: People, waiting: Sequence) -> list[BoardItem]:
+    writers, found = crowd.holding(WRITER), []
+    for work in waiting:
+        if work.reason != PLAN_HELD or not work.plan_id or work.plan_id not in reading.plans:
+            continue
+        steps = [step for step in work.detail.get("steps") or [] if isinstance(step, str)]
+        title = (
+            f"Plan {work.plan_id}: no step is pending, and these are not done: {'; '.join(steps) or '?'}. Set one to "
+            "pending to run the plan again, or each to done or descoped"
+        )
+        in_charge = [*crowd.logins([work.goal_owner] if work.goal_owner else []), work.owner]
+        deciders = next(([login] for login in in_charge if login in writers), writers)
+        link, refs = project_path(reading.project, "plans", work.plan_id), _refs(work, plan=work.plan_id)
+        found.append(item(PLAN_HELD, title, work.updated_at, WRITER, deciders, link, work_item=work.id, refs=refs))
     return found
 
 
@@ -330,6 +348,7 @@ async def chain_items(conn: AsyncConnection, reading: Reading, crowd: People) ->
         *await _loop_decisions(conn, reading, crowd, waiting),
         *await _asking(conn, reading, crowd, waiting),
         *await _merges(conn, reading, crowd, waiting),
+        *_plans_held(reading, crowd, waiting),
         *await _samples(conn, reading, crowd),
         *srs,
         *await _open_findings(conn, reading, crowd, chained),

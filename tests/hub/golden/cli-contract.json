@@ -131518,6 +131518,7 @@
                 "merge_held",
                 "merge_manual",
                 "merge_sample",
+                "plan_held",
                 "srs_review",
                 "srs_finding"
               ],
@@ -162803,6 +162804,7 @@
                     "loop_decision",
                     "merge_blocked",
                     "merge_manual",
+                    "plan_held",
                     "claim_invalidated",
                     "claim_retired",
                     "goal_paused",
@@ -163150,6 +163152,7 @@
                     "loop_decision",
                     "merge_blocked",
                     "merge_manual",
+                    "plan_held",
                     "claim_invalidated",
                     "claim_retired",
                     "goal_paused",

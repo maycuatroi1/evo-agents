@@ -69,7 +69,7 @@ ever added to. Its kinds are `created`, `ready`, `admitted`, `dispatched`, `wait
 | `queued` | `breaker`, `concurrency`, `rate`, `worker`, `type_refused` (admission held it), or none (ready to hand out) |
 | `running` | none: a run was handed out for it |
 | `watching` | `stable` (a baseline settles), `auto_tasks` (the plugin srs makes the frame task), `split` (@ba splits it), `merge_queue`, `triage` |
-| `waiting_human` | `srs_review`, `srs_finding`, `srs_changes`, `author_question`, `acceptance_gap`, `run_decision`, `loop_decision`, `merge_blocked`, `merge_manual` |
+| `waiting_human` | `srs_review`, `srs_finding`, `srs_changes`, `author_question`, `acceptance_gap`, `run_decision`, `loop_decision`, `merge_blocked`, `merge_manual`, `plan_held` |
 | `done` | none |
 | `cancelled` | `claim_invalidated`, `claim_retired`, `goal_paused`, `goal_closed`, `loop_off`, `task_closed`, `no_frame_task`, `person`, `dropped`, `manual`; for a core plugin's work item also `plugin_off` (below) |
 
@@ -386,6 +386,13 @@ goal. The answer takes the owner's words with one of two options:
 
 A build whose use cases hold no criterion, and whose plan asks nothing blocking, goes on as before; so does a build
 with no use case.
+
+A queued deliver whose plan has no pending step is not handed out and waits for no worker. When every step of the plan
+is `done` or `descoped`, the deliver goes on as when its plan run ends: to the merge queue, or to `merge_manual`. When
+a step is still `blocked` or `in_progress`, the deliver waits for a person with `plan_held`, its `detail.steps` naming
+each such step and its status, and the decision board shows the item `plan_held` to the goal's owner when a writer,
+else to the item's owner when a writer, else to every writer.
+Setting a step back to `pending` queues the deliver again; setting the last ones to `done` or `descoped` moves it on.
 
 ## Waiting for a person, triage and the breaker
 

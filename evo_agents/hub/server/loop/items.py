@@ -31,6 +31,7 @@ FIGURES = {
     "triage": ("failures",),
     "loop_decision": ("failures",),
     "merge_manual": ("by_hand",),
+    "plan_held": ("steps",),
 }
 GAP_FIGURES = ("plan", "criteria", "questions")
 Figure = int | float | str | list[str]

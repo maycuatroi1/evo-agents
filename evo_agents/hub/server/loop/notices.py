@@ -38,6 +38,7 @@ REASON_WORDS = {
     "loop_decision": "a decision after the third failure",
     "merge_blocked": "a merge request held",
     "merge_manual": "a merge by hand",
+    "plan_held": "a plan with no pending step left",
 }
 
 

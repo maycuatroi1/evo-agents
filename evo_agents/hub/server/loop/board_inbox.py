@@ -33,6 +33,7 @@ IDENTITY = {
     "author_question": ("run",),
     "merge_held": ("merge_request",),
     "merge_manual": ("plan",),
+    "plan_held": ("plan",),
     "merge_sample": ("sample",),
     "srs_review": ("document", "version", "use_case"),
     "srs_finding": ("document", "version", "use_case"),
