@@ -35086,8 +35086,28 @@
             "admin"
           ],
           "summary": "Overview",
-          "description": "What may need an admin: members, tokens to rotate, grants by project, storage, failed graph builds, offline\nworkers and the last day of the audit trail.",
+          "description": "What may need an admin: members, tokens to rotate, grants by project, storage, failed graph builds, offline\nworkers and the last day of the audit trail. Archived projects are left out of the project lists, and sandboxed\nones unless the caller shows sandbox.",
           "operationId": "overview_v1_admin_overview_get",
+          "parameters": [
+            {
+              "name": "sandbox",
+              "in": "query",
+              "required": false,
+              "schema": {
+                "anyOf": [
+                  {
+                    "type": "boolean"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "list the sandboxed ones too (true) or not (false); the caller's Show sandbox when left out",
+                "title": "Sandbox"
+              },
+              "description": "list the sandboxed ones too (true) or not (false); the caller's Show sandbox when left out"
+            }
+          ],
           "responses": {
             "200": {
               "description": "Successful Response",
@@ -35100,21 +35120,31 @@
               }
             },
             "401": {
-              "description": "Unauthorized",
               "content": {
                 "application/json": {
                   "schema": {
                     "$ref": "#/components/schemas/ErrorBody"
                   }
                 }
-              }
+              },
+              "description": "Unauthorized"
             },
             "403": {
-              "description": "Forbidden",
               "content": {
                 "application/json": {
                   "schema": {
                     "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Forbidden"
+            },
+            "422": {
+              "description": "Validation Error",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/HTTPValidationError"
                   }
                 }
               }
@@ -153880,6 +153910,12 @@
               "title": "Sandboxed",
               "description": "the project is flagged as sandbox",
               "default": false
+            },
+            "archived": {
+              "type": "boolean",
+              "title": "Archived",
+              "description": "the project is archived: out of every list, still open by link",
+              "default": false
             }
           },
           "type": "object",
@@ -162950,6 +162986,19 @@
               "type": "object",
               "title": "Items",
               "description": "its work items by state"
+            },
+            "overdue_since": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Overdue Since",
+              "description": "the deadline of an active goal whose deadline passed, by the project's day; null: not overdue"
             }
           },
           "type": "object",
@@ -182886,6 +182935,47 @@
               "type": "string",
               "title": "Reason",
               "description": "why it has no probe; for a change that places a file a probe arm places, whether it was born of a correction"
+            },
+            "kind": {
+              "type": "string",
+              "enum": [
+                "not_placed",
+                "retired",
+                "not_written"
+              ],
+              "title": "Kind",
+              "description": "the cause, for a client that words it itself: the change places no file a probe arm can place, its probe was retired, or no probe was written for it",
+              "default": "not_written"
+            },
+            "born": {
+              "type": "boolean",
+              "title": "Born",
+              "description": "whether its evidence cites a correction",
+              "default": false
+            },
+            "retired_probe": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Retired Probe",
+              "description": "the probe that was retired, when kind is retired"
+            },
+            "retired_note": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Retired Note",
+              "description": "the note of that retirement"
             }
           },
           "type": "object",
@@ -216391,6 +216481,12 @@
               "type": "boolean",
               "title": "Sandboxed",
               "description": "the project is flagged as sandbox",
+              "default": false
+            },
+            "archived": {
+              "type": "boolean",
+              "title": "Archived",
+              "description": "the project is archived: out of every list, still open by link",
               "default": false
             },
             "granted_by": {

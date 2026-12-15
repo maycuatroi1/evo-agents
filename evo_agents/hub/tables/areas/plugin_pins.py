@@ -17,8 +17,8 @@ def plugin_pin_tables(metadata: MetaData) -> Table:
         Column("position", SmallInteger, nullable=False),
         Column("pinned_by", BigInteger),
         stamp("pinned_at"),
-        fkey("project_plugin_pins", "project_id", "projects", "CASCADE"),
-        fkey("project_plugin_pins", "plugin_id", "plugins", "CASCADE"),
-        fkey("project_plugin_pins", "pinned_by", "users", "SET NULL"),
+        fkey("project_plugin_pins", "project_id", "projects", ondelete="CASCADE"),
+        fkey("project_plugin_pins", "plugin_id", "plugins", ondelete="CASCADE"),
+        fkey("project_plugin_pins", "pinned_by", "users", ondelete="SET NULL"),
         PrimaryKeyConstraint("project_id", "plugin_id", "page", name="project_plugin_pins_pkey"),
     )

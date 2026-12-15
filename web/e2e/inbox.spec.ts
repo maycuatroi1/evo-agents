@@ -52,13 +52,13 @@ test("the bell counts what waits on you, and the Inbox lists open decisions firs
   await open(page, "/");
   const bell = page.getByTestId("inbox-bell");
   await expect(bell).toHaveAttribute("data-unread", "2");
-  await expect(bell).toHaveAccessibleName("Inbox: 2 unread notifications, 1 decision waits for your answer");
+  await expect(bell).toHaveAccessibleName("Inbox: 1 item waits for you, 2 unread notifications");
   await expect(bell).toHaveAttribute("data-needs-you", "1");
   await expect(page.getByTestId("inbox-bell-count")).toHaveText("1");
 
   const second = await askDecision(live, run.id, SECOND, "4");
   await expect(bell).toHaveAttribute("data-unread", "3", { timeout: 15_000 });
-  await expect(bell).toHaveAccessibleName("Inbox: 3 unread notifications, 2 decisions wait for your answer");
+  await expect(bell).toHaveAccessibleName("Inbox: 2 items wait for you, 3 unread notifications");
   await expect(page.getByTestId("inbox-bell-live")).toHaveText("1 new notification in your inbox.");
   await expect(bell).toHaveAttribute("data-needs-you", "2");
 
@@ -122,7 +122,7 @@ test("the bell counts what waits on you, and the Inbox lists open decisions firs
   await main(page).getByTestId("inbox-mark-all").click();
   await expect(toast(page, "2 notifications marked as read")).toBeVisible();
   await expect(bell).toHaveAttribute("data-unread", "0");
-  await expect(bell).toHaveAccessibleName("Inbox: no unread notification, 2 decisions wait for your answer");
+  await expect(bell).toHaveAccessibleName("Inbox: 2 items wait for you, no unread notification");
   await expect(page.getByTestId("inbox-bell-count")).toHaveCount(0);
   await expect(main(page).getByTestId("inbox-waiting").getByTestId("notification")).toHaveCount(2);
   expect(await notificationCount(me)).toMatchObject({ unread: 0, open_decisions: 2, open_proposals: 0, needs_you: 2, needs_you_unread: 0 });
@@ -412,7 +412,7 @@ test.describe("in Vietnamese", () => {
     await seedPlanRunPlan(me, project);
     const { run, decision } = await planRunUnderway(me, project, uniqueName("vi"), { waiting: true });
     await open(page, "/inbox");
-    await expect(page.getByTestId("inbox-bell")).toHaveAccessibleName("Inbox: 1 thông báo chưa đọc, 1 quyết định chờ bạn trả lời");
+    await expect(page.getByTestId("inbox-bell")).toHaveAccessibleName("Inbox: 1 việc chờ bạn, 1 thông báo chưa đọc");
     await expect(main(page).getByRole("heading", { level: 1 })).toHaveText("Inbox");
     await expect(main(page).getByTestId("inbox-waiting").getByRole("heading", { level: 2 })).toHaveAccessibleName("Đang chờ bạn trả lời (1 thông báo)");
     await main(page).getByTestId("notification-answer").click();
