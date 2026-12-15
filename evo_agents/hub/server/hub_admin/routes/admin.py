@@ -36,6 +36,7 @@ from evo_agents.hub.server.hub_admin.service import admin as service
 from evo_agents.hub.server.hub_admin.service import logs as log_service
 from evo_agents.hub.server.kg.repository import scrub as kg_scrub
 from evo_agents.hub.server.paging import PAGED, WHOLE, Paging
+from evo_agents.hub.server.sandbox import ShowSandbox
 from evo_agents.hub.server.security import AdminUser, admin
 
 router = APIRouter(
@@ -119,10 +120,11 @@ async def stats(request: Request) -> dict[str, int]:
 
 
 @router.get("/overview", response_model=AdminOverview, responses={403: {"model": ErrorBody}})
-async def overview(request: Request) -> AdminOverview:
+async def overview(request: Request, user: AdminUser, sandbox: ShowSandbox = None) -> AdminOverview:
     """What may need an admin: members, tokens to rotate, grants by project, storage, failed graph builds, offline
-    workers and the last day of the audit trail."""
-    return await service.overview(request.app.state.engine)
+    workers and the last day of the audit trail. Archived projects are left out of the project lists, and sandboxed
+    ones unless the caller shows sandbox."""
+    return await service.overview(request.app.state.engine, user, sandbox)
 
 
 @router.get("/logs", response_model=LogLines, responses={403: {"model": ErrorBody}, 503: {"model": ErrorBody}})

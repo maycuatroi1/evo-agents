@@ -11,6 +11,7 @@ from fastapi import HTTPException
 from sqlalchemy import Row
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
+from evo_agents.hub.server import sandbox
 from evo_agents.hub.server.base.unit_of_work import UnitOfWork
 from evo_agents.hub.server.curator.service.status import curator_overview
 from evo_agents.hub.server.notifications.repository import listing
@@ -132,10 +133,11 @@ async def overview(engine: AsyncEngine, user, wait: timedelta) -> Overview:
         rows = await repository.overview_rows(conn, bound)
         waiting = (await conn.execute(listing.needs_you(user.user_id))).scalar_one()
         curators = await curator_overview(conn, accesses)
+        unlisted = await repository.unlisted_names(conn, await sandbox.shows(conn, user, None))
 
     counts, done_on = _counts(rows.counted, waiting)
     days = [today - timedelta(days=back) for back in range(DAYS - 1, -1, -1)]
-    projects = _projects(accesses, rows, curators)
+    projects = [project for project in _projects(accesses, rows, curators) if project.name not in unlisted]
     log.debug("overview", extra={"login": user.login, "projects": len(projects), "plans": len(pairs)})
     return Overview(
         counts=counts,

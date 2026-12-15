@@ -104,6 +104,7 @@ async def grants_of(conn: AsyncConnection, user_id: int):
             grants.c.role,
             grants.c.max_level,
             projects.c.sandboxed_at.is_not(None).label("sandboxed"),
+            projects.c.archived_at.is_not(None).label("archived"),
         )
         .join_from(grants, projects, projects.c.id == grants.c.project_id)
         .where(grants.c.user_id == user_id)

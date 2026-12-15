@@ -144,3 +144,14 @@ def test_docs_archive_and_restore(docs_client, hub_db, github):
         ("docs.archive", f"{PROJECT} docs=guide"),
         ("docs.unarchive", f"{PROJECT} docs=guide"),
     ]
+
+
+def test_archived_projects_carry_a_flag_in_the_grants_of_whoami(client, hub, hub_db):
+    me = ok(client.get("/v1/auth/whoami", headers=hub["owner"]))
+    assert [grant["archived"] for grant in me["grants"]] == [False]
+    assert [item["name"] for item in ok(client.get("/v1/me/overview", headers=hub["owner"]))["projects"]] == [PROJECT]
+    ok(client.post(f"/v1/projects/{PROJECT}/archive", headers=hub["admin"]))
+    assert ok(client.get("/v1/me/overview", headers=hub["owner"]))["projects"] == []
+    me = ok(client.get("/v1/auth/whoami", headers=hub["owner"]))
+    assert [grant["archived"] for grant in me["grants"]] == [True]
+    assert PROJECT not in names(client, "/v1/projects", hub["owner"], "name")

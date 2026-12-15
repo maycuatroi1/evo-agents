@@ -29,6 +29,7 @@ import { allAgentAccountsQuery } from "./agent-queries";
 import { signInAgainOn401, useFailure } from "./hooks";
 import { PoolAccountItem, PoolPolicyEditor } from "./pool-parts";
 import { accountListQuery } from "./queries";
+import { listedGrants } from "@/lib/listed-grants";
 
 const POOL_NAME = /^[A-Za-z0-9][A-Za-z0-9._-]{0,39}$/;
 
@@ -281,7 +282,9 @@ function ProjectPools({ project }: { project: string }) {
 
 export function AccountPoolsGroup() {
   const me = useQuery(whoamiQuery(browserApi));
-  const projects = me.data?.grants.filter((grant) => grant.role === "admin").map((grant) => grant.project) ?? [];
+  const projects = listedGrants(me.data)
+    .filter((grant) => grant.role === "admin")
+    .map((grant) => grant.project);
   if (projects.length === 0) return null;
   return (
     <AccountGroup id="pools" count={projects.length}>

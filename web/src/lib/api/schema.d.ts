@@ -453,7 +453,8 @@ export interface paths {
         /**
          * Overview
          * @description What may need an admin: members, tokens to rotate, grants by project, storage, failed graph builds, offline
-         *     workers and the last day of the audit trail.
+         *     workers and the last day of the audit trail. Archived projects are left out of the project lists, and sandboxed
+         *     ones unless the caller shows sandbox.
          */
         get: operations["overview_v1_admin_overview_get"];
         put?: never;
@@ -28469,6 +28470,12 @@ export interface components {
              * @default false
              */
             sandboxed: boolean;
+            /**
+             * Archived
+             * @description the project is archived: out of every list, still open by link
+             * @default false
+             */
+            archived: boolean;
         };
         /** GrantRequest */
         GrantRequest: {
@@ -55832,6 +55839,12 @@ export interface components {
              */
             sandboxed: boolean;
             /**
+             * Archived
+             * @description the project is archived: out of every list, still open by link
+             * @default false
+             */
+            archived: boolean;
+            /**
              * Granted By
              * @description the login of the admin who gave or last changed the grant
              */
@@ -58762,7 +58775,10 @@ export interface operations {
     };
     overview_v1_admin_overview_get: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description list the sandboxed ones too (true) or not (false); the caller's Show sandbox when left out */
+                sandbox?: boolean | null;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -58794,6 +58810,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
