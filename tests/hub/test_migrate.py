@@ -282,8 +282,8 @@ def plugin_tables(db, *names: str) -> SimpleNamespace:
     return SimpleNamespace(**metadata.tables)
 
 
-def test_a_fresh_database_gets_the_two_hundred_and_eighty_three_tables(hub_db):
-    assert len(TABLES) == 283
+def test_a_fresh_database_gets_the_two_hundred_and_eighty_four_tables(hub_db):
+    assert len(TABLES) == 284
     result = migrate(hub_db.dsn)
     assert result.before == ()
     assert result.applied == ALL and result.after == (head_revision(),) == (HEAD,)

@@ -1560,6 +1560,15 @@ asking for a newer release. A plugin never brings an icon, a script or a style o
 project that has not enabled the plugin, where the hub turned it off, or for a page it lacks, the page is a 404, as its
 routes are. A plugin with a page is enabled per project.
 
+**The menu holds at most 15 items for every role**, however many plugins with pages the project enables. The pages of
+`apps` take the slots the project's own items leave, at least 3: while nobody pinned a page, the menu lists them in the
+order of the project's plugins until it holds 15; once a project admin pins one, it lists the pinned pages alone. A
+project admin pins at most 3 pages of `apps` from the Installed tab of `/p/<project>/plugins`, with `evo-agents hub
+plugin pin --project P sample/board` (`--none` clears them) or `PUT /v1/projects/{project}/plugin-menu`
+(`{"pinned": [{"plugin": "sample", "page": "board"}]}`, read with `GET`); a page with `menu: false` or with an `area`
+other than `apps` cannot be pinned, and disabling the plugin unpins its pages. A page left out of the menu still opens
+from the Installed tab and at its URL, and while it is open the menu marks Plugins as the current item.
+
 **A core plugin's page is native unless the plugin has `ui`**, a page of the hub's web itself: a feature folder of its own under
 `web/src/components` (the web's ESLint rules keep it from importing another feature), a route under
 `web/src/app/(app)/p/[project]/x/<id>/` whose layout calls `requirePlugin` (`web/src/lib/plugins-server.ts`) so the

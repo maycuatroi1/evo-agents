@@ -10868,6 +10868,10 @@
         "actions": "Actions"
       },
       "noPages": "None",
+      "pin": "Pin {page} to the menu",
+      "unpin": "Unpin {page} from the menu",
+      "pinFull": "The menu holds {limit} pinned pages: unpin one to pin this",
+      "pinFailed": "Could not change the pages pinned to the menu",
       "pending": "{count, plural, one {Asks for # more} other {Asks for # more}}",
       "enable": "Enable",
       "review": "{count, plural, one {Review # new permission} other {Review # new permissions}}",

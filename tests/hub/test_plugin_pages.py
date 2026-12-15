@@ -103,6 +103,7 @@ def test_plugin_page_is_framed_from_its_ticket_only_where_the_project_enabled_it
         "url": None,
         "slot": None,
         "area": None,
+        "pinned": False,
     }
 
     enable(hub)
@@ -252,3 +253,59 @@ def test_plugin_page_reads_through_the_bridge_only_what_the_project_grants_the_p
     assert disabled.status_code == 200, disabled.text
     assert bridged(hub, plans).status_code == 403
     assert hub.client.get(plans, headers=hub.who["alice"]).status_code == 200
+
+
+def publish_pages(hub, version: str, pages: list[dict]) -> None:
+    directory = hub.tmp / f"sample-{version}"
+    shutil.copytree(SAMPLE, directory, ignore=shutil.ignore_patterns("__pycache__"))
+    manifest_path = directory / "evo-plugin.json"
+    data = json.loads(manifest_path.read_text(encoding="utf-8"))
+    data["contributes"]["pages"] = pages
+    manifest_path.write_text(json.dumps({**data, "version": version}), encoding="utf-8")
+    bundle = pack(directory)
+    assert publish(hub, bundle, ed25519_signature(bundle.data)).status_code == 200
+    assert act(hub, "sample", "upgrade", version).status_code == 200
+
+
+def pin(hub, pins: list[tuple[str, str]], login: str = "alice"):
+    body = {"pinned": [{"plugin": plugin, "page": page} for plugin, page in pins]}
+    return hub.client.put(f"/v1/projects/{PROJECT}/plugin-menu", json=body, headers=hub.who[login])
+
+
+def test_project_admin_pins_at_most_3_apps_pages_of_enabled_plugins_to_the_menu(hub):
+    entry = "pages/index.html"
+    publish_pages(
+        hub,
+        "1.1.0",
+        [
+            {"name": "board", "title": "Board", "entry": entry},
+            {"name": "hidden", "title": "Hidden", "entry": entry, "menu": False},
+            {"name": "plans", "title": "Plans", "entry": entry, "area": "development"},
+            {"name": "tools", "title": "Tools", "entry": entry, "area": "apps"},
+        ],
+    )
+    menu = f"/v1/projects/{PROJECT}/plugin-menu"
+    assert hub.client.get(menu, headers=hub.who["bob"]).json() == {"pinned": [], "limit": 3}
+    assert pin(hub, [("sample", "board")]).status_code == 409
+
+    enable(hub)
+    assert pin(hub, [("sample", "board")], "bob").status_code == 403
+    for refused in ([("sample", "hidden")], [("sample", "plans")], [("sample", "nope")]):
+        assert pin(hub, refused).status_code == 422, refused
+    assert pin(hub, [("sample", "board"), ("sample", "board")]).status_code == 422
+    assert pin(hub, [("sample", "board")] * 4).status_code == 422
+
+    pinned = pin(hub, [("sample", "tools"), ("sample", "board")])
+    assert pinned.status_code == 200, pinned.text
+    expected = [{"plugin": "sample", "page": "tools"}, {"plugin": "sample", "page": "board"}]
+    assert pinned.json() == {"pinned": expected, "limit": 3}
+    assert hub.client.get(menu, headers=hub.who["bob"]).json()["pinned"] == expected
+    shown = {page["name"]: page["pinned"] for page in sample_of(hub, "bob")["pages"]}
+    assert shown == {"board": True, "hidden": False, "plans": False, "tools": True}
+
+    disabled = hub.client.post(f"/v1/projects/{PROJECT}/plugins/sample/disable", headers=hub.who["alice"])
+    assert disabled.status_code == 200, disabled.text
+    assert hub.client.get(menu, headers=hub.who["alice"]).json()["pinned"] == []
+    enable(hub)
+    assert not any(page["pinned"] for page in sample_of(hub)["pages"])
+    assert pin(hub, []).json()["pinned"] == []

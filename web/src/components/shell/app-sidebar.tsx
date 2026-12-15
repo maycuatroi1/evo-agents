@@ -50,7 +50,7 @@ import {
   writeNavGroups,
 } from "./nav";
 import { useNavCounts } from "./nav-counts";
-import { foldCounts, type NavLink } from "./nav-links";
+import { fitMenu, foldCounts, MENU_MAX, type NavLink } from "./nav-links";
 import { useProjectMenu } from "./project-menu";
 import { ProjectSwitcher, useSelectedProject } from "./project-switcher";
 import { NAV_SHORTCUTS, ShortcutKeys } from "./shortcuts";
@@ -251,19 +251,22 @@ export function AppSidebar({ openGroups = NAV_GROUPS_OPEN }: { openGroups?: read
     value: item.count ? counts[item.count] : null,
   });
   const homeLinks = HOME_NAV.filter((item) => shown(item)).map(hubLink);
-  const projectLinks: NavLink[] = menu
-    ? [
-        menu.page("overview"),
-        menu.section("goals"),
-        menu.section("work"),
-        ...menu.fold("delivery"),
-        menu.section("knowledge"),
-        menu.section("agents"),
-        ...menu.fold("apps"),
-        menu.page("projectSettings"),
-      ].filter((link): link is NavLink => link !== null)
-    : [];
   const hubLinks = HUB_NAV.filter((item) => item.place === "admin" && (!item.adminOnly || me?.admin) && shown(item)).map(hubLink);
+  const projectLinks: NavLink[] = menu
+    ? fitMenu(
+        [
+          menu.page("overview"),
+          menu.section("goals"),
+          menu.section("work"),
+          ...menu.fold("delivery"),
+          menu.section("knowledge"),
+          menu.section("agents"),
+          ...menu.fold("apps"),
+          menu.page("projectSettings"),
+        ].filter((link): link is NavLink => link !== null),
+        MENU_MAX - homeLinks.length - hubLinks.length,
+      )
+    : [];
 
   const pageFold = projectLinks.find((link) => link.active && link.group)?.group;
   const isOpen = (group: NavGroup) =>

@@ -20865,6 +20865,51 @@
         }
       }
     },
+    "hub plugin pin": {
+      "positionals": [
+        {
+          "name": "pages",
+          "metavar": "PLUGIN/PAGE",
+          "value": "string",
+          "required": false,
+          "repeatable": true
+        }
+      ],
+      "options": [
+        {
+          "flags": [
+            "--project"
+          ],
+          "value": "string",
+          "required": true,
+          "repeatable": false
+        },
+        {
+          "flags": [
+            "--none"
+          ],
+          "value": null,
+          "required": false,
+          "repeatable": false
+        },
+        {
+          "flags": [
+            "--json"
+          ],
+          "value": null,
+          "required": false,
+          "repeatable": false
+        }
+      ],
+      "json": {
+        "kind": "object",
+        "keys": [
+          "pinned",
+          "limit"
+        ],
+        "schema": "PluginMenu"
+      }
+    },
     "hub plugin publish": {
       "positionals": [
         {
@@ -115646,6 +115691,182 @@
           }
         }
       },
+      "/v1/projects/{project}/plugin-menu": {
+        "get": {
+          "tags": [
+            "plugins"
+          ],
+          "summary": "Plugin Menu",
+          "description": "The plugin pages pinned to the project's menu, in their order. With none pinned, the web lists the Apps pages\nof the enabled plugins while the menu holds 15 items; with one pinned, it lists the pinned alone.",
+          "operationId": "plugin_menu_v1_projects__project__plugin_menu_get",
+          "parameters": [
+            {
+              "name": "project",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "pattern": "^[a-z0-9][a-z0-9-]{0,99}$",
+                "title": "Project"
+              }
+            }
+          ],
+          "responses": {
+            "200": {
+              "description": "Successful Response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/PluginMenu"
+                  }
+                }
+              }
+            },
+            "401": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Unauthorized"
+            },
+            "403": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Forbidden"
+            },
+            "404": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Not Found"
+            },
+            "422": {
+              "description": "Validation Error",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/HTTPValidationError"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "put": {
+          "tags": [
+            "plugins"
+          ],
+          "summary": "Pin Plugin Pages",
+          "description": "Pin these plugin pages to the project's menu, in this order, in place of those pinned (project admins). Each is\na menu page of a plugin the project enabled whose manifest names no section of the menu for it.",
+          "operationId": "pin_plugin_pages_v1_projects__project__plugin_menu_put",
+          "parameters": [
+            {
+              "name": "project",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "pattern": "^[a-z0-9][a-z0-9-]{0,99}$",
+                "title": "Project"
+              }
+            }
+          ],
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PluginMenuWrite"
+                }
+              }
+            }
+          },
+          "responses": {
+            "200": {
+              "description": "Successful Response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/PluginMenu"
+                  }
+                }
+              }
+            },
+            "401": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Unauthorized"
+            },
+            "403": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Forbidden"
+            },
+            "404": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Not Found"
+            },
+            "409": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Conflict"
+            },
+            "422": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Unprocessable Entity"
+            },
+            "503": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Service Unavailable"
+            }
+          }
+        }
+      },
       "/v1/projects/{project}/plugins/{name}": {
         "get": {
           "tags": [
@@ -176353,6 +176574,30 @@
           "title": "PinnedPack",
           "description": "A pack a profile attaches, at the version of its plugin it pins."
         },
+        "PinnedPage": {
+          "properties": {
+            "plugin": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9-]{0,62}$",
+              "title": "Plugin",
+              "description": "the plugin's id, as its manifest gives it"
+            },
+            "page": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_-]{0,62}$",
+              "title": "Page",
+              "description": "the page's name, as the plugin's manifest gives it"
+            }
+          },
+          "additionalProperties": false,
+          "type": "object",
+          "required": [
+            "plugin",
+            "page"
+          ],
+          "title": "PinnedPage",
+          "description": "A plugin page pinned to a project's menu."
+        },
         "Plan": {
           "properties": {
             "project": {
@@ -178685,6 +178930,48 @@
           ],
           "title": "PluginLimitIn"
         },
+        "PluginMenu": {
+          "properties": {
+            "pinned": {
+              "items": {
+                "$ref": "#/components/schemas/PinnedPage"
+              },
+              "type": "array",
+              "title": "Pinned"
+            },
+            "limit": {
+              "type": "integer",
+              "title": "Limit",
+              "description": "how many pages a project may pin"
+            }
+          },
+          "type": "object",
+          "required": [
+            "pinned",
+            "limit"
+          ],
+          "title": "PluginMenu",
+          "description": "The plugin pages pinned to a project's menu, in their order."
+        },
+        "PluginMenuWrite": {
+          "properties": {
+            "pinned": {
+              "items": {
+                "$ref": "#/components/schemas/PinnedPage"
+              },
+              "type": "array",
+              "maxItems": 3,
+              "title": "Pinned"
+            }
+          },
+          "additionalProperties": false,
+          "type": "object",
+          "required": [
+            "pinned"
+          ],
+          "title": "PluginMenuWrite",
+          "description": "The plugin pages to pin to the project's menu, in their order; an empty list unpins every page."
+        },
         "PluginMessageIn": {
           "properties": {
             "body": {
@@ -178929,6 +179216,12 @@
               ],
               "title": "Area",
               "description": "the area of the project's menu its item sits in: business (the Business cycle), development (the Development cycle), improvement, knowledge or apps; null when the manifest names none, which the web shows in apps"
+            },
+            "pinned": {
+              "type": "boolean",
+              "title": "Pinned",
+              "description": "whether an admin of the project pinned it to the project's menu; the menu lists only the pages pinned once one is, and the Plugins page lists every page",
+              "default": false
             }
           },
           "type": "object",

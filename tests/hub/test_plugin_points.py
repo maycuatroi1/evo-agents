@@ -704,7 +704,14 @@ def test_core_plugin_page_is_native_and_framed_nowhere(notes):
     assert listed.status_code == 200, listed.text
     (plugin,) = [plugin for plugin in listed.json() if not plugin["builtin"]]
     assert (plugin["name"], plugin["tier"], plugin["title"], plugin["enabled"]) == ("notes", "core", "Notes", False)
-    page = {"name": "entries", "title": "Notes", "description": "", "icon": "notebook-pen", "menu": True}
+    page = {
+        "name": "entries",
+        "title": "Notes",
+        "description": "",
+        "icon": "notebook-pen",
+        "menu": True,
+        "pinned": False,
+    }
     assert plugin["pages"] == [{**page, "native": True, "url": None, "slot": None, "area": None}]
 
     enable(client, notes.owner, "notes", ["plans:read"])
