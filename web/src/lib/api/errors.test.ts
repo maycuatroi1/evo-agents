@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { ApiError, errorKind, fromResponse, networkError, toInfo } from "./errors";
+import { ApiError, errorKind, fromResponse, networkError, toInfo, withoutCli } from "./errors";
 
 describe("fromResponse", () => {
   it("reads the hub's JSON error body", () => {
@@ -62,5 +62,13 @@ describe("networkError and toInfo", () => {
     expect(toInfo("boom").status).toBe(0);
     const info = toInfo(new ApiError({ status: 404, code: "not_found", message: "no", requestId: null }));
     expect(info).toEqual({ status: 404, code: "not_found", message: "no", requestId: null });
+  });
+});
+
+describe("withoutCli", () => {
+  it("drops a command the server names for the CLI", () => {
+    expect(withoutCli("project x is archived; an admin unarchives it (`evo-agents hub project unarchive x`)")).toBe("project x is archived; an admin unarchives it");
+    expect(withoutCli("see `evo-agents hub cron list --project p`.")).toBe("see.");
+    expect(withoutCli("it is gone")).toBe("it is gone");
   });
 });

@@ -147,10 +147,13 @@ def test_probe_report_names_a_change_born_of_a_correction_without_a_probe_and_wh
     assert (item["change_id"], item["proposal_id"]) == (probe["change_id"], proposal_id)
     assert "no file a probe arm can place" in item["reason"]
     assert item["reason"].endswith("; it was born of a correction")
+    assert (item["kind"], item["born"]) == ("not_placed", True)
     agents = [{"repo": "evo-agents", "path": "AGENTS.md"}]
     sql(world.db, update(p).where(p.c.id == proposal_id).values(paths=agents))
     (item,) = asked(world)["unprobed"]
     assert item["reason"] == f"its probe #{probe['id']} was retired; it was born of a correction"
+    assert (item["kind"], item["retired_probe"]) == ("retired", probe["id"])
+    assert "evo-agents" not in item["reason"]
 
 
 def test_probe_report_unprobed_lists_a_change_on_a_probe_path_not_born_of_a_correction(world):

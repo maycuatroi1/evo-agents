@@ -129,19 +129,21 @@ async def _week_results(
     return found
 
 
-async def _unprobed_reason(conn: AsyncConnection, row) -> str | None:
+async def _unprobed_reason(conn: AsyncConnection, row) -> dict | None:
     placed = probes.probe_paths(item.get("path") for item in row.paths or [] if isinstance(item, dict))  # pyright: ignore[reportArgumentType]
     born = await ledger_lines.cites_corrections(conn, row)
     if not placed and not born:
         return None
     retired = await repository.last_retired(conn, row.id)
+    found: dict = {"born": bool(born), "retired_probe": None, "retired_note": None}
     if not placed:
-        why = NOT_PLACED
+        why, found["kind"] = NOT_PLACED, "not_placed"
     elif retired is not None:
         why = f"its probe #{retired.id} was retired" + (f": {retired.retired_note}" if retired.retired_note else "")
+        found |= {"kind": "retired", "retired_probe": retired.id, "retired_note": retired.retired_note or None}
     else:
-        why = NOT_WRITTEN
-    return why + f"; {BORN if born else NOT_BORN}"
+        why, found["kind"] = NOT_WRITTEN, "not_written"
+    return found | {"reason": why + f"; {BORN if born else NOT_BORN}"}
 
 
 async def _unprobed(conn: AsyncConnection, access: ProjectAccess, reach: _Reach) -> list[ProbeUnprobed]:
@@ -156,7 +158,7 @@ async def _unprobed(conn: AsyncConnection, access: ProjectAccess, reach: _Reach)
             continue
         found.append(
             ProbeUnprobed(
-                change_id=row.id, proposal_id=row.proposal_id, title=row.title, merged_at=row.merged_at, reason=why
+                change_id=row.id, proposal_id=row.proposal_id, title=row.title, merged_at=row.merged_at, **why
             )
         )
     return found

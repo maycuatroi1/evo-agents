@@ -193,12 +193,14 @@ export function FixLine({ project, fix }: { project: string; fix: ProbeFix }) {
 }
 
 function UnprobedLine({ project, item }: { project: string; item: ProbeUnprobed }) {
+  const t = useTranslations("curator.probes.unprobedWhy");
+  const cause = t(item.kind === "retired" && item.retired_note ? "retiredNote" : item.kind, { probe: item.retired_probe ?? 0, note: item.retired_note ?? "" });
   return (
     <li className="flex min-w-0 flex-col gap-0.5 px-4 py-2.5 text-[13px]" data-testid="probe-unprobed" data-change={item.change_id}>
       <Link href={proposalHref(project, item.proposal_id)} className={cn(TEXT_LINK, "w-fit min-w-0 text-pretty [overflow-wrap:anywhere]")}>
         #{item.proposal_id} {item.title}
       </Link>
-      <span className="text-xs text-pretty text-fg-subtle [overflow-wrap:anywhere]">{item.reason}</span>
+      <span className="text-xs text-pretty text-fg-subtle [overflow-wrap:anywhere]">{cause}; {t(item.born ? "born" : "notBorn")}</span>
     </li>
   );
 }

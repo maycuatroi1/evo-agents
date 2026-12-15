@@ -76,7 +76,7 @@ const REPORT: ProbeWeekly = {
     ]),
     week("2026-10-12", true, [result(1, "holds"), result(2, "holds")]),
   ],
-  unprobed: [{ change_id: 50, proposal_id: 20, title: "Ask before a force-push", merged_at: "2026-10-10T03:00:00Z", reason: "no probe was written for it" }],
+  unprobed: [{ change_id: 50, proposal_id: 20, title: "Ask before a force-push", merged_at: "2026-10-10T03:00:00Z", reason: "no probe was written for it", kind: "not_written" as const, born: true, retired_probe: null, retired_note: null }],
   fixes: [{ proposal_id: 30, change_id: 41, title: "Tighten the wait rule", state: "open" }],
   replacements: [],
 };
@@ -170,7 +170,7 @@ describe("ProbeReport", () => {
     expect(unmeasured).toHaveTextContent("Not run");
 
     expect(within(panel).getByTestId("probe-fix")).toHaveTextContent("#30 Tighten the wait rule");
-    expect(within(panel).getByTestId("probe-unprobed")).toHaveTextContent("no probe was written for it");
+    expect(within(panel).getByTestId("probe-unprobed")).toHaveTextContent("no probe was written for it yet; a review run or an admin adds one");
 
     fireEvent.click(weeks[1]!);
     expect(within(panel).getAllByTestId("probe-week").map((item) => item.getAttribute("aria-pressed"))).toEqual(["false", "true"]);

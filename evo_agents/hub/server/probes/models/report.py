@@ -19,7 +19,7 @@ NOT_PLACED = (
     "it changes no file a probe arm can place (AGENTS.md, CLAUDE.md, a skill, the repo's .claude/settings.json or "
     ".claude/hooks/): a probe cannot measure it"
 )
-NOT_WRITTEN = "no probe was written for it: a review run or an admin adds one (evo-agents hub curator probe add)"
+NOT_WRITTEN = "no probe was written for it: a review run or an admin adds one"
 BORN = "it was born of a correction"
 NOT_BORN = "it changes a file a probe arm places, though its evidence cites no correction"
 
@@ -90,6 +90,14 @@ class ProbeUnprobed(BaseModel):
         description="why it has no probe; for a change that places a file a probe arm places, whether it was born "
         "of a correction"
     )
+    kind: Literal["not_placed", "retired", "not_written"] = Field(
+        "not_written",
+        description="the cause, for a client that words it itself: the change places no file a probe arm can place, "
+        "its probe was retired, or no probe was written for it",
+    )
+    born: bool = Field(False, description="whether its evidence cites a correction")
+    retired_probe: int | None = Field(None, description="the probe that was retired, when kind is retired")
+    retired_note: str | None = Field(None, description="the note of that retirement")
 
 
 class ProbeFix(BaseModel):
