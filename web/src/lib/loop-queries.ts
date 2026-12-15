@@ -56,6 +56,10 @@ export function plansOfGoalHref(project: string, code: string): Route {
   return `/p/${encodeURIComponent(project)}/plans?goal=${encodeURIComponent(code)}` as Route;
 }
 
+export function goalWorkHref(project: string, code: string): Route {
+  return `${goalsHref(project, code)}#goal-work` as Route;
+}
+
 export function decideHref(project: string): Route {
   return `/inbox?project=${encodeURIComponent(project)}` as Route;
 }

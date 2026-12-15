@@ -32361,6 +32361,11 @@ export interface components {
             items: {
                 [key: string]: number;
             };
+            /**
+             * Overdue Since
+             * @description the deadline of an active goal whose deadline passed, by the project's day; null: not overdue
+             */
+            overdue_since?: string | null;
         };
         /**
          * LoopItem

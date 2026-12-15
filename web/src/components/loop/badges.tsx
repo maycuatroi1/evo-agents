@@ -1,10 +1,12 @@
 "use client";
 
+import { CalendarX } from "lucide-react";
+import Link from "next/link";
 import { useFormatter, useTranslations } from "next-intl";
 
 import { Tag } from "@/components/data/identifier";
 import { StatusPill, type StatusPillProps } from "@/components/status/status-badge";
-import type { ItemKind, ItemState, LoopItem, ProjectGoal } from "@/lib/loop-queries";
+import { decideHref, type ItemKind, type ItemState, type LoopItem, type ProjectGoal } from "@/lib/loop-queries";
 
 import { GOAL_LOOKS, goalWord, KIND_ICONS, STATE_LOOKS, subjectOf } from "./model";
 
@@ -29,10 +31,46 @@ export function KindIcon({ kind }: { kind: ItemKind }) {
   return <Icon className="size-4 shrink-0 text-fg-subtle" aria-hidden="true" data-kind={kind} data-testid="item-kind-icon" />;
 }
 
-export function GoalStatusBadge({ goal, ...props }: StatusPillProps & { goal: Pick<ProjectGoal, "status" | "close_reason"> }) {
+export function GoalStatusBadge({
+  goal,
+  overdueSince = null,
+  ...props
+}: StatusPillProps & { goal: Pick<ProjectGoal, "status" | "close_reason">; overdueSince?: string | null }) {
   const t = useTranslations("loop.goalStatus");
+  if (goal.status === "active" && overdueSince) {
+    return (
+      <StatusPill
+        look={{ tone: "attention", icon: CalendarX }}
+        label={t("overdue", { date: overdueSince })}
+        data-status="overdue"
+        data-testid="goal-status"
+        {...props}
+      />
+    );
+  }
   const word = goalWord(goal);
   return <StatusPill look={GOAL_LOOKS[word]} label={t(word)} data-status={word} data-testid="goal-status" {...props} />;
+}
+
+export function GoalStatusCell({
+  project,
+  goal,
+  overdueSince,
+  asked,
+  ...props
+}: StatusPillProps & { project: string; goal: Pick<ProjectGoal, "status" | "close_reason">; overdueSince: string | null; asked: boolean }) {
+  const t = useTranslations("loop.goalStatus");
+  const late = goal.status === "active" && overdueSince !== null;
+  return (
+    <span className="inline-flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+      <GoalStatusBadge goal={goal} overdueSince={overdueSince} {...props} />
+      {late && asked ? (
+        <Link href={decideHref(project)} className="text-[13px] text-brand hover:text-brand-hover" data-testid="goal-overdue-link">
+          {t("inbox")}
+        </Link>
+      ) : null}
+    </span>
+  );
 }
 
 export function useItemTitle(): (item: Pick<LoopItem, "kind" | "goal" | "claim" | "use_case" | "plan">) => string {

@@ -12863,7 +12863,9 @@
       "achieved": "Đã đạt",
       "dropped": "Đã bỏ",
       "expired": "Hết hạn",
-      "closed": "Đã đóng"
+      "closed": "Đã đóng",
+      "overdue": "Quá hạn từ {date}",
+      "inbox": "Mở trong Hộp thư"
     },
     "switch": {
       "turnOn": "Bật",
@@ -12978,6 +12980,7 @@
       "noSignal": "chưa có signal",
       "now": "hiện {value, number}",
       "noneOpen": "Không có việc dở",
+      "noneOpenDone": "Không có việc dở, {count} việc đã xong",
       "openLabel": "Work item đang dở",
       "columns": {
         "goal": "Goal",

@@ -12863,7 +12863,9 @@
       "achieved": "Achieved",
       "dropped": "Dropped",
       "expired": "Expired",
-      "closed": "Closed"
+      "closed": "Closed",
+      "overdue": "Overdue since {date}",
+      "inbox": "Open in Inbox"
     },
     "switch": {
       "turnOn": "Turn on",
@@ -12978,6 +12980,7 @@
       "noSignal": "no signal yet",
       "now": "now {value, number}",
       "noneOpen": "None open",
+      "noneOpenDone": "None open, {count} done",
       "openLabel": "Open work items",
       "columns": {
         "goal": "Goal",

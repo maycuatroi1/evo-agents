@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Iterable, Mapping, Sequence
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from typing import Literal
 
 from pydantic import BaseModel, Field
@@ -97,6 +97,10 @@ class LoopGoal(BaseModel):
     value: float | None = Field(description="its metric's value now; null without a metric or a signal in its window")
     reached: bool | None = Field(description="whether that value meets its target; null without a value")
     items: dict[Literal[STATES], int] = Field(description="its work items by state")
+    overdue_since: date | None = Field(
+        default=None,
+        description="the deadline of an active goal whose deadline passed, by the project's day; null: not overdue",
+    )
 
 
 def _picked(keys: tuple[str, ...], detail: Mapping) -> dict[str, Figure]:
@@ -290,10 +294,10 @@ async def listed(
     return LoopItems(project=reading.project, items=items, more=len(rows) > limit)
 
 
-async def goal_figures(conn: AsyncConnection, project_id: int) -> list[LoopGoal]:
+async def goal_figures(conn: AsyncConnection, project_id: int, today: date) -> list[LoopGoal]:
     g, r, i = tables.goals, tables.goal_revisions, tables.loop_items
     query = (
-        select(g.c.id, g.c.number, r.c.metric, r.c.rank, r.c.status, r.c.problem_id, r.c.opportunity_id)
+        select(g.c.id, g.c.number, r.c.metric, r.c.rank, r.c.status, r.c.deadline, r.c.problem_id, r.c.opportunity_id)
         .join_from(g, r, (r.c.goal_id == g.c.id) & (r.c.revision == g.c.revision))
         .where(g.c.project_id == project_id)
         .order_by(r.c.rank, g.c.number)
@@ -319,7 +323,16 @@ async def goal_figures(conn: AsyncConnection, project_id: int) -> list[LoopGoal]
         comparator, target = (metric or {}).get("comparator"), (metric or {}).get("target")
         measured = value is not None and comparator in COMPARE and row.status == goals.ACTIVE
         reached = COMPARE[comparator](value, target) if measured else None
-        found.append(LoopGoal(code=goals.code(row.number), value=value, reached=reached, items=counted[row.id]))
+        late = row.status == goals.ACTIVE and row.deadline is not None and row.deadline < today
+        found.append(
+            LoopGoal(
+                code=goals.code(row.number),
+                value=value,
+                reached=reached,
+                items=counted[row.id],
+                overdue_since=row.deadline if late else None,
+            )
+        )
     return found
 
 

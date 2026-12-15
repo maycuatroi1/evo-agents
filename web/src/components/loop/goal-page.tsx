@@ -31,7 +31,7 @@ import {
   type ProjectGoal,
 } from "@/lib/loop-queries";
 
-import { GoalStatusBadge } from "./badges";
+import { GoalStatusCell } from "./badges";
 import { BaselinePanel } from "./baseline-panel";
 import { GoalProgress, ReachedBadge, useMetricText } from "./goal-parts";
 import { useLoopViewer } from "./hooks";
@@ -68,6 +68,13 @@ function MetricCard({ project, goal }: { project: string; goal: ProjectGoal }) {
       </div>
     </section>
   );
+}
+
+function GoalPageStatus({ project, goal }: { project: string; goal: ProjectGoal }) {
+  const asked = useLoopViewer(project)?.admin ?? false;
+  const figures = useHubQuery({ ...loopGoalsQuery(browserApi, project), refetchInterval: LOOP_REFRESH_MS });
+  const figure = figures.status === "success" ? (figures.data.find((found) => found.code === goal.code) ?? null) : null;
+  return <GoalStatusCell project={project} goal={goal} overdueSince={figure?.overdue_since ?? null} asked={asked} size="lg" />;
 }
 
 function BacklogCard({ project, goal }: { project: string; goal: ProjectGoal }) {
@@ -163,7 +170,7 @@ function GoalWork({ project, goal }: { project: string; goal: ProjectGoal }) {
   return (
     <QueryView state={work} loading={<TableSkeleton rows={4} />}>
       {(found) => (
-        <>
+        <div id="goal-work" className="flex min-w-0 scroll-mt-4 flex-col gap-6">
           <GoalWorkCard
             project={project}
             problem={found.problem}
@@ -177,7 +184,7 @@ function GoalWork({ project, goal }: { project: string; goal: ProjectGoal }) {
             }
           />
           <GoalItems project={project} goal={goal} items={found.items} />
-        </>
+        </div>
       )}
     </QueryView>
   );
@@ -195,7 +202,7 @@ export function GoalPage({ project, code, initialError }: { project: string; cod
         <div className="flex min-w-0 flex-col gap-6" data-testid="goal-page" data-goal={goal.code}>
           <PageHeader
             title={goal.statement}
-            status={<GoalStatusBadge goal={goal} size="lg" />}
+            status={<GoalPageStatus project={project} goal={goal} />}
             tags={
               <>
                 <Identifier value={goal.code} testId="goal-code" />
