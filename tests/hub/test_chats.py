@@ -697,3 +697,18 @@ def test_the_chat_label_command_sets_and_unsets_the_level_and_chat_show_json_has
     assert label("--default") == 0 and json.loads(capsys.readouterr().out)["label_level"] is None
     as_(hub["other"])
     assert label("public") != 0 and "needs the admin role" in capsys.readouterr().err
+
+
+def test_reading_every_chat_clears_the_unread_of_the_caller_only(client, hub):
+    first = created(client, hub["owner"], people=[OTHER])
+    second = created(client, hub["owner"], people=[OTHER])
+    for chat in (first, second):
+        sent(client, hub["owner"], chat["id"], "one")
+        sent(client, hub["owner"], chat["id"], "two")
+    sent(client, hub["other"], first["id"], "three")
+    assert sorted(c["unread"] for c in client.get("/v1/chats", headers=hub["other"]).json()) == [0, 2]
+    read = client.post("/v1/chats/read", headers=hub["other"])
+    assert read.status_code == 200 and read.json() == {"chats": 1}
+    assert [c["unread"] for c in client.get("/v1/chats", headers=hub["other"]).json()] == [0, 0]
+    assert sorted(c["unread"] for c in client.get("/v1/chats", headers=hub["owner"]).json()) == [0, 1]
+    assert client.post("/v1/chats/read", headers=hub["other"]).json() == {"chats": 0}

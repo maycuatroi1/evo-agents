@@ -8,7 +8,14 @@ from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 from evo_agents.hub import chats
 from evo_agents.hub.server import audit
 from evo_agents.hub.server.base.unit_of_work import UnitOfWork
-from evo_agents.hub.server.chats.models.messages import ChatCreate, ChatMessageIn, ChatReactionIn, ChatRead, ChatReadIn
+from evo_agents.hub.server.chats.models.messages import (
+    ChatCreate,
+    ChatMessageIn,
+    ChatReactionIn,
+    ChatRead,
+    ChatReadIn,
+    ChatsRead,
+)
 from evo_agents.hub.server.chats.models.views import Chat, ChatPage, GroupMessage, person_author
 from evo_agents.hub.server.chats.repository import messages as store
 from evo_agents.hub.server.chats.repository.access import projects_by_id
@@ -16,6 +23,7 @@ from evo_agents.hub.server.chats.repository.agents import insert_chat
 from evo_agents.hub.server.chats.repository.store import (
     add_member,
     emoji_kinds,
+    mark_all_read,
     mark_read,
     member_event,
     put_reaction,
@@ -120,3 +128,8 @@ async def read_chat(engine: AsyncEngine, user: Principal, chat_id: int, body: Ch
         chat = await chat_access(conn, user, chat_id)
         last = await mark_read(conn, chat.member_id, min(body.seq, chat.event_seq))
         return ChatRead(last_read_seq=last, unread=await store.unread(conn, chat_id, last, user.user_id))
+
+
+async def read_all_chats(engine: AsyncEngine, user: Principal) -> ChatsRead:
+    async with UnitOfWork(engine) as conn:
+        return ChatsRead(chats=len(await mark_all_read(conn, user.user_id)))

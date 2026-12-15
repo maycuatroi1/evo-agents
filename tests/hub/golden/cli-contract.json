@@ -57566,7 +57566,7 @@
             "notifications"
           ],
           "summary": "Attention Notifications",
-          "description": "What waits for the caller's answer, the ``needs_you`` of the count, for the tab title and the app badge.",
+          "description": "What waits for the caller's answer unread, the ``needs_you_unread`` of the count, for the tab title and the app\nbadge.",
           "operationId": "attention_notifications_v1_me_notifications_attention_get",
           "parameters": [
             {
@@ -104649,6 +104649,38 @@
           }
         }
       },
+      "/v1/chats/read": {
+        "post": {
+          "tags": [
+            "chats"
+          ],
+          "summary": "Read All Chats",
+          "description": "Mark every chat the caller is in read to its last message.",
+          "operationId": "read_all_chats_v1_chats_read_post",
+          "responses": {
+            "200": {
+              "description": "Successful Response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ChatsRead"
+                  }
+                }
+              }
+            },
+            "401": {
+              "description": "Unauthorized",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
       "/v1/chats/{chat_id}": {
         "get": {
           "tags": [
@@ -130143,7 +130175,7 @@
             "count": {
               "type": "integer",
               "title": "Count",
-              "description": "needs_you of GET /v1/me/notifications/count: the tab title's and app badge's number"
+              "description": "needs_you_unread of GET /v1/me/notifications/count: the tab title's and app badge's number"
             }
           },
           "type": "object",
@@ -140877,6 +140909,20 @@
           ],
           "title": "ChatTurn",
           "description": "One turn of an agent in a chat: the chat run that wrote a message, or that the hub's message says failed, was\nlost or was stopped (``chats.service.turns``)."
+        },
+        "ChatsRead": {
+          "properties": {
+            "chats": {
+              "type": "integer",
+              "title": "Chats",
+              "description": "the chats that had unread messages and are now read to their last"
+            }
+          },
+          "type": "object",
+          "required": [
+            "chats"
+          ],
+          "title": "ChatsRead"
         },
         "Checked": {
           "properties": {
@@ -170480,7 +170526,13 @@
             "needs_you": {
               "type": "integer",
               "title": "Needs You",
-              "description": "what waits for the member's answer: open_decisions, open_proposals and open_items together. The one number of every place that says what needs you: the Inbox in the menu, the bell, the Inbox page, Home, Today, the tab title and the app badge",
+              "description": "what waits for the member's answer, read or not: open_decisions, open_proposals and open_items together. The number of the places that say how much waits: the Inbox page, Home and Today",
+              "default": 0
+            },
+            "needs_you_unread": {
+              "type": "integer",
+              "title": "Needs You Unread",
+              "description": "the part of needs_you the member has not read yet: the number of the Inbox in the menu, the bell, the tab title and the app badge, which marking read clears",
               "default": 0
             },
             "waits": {

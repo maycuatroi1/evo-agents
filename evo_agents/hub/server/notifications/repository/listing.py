@@ -159,6 +159,7 @@ def counts(user_id: int):
             func.count().filter(open_proposal()).label("open_proposals"),
             func.count().filter(open_item()).label("open_items"),
             func.count().filter(asks()).label("needs_you"),
+            func.count().filter(asks(), stored.c.read_at.is_(None)).label("needs_you_unread"),
             func.count().filter(open_wait()).label("waits"),
         )
         .select_from(shown())

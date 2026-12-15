@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { components } from "@/lib/api/schema";
 
-import { needsYouOf } from "./nav-counts";
+import { badgeOf, needsYouOf } from "./nav-counts";
 
 type NotificationCount = components["schemas"]["NotificationCount"];
 
@@ -12,6 +12,7 @@ const count = (extra: Partial<NotificationCount> = {}): NotificationCount => ({
   open_proposals: 0,
   open_items: 0,
   needs_you: 0,
+  needs_you_unread: 0,
   waits: 0,
   ...extra,
 });
@@ -28,5 +29,11 @@ describe("what needs you", () => {
 
   it("is unknown until the count is read", () => {
     expect(needsYouOf(undefined)).toBeNull();
+    expect(badgeOf(undefined)).toBeNull();
+  });
+
+  it("badges only what waits unread, so marking read clears the badge", () => {
+    expect(badgeOf(count({ needs_you: 128, needs_you_unread: 0 }))).toBe(0);
+    expect(badgeOf(count({ needs_you: 128, needs_you_unread: 2, unread: 7 }))).toBe(2);
   });
 });

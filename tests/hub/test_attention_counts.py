@@ -85,6 +85,17 @@ def test_every_surface_counts_the_same_open_items(client, members, world, hub_db
     assert listed == today == [world["d_mine"], world["d_vault"]]
 
 
+def test_marking_read_clears_the_badge_and_keeps_what_waits(client, members, world, hub_db):
+    headers = members[OWNER]
+    proposal_in_inbox(hub_db, world["waiting"], OWNER)
+    assert (counted(client, headers)["needs_you_unread"], attention(client, headers)) == (3, 3)
+    read = client.post("/v1/me/notifications/read", json={"all": True}, headers=headers)
+    assert read.status_code == 200, read.text
+    count = counted(client, headers)
+    assert (count["needs_you"], count["needs_you_unread"], attention(client, headers)) == (3, 0, 0)
+    assert today_of(client, headers)["needs_you_count"] == overview(client, headers)["counts"]["waiting_on_you"] == 3
+
+
 def test_wait_decisions_are_never_questions(client, members, world, hub_db):
     headers = members[OWNER]
     make_wait(hub_db, world["d_mine"])

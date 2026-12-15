@@ -722,6 +722,7 @@ def test_only_the_runs_owner_answers_and_a_decision_is_answered_once(client, hub
         "open_proposals": 0,
         "open_items": 0,
         "needs_you": 0,
+        "needs_you_unread": 0,
         "waits": 0,
     }
 

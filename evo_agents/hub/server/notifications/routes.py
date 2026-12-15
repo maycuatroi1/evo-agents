@@ -94,7 +94,8 @@ async def attention_notifications(
     user: CurrentUser,
     since: Annotated[datetime | None, Query(description="ignored: kept for clients that still send it")] = None,
 ) -> Attention:
-    """What waits for the caller's answer, the ``needs_you`` of the count, for the tab title and the app badge."""
+    """What waits for the caller's answer unread, the ``needs_you_unread`` of the count, for the tab title and the app
+    badge."""
     return await reads.attention(request.app.state.engine, request.app.state.cache, user.user_id)
 
 

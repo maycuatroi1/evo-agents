@@ -1,6 +1,6 @@
 "use client";
 
-import { MessagesSquare, Plus, Search } from "lucide-react";
+import { CheckCheck, MessagesSquare, Plus, Search } from "lucide-react";
 import dynamic from "next/dynamic";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
@@ -21,7 +21,7 @@ import { cn } from "@/lib/utils";
 
 import { AgentStripSkeleton } from "./agent-strip-skeleton";
 import { ChatRow } from "./chat-row";
-import { useMe } from "./hooks";
+import { useMe, useReadAllChats } from "./hooks";
 import { WorkGroupRows } from "./work-list";
 
 // The form loads when New chat is first pressed: the list carries only its button.
@@ -36,6 +36,7 @@ export function ChatList({ activeId, initialError, className }: { activeId: numb
   const state = useHubQuery({ ...chatsQuery(browserApi), refetchInterval: LIST_LIVE_MS }, initialError, { live: activeId === null });
   const [creating, setCreating] = useState(false);
   const [filter, setFilter] = useState("");
+  const readAll = useReadAllChats();
   const chats = state.status === "success" ? state.data : null;
   const Heading = activeId === null ? "h1" : "h2";
   const unread = chats ? unreadTotal(chats) : 0;
@@ -55,6 +56,20 @@ export function ChatList({ activeId, initialError, className }: { activeId: numb
           <Badge variant="warning" className="tabular-nums" data-testid="chats-unread-total">
             {t("unreadTotal", { count: unread })}
           </Badge>
+        ) : null}
+        {unread > 0 ? (
+          <Button
+            size={activeId === null ? "sm" : "icon-sm"}
+            variant="ghost"
+            busy={readAll.isPending}
+            aria-label={t("markAllRead")}
+            title={t("markAllRead")}
+            onClick={() => readAll.mutate()}
+            data-testid="chats-mark-all-read"
+          >
+            <CheckCheck aria-hidden="true" />
+            {activeId === null ? t("markAllRead") : null}
+          </Button>
         ) : null}
         <Button size="sm" variant={activeId === null ? "default" : "outline"} className="ml-auto" onClick={() => setCreating(true)} data-testid="chats-new">
           <Plus aria-hidden="true" />

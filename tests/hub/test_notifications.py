@@ -158,7 +158,13 @@ def test_mark_unread(client, hub, hub_db):
         assert response.status_code == 200, response.text
         return response.json()["count"]
 
-    assert attention(since="2999-01-01T00:00:00Z") == attention() == count(client, hub["owner"])["needs_you"] == 1
+    assert (
+        attention(since="2999-01-01T00:00:00Z") == attention() == count(client, hub["owner"])["needs_you_unread"] == 0
+    )
+    assert count(client, hub["owner"])["needs_you"] == 1
+    asked = listed(client, hub["owner"], kind="decision")["notifications"][0]["id"]
+    assert client.post(unread, json={"ids": [asked]}, headers=hub["owner"]).json()["marked"] == 1
+    assert attention() == count(client, hub["owner"])["needs_you_unread"] == 1
     assert client.get("/v1/me/notifications/attention", headers=hub["other"]).json() == {"count": 0}
 
 
@@ -423,6 +429,7 @@ def test_a_member_lists_counts_and_reads_their_notifications(client, hub, hub_db
         "open_proposals": 0,
         "open_items": 0,
         "needs_you": 1,
+        "needs_you_unread": 1,
         "waits": 0,
     }
     assert count(client, hub["other"]) == {
@@ -431,6 +438,7 @@ def test_a_member_lists_counts_and_reads_their_notifications(client, hub, hub_db
         "open_proposals": 0,
         "open_items": 0,
         "needs_you": 0,
+        "needs_you_unread": 0,
         "waits": 0,
     }
 
@@ -448,6 +456,7 @@ def test_a_member_lists_counts_and_reads_their_notifications(client, hub, hub_db
         "open_proposals": 0,
         "open_items": 0,
         "needs_you": 1,
+        "needs_you_unread": 0,
         "waits": 0,
     }
     assert [row[:3] for row in audit_rows(hub_db, "notification")] == [
@@ -465,6 +474,7 @@ def test_a_member_lists_counts_and_reads_their_notifications(client, hub, hub_db
         "open_proposals": 0,
         "open_items": 0,
         "needs_you": 0,
+        "needs_you_unread": 0,
         "waits": 0,
     }
 
@@ -568,6 +578,7 @@ def test_report_notices_are_read_wait_for_a_channels_digest_and_are_still_listed
         "open_proposals": 0,
         "open_items": 0,
         "needs_you": 0,
+        "needs_you_unread": 0,
         "waits": 0,
     }
     page = listed(client, hub["owner"])

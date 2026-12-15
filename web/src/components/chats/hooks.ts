@@ -1,12 +1,15 @@
 "use client";
 
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
 import { useCallback } from "react";
 
 import { useWriteFailure, type WriteFailure } from "@/components/feedback/notice";
+import { notify, notifyFailure } from "@/components/feedback/toast";
 import { browserApi } from "@/lib/api/browser";
 import { isApiError } from "@/lib/api/errors";
+import { chatKeys, markAllChatsRead } from "@/lib/chat-queries";
+import type { ChatSummary } from "@/lib/chats";
 import { LOGIN_PATH } from "@/lib/config";
 import { whoamiQuery } from "@/lib/queries";
 
@@ -28,4 +31,19 @@ export function useChatFailure() {
     },
     [failure, t],
   );
+}
+
+export function useReadAllChats() {
+  const t = useTranslations("chats.list");
+  const client = useQueryClient();
+  const failure = useChatFailure();
+  return useMutation({
+    mutationFn: () => markAllChatsRead(browserApi()),
+    onSuccess: (result) => {
+      client.setQueryData<ChatSummary[]>(chatKeys.list, (chats) => chats?.map((chat) => ({ ...chat, unread: 0 })));
+      void client.invalidateQueries({ queryKey: chatKeys.all });
+      notify({ tone: "success", text: t("markedAllRead", { count: result.chats }) });
+    },
+    onError: (error) => void notifyFailure(t("markAllReadFailed"), failure(error)),
+  });
 }
