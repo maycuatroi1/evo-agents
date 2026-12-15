@@ -44,6 +44,7 @@ class GrantInfo(BaseModel):
     role: str
     max_level: str
     sandboxed: bool = Field(False, description="the project is flagged as sandbox")
+    archived: bool = Field(False, description="the project is archived: out of every list, still open by link")
 
 
 class WhoAmI(BaseModel):

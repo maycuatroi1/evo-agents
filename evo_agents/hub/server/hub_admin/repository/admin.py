@@ -174,9 +174,15 @@ def _counts():
     )
 
 
-def _grant_counts():
+def _listed(query, sandboxed: bool):
+    projects = tables.projects
+    query = query.where(projects.c.archived_at.is_(None))
+    return query if sandboxed else query.where(projects.c.sandboxed_at.is_(None))
+
+
+def _grant_counts(sandboxed: bool):
     projects, grants = tables.projects, tables.grants
-    return (
+    return _listed(
         select(
             projects.c.name.label("project"),
             func.count().filter(grants.c.role == "admin").label("admins"),
@@ -185,11 +191,12 @@ def _grant_counts():
         )
         .select_from(projects.outerjoin(grants, grants.c.project_id == projects.c.id))
         .group_by(projects.c.id, projects.c.name)
-        .order_by(projects.c.name)
+        .order_by(projects.c.name),
+        sandboxed,
     )
 
 
-def _failed_builds():
+def _failed_builds(sandboxed: bool):
     projects, kg_builds = tables.projects, tables.kg_builds
     # Core's form renders array_agg(...)[1] without the parentheses Postgres requires.
     last_id = array_agg(aggregate_order_by(kg_builds.c.id, kg_builds.c.finished_at.desc(), kg_builds.c.id.desc()))
@@ -215,7 +222,7 @@ def _failed_builds():
         .limit(1)
         .lateral("latest")
     )
-    return (
+    return _listed(
         select(
             projects.c.name.label("project"),
             failed.c.failed,
@@ -225,7 +232,8 @@ def _failed_builds():
             latest.c.status.label("latest_status"),
         )
         .select_from(failed.join(projects, projects.c.id == failed.c.project_id).join(latest, true()))
-        .order_by(failed.c.last_at.desc(), projects.c.name)
+        .order_by(failed.c.last_at.desc(), projects.c.name),
+        sandboxed,
     )
 
 
@@ -300,8 +308,8 @@ async def row_counts(conn: AsyncConnection):
     return (await conn.execute(_row_counts(names))).all() if names else []  # pyright: ignore[reportArgumentType]
 
 
-async def overview_rows(conn: AsyncConnection):
+async def overview_rows(conn: AsyncConnection, sandboxed: bool):
     count = (await conn.execute(_counts())).one()._mapping
-    grants = (await conn.execute(_grant_counts())).all()
-    failed = (await conn.execute(_failed_builds())).all()
+    grants = (await conn.execute(_grant_counts(sandboxed))).all()
+    failed = (await conn.execute(_failed_builds(sandboxed))).all()
     return count, grants, failed

@@ -55,6 +55,7 @@ import {
 import { type After, metaOf, type OpenTarget, type PaletteDialog, useDialogActions, useGotoEntries, useHelpEntries } from "./palette-entries";
 import { type Entry as PaletteEntry, type GroupKey, PaletteView } from "./palette-view";
 import { useDebounced } from "./use-debounced";
+import { listedGrants } from "@/lib/listed-grants";
 
 type RerunTarget = Pick<OverviewRun, "project" | "id" | "plan_id">;
 
@@ -212,7 +213,7 @@ function PaletteBody({ onChoose, shortcuts }: { onChoose: (target: Target) => vo
   const current = useCurrentProject();
 
   const { data: me } = useQuery(whoamiQuery(browserApi));
-  const grants = useMemo(() => me?.grants ?? [], [me]);
+  const grants = useMemo(() => listedGrants(me), [me]);
   const projects = useMemo(() => grantedProjects(grants), [grants]);
   const cycle = useMemo(() => scopeCycle(projects), [projects]);
   const [scope, setScope] = useState<Scope>(() => initialScope(current, projects));

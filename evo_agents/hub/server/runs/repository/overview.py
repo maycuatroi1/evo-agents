@@ -355,6 +355,14 @@ async def granted_names(conn: AsyncConnection, user_id: int) -> list[str]:
     return list((await conn.execute(_GRANTED, {"user_id": user_id})).scalars().all())
 
 
+async def unlisted_names(conn: AsyncConnection, sandboxed: bool) -> set[str]:
+    projects = tables.projects
+    hidden = projects.c.archived_at.is_not(None)
+    if not sandboxed:
+        hidden = or_(hidden, projects.c.sandboxed_at.is_not(None))
+    return set((await conn.execute(select(projects.c.name).where(hidden))).scalars().all())
+
+
 async def overview_rows(conn: AsyncConnection, bound: dict) -> OverviewRows:
     return OverviewRows(
         counted=list((await conn.execute(_RUN_COUNTS, bound)).all()),

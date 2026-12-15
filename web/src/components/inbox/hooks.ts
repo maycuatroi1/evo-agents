@@ -25,10 +25,11 @@ import {
   markNotificationsRead,
   markNotificationsUnread,
 } from "./queries";
+import { listedGrants } from "@/lib/listed-grants";
 
 export function useInboxViewer(): { login: string | null; projects: string[]; adminOf: string[] } {
   const { data } = useQuery(whoamiQuery(browserApi));
-  const grants = data ? data.grants.filter((grant) => data.show_sandbox || !grant.sandboxed) : [];
+  const grants = listedGrants(data);
   const adminOf = grants.filter((grant) => grant.role === "admin").map((grant) => grant.project);
   return { login: data?.login ?? null, projects: grants.map((grant) => grant.project), adminOf };
 }

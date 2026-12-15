@@ -20,6 +20,7 @@ import { InstallActions, RequestInstall } from "./install-actions";
 import { requestableProjects } from "./model";
 import { MarketStatusBadge, NoInstallReason, PriceTag, TierTag } from "./parts";
 import { type MarketPluginDetail, marketPluginQuery } from "./queries";
+import { listedGrants } from "@/lib/listed-grants";
 
 function CardHead({ icon: Icon, title, description }: { icon: typeof Info; title: string; description?: string }) {
   return (
@@ -113,7 +114,7 @@ function DetailBody({ plugin }: { plugin: MarketPluginDetail }) {
   const t = useTranslations("market.detail");
   const { data: me } = useQuery(whoamiQuery(browserApi));
   const hubAdmin = me?.admin ?? false;
-  const projects = requestableProjects(me?.grants ?? []);
+  const projects = requestableProjects(listedGrants(me));
   const wanted = plugin.status === "not_installed" || plugin.status === "upgrade";
   return (
     <div className="flex flex-col gap-6" data-testid="market-plugin">
