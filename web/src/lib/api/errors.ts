@@ -47,12 +47,18 @@ function details(body: unknown): unknown[] | null {
   return Array.isArray(value) && value.length > 0 ? value : null;
 }
 
+const CLI_HINT = /\s*[(`]+evo-agents (?:hub|worker)\b[^`)]*[`)]+/g;
+
+export function withoutCli(text: string): string {
+  return text.replace(CLI_HINT, "").replace(/\s+([,;.:])/g, "$1");
+}
+
 export function fromResponse(response: Response, body: unknown): ApiError {
   const detail = details(body);
   return new ApiError({
     status: response.status,
     code: field(body, "error") ?? `http_${response.status}`,
-    message: field(body, "message") ?? (response.statusText || `HTTP ${response.status}`),
+    message: withoutCli(field(body, "message") ?? "") || (response.statusText || `HTTP ${response.status}`),
     requestId: field(body, "request_id") ?? response.headers.get("x-request-id"),
     ...(detail ? { detail } : {}),
   });

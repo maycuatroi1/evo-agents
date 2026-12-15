@@ -325,3 +325,24 @@ def test_a_new_hub_has_nothing_to_report(client, admin):
         "workers": {"live": 0, "offline": 0, "offline_after_seconds": 300},
         "audit": {"rows": live.image_installs(), "hours": 24},
     }
+
+
+def test_archived_and_sandbox_projects_leave_the_access_list(client, hub_db, admin):
+    seed(hub_db)
+    projects = tables.projects
+
+    def listed(**params) -> list[str]:
+        response = client.get(OVERVIEW, params=params, headers=admin)
+        assert response.status_code == 200, response.text
+        return [item["project"] for item in response.json()["grants"]]
+
+    who = sql(hub_db, select(tables.users.c.id).where(tables.users.c.login == ADMIN))[0][0]
+    sql(hub_db, update(projects).values(archived_at=func.now(), archived_by=who).where(projects.c.name == "beta"))
+    sql(hub_db, update(projects).values(sandboxed_at=func.now(), sandboxed_by=who).where(projects.c.name == "gamma"))
+    assert listed() == ["alpha"]
+    assert listed(sandbox="true") == ["alpha", "gamma"]
+    assert listed(sandbox="false") == ["alpha"]
+    assert "beta" not in [
+        item["project"] for item in client.get(OVERVIEW, headers=admin).json()["kg_builds"]["projects"]
+    ]
+    assert sql(hub_db, select(func.count()).select_from(projects).where(projects.c.name == "beta"))[0][0] == 1

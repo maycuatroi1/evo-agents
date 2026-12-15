@@ -319,7 +319,7 @@ test("the Inbox lists the tier 2 proposal beside the decisions, and an admin ans
 
   await open(page, "/inbox");
   await expect(main(page).getByTestId("inbox-open-proposals")).toHaveText("1 proposal waits for an answer");
-  await expect(page.getByTestId("inbox-bell")).toHaveAccessibleName(/1 proposal waits for an answer$/);
+  await expect(page.getByTestId("inbox-bell")).toHaveAccessibleName(/^Inbox: 1 item waits for you,/);
   const item = main(page).getByTestId("inbox-waiting").locator(`[data-proposal-id="${wide.id}"]`);
   await expect(item).toHaveAttribute("data-kind", "proposal");
   await expect(item.getByTestId("proposal-state")).toHaveText("Open");

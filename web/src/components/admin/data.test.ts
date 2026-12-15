@@ -120,6 +120,7 @@ describe("members", () => {
       role: "reader",
       max_level: "internal",
       sandboxed: false,
+      archived: false,
       granted_by: "admin",
       granted_at: "2026-10-01T00:00:00Z",
     })),

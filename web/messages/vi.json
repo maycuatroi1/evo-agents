@@ -8415,6 +8415,7 @@
     "markedAll": "{count, plural, =0 {Không còn thông báo nào chưa đọc} other {Đã đánh dấu # thông báo là đã đọc}}",
     "count": "{count, plural, other {# thông báo}}",
     "waitingTitle": "Đang chờ bạn trả lời",
+    "waitingMore": "Trang này hiện {shown} trên {total} việc; phần còn lại ở các trang sau.",
     "restTitle": "Thông báo, quyết định và đề xuất đã xong",
     "allTitle": "Thông báo",
     "reportsTitle": "Chỉ để báo: push, merge, plan xong, file của run",
@@ -8455,7 +8456,7 @@
       "clear": "Xoá bộ lọc"
     },
     "bell": {
-      "label": "Inbox: {unread, plural, =0 {không có thông báo chưa đọc} other {# thông báo chưa đọc}}{decisions, plural, =0 {} other {, # quyết định chờ bạn trả lời}}{proposals, plural, =0 {} other {, # đề xuất chờ trả lời}}",
+      "label": "Inbox: {waiting, plural, =0 {không có việc nào chờ bạn} other {# việc chờ bạn}}, {unread, plural, =0 {không có thông báo chưa đọc} other {# thông báo chưa đọc}}",
       "labelUnknown": "Inbox",
       "arrived": "{count, plural, other {Có # thông báo mới trong inbox.}}"
     },
@@ -10107,6 +10108,14 @@
       "fixes": "Đề xuất sửa cho các probe tái phát",
       "fixOf": "cho thay đổi #{change}",
       "unprobed": "Thay đổi đã merge chưa có probe",
+      "unprobedWhy": {
+        "not_placed": "thay đổi không chạm tệp nào mà probe đo được (AGENTS.md, CLAUDE.md, một skill hay cài đặt và hook Claude của repo)",
+        "retired": "probe #{probe} của nó đã được gỡ",
+        "retiredNote": "probe #{probe} của nó đã được gỡ: {note}",
+        "not_written": "chưa có probe nào cho nó; một lần review hoặc quản trị viên sẽ thêm",
+        "born": "nó sinh ra từ một lần sửa sai",
+        "notBorn": "nó đổi một tệp mà probe đo, dù bằng chứng không nhắc lần sửa sai nào"
+      },
       "more": "và {count} mục nữa"
     },
     "probe": {
@@ -10859,6 +10868,10 @@
         "actions": "Thao tác"
       },
       "noPages": "Không có",
+      "pin": "Ghim {page} vào menu",
+      "unpin": "Bỏ ghim {page} khỏi menu",
+      "pinFull": "Menu đã ghim đủ {limit} trang: bỏ ghim một trang để ghim trang này",
+      "pinFailed": "Không đổi được các trang ghim vào menu",
       "pending": "{count, plural, other {Xin thêm # quyền}}",
       "enable": "Bật",
       "review": "{count, plural, other {Xem # quyền mới}}",
@@ -12821,6 +12834,7 @@
       "merge_blocked": "{merges} merge request chờ người",
       "merge_manual": "Merge tay rồi đánh dấu merged trong plan: {repos}",
       "merge_manualAny": "Merge tay các repo rồi đánh dấu merged trong plan",
+      "plan_held": "Plan không còn bước pending; chưa xong: {steps}",
       "acceptance_gap": "Plan bỏ sót {criteria}",
       "acceptance_gapQuestions": "Plan có {questions} câu hỏi chặn",
       "claim_invalidated": "Claim của nó bị bác bỏ",
@@ -12854,7 +12868,9 @@
       "achieved": "Đã đạt",
       "dropped": "Đã bỏ",
       "expired": "Hết hạn",
-      "closed": "Đã đóng"
+      "closed": "Đã đóng",
+      "overdue": "Quá hạn từ {date}",
+      "inbox": "Mở trong Hộp thư"
     },
     "switch": {
       "turnOn": "Bật",
@@ -12969,6 +12985,7 @@
       "noSignal": "chưa có signal",
       "now": "hiện {value, number}",
       "noneOpen": "Không có việc dở",
+      "noneOpenDone": "Không có việc dở, {count} việc đã xong",
       "openLabel": "Work item đang dở",
       "columns": {
         "goal": "Goal",
@@ -13156,6 +13173,7 @@
       "merge_held": "Merge bị giữ",
       "merge_manual": "Merge tay",
       "merge_sample": "Mẫu kiểm",
+      "plan_held": "Plan không còn bước pending",
       "srs_review": "Duyệt SRS",
       "srs_finding": "Finding SRS",
       "srs_baseline": "Bản nền SRS",

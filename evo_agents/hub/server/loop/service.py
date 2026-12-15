@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 from fastapi import HTTPException
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncEngine
 
+from evo_agents.hub.server.autonomy.service.policies import effective_policy
 from evo_agents.hub.server.base.unit_of_work import UnitOfWork
 from evo_agents.hub.server.loop import adopt, baseline, board, chain, goal_work, items, verification
 from evo_agents.hub.server.loop import breaker as loop_breaker
@@ -12,6 +14,7 @@ from evo_agents.hub.server.loop.board_items import DecisionBoard
 from evo_agents.hub.server.loop.chain import LoopItemChain
 from evo_agents.hub.server.loop.goal_work import GoalWork
 from evo_agents.hub.server.loop.items import LoopGoal, LoopItems
+from evo_agents.hub.server.loop.view import loop_zone
 from evo_agents.hub.server.project_registry.models.projects import ProjectAccess
 from evo_agents.hub.server.project_registry.service.access import project_access
 from evo_agents.hub.server.security import Principal, holds
@@ -62,7 +65,10 @@ async def read_item(
 async def read_goals(engine: AsyncEngine, user: Principal, project: str) -> list[LoopGoal]:
     async with UnitOfWork(engine) as conn:
         access = await _reader(conn, user, project, "the goals")
-        return await items.goal_figures(conn, access.project_id)
+        policy = (await effective_policy(conn, access.project_id))["loop"]
+        zone = await loop_zone(conn, access.project_id, policy)
+        today = (await conn.scalar(select(func.timezone(zone, func.now())))).date()
+        return await items.goal_figures(conn, access.project_id, today)
 
 
 async def read_goal_work(engine: AsyncEngine, user: Principal, project: str, sink: str | None, ref: str) -> GoalWork:

@@ -48,6 +48,7 @@ const PAGE: PluginPage = {
   description: "",
   icon: "kanban",
   menu: true,
+  pinned: false,
   native: false,
   url: "/v1/plugin-ui/sample/demo/1.abc/index.html",
 };

@@ -259,6 +259,15 @@ def test_a_goal_counts_the_work_items_made_for_it_and_for_its_problem(hub, hub_d
 
 
 @needs_pg
+def test_an_active_goal_past_its_deadline_is_overdue_since_that_day(hub, hub_db):
+    _written(_put(hub, "owner", "G-1", {"statement": "Fewer searches find nothing", "deadline": "2020-01-31"}))
+    _written(_put(hub, "owner", "G-2", {"statement": "Answer every ticket in a day", "deadline": "2999-01-01"}))
+    found = hub.client.get(f"/v1/projects/{PROJECT}/loop/goals", headers=hub.headers["reader"])
+    assert found.status_code == 200, found.text
+    assert {item["code"]: item["overdue_since"] for item in found.json()} == {"G-1": "2020-01-31", "G-2": None}
+
+
+@needs_pg
 def test_goal_lists_the_work_that_serves_it(hub, hub_db):
     _problem(hub, "P-1")
     _written(_put(hub, "owner", "G-1", {"statement": "Fewer searches find nothing", "problem": "P-1"}))

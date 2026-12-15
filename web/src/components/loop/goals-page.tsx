@@ -14,11 +14,12 @@ import { EmptyState, TableSkeleton } from "@/components/states/states";
 import { Button } from "@/components/ui/button";
 import { browserApi } from "@/lib/api/browser";
 import type { ApiErrorInfo } from "@/lib/api/errors";
-import { decideHref, goalsHref, goalsQuery, LOOP_REFRESH_MS, type LoopGoal, loopGoalsQuery, type ProjectGoal } from "@/lib/loop-queries";
+import { decideHref, goalsHref, goalsQuery, goalWorkHref, LOOP_REFRESH_MS, type LoopGoal, loopGoalsQuery, type ProjectGoal } from "@/lib/loop-queries";
 import { signalsHref } from "@/lib/signal-queries";
 import { cn } from "@/lib/utils";
 
-import { GoalStatusBadge } from "./badges";
+import { GoalStatusCell } from "./badges";
+import { useLoopViewer } from "./hooks";
 import { GoalProgress, OpenItems, ReachedBadge, useMetricText } from "./goal-parts";
 
 type Row = { goal: ProjectGoal; figure: LoopGoal | null };
@@ -27,6 +28,7 @@ const NARROW_HIDDEN = { progress: "hidden sm:table-cell", items: "hidden lg:tabl
 
 function GoalsTable({ project, rows }: { project: string; rows: Row[] }) {
   const t = useTranslations("loop.goals");
+  const asked = useLoopViewer(project)?.admin ?? false;
   const metricText = useMetricText();
   const columns = useMemo(() => {
     const helper = dataTableColumns<Row>();
@@ -68,12 +70,14 @@ function GoalsTable({ project, rows }: { project: string; rows: Row[] }) {
         id: "status",
         header: () => t("columns.status"),
         enableSorting: false,
-        cell: (info) => <GoalStatusBadge goal={info.row.original.goal} />,
+        cell: (info) => (
+          <GoalStatusCell project={project} goal={info.row.original.goal} overdueSince={info.row.original.figure?.overdue_since ?? null} asked={asked} />
+        ),
       }),
       helper.display({
         id: "items",
         header: () => t("columns.items"),
-        cell: (info) => <OpenItems items={info.row.original.figure?.items ?? null} />,
+        cell: (info) => <OpenItems items={info.row.original.figure?.items ?? null} doneHref={goalWorkHref(project, info.row.original.goal.code)} />,
       }),
       helper.accessor((row) => row.goal.deadline ?? "", {
         id: "deadline",
@@ -88,7 +92,7 @@ function GoalsTable({ project, rows }: { project: string; rows: Row[] }) {
         cell: (info) => <span className="whitespace-nowrap">{info.getValue()}</span>,
       }),
     ]);
-  }, [t, project, metricText]);
+  }, [t, project, metricText, asked]);
   return (
     <DataTable
       data={rows}
@@ -102,7 +106,7 @@ function GoalsTable({ project, rows }: { project: string; rows: Row[] }) {
         titleText: goal.statement,
         href: goalsHref(project, goal.code),
         tags: <Identifier value={goal.code} />,
-        status: <GoalStatusBadge goal={goal} />,
+        status: <GoalStatusCell project={project} goal={goal} overdueSince={figure?.overdue_since ?? null} asked={asked} />,
         meta: goal.metric ? [metricText(goal.metric), figure?.value != null ? t("now", { value: figure.value }) : t("noSignal")].join(", ") : t("noMetric"),
         data: { goal: goal.code },
       })}

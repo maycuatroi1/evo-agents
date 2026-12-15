@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 
-import { expectNoSeriousViolations } from "./support/a11y";
+import { expectNoLandmarkViolations, expectNoSeriousViolations } from "./support/a11y";
 import { agentOf, agentPath, agentsPath, createAgentByApi, PIXEL_PNG, putAgentAccountByApi, putAvatarByApi } from "./support/agents";
 import {
   baselinePath,
@@ -2420,6 +2420,27 @@ for (const scheme of ["light", "dark"] as const) {
         await expectNoSeriousViolations(page, `${entry.name} (${scheme})`);
       });
     }
+
+    test(`direct chat with a reply toolbar shown has no serious axe violation and 24 px buttons (${scheme})`, async ({ page, member }) => {
+      test.skip(isDeployed, "seeds data through the local stack");
+      const me = await member([{ role: "writer", maxLevel: "customer" }]);
+      const chat = await seedDirectChat(me);
+      await open(page, chatPath(chat.id));
+      await expect(page.locator("html")).toHaveClass(new RegExp(scheme));
+      const answer = page.locator("#main").locator('[data-testid="chat-message"][data-author="agent"]').first();
+      await answer.hover();
+      const actions = answer.getByTestId("message-actions");
+      await expect(actions).toBeVisible();
+      await expect(actions.getByTestId("message-reply")).toBeVisible();
+      await expect(actions).toHaveCSS("opacity", "1");
+      for (const button of await actions.locator("button, a").all()) {
+        const box = await button.boundingBox();
+        expect(box?.width ?? 0).toBeGreaterThanOrEqual(24);
+        expect(box?.height ?? 0).toBeGreaterThanOrEqual(24);
+      }
+      await expectNoSeriousViolations(page, `direct chat with its toolbar shown (${scheme})`);
+      await expectNoLandmarkViolations(page, `direct chat with its toolbar shown (${scheme})`);
+    });
 
     test(`plans without a grant (403) have no serious axe violation (${scheme})`, async ({ page, admin, signInAs }) => {
       test.skip(isDeployed, "signs in as the stack's hub admin");

@@ -1,6 +1,6 @@
 "use client";
 
-import { Info, Puzzle } from "lucide-react";
+import { Info, Pin, PinOff, Puzzle } from "lucide-react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { usePathname, useSearchParams } from "next/navigation";
@@ -12,14 +12,16 @@ import { NAME_LINK, Tag } from "@/components/data/identifier";
 import { PageHeader } from "@/components/shell/page-header";
 import { type HubQueryState, QueryView, useHubQuery } from "@/components/states/query-view";
 import { EmptyState, TableSkeleton } from "@/components/states/states";
+import { notifyFailure } from "@/components/feedback/toast";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { browserApi } from "@/lib/api/browser";
 import type { ApiErrorInfo } from "@/lib/api/errors";
-import { needsConfig, pendingPermissions, pluginOn } from "@/lib/plugin-pages";
-import { pluginPageHref, type ProjectPlugin, projectPluginHref, projectPluginsQuery } from "@/lib/plugin-queries";
+import { MENU_PINS, needsConfig, pendingPermissions, pinnable, pinnedPages, pluginOn } from "@/lib/plugin-pages";
+import { type PluginPage, pluginPageHref, type ProjectPlugin, projectPluginHref, projectPluginsQuery } from "@/lib/plugin-queries";
 
-import { useProjectAdmin } from "./data";
+import { usePinPages, usePluginFailure, useProjectAdmin } from "./data";
 import { ProjectStateBadge, TierTag } from "./parts";
 import { ProjectActions } from "./project-actions";
 
@@ -45,16 +47,55 @@ function StateCell({ plugin }: { plugin: ProjectPlugin }) {
   );
 }
 
-function PagesCell({ project, plugin }: { project: string; plugin: ProjectPlugin }) {
+type PinProps = { project: string; plugin: ProjectPlugin; page: PluginPage; plugins: ProjectPlugin[] };
+
+function PinToggle({ project, plugin, page, plugins }: PinProps) {
+  const t = useTranslations("plugins.project");
+  const pin = usePinPages(project);
+  const failure = usePluginFailure();
+  const pinned = pinnedPages(plugins);
+  const full = !page.pinned && pinned.length >= MENU_PINS;
+  const toggle = async () => {
+    const next = page.pinned
+      ? pinned.filter((item) => item.plugin !== plugin.name || item.page !== page.name)
+      : [...pinned, { plugin: plugin.name, page: page.name }];
+    try {
+      await pin.mutateAsync(next);
+    } catch (error) {
+      notifyFailure(t("pinFailed"), failure(error));
+    }
+  };
+  const label = full ? t("pinFull", { limit: MENU_PINS }) : t(page.pinned ? "unpin" : "pin", { page: page.title });
+  const Icon = page.pinned ? PinOff : Pin;
+  return (
+    <Button
+      variant="ghost"
+      size="icon-sm"
+      aria-label={label}
+      title={label}
+      aria-pressed={page.pinned}
+      disabled={full || pin.isPending}
+      onClick={() => void toggle()}
+      data-testid={`plugin-pin-${plugin.name}-${page.name}`}
+    >
+      <Icon aria-hidden="true" className={page.pinned ? "text-brand" : undefined} />
+    </Button>
+  );
+}
+
+function PagesCell({ project, plugin, plugins, admin }: { project: string; plugin: ProjectPlugin; plugins: ProjectPlugin[]; admin: boolean }) {
   const t = useTranslations("plugins.project");
   if (plugin.pages.length === 0) return <span className="text-xs text-fg-subtle">{t("noPages")}</span>;
   if (!pluginOn(plugin)) return <span className="text-xs text-fg-subtle">{plugin.pages.map((page) => page.title).join(", ")}</span>;
   return (
-    <span className="flex flex-wrap gap-x-3 gap-y-1">
+    <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
       {plugin.pages.map((page) => (
-        <Link key={page.name} href={pluginPageHref(project, plugin.name, page.name)} className="text-[13px] text-brand hover:text-brand-hover">
-          {page.title}
-        </Link>
+        <span key={page.name} className="inline-flex items-center gap-0.5">
+          <Link href={pluginPageHref(project, plugin.name, page.name)} className="text-[13px] text-brand hover:text-brand-hover">
+            {page.title}
+          </Link>
+          {admin && pinnable(plugin, page) ? <PinToggle project={project} plugin={plugin} page={page} plugins={plugins} /> : null}
+        </span>
       ))}
     </span>
   );
@@ -86,7 +127,7 @@ function PluginsTable({ project, plugins, admin }: { project: string; plugins: P
         header: () => t("columns.version"),
         cell: (info) => <span className="font-mono text-xs tabular-nums">{info.getValue()}</span>,
       }),
-      helper.display({ id: "pages", header: () => t("columns.pages"), cell: (info) => <PagesCell project={project} plugin={info.row.original} /> }),
+      helper.display({ id: "pages", header: () => t("columns.pages"), cell: (info) => <PagesCell project={project} plugin={info.row.original} plugins={plugins} admin={admin} /> }),
       helper.display({ id: "state", header: () => t("columns.state"), cell: (info) => <StateCell plugin={info.row.original} /> }),
       ...(admin
         ? [
@@ -103,7 +144,7 @@ function PluginsTable({ project, plugins, admin }: { project: string; plugins: P
           ]
         : []),
     ]);
-  }, [t, project, admin]);
+  }, [t, project, admin, plugins]);
 
   return (
     <DataTable

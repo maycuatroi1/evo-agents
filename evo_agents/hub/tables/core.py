@@ -58,6 +58,7 @@ from evo_agents.hub.tables.areas import orchestrator as tables_orchestrator
 from evo_agents.hub.tables.areas import org as tables_org
 from evo_agents.hub.tables.areas import outputs as tables_outputs
 from evo_agents.hub.tables.areas import plugin_notices as tables_plugin_notices
+from evo_agents.hub.tables.areas import plugin_pins as tables_plugin_pins
 from evo_agents.hub.tables.areas import plugin_records as tables_plugin_records
 from evo_agents.hub.tables.areas import plugins as tables_plugins
 from evo_agents.hub.tables.areas import pools as tables_pools
@@ -846,6 +847,7 @@ curator_probe_runs = tables_curator.probe_run_tables(metadata, runs, RUN_ACTIVE)
 merge_queue, merge_events, merge_samples, merge_breakers = tables_merge.merge_tables(metadata)
 merge_checks = tables_merge.check_table(metadata)
 plugin_notice_keys = tables_plugin_notices.plugin_notice_tables(metadata)
+project_plugin_pins = tables_plugin_pins.plugin_pin_tables(metadata)
 plugin_records, plugin_record_leases = tables_plugin_records.plugin_record_tables(metadata)
 org_units, org_seats, autonomy_ceilings, autonomy_prefs, autonomy_stops, worker_shares = tables_org.org_tables(
     metadata, runs, secrets

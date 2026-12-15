@@ -163,7 +163,7 @@ async def _author_run(conn: AsyncConnection, project_id: int, item: ItemView, vi
 
 
 async def _plan_repos(conn: AsyncConnection, project_id: int, plan_id: str | None):
-    from evo_agents.hub.server.runs.service.dispatch import plan_run_repos, readable_harness
+    from evo_agents.hub.server.runs.service.dispatch import NO_PENDING, plan_run_repos, readable_harness
 
     p = tables.plans
     query = select(p.c.revision, p.c.body).where(p.c.project_id == project_id, p.c.plan_id == plan_id)
@@ -174,8 +174,8 @@ async def _plan_repos(conn: AsyncConnection, project_id: int, plan_id: str | Non
         repos = plan_run_repos(
             SimpleNamespace(plan_id=plan_id, body=held.body), await readable_harness(conn, project_id)
         )
-    except HTTPException as exc:
-        return None, str(exc.detail)
+    except HTTPException as exc:  # no pending step waits for no worker: the Loop's rules move the item on
+        return None, None if NO_PENDING in str(exc.detail) else str(exc.detail)
     pr = tables.project_repos
     names = [entry["repo"] for entry in repos]
     query = select(pr.c.name).where(pr.c.project_id == project_id, pr.c.name.in_(names), pr.c.origin.is_not(None))
@@ -199,11 +199,13 @@ async def _plan_worker(
     return picked, picked.problem
 
 
-async def _plan_run(conn: AsyncConnection, project_id: int, item: ItemView, view: View, worker: LoopWorker):
+async def _plan_run(
+    conn: AsyncConnection, project_id: int, item: ItemView, view: View, worker: LoopWorker
+) -> Handed | None:
     project = await _project(conn, project_id)
     held, problem = await _plan_repos(conn, project_id, item.plan_id)
     if held is None:
-        return _refused(problem)
+        return None if problem is None else _refused(problem)
     worker, problem = await _plan_worker(conn, project_id, item, view, worker)
     if problem is not None:
         return _refused(problem)

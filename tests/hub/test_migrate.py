@@ -282,8 +282,8 @@ def plugin_tables(db, *names: str) -> SimpleNamespace:
     return SimpleNamespace(**metadata.tables)
 
 
-def test_a_fresh_database_gets_the_two_hundred_and_eighty_three_tables(hub_db):
-    assert len(TABLES) == 283
+def test_a_fresh_database_gets_the_two_hundred_and_eighty_four_tables(hub_db):
+    assert len(TABLES) == 284
     result = migrate(hub_db.dsn)
     assert result.before == ()
     assert result.applied == ALL and result.after == (head_revision(),) == (HEAD,)
@@ -7345,6 +7345,20 @@ def test_0308_adds_the_sandbox_flags_and_archived_docs_and_going_back_drops_them
     assert not {"archived_at", "archived_by"} & columns(hub_db, "docs_documents")
     assert "show_sandbox" not in columns(hub_db, "users")
     assert pg.migrate_in_steps(hub_db) == ALL[ALL.index("0308") :]
+
+
+def test_0311_adds_the_plan_held_reason_and_going_back_drops_it(hub_db):
+    before = ALL[ALL.index("0311") - 1]
+    move_to(hub_db, before)
+    assert "plan_held" not in _constraint(hub_db, "loop_items_check")
+    move_to(hub_db, "0311")
+    assert "plan_held" in _constraint(hub_db, "loop_items_check")
+    assert "plan_held" in _constraint(hub_db, "loop_item_events_check")
+    assert "out_of_scope" in _constraint(hub_db, "loop_items_check")
+    move_to(hub_db, before, down=True)
+    assert "plan_held" not in _constraint(hub_db, "loop_items_check")
+    assert "plan_held" not in _constraint(hub_db, "loop_item_events_check")
+    assert pg.migrate_in_steps(hub_db) == ALL[ALL.index("0311") :]
 
 
 VERSIONS = Path(hub_migrate.__file__).parent / "migrations" / "versions"

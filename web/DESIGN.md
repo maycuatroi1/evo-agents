@@ -570,7 +570,8 @@ Shared pieces built on them:
   name it, such as Tasks, then Plans, Runs, Loop, Merge queue, Releases, Cron jobs; Improvement: Insights, Curator;
   Knowledge: Agents, Memories, Skills, Browser; Apps: the pages of plugins that name no area and Plugins, section
   Plugins below), the hub (Workers, Org chart, My memories, Shared skills, then the fold Settings: Secrets, Accounts,
-  Administration for a hub admin), and at the foot the fleet line and the account. The Business cycle holds what to
+  Administration for a hub admin), and at the foot the fleet line and the account. All of it sits in one `aside` named
+  by the hub's name, the links in its `nav`, so no link of the shell is outside a landmark. The Business cycle holds what to
   deliver, to whom and why; the Development cycle how it gets built and shipped.
   A fold (`NAV_GROUPS`) keeps areas under one row, so the sidebar fits a laptop screen: the
   fold's icon, its label and a `ChevronRight` in `fg-subtle` that turns down while open (no turn under reduced motion),

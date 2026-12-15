@@ -269,8 +269,7 @@ async def policy_items(conn: AsyncConnection, reading: Reading, crowd: People) -
     for row in await baseline.waiting(conn, reading.project_id):
         title = (
             f"Baseline of goal G-{row.number} on SRS document {row.slug} waits for an admin: "
-            "the Loop makes no build for it until it is confirmed "
-            f"(evo-agents hub loop baseline --goal G-{row.number})"
+            "the Loop makes no build for it until it is confirmed"
         )
         link = project_path(reading.project, "goals")
         refs = {"goal": f"G-{row.number}", "document": row.slug}
@@ -280,8 +279,7 @@ async def policy_items(conn: AsyncConnection, reading: Reading, crowd: People) -
             continue
         title = (
             f"Plan {held.plan} names {_plural(len(held.use_cases), 'use case')} of goal {held.goal} that no build takes "
-            f"until the plan is adopted (evo-agents hub loop adopt {held.plan} --goal {held.goal}) "
-            "or an admin sets them undelivered"
+            "until the plan is adopted or an admin sets them undelivered"
         )
         link = project_path(reading.project, "plans", held.plan)
         refs = {"goal": held.goal, "plan": held.plan, "use_cases": ", ".join(held.use_cases)}

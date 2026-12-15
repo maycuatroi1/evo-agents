@@ -26,7 +26,10 @@ KINDS_OF = {
     GOAL: ("goal_review", "goal_overdue"),
     CANVAS: ("baseline", "claim_proposal"),
     POLICY: ("policy_proposal", "goal_proposal", "merge_breaker", "loop_breaker", "srs_baseline", "srs_adopt"),
-    EXCEPTION: ("loop_decision", "run_decision", "author_question", "merge_held", "merge_manual", "merge_sample"),
+    EXCEPTION: (
+        *("loop_decision", "run_decision", "author_question", "merge_held", "merge_manual", "merge_sample"),
+        "plan_held",
+    ),
     SRS: ("srs_review", "srs_finding"),
 }
 KINDS = tuple(kind for kinds in KINDS_OF.values() for kind in kinds)

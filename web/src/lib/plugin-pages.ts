@@ -2,6 +2,8 @@ import type { PluginPage, ProjectPlugin } from "@/lib/plugin-queries";
 
 export type ShownPage = { plugin: ProjectPlugin; page: PluginPage };
 
+export const MENU_PINS = 3;
+
 export function pluginOn(plugin: ProjectPlugin): boolean {
   return plugin.enabled && plugin.state === "installed";
 }
@@ -28,4 +30,12 @@ export function shownPage(plugin: ProjectPlugin | undefined, name: string): Plug
 
 export function pendingPermissions(plugin: ProjectPlugin): string[] {
   return plugin.enabled ? plugin.pending : [];
+}
+
+export function pinnable(plugin: ProjectPlugin, page: PluginPage): boolean {
+  return pluginOn(plugin) && page.menu && showable(page) && (!page.area || page.area === "apps");
+}
+
+export function pinnedPages(plugins: readonly ProjectPlugin[]): { plugin: string; page: string }[] {
+  return plugins.flatMap((plugin) => plugin.pages.filter((page) => page.pinned).map((page) => ({ plugin: plugin.name, page: page.name })));
 }

@@ -25,6 +25,7 @@ from evo_agents.hub.server.loop.model import (
     MERGE_HELD,
     MERGED,
     PAUSED,
+    PLAN_HELD,
     QUEUED,
     READY,
     REVERTED,
@@ -367,10 +368,10 @@ def move_build(item: ItemView, view: View) -> Transition | None:
     return Transition(item.id, DONE, DONE_EVENT, plan_id=run.plan_id, detail={"plan": run.plan_id}, spawn=(deliver,))
 
 
-def _merging(item: ItemView, view: View, run: RunView) -> Transition:
-    detail = {"run_id": run.id, "repos": list(run.repos)}
-    if run.repos and all(repo in view.manual for repo in run.repos):
-        if all(repo in view.released.get(item.plan_id or "", frozenset()) for repo in run.repos):
+def _merging(item: ItemView, view: View, repos: tuple[str, ...], run_id: int | None = None) -> Transition:
+    detail = {"repos": list(repos)} | ({"run_id": run_id} if run_id is not None else {})
+    if repos and all(repo in view.manual for repo in repos):
+        if all(repo in view.released.get(item.plan_id or "", frozenset()) for repo in repos):
             return _released(item, view.merges.get(item.plan_id or "", ()))
         return Transition(item.id, WAITING_HUMAN, WAITING, reason="merge_manual", detail=detail)
     return Transition(item.id, WATCHING, WAITING, reason="merge_queue", detail=detail)
@@ -420,10 +421,24 @@ def _deliver(item: ItemView, view: View) -> Transition | None:
             return asking
         if run.steps_done is False:
             return failure(item, run_id=run.id, why="the plan run ended with steps not done")
-        return _merging(item, view, run)
+        return _merging(item, view, run.repos, run.id)
     if item.reason in ("merge_queue", "merge_blocked", "merge_manual"):
         return _merged(item, view)
-    return None
+    return _plan_held(item, view)
+
+
+def _plan_held(item: ItemView, view: View) -> Transition | None:
+    plan = view.plans.get(item.plan_id or "") if item.state == QUEUED or item.reason == PLAN_HELD else None
+    if plan is None:
+        return None
+    if plan.done:
+        return _merging(item, view, plan.repos)
+    if plan.pending:
+        return Transition(item.id, QUEUED, READY) if item.reason == PLAN_HELD else None
+    steps = list(plan.held)
+    if item.reason == PLAN_HELD and item.detail.get("steps") == steps:
+        return None
+    return Transition(item.id, WAITING_HUMAN, WAITING, reason=PLAN_HELD, detail={"steps": steps})
 
 
 class Rules:

@@ -9,7 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
 from evo_agents.hub.config.core import HubConfig
 from evo_agents.hub.runs.core import OFFLINE_AFTER_SECONDS
-from evo_agents.hub.server import audit
+from evo_agents.hub.server import audit, sandbox
 from evo_agents.hub.server.base.unit_of_work import UnitOfWork
 from evo_agents.hub.server.hub_admin.models.admin import (
     ACTIVE_DAYS,
@@ -38,7 +38,7 @@ from evo_agents.hub.server.hub_admin.models.admin import (
 from evo_agents.hub.server.hub_admin.repository import admin as repository
 from evo_agents.hub.server.orgs.repository import chart as org_store
 from evo_agents.hub.server.paging import Paging
-from evo_agents.hub.server.security import admin_granted, admin_login, holds, is_hub_admin
+from evo_agents.hub.server.security import Principal, admin_granted, admin_login, holds, is_hub_admin
 from evo_agents.schema.policy import Policy
 
 
@@ -158,9 +158,9 @@ async def stats(engine: AsyncEngine) -> dict[str, int]:
     return {name: rows for name, rows in counts}
 
 
-async def overview(engine: AsyncEngine) -> AdminOverview:
+async def overview(engine: AsyncEngine, user: Principal, shown: bool | None = None) -> AdminOverview:
     async with UnitOfWork(engine) as conn:
-        count, grants, failed = await repository.overview_rows(conn)
+        count, grants, failed = await repository.overview_rows(conn, await sandbox.shows(conn, user, shown))
     projects = [ProjectFailedBuilds(**row._mapping) for row in failed]
     return AdminOverview(
         members=MemberCounts(

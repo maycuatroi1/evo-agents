@@ -15,6 +15,7 @@ from evo_agents.hub.server import audit
 from evo_agents.hub.server.hub_admin.service import settings as hub_settings
 from evo_agents.hub.server.plugins.models.grants import PluginPermission, ProjectPlugin
 from evo_agents.hub.server.plugins.repository import grants as repository
+from evo_agents.hub.server.plugins.repository import pins as pin_rows
 from evo_agents.hub.server.plugins.service.configs import stored_stacks
 from evo_agents.hub.server.plugins.service.pages import pages_of
 from evo_agents.hub.server.project_registry.models.projects import ProjectAccess
@@ -47,12 +48,15 @@ async def missing_configs(conn: AsyncConnection, rows: list, project_id: int) ->
     return found
 
 
-def view(row, project: str, secret: str | None, missing: list[str] | None = None) -> ProjectPlugin:
+def view(
+    row, project: str, secret: str | None, missing: list[str] | None = None, pinned: frozenset[str] = frozenset()
+) -> ProjectPlugin:
     asked = asked_for(row.manifest)
     enabled = row.enabled_id is not None
     granted = list(effective_grant(row)) if enabled else []
     missing = missing or []
     pages = pages_of(row.manifest, row.name, project, row.sha256, enabled and not row.disabled_reason, secret)
+    pages = [page.model_copy(update={"pinned": True}) if page.name in pinned else page for page in pages]
     return ProjectPlugin(
         name=row.name,
         title=row.manifest.get("name") or row.name,
@@ -83,7 +87,15 @@ def view(row, project: str, secret: str | None, missing: list[str] | None = None
 async def list_project_plugins(conn: AsyncConnection, access: ProjectAccess, secret: str | None) -> list[ProjectPlugin]:
     rows = [row for row in await repository.project_rows(conn, access.project_id) if is_per_project(row.manifest)]
     missing = await missing_configs(conn, rows, access.project_id)
-    return [view(row, access.name, secret, missing.get(row.id)) for row in rows]
+    pins = await pinned_pages(conn, access.project_id)
+    return [view(row, access.name, secret, missing.get(row.id), pins.get(row.name, frozenset())) for row in rows]
+
+
+async def pinned_pages(conn: AsyncConnection, project_id: int) -> dict[str, frozenset[str]]:
+    found: dict[str, set[str]] = {}
+    for plugin, page in await pin_rows.pins_of(conn, project_id):
+        found.setdefault(plugin, set()).add(page)
+    return {plugin: frozenset(pages) for plugin, pages in found.items()}
 
 
 def not_installed(name: str) -> HTTPException:
@@ -112,7 +124,8 @@ async def installed_row(conn: AsyncConnection, access: ProjectAccess, name: str,
 async def project_plugin(conn: AsyncConnection, access: ProjectAccess, name: str, secret: str | None) -> ProjectPlugin:
     row = await installed_row(conn, access, name)
     missing = await missing_configs(conn, [row], access.project_id)
-    return view(row, access.name, secret, missing.get(row.id))
+    pins = await pinned_pages(conn, access.project_id)
+    return view(row, access.name, secret, missing.get(row.id), pins.get(row.name, frozenset()))
 
 
 def _target(access: ProjectAccess, row) -> str:
@@ -183,6 +196,7 @@ async def disable(conn: AsyncConnection, user: Principal, access: ProjectAccess,
     row = await installed_row(conn, access, name, lock=True)
     if row.enabled_id is None:
         raise HTTPException(409, f"plugin {name} is not enabled for project {access.name}")
+    await pin_rows.unpin_plugin(conn, access.project_id, row.id)
     if row.builtin:
         await _turn_feature(conn, user, access, row, on=False)
         return

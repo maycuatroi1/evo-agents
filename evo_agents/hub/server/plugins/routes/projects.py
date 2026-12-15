@@ -18,7 +18,9 @@ from evo_agents.hub.server.plugins.models.configs import (
     RunPlugin,
 )
 from evo_agents.hub.server.plugins.models.grants import PluginEnable, ProjectPlugin
+from evo_agents.hub.server.plugins.models.pages import PluginMenu, PluginMenuWrite
 from evo_agents.hub.server.plugins.models.store import PluginName
+from evo_agents.hub.server.plugins.service import menu as menu_service
 from evo_agents.hub.server.plugins.service import projects as service
 from evo_agents.hub.server.runs.models import RunId
 from evo_agents.hub.server.security import CurrentUser
@@ -45,6 +47,22 @@ def _secret(request: Request) -> str | None:
 async def plugins_of_project(request: Request, project: ProjectName, user: CurrentUser) -> list[ProjectPlugin]:
     """Every plugin installed on the hub, by name, with what it asks for and whether the project enabled it."""
     return await service.plugins_of(request.app.state.engine, user, project, _secret(request))
+
+
+@router.get("/{project}/plugin-menu", response_model=PluginMenu, responses=READ_REFUSALS)  # pyright: ignore[reportArgumentType]
+async def plugin_menu(request: Request, project: ProjectName, user: CurrentUser) -> PluginMenu:
+    """The plugin pages pinned to the project's menu, in their order. With none pinned, the web lists the Apps pages
+    of the enabled plugins while the menu holds 15 items; with one pinned, it lists the pinned alone."""
+    return await menu_service.plugin_menu(request.app.state.engine, user, project)
+
+
+@router.put("/{project}/plugin-menu", response_model=PluginMenu, responses=WRITE_REFUSALS)  # pyright: ignore[reportArgumentType]
+async def pin_plugin_pages(
+    request: Request, project: ProjectName, body: PluginMenuWrite, user: CurrentUser
+) -> PluginMenu:
+    """Pin these plugin pages to the project's menu, in this order, in place of those pinned (project admins). Each is
+    a menu page of a plugin the project enabled whose manifest names no section of the menu for it."""
+    return await menu_service.pin_pages(request.app.state.engine, user, project, body)
 
 
 @router.get("/{project}/plugins/{name}", response_model=ProjectPlugin, responses=READ_REFUSALS)  # pyright: ignore[reportArgumentType]

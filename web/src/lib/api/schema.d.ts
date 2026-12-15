@@ -453,7 +453,8 @@ export interface paths {
         /**
          * Overview
          * @description What may need an admin: members, tokens to rotate, grants by project, storage, failed graph builds, offline
-         *     workers and the last day of the audit trail.
+         *     workers and the last day of the audit trail. Archived projects are left out of the project lists, and sandboxed
+         *     ones unless the caller shows sandbox.
          */
         get: operations["overview_v1_admin_overview_get"];
         put?: never;
@@ -14449,6 +14450,32 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/projects/{project}/plugin-menu": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Plugin Menu
+         * @description The plugin pages pinned to the project's menu, in their order. With none pinned, the web lists the Apps pages
+         *     of the enabled plugins while the menu holds 15 items; with one pinned, it lists the pinned alone.
+         */
+        get: operations["plugin_menu_v1_projects__project__plugin_menu_get"];
+        /**
+         * Pin Plugin Pages
+         * @description Pin these plugin pages to the project's menu, in this order, in place of those pinned (project admins). Each is
+         *     a menu page of a plugin the project enabled whose manifest names no section of the menu for it.
+         */
+        put: operations["pin_plugin_pages_v1_projects__project__plugin_menu_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/projects/{project}/plugins/{name}": {
         parameters: {
             query?: never;
@@ -18767,7 +18794,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "goal_review" | "goal_overdue" | "baseline" | "claim_proposal" | "policy_proposal" | "goal_proposal" | "merge_breaker" | "loop_breaker" | "srs_baseline" | "srs_adopt" | "loop_decision" | "run_decision" | "author_question" | "merge_held" | "merge_manual" | "merge_sample" | "srs_review" | "srs_finding";
+            kind: "goal_review" | "goal_overdue" | "baseline" | "claim_proposal" | "policy_proposal" | "goal_proposal" | "merge_breaker" | "loop_breaker" | "srs_baseline" | "srs_adopt" | "loop_decision" | "run_decision" | "author_question" | "merge_held" | "merge_manual" | "merge_sample" | "plan_held" | "srs_review" | "srs_finding";
             /**
              * Title
              * @description what waits, in one line
@@ -28469,6 +28496,12 @@ export interface components {
              * @default false
              */
             sandboxed: boolean;
+            /**
+             * Archived
+             * @description the project is archived: out of every list, still open by link
+             * @default false
+             */
+            archived: boolean;
         };
         /** GrantRequest */
         GrantRequest: {
@@ -32354,6 +32387,11 @@ export interface components {
             items: {
                 [key: string]: number;
             };
+            /**
+             * Overdue Since
+             * @description the deadline of an active goal whose deadline passed, by the project's day; null: not overdue
+             */
+            overdue_since?: string | null;
         };
         /**
          * LoopItem
@@ -32381,7 +32419,7 @@ export interface components {
              * Reason
              * @description why it stands where it does; done has none
              */
-            reason: ("breaker" | "concurrency" | "rate" | "worker" | "type_refused" | "out_of_scope" | "stable" | "auto_tasks" | "split" | "merge_queue" | "triage" | "srs_review" | "srs_finding" | "srs_changes" | "author_question" | "acceptance_gap" | "run_decision" | "loop_decision" | "merge_blocked" | "merge_manual" | "claim_invalidated" | "claim_retired" | "goal_paused" | "goal_closed" | "loop_off" | "task_closed" | "no_frame_task" | "person" | "dropped" | "manual" | "baseline") | null;
+            reason: ("breaker" | "concurrency" | "rate" | "worker" | "type_refused" | "out_of_scope" | "stable" | "auto_tasks" | "split" | "merge_queue" | "triage" | "srs_review" | "srs_finding" | "srs_changes" | "author_question" | "acceptance_gap" | "run_decision" | "loop_decision" | "merge_blocked" | "merge_manual" | "plan_held" | "claim_invalidated" | "claim_retired" | "goal_paused" | "goal_closed" | "loop_off" | "task_closed" | "no_frame_task" | "person" | "dropped" | "manual" | "baseline") | null;
             /**
              * Waiting
              * @description the figures of its reason: the cap and the count for concurrency or rate, the worker and why...
@@ -32498,7 +32536,7 @@ export interface components {
              */
             state: "queued" | "running" | "watching" | "waiting_human" | "done" | "cancelled";
             /** Reason */
-            reason: ("breaker" | "concurrency" | "rate" | "worker" | "type_refused" | "out_of_scope" | "stable" | "auto_tasks" | "split" | "merge_queue" | "triage" | "srs_review" | "srs_finding" | "srs_changes" | "author_question" | "acceptance_gap" | "run_decision" | "loop_decision" | "merge_blocked" | "merge_manual" | "claim_invalidated" | "claim_retired" | "goal_paused" | "goal_closed" | "loop_off" | "task_closed" | "no_frame_task" | "person" | "dropped" | "manual" | "baseline") | null;
+            reason: ("breaker" | "concurrency" | "rate" | "worker" | "type_refused" | "out_of_scope" | "stable" | "auto_tasks" | "split" | "merge_queue" | "triage" | "srs_review" | "srs_finding" | "srs_changes" | "author_question" | "acceptance_gap" | "run_decision" | "loop_decision" | "merge_blocked" | "merge_manual" | "plan_held" | "claim_invalidated" | "claim_retired" | "goal_paused" | "goal_closed" | "loop_off" | "task_closed" | "no_frame_task" | "person" | "dropped" | "manual" | "baseline") | null;
             /** Run */
             run: number | null;
             /** Figures */
@@ -38159,6 +38197,22 @@ export interface components {
             /** Version */
             version: string;
         };
+        /**
+         * PinnedPage
+         * @description A plugin page pinned to a project's menu.
+         */
+        PinnedPage: {
+            /**
+             * Plugin
+             * @description the plugin's id, as its manifest gives it
+             */
+            plugin: string;
+            /**
+             * Page
+             * @description the page's name, as the plugin's manifest gives it
+             */
+            page: string;
+        };
         /** Plan */
         Plan: {
             /** Project */
@@ -39203,6 +39257,27 @@ export interface components {
             projects: string[] | null;
         };
         /**
+         * PluginMenu
+         * @description The plugin pages pinned to a project's menu, in their order.
+         */
+        PluginMenu: {
+            /** Pinned */
+            pinned: components["schemas"]["PinnedPage"][];
+            /**
+             * Limit
+             * @description how many pages a project may pin
+             */
+            limit: number;
+        };
+        /**
+         * PluginMenuWrite
+         * @description The plugin pages to pin to the project's menu, in their order; an empty list unpins every page.
+         */
+        PluginMenuWrite: {
+            /** Pinned */
+            pinned: components["schemas"]["PinnedPage"][];
+        };
+        /**
          * PluginMessageIn
          * @description A message of the plugin: its text, and the message it answers.
          */
@@ -39340,6 +39415,12 @@ export interface components {
              * @description the area of the project's menu its item sits in: business (the Business cycle), development (the Development cycle), improvement, knowledge or apps; null when the manifest names none, which the web shows in apps
              */
             area?: string | null;
+            /**
+             * Pinned
+             * @description whether an admin of the project pinned it to the project's menu; the menu lists only the pages pinned once one is, and the Plugins page lists every page
+             * @default false
+             */
+            pinned: boolean;
         };
         /** PluginPermission */
         PluginPermission: {
@@ -41039,6 +41120,29 @@ export interface components {
              * @description why it has no probe; for a change that places a file a probe arm places, whether it was born of a correction
              */
             reason: string;
+            /**
+             * Kind
+             * @description the cause, for a client that words it itself: the change places no file a probe arm can place, its probe was retired, or no probe was written for it
+             * @default not_written
+             * @enum {string}
+             */
+            kind: "not_placed" | "retired" | "not_written";
+            /**
+             * Born
+             * @description whether its evidence cites a correction
+             * @default false
+             */
+            born: boolean;
+            /**
+             * Retired Probe
+             * @description the probe that was retired, when kind is retired
+             */
+            retired_probe?: number | null;
+            /**
+             * Retired Note
+             * @description the note of that retirement
+             */
+            retired_note?: string | null;
         };
         /** ProbeWeek */
         ProbeWeek: {
@@ -55832,6 +55936,12 @@ export interface components {
              */
             sandboxed: boolean;
             /**
+             * Archived
+             * @description the project is archived: out of every list, still open by link
+             * @default false
+             */
+            archived: boolean;
+            /**
              * Granted By
              * @description the login of the admin who gave or last changed the grant
              */
@@ -58762,7 +58872,10 @@ export interface operations {
     };
     overview_v1_admin_overview_get: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description list the sandboxed ones too (true) or not (false); the caller's Show sandbox when left out */
+                sandbox?: boolean | null;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -58794,6 +58907,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -112822,6 +112944,144 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    plugin_menu_v1_projects__project__plugin_menu_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PluginMenu"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    pin_plugin_pages_v1_projects__project__plugin_menu_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PluginMenuWrite"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PluginMenu"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
                 };
             };
         };

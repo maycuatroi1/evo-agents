@@ -4,7 +4,7 @@ import { menuPages, pendingPermissions, pluginOn, shownPage } from "./plugin-pag
 import type { PluginPage, ProjectPlugin } from "./plugin-queries";
 
 function page(name: string, extra: Partial<PluginPage> = {}): PluginPage {
-  return { name, title: name, description: "", icon: "puzzle", menu: true, native: false, url: `/v1/plugin-ui/p/demo/1.a/${name}.html`, ...extra };
+  return { name, title: name, description: "", icon: "puzzle", menu: true, native: false, url: `/v1/plugin-ui/p/demo/1.a/${name}.html`, pinned: false, ...extra };
 }
 
 function plugin(name: string, extra: Partial<ProjectPlugin> = {}): ProjectPlugin {

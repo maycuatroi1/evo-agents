@@ -1,6 +1,8 @@
 "use client";
 
 import { CircleCheck, CircleDashed, CircleDotDashed } from "lucide-react";
+import type { Route } from "next";
+import Link from "next/link";
 import { useFormatter, useTranslations } from "next-intl";
 
 import { Meter } from "@/components/data/meter";
@@ -62,11 +64,22 @@ export function GoalProgress({ metric, figure, large = false }: { metric: GoalMe
 
 const SHOWN_STATES = ["running", "waiting_human", "queued", "watching"] as const;
 
-export function OpenItems({ items }: { items: ItemCounts | null }) {
+export function OpenItems({ items, doneHref = null }: { items: ItemCounts | null; doneHref?: Route | null }) {
   const t = useTranslations("loop.goals");
   const counted = useTranslations("loop.openState");
   const open = SHOWN_STATES.filter((value) => countOf(items, value) > 0);
-  if (!items || open.length === 0) return <span className="text-[13px] text-fg-subtle">{t("noneOpen")}</span>;
+  if (!items || open.length === 0) {
+    const done = countOf(items, "done");
+    if (done === 0) return <span className="text-[13px] text-fg-subtle">{t("noneOpen")}</span>;
+    const text = t("noneOpenDone", { count: done });
+    return doneHref ? (
+      <Link href={doneHref} className="text-[13px] text-brand hover:text-brand-hover" data-testid="goal-done-link">
+        {text}
+      </Link>
+    ) : (
+      <span className="text-[13px] text-fg-subtle">{text}</span>
+    );
+  }
   return (
     <ul className="flex flex-nowrap gap-1.5" aria-label={t("openLabel")} data-testid="goal-open-items">
       {open.map((value) => (
