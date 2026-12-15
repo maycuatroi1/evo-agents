@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
+import type { Route } from "next";
 
 import { renderVi } from "@/test/render";
 
@@ -28,7 +29,7 @@ describe("overdue goals", () => {
   });
 
   it("says how many items are done and links the goal's work when none is open", () => {
-    renderVi(<OpenItems items={{ done: 3 }} doneHref="/p/demo/goals/G-1#goal-work" />);
+    renderVi(<OpenItems items={{ done: 3 }} doneHref={"/p/demo/goals/G-1#goal-work" as Route} />);
     expect(screen.getByTestId("goal-done-link")).toHaveAttribute("href", "/p/demo/goals/G-1#goal-work");
     expect(screen.getByTestId("goal-done-link")).toHaveTextContent("3");
   });
