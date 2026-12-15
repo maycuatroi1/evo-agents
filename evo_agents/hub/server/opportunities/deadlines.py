@@ -36,18 +36,11 @@ def _words(code: str, until: date, today: date, reached: str) -> tuple[str, str]
     left = (until - today).days
     if reached == "past":
         title = f"Window of {code} closed on {until.isoformat()} and it is still open"
-        ask = (
-            f"Close {code} as captured or missed (`evo-agents hub opportunity close {code} --status captured|missed "
-            "--reason TEXT`), or move the window (`evo-agents hub opportunity set "
-            f"{code} --window-until DATE`). The hub changes nothing on its own."
-        )
+        ask = f"Close {code} as captured or missed, or move its window. The hub changes nothing on its own."
     else:
         days = f"{left} day{'' if left == 1 else 's'}"
         title = f"Window of {code} closes on {until.isoformat()}: {days} left"
-        ask = (
-            f"Capture {code} before then, or move the window (`evo-agents hub opportunity set {code} --window-until "
-            "DATE`) if it moved. The hub changes nothing on its own."
-        )
+        ask = f"Capture {code} before then, or move its window if it moved. The hub changes nothing on its own."
     return title, ask
 
 

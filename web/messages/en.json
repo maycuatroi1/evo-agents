@@ -10107,6 +10107,14 @@
       "fixes": "Fix proposals of probes that recurred",
       "fixOf": "for change #{change}",
       "unprobed": "Merged changes without a probe",
+      "unprobedWhy": {
+        "not_placed": "it changes no file a probe can measure (AGENTS.md, CLAUDE.md, a skill or the repo's Claude settings and hooks)",
+        "retired": "its probe #{probe} was retired",
+        "retiredNote": "its probe #{probe} was retired: {note}",
+        "not_written": "no probe was written for it yet; a review run or an admin adds one",
+        "born": "it was born of a correction",
+        "notBorn": "it changes a file a probe measures, though its evidence cites no correction"
+      },
       "more": "and {count} more"
     },
     "probe": {

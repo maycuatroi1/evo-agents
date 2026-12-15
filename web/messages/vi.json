@@ -10107,6 +10107,14 @@
       "fixes": "Đề xuất sửa cho các probe tái phát",
       "fixOf": "cho thay đổi #{change}",
       "unprobed": "Thay đổi đã merge chưa có probe",
+      "unprobedWhy": {
+        "not_placed": "thay đổi không chạm tệp nào mà probe đo được (AGENTS.md, CLAUDE.md, một skill hay cài đặt và hook Claude của repo)",
+        "retired": "probe #{probe} của nó đã được gỡ",
+        "retiredNote": "probe #{probe} của nó đã được gỡ: {note}",
+        "not_written": "chưa có probe nào cho nó; một lần review hoặc quản trị viên sẽ thêm",
+        "born": "nó sinh ra từ một lần sửa sai",
+        "notBorn": "nó đổi một tệp mà probe đo, dù bằng chứng không nhắc lần sửa sai nào"
+      },
       "more": "và {count} mục nữa"
     },
     "probe": {

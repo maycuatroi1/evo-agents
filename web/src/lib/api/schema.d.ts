@@ -41039,6 +41039,29 @@ export interface components {
              * @description why it has no probe; for a change that places a file a probe arm places, whether it was born of a correction
              */
             reason: string;
+            /**
+             * Kind
+             * @description the cause, for a client that words it itself: the change places no file a probe arm can place, its probe was retired, or no probe was written for it
+             * @default not_written
+             * @enum {string}
+             */
+            kind: "not_placed" | "retired" | "not_written";
+            /**
+             * Born
+             * @description whether its evidence cites a correction
+             * @default false
+             */
+            born: boolean;
+            /**
+             * Retired Probe
+             * @description the probe that was retired, when kind is retired
+             */
+            retired_probe?: number | null;
+            /**
+             * Retired Note
+             * @description the note of that retirement
+             */
+            retired_note?: string | null;
         };
         /** ProbeWeek */
         ProbeWeek: {
