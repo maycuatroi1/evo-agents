@@ -17,8 +17,9 @@ from evo_agents.hub.chats import chat_link as chats_link
 from evo_agents.hub.curator import core as curator
 from evo_agents.hub.hub_events import BASELINE, SRS_APPROVED
 from evo_agents.hub.merge.gate import GITLAB_STATE, MERGE_SHA
+from evo_agents.hub.plans.core import CLOSED_STEP_STATUSES, step_key
 from evo_agents.hub.plugin.calls import enabled_in
-from evo_agents.hub.runs.core import work_repos
+from evo_agents.hub.runs.core import plan_repo, work_repos
 from evo_agents.hub.server.autonomy.repository.policies import newest, project_repos
 from evo_agents.hub.server.autonomy.service.policies import effective_policy
 from evo_agents.hub.server.loop import acceptance_gate, backlog, baseline, covering
@@ -41,6 +42,7 @@ from evo_agents.hub.server.loop.model import (
     GoalView,
     ItemView,
     MergeView,
+    PlanSteps,
     RunView,
     TaskView,
     VersionView,
@@ -541,10 +543,27 @@ async def _drafts(conn: AsyncConnection, items: Sequence[ItemView], runs: Mappin
     return found
 
 
+def plan_steps(body) -> PlanSteps:
+    body = body if isinstance(body, dict) else {}
+    steps = body.get("steps") if isinstance(body.get("steps"), list) else []
+    repos: dict[str, None] = {}
+    pending, held = False, []
+    for index, step in enumerate(steps):
+        status = step.get("status") if isinstance(step, dict) else None
+        entry = plan_repo(body, step) if status == "done" else None
+        if entry and isinstance(entry.get("repo"), str) and entry["repo"].strip():
+            repos.setdefault(entry["repo"])
+        if status in (None, "pending"):
+            pending = True
+        elif status not in CLOSED_STEP_STATUSES:
+            held.append(f"{step_key(step, index)}: {status}")
+    return PlanSteps(tuple(repos), pending, tuple(held))
+
+
 async def _delivery(conn: AsyncConnection, project_id: int, effective: dict, items: Sequence[ItemView]):
     plans = sorted({item.plan_id for item in items if item.kind == DELIVER and item.plan_id and not item.finished})
     if not plans:
-        return frozenset(), {}
+        return frozenset(), {}, {}
     facts = await project_repos(conn, project_id)
     manual = frozenset(
         name
@@ -553,15 +572,16 @@ async def _delivery(conn: AsyncConnection, project_id: int, effective: dict, ite
     )
     p = tables.plans
     query = select(p.c.plan_id, p.c.body).where(p.c.project_id == project_id, p.c.plan_id.in_(plans))
-    released = {}
+    released, steps = {}, {}
     for plan_id, body in await conn.execute(query):
+        steps[plan_id] = plan_steps(body)
         entries = body.get("repos") if isinstance(body, dict) and isinstance(body.get("repos"), list) else []
         released[plan_id] = frozenset(
             entry["repo"]
             for entry in entries
             if isinstance(entry, dict) and entry.get("repo") and entry.get("status") in RELEASED
         )
-    return manual, released
+    return manual, released, steps
 
 
 async def _versions(conn: AsyncConnection, events: Sequence[Event]) -> dict[int, int | None]:
@@ -631,7 +651,7 @@ async def load(conn: AsyncConnection, project_id: int, events: Sequence[Event] =
     plugin = await enabled_in(conn, TASKS, project_id)
     by_id, by_key = await _tasks(conn, project_id, items, plugin)
     runs = await _runs(conn, project_id, items)
-    manual, released = await _delivery(conn, project_id, effective, items)
+    manual, released, plans = await _delivery(conn, project_id, effective, items)
     goals_now = await _goals(conn, project_id, now)
     covered = await covering.covering(conn, project_id, [i.id for i in items if i.kind == BUILD and not i.finished])
     return View(
@@ -655,6 +675,7 @@ async def load(conn: AsyncConnection, project_id: int, events: Sequence[Event] =
         drafts=await _drafts(conn, items, runs),
         manual=manual,
         released=released,
+        plans=plans,
         use_cases=await use_cases(conn, project_id, policy),
         backlogs=await _backlogs(conn, goals_now),
         srs_keys=await _srs_keys(conn, project_id),
@@ -663,4 +684,4 @@ async def load(conn: AsyncConnection, project_id: int, events: Sequence[Event] =
     )
 
 
-__all__ = ["load", "loop_zone", "reached", "run_chains", "use_cases", "week_of"]
+__all__ = ["load", "loop_zone", "plan_steps", "reached", "run_chains", "use_cases", "week_of"]

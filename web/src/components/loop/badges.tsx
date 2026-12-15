@@ -129,6 +129,8 @@ export function useWaitingText(): (item: Pick<LoopItem, "reason" | "waiting" | "
         return t("merge_blocked", { merges: count(figures.merges) });
       case "merge_manual":
         return figures.by_hand && text(figures.by_hand) ? t("merge_manual", { repos: text(figures.by_hand) }) : t("merge_manualAny");
+      case "plan_held":
+        return t("plan_held", { steps: text(figures.steps) });
       case "acceptance_gap":
         return figures.criteria && text(figures.criteria)
           ? t("acceptance_gap", { criteria: text(figures.criteria) })

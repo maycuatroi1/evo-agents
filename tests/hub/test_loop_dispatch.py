@@ -37,6 +37,7 @@ from tests.hub.test_ba_agent import (  # noqa: F401 (members is a fixture)
 )
 from tests.hub.test_ba_agent import item as srs_item
 from tests.hub.test_chat_runs import chat_worker
+from tests.hub.test_inbox_sources import items_of, synced
 from tests.hub.test_loop_admission import enable_strategist, waits
 from tests.hub.test_loop_tick import (  # noqa: F401 (client, hub and loop_core are fixtures)
     FRAME,
@@ -562,3 +563,88 @@ def test_loop_dispatch_a_solution_with_delivery_action_becomes_a_task_not_a_run(
     sql(hub_db, update(t).where(t.c.id == again["task_id"]).values(status="done"))
     ticked(client, hub_db)
     assert item(hub_db, key)["state"] == "done"
+
+
+def plan_written(client, hub, db, tmp_path, *statuses: str) -> dict:
+    harness_listed(client, hub)
+    studio, _, _ = frame_ready(client, hub, db, tmp_path)
+    assert ticked(client, db)["dispatched"] == 1
+    run = run_of(db, item(db, f"build:{FRAME}")["run_id"])
+    moved(client, studio, claim(client, studio)["id"], "running")
+    steps = [
+        {"id": number, "title": f"Step {number}", "repo": "evo-agents", "what": "the button", "status": "pending"}
+        for number in range(1, len(statuses) + 1)
+    ]
+    assert put(client, studio, run["id"], {**plan_body(), "steps": steps}).status_code == 200
+    set_steps(db, *statuses)
+    said(client, studio, run["id"], f"Put plan {PLAN} at revision 1.")
+    moved(client, studio, run["id"], "waiting")
+    moved(client, studio, run["id"], "running", "verifying", "done", summary=f"Wrote plan {PLAN}.")
+    return studio
+
+
+def plan_runs(db) -> int:
+    r = tables.runs
+    return sql(db, select(func.count()).where(r.c.kind == "plan", r.c.plan_id == PLAN))[0][0]
+
+
+def set_steps(db, *statuses: str) -> None:
+    p = tables.plans
+    ((body,),) = sql(db, select(p.c.body).where(p.c.plan_id == PLAN))
+    steps = [{**step, "status": status} for step, status in zip(body["steps"], statuses, strict=True)]
+    sql(db, update(p).where(p.c.plan_id == PLAN).values(body={**body, "steps": steps}))
+
+
+def test_loop_dispatch_no_pending_step_left_but_some_not_done_waits_for_a_person_with_an_inbox_item(
+    client, hub, hub_db, tmp_path
+):
+    plan_written(client, hub, hub_db, tmp_path, "done", "blocked", "in_progress")
+
+    assert "dispatched" not in ticked(client, hub_db)
+    deliver = item(hub_db, f"deliver:{PLAN}")
+    assert deliver["state"] in ("queued", "waiting_human") and deliver["reason"] != "worker"
+    ticked(client, hub_db)
+    deliver = item(hub_db, f"deliver:{PLAN}")
+    assert (deliver["state"], deliver["reason"], deliver["run_id"]) == ("waiting_human", "plan_held", None)
+    assert deliver["detail"]["steps"] == ["2: blocked", "3: in_progress"]
+    assert all(reason != "worker" for _, reason, _, _ in waits(hub_db, f"deliver:{PLAN}"))
+    assert plan_runs(hub_db) == 0
+
+    board = client.get(f"/v1/projects/{PROJECT}/decision-board", headers=hub["owner"])
+    assert board.status_code == 200, board.text
+    (held,) = [found for found in board.json()["items"] if found["kind"] == "plan_held"]
+    assert (held["group"], held["work_item"], held["refs"]["plan"], held["deciders"]) == (
+        "exception",
+        deliver["id"],
+        PLAN,
+        [OWNER],
+    )
+    assert "2: blocked" in held["title"] and "3: in_progress" in held["title"]
+    synced(client)
+    pid = project_id(hub_db)
+    assert items_of(hub_db, OWNER)[f"board:{pid}:plan_held:{PLAN}:w{deliver['id']}"][:2] == ("decide_item", False)
+
+    written = len(waits(hub_db, f"deliver:{PLAN}"))
+    ticked(client, hub_db)
+    assert len(waits(hub_db, f"deliver:{PLAN}")) == written
+    assert plan_runs(hub_db) == 0
+    set_steps(hub_db, "done", "pending", "in_progress")
+    assert ticked(client, hub_db)["dispatched"] == 1
+    deliver = item(hub_db, f"deliver:{PLAN}")
+    assert (deliver["state"], run_of(hub_db, deliver["run_id"])["kind"]) == ("running", "plan")
+    synced(client)
+    assert items_of(hub_db, OWNER)[f"board:{pid}:plan_held:{PLAN}:w{deliver['id']}"][1] is True
+
+
+def test_loop_dispatch_no_pending_step_as_every_step_is_done_goes_on_as_its_plan_run_ending(
+    client, hub, hub_db, tmp_path
+):
+    plan_written(client, hub, hub_db, tmp_path, "done", "descoped")
+
+    assert "dispatched" not in ticked(client, hub_db)
+    ticked(client, hub_db)
+    deliver = item(hub_db, f"deliver:{PLAN}")
+    assert (deliver["state"], deliver["reason"]) == ("waiting_human", "merge_manual")
+    assert deliver["detail"]["repos"] == ["evo-agents"]
+    assert all(reason not in ("worker", "plan_held") for _, reason, _, _ in waits(hub_db, f"deliver:{PLAN}"))
+    assert plan_runs(hub_db) == 0

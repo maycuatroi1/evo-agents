@@ -68,6 +68,7 @@ const KIND_ICONS: Record<BoardKind, LucideIcon> = {
   merge_held: Lock,
   merge_manual: GitMerge,
   merge_sample: SearchCheck,
+  plan_held: Signpost,
   srs_review: ClipboardCheck,
   srs_finding: MessagesSquare,
 };

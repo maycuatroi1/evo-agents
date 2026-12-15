@@ -18794,7 +18794,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "goal_review" | "goal_overdue" | "baseline" | "claim_proposal" | "policy_proposal" | "goal_proposal" | "merge_breaker" | "loop_breaker" | "srs_baseline" | "srs_adopt" | "loop_decision" | "run_decision" | "author_question" | "merge_held" | "merge_manual" | "merge_sample" | "srs_review" | "srs_finding";
+            kind: "goal_review" | "goal_overdue" | "baseline" | "claim_proposal" | "policy_proposal" | "goal_proposal" | "merge_breaker" | "loop_breaker" | "srs_baseline" | "srs_adopt" | "loop_decision" | "run_decision" | "author_question" | "merge_held" | "merge_manual" | "merge_sample" | "plan_held" | "srs_review" | "srs_finding";
             /**
              * Title
              * @description what waits, in one line
@@ -32419,7 +32419,7 @@ export interface components {
              * Reason
              * @description why it stands where it does; done has none
              */
-            reason: ("breaker" | "concurrency" | "rate" | "worker" | "type_refused" | "out_of_scope" | "stable" | "auto_tasks" | "split" | "merge_queue" | "triage" | "srs_review" | "srs_finding" | "srs_changes" | "author_question" | "acceptance_gap" | "run_decision" | "loop_decision" | "merge_blocked" | "merge_manual" | "claim_invalidated" | "claim_retired" | "goal_paused" | "goal_closed" | "loop_off" | "task_closed" | "no_frame_task" | "person" | "dropped" | "manual" | "baseline") | null;
+            reason: ("breaker" | "concurrency" | "rate" | "worker" | "type_refused" | "out_of_scope" | "stable" | "auto_tasks" | "split" | "merge_queue" | "triage" | "srs_review" | "srs_finding" | "srs_changes" | "author_question" | "acceptance_gap" | "run_decision" | "loop_decision" | "merge_blocked" | "merge_manual" | "plan_held" | "claim_invalidated" | "claim_retired" | "goal_paused" | "goal_closed" | "loop_off" | "task_closed" | "no_frame_task" | "person" | "dropped" | "manual" | "baseline") | null;
             /**
              * Waiting
              * @description the figures of its reason: the cap and the count for concurrency or rate, the worker and why...
@@ -32536,7 +32536,7 @@ export interface components {
              */
             state: "queued" | "running" | "watching" | "waiting_human" | "done" | "cancelled";
             /** Reason */
-            reason: ("breaker" | "concurrency" | "rate" | "worker" | "type_refused" | "out_of_scope" | "stable" | "auto_tasks" | "split" | "merge_queue" | "triage" | "srs_review" | "srs_finding" | "srs_changes" | "author_question" | "acceptance_gap" | "run_decision" | "loop_decision" | "merge_blocked" | "merge_manual" | "claim_invalidated" | "claim_retired" | "goal_paused" | "goal_closed" | "loop_off" | "task_closed" | "no_frame_task" | "person" | "dropped" | "manual" | "baseline") | null;
+            reason: ("breaker" | "concurrency" | "rate" | "worker" | "type_refused" | "out_of_scope" | "stable" | "auto_tasks" | "split" | "merge_queue" | "triage" | "srs_review" | "srs_finding" | "srs_changes" | "author_question" | "acceptance_gap" | "run_decision" | "loop_decision" | "merge_blocked" | "merge_manual" | "plan_held" | "claim_invalidated" | "claim_retired" | "goal_paused" | "goal_closed" | "loop_off" | "task_closed" | "no_frame_task" | "person" | "dropped" | "manual" | "baseline") | null;
             /** Run */
             run: number | null;
             /** Figures */

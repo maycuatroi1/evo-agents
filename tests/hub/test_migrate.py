@@ -7347,6 +7347,20 @@ def test_0308_adds_the_sandbox_flags_and_archived_docs_and_going_back_drops_them
     assert pg.migrate_in_steps(hub_db) == ALL[ALL.index("0308") :]
 
 
+def test_0311_adds_the_plan_held_reason_and_going_back_drops_it(hub_db):
+    before = ALL[ALL.index("0311") - 1]
+    move_to(hub_db, before)
+    assert "plan_held" not in _constraint(hub_db, "loop_items_check")
+    move_to(hub_db, "0311")
+    assert "plan_held" in _constraint(hub_db, "loop_items_check")
+    assert "plan_held" in _constraint(hub_db, "loop_item_events_check")
+    assert "out_of_scope" in _constraint(hub_db, "loop_items_check")
+    move_to(hub_db, before, down=True)
+    assert "plan_held" not in _constraint(hub_db, "loop_items_check")
+    assert "plan_held" not in _constraint(hub_db, "loop_item_events_check")
+    assert pg.migrate_in_steps(hub_db) == ALL[ALL.index("0311") :]
+
+
 VERSIONS = Path(hub_migrate.__file__).parent / "migrations" / "versions"
 EXPAND_ONLY_MARK = "EXPAND_ONLY_EXCEPTION"
 GRANDFATHERED = {"0063", "0072", "0176", "0194"}
