@@ -158,7 +158,7 @@ export function AnswerSummary({ decision }: { decision: Decision }) {
   const option = chosenOption(decision);
   const resumed = decision.answer_run_id !== null && decision.answer_run_id !== decision.run_id ? decision.answer_run_id : null;
   return (
-    <section aria-label={t("answerTitle")} className="flex flex-col gap-2" data-testid="decision-answer">
+    <div role="group" aria-label={t("answerTitle")} className="flex flex-col gap-2" data-testid="decision-answer">
       {option ? (
         <p className="text-sm font-medium text-pretty [overflow-wrap:anywhere]" data-testid="decision-answer-option" data-key={option.key}>
           <CircleCheck className="mr-1.5 inline size-4 align-[-3px] text-success" aria-hidden="true" />
@@ -187,7 +187,7 @@ export function AnswerSummary({ decision }: { decision: Decision }) {
           })}
         </p>
       ) : null}
-    </section>
+    </div>
   );
 }
 

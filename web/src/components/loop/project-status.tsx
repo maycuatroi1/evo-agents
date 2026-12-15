@@ -22,8 +22,9 @@ import {
 import { overviewQuery } from "@/lib/queries";
 import { cn } from "@/lib/utils";
 
-import { GoalStatusBadge, ItemStateBadge, useItemTitle, useWaitingText } from "./badges";
+import { GoalStatusCell, ItemStateBadge, useItemTitle, useWaitingText } from "./badges";
 import { GoalProgress } from "./goal-parts";
+import { useLoopViewer } from "./hooks";
 
 const OPEN_ITEMS = { state: null, kind: null, goal: null, open: true } as const;
 const FAILURE_DAYS = 7;
@@ -152,6 +153,7 @@ function Goals({ project }: { project: string }) {
   const t = useTranslations("projectStatus.goals");
   const goals = useQuery({ ...goalsQuery(browserApi, project), refetchInterval: SECTION_REFRESH_MS });
   const figures = useQuery({ ...loopGoalsQuery(browserApi, project), refetchInterval: SECTION_REFRESH_MS });
+  const asked = useLoopViewer(project)?.admin ?? false;
   const active = (goals.data ?? []).filter((goal) => goal.status !== "closed");
   if (goals.isPending) return null;
   const byCode = new Map((figures.data ?? []).map((figure) => [figure.code, figure]));
@@ -176,7 +178,7 @@ function Goals({ project }: { project: string }) {
               {goal.statement}
             </Link>,
             <GoalProgress key="progress" metric={goal.metric} figure={byCode.get(goal.code) ?? null} />,
-            <GoalStatusBadge key="status" goal={goal} />,
+            <GoalStatusCell key="status" project={project} goal={goal} overdueSince={byCode.get(goal.code)?.overdue_since ?? null} asked={asked} />,
           ],
         }))}
       />

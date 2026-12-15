@@ -179,6 +179,16 @@ describe("ProjectStatus", () => {
     expect(within(asks).getAllByTestId("status-ask-link").map((link) => link.getAttribute("href"))).toEqual(["/inbox?decision=7"]);
   });
 
+  it("calls a goal past its deadline overdue, not active, as the Goals list does", async () => {
+    setup({
+      "/v1/projects/demo/goals": [{ ...goal, deadline: "2026-10-01" }],
+      "/v1/projects/demo/loop/goals": [{ code: "G1", value: 90, reached: false, items: {}, overdue_since: "2026-10-01" }],
+    });
+    const goals = await screen.findByTestId("status-goals");
+    await expect.poll(() => within(goals).getByTestId("goal-status").getAttribute("data-status")).toBe("overdue");
+    expect(within(goals).getByTestId("goal-status")).toHaveTextContent("2026-10-01");
+  });
+
   it("says nothing about running, blocked or asks when there are none, and says so when no goal is set", async () => {
     setup({});
     expect(await screen.findByTestId("status-goals-empty")).toBeInTheDocument();

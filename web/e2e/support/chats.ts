@@ -91,6 +91,12 @@ export async function agentAsks(live: LiveWorker, runId: number, text: string, q
   return asked.id;
 }
 
+export async function agentAsksAgent(live: LiveWorker, runId: number, handle: string, body: string): Promise<number> {
+  const asked = (await workerPost(live, `/v1/worker/runs/${runId}/agent/asks`, { handle, body })) as { decision_id: number | null; refusal: string | null };
+  if (asked.decision_id === null) throw new Error(`the ask of @${handle} opened no wait: ${asked.refusal}`);
+  return asked.decision_id;
+}
+
 export async function signedInPerson(prefix: string, projects: string[], maxLevel = "internal"): Promise<Account> {
   const account = newAccount(prefix);
   await machineToken(account);
