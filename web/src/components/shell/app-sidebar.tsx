@@ -234,6 +234,7 @@ export function AppSidebar({ openGroups = NAV_GROUPS_OPEN }: { openGroups?: read
   const menu = useProjectMenu(project, pathname);
   const [kept, setKept] = useState<ReadonlySet<NavGroup>>(() => new Set(openGroups));
   const [shut, setShut] = useState<{ group: NavGroup; path: string } | null>(null);
+  const brandId = useId();
   const closeOnMobile = () => {
     if (isMobile) setOpenMobile(false);
   };
@@ -294,39 +295,41 @@ export function AppSidebar({ openGroups = NAV_GROUPS_OPEN }: { openGroups?: read
 
   return (
     <Sidebar collapsible="icon" mobileTitle={t("label")} mobileDescription={tApp("description")}>
-      <SidebarHeader className="gap-3 p-3 pb-2">
-        <Link
-          href="/"
-          onClick={closeOnMobile}
-          data-testid="brand"
-          className="flex h-8 items-center gap-2 rounded-sm px-1 text-sm font-semibold tracking-[-0.01em] text-foreground group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0"
-        >
-          <HubMark logoUrl={branding?.logo_url} className="size-6" />
-          <span className="truncate group-data-[collapsible=icon]:sr-only">{branding?.name ?? tApp("name")}</span>
-        </Link>
-        <ProjectSwitcher />
-      </SidebarHeader>
-      <SidebarContent className="px-3 py-1">
-        <nav aria-label={t("label")} className="flex flex-col gap-3">
-          <SidebarMenu className="gap-px">{rows(homeLinks)}</SidebarMenu>
-          {project ? (
-            <SidebarGroup className="p-0">
-              <SidebarGroupLabel>{t("project")}</SidebarGroupLabel>
-              <SidebarMenu className="gap-px">{rows(projectLinks)}</SidebarMenu>
-            </SidebarGroup>
-          ) : null}
-          {hubLinks.length ? (
-            <SidebarGroup className="p-0">
-              <SidebarGroupLabel>{t("hub")}</SidebarGroupLabel>
-              <SidebarMenu className="gap-px">{rows(hubLinks)}</SidebarMenu>
-            </SidebarGroup>
-          ) : null}
-        </nav>
-      </SidebarContent>
-      <SidebarFooter className="gap-2 p-3">
-        <FleetLine onNavigate={closeOnMobile} />
-        <UserMenu />
-      </SidebarFooter>
+      <aside aria-labelledby={brandId} className="flex min-h-0 w-full flex-1 flex-col">
+        <SidebarHeader className="gap-3 p-3 pb-2">
+          <Link
+            href="/"
+            onClick={closeOnMobile}
+            data-testid="brand"
+            className="flex h-8 items-center gap-2 rounded-sm px-1 text-sm font-semibold tracking-[-0.01em] text-foreground group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0"
+          >
+            <HubMark logoUrl={branding?.logo_url} className="size-6" />
+            <span id={brandId} className="truncate group-data-[collapsible=icon]:sr-only">{branding?.name ?? tApp("name")}</span>
+          </Link>
+          <ProjectSwitcher />
+        </SidebarHeader>
+        <SidebarContent className="px-3 py-1">
+          <nav aria-label={t("label")} className="flex flex-col gap-3">
+            <SidebarMenu className="gap-px">{rows(homeLinks)}</SidebarMenu>
+            {project ? (
+              <SidebarGroup className="p-0">
+                <SidebarGroupLabel>{t("project")}</SidebarGroupLabel>
+                <SidebarMenu className="gap-px">{rows(projectLinks)}</SidebarMenu>
+              </SidebarGroup>
+            ) : null}
+            {hubLinks.length ? (
+              <SidebarGroup className="p-0">
+                <SidebarGroupLabel>{t("hub")}</SidebarGroupLabel>
+                <SidebarMenu className="gap-px">{rows(hubLinks)}</SidebarMenu>
+              </SidebarGroup>
+            ) : null}
+          </nav>
+        </SidebarContent>
+        <SidebarFooter className="gap-2 p-3">
+          <FleetLine onNavigate={closeOnMobile} />
+          <UserMenu />
+        </SidebarFooter>
+      </aside>
       <SidebarRail aria-label={t("toggleSidebar")} title={t("toggleSidebar")} />
     </Sidebar>
   );

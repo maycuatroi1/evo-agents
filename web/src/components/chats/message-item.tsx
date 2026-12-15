@@ -66,7 +66,7 @@ const COLUMN = {
 };
 const ACTIONS = {
   mine: "md:top-0 md:right-full md:mr-1",
-  theirs: "md:-top-3 md:right-1",
+  theirs: "md:top-0 md:right-1",
 };
 
 export function MessageItem(props: Props) {
