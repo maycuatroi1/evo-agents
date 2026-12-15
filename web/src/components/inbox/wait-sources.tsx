@@ -3,7 +3,7 @@
 import { Bot, CalendarClock, ExternalLink, GitPullRequest, Radio, SquareCheckBig, Workflow, type LucideIcon } from "lucide-react";
 import { useFormatter, useTranslations } from "next-intl";
 import Link from "next/link";
-import type { ReactNode } from "react";
+import { type ReactNode, useId } from "react";
 
 import { projectHref } from "@/components/shell/nav";
 import { useWaitSpan } from "@/components/status/wait-pill";
@@ -36,9 +36,10 @@ export function WaitSource({ on, wakeAt, project, now }: { on: WaitingOn | null;
   const kind: WaitKind = on?.kind ?? "time";
   const t = useTranslations("wait.source");
   const Icon = SOURCE_ICON[kind];
+  const titleId = useId();
   return (
-    <section className="flex min-w-0 flex-col gap-3 rounded-md border bg-card p-3 sm:p-4" aria-label={t(`title.${kind}`)} data-testid="wait-source" data-kind={kind}>
-      <p className="flex items-center gap-2 text-xs font-medium tracking-wide text-muted-foreground uppercase">
+    <div role="group" className="flex min-w-0 flex-col gap-3 rounded-md border bg-card p-3 sm:p-4" aria-labelledby={titleId} data-testid="wait-source" data-kind={kind}>
+      <p id={titleId} className="flex items-center gap-2 text-xs font-medium tracking-wide text-muted-foreground uppercase">
         <Icon className="size-4 shrink-0" aria-hidden="true" />
         {t(`title.${kind}`)}
       </p>
@@ -55,7 +56,7 @@ export function WaitSource({ on, wakeAt, project, now }: { on: WaitingOn | null;
       ) : (
         <TimeCard at={on?.time?.wake_at ?? wakeAt} now={now} />
       )}
-    </section>
+    </div>
   );
 }
 

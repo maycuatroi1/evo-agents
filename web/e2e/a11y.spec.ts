@@ -17,6 +17,7 @@ import {
 } from "./support/canvas";
 import {
   agentAnswers,
+  agentAsksAgent,
   chatPageOf,
   chatPath,
   chatSession,
@@ -260,7 +261,7 @@ async function seedChatProgress(me: Member) {
   return chat;
 }
 
-async function seedDirectChat(me: Member) {
+async function seedDirectChat(me: Member, { asks = false }: { asks?: boolean } = {}) {
   const project = me.projects[0];
   const chat = await openDirectByApi(me, project);
   const live = await chatWorker(me, project, uniqueName("a11y-direct"), 2);
@@ -275,6 +276,13 @@ async function seedDirectChat(me: Member) {
   const replyRun = reply.mentions[0]?.run_id;
   if (!replyRun) throw new Error(`the reply made no run: ${JSON.stringify(reply.mentions)}`);
   await claimChatRun(live, replyRun);
+  if (asks) {
+    const helper = uniqueName("docs");
+    await new HubAdmin().grant(project, ADMIN_ACCOUNT.login, "admin", "customer");
+    await createAgentByApi(ADMIN_ACCOUNT, project, { handle: helper, name: "Docs reader", color: "#0891b2" });
+    await agentAsksAgent(live, replyRun, helper, "What do the docs say about the retries?");
+    await agentAsksAgent(live, replyRun, helper, "And about the wait test?");
+  }
   await agentAnswers(live, replyRun, "Retries are bounded too: three at most.");
   return chat;
 }
@@ -1228,7 +1236,7 @@ const PAGES: Entry[] = [
   {
     name: "a direct chat with its agent's head, the member's messages and the agent's answers as bubbles, a reply being written, then its details",
     open: async ({ page, me }) => {
-      const chat = await seedDirectChat(me);
+      const chat = await seedDirectChat(me, { asks: true });
       await open(page, chatPath(chat.id));
       const main = page.locator("#main");
       await expect(main.getByTestId("chat-head")).toHaveAttribute("data-kind", "direct");
@@ -1237,7 +1245,9 @@ const PAGES: Entry[] = [
       await expect(main.getByTestId("message-quote")).toBeVisible();
       await expect(main.getByTestId("message-progress-step")).toBeVisible();
       await expect(main.getByTestId("message-pull-link")).toBeVisible();
+      await expect(main.locator('[data-testid="wait-source"][data-kind="agent_answer"]')).toHaveCount(2);
       await expectNoSeriousViolations(page, "a direct chat");
+      await expectNoLandmarkViolations(page, "a direct chat with two waits on another agent");
       const answer = main.locator('[data-testid="chat-message"][data-author="agent"]').first();
       await answer.hover();
       await answer.getByTestId("message-reply").click();

@@ -410,6 +410,27 @@ describe("WaitCard", () => {
     },
   );
 
+  it("the source card is a named group, not a landmark, so two waits in one chat repeat no region", () => {
+    setup({
+      ...WAIT,
+      waiting_on: {
+        kind: "agent_answer",
+        agent_answer: {
+          handle: "ea-researcher",
+          project: "demo",
+          run: { id: 4481, kind: "author", state: "running" },
+          question: "Which vendor is cheaper?",
+          chat_id: 5,
+          thread_id: 100,
+          last_activity_at: null,
+        },
+      },
+    });
+    const source = screen.getByTestId("wait-source");
+    expect(screen.getByRole("group", { name: "Câu trả lời của agent khác" })).toBe(source);
+    expect(screen.queryAllByRole("region")).not.toContain(source);
+  });
+
   it("waiting on something: says nobody needs to answer, with no Waiting for you and nothing amber", () => {
     setup();
     const card = screen.getByTestId("decision");
