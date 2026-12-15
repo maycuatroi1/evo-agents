@@ -15,3 +15,11 @@ export async function expectNoSeriousViolations(page: Page, label: string): Prom
   );
   expect(report, `axe on ${label}`).toEqual([]);
 }
+
+export async function expectNoLandmarkViolations(page: Page, label: string): Promise<void> {
+  const results = await new AxeBuilder({ page }).withRules(["landmark-unique", "region"]).analyze();
+  const report = results.violations.map(
+    (violation) => `${violation.id}: ${violation.nodes.map((node) => node.target.join(" ")).join(", ")}`,
+  );
+  expect(report, `axe landmarks on ${label}`).toEqual([]);
+}
