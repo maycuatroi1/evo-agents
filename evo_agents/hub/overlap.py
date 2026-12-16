@@ -1,4 +1,4 @@
-"""Whether a step about to run touches files another run of the same plan and repo is editing now.
+"""Whether a step about to run touches files another run of the same plan and repo is editing now, or names.
 Pure functions over JSON values (docs/workers.md, Step runs that edit the same files)."""
 
 from __future__ import annotations
@@ -45,4 +45,10 @@ def meets(path: str, edited: str) -> bool:
 def overlapping(paths: Iterable[str], edited: Iterable[str]) -> list[str]:
     paths = list(paths)
     hit = [file for file in edited if any(meets(path, file) for path in paths)]
+    return hit[:MAX_SHOWN]
+
+
+def named_overlap(paths: Iterable[str], named: Iterable[str]) -> list[str]:
+    named = list(named)
+    hit = [path for path in paths if any(meets(path, other) or meets(other, path) for other in named)]
     return hit[:MAX_SHOWN]
