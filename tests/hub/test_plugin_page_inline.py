@@ -25,6 +25,7 @@ def test_the_ledger_page_holds_the_kit_its_words_and_its_script_in_order_and_loa
     assert kit_js.replace("</script", "<\\/script") in html
     head, body = html.split("</head>")
     assert head.index("window.evo = evo") < head.index('title: "Ledger"') < head.index("Sổ cái")
+    assert head.index("Sổ cái") < head.index('evo.inlineLocales = ["en", "vi"];')
     assert "evo.route" not in head and body.index("evo.route") > body.index("</main>") > 0
     assert body.rstrip().endswith("</body>\n</html>")
 
@@ -41,6 +42,7 @@ def test_a_page_keeps_what_it_cannot_inline_as_it_wrote_it():
         '<html><head><link rel="stylesheet" href="theme.css" media="print">'
         '<link rel="stylesheet" href="sub/far.css"><link rel="stylesheet" href="sub/near.css">'
         '<link rel="icon" href="icon.png"><link rel="stylesheet" href="https://cdn.example/x.css">'
+        '<link rel="alternate stylesheet" href="theme.css"><link rel="stylesheet" href="theme.css" disabled>'
         '<link rel="stylesheet" href="../up.css"><link rel="stylesheet" href="missing.css">'
         '<script type="module" src="app.js"></script><script src="old.js"></script>'
         '<script src="app.js?v=2"></script><script>inline()</script></head>'
@@ -51,6 +53,8 @@ def test_a_page_keeps_what_it_cannot_inline_as_it_wrote_it():
     assert '<link rel="stylesheet" href="sub/far.css">' in out and "p { margin: 0 }" in out
     for kept in (
         '<link rel="icon" href="icon.png">',
+        '<link rel="alternate stylesheet" href="theme.css">',
+        '<link rel="stylesheet" href="theme.css" disabled>',
         '<link rel="stylesheet" href="https://cdn.example/x.css">',
         '<link rel="stylesheet" href="../up.css">',
         '<link rel="stylesheet" href="missing.css">',

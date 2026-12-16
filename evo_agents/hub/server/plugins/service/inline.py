@@ -3,6 +3,7 @@ requests (origin ``null``) some browsers' request filters refuse, and each file 
 
 from __future__ import annotations
 
+import json
 import posixpath
 import re
 from collections.abc import Callable
@@ -72,7 +73,8 @@ def inline_page(html: bytes, page: str, read: Read, read_kit: ReadKit) -> bytes:
 
     def style(tag: str) -> str:
         found = _attributes(tag[len("<link") : -1])
-        if "stylesheet" not in found.get("rel", "").lower().split() or "href" not in found:
+        rel = found.get("rel", "").lower().split()
+        if "stylesheet" not in rel or "alternate" in rel or "disabled" in found or "href" not in found:
             return tag
         loaded = file_of(found["href"])
         if loaded is None:
@@ -94,10 +96,13 @@ def inline_page(html: bytes, page: str, read: Read, read_kit: ReadKit) -> bytes:
         path, text = loaded
         written = [_script(text)]
         if path == f"kit:{KIT_SCRIPT}":
+            inlined = []
             for locale in KIT_LOCALES:
                 words = _text(read(posixpath.join(page_dir, "i18n", f"{locale}.js")))
                 if words is not None and HTML_COMMENT not in words:
                     written.append(_script(words))
+                    inlined.append(locale)
+            written.append(_script(f"evo.inlineLocales = {json.dumps(inlined)};"))
         if "defer" in found or "async" in found:
             deferred.extend(written)
             return ""
