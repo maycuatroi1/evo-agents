@@ -785,6 +785,50 @@ def test_a_question_whose_module_became_a_package_is_remapped_to_its_core_or_ini
     assert commits.remapped == {"serve", "store"}
 
 
+def renamed_graph(ids: list[str], renames: list[list[str]]) -> kg_health_eval.GraphCommits:
+    commit = {
+        "id": "app:commit:" + "a" * 40,
+        "kind": "Commit",
+        "rev_time": "2026-01-01T00:00:00Z",
+        "props": {"repo": "app", "sha": "a" * 40, "files": 1, "renames": renames},
+    }
+    files = [{"id": f"app:file:{i}", "kind": "File"} for i in ids]
+    return kg_health_eval.GraphCommits(FakeGraph([*files, commit], {}))
+
+
+def ask(commits: kg_health_eval.GraphCommits, path: str):
+    q = kg_health_eval.Question("q", "where", "where", "demo", "app", (("app", path),))
+    return kg_health_eval.drop_stale([q], commits, "demo")
+
+
+def test_a_recorded_rename_from_a_prefix_to_a_directory_remaps_the_question():
+    commits = renamed_graph(["hub/cli/memory.py", "hub/cli/other.py"], [["hub/cli_memory.py", "hub/cli/memory.py"]])
+    kept, skipped = ask(commits, "hub/cli_memory.py")
+    assert skipped == [] and kept[0].files == (("app", "hub/cli/memory.py"),)
+    assert commits.remapped == {"q"}
+
+
+def test_a_recorded_rename_resolves_a_basename_that_two_live_files_share():
+    commits = renamed_graph(["a/ledger.py", "b/ledger.py"], [["old/ledger.py", "b/ledger.py"]])
+    kept, skipped = ask(commits, "old/ledger.py")
+    assert skipped == [] and kept[0].files == (("app", "b/ledger.py"),)
+
+
+def test_a_two_hop_rename_chain_reaches_the_live_file():
+    commits = renamed_graph(
+        ["guards/test_runs.py"],
+        [["worker/broad_tests.py", "worker/runs.py"], ["worker/runs.py", "guards/test_runs.py"]],
+    )
+    kept, skipped = ask(commits, "worker/broad_tests.py")
+    assert skipped == [] and kept[0].files == (("app", "guards/test_runs.py"),)
+
+
+def test_a_rename_chain_ending_in_a_deleted_file_stays_stale_even_with_a_basename_twin():
+    commits = renamed_graph(["elsewhere/runs.py"], [["worker/runs.py", "worker/gone.py"]])
+    kept, skipped = ask(commits, "worker/runs.py")
+    assert kept == [] and len(skipped) == 1 and commits.remapped == set()
+
+
 def test_a_moved_file_with_no_package_of_its_name_still_remaps_by_its_unique_basename():
     commits = package_graph()
     q = kg_health_eval.Question("w", "ppr walk", "where", "demo", "app", (("app", "evo_agents/old/ppr.py"),))

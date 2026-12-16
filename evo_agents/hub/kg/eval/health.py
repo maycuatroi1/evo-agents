@@ -69,6 +69,9 @@ class Skipped:
         return f"{self.step}: {self.why}"
 
 
+MAX_RENAME_HOPS = 10
+
+
 class GraphCommits:
     def __init__(self, store):
         self.store = store
@@ -78,6 +81,7 @@ class GraphCommits:
         self.symbol_files: dict[tuple[str, str], set[str]] = defaultdict(set)
         self.basename_files: dict[tuple[str, str], set[str]] = defaultdict(set)
         self.remapped: set[str] = set()
+        self.renames: dict[object, dict[str, str]] = defaultdict(dict)
         alive = sorted(store.alive_ids("nodes"))
         for node in alive:
             symbol = SYMBOL_NODE.match(node)
@@ -95,8 +99,12 @@ class GraphCommits:
             repo = (held.get(node, {}).get("props") or {}).get("repo")
             self.sources[repo if isinstance(repo, str) and repo else source].append(source)
         ids = [node for node in alive if ":commit:" in node and not node.startswith("commit:")]
-        for node in store.nodes(ids).values():
+        commit_nodes = sorted(store.nodes(ids).values(), key=lambda n: (str(n.get("rev_time") or ""), str(n.get("id"))))
+        for node in commit_nodes:
             props = node.get("props") or {}
+            for pair in props.get("renames") or []:
+                if isinstance(pair, (list, tuple)) and len(pair) == 2 and all(isinstance(x, str) for x in pair):
+                    self.renames[props.get("repo")][pair[0]] = pair[1]
             sha, files = props.get("sha"), props.get("files")
             if node.get("kind") == "Commit" and isinstance(sha, str) and type(files) is int:
                 entry = {"node": node["id"], "sha": sha, "repo": props.get("repo"), "files": files}
@@ -129,8 +137,24 @@ class GraphCommits:
         held = self.store.nodes([f"{source}:file:{path}" for path in wanted for source in sources])
         return [path for path in wanted if any(f"{source}:file:{path}" in held for source in sources)]
 
+    def followed(self, repo: str, path: str, sources: list[str]) -> str | None:
+        renames = self.renames.get(repo, {})
+        seen = {path}
+        current = path
+        for _ in range(MAX_RENAME_HOPS):
+            current = renames.get(current, "")
+            if not current or current in seen:
+                break
+            seen.add(current)
+            if any(current in self.basename_files.get((s, current.rsplit("/", 1)[-1]), ()) for s in sources):
+                return current
+        return "" if len(seen) > 1 else None
+
     def moved(self, repo: str, path: str, name: str | None) -> str | None:
         sources = list(dict.fromkeys([repo, *self.sources.get(repo, [])]))
+        followed = self.followed(repo, path, sources)
+        if followed is not None:
+            return followed or None
         if name:
             found = {p for source in sources for p in self.symbol_files.get((source, name), ())}
             if len(found) == 1:
