@@ -406,8 +406,10 @@ def _assertion_shapes(text: str) -> list[Shape] | None:
             return None
         subject, op, expected = match.group("subject", "op", "expected")
         return [(op, expected, frozenset(TOKEN.findall(subject)))]
-    said = node.msg is None or (isinstance(node.msg, ast.Constant) and isinstance(node.msg.value, str))
-    message = "" if said else f", {ast.unparse(node.msg)}"  # pyright: ignore[reportArgumentType]
+    msg = node.msg
+    message = (
+        "" if msg is None or (isinstance(msg, ast.Constant) and isinstance(msg.value, str)) else f", {ast.unparse(msg)}"
+    )
     return [_shape_of(test, message) for test in _conjuncts(node.test)]
 
 
