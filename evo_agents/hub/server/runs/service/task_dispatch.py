@@ -28,6 +28,7 @@ from evo_agents.hub.server.orgs.repository.chart import ended_refusal
 from evo_agents.hub.server.plugins.service.tokens import plugin_of_token
 from evo_agents.hub.server.profile_store import by_id
 from evo_agents.hub.server.runs.models import NOT_HELD
+from evo_agents.hub.server.runs.models.placement import normalized
 from evo_agents.hub.server.runs.models.task_dispatch import (
     PULL_FIELDS,
     Task,
@@ -159,7 +160,14 @@ def _entry(repo: str, branch: str, base: str | None) -> dict:
 
 
 async def _queue(
-    conn: AsyncConnection, enabled, row, body: TaskIn, left: float, names: list[str], for_id: int | None = None
+    conn: AsyncConnection,
+    enabled,
+    row,
+    body: TaskIn,
+    left: float,
+    names: list[str],
+    for_id: int | None = None,
+    worker_labels: tuple[str, ...] = (),
 ) -> int:
     asked = body.repo_names()
     if asked is not None:
@@ -184,6 +192,8 @@ async def _queue(
         "request": body.task,
         "agent_type_id": row.id,
     }
+    if worker_labels:
+        values["selector"] = normalized(worker_labels)
     also = () if for_id is None else (row.run_as_id,)
     run_id = await insert_run(conn, values, run_autonomy.For(user_id=for_id, also=also, repos=tuple(names)))
     branch = task_runs.branch_of(run_id)
@@ -234,6 +244,7 @@ async def hand_own_task(
     repo: str | None = None,
     branch: str | None = None,
     minutes: int | None = None,
+    worker_labels: tuple[str, ...] = (),
 ) -> tuple[int | None, str | None]:
     refusal = run_access_rules.new_run_refusal()
     if refusal is not None:
@@ -255,7 +266,7 @@ async def hand_own_task(
     refused = await branch_refusal(conn, project_id, names, body)
     if refused is not None:
         return None, refused[1]
-    run_id = await _queue(conn, enabled, row, body, left, names, for_id)
+    run_id = await _queue(conn, enabled, row, body, left, names, for_id, worker_labels)
     await _audited(conn, enabled, row, run_id)
     log.info(
         "task dispatched", extra={"project_id": project_id, "plugin": plugin, "agent_type": name, "run_id": run_id}
