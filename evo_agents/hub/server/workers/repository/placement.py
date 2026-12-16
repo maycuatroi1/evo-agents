@@ -181,6 +181,14 @@ class Placement:
         tolerated = r.c.tolerations.contains(literal(list(self.taints), ARRAY(Text)))
         return and_(clause, or_(r.c.pinned_worker_id == worker_id, tolerated))
 
+    def asked_gate(self):
+        r = tables.runs
+        asked = func.unnest(r.c.selector).table_valued(column("value", Text)).render_derived(name="asked")
+        lacking = and_(asked.c.value.notlike(f"{POOL_LABEL_KEY}=%"), asked.c.value.notlike(f"{runs.NETWORK_LABEL}=%"))
+        if self.labels:
+            lacking = and_(lacking, asked.c.value.notin_(list(self.labels)))
+        return ~exists().select_from(asked).where(lacking)
+
     def network_gate(self):
         r = tables.runs
         asked = func.unnest(r.c.selector).table_valued(column("value", Text)).render_derived(name="asked")

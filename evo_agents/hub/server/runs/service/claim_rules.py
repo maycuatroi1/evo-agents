@@ -332,7 +332,10 @@ def _gates(at: ClaimShape) -> list[Condition]:
         ("agent_pool", agent_placement.claim_gate(at.worker_id)),
         ("pool_accounts", pool_accounts.claim_gate()),
         ("remote_outage", ~remote_outages.held(tables.runs)),
-        ("placement", or_(agent_placement.home_run(at.worker_id), at.node.gate(at.worker_id))),
+        (
+            "placement",
+            or_(and_(agent_placement.home_run(at.worker_id), at.node.asked_gate()), at.node.gate(at.worker_id)),
+        ),
         ("network", at.node.network_gate()),
         *login_gates.conditions(at.worker_id, list(at.runtimes), at.logins),
     ]

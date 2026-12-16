@@ -10,7 +10,7 @@ from tests.hub import live, pg
 if not pg.DSN:
     pytest.skip(pg.SKIP_REASON, allow_module_level=True)
 
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.engine import make_url
 from sqlalchemy.ext.asyncio import create_async_engine
 from sqlalchemy.pool import NullPool
@@ -146,6 +146,18 @@ def test_worker_labels_apply_outside_loop(client, hub):
     made = plan_run(client, admin)
     assert made.status_code == 201, made.text
     assert "prod-ssh" in selector(client, made.json()["id"])
+
+
+def test_a_run_of_the_pool_waits_for_a_node_with_its_worker_labels(client, hub, hub_db):
+    admin = admin_of_project(client, hub)
+    assert put_plan(client, admin, network_plan({}, worker_labels=["prod-ssh"])).status_code == 200
+    plain = add_worker(client, admin, "lumen-plain")
+    (run,) = step_runs(client, admin, [4])
+    assert claim(client, plain) is None, "a node of the pool without prod-ssh never takes it"
+    labelled = add_worker(client, admin, "lumen-ssh")
+    w = tables.workers
+    sql(hub_db, update(w).values(labels=["prod-ssh"]).where(w.c.id == labelled["id"]))
+    assert claim(client, labelled)["id"] == run["id"]
 
 
 def test_run_waits_queued_without_reaching_node(client, hub):
