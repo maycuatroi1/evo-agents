@@ -1585,7 +1585,13 @@ file. A path with an empty, hidden or `..` part is a 404. A page of it without `
 
 **An isolated plugin's page is an HTML file of its bundle under `pages/`** (`entry`, such as `pages/board.html`, which
 the bundle must hold: `evo-agents plugin pack` and the store refuse it otherwise). The page loads its scripts, styles,
-images and fonts from the bundle's `pages/` by relative URL, and may write them inline. The web frames it:
+images and fonts from the bundle's `pages/` by relative URL, and may write them inline. When the hub serves the page's
+HTML it writes inline each stylesheet and classic script the page loads from beside it or from the UI kit, and after
+the kit's script the page's `i18n/en.js` and `i18n/vi.js` (`evo.inlineLocales` names them, so `evo-ui.js` does not
+load them again); deferred and async scripts move to the end of the body in their order. A frame of an opaque origin
+then needs no request of its own before it calls the bridge: some browsers' request filters refuse requests of origin
+`null`. A module script, a URL with a query, a file above `pages/`, a script holding `<!--`, an alternate or disabled
+stylesheet and a stylesheet of another directory that references files stay links. The web frames it:
 
 - **The frame.** `<iframe sandbox="allow-scripts allow-forms">`, never `allow-same-origin`: the page's document has an
   opaque origin, so it reads no cookie or storage of the hub (`document.cookie` throws `SecurityError`), cannot reach
