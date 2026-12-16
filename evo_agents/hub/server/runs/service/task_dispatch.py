@@ -418,7 +418,7 @@ async def _pushed_run(conn: AsyncConnection, user, run_id: int, body: TaskPushed
 
 
 async def _keep(conn: AsyncConnection, run_id: int, pull: TaskPull, entry: dict | None) -> None:
-    kept = {"repo": pull.repo, "url": pull.url, "number": pull.number}
+    kept = {"repo": pull.repo, "branch": pull.branch, "url": pull.url, "number": pull.number}
     said = f"the hub opened the draft pull request {pull.url} of {pull.branch} of {pull.repo}; it is never merged"
     if pull.number is None:
         said = f"the hub opened no pull request of {pull.branch} of {pull.repo}: {pull.problem or 'no GitHub App'}"

@@ -106,6 +106,8 @@ class RepoPass:
         found = []
         for row in await queries.done_tasks(conn, self.project.id, self.repo, since):
             branch = row.branch if task_runs.is_task_branch(row.branch) else task_runs.branch_of(row.id)
+            if row.pushed_branch and row.pushed_branch != self.target:
+                branch = row.pushed_branch
             title = " ".join(str(row.title or f"task run #{row.id}").split())
             found.append(
                 Candidate(

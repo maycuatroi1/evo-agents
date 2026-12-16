@@ -733,15 +733,16 @@ def test_merge_gate_a_policy_naming_a_judge_worker_is_refused_and_the_judge_runs
     assert claim(world.client, world.worker)["kind"] == "judge"
 
 
-def test_merge_gate_a_task_runs_branch_gets_its_merge_request(world):
+def done_task(world, title: str, pull: dict) -> int:
     from sqlalchemy import insert
 
     from tests.hub.test_plugin_runtimes import install
     from tests.hub.test_task_runs import CONTRIBUTES, DISPATCH, PLUGIN, enable_plugin, enabled
 
-    install(world.db, name=PLUGIN, contributes=CONTRIBUTES, permissions=[DISPATCH])
-    enable_plugin(world.client, world.headers["owner"], PLUGIN, [DISPATCH])
-    enabled(world.client, world.headers["owner"])
+    if not sql(world.db, select(tables.project_agent_types.c.id)):
+        install(world.db, name=PLUGIN, contributes=CONTRIBUTES, permissions=[DISPATCH])
+        enable_plugin(world.client, world.headers["owner"], PLUGIN, [DISPATCH])
+        enabled(world.client, world.headers["owner"])
     agent_type_id = sql(world.db, select(tables.project_agent_types.c.id))[0][0]
     r = tables.runs
     owner_id = sql(world.db, select(tables.users.c.id).where(tables.users.c.login == "owner"))[0][0]
@@ -753,7 +754,7 @@ def test_merge_gate_a_task_runs_branch_gets_its_merge_request(world):
             project_id=project_id,
             kind="task",
             agent_type_id=agent_type_id,
-            title="Index the kb",
+            title=title,
             request="Index every page of the kb.",
             dispatched_by=owner_id,
             dispatched_via="machine",
@@ -769,18 +770,27 @@ def test_merge_gate_a_task_runs_branch_gets_its_merge_request(world):
             finished_at=now,
         ),
     )
-    (task_id,) = sql(world.db, select(r.c.id).where(r.c.kind == "task"))[0]
-    sql(
-        world.db,
-        insert(tables.run_events).values(
-            run_id=task_id, seq=1, kind="system", body={"text": "pushed", "pull": {"repo": REPO, "url": None}}
-        ),
-    )
+    task_id = max(row[0] for row in sql(world.db, select(r.c.id).where(r.c.kind == "task")))
+    body = {"text": "pushed", "pull": pull}
+    sql(world.db, insert(tables.run_events).values(run_id=task_id, seq=1, kind="system", body=body))
+    return task_id
+
+
+def test_merge_gate_a_task_runs_branch_gets_its_merge_request(world):
+    task_id = done_task(world, "Index the kb", {"repo": REPO, "url": None})
     world.project.branches[f"task/{task_id}"] = sha_of("task")
     assert gate_pass(world) == {"opened": 1}
     entry = one(world)
     assert (entry["source"], entry["run_id"], entry["source_branch"]) == ("task", task_id, f"task/{task_id}")
     assert world.project.merge_requests[1].title == "Index the kb"
+
+
+def test_merge_gate_a_task_run_that_pushed_the_branch_its_task_names_gets_the_merge_request_of_that_branch(world):
+    task_id = done_task(world, "Fix the kb", {"repo": REPO, "branch": "fix/kb-v2", "url": None})
+    world.project.branches["fix/kb-v2"] = sha_of("fix")
+    assert gate_pass(world) == {"opened": 1}
+    entry = one(world)
+    assert (entry["source"], entry["run_id"], entry["source_branch"]) == ("task", task_id, "fix/kb-v2")
 
 
 def test_merge_gate_security_pass_a_finding_blocks_the_judge_and_enters_the_ledger(world):
