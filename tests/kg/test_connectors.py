@@ -1009,7 +1009,7 @@ def test_git_commit_records_renames_below_the_default_similarity(tmp_path):
     sh(repo, "commit", "-q", "-m", "add a")
     (repo / "pkg").mkdir()
     sh(repo, "mv", "a.py", "pkg/a.py")
-    (repo / "pkg/a.py").write_text(body.splitlines(True)[0] + "".join(f"new {i}\n" for i in range(9)) + body[-50:])
+    (repo / "pkg/a.py").write_text(body.splitlines(True)[0] + "".join(f"new {i}\n" for i in range(9)) + body[-50:], newline="\n")
     sh(repo, "add", "-A")
     sh(repo, "commit", "-q", "-m", "move a")
     sha = sh(repo, "rev-parse", "HEAD").strip()
