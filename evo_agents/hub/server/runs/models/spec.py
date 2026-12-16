@@ -119,6 +119,12 @@ class CuratorSpec(BaseModel):
         description="a Judge of a merge check: merge the current base into the head in a scratch worktree and run the "
         "checks there; a conflict fails it with needs a rebase",
     )
+    merge_base: bool = Field(
+        False,
+        exclude_if=lambda value: not value,
+        description="a Curator Judge: merge origin's base branch into the head in a scratch worktree and run the checks "
+        "there, still judging the head and its diff; a conflict fails it with needs a rebase; left out when false",
+    )
     signs_passed: bool = Field(
         False,
         description="a Judge of the merge queue: an admin passed gate 3 (score hacking) at the head it judges, so it "

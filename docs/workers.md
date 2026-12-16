@@ -3642,6 +3642,14 @@ the merge base, the results, the signs and the paths the diff touches (`POST /v1
 decides whether the change passed. The run then ends `done`, pushing nothing (`gitops.check_push` refuses every push
 of a judge run). `evo-agents worker step`, `ask`, `notify`, `finding` and `propose` refuse inside a judge run.
 
+A Curator Judge's claim says `merge_base` whenever the change knows its base branch (`run_curator` in
+`evo_agents/hub/server/changes/service/policy.py`): the daemon merges origin's base branch into the head in a scratch
+commit and runs the verify and the hidden checks there, so a step that landed on the base through another pull request
+does not fail the change. The log notes the merged commit with "the checks run there". The Judge still reads the head
+and its diff, and the verdict names the head. A merge that conflicts fails the change unjudged with "needs a rebase",
+and no check runs. A merge check's `merge_result` merges the same way and alone sets `EVO_JUDGE_MERGE_CHECK` for its
+checks.
+
 A judge run of the hub's merge queue on GitLab, or of a merge check of a pull request on GitHub
 ([merge-queue.md](merge-queue.md)), names no change: it reads its inputs from `GET /v1/worker/runs/{id}/merge-judge`
 and posts its verdict, with what the Judge said of each dimension, to `POST /v1/worker/runs/{id}/merge-verdict`. A
