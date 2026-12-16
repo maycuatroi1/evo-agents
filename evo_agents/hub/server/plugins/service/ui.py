@@ -23,6 +23,7 @@ from evo_agents.hub.server.plugins.models.ui import (
     UI_TYPES,
 )
 from evo_agents.hub.server.plugins.repository.ui import enabled_version
+from evo_agents.hub.server.plugins.service.inline import inline_page
 from evo_agents.hub.server.plugins.service.pages import ticket_live, ticket_ok
 from evo_agents.hub.server.plugins.service.store import fetch_bundle
 from evo_agents.plugins.bundle import read_bundle
@@ -84,12 +85,22 @@ async def page_file(state, blobs: Callable[[], BlobStore], plugin: str, project:
     if not ticket_ok(secret, plugin, project, row.sha256, ticket):
         raise HTTPException(404, NO_PAGE)
     if core:
-        data = await asyncio.to_thread(core_page_file, plugin, path)
+        data = await asyncio.to_thread(_core_page, plugin, path, suffix == ".html")
     else:
-        data = (await bundle_pages(blobs, row.sha256, row.size)).get(path)
+        pages = await bundle_pages(blobs, row.sha256, row.size)
+        data = pages.get(path)
+        if data is not None and suffix == ".html":
+            data = await asyncio.to_thread(inline_page, data, path, pages.get, kit_bytes)
     if data is None:
         raise HTTPException(404, NO_PAGE)
     return data, suffix
+
+
+def _core_page(plugin: str, path: str, html: bool) -> bytes | None:
+    data = core_page_file(plugin, path)
+    if data is None or not html:
+        return data
+    return inline_page(data, path, lambda below: core_page_file(plugin, below), kit_bytes)
 
 
 def core_page_file(plugin: str, path: str) -> bytes | None:
@@ -105,6 +116,13 @@ def core_page_file(plugin: str, path: str) -> bytes | None:
         target = resources.files(package).joinpath(*directory.split("/"), "pages", *parts)
         return target.read_bytes() if target.is_file() else None
     except (ModuleNotFoundError, OSError):
+        return None
+
+
+def kit_bytes(version: str, name: str) -> bytes | None:
+    try:
+        return kit_file(version, name)[0]
+    except HTTPException:
         return None
 
 

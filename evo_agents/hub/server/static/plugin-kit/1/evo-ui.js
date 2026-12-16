@@ -106,6 +106,8 @@
 
   /** Loads i18n/<lang>.js beside the page; a page without one is fine, t then answers in English or with the key. */
   function loadMessages(lang) {
+    // the hub writes the page's i18n/<lang>.js into it when it serves the page
+    if (Object.prototype.hasOwnProperty.call(dictionaries, lang)) return Promise.resolve();
     return new Promise(function (resolve) {
       var script = document.createElement("script");
       script.src = "i18n/" + lang + ".js";

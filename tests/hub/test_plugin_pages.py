@@ -119,7 +119,8 @@ def test_plugin_page_is_framed_from_its_ticket_only_where_the_project_enabled_it
         assert directive in csp
     assert "allow-same-origin" not in csp
     assert page.headers["x-content-type-options"] == "nosniff" and page.headers["referrer-policy"] == "no-referrer"
-    assert '<script src="app.js"></script>' in page.text
+    app = (SAMPLE / "pages" / "app.js").read_text(encoding="utf-8")
+    assert '<script src="app.js">' not in page.text and app.replace("</script", "<\\/script") in page.text
     script = hub.client.get(url.replace("index.html", "app.js"))
     assert script.status_code == 200 and script.headers["content-type"].startswith("text/javascript")
 

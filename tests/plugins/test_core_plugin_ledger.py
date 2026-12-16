@@ -189,7 +189,8 @@ def test_core_plugin_page_is_framed_from_its_package_with_the_hubs_ui_kit(ledger
     html = client.get(page["url"])
     assert html.status_code == 200, html.text
     assert html.headers["content-type"].startswith("text/html")
-    assert "/v1/plugin-ui/kit/1/evo-ui.css" in html.text and "/v1/plugin-ui/kit/1/evo-ui.js" in html.text
+    assert 'href="/v1/plugin-ui/kit/1/evo-ui.css" />' not in html.text and "window.evo = evo" in html.text
+    assert 'src="ledger.js"' not in html.text and "Sổ cái" in html.text and "evo.route" in html.text
     base = page["url"].rsplit("/", 1)[0]
     for name, words in (("i18n/en.js", "Ledger"), ("i18n/vi.js", "Sổ cái"), ("ledger.js", "evo.route")):
         found = client.get(f"{base}/{name}")
