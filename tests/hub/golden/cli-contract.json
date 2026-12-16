@@ -13907,7 +13907,8 @@
           "by_type",
           "candidate_settings",
           "needs_rebuild",
-          "why"
+          "why",
+          "notes"
         ]
       }
     },

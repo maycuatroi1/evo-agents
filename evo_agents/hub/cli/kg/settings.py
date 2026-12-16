@@ -24,6 +24,7 @@ MEASURE_KEYS = (
     "needs_rebuild",
     "why",
 )
+INERT_WEIGHT_MODES = ("index", "off")
 CHANGES_SHOWN = 5
 
 
@@ -150,8 +151,19 @@ class KgSettingsCommand(HubCommand):
         return Result(out, Text(*settings_lines(out)))
 
 
-def measure_json(project: str, found: dict) -> dict:
-    return {"project": project, **{k: found.get(k) for k in MEASURE_KEYS}}
+def inert_notes(values: dict, found: dict) -> list[str]:
+    mode = (found.get("candidate_settings") or {}).get("semantic_mode")
+    if "semantic_weight" not in values or mode not in INERT_WEIGHT_MODES:
+        return []
+    return [f"semantic_weight changes nothing while semantic_mode is {mode}: set semantic_mode to on to use it"]
+
+
+def measure_json(project: str, found: dict, values: dict | None = None) -> dict:
+    return {
+        "project": project,
+        **{k: found.get(k) for k in MEASURE_KEYS},
+        "notes": inert_notes(values or {}, found),
+    }
 
 
 def measure_lines(out: dict) -> list[str]:
@@ -166,6 +178,7 @@ def measure_lines(out: dict) -> list[str]:
         lines.extend(type_lines(out["by_type"]))
     if out["needs_rebuild"]:
         lines.append(f"not measured, they need a build: {', '.join(out['needs_rebuild'])}")
+    lines.extend(f"note: {note}" for note in out["notes"])
     return lines
 
 
@@ -199,7 +212,7 @@ class KgMeasureCommand(HubCommand):
         Arg("--split", choices=("tune", "holdout"), default="tune", help="the part of the set asked"),
         Arg("--max-questions", type=int, default=300, help="at most this many questions"),
     )
-    output = returns_object("project", *MEASURE_KEYS)
+    output = returns_object("project", *MEASURE_KEYS, "notes")
 
     def run(self, ctx: HubContext) -> Result:
         args = ctx.args
@@ -208,9 +221,8 @@ class KgMeasureCommand(HubCommand):
             values = candidate_values(args.settings)
         except (OSError, ValueError) as exc:
             raise UsageError(str(exc)) from None
-        out = measure_json(
-            ctx.project, measure.score({"values": values, "split": args.split, "max_questions": args.max_questions})
-        )
+        found = measure.score({"values": values, "split": args.split, "max_questions": args.max_questions})
+        out = measure_json(ctx.project, found, values)
         return Result(out, Text(*measure_lines(out)))
 
 

@@ -19,7 +19,8 @@ def read_vectors(hub, project: str, sink: str | None = None) -> tuple[int | None
 
 
 def semantic_json(project: str, build_id: int | None, vectors: dict) -> dict:
-    rows, held = int(vectors.get("rows") or 0), int(vectors.get("vectors") or 0)
+    hidden = "rows" not in vectors
+    rows, held = (None, None) if hidden else (int(vectors.get("rows") or 0), int(vectors.get("vectors") or 0))
     return {
         "project": project,
         "build_id": build_id,
@@ -28,7 +29,7 @@ def semantic_json(project: str, build_id: int | None, vectors: dict) -> dict:
         "model_available": bool(vectors) and not vectors.get("error"),
         "rows": rows,
         "vectors": held,
-        "coverage": round(held / rows, 4) if rows else None,
+        "coverage": round(held / rows, 4) if rows and held is not None else None,
         "partial": bool(vectors.get("partial")),
         "error": vectors.get("error"),
     }
@@ -42,6 +43,10 @@ def semantic_lines(found: dict) -> list[str]:
         lines.append("no vectors: this project's builds search by words alone")
     elif found["error"]:
         lines.append(f"model not available on the hub: {found['error']}")
+    elif found["rows"] is None:
+        lines.append("row counts are hidden at this reader's clearance")
+        if found["mode"] == "index":
+            lines.append("kg_search ranks by words unless a caller asks for vectors")
     else:
         partial = " (the next build goes on)" if found["partial"] else ""
         lines.append(f"{found['vectors']} of {found['rows']} rows hold a vector{partial}")
