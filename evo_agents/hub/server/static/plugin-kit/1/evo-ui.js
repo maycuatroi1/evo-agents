@@ -106,6 +106,7 @@
 
   /** Loads i18n/<lang>.js beside the page; a page without one is fine, t then answers in English or with the key. */
   function loadMessages(lang) {
+    if ((evo.inlineLocales || []).indexOf(lang) >= 0) return Promise.resolve();
     return new Promise(function (resolve) {
       var script = document.createElement("script");
       script.src = "i18n/" + lang + ".js";
@@ -203,6 +204,7 @@
   var evo = {
     bridge: BRIDGE,
     kit: 1,
+    inlineLocales: null,
     context: null,
     ready: null,
     call: call,

@@ -8,6 +8,7 @@ from typing import Annotated
 
 from fastapi import Path
 
+from evo_agents.hub.server.plugins.models.pages import UI_PREFIX
 from evo_agents.hub.server.plugins.models.store import PLUGIN_NAME
 
 MAX_CACHED_BYTES = 64 * 1024 * 1024
@@ -56,6 +57,8 @@ UI_HEADERS = {
 }
 NO_PAGE = "no such page of a plugin here: open it from the project's menu again"
 KIT_VERSIONS = ("1",)
+KIT_PREFIX = f"{UI_PREFIX}kit/"
+KIT_LOCALES = ("en", "vi")
 KIT_FILE = re.compile(r"[a-z][a-z0-9-]{0,60}\.(css|js)")
 SAFE_PART = re.compile(r"[A-Za-z0-9_][A-Za-z0-9_.-]{0,200}")  # a part of a path below pages/: no .., no hidden file
 KIT_HEADERS = {
