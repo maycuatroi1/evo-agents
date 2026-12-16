@@ -46,6 +46,7 @@ ACTION_NOTICES = frozenset(
         "canvas_baseline",
         "srs_review",
         "merge_paused",
+        "merge_held",
         "pm_escalation",
         "loop_paused",
         "goal_review",

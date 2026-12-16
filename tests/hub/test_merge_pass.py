@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from types import SimpleNamespace
+
 import pytest
 
 from tests.hub import live, pg
@@ -11,10 +13,12 @@ from sqlalchemy import insert, select, update
 
 from evo_agents.hub.merge import gate as merge_gate
 from evo_agents.hub.server.app import create_app
+from evo_agents.hub.server.loop.board_inbox import sync
 from evo_agents.hub.tables import core as tables
 from tests.hub.contract_keys import assert_json_keys
 from tests.hub.fake_gitlab import sha_of
 from tests.hub.live import sql
+from tests.hub.test_decisions_page import user_id
 from tests.hub.test_merge_gate import (  # noqa: F401 (world: a fixture)
     CLEAN,
     PROJECT,
@@ -108,6 +112,52 @@ def test_merge_pass_an_admin_passes_a_ci_change_held_at_gate_3_and_the_queue_mer
     regated = [e for e in entry["events"] if e["kind"] == "gate" and e["gate"] == 3 and e["sha"] == merge_request.sha]
     assert regated[0]["reason"].startswith("at its rebased head, the diff shows signs of score hacking")
     assert regated[0]["detail"]["passed_by"] == "owner"
+
+
+def held_notices(world) -> list[SimpleNamespace]:
+    n = tables.notifications
+    columns = (n.c.user_id, n.c.title, n.c.body, n.c.details, n.c.read_at, n.c.link)
+    rows = sql(world.db, select(*columns).where(n.c.notice_kind == "merge_held").order_by(n.c.id))
+    return [SimpleNamespace(**{column.name: value for column, value in zip(columns, row, strict=True)}) for row in rows]
+
+
+def test_merge_pass_a_labeled_request_held_at_gate_3_tells_each_admin_once_per_hold_and_head(world):
+    world.project.members.update({41: 30})
+    labeled = world.fake.add_merge_request(world.project, "fix/report-ci", target_branch="dev", title="Report tests")
+    world.fake.label(labeled, "evo-merge", 41)
+    assert gate_pass(world) == {"taken": 1}
+    green(world, labeled, WITH_CI)
+    gate_pass(world)
+    entry = one(world)
+    assert (entry["source"], entry["state"]) == ("label", "blocked")
+    (told,) = held_notices(world)
+    assert told.user_id == user_id(world.db, "owner") and told.read_at is None
+    assert told.title == f"!{entry['iid']} of {REPO} waits for an admin's pass at gate 3 (score hacking)"
+    assert "Signs: ci_changed." in told.body and entry["reason"] in told.body
+    assert (
+        f"evo-agents hub merge pass {REPO} {entry['iid']} --reason" in told.body and f"--project {PROJECT}" in told.body
+    )
+    assert told.details["queue_id"] == entry["id"] and told.details["sha"] == labeled.sha
+    assert (told.details["repo"], told.details["signs"], told.link) == (
+        REPO,
+        ["ci_changed"],
+        f"/p/{PROJECT}/merge-queue",
+    )
+    gate_pass(world)
+    assert len(held_notices(world)) == 1, "a hold already told is not told again"
+
+    assert world.client.portal.call(sync, world.client.app.state.engine)["adopted"] == 1
+    (adopted,) = held_notices(world)
+    assert adopted.details["item_key"].endswith(f":merge_held:{entry['id']}"), "the notice became the Inbox item"
+
+    assert pass_hold(world, entry["id"]).status_code == 200
+    assert held_notices(world)[0].read_at is not None
+    labeled.sha = sha_of("pushed after the pass")
+    green(world, labeled, WITH_CI)
+    gate_pass(world)
+    assert one(world)["state"] == "blocked"
+    first, second = held_notices(world)
+    assert second.details["sha"] == labeled.sha and second.read_at is None
 
 
 def test_merge_pass_a_new_push_takes_the_pass_back(world):

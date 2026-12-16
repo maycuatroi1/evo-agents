@@ -8504,6 +8504,7 @@
       "builder_proposal": "@builder proposed a change for you to approve",
       "canvas_baseline": "A Lean Canvas baseline waits for your review",
       "merge_paused": "The merge queue of a repo stopped",
+      "merge_held": "A merge request waits for an admin's pass",
       "release": "Daily release",
       "pm_daily": "Daily digest of a project",
       "pm_escalation": "A blocked task waits to be escalated",

@@ -420,6 +420,7 @@ A notice needs no answer (`NOTICE_KINDS`):
 | `kg_build_halted` | the hub stopped queueing a project's builds: the kg recovery pass (`hub.recover_kg_builds`) because its last `DIED_IN_A_ROW` (3) builds in a row ended because their worker stopped before they finished, as a build over the memory limit of `worker-kg` does, or a core plugin's change because its last `FAILED_IN_A_ROW` (3) builds failed alike (same first line of error, config digest and runs) (`evo_agents/hub/kg/build/build.py`, `docs/hub.md`, "Worker"); to the project's admins and its creator, once a row | the project, how many builds in a row, and for builds that failed alike the first line of their error; a link to the project's graph page. A build that succeeds, one a member queues (`evo-agents hub kg build`), or one its worker stopped cleanly (a deploy) starts a new row |
 | `release` | a cycle of a project's daily release published its version: its tag's `release.yml` passed, its job `publish` included (`details.event` `published`), or the hub cannot read the CI of its tag because the GitHub App's installation grants no Actions (`actions_permission`); `docs/releases.md` | the cycle, the tag, the version, the workflow run and the version's page on PyPI; or the problem and how a member grants the permission |
 | `merge_paused` | the breaker of a repo of the hub's merge queue on GitLab tripped, to each admin of the project: the queue of that repo waits until an admin resets it (`docs/merge-queue.md`, The breaker) | the repo, its target branch, the cause and its reason, the merge requests it paused, how to reset it, and a link to the project's merge queue |
+| `merge_held` | a merge request of the hub's merge queue is held at a gate a person passes (gate 3, score hacking), to each admin of the project, once per hold and head (`docs/merge-queue.md`, The gates) | the repo, its target branch, the merge request and its head, the hold's reason, the kinds of the signs, the `evo-agents hub merge pass` command, and a link to the project's merge queue; read once an admin passes the hold |
 | `pm_daily` | a working morning's digest of a project that enables the core plugin pm, to its PM (the config's `pm`, else the project's admins), when the project grants the plugin `notifications:send` (`docs/pm-plugin.md` of evo-agents-core-plugins, The morning job) | counts of what was done, late, in review, stale, blocked and to escalate, as the member may see them, the codes of the late, stale and escalated tasks, and a link to the project's pm page; never a title |
 | `pm_escalation` | a blocker of an open task that has lasted longer than `escalate_after_days` working days, once a day, to the PM and to whom it waits on (the member, the assignees of the task it waits on, the owner of the run whose decision is open) | the task's code, the kind of blocker, its age in working days and a link to the project's pm page; never the reason or a title |
 | `loop_paused` | the breaker of a project's Loop tripped: it made more work items in an hour than `loop.max_items_per_hour`, to each admin of the project; the Loop reads no event and hands out no run until an admin resets it (`evo-agents hub loop resume`) | the work items of the hour, the cap, how to reset it, and a link to the project's Loop page |
@@ -442,7 +443,7 @@ A notice needs no answer (`NOTICE_KINDS`):
 | `decide_item` | an item of the project's decision board that no other notice announced, to each member who may decide it (Items to decide, below), sent by `hub.inbox_items` | `item_key`, the board's `item` kind and `group`, `decided_by`, `work_item` and `refs`; `settled_at` once decided; a link to where it is decided |
 
 A worker sends only the first four (`runs.WORKER_NOTICE_KINDS`); the hub alone sends `curator_brief`,
-`curator_paused`, `release`, `merge_paused`, `loop_paused`, `goal_review`, `loop_brief`, `plugin_notice`, `author_waiting`, `pm_daily`,
+`curator_paused`, `release`, `merge_paused`, `merge_held`, `loop_paused`, `goal_review`, `loop_brief`, `plugin_notice`, `author_waiting`, `pm_daily`,
 `pm_escalation`, `chat_mention`, `chat_added`, `run_outputs`, `worker_doctor`, `machine_stopped`, `run_stuck`, `plan_idle`, `hub_behind` and `today`, and the `merge_default_branch` of its merge queue. A
 release run that fails sends no
 `run_failed` and opens no triage thread of its own: its cycle stops and asks the owner instead. A chat's notice is
@@ -462,7 +463,7 @@ merge requests, SRS findings of level `decide`) is an open item in the Inbox of 
 `hub.inbox_items` gathers the board every minute as each role and level of the project reads it, and keys each item
 by what waits (`details.item_key`, such as `board:{project_id}:merge_held:{merge request}`), so an item is in a
 member's Inbox once. The notice that announced it (`goal_review`, `canvas_baseline`, `builder_proposal`,
-`merge_paused`, `loop_paused`, `srs_adopt`, `srs_review`, a `merge_default_branch` that asks for a sample) takes the
+`merge_paused`, `merge_held`, `loop_paused`, `srs_adopt`, `srs_review`, a `merge_default_branch` that asks for a sample) takes the
 key; with none, a `decide_item` notice carries it. Once the board no longer shows the item, its notice gets
 `details.settled_at` and leaves the needs-decision group. A decision of the Loop or of a run is not an item: it is in
 the Inbox already as a decision. A plugin notice sent with `ask` is an item the plugin settles itself
@@ -605,7 +606,7 @@ The tier of one notification on one channel is, in this order:
 2. the default the admins of the notification's project chose (`project_notification_defaults`, shaped the same);
 3. the hub's: `now` for a decision asked of the member, a `release` that went wrong (any event but `published`), a
    notice whose `details.ask` is set (the merge queue's sample, release or revert), and every `author_waiting`,
-   `run_failed`, `chat_mention`, `chat_added`, `merge_paused`, `machine_stopped` and `browser_needs_login`; `off` for
+   `run_failed`, `chat_mention`, `chat_added`, `merge_paused`, `merge_held`, `machine_stopped` and `browser_needs_login`; `off` for
    `chat_mention_bridge` and `autonomy` (a run that used the member's secret); for a core plugin's kind its manifest's
    `default_tier`, `digest` when it names none (`docs/plugins.md`); `digest` for every other notification, a decision
    asked of someone else and a kind added later included.
@@ -801,7 +802,7 @@ A notification links to a page of the hub's web: a decision to `/inbox?decision=
 `/inbox?proposal=ID`, a notice of a run to the run's page (`/p/{p}/runs/{id}`; `author_waiting` to its chat,
 `/p/{p}/runs/{id}?tab=chat`), `curator_brief` and
 `curator_paused` to the project's Curator page (`/p/{p}/curator`), `release` to the project's Releases page
-(`/p/{p}/releases`), `merge_paused` and a notice of the merge queue to the project's Merge queue page
+(`/p/{p}/releases`), `merge_paused`, `merge_held` and a notice of the merge queue to the project's Merge queue page
 (`/p/{p}/merge-queue`), `pm_daily` and `pm_escalation` to the project's pm page (`/p/{p}/x/pm`), `loop_paused` to
 the project's Loop page (`/p/{p}/loop`), `goal_review` and `loop_brief` to the project's decision board
 (`/p/{p}/decide`), `plugin_notice` to the link its plugin gave (default: the plugin's page, else the project), a chat's notice to the chat (`/chats/{id}`,

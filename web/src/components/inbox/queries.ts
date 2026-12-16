@@ -39,6 +39,7 @@ export const NOTICE_KINDS = [
   "builder_proposal",
   "canvas_baseline",
   "merge_paused",
+  "merge_held",
   "pm_daily",
   "pm_escalation",
   "run_outputs",

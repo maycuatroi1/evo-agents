@@ -4,6 +4,7 @@ queue)."""
 from __future__ import annotations
 
 import logging
+from collections.abc import Sequence
 from datetime import timedelta
 from typing import TYPE_CHECKING
 
@@ -235,9 +236,10 @@ class Turn:
         same = merge_gate.patch_fingerprint(files) == row.fingerprint
         passed_by = None
         if hacked is not None:
-            passed_by = await passes.passes(self.engine, row.id, f"at its rebased head, {hacked}", same_patch=same)
+            why, kinds = f"at its rebased head, {hacked[0]}", hacked[1]
+            passed_by = await passes.passes(self.engine, row.id, why, same_patch=same)
             if passed_by is None:
-                return await self.blocked(row.id, f"at its rebased head, {hacked}", gate=3)
+                return await self.blocked(row.id, why, gate=3, signs=kinds)
         async with self.engine.begin() as conn:
             locked = await queue.row_of(conn, row.id, lock=True)
             if locked is None or locked.state != "testing" or locked.head_sha != mr.sha:
@@ -354,14 +356,21 @@ class Turn:
         return await self.blocked(row.id, why, stage=stage, kind="rebased")
 
     async def blocked(
-        self, row_id: int, why: str, *, gate: int | None = None, stage: str = "merge", kind: str = "rebased"
+        self,
+        row_id: int,
+        why: str,
+        *,
+        gate: int | None = None,
+        stage: str = "merge",
+        kind: str = "rebased",
+        signs: Sequence[str] = (),
     ) -> bool:
         async with self.engine.begin() as conn:
             row = await queue.row_of(conn, row_id, lock=True)
             if row is None or row.state not in merge_gate.TURN_STATES:
                 return False
             if gate is not None:
-                await hold(conn, row, gate, why, blocked=True)
+                await hold(conn, row, gate, why, blocked=True, signs=signs)
                 return True
             reason = merge_gate.turn_reason(stage, why)
             await queue.set_row(conn, row.id, state="blocked", reason=reason)

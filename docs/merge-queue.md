@@ -173,7 +173,10 @@ says its Judge did not weigh them. A new push, or a rebase that changes the patc
 comes to again needs a new pass. The ledger has the pass as a line of gate 3 passed that names the admin and the reason, and the gate's
 line at the next pass names the pass; the audit says `merge.pass`. Any other block moves only with a new push, and a
 revert's gate 3 (its diff undoing the merge) is passed by no person. The hub's comment on a merge request held at gate
-3 says that an admin may pass it, and the decision board's item of a held merge request says how it goes on.
+3 says that an admin may pass it, and the decision board's item of a held merge request says how it goes on. When a
+merge request is first held at gate 3 at a head, whatever its source, each admin of the project gets the notice
+`merge_held`: the repo, the merge request, the kinds of the signs and the `evo-agents hub merge pass` command. The same
+hold at the same head is told once; the board's item adopts the notice, and an admin's pass marks it read.
 
 A judge run of the queue is a run of kind `judge` on no plan and no schedule, dispatched as the admin who wrote the
 policy's newest revision. A project has one judge run active at a time, the Curator's included. A judge run that ends

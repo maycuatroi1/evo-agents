@@ -66,6 +66,8 @@ def announced(found: BoardItem) -> tuple[str, dict] | None:
             return "builder_proposal", {"proposal": refs["proposal"]}
         case "merge_breaker":
             return "merge_paused", {"repo": refs["repo"]}
+        case "merge_held":
+            return "merge_held", {"queue_id": refs["merge_request"]}
         case "loop_breaker":
             return "loop_paused", {}
         case "srs_adopt":
