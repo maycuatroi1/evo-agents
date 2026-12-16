@@ -258,7 +258,7 @@ from evo_agents.hub.server.notifications.models import (
 from evo_agents.hub.server.notifications.service.channels import Channel
 from evo_agents.hub.tables.areas.push import CHANNEL_TIERS as NOTICE_TIERS
 
-API_VERSION: tuple[int, int] = (1, 12)
+API_VERSION: tuple[int, int] = (1, 13)
 
 WebSession = Annotated[Session, Depends(web_session)]
 Caller = Annotated[Session, Depends(caller)]

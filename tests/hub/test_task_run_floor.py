@@ -50,14 +50,14 @@ def moved_to(hub_db, run_id: int, state: str, cost: float) -> None:
     set_run(hub_db, run_id, state=state, usage={"total_cost_usd": cost}, **taken)
 
 
-def own_task(client, hub_db, task: str = "Fix it"):
+def own_task(client, hub_db, task: str = "Fix it", **given):
     from evo_agents.hub.server.runs.routes import task_dispatch
 
     pid = project_id(hub_db)
 
     async def call():
         async with client.app.state.engine.begin() as conn:
-            return await task_dispatch.hand_own_task(conn, PLUGIN, pid, "triager", task)
+            return await task_dispatch.hand_own_task(conn, PLUGIN, pid, "triager", task, **given)
 
     return client.portal.call(call)
 
@@ -171,3 +171,23 @@ def test_a_new_floor_replaces_the_one_set(client, hub):
     enabled(client, hub["owner"], daily_usd=5, min_run_usd=2)
     view = enabled(client, hub["owner"], daily_usd=5, min_run_usd=3)
     assert (view["min_run_usd"], view["effective_min_run_usd"]) == (3, 3)
+
+
+def test_worker_labels_join_the_pool_of_the_type_in_the_selector_and_a_hand_again_keeps_them(client, hub, hub_db):
+    enabled(client, hub["owner"], daily_usd=5)
+    plain, _ = own_task(client, hub_db)
+    run_id, why = own_task(client, hub_db, worker_labels=("Docker-Rootful",))
+    assert why is None, why
+    pool = [label for label in of_run(hub_db, plain, "selector")[0][0] if label.startswith("pool=")]
+    assert pool and of_run(hub_db, run_id, "selector")[0][0] == [*pool, "docker-rootful"]
+    moved_to(hub_db, run_id, "lost", 0.5)
+    second, why = again(client, run_id)
+    assert why is None and "docker-rootful" in of_run(hub_db, second, "selector")[0][0]
+
+
+@pytest.mark.parametrize("labels", ["docker-rootful", ["net=lan"], ["a b"], ["rootful\n"], [1], ["x"] * 17])
+def test_hand_task_refuses_worker_labels_a_worker_cannot_carry(labels):
+    from evo_agents.hub.server.core_plugin_api.service.agents import _labels
+
+    with pytest.raises(ValueError):
+        _labels(labels)

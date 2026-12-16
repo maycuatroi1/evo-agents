@@ -1,7 +1,7 @@
 {
   "api_version": [
     1,
-    12
+    13
   ],
   "names": {
     "ANSWER_EVENT": {
@@ -4309,6 +4309,12 @@
           "name": "minutes",
           "kind": "keyword_only",
           "annotation": "int | None",
+          "default": "None"
+        },
+        {
+          "name": "worker_labels",
+          "kind": "keyword_only",
+          "annotation": "Sequence[str] | None",
           "default": "None"
         }
       ],
