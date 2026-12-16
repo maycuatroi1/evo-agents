@@ -189,9 +189,13 @@ async def plan_row(conn: AsyncConnection, project_id: int, repo: str, plan_id: s
 
 async def done_tasks(conn: AsyncConnection, project_id: int, repo: str, since: datetime) -> list:
     r, q, e = tables.runs, tables.merge_queue, tables.run_events
-    pushed = exists().where(e.c.run_id == r.c.id, e.c.kind == "system", e.c.body["pull"]["repo"].astext == repo)
+    of_repo = (e.c.run_id == r.c.id, e.c.kind == "system", e.c.body["pull"]["repo"].astext == repo)
+    pushed = exists().where(*of_repo)
+    pushed_branch = (
+        select(e.c.body["pull"]["branch"].astext).where(*of_repo).order_by(e.c.seq.desc()).limit(1).scalar_subquery()
+    )
     taken = exists().where(q.c.project_id == project_id, q.c.repo == repo, q.c.source == "task", q.c.run_id == r.c.id)
-    query = select(r.c.id, r.c.branch, r.c.title, r.c.request).where(
+    query = select(r.c.id, r.c.branch, pushed_branch.label("pushed_branch"), r.c.title, r.c.request).where(
         r.c.project_id == project_id,
         r.c.kind == "task",
         r.c.state == "done",
