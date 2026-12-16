@@ -215,7 +215,21 @@ def test_loop_dispatch_hands_a_brainstorm_to_strategist_and_a_use_case_to_ba_who
         summary="x", changes=[{"key": order["key"], "title": "Place an order now"}],
     )  # fmt: skip
     assert error and "or of a task run of @ba the Loop of project" in text, text
-    moved(client, lumen, review_run["id"], "verifying", "done", summary="Nothing found.")
+    text, error = tool(
+        client, agent_of(lumen, review_run["id"]), "srs__finding", action="record", document="demo-shop",
+        kind="overlap", level="decide", summary="Reorder overlaps ordering", sources=[{"kind": "code", "ref": "UC ORD-1"}],
+    )  # fmt: skip
+    assert not error, text
+    moved(client, lumen, review_run["id"], "verifying", "done", summary="One conflict.")
+    ticked(client, hub_db)
+    assert item(hub_db, f"use_case:{SLUG}:CL-1:b1")["reason"] == "srs_finding"
+    configured = client.post(
+        f"/v1/projects/{PROJECT}/plugins/srs/config", json={"values": {"wait_for_ba": False}}, headers=hub["owner"]
+    )
+    assert configured.status_code == 200, configured.text
+    ticked(client, hub_db)
+    case = item(hub_db, f"use_case:{SLUG}:CL-1:b1")
+    assert (case["state"], case["reason"]) == ("waiting_human", "srs_review"), "a finding holds nothing then"
 
     assert review(client, hub["owner"], 2).status_code == 403, "the goal's owner wrote it"
     assert review(client, hub["chi"], 2).json()["state"] == "approved"

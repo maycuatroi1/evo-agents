@@ -132,16 +132,20 @@ class People:
         return [m.login for m in self.members if m.user_id in wanted]
 
 
-SELF_APPROVAL = "self_approval"
+SELF_APPROVAL, WAIT_FOR_BA = "self_approval", "wait_for_ba"
+
+
+async def plugin_flag(conn: AsyncConnection, plugin: str, project_id: int, name: str, default: bool) -> bool:
+    row = await enabled_in(conn, plugin, project_id)
+    if row is None:
+        return default
+    stacks = await stored_stacks(conn, [row.id], project_id, None)
+    field = plugin_config.merge(row.manifest.get("config"), stacks.get(row.id, [])).fields.get(name)
+    return field.value if field is not None and isinstance(field.value, bool) else default
 
 
 async def self_approval(conn: AsyncConnection, plugin: str, project_id: int) -> bool:
-    row = await enabled_in(conn, plugin, project_id)
-    if row is None:
-        return False
-    stacks = await stored_stacks(conn, [row.id], project_id, None)
-    field = plugin_config.merge(row.manifest.get("config"), stacks.get(row.id, [])).fields.get(SELF_APPROVAL)
-    return field is not None and field.value is True
+    return await plugin_flag(conn, plugin, project_id, SELF_APPROVAL, False)
 
 
 async def people(conn: AsyncConnection, project_id: int) -> People:

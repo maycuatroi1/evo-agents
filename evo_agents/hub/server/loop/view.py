@@ -23,6 +23,7 @@ from evo_agents.hub.runs.core import plan_repo, work_repos
 from evo_agents.hub.server.autonomy.repository.policies import newest, project_repos
 from evo_agents.hub.server.autonomy.service.policies import effective_policy
 from evo_agents.hub.server.loop import acceptance_gate, backlog, baseline, covering
+from evo_agents.hub.server.loop.board_items import WAIT_FOR_BA, plugin_flag
 from evo_agents.hub.server.loop.model import (
     ACTIVE,
     ALWAYS,
@@ -486,14 +487,17 @@ async def _newest_versions(conn: AsyncConnection, documents: Sequence[int]) -> d
     return {row.document_id: tuple(row)[1:] for row in await conn.execute(query)}
 
 
-async def _review_state(conn: AsyncConnection, documents: Sequence[int], versions: Mapping[int, tuple]):
+async def _review_state(
+    conn: AsyncConnection, documents: Sequence[int], versions: Mapping[int, tuple], waits_for_ba: bool
+):
     f, sc, rv = tables.srs.findings, tables.srs.settle_chats, tables.srs.reviews
     decide: dict[int, list[int]] = defaultdict(list)
     query = select(f.c.document_id, f.c.id).where(
         f.c.document_id.in_(documents), f.c.status == OPEN_FINDING, f.c.level == DECIDE
     )
-    for document_id, finding_id in await conn.execute(query.order_by(f.c.id)):
-        decide[document_id].append(finding_id)
+    if waits_for_ba:
+        for document_id, finding_id in await conn.execute(query.order_by(f.c.id)):
+            decide[document_id].append(finding_id)
     ids = [found[0] for found in versions.values()]
     v = tables.srs.versions
     newest = (
@@ -513,7 +517,9 @@ async def _review_state(conn: AsyncConnection, documents: Sequence[int], version
     return decide, chats, asked
 
 
-async def _drafts(conn: AsyncConnection, items: Sequence[ItemView], runs: Mapping[int, RunView]) -> dict:
+async def _drafts(
+    conn: AsyncConnection, project_id: int, items: Sequence[ItemView], runs: Mapping[int, RunView]
+) -> dict:
     wanted: dict[int, set[int]] = {}
     for item in items:
         if item.kind == USE_CASE and not item.finished:
@@ -536,7 +542,8 @@ async def _drafts(conn: AsyncConnection, items: Sequence[ItemView], runs: Mappin
     if not documents:
         return {}
     versions = await _newest_versions(conn, documents)
-    decide, chats, asked = await _review_state(conn, documents, versions)
+    waits = await plugin_flag(conn, SRS, project_id, WAIT_FOR_BA, True)
+    decide, chats, asked = await _review_state(conn, documents, versions, waits)
     found = {}
     for item_id, document_id in document_of.items():
         version_id, number, state, _, slug = versions[document_id]
@@ -682,7 +689,7 @@ async def load(conn: AsyncConnection, project_id: int, events: Sequence[Event] =
         approvals=await _approvals(conn, items),
         runs=runs,
         merges=await _merges(conn, project_id, items),
-        drafts=await _drafts(conn, items, runs),
+        drafts=await _drafts(conn, project_id, items, runs),
         manual=manual,
         released=released,
         plans=plans,
