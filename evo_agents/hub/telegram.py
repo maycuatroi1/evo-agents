@@ -28,6 +28,7 @@ NOTICE_WORDS = {
     "srs_reviewed": "A review of your SRS version",
     "srs_comment": "A comment on an SRS document",
     "merge_paused": "Merge queue paused",
+    "merge_held": "A merge request waits for an admin's pass",
     "release": "Daily release",
     "pm_daily": "Daily digest of the project",
     "pm_escalation": "A blocked task to escalate",

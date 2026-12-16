@@ -110,6 +110,7 @@ export const NOTICE_LOOK: Record<NoticeKind, { icon: LucideIcon }> = {
   builder_proposal: { icon: Hammer },
   canvas_baseline: { icon: ClipboardCheck },
   merge_paused: { icon: PowerOff },
+  merge_held: { icon: ShieldQuestionMark },
   release: { icon: Tags },
   pm_daily: { icon: ClipboardList },
   pm_escalation: { icon: TriangleAlert },

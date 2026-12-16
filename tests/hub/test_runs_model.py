@@ -379,6 +379,7 @@ def test_decisions_and_notices_the_plan_names():
         "channel_digest",
         "chat_mention_bridge",
         "decide_item",
+        "merge_held",
     )
     assert (runs.MUTABLE_NOTICE_KINDS, runs.OUTPUT_NOTICE_SECONDS) == (("run_outputs", "machine_stopped"), 60)
     assert runs.NOTIFICATION_KINDS == ("decision", "notice", "proposal")

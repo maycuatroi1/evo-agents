@@ -293,6 +293,7 @@ DEFAULT_NOW = (
     "chat_mention",
     "chat_added",
     "merge_paused",
+    "merge_held",
     runs.MACHINE_STOPPED_NOTICE,
     "browser_needs_login",
 )

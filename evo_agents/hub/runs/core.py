@@ -335,6 +335,7 @@ NOTICE_KINDS = (
     CHANNEL_DIGEST_NOTICE,
     MENTION_BRIDGE_NOTICE,
     DECIDE_ITEM_NOTICE,
+    "merge_held",
 )
 REPORT_NOTICE_KINDS = ("push_default_branch", "merge_default_branch", "plan_finished", OUTPUT_NOTICE)
 REPORT_ASK = "ask"

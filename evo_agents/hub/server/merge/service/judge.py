@@ -214,7 +214,7 @@ async def _close_gates(
         why = f"the worker's reading of the diff shows signs of score hacking ({kinds})"
         if passed_signs:
             why += ", and its Judge did not weigh them against the plan although an admin passed gate 3 at this head"
-        await queue.hold(conn, row, 3, why, blocked=True)
+        await queue.hold(conn, row, 3, why, blocked=True, signs=[item["kind"] for item in found.signs])
         return
     await queue.record(
         conn,

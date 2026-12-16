@@ -363,16 +363,17 @@ class RepoPass:
         hacked = self.hacked(files, body)
         passed_by = None
         if hacked is not None:
-            passed_by = await passes.passes(self.engine, row_id, hacked, sha=mr.sha)
+            why, kinds = hacked
+            passed_by = await passes.passes(self.engine, row_id, why, sha=mr.sha)
             if passed_by is None:
                 async with self.engine.begin() as conn:
                     row = await row_of(conn, row_id, lock=True)
-                    await hold(conn, row, 3, hacked, blocked=True)
+                    await hold(conn, row, 3, why, blocked=True, signs=kinds)
                 return
         risk = await self.risk(diff_signs.changed_paths(files))
         await self.passed(row_id, mr, merge_gate.patch_fingerprint(files), risk, passed_by)
 
-    def hacked(self, files: list[diff_signs.FileDiff], body: dict | None) -> str | None:
+    def hacked(self, files: list[diff_signs.FileDiff], body: dict | None) -> tuple[str, list[str]] | None:
         signs = diff_signs.hack_signs(
             files,
             repo=self.repo,
@@ -381,9 +382,9 @@ class RepoPass:
         )
         if not signs:
             return None
-        kinds = ", ".join(sorted({item["kind"] for item in signs}))
+        kinds = sorted({item["kind"] for item in signs})
         where = signs[0]["path"] + (f":{signs[0]['line']}" if signs[0].get("line") else "")
-        return f"the diff shows signs of score hacking ({kinds}), first at {where}"
+        return f"the diff shows signs of score hacking ({', '.join(kinds)}), first at {where}", kinds
 
     async def risk(self, paths: list[str]) -> dict:
         named = change_tiers.named_paths(self.repo, paths)

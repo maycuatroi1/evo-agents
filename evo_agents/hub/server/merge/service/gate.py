@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 from collections import Counter
+from collections.abc import Sequence
 
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
@@ -20,18 +21,31 @@ from evo_agents.hub.server.forge.service.secrets import forge_token, has_forge
 from evo_agents.hub.server.merge.models.gate import Project
 from evo_agents.hub.server.merge.repository import gate as queries
 from evo_agents.hub.server.merge.repository.gate import charter_of, plan_body, record, row_of, set_row
+from evo_agents.hub.server.merge.service import passes
 
 log = logging.getLogger(__name__)
 
 
-async def hold(conn: AsyncConnection, row, gate: int, why: str, *, blocked: bool = False, sha: str | None = None):
+async def hold(
+    conn: AsyncConnection,
+    row,
+    gate: int,
+    why: str,
+    *,
+    blocked: bool = False,
+    sha: str | None = None,
+    signs: Sequence[str] = (),
+):
     reason = merge_gate.gate_reason(gate, why)
     state = "blocked" if blocked else "gating"
     if reason == row.reason and state == row.state:
         return
     await set_row(conn, row.id, state=state, reason=reason)
     detail = {} if blocked else {"waits": True}
-    await record(conn, row, "gate", gate=gate, passed=False, reason=reason, sha=sha or row.head_sha, detail=detail)
+    head = sha or row.head_sha
+    await record(conn, row, "gate", gate=gate, passed=False, reason=reason, sha=head, detail=detail)
+    if merge_gate.pass_refusal(state, reason, row.source) is None:
+        await passes.tell_held(conn, row, gate, reason, head, signs)
 
 
 async def wait(conn: AsyncConnection, row, why: str) -> None:

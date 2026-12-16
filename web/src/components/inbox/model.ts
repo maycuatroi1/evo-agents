@@ -211,7 +211,8 @@ export function isBranchNotice(notification: Pick<Notification, "notice_kind">):
   return (
     notification.notice_kind === "push_default_branch" ||
     notification.notice_kind === "merge_default_branch" ||
-    notification.notice_kind === "merge_paused"
+    notification.notice_kind === "merge_paused" ||
+    notification.notice_kind === "merge_held"
   );
 }
 
