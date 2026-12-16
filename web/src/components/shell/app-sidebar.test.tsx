@@ -375,6 +375,39 @@ describe("AppSidebar", () => {
     expect(screen.getByTestId("nav-home")).toHaveAttribute("aria-current", "page");
   });
 
+  it("opens the chats behind Home's count from the count, most unread first, the settle chats as one row", async () => {
+    const user = userEvent.setup();
+    const chat = (id: number, title: string, unread: number, kind = "group") => ({
+      id,
+      title,
+      kind,
+      unread,
+      people: ["octo"],
+      agents: [],
+      direct_agent: null,
+      last_message_at: "2026-12-01T00:00:00Z",
+    });
+    api.answers["/v1/chats"] = [
+      chat(1, "Release", 2),
+      chat(2, "Ops: demo", 40),
+      chat(3, "Conflicts of spec v2", 5, "settle"),
+      chat(4, "Conflicts of spec v3", 7, "settle"),
+      chat(5, "Quiet", 0),
+    ];
+    setup();
+    const count = await screen.findByTestId("nav-home-menu");
+    expect(count).toHaveAccessibleName("Chưa đọc theo chat");
+    expect(screen.getByTestId("nav-home-count")).toHaveTextContent("54");
+    await user.click(count);
+    const menu = await screen.findByRole("menu");
+    const rows = within(menu).getAllByTestId("nav-unread-chat");
+    expect(rows.map((row) => row.getAttribute("href"))).toEqual(["/chats/2", "/chats/1"]);
+    expect(rows[0]).toHaveAccessibleName("Ops: demo, 40 tin chat chưa đọc");
+    expect(within(menu).getByTestId("nav-unread-settle")).toHaveAccessibleName("2 chat chốt, 12 tin chat chưa đọc");
+    expect(within(menu).getByTestId("nav-unread-settle")).toHaveAttribute("href", "/chats");
+    expect(within(menu).queryByTestId("nav-unread-more")).toBeNull();
+  });
+
   it("hides a count at zero, and outside a project shows the menu of the project the switcher stands in with", async () => {
     api.answers["/v1/me/notifications/count"] = { unread: 0, open_decisions: 0, open_proposals: 0, needs_you: 0, needs_you_unread: 0, waits: 0 };
     nav.pathname = "/inbox";

@@ -234,6 +234,11 @@
       "activeRuns": "{count, plural, one {# active run} other {# active runs}}",
       "unreadChats": "{count, plural, one {# unread chat message} other {# unread chat messages}}"
     },
+    "unread": {
+      "title": "Unread by chat",
+      "settle": "{count, plural, one {# settle chat} other {# settle chats}}",
+      "more": "{count, plural, one {# more chat} other {# more chats}}"
+    },
     "fleet": {
       "need": "<b>{count, plural, one {# machine needs you} other {# machines need you}}</b>, {online} of {total} online",
       "machines": "<b>{total, plural, one {# machine} other {# machines}}</b>, {runs, plural, one {# run} other {# runs}}",
@@ -8409,7 +8414,7 @@
     "title": "Inbox",
     "listTitle": "Notifications",
     "unreadCount": "{count, plural, =0 {Nothing unread} other {# unread}}",
-    "openCount": "{count, plural, one {# decision waits for you} other {# decisions wait for you}}",
+    "openCount": "{count, plural, one {# run question waits for you} other {# run questions wait for you}}",
     "markAll": "Mark all as read",
     "markShown": "Mark these as read",
     "markedAll": "{count, plural, =0 {Nothing was left to mark as read} one {# notification marked as read} other {# notifications marked as read}}",
@@ -8431,12 +8436,12 @@
       "unread": "Unread",
       "kind": "Kind",
       "allKinds": "All kinds",
-      "decisions": "Decisions",
+      "decisions": "Run questions",
       "notices": "Notices",
       "project": "Project",
       "allProjects": "All projects",
       "proposals": "Proposals",
-      "items": "To decide",
+      "items": "Items to decide",
       "search": "Search notifications",
       "searchPlaceholder": "Search titles and text",
       "clearSearch": "Clear the search",
