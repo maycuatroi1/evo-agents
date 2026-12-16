@@ -67,7 +67,7 @@ test("the bell counts what waits on you, and the Inbox lists open decisions firs
   await expect(main(page).getByRole("heading", { level: 1 })).toHaveText("Inbox");
   await expect(bell).toHaveAttribute("aria-current", "page");
   await expect(main(page).getByTestId("inbox-unread-count")).toHaveText("3 unread");
-  await expect(main(page).getByTestId("inbox-open-count")).toHaveText("2 decisions wait for you");
+  await expect(main(page).getByTestId("inbox-open-count")).toHaveText("2 run questions wait for you");
   const waiting = main(page).getByTestId("inbox-waiting").getByTestId("notification");
   await expect(waiting).toHaveCount(2);
   await expect(waiting.nth(0)).toHaveAttribute("data-decision-id", String(second));

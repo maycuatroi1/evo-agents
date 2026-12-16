@@ -32,18 +32,16 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { browserApi } from "@/lib/api/browser";
 import { brandingQuery } from "@/lib/hub-settings";
 import { whoamiQuery } from "@/lib/queries";
-import { cn } from "@/lib/utils";
 
+import { CountDot, CountMarks } from "./count-marks";
 import { FleetLine } from "./fleet-line";
 import {
-  countText,
   HOME_NAV,
   homeActive,
   HUB_NAV,
   isActive,
   NAV_GROUPS,
   NAV_GROUPS_OPEN,
-  type NavCount,
   type NavGroup,
   navRows,
   useNavShown,
@@ -54,45 +52,15 @@ import { fitMenu, foldCounts, MENU_MAX, type NavLink } from "./nav-links";
 import { useProjectMenu } from "./project-menu";
 import { ProjectSwitcher, useSelectedProject } from "./project-switcher";
 import { NAV_SHORTCUTS, ShortcutKeys } from "./shortcuts";
+import { UnreadChatsMenu } from "./unread-chats";
 import { UserMenu } from "./user-menu";
-
-const COUNT_TONE: Record<NavCount, string> = {
-  openDecisions: "bg-attention-soft text-attention",
-  activeRuns: "bg-running-soft text-running",
-  unreadChats: "bg-attention-soft text-attention",
-};
-const COUNT_DOT: Record<NavCount, string> = {
-  openDecisions: "bg-attention-solid",
-  activeRuns: "bg-running",
-  unreadChats: "bg-attention-solid",
-};
-
-function CountMarks({ count, value, testId }: { count: NavCount; value: number; testId: string }) {
-  return (
-    <>
-      <span
-        aria-hidden="true"
-        data-testid={testId}
-        className={cn(
-          "inline-flex h-4.5 min-w-4.5 shrink-0 items-center justify-center rounded-full px-1.25 text-[11px] leading-none font-medium tabular-nums group-data-[collapsible=icon]:hidden",
-          COUNT_TONE[count],
-        )}
-      >
-        {countText(value)}
-      </span>
-      <span
-        aria-hidden="true"
-        className={cn("absolute top-1 right-1 hidden size-1.5 rounded-full group-data-[collapsible=icon]:block", COUNT_DOT[count])}
-      />
-    </>
-  );
-}
 
 function NavItem({ link, onNavigate }: { link: NavLink; onNavigate: () => void }) {
   const t = useTranslations("nav");
   const { count, value } = link;
   const shown = count !== undefined && value !== null && value > 0 ? value : null;
   const name = count !== undefined && shown !== null ? `${link.name}, ${t(`counts.${count}`, { count: shown })}` : undefined;
+  const byChat = count === "unreadChats";
   return (
     <SidebarMenuItem>
       <SidebarMenuButton asChild isActive={link.active} tooltip={link.name}>
@@ -102,7 +70,7 @@ function NavItem({ link, onNavigate }: { link: NavLink; onNavigate: () => void }
           aria-label={name}
           onClick={onNavigate}
           data-testid={link.testId}
-          className="relative"
+          className={byChat && shown !== null ? "relative pr-10" : "relative"}
         >
           {link.icon}
           <span className="min-w-0 flex-1 truncate">{link.name}</span>
@@ -112,9 +80,12 @@ function NavItem({ link, onNavigate }: { link: NavLink; onNavigate: () => void }
               className="hidden group-data-[collapsible=icon]:hidden! md:group-hover/menu-item:inline-flex md:group-has-[:focus-visible]/menu-item:inline-flex"
             />
           ) : null}
-          {count !== undefined && shown !== null ? <CountMarks count={count} value={shown} testId={`${link.testId}-count`} /> : null}
+          {count !== undefined && shown !== null ? (
+            byChat ? <CountDot count={count} /> : <CountMarks count={count} value={shown} testId={`${link.testId}-count`} />
+          ) : null}
         </Link>
       </SidebarMenuButton>
+      {byChat && shown !== null ? <UnreadChatsMenu value={shown} testId={link.testId} onNavigate={onNavigate} /> : null}
     </SidebarMenuItem>
   );
 }

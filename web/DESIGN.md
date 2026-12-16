@@ -587,7 +587,10 @@ Shared pieces built on them:
   hides a number. Inbox counts the decisions
   and the Curator's proposals waiting for the visitor's answer in `attention`, Runs the project's active runs in
   `running` (`nav-counts.ts`, through the same queries as the bell and the runs pages); a count is a round pill drawn for the eye, said in words to screen
-  readers after the label, hidden at zero, and a dot on the icon when the sidebar is folded. The fleet line
+  readers after the label, hidden at zero, and a dot on the icon when the sidebar is folded. The unread chat count
+  (Home, Chats) is a button of its own beside the link (`unread-chats.tsx`): it opens Unread by chat, the six chats
+  with the most unread messages (each a link to the chat, its count in a pill), then the settle chats as one row and
+  the rest as "N more chats", both linking to `/chats`. The fleet line
   (`fleet-line.tsx`) reads `GET /v1/machines` like the Machines view and links there: "2 machines, 1 run" with no
   dot while nothing is wrong (a `running` dot while a run is held), "1 machine needs you, 2 of 3 online" with an
   `attention` dot once a machine is in a state a person acts on, "No machine online, 3 registered" with a `danger`
@@ -1529,8 +1532,11 @@ Shared pieces built on them:
   region says how many arrived when the number grows. The Inbox (`/inbox`, also at the top of the sidebar) lists the
   member's notifications 50 a page, refreshed every 10 seconds: the decisions and proposals still open first under
   "Waiting for your answer", as cards with their answer, then the notices and the decisions answered, expired or
-  cancelled, newest first, as rows (`notification-row.tsx`). The toolbar is one line with no card around it
-  (`inbox-toolbar.tsx`): a search of titles and bodies (`q`, with `/`), the facets for unread, kind and who handles it
+  cancelled, newest first, as rows (`notification-row.tsx`). The header's counts (`inbox-counts.tsx`): unread, then
+  each kind that waits (run questions, proposals, items to decide) as an `attention` pill that links to the Inbox
+  filtered to that kind (`/inbox?kind=item`), so a number always leads to the rows behind it. The toolbar is one line
+  with no card around it (`inbox-toolbar.tsx`): a search of titles and bodies (`q`, with `/`), the facets for unread,
+  kind (Run questions, Notices, Proposals, Items to decide) and who handles it
   (`handler`: Anyone, Orchestrator, Waits on a person), and the project
   as a select, since a member of many projects would get a wall of chips; all of it lives in the URL like the runs
   page's, and a filter by run (`run`, set from a run's row) shows as a chip that clears it. The rows group by day of the

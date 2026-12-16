@@ -234,6 +234,11 @@
       "activeRuns": "{count, plural, other {# run đang hoạt động}}",
       "unreadChats": "{count, plural, other {# tin chat chưa đọc}}"
     },
+    "unread": {
+      "title": "Chưa đọc theo chat",
+      "settle": "{count, plural, other {# chat chốt}}",
+      "more": "{count, plural, other {# chat khác}}"
+    },
     "fleet": {
       "need": "<b>{count, plural, other {# máy cần bạn}}</b>, {online} trên {total} online",
       "machines": "<b>{total, plural, other {# máy}}</b>, {runs, plural, other {# run}}",
@@ -8409,7 +8414,7 @@
     "title": "Inbox",
     "listTitle": "Thông báo",
     "unreadCount": "{count, plural, =0 {Không có mục chưa đọc} other {# chưa đọc}}",
-    "openCount": "{count, plural, other {# quyết định chờ bạn}}",
+    "openCount": "{count, plural, other {# câu hỏi của run chờ bạn}}",
     "markAll": "Đánh dấu tất cả đã đọc",
     "markShown": "Đánh dấu các mục này đã đọc",
     "markedAll": "{count, plural, =0 {Không còn thông báo nào chưa đọc} other {Đã đánh dấu # thông báo là đã đọc}}",
@@ -8431,12 +8436,12 @@
       "unread": "Chưa đọc",
       "kind": "Loại",
       "allKinds": "Mọi loại",
-      "decisions": "Quyết định",
+      "decisions": "Câu hỏi của run",
       "notices": "Thông báo",
       "project": "Dự án",
       "allProjects": "Mọi dự án",
       "proposals": "Đề xuất",
-      "items": "Cần quyết định",
+      "items": "Việc chờ quyết định",
       "search": "Tìm thông báo",
       "searchPlaceholder": "Tìm trong tiêu đề và nội dung",
       "clearSearch": "Xoá ô tìm",

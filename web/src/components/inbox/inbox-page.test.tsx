@@ -6,9 +6,10 @@ import { describe, expect, it, vi } from "vitest";
 import { createApiClient } from "@/lib/api/client";
 import { renderVi } from "@/test/render";
 
+import { InboxCounts } from "./inbox-counts";
 import { InboxList } from "./inbox-page";
 import type { InboxFilters } from "./model";
-import type { Notification, NotificationList } from "./queries";
+import type { Notification, NotificationCount, NotificationList } from "./queries";
 
 vi.mock("@/lib/api/browser", () => ({
   browserApi: () => createApiClient({ baseUrl: "http://hub.test", fetch: async () => Response.json({ detail: "not found" }, { status: 404 }) }),
@@ -90,5 +91,17 @@ describe("the Waiting group of the Inbox", () => {
     show(75, 4, { ...FILTERS, project: "demo" });
     expect(screen.getByTestId("inbox-waiting")).toHaveTextContent("4");
     expect(screen.queryByTestId("inbox-waiting-more")).toBeNull();
+  });
+});
+
+describe("the counts in the Inbox's header", () => {
+  it("links each count of what waits to the kind filter that lists it", () => {
+    const counts = { unread: 3, open_decisions: 2, open_proposals: 0, open_items: 74, needs_you: 76, needs_you_unread: 3, waits: 0 };
+    renderVi(<InboxCounts counts={counts as NotificationCount} />);
+    expect(screen.getByTestId("inbox-open-items")).toHaveAttribute("href", "/inbox?kind=item");
+    expect(screen.getByTestId("inbox-open-items")).toHaveTextContent("74 việc chờ bạn quyết định");
+    expect(screen.getByTestId("inbox-open-count")).toHaveAttribute("href", "/inbox?kind=decision");
+    expect(screen.queryByTestId("inbox-open-proposals")).toBeNull();
+    expect(screen.getByTestId("inbox-unread-count")).not.toHaveAttribute("href");
   });
 });

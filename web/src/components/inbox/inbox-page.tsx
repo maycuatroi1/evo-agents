@@ -1,7 +1,7 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { Bell, CheckCheck, Inbox, Lightbulb, MessageCircleQuestionMark, SearchX, Signpost } from "lucide-react";
+import { CheckCheck, Inbox, SearchX } from "lucide-react";
 import type { Route } from "next";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useTimeZone, useTranslations } from "next-intl";
@@ -13,12 +13,12 @@ import { usePagedQuery } from "@/components/admin/use-paged-query";
 import { PageHeader } from "@/components/shell/page-header";
 import { QueryView } from "@/components/states/query-view";
 import { EmptyState, TableSkeleton } from "@/components/states/states";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { browserApi } from "@/lib/api/browser";
 import type { ApiErrorInfo } from "@/lib/api/errors";
 
 import { DecisionSheet } from "./decision-sheet";
+import { InboxCounts } from "./inbox-counts";
 import { useInboxViewer, useMarkRead, useMarkUnread, useReadFailure } from "./hooks";
 import {
   groupInbox,
@@ -162,34 +162,7 @@ export function InboxPage({
     <>
       <PageHeader
         title={t("title")}
-        tags={
-          counts ? (
-            <>
-              <Badge variant={counts.unread > 0 ? "info" : "secondary"} data-testid="inbox-unread-count" data-count={counts.unread}>
-                <Bell aria-hidden="true" />
-                {t("unreadCount", { count: counts.unread })}
-              </Badge>
-              {counts.open_decisions > 0 ? (
-                <Badge variant="warning" data-testid="inbox-open-count" data-count={counts.open_decisions}>
-                  <MessageCircleQuestionMark aria-hidden="true" />
-                  {t("openCount", { count: counts.open_decisions })}
-                </Badge>
-              ) : null}
-              {(counts.open_proposals ?? 0) > 0 ? (
-                <Badge variant="warning" data-testid="inbox-open-proposals" data-count={counts.open_proposals}>
-                  <Lightbulb aria-hidden="true" />
-                  {t("openProposals", { count: counts.open_proposals })}
-                </Badge>
-              ) : null}
-              {(counts.open_items ?? 0) > 0 ? (
-                <Badge variant="warning" data-testid="inbox-open-items" data-count={counts.open_items}>
-                  <Signpost aria-hidden="true" />
-                  {t("openItems", { count: counts.open_items })}
-                </Badge>
-              ) : null}
-            </>
-          ) : null
-        }
+        tags={counts ? <InboxCounts counts={counts} /> : null}
         actions={
           <>
             <TelegramButton />
