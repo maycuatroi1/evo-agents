@@ -11,7 +11,7 @@ if not pg.DSN:
     pytest.skip(pg.SKIP_REASON, allow_module_level=True)
 
 import psycopg
-from sqlalchemy import func, insert, literal, select
+from sqlalchemy import func, insert, literal, null, select
 
 from evo_agents.hub.migrate import migrate
 from evo_agents.hub.server.collect import compute_figures
@@ -324,8 +324,8 @@ def test_schema_0061_takes_the_two_lenses_and_going_back_deletes_what_they_wrote
     assert again.status_code == 201, again.text
 
 
-def add_spend(db, run_id: int, session: str, usd: float | None, estimated: float | None = None) -> None:
-    values = {"reported_usd": usd, "estimated_usd": estimated}
+def add_spend(db, run_id: int, session: str, usd: float | None, estimated: float | None = None, **tokens) -> None:
+    values = {"reported_usd": usd, "estimated_usd": estimated, **tokens}
     sql(
         db,
         insert(tables.run_spend).values(run_id=run_id, session=session, model="opus", reports=1, ends={}, **values),
@@ -348,3 +348,23 @@ def test_a_resumed_run_costs_its_own_share_and_a_run_without_ledger_rows_keeps_i
         f"run:{busy.shipped_run}": 0.6,
     }
     assert {entry["kind"]: entry["cost_usd"] for entry in runs["by_kind"]} == {"step": 2.3}
+
+
+def test_a_parked_run_without_usage_takes_its_tokens_from_run_spend(busy):
+    db = busy.db
+    parked = ended_run(busy, SHIPPED, null(), hours=2)
+    kept = ended_run(busy, SHIPPED, {"input_tokens": 7, "output_tokens": 3}, hours=1)
+    add_spend(
+        db, parked, "sess-a", 1.5, input_tokens=10, output_tokens=20, cache_read_tokens=300, cache_write_tokens=40
+    )
+    add_spend(db, parked, "sess-b", 0.5, input_tokens=1, output_tokens=2, cache_read_tokens=30, cache_write_tokens=4)
+    add_spend(db, kept, "sess-c", 0.25, input_tokens=1000, output_tokens=1000)
+    held_review(busy)
+    ((figures,),) = sql(db, select(tables.curator_figures.c.figures))
+    runs = figures["runtime"]["runs"]
+    heaviest = {entry["run"]: entry for entry in runs["heaviest"]}
+    assert heaviest[f"run:{parked}"]["tokens"] == 407
+    assert heaviest[f"run:{parked}"]["cost_usd"] == 2.0
+    assert heaviest[f"run:{kept}"]["tokens"] == 10
+    assert runs["tokens"]["cache_read"] >= 330
+    assert runs["counted"] == runs["priced"]

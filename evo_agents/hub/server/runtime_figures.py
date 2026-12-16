@@ -16,6 +16,12 @@ from evo_agents.hub.sessions.facets import core as facets
 from evo_agents.hub.tables import core as tables
 
 RUN_PARTS = ("context", "compactions", "compaction", "tools", "hooks")
+SPEND_USAGE = {
+    "input_tokens": "input_tokens",
+    "output_tokens": "output_tokens",
+    "cache_read_tokens": "cache_read_input_tokens",
+    "cache_write_tokens": "cache_creation_input_tokens",
+}
 MAX_PR_CHARS = 500
 
 
@@ -28,13 +34,17 @@ def _session_item(session: Session) -> Item:
 async def _runs(conn: AsyncConnection, ended: tuple) -> list[Item]:
     r, f, p = tables.runs, tables.session_facets, tables.run_spend
     own = (
-        select(p.c.run_id, func.sum(func.coalesce(p.c.reported_usd, p.c.estimated_usd)).label("own_usd"))
+        select(
+            p.c.run_id,
+            func.sum(func.coalesce(p.c.reported_usd, p.c.estimated_usd)).label("own_usd"),
+            *(func.sum(p.c[column]).label(column) for column in SPEND_USAGE),
+        )
         .group_by(p.c.run_id)
         .subquery()
     )
     parts = [f.c.body[name].label(name) for name in RUN_PARTS]
     rows = await conn.execute(
-        select(r.c.id, r.c.kind, r.c.plan_id, r.c.usage, own.c.own_usd, *parts)
+        select(r.c.id, r.c.kind, r.c.plan_id, r.c.usage, own, *parts)
         .select_from(
             r.outerjoin(f, (f.c.run_id == r.c.id) & (f.c.kind == "run")).outerjoin(own, own.c.run_id == r.c.id)
         )
@@ -48,11 +58,17 @@ async def _runs(conn: AsyncConnection, ended: tuple) -> list[Item]:
             {name: getattr(row, name) for name in RUN_PARTS},
             kind=row.kind,
             plan_id=row.plan_id,
-            usage=row.usage if isinstance(row.usage, dict) else None,
+            usage=row.usage if isinstance(row.usage, dict) else _spent_usage(row),
             own_usd=None if row.own_usd is None else float(row.own_usd),
         )
         for row in rows
     ]
+
+
+def _spent_usage(row) -> dict | None:
+    if row.run_id is None:
+        return None
+    return {key: int(getattr(row, column) or 0) for column, key in SPEND_USAGE.items()}
 
 
 def _in_span(value, since: datetime, until: datetime) -> datetime | None:
