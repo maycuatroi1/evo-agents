@@ -30,7 +30,7 @@ from evo_agents.hub.tables import core as tables
 from evo_agents.hub.worker import queue
 from tests.hub.live import bearer, sql
 from tests.hub.s3 import put_presigned
-from tests.hub.test_digest import SESSION, said, session_lines
+from tests.hub.test_digest import SESSION, codex_import, said, session_lines
 from tests.hub.test_hooks import live_project, machine
 from tests.hub.test_migrate import move_to
 from tests.hub.test_plans import registration
@@ -415,6 +415,7 @@ def laptop(hub_db, tmp_path, url: str) -> SimpleNamespace:
     main = write(projects / slug(root) / f"{SESSION}.jsonl", claude_lines(token))
     sub = write(projects / slug(root) / SESSION / "subagents" / "agent-a1.jsonl", [said("subagent work", 3)])
     codex = write(home / ".codex" / "sessions" / "2026" / "10" / "08" / "rollout-a.jsonl", codex_rollout(str(root)))
+    write(home / ".codex" / "sessions" / "2026" / "10" / "08" / "rollout-b.jsonl", codex_import(str(root)))
     write(projects / slug(home / "scratch") / f"{OTHER_SESSION}.jsonl", session_lines())
     return SimpleNamespace(home=home, root=root, token=token, main=main, sub=sub, codex=codex, admin=admin)
 
@@ -448,7 +449,8 @@ def test_backfill_sends_every_transcript_of_the_machine_once_and_a_second_run_se
         dry = report(evo(m.home, "sessions", "backfill", "--dry-run", "--json"))
         assert (dry["dry_run"], dry["sessions"], dry["transcripts"], dry["missing"]) == (True, 2, 3, 3)
         assert dry["missing_ended"] == 0 and dry["uploaded"]["parts"] == 0
-        assert dry["skipped"] == {"of no hub project": 1} and held_on_hub(hub_db) == {}
+        assert dry["skipped"] == {"imported into Codex from another agent": 1, "of no hub project": 1}
+        assert held_on_hub(hub_db) == {}
 
         sent = report(evo(m.home, "sessions", "backfill", "--json"))
         assert (sent["missing"], sent["complete"], sent["uploaded"]["parts"], sent["uploaded"]["transcripts"]) == (
@@ -470,6 +472,7 @@ def test_backfill_sends_every_transcript_of_the_machine_once_and_a_second_run_se
 
         second = report(evo(m.home, "sessions", "backfill", "--json"))
         assert (second["uploaded"]["parts"], second["missing"], second["complete"]) == (0, 0, 3)
+        assert second["skipped"]["imported into Codex from another agent"] == 1
         (m.home / ".evo" / "hub" / "transcripts" / local.STATE_FILE).unlink()
         lost = report(evo(m.home, "sessions", "backfill", "--project", "demo", "--json"))
         assert (lost["uploaded"]["parts"], lost["complete"]) == (0, 3), "a machine that lost its state sends nothing"

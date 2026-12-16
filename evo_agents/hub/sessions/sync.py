@@ -141,6 +141,9 @@ class Sync:
                 continue
             if self.report.project is not None and project != self.report.project:
                 continue
+            if item.runtime == local.CODEX and self._imported(item):
+                self.report.skipped["imported into Codex from another agent"] += 1
+                continue
             by_project.setdefault(project, []).append(item)
             self.report.sessions.add((project, item.session_id))
             self.report.transcripts += 1
@@ -148,6 +151,18 @@ class Sync:
         for project, items in by_project.items():
             self.report._project(project)["sessions"] = len({item.session_id for item in items})
         return by_project
+
+    def _imported(self, item: local.Found) -> bool:
+        entry = self.state.get(item)
+        if entry.get("imported") and (entry.get("size"), entry.get("mtime")) == (item.size, item.mtime):
+            return True
+        try:
+            imported = local.codex_imported(item.path)
+        except (OSError, local.Unreadable):
+            return False
+        if imported:
+            self.state.put(item, imported=True)
+        return imported
 
     def _held(self, project: str, sessions: set[str]) -> dict[tuple[str, str], dict]:
         found: dict[tuple[str, str], dict] = {}

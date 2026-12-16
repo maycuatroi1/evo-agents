@@ -323,6 +323,32 @@ def codex_rollout() -> list[dict]:
     ]
 
 
+IMPORTED_SESSION = "01a12c1d-0000-7000-8000-00000000000a"
+OWN_TURN = "01a12c1d-0000-7000-8000-0000000000aa"
+
+
+def turn_of(turn: str, second: int, kind: str = "AgentMessage", text: str = "") -> dict:
+    found = {"type": kind, "id": f"item-{second}", "content": [{"type": "Text", "text": text}]}
+    return cx("event_msg", {"type": "item_completed", "turn_id": turn, "item": found}, second)
+
+
+def codex_import(cwd: str = "/work/proj", session: str = IMPORTED_SESSION) -> list[dict]:
+    first = "external-import-turn-1"
+    return [
+        cx(CODEX_META, {"session_id": session, "id": session, "cwd": cwd, "originator": "Codex Desktop"}, 0),
+        cx("event_msg", {"type": "task_started", "turn_id": first}, 0),
+        turn_of(first, 1, "UserMessage", "Run the tests."),
+        turn_of(first, 2, text='[external_agent_tool_call: Bash]\ninput: {"command": "make test"}'),
+        turn_of(first, 3, text="[external_agent_tool_result]\n3 passed\n[/external_agent_tool_result]"),
+        cx("event_msg", {"type": "task_complete", "turn_id": first}, 3),
+        turn_of("external-import-turn-2", 4, text="All tests pass."),
+    ]
+
+
+def codex_import_continued() -> list[dict]:
+    return [*codex_import(), cx("turn_context", {"turn_id": OWN_TURN, "model": "gpt-6"}, 5), turn_of(OWN_TURN, 6)]
+
+
 def test_build_reads_a_codex_rollout_to_the_same_digest_shape(tmp_path):
     found = build(write_transcript(tmp_path / "rollout.jsonl", codex_rollout()), "/work/proj")
     assert found is not None

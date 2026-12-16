@@ -12,6 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 from evo_agents.hub.curator import review
 from evo_agents.hub.server.project_registry.models.projects import ProjectAccess
 from evo_agents.hub.sessions.facets import core as facets
+from evo_agents.hub.sessions.facets.job import not_imported
 from evo_agents.hub.tables import core as tables
 
 MAX_SESSIONS = 1000
@@ -102,7 +103,7 @@ def _session_facets(project_id: int, since: datetime, until: datetime):
     return (
         select(f.c.session_id, f.c.source, f.c.label, f.c.at, f.c.body["messages"].label("messages"))
         .add_columns(f.c.body["model"].label("model"), *_fields(f.c.body))
-        .where(f.c.project_id == project_id, f.c.kind == "session", f.c.body.is_not(None))
+        .where(f.c.project_id == project_id, f.c.kind == "session", f.c.body.is_not(None), not_imported(f))
         .where(f.c.at >= since, f.c.at < until)
         .order_by(f.c.at.desc(), f.c.session_id)
         .limit(MAX_SESSIONS)
@@ -343,7 +344,7 @@ def _history(project_id: int, until: datetime):
         select(f.c.kind, f.c.label, f.c.at, f.c.user_id, f.c.summary, r.c.kind.label("run_kind"), r.c.plan_id)
         .add_columns(local.label("counted_elsewhere"))
         .select_from(f.outerjoin(r, r.c.id == f.c.run_id))
-        .where(f.c.project_id == project_id, f.c.body.is_not(None), f.c.at < until)
+        .where(f.c.project_id == project_id, f.c.body.is_not(None), not_imported(f), f.c.at < until)
         .order_by(f.c.at, f.c.id)
     )
 

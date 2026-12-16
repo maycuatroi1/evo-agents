@@ -2,6 +2,7 @@ import hashlib
 import json
 from datetime import UTC, datetime, timedelta
 from functools import partial
+from types import SimpleNamespace
 
 import pytest
 
@@ -16,10 +17,13 @@ from sqlalchemy import delete, func, select, update
 from evo_agents.hub import jobs
 from evo_agents.hub.blobs.core import BlobStoreUnavailable
 from evo_agents.hub.curator import review as review_model
+from evo_agents.hub.server import facet_figures
 from evo_agents.hub.server.collect import compute_figures
+from evo_agents.hub.server.core_plugin_api.repository import decision as plugin_rows
 from evo_agents.hub.server.curator.service.shift import owner_access
+from evo_agents.hub.server.history import repository as history_rows
 from evo_agents.hub.sessions.facets import core as facets
-from evo_agents.hub.sessions.facets.job import analyze_facets, fingerprint
+from evo_agents.hub.sessions.facets.job import analyze_facets, coverage, fingerprint
 from evo_agents.hub.tables import core as tables
 from evo_agents.hub.worker import queue
 from tests.hub.live import sql
@@ -29,7 +33,7 @@ from tests.hub.test_curator import (
     night,  # noqa: F401 (a fixture)
 )
 from tests.hub.test_curator import PROJECT as NIGHT_PROJECT
-from tests.hub.test_digest import FAILED_TEST, said, session_lines
+from tests.hub.test_digest import FAILED_TEST, IMPORTED_SESSION, codex_import, said, session_lines
 from tests.hub.test_local_runs import path as local_path
 from tests.hub.test_local_runs import registered
 from tests.hub.test_migrate import move_to
@@ -129,6 +133,42 @@ def test_the_job_analyzes_a_transcript_once_and_again_when_it_grows_or_the_versi
     assert analyzed(hub.client, later(hub.db)) == {"transcript": 1}, "a new version of the facet"
     assert session_facet_of(hub.db)["version"] == newer
     assert analyzed(hub.client, later(hub.db)) == {}
+
+
+def read_facets(hub, *reads) -> tuple[list, dict]:
+    engine = hub.client.app.state.engine
+    since, until = datetime(2026, 1, 1, tzinfo=UTC), datetime(2027, 1, 1, tzinfo=UTC)
+
+    async def run() -> tuple[list, dict]:
+        async with engine.connect() as conn:
+            projects = tables.projects
+            project_id = (await conn.execute(select(projects.c.id).where(projects.c.name == PROJECT))).scalar_one()
+            access = await owner_access(conn, user_of(hub.db, "owner"), "owner", PROJECT)
+            found = {
+                "eligible": await history_rows.eligible_facets(conn, project_id),
+                "listed": await history_rows.facet_rows(conn, project_id, "session", None, None, None, None),
+                "corrections": await plugin_rows.session_facets(conn, project_id, since, until, 10),
+            }
+            figures = await facet_figures.sessions_of(conn, access, since, until, None)
+            found["figures"] = [SimpleNamespace(session_id=row.session) for row in figures]
+            counted = await coverage(conn, project_id)
+            return [sorted(row.session_id for row in found[name]) for name in reads], counted
+
+    return hub.client.portal.call(run)
+
+
+def test_a_codex_session_imported_from_another_agent_is_left_out_of_what_reads_the_facets(hub):
+    own = transcript(hub.tmp_path)
+    assert statuses(send(hub, "owner", parts_of(hub, own))) == ["stored"]
+    imported = transcript(hub.tmp_path, codex_import(), name="rollout-import.jsonl")
+    assert statuses(send(hub, "owner", parts_of(hub, imported, session=IMPORTED_SESSION))) == ["stored"]
+    assert analyzed(hub.client, later(hub.db)) == {"transcript": 2}
+    assert session_facet_of(hub.db, IMPORTED_SESSION)["body"]["imported"] is True
+    assert session_facet_of(hub.db)["body"]["imported"] is False
+    reads = ("eligible", "listed", "corrections", "figures")
+    sessions, counted = read_facets(hub, *reads)
+    assert sessions == [[SESSION]] * len(reads)
+    assert (counted["sessions"], counted["analyzed"]) == (1, 1)
 
 
 def test_a_blob_store_that_does_not_answer_fails_the_attempt_and_the_job_tries_again_later(hub, monkeypatch):

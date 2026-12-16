@@ -130,6 +130,10 @@ def _due(f, now: datetime):
     return or_(f.c.retry_at.is_(None), f.c.retry_at <= now)
 
 
+def not_imported(f):
+    return f.c.body[facets.IMPORTED].as_boolean().is_not(True)
+
+
 def _session_join(f, project_id, session_id):
     return and_(f.c.kind == "session", f.c.project_id == project_id, f.c.session_id == session_id)
 
@@ -476,9 +480,9 @@ async def coverage(conn: AsyncConnection, project_id: int) -> dict:
     )
     sessions = (
         await conn.execute(
-            select(func.count().label("total"), func.count().filter(current).label("analyzed")).select_from(
-                live.outerjoin(f, _session_join(f, live.c.project_id, live.c.session_id))
-            )
+            select(func.count().label("total"), func.count().filter(current).label("analyzed"))
+            .select_from(live.outerjoin(f, _session_join(f, live.c.project_id, live.c.session_id)))
+            .where(not_imported(f))
         )
     ).one()
     ran = and_(f.c.body.is_not(None), f.c.version == facets.FACET_VERSION, f.c.fingerprint == _run_print(r))

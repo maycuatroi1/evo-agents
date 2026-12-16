@@ -4417,7 +4417,10 @@ sessions and files of each project, those the hub holds whole, those it misses, 
 those unchanged for more than an hour (`missing_ended`), which should be on the hub already. It looks in
 `$CLAUDE_CONFIG_DIR/projects` (else `~/.claude/projects`), every `~/.claude*/projects`, the projects directories a hook
 named, and `$CODEX_HOME` (else `~/.codex`) `sessions` and `archived_sessions`. A transcript deleted on the hub is not
-sent again.
+sent again. Nor is a Codex rollout that only imports another agent's session (Codex Desktop's import of a Claude Code
+session): every `turn_id` it names starts with `external-import-turn-`, and the hub holds that session from the agent
+that ran it. The sync counts it as skipped and keeps the answer in its state until the file changes; a rollout in which
+Codex took a turn of its own after the import is sent whole.
 
 Postgres holds the index (schema 0052): `session_transcripts`, a row per transcript file (session, `file` `main` or
 `subagents/...`, project, the member who sent it first, machine, runtime, directory, the project's label, bytes of the
@@ -4454,7 +4457,9 @@ session, the characters each source of context put into its main thread (`source
 file, its path (the home directory as `~/`), its type and its size (`loaded`), null for a Codex session, a run and a
 digest. Its lists keep the names
 and shapes of a digest's, so `session:ID:FIELD:INDEX` names an entry of a facet as it names one of a digest. The facet
-of a digest says null for what a digest does not hold.
+of a digest says null for what a digest does not hold. A Codex session whose every turn was imported from another
+agent says `imported: true` (`FACET_VERSION` 4): the history run, the clusters, the night's figures, `history_sessions`
+and the corrections of the decision API leave it out, since the same session counts once from the agent that ran it.
 
 Each pass, every 5 minutes and one at a time, takes up to 200 sessions and runs, the latest first, quiet for 10 minutes,
 and stops after 240 seconds; the next pass goes on. A facet is made again when its content changed (a session's
