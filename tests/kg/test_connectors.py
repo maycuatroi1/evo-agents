@@ -999,3 +999,22 @@ def test_harness_connector_reads_the_copies_without_a_hub_and_warns_when_the_hub
     plain = Harness(harness_dir, {"name": "h"})
     reader = hub_reader(lambda project: pytest.fail("asked the hub"))
     assert items_by_path(list(ConnectorRun(ConnectorContext("p", HARNESS, plain, plans=reader)))) == disk
+
+
+def test_git_commit_records_renames_below_the_default_similarity(tmp_path):
+    repo = make_repo(tmp_path / "app")
+    body = "".join(f"line {i} of the module\n" for i in range(10))
+    (repo / "a.py").write_text(body, newline="\n")
+    sh(repo, "add", "-A")
+    sh(repo, "commit", "-q", "-m", "add a")
+    (repo / "pkg").mkdir()
+    sh(repo, "mv", "a.py", "pkg/a.py")
+    (repo / "pkg/a.py").write_text(body.splitlines(True)[0] + "".join(f"new {i}\n" for i in range(9)) + body[-50:])
+    sh(repo, "add", "-A")
+    sh(repo, "commit", "-q", "-m", "move a")
+    sha = sh(repo, "rev-parse", "HEAD").strip()
+    commits = {m["props"]["sha"]: m["props"] for m in run_git(repo) if m["type"] == "item" and m["kind"] == "commit"}
+    assert commits[sha]["renames"] == [["a.py", "pkg/a.py"]]
+    assert all("renames" not in props for key, props in commits.items() if key != sha)
+    assert commits[sha]["files"] == 2
+    assert commits[sha]["paths"] == ["a.py", "pkg/a.py"]

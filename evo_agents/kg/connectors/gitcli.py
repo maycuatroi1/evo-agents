@@ -117,6 +117,23 @@ def last_change_times(repo: Path, commit: str) -> dict[str, str]:
     return times
 
 
+def renames(repo: Path, commit: str, since: str | None = None) -> dict[str, list[tuple[str, str]]]:
+    args = ["-c", "core.quotePath=false", "log", "-M30%", "--diff-filter=R", "--name-status"]
+    args += ["--diff-merges=first-parent", "--format=%x01%H", commit]
+    if since:
+        args.append(f"^{since}")
+    found: dict[str, list[tuple[str, str]]] = {}
+    sha = ""
+    for line in Clone(repo).text(*args).splitlines():
+        if line.startswith("\x01"):
+            sha = line[1:]
+            continue
+        fields = line.split("\t")
+        if sha and len(fields) == 3 and fields[0].startswith("R"):
+            found.setdefault(sha, []).append((fields[1], fields[2]))
+    return found
+
+
 def history(repo: Path, commit: str, since: str | None = None) -> list[dict]:
     # \x01 opens a commit, \x02 separates its fields, \x03 ends the message: the paths follow, a line each.
     args = ["-c", "core.quotePath=false", "log", "--format=%x01%H %P%x02%cI%x02%ae%x02%B%x03", "--name-only"]
@@ -129,6 +146,7 @@ def history(repo: Path, commit: str, since: str | None = None) -> list[dict]:
             records[-1] += "\x01" + piece
         else:
             records.append(piece)
+    moved = renames(repo, commit, since)
     found: list[dict] = []
     for record in records:
         head, _, listed = record.partition("\x03")
@@ -143,6 +161,7 @@ def history(repo: Path, commit: str, since: str | None = None) -> list[dict]:
                 "author_email": email.strip(),
                 "message": message.strip(),
                 "paths": paths,
+                "renames": moved.get(sha, []),
             }
         )
     return found

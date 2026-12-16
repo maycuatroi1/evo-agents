@@ -154,6 +154,13 @@ def commit_item(sid: str, repo_name: str, origin: str, commit: dict, exclude, al
         "files": len(paths),
         "paths": paths[:MAX_COMMIT_PATHS],
     }
+    moved = [
+        [old, new]
+        for old, new in commit.get("renames") or []
+        if not excluded(old, exclude, allow) and not excluded(new, exclude, allow)
+    ]
+    if moved:
+        props["renames"] = moved[:MAX_COMMIT_PATHS]
     if commit.get("author_email"):
         props["author_email"] = commit["author_email"]
     if len(commit["parents"]) > 1:
