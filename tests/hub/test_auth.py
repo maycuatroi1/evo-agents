@@ -275,7 +275,7 @@ def test_only_an_admin_can_grant(client, github, hub_db):
     changed = client.put(grant, json={"role": "writer", "max_level": "customer"}, headers=bearer(admin["token"]))
     assert changed.json()["created"] is False
     me = client.get("/v1/auth/whoami", headers=bearer(member["token"])).json()
-    assert me["grants"] == [{"project": "demo", "role": "writer", "max_level": "customer", "sandboxed": False}]
+    assert me["grants"] == [{"project": "demo", "role": "writer", "max_level": "customer", "sandboxed": False, "archived": False}]
 
     assert client.delete(grant, headers=bearer(admin["token"])).status_code == 204
     assert client.delete(grant, headers=bearer(admin["token"])).status_code == 404
@@ -315,7 +315,7 @@ def test_a_grant_needs_a_registered_project_and_a_level_of_its_ladder(client, gi
     newbie = sign_in(client, github, "NewBie", 303)
     me = client.get("/v1/auth/whoami", headers=bearer(newbie["token"])).json()
     assert me["login"] == "NewBie" and me["grants"] == [
-        {"project": "custom", "role": "reader", "max_level": "closed", "sandboxed": False}
+        {"project": "custom", "role": "reader", "max_level": "closed", "sandboxed": False, "archived": False}
     ]
     users = {u["login"]: u for u in client.get("/v1/admin/users", headers=headers).json()}
     assert "newbie" not in users and users["NewBie"]["signed_in"] is True and users["NewBie"]["active_tokens"] == 1
@@ -342,8 +342,8 @@ def test_a_renamed_github_account_keeps_its_row_and_its_grants(client, github, h
         me = client.get("/v1/auth/whoami", headers=bearer(token)).json()
         assert me["login"] == "alicia"
         assert me["grants"] == [
-            {"project": "demo", "role": "writer", "max_level": "public", "sandboxed": False},
-            {"project": "other", "role": "reader", "max_level": "internal", "sandboxed": False},
+            {"project": "demo", "role": "writer", "max_level": "public", "sandboxed": False, "archived": False},
+            {"project": "other", "role": "reader", "max_level": "internal", "sandboxed": False, "archived": False},
         ]
     logins = sql(
         hub_db,
