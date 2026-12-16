@@ -483,12 +483,15 @@ versions they run), and `heartbeat`: the 1,440 minutes up to the current one, wh
 and missed (the current minute counts once it has a sample and is never missed), 96 `bars` of 15 minutes and the newest 20 `gaps` (runs of missed minutes, with `gap_count`). A
 minute with a sample had a heartbeat; one without, after the first sample the hub keeps, missed it; one before that
 was not recorded. `?worker=<id>` keeps the heartbeat to that worker's minutes (the worker page reads it so). `disk`
-also carries `headroom_gb`, and `engine_gb` and `engine_unused_gb` when the daemon reads its container engine: what
-`docker image prune --all --filter until=72h` can free. 404 when none of the caller's listed workers runs on it, or
+also carries `headroom_gb`, and `engine_gb` and `engine_unused_gb` when the daemon reads its container engine: the
+sizes and the reclaimable sizes of every row of `docker system df` (images, containers, volumes, build cache), so the
+unused part counts images of any age and is more than `docker image prune --all --filter until=72h` frees. 404 when none of the caller's listed workers runs on it, or
 `worker` is not one of them.
 
 `evo-agents worker machines [--json]` prints one line a machine, then what needs you; `--json` prints the answer of
 `GET /v1/machines` as it is. It needs `hub login` only.
+The skill `checking-worker-health` of the evo-hub plugin walks an agent through these states, the runs they hold back
+and the cleanup of a full disk.
 
 ### When a machine stops taking runs
 
