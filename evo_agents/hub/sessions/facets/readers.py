@@ -225,6 +225,7 @@ class CodexReader(FacetReader):
     def read(self, line: dict, file: str, number: int) -> None:
         at = timestamp(line.get("timestamp"))
         self.tally.moment(at)
+        self.tally.codex_turns.add(line)
         payload = self.part(line, "payload")
         kind = line.get("type")
         if kind == "turn_context":

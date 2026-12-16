@@ -19,7 +19,8 @@ from evo_agents.kg.budget import Budget
 from evo_agents.kg.rank import explore
 from evo_agents.kg.refs import UNCOVERED_MARK
 
-FACET_VERSION = 3
+FACET_VERSION = 4
+IMPORTED = "imported"
 KINDS = ("session", "run")
 SOURCES = ("transcript", "digest", "run_log", "events")
 WORK = "work"
@@ -493,6 +494,7 @@ class Tally:
         self.listed = False
         self.loaded: dict[str, list] = {}
         self.files: list[dict] = []
+        self.codex_turns = digest.CodexTurns()
         self._open: dict[str, tuple[str, str | None, datetime | None, str | None]] = {}
 
     def moment(self, at: datetime | None) -> None:
@@ -668,6 +670,7 @@ class Tally:
             "messages": min(self.messages, MAX_COUNT),
             "started_at": self.first.isoformat() if self.first else None,
             "ended_at": self.last.isoformat() if self.last else None,
+            IMPORTED: self.codex_turns.only_imported,
             **self._models(),
             "files": self.files,
             **self._tools(),

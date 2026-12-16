@@ -14,6 +14,7 @@ from evo_agents.hub.curator import history
 from evo_agents.hub.server.history.models import MAX_RUNS_LISTED, SCAN_HITS, SCAN_ROWS
 from evo_agents.hub.sessions import excerpts
 from evo_agents.hub.sessions import index as history_index
+from evo_agents.hub.sessions.facets.job import not_imported
 from evo_agents.hub.tables import core as tables
 
 HEADLINE = "MaxWords=35, MinWords=12, MaxFragments=2, FragmentDelimiter= ... , StartSel=«, StopSel=»"
@@ -52,7 +53,7 @@ def _eligible(f, r):
     )
     session = and_(f.c.kind == "session", f.c.source == "transcript", live)
     run = and_(f.c.kind == "run", r.c.kind.not_in(("local", "history", "probe", "evolve")))
-    return and_(f.c.body.is_not(None), or_(session, run))
+    return and_(f.c.body.is_not(None), not_imported(f), or_(session, run))
 
 
 def _facets(project_id: int, *where):
@@ -113,7 +114,7 @@ async def llm_facets(conn: AsyncConnection, project_id: int) -> list:
     query = (
         select(*columns, r.c.kind.label("run_kind"), r.c.plan_id)
         .select_from(f.outerjoin(r, r.c.id == f.c.run_id))
-        .where(f.c.project_id == project_id, _current(f))
+        .where(f.c.project_id == project_id, _current(f), not_imported(f))
         .order_by(f.c.at.desc().nulls_last(), f.c.id.desc())
     )
     return list((await conn.execute(query)).all())
@@ -256,7 +257,7 @@ async def facet_rows(conn: AsyncConnection, project_id: int, kind, since, until,
             held.label("held"),
         )
         .select_from(f.outerjoin(r, r.c.id == f.c.run_id).outerjoin(u, u.c.id == f.c.user_id))
-        .where(f.c.project_id == project_id, f.c.body.is_not(None))
+        .where(f.c.project_id == project_id, f.c.body.is_not(None), not_imported(f))
     )
     if kind is not None:
         query = query.where(f.c.kind == kind)

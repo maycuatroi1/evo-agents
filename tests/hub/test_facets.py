@@ -8,6 +8,8 @@ from tests.hub.test_digest import (
     USAGE,
     answered,
     at,
+    codex_import,
+    codex_import_continued,
     codex_rollout,
     item,
     result,
@@ -203,6 +205,13 @@ def test_a_codex_session_adds_up_the_tokens_of_its_threads():
     assert (tools["shell"]["calls"], tools["shell"]["errors"]) == (3, 1)
     assert body["kg"]["calls"] == 1 and body["kg"]["empty"] == 0, "a text that does not say 0 results is not empty"
     assert body["user_turns"] == ["Run the tests and fix what fails."] and body["cost_usd"] is None
+    assert body["imported"] is False
+
+
+def test_a_codex_session_imported_from_another_agent_is_marked_until_codex_takes_a_turn_of_its_own():
+    assert session_facet([("main", numbered(codex_import()))], "codex")["imported"] is True
+    assert session_facet([("main", numbered(codex_import_continued()))], "codex")["imported"] is False
+    assert session_facet([("main", numbered(session_lines()))], "claude-code")["imported"] is False
 
 
 def event(seq: int, what: str, second: int = 0, **body) -> dict:

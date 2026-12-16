@@ -68,6 +68,7 @@ CODEX_SHELL_TOOL = "shell"
 CODEX_PATCH_TOOL = "apply_patch"
 CODEX_SEARCH_TOOL = "web_search"
 CODEX_LC = ("-lc", "-c", "-ic")
+CODEX_IMPORTED_TURN = "external-import-turn-"
 CODEX_USAGE = {
     "output_tokens": "output_tokens",
     "cached_input_tokens": "cache_read_input_tokens",
@@ -326,6 +327,25 @@ class _Tally:
 
 def is_codex(line) -> bool:
     return isinstance(line, dict) and line.get("type") == CODEX_META
+
+
+class CodexTurns:
+    def __init__(self):
+        self.imported = 0
+        self.own = 0
+
+    def add(self, line) -> None:
+        payload = line.get("payload") if isinstance(line, dict) else None
+        turn = payload.get("turn_id") if isinstance(payload, dict) else None
+        if isinstance(turn, str) and turn:
+            if turn.startswith(CODEX_IMPORTED_TURN):
+                self.imported += 1
+            else:
+                self.own += 1
+
+    @property
+    def only_imported(self) -> bool:
+        return self.imported > 0 and self.own == 0
 
 
 def _codex_text(content) -> str:

@@ -9,6 +9,7 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncConnection
 
+from evo_agents.hub.sessions.facets.job import not_imported
 from evo_agents.hub.tables import core as tables
 
 
@@ -56,7 +57,7 @@ async def session_facets(conn: AsyncConnection, project_id: int, since: datetime
     """The facets of the project's sessions from ``since`` up to ``until``, newest first, at most ``count``."""
     f = tables.session_facets
     query = select(f.c.session_id, f.c.at, f.c.label, f.c.body).where(
-        f.c.project_id == project_id, f.c.kind == "session", f.c.at >= since, f.c.body.is_not(None)
+        f.c.project_id == project_id, f.c.kind == "session", f.c.at >= since, f.c.body.is_not(None), not_imported(f)
     )
     if until is not None:
         query = query.where(f.c.at < until)

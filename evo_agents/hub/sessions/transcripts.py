@@ -22,7 +22,7 @@ from pathlib import Path
 from evo_agents.hub.client import FILE_MODE, HubError, hub_dir, load_credentials
 from evo_agents.hub.memory.places import SLUG, claude_projects, slug
 from evo_agents.hub.redact import redact, redact_data
-from evo_agents.hub.sessions.digest import SESSION_ID, is_codex
+from evo_agents.hub.sessions.digest import SESSION_ID, CodexTurns, is_codex
 from evo_agents.infra.files import JsonFile, write_atomic
 from evo_agents.infra.lock import FileLock
 from evo_agents.infra.times import instant
@@ -58,6 +58,7 @@ OFF = frozenset({"0", "off", "false", "no"})
 SETTLE = 15
 SWEEP_EVERY = 3600.0
 CHUNK = 1 * MiB
+TURN_KEY = b'"turn_id"'
 
 
 class Unreadable(Exception):
@@ -246,6 +247,19 @@ def codex_session(path: Path, since: float | None = None) -> Found | None:
     session, thread, cwd = meta
     file = MAIN if thread == session else f"subagents/{thread}.jsonl"
     return Found(path, session, file, CODEX, slug(cwd) if cwd else None, cwd, stat.st_mtime, stat.st_size)
+
+
+def codex_imported(path: Path) -> bool:
+    turns = CodexTurns()
+    with open_source(path) as stream:
+        while not turns.own:
+            raw, _, ended = _line(stream)
+            if not ended:
+                break
+            if raw is not None and TURN_KEY in raw:
+                with contextlib.suppress(ValueError):
+                    turns.add(json.loads(raw))
+    return turns.only_imported
 
 
 def find_codex(root: Path, since: float | None = None) -> Iterator[Found]:

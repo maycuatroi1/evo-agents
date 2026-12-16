@@ -11,7 +11,16 @@ import pytest
 from evo_agents.hub.memory.places import slug
 from evo_agents.hub.sessions import transcripts
 from evo_agents.hub.sessions.transcripts import CLAUDE, CODEX, MAIN, OMITTED, Found, Queue, State, chain, read_part
-from tests.hub.test_digest import SESSION, answered, at, said, session_lines, tool_use
+from tests.hub.test_digest import (
+    SESSION,
+    answered,
+    at,
+    codex_import,
+    codex_import_continued,
+    said,
+    session_lines,
+    tool_use,
+)
 from tests.hub.test_redact import ANTHROPIC_KEY, HUB_TOKEN
 
 CODEX_SESSION = "01a12c1b-f58c-7672-acfc-cb7f35d3469a"
@@ -103,6 +112,15 @@ def test_a_rollout_without_a_thread_id_is_the_session_s_own(own_home):
     )
     (item,) = transcripts.find_all()
     assert (item.session_id, item.file) == (CODEX_SESSION, MAIN)
+
+
+def test_a_rollout_is_an_import_when_every_turn_it_names_came_from_another_agent(own_home):
+    imported = lines_of(own_home / "rollout-import.jsonl", codex_import())
+    continued = lines_of(own_home / "rollout-continued.jsonl", codex_import_continued())
+    own = rollout(own_home / "rollout-own.jsonl")
+    assert transcripts.codex_imported(imported)
+    assert not transcripts.codex_imported(continued), "a turn of Codex's own after the import keeps it"
+    assert not transcripts.codex_imported(own), "a rollout that names no turn is not an import"
 
 
 def zstd_available() -> bool:
