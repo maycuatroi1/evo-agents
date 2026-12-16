@@ -18520,6 +18520,401 @@
         "schema": "ProjectOpportunityShown"
       }
     },
+    "hub ops ack": {
+      "positionals": [
+        {
+          "name": "ref",
+          "metavar": "REF",
+          "value": "string",
+          "required": true,
+          "repeatable": false
+        }
+      ],
+      "options": [
+        {
+          "flags": [
+            "--project"
+          ],
+          "value": "string",
+          "required": true,
+          "repeatable": false
+        },
+        {
+          "flags": [
+            "--note"
+          ],
+          "value": "string",
+          "required": false,
+          "repeatable": false
+        },
+        {
+          "flags": [
+            "--json"
+          ],
+          "value": null,
+          "required": false,
+          "repeatable": false
+        }
+      ],
+      "json": {
+        "kind": "object",
+        "keys": [
+          "ref",
+          "site",
+          "alertname",
+          "service",
+          "instance",
+          "severity",
+          "state",
+          "summary",
+          "opened_at",
+          "updated_at",
+          "resolved_at",
+          "acknowledged_at",
+          "acknowledged_by",
+          "agent_runs",
+          "alerts",
+          "timeline",
+          "link"
+        ],
+        "schema": "OpsIncident"
+      }
+    },
+    "hub ops incidents": {
+      "positionals": [],
+      "options": [
+        {
+          "flags": [
+            "--project"
+          ],
+          "value": "string",
+          "required": true,
+          "repeatable": false
+        },
+        {
+          "flags": [
+            "--site"
+          ],
+          "value": "string",
+          "required": false,
+          "repeatable": false
+        },
+        {
+          "flags": [
+            "--state"
+          ],
+          "value": "string",
+          "required": false,
+          "repeatable": false,
+          "choices": [
+            "open",
+            "acknowledged",
+            "mitigated",
+            "resolved"
+          ]
+        },
+        {
+          "flags": [
+            "--all"
+          ],
+          "value": null,
+          "required": false,
+          "repeatable": false
+        },
+        {
+          "flags": [
+            "--json"
+          ],
+          "value": null,
+          "required": false,
+          "repeatable": false
+        }
+      ],
+      "json": {
+        "kind": "array",
+        "keys": [
+          "ref",
+          "site",
+          "alertname",
+          "service",
+          "instance",
+          "severity",
+          "state",
+          "summary",
+          "opened_at",
+          "updated_at",
+          "resolved_at",
+          "acknowledged_at",
+          "acknowledged_by",
+          "agent_runs"
+        ],
+        "schema": "OpsIncidentSummary"
+      }
+    },
+    "hub ops note": {
+      "positionals": [
+        {
+          "name": "ref",
+          "metavar": "REF",
+          "value": "string",
+          "required": true,
+          "repeatable": false
+        },
+        {
+          "name": "body",
+          "metavar": "TEXT",
+          "value": "string",
+          "required": true,
+          "repeatable": false
+        }
+      ],
+      "options": [
+        {
+          "flags": [
+            "--project"
+          ],
+          "value": "string",
+          "required": true,
+          "repeatable": false
+        },
+        {
+          "flags": [
+            "--state"
+          ],
+          "value": "string",
+          "required": false,
+          "repeatable": false,
+          "choices": [
+            "acknowledged",
+            "mitigated",
+            "resolved"
+          ]
+        },
+        {
+          "flags": [
+            "--needs-human"
+          ],
+          "value": null,
+          "required": false,
+          "repeatable": false
+        },
+        {
+          "flags": [
+            "--json"
+          ],
+          "value": null,
+          "required": false,
+          "repeatable": false
+        }
+      ],
+      "json": {
+        "kind": "object",
+        "keys": [
+          "ref",
+          "site",
+          "alertname",
+          "service",
+          "instance",
+          "severity",
+          "state",
+          "summary",
+          "opened_at",
+          "updated_at",
+          "resolved_at",
+          "acknowledged_at",
+          "acknowledged_by",
+          "agent_runs",
+          "alerts",
+          "timeline",
+          "link"
+        ],
+        "schema": "OpsIncident"
+      }
+    },
+    "hub ops resolve": {
+      "positionals": [
+        {
+          "name": "ref",
+          "metavar": "REF",
+          "value": "string",
+          "required": true,
+          "repeatable": false
+        },
+        {
+          "name": "body",
+          "metavar": "TEXT",
+          "value": "string",
+          "required": false,
+          "repeatable": false
+        }
+      ],
+      "options": [
+        {
+          "flags": [
+            "--project"
+          ],
+          "value": "string",
+          "required": true,
+          "repeatable": false
+        },
+        {
+          "flags": [
+            "--json"
+          ],
+          "value": null,
+          "required": false,
+          "repeatable": false
+        }
+      ],
+      "json": {
+        "kind": "object",
+        "keys": [
+          "ref",
+          "site",
+          "alertname",
+          "service",
+          "instance",
+          "severity",
+          "state",
+          "summary",
+          "opened_at",
+          "updated_at",
+          "resolved_at",
+          "acknowledged_at",
+          "acknowledged_by",
+          "agent_runs",
+          "alerts",
+          "timeline",
+          "link"
+        ],
+        "schema": "OpsIncident"
+      }
+    },
+    "hub ops show": {
+      "positionals": [
+        {
+          "name": "ref",
+          "metavar": "REF",
+          "value": "string",
+          "required": true,
+          "repeatable": false
+        }
+      ],
+      "options": [
+        {
+          "flags": [
+            "--project"
+          ],
+          "value": "string",
+          "required": true,
+          "repeatable": false
+        },
+        {
+          "flags": [
+            "--json"
+          ],
+          "value": null,
+          "required": false,
+          "repeatable": false
+        }
+      ],
+      "json": {
+        "kind": "object",
+        "keys": [
+          "ref",
+          "site",
+          "alertname",
+          "service",
+          "instance",
+          "severity",
+          "state",
+          "summary",
+          "opened_at",
+          "updated_at",
+          "resolved_at",
+          "acknowledged_at",
+          "acknowledged_by",
+          "agent_runs",
+          "alerts",
+          "timeline",
+          "link"
+        ],
+        "schema": "OpsIncident"
+      }
+    },
+    "hub ops site-token": {
+      "positionals": [
+        {
+          "name": "site",
+          "metavar": "SITE",
+          "value": "string",
+          "required": true,
+          "repeatable": false
+        }
+      ],
+      "options": [
+        {
+          "flags": [
+            "--project"
+          ],
+          "value": "string",
+          "required": true,
+          "repeatable": false
+        },
+        {
+          "flags": [
+            "--json"
+          ],
+          "value": null,
+          "required": false,
+          "repeatable": false
+        }
+      ],
+      "json": {
+        "kind": "object",
+        "keys": [
+          "site",
+          "token",
+          "url"
+        ],
+        "schema": "OpsSiteToken"
+      }
+    },
+    "hub ops sites": {
+      "positionals": [],
+      "options": [
+        {
+          "flags": [
+            "--project"
+          ],
+          "value": "string",
+          "required": true,
+          "repeatable": false
+        },
+        {
+          "flags": [
+            "--json"
+          ],
+          "value": null,
+          "required": false,
+          "repeatable": false
+        }
+      ],
+      "json": {
+        "kind": "array",
+        "keys": [
+          "code",
+          "title",
+          "heartbeat_at",
+          "heartbeat_age_seconds",
+          "heartbeat_minutes",
+          "silent",
+          "probes",
+          "open_incidents"
+        ],
+        "schema": "OpsSite"
+      }
+    },
     "hub org seat add": {
       "positionals": [
         {
@@ -33485,7 +33880,7 @@
     "openapi": "3.1.0",
     "info": {
       "title": "evo-agents hub",
-      "version": "0.86.0"
+      "version": "0.86.1"
     },
     "paths": {
       "/v1/health": {
@@ -85397,6 +85792,894 @@
                 "application/json": {
                   "schema": {
                     "$ref": "#/components/schemas/OkrImported"
+                  }
+                }
+              }
+            },
+            "401": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Unauthorized"
+            },
+            "403": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Forbidden"
+            },
+            "404": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Not Found"
+            },
+            "409": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Conflict"
+            },
+            "422": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Unprocessable Entity"
+            }
+          }
+        }
+      },
+      "/v1/x/ops/{project}/incidents": {
+        "get": {
+          "tags": [
+            "plugins"
+          ],
+          "summary": "List Incidents",
+          "description": "The project's incidents, newest first: those not resolved, or every one with all=true.",
+          "operationId": "list_incidents_v1_x_ops__project__incidents_get",
+          "parameters": [
+            {
+              "name": "project",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "pattern": "^[a-z0-9][a-z0-9-]{0,99}$",
+                "title": "Project"
+              }
+            },
+            {
+              "name": "site",
+              "in": "query",
+              "required": false,
+              "schema": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "pattern": "^[a-z0-9][a-z0-9_-]{0,39}$"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "one site's incidents",
+                "title": "Site"
+              },
+              "description": "one site's incidents"
+            },
+            {
+              "name": "state",
+              "in": "query",
+              "required": false,
+              "schema": {
+                "anyOf": [
+                  {
+                    "enum": [
+                      "open",
+                      "acknowledged",
+                      "mitigated",
+                      "resolved"
+                    ],
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "only incidents in this state",
+                "title": "State"
+              },
+              "description": "only incidents in this state"
+            },
+            {
+              "name": "all",
+              "in": "query",
+              "required": false,
+              "schema": {
+                "type": "boolean",
+                "description": "resolved incidents too",
+                "default": false,
+                "title": "All"
+              },
+              "description": "resolved incidents too"
+            },
+            {
+              "name": "render",
+              "in": "query",
+              "required": false,
+              "schema": {
+                "anyOf": [
+                  {
+                    "const": "text",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "text: the words `evo-agents hub ops` prints, as {text}, instead of the answer",
+                "title": "Render"
+              },
+              "description": "text: the words `evo-agents hub ops` prints, as {text}, instead of the answer"
+            }
+          ],
+          "responses": {
+            "200": {
+              "description": "Successful Response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/OpsIncidentSummary"
+                    },
+                    "title": "Response List Incidents V1 X Ops  Project  Incidents Get"
+                  }
+                }
+              }
+            },
+            "401": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Unauthorized"
+            },
+            "403": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Forbidden"
+            },
+            "404": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Not Found"
+            },
+            "409": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Conflict"
+            },
+            "422": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Unprocessable Entity"
+            }
+          }
+        }
+      },
+      "/v1/x/ops/{project}/incidents/{ref}": {
+        "get": {
+          "tags": [
+            "plugins"
+          ],
+          "summary": "Show Incident",
+          "description": "One incident with its alerts and its timeline.",
+          "operationId": "show_incident_v1_x_ops__project__incidents__ref__get",
+          "parameters": [
+            {
+              "name": "project",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "pattern": "^[a-z0-9][a-z0-9-]{0,99}$",
+                "title": "Project"
+              }
+            },
+            {
+              "name": "ref",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "pattern": "^[Oo][Pp][Ss]-[0-9]{1,9}$",
+                "description": "the incident, OPS-<n>",
+                "title": "Ref"
+              },
+              "description": "the incident, OPS-<n>"
+            },
+            {
+              "name": "render",
+              "in": "query",
+              "required": false,
+              "schema": {
+                "anyOf": [
+                  {
+                    "const": "text",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "text: the words `evo-agents hub ops` prints, as {text}, instead of the answer",
+                "title": "Render"
+              },
+              "description": "text: the words `evo-agents hub ops` prints, as {text}, instead of the answer"
+            }
+          ],
+          "responses": {
+            "200": {
+              "description": "Successful Response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/OpsIncident"
+                  }
+                }
+              }
+            },
+            "401": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Unauthorized"
+            },
+            "403": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Forbidden"
+            },
+            "404": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Not Found"
+            },
+            "409": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Conflict"
+            },
+            "422": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Unprocessable Entity"
+            }
+          }
+        }
+      },
+      "/v1/x/ops/{project}/incidents/{ref}/ack": {
+        "post": {
+          "tags": [
+            "plugins"
+          ],
+          "summary": "Ack Incident",
+          "description": "Acknowledge an open incident, which stops its reminders (writer).",
+          "operationId": "ack_incident_v1_x_ops__project__incidents__ref__ack_post",
+          "parameters": [
+            {
+              "name": "project",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "pattern": "^[a-z0-9][a-z0-9-]{0,99}$",
+                "title": "Project"
+              }
+            },
+            {
+              "name": "ref",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "pattern": "^[Oo][Pp][Ss]-[0-9]{1,9}$",
+                "description": "the incident, OPS-<n>",
+                "title": "Ref"
+              },
+              "description": "the incident, OPS-<n>"
+            },
+            {
+              "name": "render",
+              "in": "query",
+              "required": false,
+              "schema": {
+                "anyOf": [
+                  {
+                    "const": "text",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "text: the words `evo-agents hub ops` prints, as {text}, instead of the answer",
+                "title": "Render"
+              },
+              "description": "text: the words `evo-agents hub ops` prints, as {text}, instead of the answer"
+            }
+          ],
+          "requestBody": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/OpsAckIn"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "title": "Body"
+                }
+              }
+            }
+          },
+          "responses": {
+            "200": {
+              "description": "Successful Response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/OpsIncident"
+                  }
+                }
+              }
+            },
+            "401": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Unauthorized"
+            },
+            "403": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Forbidden"
+            },
+            "404": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Not Found"
+            },
+            "409": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Conflict"
+            },
+            "422": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Unprocessable Entity"
+            }
+          }
+        }
+      },
+      "/v1/x/ops/{project}/incidents/{ref}/notes": {
+        "post": {
+          "tags": [
+            "plugins"
+          ],
+          "summary": "Note Incident",
+          "description": "Add a note to the timeline, and move the incident to acknowledged, mitigated or resolved (writer).",
+          "operationId": "note_incident_v1_x_ops__project__incidents__ref__notes_post",
+          "parameters": [
+            {
+              "name": "project",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "pattern": "^[a-z0-9][a-z0-9-]{0,99}$",
+                "title": "Project"
+              }
+            },
+            {
+              "name": "ref",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "pattern": "^[Oo][Pp][Ss]-[0-9]{1,9}$",
+                "description": "the incident, OPS-<n>",
+                "title": "Ref"
+              },
+              "description": "the incident, OPS-<n>"
+            },
+            {
+              "name": "render",
+              "in": "query",
+              "required": false,
+              "schema": {
+                "anyOf": [
+                  {
+                    "const": "text",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "text: the words `evo-agents hub ops` prints, as {text}, instead of the answer",
+                "title": "Render"
+              },
+              "description": "text: the words `evo-agents hub ops` prints, as {text}, instead of the answer"
+            }
+          ],
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpsNoteIn"
+                }
+              }
+            }
+          },
+          "responses": {
+            "200": {
+              "description": "Successful Response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/OpsIncident"
+                  }
+                }
+              }
+            },
+            "401": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Unauthorized"
+            },
+            "403": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Forbidden"
+            },
+            "404": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Not Found"
+            },
+            "409": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Conflict"
+            },
+            "422": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Unprocessable Entity"
+            }
+          }
+        }
+      },
+      "/v1/x/ops/{project}/incidents/{ref}/resolve": {
+        "post": {
+          "tags": [
+            "plugins"
+          ],
+          "summary": "Resolve Incident",
+          "description": "Resolve the incident by hand, with what was done (writer); the same key firing within 30 minutes reopens it.",
+          "operationId": "resolve_incident_v1_x_ops__project__incidents__ref__resolve_post",
+          "parameters": [
+            {
+              "name": "project",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "pattern": "^[a-z0-9][a-z0-9-]{0,99}$",
+                "title": "Project"
+              }
+            },
+            {
+              "name": "ref",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "pattern": "^[Oo][Pp][Ss]-[0-9]{1,9}$",
+                "description": "the incident, OPS-<n>",
+                "title": "Ref"
+              },
+              "description": "the incident, OPS-<n>"
+            },
+            {
+              "name": "render",
+              "in": "query",
+              "required": false,
+              "schema": {
+                "anyOf": [
+                  {
+                    "const": "text",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "text: the words `evo-agents hub ops` prints, as {text}, instead of the answer",
+                "title": "Render"
+              },
+              "description": "text: the words `evo-agents hub ops` prints, as {text}, instead of the answer"
+            }
+          ],
+          "requestBody": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/OpsAckIn"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "title": "Body"
+                }
+              }
+            }
+          },
+          "responses": {
+            "200": {
+              "description": "Successful Response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/OpsIncident"
+                  }
+                }
+              }
+            },
+            "401": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Unauthorized"
+            },
+            "403": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Forbidden"
+            },
+            "404": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Not Found"
+            },
+            "409": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Conflict"
+            },
+            "422": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Unprocessable Entity"
+            }
+          }
+        }
+      },
+      "/v1/x/ops/{project}/sites": {
+        "get": {
+          "tags": [
+            "plugins"
+          ],
+          "summary": "List Sites",
+          "description": "Each site of the config: the age of its last Watchdog, its probes and its incidents not resolved.",
+          "operationId": "list_sites_v1_x_ops__project__sites_get",
+          "parameters": [
+            {
+              "name": "project",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "pattern": "^[a-z0-9][a-z0-9-]{0,99}$",
+                "title": "Project"
+              }
+            },
+            {
+              "name": "render",
+              "in": "query",
+              "required": false,
+              "schema": {
+                "anyOf": [
+                  {
+                    "const": "text",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "text: the words `evo-agents hub ops` prints, as {text}, instead of the answer",
+                "title": "Render"
+              },
+              "description": "text: the words `evo-agents hub ops` prints, as {text}, instead of the answer"
+            }
+          ],
+          "responses": {
+            "200": {
+              "description": "Successful Response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/OpsSite"
+                    },
+                    "title": "Response List Sites V1 X Ops  Project  Sites Get"
+                  }
+                }
+              }
+            },
+            "401": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Unauthorized"
+            },
+            "403": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Forbidden"
+            },
+            "404": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Not Found"
+            },
+            "409": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Conflict"
+            },
+            "422": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Unprocessable Entity"
+            }
+          }
+        }
+      },
+      "/v1/x/ops/{project}/sites/{site}/token": {
+        "get": {
+          "tags": [
+            "plugins"
+          ],
+          "summary": "Site Token",
+          "description": "The bearer token the site's Alertmanager sends, derived from webhook_secret, and the webhook's URL (admin).",
+          "operationId": "site_token_v1_x_ops__project__sites__site__token_get",
+          "parameters": [
+            {
+              "name": "project",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "pattern": "^[a-z0-9][a-z0-9-]{0,99}$",
+                "title": "Project"
+              }
+            },
+            {
+              "name": "site",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "pattern": "^[a-z0-9][a-z0-9_-]{0,39}$",
+                "description": "the site's code",
+                "title": "Site"
+              },
+              "description": "the site's code"
+            },
+            {
+              "name": "render",
+              "in": "query",
+              "required": false,
+              "schema": {
+                "anyOf": [
+                  {
+                    "const": "text",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "text: the words `evo-agents hub ops` prints, as {text}, instead of the answer",
+                "title": "Render"
+              },
+              "description": "text: the words `evo-agents hub ops` prints, as {text}, instead of the answer"
+            }
+          ],
+          "responses": {
+            "200": {
+              "description": "Successful Response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/OpsSiteToken"
                   }
                 }
               }
@@ -172974,6 +174257,25 @@
           ],
           "title": "OpportunityRevision"
         },
+        "OpsAckIn": {
+          "properties": {
+            "body": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 8000
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Body"
+            }
+          },
+          "additionalProperties": false,
+          "type": "object",
+          "title": "OpsAckIn"
+        },
         "OpsActed": {
           "properties": {
             "message_id": {
@@ -173017,6 +174319,76 @@
             "message_id"
           ],
           "title": "OpsActed"
+        },
+        "OpsAlert": {
+          "properties": {
+            "fingerprint": {
+              "type": "string",
+              "title": "Fingerprint"
+            },
+            "status": {
+              "type": "string",
+              "enum": [
+                "firing",
+                "resolved"
+              ],
+              "title": "Status"
+            },
+            "severity": {
+              "type": "string",
+              "enum": [
+                "none",
+                "warning",
+                "critical"
+              ],
+              "title": "Severity"
+            },
+            "summary": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Summary"
+            },
+            "starts_at": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Starts At"
+            },
+            "ends_at": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Ends At"
+            }
+          },
+          "type": "object",
+          "required": [
+            "fingerprint",
+            "status",
+            "severity",
+            "summary",
+            "starts_at",
+            "ends_at"
+          ],
+          "title": "OpsAlert"
         },
         "OpsBatch": {
           "properties": {
@@ -173182,6 +174554,73 @@
           ],
           "title": "OpsDecisionIn"
         },
+        "OpsEvent": {
+          "properties": {
+            "id": {
+              "type": "integer",
+              "title": "Id"
+            },
+            "at": {
+              "type": "string",
+              "format": "date-time",
+              "title": "At"
+            },
+            "kind": {
+              "type": "string",
+              "title": "Kind",
+              "description": "opened, escalated, firing, resolved, reopened, note, ack, agent_handed, ..."
+            },
+            "actor": {
+              "type": "string",
+              "title": "Actor",
+              "description": "a member's login, alertmanager, hub or agent"
+            },
+            "body": {
+              "type": "string",
+              "title": "Body"
+            },
+            "state": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "enum": [
+                    "open",
+                    "acknowledged",
+                    "mitigated",
+                    "resolved"
+                  ]
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "State",
+              "description": "the state the event moved the incident to, if any"
+            },
+            "run_id": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Run Id"
+            }
+          },
+          "type": "object",
+          "required": [
+            "id",
+            "at",
+            "kind",
+            "actor",
+            "body",
+            "state",
+            "run_id"
+          ],
+          "title": "OpsEvent"
+        },
         "OpsFindingIn": {
           "properties": {
             "lens": {
@@ -173286,6 +174725,320 @@
           ],
           "title": "OpsHolding"
         },
+        "OpsIncident": {
+          "properties": {
+            "ref": {
+              "type": "string",
+              "title": "Ref",
+              "description": "OPS-<n>, numbered in the project"
+            },
+            "site": {
+              "type": "string",
+              "title": "Site"
+            },
+            "alertname": {
+              "type": "string",
+              "title": "Alertname"
+            },
+            "service": {
+              "type": "string",
+              "title": "Service"
+            },
+            "instance": {
+              "type": "string",
+              "title": "Instance"
+            },
+            "severity": {
+              "type": "string",
+              "enum": [
+                "none",
+                "warning",
+                "critical"
+              ],
+              "title": "Severity"
+            },
+            "state": {
+              "type": "string",
+              "enum": [
+                "open",
+                "acknowledged",
+                "mitigated",
+                "resolved"
+              ],
+              "title": "State"
+            },
+            "summary": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Summary"
+            },
+            "opened_at": {
+              "type": "string",
+              "format": "date-time",
+              "title": "Opened At"
+            },
+            "updated_at": {
+              "type": "string",
+              "format": "date-time",
+              "title": "Updated At"
+            },
+            "resolved_at": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Resolved At"
+            },
+            "acknowledged_at": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Acknowledged At"
+            },
+            "acknowledged_by": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Acknowledged By"
+            },
+            "agent_runs": {
+              "items": {
+                "type": "integer"
+              },
+              "type": "array",
+              "title": "Agent Runs",
+              "description": "the runs of the on-call agent handed this incident"
+            },
+            "alerts": {
+              "items": {
+                "$ref": "#/components/schemas/OpsAlert"
+              },
+              "type": "array",
+              "title": "Alerts"
+            },
+            "timeline": {
+              "items": {
+                "$ref": "#/components/schemas/OpsEvent"
+              },
+              "type": "array",
+              "title": "Timeline"
+            },
+            "link": {
+              "type": "string",
+              "title": "Link",
+              "description": "the incident's page on the hub's web"
+            }
+          },
+          "type": "object",
+          "required": [
+            "ref",
+            "site",
+            "alertname",
+            "service",
+            "instance",
+            "severity",
+            "state",
+            "summary",
+            "opened_at",
+            "updated_at",
+            "resolved_at",
+            "acknowledged_at",
+            "acknowledged_by",
+            "agent_runs",
+            "alerts",
+            "timeline",
+            "link"
+          ],
+          "title": "OpsIncident"
+        },
+        "OpsIncidentSummary": {
+          "properties": {
+            "ref": {
+              "type": "string",
+              "title": "Ref",
+              "description": "OPS-<n>, numbered in the project"
+            },
+            "site": {
+              "type": "string",
+              "title": "Site"
+            },
+            "alertname": {
+              "type": "string",
+              "title": "Alertname"
+            },
+            "service": {
+              "type": "string",
+              "title": "Service"
+            },
+            "instance": {
+              "type": "string",
+              "title": "Instance"
+            },
+            "severity": {
+              "type": "string",
+              "enum": [
+                "none",
+                "warning",
+                "critical"
+              ],
+              "title": "Severity"
+            },
+            "state": {
+              "type": "string",
+              "enum": [
+                "open",
+                "acknowledged",
+                "mitigated",
+                "resolved"
+              ],
+              "title": "State"
+            },
+            "summary": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Summary"
+            },
+            "opened_at": {
+              "type": "string",
+              "format": "date-time",
+              "title": "Opened At"
+            },
+            "updated_at": {
+              "type": "string",
+              "format": "date-time",
+              "title": "Updated At"
+            },
+            "resolved_at": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Resolved At"
+            },
+            "acknowledged_at": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Acknowledged At"
+            },
+            "acknowledged_by": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Acknowledged By"
+            },
+            "agent_runs": {
+              "items": {
+                "type": "integer"
+              },
+              "type": "array",
+              "title": "Agent Runs",
+              "description": "the runs of the on-call agent handed this incident"
+            }
+          },
+          "type": "object",
+          "required": [
+            "ref",
+            "site",
+            "alertname",
+            "service",
+            "instance",
+            "severity",
+            "state",
+            "summary",
+            "opened_at",
+            "updated_at",
+            "resolved_at",
+            "acknowledged_at",
+            "acknowledged_by",
+            "agent_runs"
+          ],
+          "title": "OpsIncidentSummary"
+        },
+        "OpsNoteIn": {
+          "properties": {
+            "body": {
+              "type": "string",
+              "maxLength": 8000,
+              "minLength": 1,
+              "title": "Body",
+              "description": "what was done or found"
+            },
+            "state": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "enum": [
+                    "acknowledged",
+                    "mitigated",
+                    "resolved"
+                  ]
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "State",
+              "description": "the state the note moves the incident to"
+            },
+            "needs_human": {
+              "type": "boolean",
+              "title": "Needs Human",
+              "description": "tell the project's admins the incident needs a person",
+              "default": false
+            }
+          },
+          "additionalProperties": false,
+          "type": "object",
+          "required": [
+            "body"
+          ],
+          "title": "OpsNoteIn"
+        },
         "OpsPause": {
           "properties": {
             "reason": {
@@ -173364,6 +175117,80 @@
             "reason"
           ],
           "title": "OpsPriorityIn"
+        },
+        "OpsProbe": {
+          "properties": {
+            "url": {
+              "type": "string",
+              "title": "Url"
+            },
+            "expected": {
+              "type": "integer",
+              "title": "Expected"
+            },
+            "ok": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Ok",
+              "description": "the last check's outcome; null before the first"
+            },
+            "failures": {
+              "type": "integer",
+              "title": "Failures",
+              "description": "checks failed in a row"
+            },
+            "status": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            },
+            "error": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Error"
+            },
+            "checked_at": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Checked At"
+            }
+          },
+          "type": "object",
+          "required": [
+            "url",
+            "expected",
+            "ok",
+            "failures",
+            "status",
+            "error",
+            "checked_at"
+          ],
+          "title": "OpsProbe"
         },
         "OpsReadIn": {
           "properties": {
@@ -173474,6 +175301,110 @@
             "max_items"
           ],
           "title": "OpsSettings"
+        },
+        "OpsSite": {
+          "properties": {
+            "code": {
+              "type": "string",
+              "title": "Code"
+            },
+            "title": {
+              "type": "string",
+              "title": "Title"
+            },
+            "heartbeat_at": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Heartbeat At",
+              "description": "when its last Watchdog arrived"
+            },
+            "heartbeat_age_seconds": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Heartbeat Age Seconds"
+            },
+            "heartbeat_minutes": {
+              "type": "integer",
+              "title": "Heartbeat Minutes"
+            },
+            "silent": {
+              "type": "boolean",
+              "title": "Silent",
+              "description": "its Watchdog is older than heartbeat_minutes"
+            },
+            "probes": {
+              "items": {
+                "$ref": "#/components/schemas/OpsProbe"
+              },
+              "type": "array",
+              "title": "Probes"
+            },
+            "open_incidents": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array",
+              "title": "Open Incidents",
+              "description": "the refs of its incidents not resolved"
+            }
+          },
+          "type": "object",
+          "required": [
+            "code",
+            "title",
+            "heartbeat_at",
+            "heartbeat_age_seconds",
+            "heartbeat_minutes",
+            "silent",
+            "probes",
+            "open_incidents"
+          ],
+          "title": "OpsSite"
+        },
+        "OpsSiteToken": {
+          "properties": {
+            "site": {
+              "type": "string",
+              "title": "Site"
+            },
+            "token": {
+              "type": "string",
+              "title": "Token",
+              "description": "the bearer token Alertmanager of the site sends"
+            },
+            "url": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Url",
+              "description": "the webhook's URL on this hub"
+            }
+          },
+          "type": "object",
+          "required": [
+            "site",
+            "token",
+            "url"
+          ],
+          "title": "OpsSiteToken"
         },
         "OpsWaitIn": {
           "properties": {
