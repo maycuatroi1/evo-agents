@@ -27,3 +27,11 @@ def test_overlap_wait_meets_an_edited_file_at_a_directory_boundary():
 def test_overlap_wait_reads_the_edited_files_from_tool_call_events():
     events = [edit("1", "/w/x/evo_agents/a.py"), edit("2", "/w/x/docs/b.md")]
     assert overlap.edited_paths("claude-code", events) == ["/w/x/evo_agents/a.py", "/w/x/docs/b.md"]
+
+
+def test_overlap_wait_meets_a_path_another_step_names_in_either_direction():
+    named = ["drizzle/meta/", "web/src/app.ts"]
+    assert overlap.named_overlap(["drizzle/meta/_journal.json", "docs/a.md"], named) == ["drizzle/meta/_journal.json"]
+    assert overlap.named_overlap(["drizzle/"], named) == ["drizzle/"]
+    assert overlap.named_overlap(["web/src/main.ts"], named) == []
+    assert overlap.named_overlap(["docs/a.md"], []) == []
