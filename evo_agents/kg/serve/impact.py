@@ -4,7 +4,7 @@ visible edges into them, hop by hop, and the documents that mention what it reac
 from __future__ import annotations
 
 from evo_agents.kg.call_timing import phase
-from evo_agents.kg.impact import Impact, coverage_line, diff_lines, path_candidates, seed_coverage
+from evo_agents.kg.impact import Impact, coverage_line, diff_lines, path_candidates, seed_coverage, seeds_its_symbols
 from evo_agents.kg.refs import path_like, readable
 from evo_agents.kg.serve.text import SPAN
 from evo_agents.kg.serve.tool import Tool
@@ -113,6 +113,7 @@ class KgImpact(Tool):
     ) -> None:
         files = [f for f in store.path_nodes() if self.visibility.shows(f)]
         changed: dict[str, set[int]] = {}
+        whole: list[str] = []
         for path, lines in [(p, None) for p in paths] + sorted(changes.items()):
             repo, sep, rest = path.partition(":")
             if lines is None and sep and rest:
@@ -123,14 +124,18 @@ class KgImpact(Tool):
                 found.seeds[matches[0]["id"]] = matches[0]
                 if lines:
                     changed.setdefault(matches[0]["id"], set()).update(lines)
+                elif lines is None and seeds_its_symbols(matches[0]):
+                    whole.append(matches[0]["id"])
             elif matches:
                 found.ambiguous.append({"path": path, "candidates": [f["id"] for f in matches]})
             else:
                 found.unmatched.append(path)
-        symbols = store.file_symbols(changed)
+        symbols = store.file_symbols([*changed, *whole])
         for fid, lines in changed.items():
             for s in self._changed_symbols(store, symbols.get(fid, []), lines):
                 found.seeds[s["id"]] = s
+        for fid in whole:
+            found.seeds.update((s["id"], s) for s in symbols.get(fid, []) if self.visibility.shows(s))
 
     def _walk_back(self, store: SnapshotView, found: Impact) -> None:
         frontier = sorted(found.seeds)

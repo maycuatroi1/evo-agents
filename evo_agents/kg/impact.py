@@ -11,6 +11,7 @@ from dataclasses import dataclass, field
 from evo_agents.kg.extract.languages import coverage_of, language_of
 
 _HUNK = re.compile(r"@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@")
+IMPORT_EDGE_LANGUAGES = frozenset({"python", "typescript", "javascript"})
 COVERAGE_NAMES = {"calls_across_files": "calls across files", "inheritance": "inheritance", "overrides": "overrides"}
 
 
@@ -32,6 +33,10 @@ class Impact:
     @property
     def doc_limit(self) -> int:
         return max(1, self.limit // 4)
+
+
+def seeds_its_symbols(node: dict) -> bool:
+    return node["kind"] == "File" and language_of(str(node["props"].get("path") or "")) not in IMPORT_EDGE_LANGUAGES
 
 
 def seed_coverage(seeds: Iterable[dict]) -> list[dict]:

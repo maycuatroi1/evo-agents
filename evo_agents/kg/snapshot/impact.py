@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from evo_agents.kg.impact import Impact, seed_coverage
+from evo_agents.kg.impact import Impact, seed_coverage, seeds_its_symbols
 from evo_agents.kg.serve.impact import (
     FORWARD_RELS,
     IMPACT_MIN_RANK,
@@ -40,7 +40,10 @@ def seeds_of(reader: SnapshotSearch, ids: list[str], paths: list[str], found: Im
             and shows(reader, n)
         ]
         if len(matches) == 1:
-            found.seeds[matches[0]["id"]] = matches[0]
+            fid = matches[0]["id"]
+            found.seeds[fid] = matches[0]
+            if seeds_its_symbols(matches[0]):
+                found.seeds.update((n["id"], n) for n in view.file_symbols([fid]).get(fid, []) if shows(reader, n))
         elif matches:
             found.ambiguous.append({"path": path, "candidates": [n["id"] for n in matches]})
         else:
