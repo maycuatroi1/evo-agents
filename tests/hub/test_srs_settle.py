@@ -150,10 +150,41 @@ def opened_chat(client, hub, hub_db, github) -> tuple[dict, int, int]:
     return studio, chat_id, root_id
 
 
+def configured(client, hub, **values) -> None:
+    roles = {"ba": [OWNER], "qa": [READER], "dev": ["ghost", ADMIN]}
+    answer = client.post(
+        f"/v1/projects/{PROJECT}/plugins/srs/config", json={"values": {"roles": roles, **values}}, headers=hub["owner"]
+    )
+    assert answer.status_code == 200, answer.text
+
+
+def round_with(client, hub, studio, *summaries: str) -> int:
+    assert review(client, hub["other"], 1, "request_changes", body="Retries?").status_code == 200
+    submitted(client, hub["chi"], 1)
+    run_id = running(client, studio, "task")["id"]
+    for summary in summaries:
+        sources = [{"kind": "code", "ref": "BR BIL2-1"}]
+        arguments = {"kind": "contradiction", "level": "decide", "item": "BR ORD2-1", "summary": summary}
+        text, error = tool(
+            client,
+            agent_of(studio, run_id),
+            "srs__finding",
+            action="record",
+            document="demo-shop",
+            sources=sources,
+            **arguments,
+        )
+        assert not error, text
+    moved(client, studio, run_id, "verifying", "done", summary="Reviewed.")
+    deliver(client)
+    return run_id
+
+
 def test_srs_settle_chat_opens_once_when_the_review_ends_with_a_decide_finding_and_invites_by_the_rules(
     client, hub, hub_db, github, graph
 ):
     team(client, hub, github)
+    configured(client, hub, owners={"ORD": [OTHER]})
     studio, review_run = reviewed(client, hub, ("decide", "advisory"))
     assert graph == [(["plan:rollout/step:1"], [FILE])] * 2
     f = tables.srs.findings
@@ -168,33 +199,21 @@ def test_srs_settle_chat_opens_once_when_the_review_ends_with_a_decide_finding_a
     assert deliveries(hub_db) == [("reviews", "delivered", 1)]
     [(chat_id, root_id, agent_run)] = settle_rows(hub_db)
     chat = client.get(f"/v1/chats/{chat_id}", headers=hub["chi"]).json()
-    assert (chat["kind"], chat["title"], chat["created_by"]) == ("settle", "Conflicts of demo-shop v1", CHI)
+    assert (chat["kind"], chat["title"], chat["created_by"]) == ("settle", "Conflicts of demo-shop", CHI)
     assert sorted(person["login"] for person in chat["people"]) == sorted([CHI, DAO, EVE, OTHER, OWNER, READER])
     assert [agent["handle"] for agent in chat["agents"]] == ["ba"]
     [first] = messages(client, hub["chi"], chat_id)
     body = first["body"]
     assert first["id"] == root_id and first["author"]["kind"] == "hub"
     (decide,) = [row["id"] for row in shown if row["level"] == "decide"]
-    assert f"- #{decide} contradiction, BR ORD2-1, found on version 1: Retries differ (decide)" in body
-    assert "code BR BIL2-1 (5 retries in 30 minutes); node plan:rollout/step:1; path lumen-docs" in body
-    assert "Retries differ (advisory)" not in body
-    for invited in (
-        f"{CHI} (the author of version 1)",
-        f"{OWNER} (role ba)",
-        f"{READER} (role qa)",
-        f"{OTHER} (the author of version 1 of billing, which holds BR BIL2-1)",
-        f"{DAO} (the author of plan rollout)",
-        f"{EVE} (assigned a task of UC ORD-2)",
-    ):
-        assert invited in body, invited
-    assert "ghost (role dev): no account on this hub" in body
-    assert f"{ADMIN} (role dev): no grant on project {PROJECT}" in body
-    assert f"{STRANGER_EMAIL} (an author of the newest commits of a file finding #{decide} names)" in body
-    assert body.endswith("\n\n@ba") and '"Đã chốt: ..."' in body
-    r = tables.runs
-    run = sql(hub_db, select(r.c.chat_id, r.c.chat_message_id, r.c.hop, r.c.dispatched_by).where(r.c.id == agent_run))
-    assert run[0][:3] == (chat_id, root_id, 1)
-    assert [row[2] for row in runs_of(hub_db, "chat")] == [OWNER]
+    case = item(client, hub["chi"], "UC ORD-2")["key"]
+    choose = f"[Choose](/p/{PROJECT}/x/srs/documents/demo-shop/versions/1/cases/{case})"
+    assert f"#{decide} UC ORD-2" in body and choose in body and OTHER in body
+    assert "BR BIL2-1" not in body and "Retries differ (advisory)" not in body
+    assert f"Invited: {', '.join(person for person in (OWNER, READER, OTHER, DAO, EVE))}." in body
+    assert f"ghost (no account on this hub); {ADMIN} (no grant on project {PROJECT})" in body
+    assert STRANGER_EMAIL not in body and "1 commit author(s) that no member of this hub lists" in body
+    assert agent_run is None and runs_of(hub_db, "chat") == []
     link = f"/chats/{chat_id}?message={root_id}"
     assert [row["chat_link"] for row in client.get(f"{DOC}/findings", headers=hub["reader"]).json()] == [link, None]
     held = review(client, hub["other"], 1)
@@ -207,7 +226,7 @@ def test_srs_settle_chat_opens_once_when_the_review_ends_with_a_decide_finding_a
             return await settle.open_chat(conn, project_id, review_run)
 
     found = client.portal.call(again)
-    assert (found.chat_id, found.root_id, found.agent_run_id) == (chat_id, root_id, agent_run)
+    assert (found.chat_id, found.root_id, found.agent_run_id) == (chat_id, root_id, None)
     assert len(settle_rows(hub_db)) == 1 and len(messages(client, hub["chi"], chat_id)) == 1
 
 
@@ -245,6 +264,29 @@ def test_srs_settle_chat_opens_for_no_review_without_an_open_decide_finding_nor_
     deliver(client)
     [(chat_id, root_id, _)] = settle_rows(hub_db)
     assert client.portal.call(opening, second).chat_id == chat_id
+
+
+def test_srs_settle_chat_of_a_document_tells_only_new_findings_and_none_opens_when_the_project_does_not_wait_for_ba(
+    client, hub, hub_db, github, graph
+):
+    studio, chat_id, root_id = opened_chat(client, hub, hub_db, github)
+    round_with(client, hub, studio)
+    assert len(messages(client, hub["chi"], chat_id)) == 1, "the same open findings tell nobody again"
+    round_with(client, hub, studio, "Notices differ")
+    first, second = messages(client, hub["chi"], chat_id)
+    assert first["id"] == root_id
+    assert "Notices differ" in second["body"] and "Retries differ" not in second["body"]
+    assert len(settle_rows(hub_db)) == 1 and runs_of(hub_db, "chat") == []
+    links = {row["summary"]: row["chat_link"] for row in client.get(f"{DOC}/findings", headers=hub["chi"]).json()}
+    assert links == {
+        "Retries differ (decide)": f"/chats/{chat_id}?message={root_id}",
+        "Notices differ": f"/chats/{chat_id}?message={second['id']}",
+    }
+    configured(client, hub, wait_for_ba=False)
+    round_with(client, hub, studio, "Refunds differ")
+    assert len(messages(client, hub["chi"], chat_id)) == 2 and len(settle_rows(hub_db)) == 1
+    unlinked = [row for row in client.get(f"{DOC}/findings", headers=hub["chi"]).json() if row["chat_link"] is None]
+    assert [row["summary"] for row in unlinked] == ["Refunds differ"]
 
 
 def test_srs_settle_a_failure_opening_the_chat_leaves_the_run_ended_and_the_delivery_tried_again(
@@ -294,9 +336,8 @@ def test_srs_settle_ba_records_the_settling_and_proposes_the_next_version_as_the
 ):
     studio, chat_id, root_id = opened_chat(client, hub, hub_db, github)
     said = sent(client, hub["reader"], chat_id, "Keep 3 retries, billing is another product.")
-    chis_run = running(client, studio, "chat")
     readers = running(client, studio, "chat")
-    assert readers["id"] == said["mentions"][0]["run_id"] != chis_run["id"]
+    assert readers["id"] == said["mentions"][0]["run_id"]
     agent = agent_of(studio, readers["id"])
     (decide,) = [row["id"] for row in client.get(f"{DOC}/findings", headers=hub["chi"]).json()]
     link = f"/chats/{chat_id}?message={said['id']}"
@@ -337,7 +378,6 @@ def test_srs_settle_proposal_outside_a_settle_chat_stays_the_mentioners(client, 
     studio, chat_id, _ = opened_chat(client, hub, hub_db, github)
     group = created(client, hub["other"], "SRS", people=[OWNER], agents=("ba",))
     sent(client, hub["other"], group["id"], "@ba add a line about billing")
-    running(client, studio, "chat")
     spec = running(client, studio, "chat")
     retries = item(client, hub["chi"], "BR ORD2-1")
     text, error = tool(

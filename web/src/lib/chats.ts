@@ -164,8 +164,8 @@ export function filterChats<T extends Pick<ChatSummary, "title" | "people" | "ag
   );
 }
 
-export function chatName(chat: Pick<ChatSummary, "title"> & { direct_agent?: Pick<ChatAuthor, "name"> | null }): string {
-  return chat.direct_agent?.name ?? chat.title;
+export function chatName(chat: Pick<ChatSummary, "title" | "kind"> & { direct_agent?: Pick<ChatAuthor, "name"> | null }): string {
+  return (chat.kind === "direct" ? chat.direct_agent?.name : undefined) ?? chat.title;
 }
 
 export type ChatFace =

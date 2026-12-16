@@ -6,9 +6,10 @@ requirement that stays the same from version to version. Its code is `evo_agents
 so every hub has it. It does nothing in a project until an admin of the project enables it there. Its agent type `ba`
 adds @ba, an agent that drafts the documents for the project's writers and reviews every version that enters review,
 comparing it with the other documents and with the knowledge graph; a conflict it can show a source for is a finding,
-and an open finding of level `decide` holds approval until members settle it in a settle chat (sections Findings, Settle
-chats and @ba). The plugin tasks links tasks to its items (`docs/tasks-plugin.md`), and an approved version keeps those
-tasks in step with its use cases (section Tasks when a version is approved).
+and an open finding of level `decide` holds approval until members settle it, on its use case's review page or in the
+document's settle chat (sections Findings, Settle chats and @ba). The plugin tasks links tasks to its items
+(`docs/tasks-plugin.md`), and an approved version keeps those tasks in step with its use cases (section Tasks when a
+version is approved).
 
 A feature of the hub since migration 0147, a core plugin before it, it keeps the plugin's names: the routes under
 `/v1/x/srs/`, its MCP tools, its config (`hub plugin config srs`), and `hub plugin enable srs`, which turns the
@@ -293,9 +294,9 @@ the message that settled it. While a finding of level `decide` is open, or @ba's
 running, the form's Approve is locked with the reason (the settle chat, or the run and its state) and Request changes
 stays open; while the review runs, the page reads the document and its findings again every 5 seconds until it ends.
 The hub stays the gate: an approval that still meets the 409 shows its refusal, and the page reads the findings
-again. Nothing on the web settles or waives a finding: settling goes through the settle chat, waiving through
-`evo-agents hub srs waive`. The page SRS conflicts (`/p/{project}/x/srs/conflicts`) lists the findings of every
-document of the project in the same groups, a document with findings to decide first.
+again. A writer settles a finding with a choice on step 3 of its use case's review page, or in the settle chat;
+waiving goes through `evo-agents hub srs waive`. The page SRS conflicts (`/p/{project}/x/srs/conflicts`) lists the
+findings of every document of the project in the same groups, a document with findings to decide first.
 
 **On the web, reviewing use cases.** While a version is in review, its review page has a card, Use cases to review, with
 one row for each use case the version needs reviewed: its code linking to its page (a dropped use case opens at the
@@ -362,25 +363,31 @@ request for changes is never held.
 ## Settle chats
 
 When @ba's review of a version ends, whatever it ended as, and its document has findings of level `decide` still open,
-the hub opens a chat for that version, a settle chat (`kind` settle, `docs/hub.md`, Group chats), with no model asked.
+the hub opens a chat for the document, a settle chat (`kind` settle, `docs/hub.md`, Group chats), with no model asked.
 It does so through the plugin's events contribution `reviews`, which takes the event `task.result` of @ba's task runs,
-once the run's end is committed. A version has one settle chat (`srs_settle_chats`): a second delivery finds the
-first. No chat opens for a version that left review, an archived document, a hub whose feature chats is off, or while
-the agent type ba is off.
+once the run's end is committed. A document keeps its settle chat while one of the findings it lists is open: a later
+review that leaves new findings of level `decide` open posts them there as one new message of the hub, and a review
+that finds none new posts nothing. Only once every finding of that chat is settled does a new one open
+(`srs_settle_chats` holds the version each chat opened for). No chat opens for a version that left review, an archived
+document, a hub whose feature chats is off, while the agent type ba is off, or in a project whose config sets
+`wait_for_ba` to false: there a finding holds nothing, and members read it on its use case's review page.
 
 The hub invites, each with why: the author of the version; the members of the roles `ba`, `qa` and `dev` of the
 plugin's config; the people behind the findings' sources (the author of the latest version that holds a code a source
 names, the member who wrote a plan a source names, the authors of the three newest commits of a file a source names,
 their emails turned into logins through the members' emails, `evo-agents hub email`); and the assignees of the tasks
-linked to the use case a finding is about. Someone with no account on the hub, no grant on the project, or a grant
-that does not clear the chat's label is named in the first message with why, and not added.
+linked to the use case a finding is about, and the owners of its use case's code group (config `owners`). Someone
+with no account on the hub, no grant on the project, or a grant that does not clear the chat's label is named in the
+message with why, and not added; emails that match no member are only counted.
 
-The first message lists the findings and ends with a mention of @ba. Every message of a person in the chat wakes @ba
-without an @, a reader's too, on a worker of the type's `run_as`. Anyone in the chat settles a finding: @ba sums the
-conflicts up, writes a line `Đã chốt: ...` with what was chosen, who chose it and when, records the resolution, the
+Each message of the hub gives one line per finding: its id, the use case it is about, the first sentence of its
+summary, a link to that use case's review page, where a writer picks one of its choices, and the use case's owners.
+The hub hands @ba no run of its own. Every message of a person in the chat wakes @ba without an @, a reader's too, on a
+worker of the type's `run_as`. Anyone in the chat settles a finding: @ba answers with the choices as the finding
+letters them, writes a line `Đã chốt: ...` with what was chosen, who chose it and when, records the resolution, the
 member and the link of the message on the finding, and proposes the next version, written as the author of the version
-the chat is for, so whoever settled keeps the right to approve it. While a finding is open, its chat link is the first
-message of its chat; once settled, the message that settled it.
+the chat opened for, so whoever settled keeps the right to approve it. While a finding is open, its chat link is the
+message of the hub that listed it; once settled, the message that settled it.
 
 ## Tasks when a use case is approved
 

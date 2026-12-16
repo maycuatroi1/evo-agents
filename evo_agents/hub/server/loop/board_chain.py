@@ -8,6 +8,7 @@ from sqlalchemy import Text, cast, func, select
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from evo_agents.hub import goals
+from evo_agents.hub.chats import chat_link as chats_link
 from evo_agents.hub.merge import gate as merge_gate
 from evo_agents.hub.runs import core as runs
 from evo_agents.hub.server.loop.board_items import (
@@ -240,16 +241,22 @@ async def _documents(conn: AsyncConnection, project_id: int, slugs: set[str]) ->
     return documents, {(row.document_id, row.number): row for row in await conn.execute(query)}
 
 
-async def _chat_members(conn: AsyncConnection, version_ids: list[int]) -> dict[int, tuple[int, list[int]]]:
-    sc, m = tables.srs.settle_chats, tables.chat_members
-    query = (
-        select(sc.c.version_id, sc.c.chat_id, m.c.user_id)
-        .join_from(sc, m, (m.c.chat_id == sc.c.chat_id) & m.c.user_id.is_not(None) & m.c.removed_at.is_(None))
-        .where(sc.c.version_id.in_(version_ids))
+async def _chat_members(conn: AsyncConnection, document_ids: list[int]) -> dict[int, tuple[int, list[int]]]:
+    sc, v, m = tables.srs.settle_chats, tables.srs.versions, tables.chat_members
+    newest = (
+        select(func.max(sc.c.id).label("id"))
+        .join_from(sc, v, v.c.id == sc.c.version_id)
+        .where(v.c.document_id.in_(document_ids))
+        .group_by(v.c.document_id)
+        .subquery()
+    )
+    members = (m.c.chat_id == sc.c.chat_id) & m.c.user_id.is_not(None) & m.c.removed_at.is_(None)
+    query = select(v.c.document_id, sc.c.chat_id, m.c.user_id).select_from(
+        sc.join(newest, newest.c.id == sc.c.id).join(v, v.c.id == sc.c.version_id).join(m, members)
     )
     found: dict[int, tuple[int, list[int]]] = {}
-    for version_id, chat_id, user_id in await conn.execute(query):
-        found.setdefault(version_id, (chat_id, []))[1].append(user_id)
+    for document_id, chat_id, user_id in await conn.execute(query):
+        found.setdefault(document_id, (chat_id, []))[1].append(user_id)
     return found
 
 
@@ -272,13 +279,13 @@ async def srs_items(conn: AsyncConnection, reading: Reading, crowd: People, wait
         conn, reading.project_id, {work.detail["srs"].get("document") for work in wanted}
     )
     anyone = await self_approval(conn, SRS, reading.project_id)
-    chats = await _chat_members(conn, [row.id for row in versions.values()])
+    chats = await _chat_members(conn, [row.id for row in documents.values()])
     found = []
     for work in wanted:
         srs = work.detail["srs"]
         document = documents.get(srs.get("document"))
         version = versions.get((document.id, srs.get("version"))) if document is not None else None
-        if version is None or version.state != IN_REVIEW or not reading.label(document.label):
+        if document is None or version is None or version.state != IN_REVIEW or not reading.label(document.label):
             continue
         refs = _refs(work, document=document.slug, version=version.number, use_case=work.use_case)
         named = f"SRS {document.slug} v{version.number}" + (f" ({work.use_case})" if work.use_case else "")
@@ -299,22 +306,18 @@ async def srs_items(conn: AsyncConnection, reading: Reading, crowd: People, wait
                 )
             )
             continue
-        chat_id, people = chats.get(version.id, (None, []))
+        chat_id, people = chats.get(document.id, (None, []))
         findings = [finding for finding in srs.get("findings") or [] if isinstance(finding, int)]
-        title = f"{named}: {len(findings)} finding(s) of level decide to settle in its chat"
-        link = srs.get("chat") if isinstance(srs.get("chat"), str) else None
-        refs |= {"chat": chat_id} if chat_id is not None else {}
+        title = f"{named}: {len(findings)} finding(s) of level decide to settle"
+        if chat_id is None:
+            audience, deciders, link = WRITER, crowd.holding(WRITER), document_path(reading.project, document.slug)
+        else:
+            audience, deciders = CHAT_MEMBER, crowd.logins(people)
+            link = srs.get("chat") if isinstance(srs.get("chat"), str) else chats_link(chat_id)
+            title += " in its chat"
+            refs |= {"chat": chat_id}
         found.append(
-            item(
-                "srs_finding",
-                title,
-                work.updated_at,
-                CHAT_MEMBER,
-                crowd.logins(people),
-                link,
-                work_item=work.id,
-                refs=refs,
-            )
+            item("srs_finding", title, work.updated_at, audience, deciders, link, work_item=work.id, refs=refs)
         )
     return found
 

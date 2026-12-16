@@ -495,8 +495,18 @@ async def _review_state(conn: AsyncConnection, documents: Sequence[int], version
     for document_id, finding_id in await conn.execute(query.order_by(f.c.id)):
         decide[document_id].append(finding_id)
     ids = [found[0] for found in versions.values()]
-    query = select(sc.c.version_id, sc.c.chat_id, sc.c.root_message_id).where(sc.c.version_id.in_(ids))
-    chats = {version: chats_link(chat, root) for version, chat, root in await conn.execute(query)}
+    v = tables.srs.versions
+    newest = (
+        select(func.max(sc.c.id).label("id"))
+        .join_from(sc, v, v.c.id == sc.c.version_id)
+        .where(v.c.document_id.in_(documents))
+        .group_by(v.c.document_id)
+        .subquery()
+    )
+    query = select(v.c.document_id, sc.c.chat_id, sc.c.root_message_id).select_from(
+        sc.join(newest, newest.c.id == sc.c.id).join(v, v.c.id == sc.c.version_id)
+    )
+    chats = {document: chats_link(chat, root) for document, chat, root in await conn.execute(query)}
     rounds = {found[0]: found[3] for found in versions.values()}
     query = select(rv.c.version_id, rv.c.round).where(rv.c.version_id.in_(ids), rv.c.decision == REQUEST_CHANGES)
     asked = {version for version, round_ in await conn.execute(query) if rounds.get(version) == round_}
@@ -537,7 +547,7 @@ async def _drafts(conn: AsyncConnection, items: Sequence[ItemView], runs: Mappin
             number,
             state,
             tuple(decide.get(document_id, ())),
-            chats.get(version_id),
+            chats.get(document_id),
             state == DRAFT and version_id in asked,
         )
     return found
