@@ -65,14 +65,20 @@ async def reviewed_version(conn: AsyncConnection, project_id: int, review_run_id
     return None if row is None else SettleVersion(**row._mapping)
 
 
-async def settle_chat(conn: AsyncConnection, version_id: int):
-    sc = tables.srs.settle_chats
-    query = select(sc.c.chat_id, sc.c.root_message_id, sc.c.agent_run_id).where(sc.c.version_id == version_id)
+async def settle_chat(conn: AsyncConnection, document_id: int):
+    sc, v, c = tables.srs.settle_chats, tables.srs.versions, tables.chats
+    query = (
+        select(sc.c.chat_id, sc.c.root_message_id, sc.c.agent_run_id, c.c.created_by)
+        .select_from(sc.join(v, v.c.id == sc.c.version_id).join(c, c.c.id == sc.c.chat_id))
+        .where(v.c.document_id == document_id)
+        .order_by(sc.c.opened_at.desc(), sc.c.id.desc())
+        .limit(1)
+    )
     return (await conn.execute(query)).first()
 
 
-async def lock_version(conn: AsyncConnection, version_id: int) -> None:
-    await conn.execute(select(func.pg_advisory_xact_lock(func.hashtextextended(f"srs-settle:{version_id}", 0))))
+async def lock_document(conn: AsyncConnection, document_id: int) -> None:
+    await conn.execute(select(func.pg_advisory_xact_lock(func.hashtextextended(f"srs-settle:{document_id}", 0))))
 
 
 async def deciding(conn: AsyncConnection, document_id: int, level: str) -> list:
@@ -91,6 +97,7 @@ async def deciding(conn: AsyncConnection, document_id: int, level: str) -> list:
             f.c.summary,
             f.c.sources,
             f.c.commit_authors,
+            f.c.chat_link,
         )
         .select_from(f.join(v, v.c.id == f.c.version_id).outerjoin(i, i.c.id == f.c.item_id))
         .where(f.c.document_id == document_id, f.c.status == OPEN, f.c.level == level)
@@ -113,9 +120,12 @@ async def ba_type(conn: AsyncConnection, project_id: int):
     return (await conn.execute(query)).first()
 
 
-async def opened_on(conn: AsyncConnection, finding_ids: list[int], link: str, values: dict) -> None:
+async def link_findings(conn: AsyncConnection, finding_ids: list[int], link: str) -> None:
     f = tables.srs.findings
     await conn.execute(update(f).where(f.c.id.in_(finding_ids)).values(chat_link=link))
+
+
+async def insert_settle_chat(conn: AsyncConnection, values: dict) -> None:
     await conn.execute(insert(tables.srs.settle_chats).values(values))
 
 
@@ -165,19 +175,31 @@ async def holder(conn: AsyncConnection, project_id: int, code: str):
     return (await conn.execute(query)).first()
 
 
-async def use_cases_above(conn: AsyncConnection, deciding: list) -> set[int]:
+@dataclass(frozen=True)
+class UseCase:
+    id: int
+    key: str
+    code: str | None
+
+
+async def use_cases_of(conn: AsyncConnection, deciding: list) -> dict[int, UseCase]:
     s = tables.srs
     iv, i = s.item_versions, s.items
-    found = set()
+    found = {}
     for row in deciding:
-        if row.item_id is None or row.item_kind == "use_case":
+        if row.item_id is None:
+            continue
+        if row.item_kind == "use_case":
+            found[row.id] = UseCase(row.item_id, row.item, row.item_code)
             continue
         query = (
-            select(i.c.id)
+            select(i.c.id, i.c.key, i.c.code)
             .join_from(iv, i, i.c.id == iv.c.parent_item_id)
             .where(iv.c.version_id == row.version_id, iv.c.item_id == row.item_id, i.c.kind == "use_case")
         )
-        found |= set((await conn.execute(query)).scalars())
+        above = (await conn.execute(query)).first()
+        if above is not None:
+            found[row.id] = UseCase(*above)
     return found
 
 
@@ -200,18 +222,20 @@ async def assignees(conn: AsyncConnection, items: set[int]) -> list[tuple[str, s
 
 __all__ = [
     "SettleVersion",
+    "UseCase",
     "assignees",
     "ba_type",
     "deciding",
     "holder",
     "insert_chat",
-    "lock_version",
+    "insert_settle_chat",
+    "link_findings",
+    "lock_document",
     "login",
-    "opened_on",
     "plan_author",
     "proposer",
     "reviewed_version",
     "settle_chat",
-    "use_cases_above",
+    "use_cases_of",
     "user_by_login",
 ]

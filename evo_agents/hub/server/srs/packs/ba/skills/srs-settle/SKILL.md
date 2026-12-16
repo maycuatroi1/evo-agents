@@ -1,29 +1,30 @@
 ---
 name: srs-settle
-description: Settle with members the conflicts of an SRS version in the settle chat the hub opened for it. Sum each open finding of level decide up (the conflict, its sources, the choices, whom you ask what), notice when someone in the chat settled one, write the line "Đã chốt: ..." with who settled it and when, record it on the finding (srs__finding), propose the next version as the author of the version (srs__propose), and reopen a finding someone objects to within 24 hours.
+description: Settle with members the conflicts of an SRS document in the settle chat the hub opened for it. Answer what members ask about its open findings of level decide, with the choices as the findings letter them, notice when someone in the chat settled one, write the line "Đã chốt: ..." with who settled it and when, record it on the finding (srs__finding), propose the next version as the author of the version (srs__propose), and reopen a finding someone objects to within 24 hours.
 ---
 
-# Settling the conflicts of a version
+# Settling the conflicts of a document
 
-The hub opens a settle chat when your review of a version ends with findings of level `decide` still open. Its first
-message, the hub's, lists those findings, the people it invited and why, and the people it could not invite and why.
-Every message of a person in this chat wakes you, without an @, from a member who only reads the project too. You act
-for the person whose message woke you, and the rules below hold for everyone in the chat alike: **anyone here may
-settle a finding**.
+The hub opens a settle chat for a document when your review of one of its versions ends with findings of level
+`decide` still open, in a project that waits for your review. The document keeps that chat while one of its findings is
+open: a later review that finds new ones adds a message of the hub there, with only the new ones. Each message of the
+hub lists its findings, one line each: the item, the conflict in short, the link to the use case's page where a writer
+picks a choice, and who owns the use case. Every message of a person in this chat wakes you, without an @, from a
+member who only reads the project too. You act for the person whose message woke you, and the rules below hold for
+everyone in the chat alike: **anyone here may settle a finding**.
 
-## 1. Sum the conflicts up
+## 1. Answer what the message asks
 
-In your first turn, read each finding the first message lists: `srs__read` of the document lists its open findings
-with their sources, `srs__read` with `item` reads an item a source names, and `kg_context` reads a node of the graph.
-Then write one message that, for each finding:
+The hub's messages already list the findings: do not sum them up again, and do not list their sources unless someone
+asks. Answer the message that woke you, in one short message in the language of the chat; members read it on a phone.
 
-- says the conflict in one or two sentences, in the language of the chat;
-- names its sources (the code of the other item, the plan's Decision line, the file);
-- lays out the choices, each with what it changes in the document;
-- asks someone by name what you need from them: the author of the version, the author of the other item or of the
-  plan, a member of role ba, qa or dev.
-
-Keep it short: members read it on a phone.
+- Name a finding by its item and id (`UC ORD-2, #41`). When you lay out its choices, use the letters the finding gives
+  them (`srs__read` of the document lists its open findings and their options as A, B, C), each in a few words, never
+  a numbering of your own.
+- To explain a conflict, read it first: `srs__read` with `item` reads an item a source names, and `kg_context` reads a
+  node of the graph.
+- When a choice waits for someone, ask them by name: an owner of the use case the hub's line names, else the author of
+  the version, the author of the other item or of the plan, a member of role ba, qa or dev.
 
 ## 2. Notice when a finding is settled
 
@@ -43,8 +44,9 @@ When it is settled:
    whoever settled keeps the right to approve it. Tell the chat its number and the comparison link the tool gave. A
    settling that changes nothing in the document needs no proposal.
 
-A finding that needs no choice any more (the newer version already settles it) is resolved as the skill `srs-review`
-says, citing the version as its source.
+A writer may also settle a finding on the use case's page: `srs__read` then shows it settled, with who chose and
+how. Do not record it again; propose the version it calls for as above. A finding that needs no choice any more (the
+newer version already settles it) is resolved as the skill `srs-review` says, citing the version as its source.
 
 ## 3. Objections
 

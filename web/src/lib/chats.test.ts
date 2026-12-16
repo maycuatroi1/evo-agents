@@ -129,6 +129,7 @@ describe("a chat's face and name", () => {
     expect(summaryFace(direct)).toEqual({ kind: "agent", agent: REVIEWER });
     expect(chatName(direct)).toBe("Code reviewer");
     expect(chatName(summary)).toBe("Release");
+    expect(chatName({ ...summary, kind: "settle" as const, title: "Conflicts of demo-shop", direct_agent: REVIEWER })).toBe("Conflicts of demo-shop");
   });
 
   it("draws a group with its image, else two of its other members, else the one, else none", () => {

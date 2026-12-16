@@ -398,7 +398,8 @@ Setting a step back to `pending` queues the deliver again; setting the last ones
 
 A work item waits for a person (`waiting_human`) and counts no failure while its run's agent waits for its owner
 (`author_question`, `run_decision`), while the plan of a build leaves out an acceptance criterion (`acceptance_gap`), while the version a `use_case` drafted waits for its review (`srs_review`) or for
-the settle chat of an open finding of level decide (`srs_finding`), and while a merge request of its plan is blocked
+the settling of an open finding of level decide (`srs_finding`, in the document's settle chat when it has one,
+on the document's page else), and while a merge request of its plan is blocked
 or paused (`merge_blocked`) or its repo is one the queue does not merge (`merge_manual`), until the plan marks that
 repo `merged` or `not-needed` in its `repos`. A repo on GitHub, or on GitLab in a merge mode other than `auto`, is one
 the queue does not merge, and a plan run's agent may merge the pull request of its branch itself, or one pull request

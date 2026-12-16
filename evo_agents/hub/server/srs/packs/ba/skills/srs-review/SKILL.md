@@ -83,9 +83,14 @@ source is no finding: do not record it.** Do not record again a conflict an open
 
 Before you leave a finding open, look for what already answers it:
 
+- a choice members settled on an earlier finding (`srs__read` of the document lists them, newest first);
 - a Decision line of a plan's step (`kg_search` with the words of the conflict, then `kg_context` of the step);
 - an approved item of an SRS document (`srs__read` of its approved version);
 - a newer document that settles the question.
+
+When the version goes against a choice members settled, they chose already: do not ask them again with a finding of
+level `decide`. Record it at level `advisory`, its summary naming the settled finding (`#162`) and what the version
+must say to follow it, so that its author fixes the version.
 
 When one does, resolve the finding at once: `action: resolve`, the finding's id, a `resolution` that says how it is
 settled, the `sources` that settle it, and no `settled_by`. A finding settled from the graph needs no chat: members

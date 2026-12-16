@@ -40,6 +40,8 @@ log = logging.getLogger(__name__)
 MAX_HITS = 50
 SHOWN_PROBLEMS = 10
 SHOWN_FINDINGS = 50
+SHOWN_SETTLED = 20
+SETTLED_CHARS = 200
 CHANGES = TypeAdapter(list[SrsChange])
 RACE = "another save in the project took a code or a version number at the same moment: nothing was written; try again"
 
@@ -198,8 +200,28 @@ def _open_lines(slug: str, rows: list[findings.FindingRow]) -> list[str]:
         about = f", {row.item_code or row.item}" if row.item else ""
         sources = "; ".join(str(findings.Source(**source)) for source in row.sources)
         lines.append(f"- #{row.id} {row.level} {row.kind}, on version {row.version}{about}: {row.summary} [{sources}]")
+        if row.options:
+            lines.append(
+                "  Choices: " + "; ".join(f"{findings.OPTION_KEYS[at]}. {text}" for at, text in enumerate(row.options))
+            )
     if len(rows) > SHOWN_FINDINGS:
         lines.append("- also open: " + ", ".join(f"#{row.id}" for row in rows[SHOWN_FINDINGS:]))
+    return lines
+
+
+def _settled_lines(slug: str, rows: list[findings.FindingRow]) -> list[str]:
+    chosen = [row for row in rows if row.level == findings.DECIDE and row.settled_by]
+    if not chosen:
+        return []
+    chosen.sort(key=lambda row: row.settled_at or row.created_at, reverse=True)
+    lines = [f"Choices members settled on findings of {slug}, newest first ({len(chosen)}):"]
+    for row in chosen[:SHOWN_SETTLED]:
+        about = f" {row.item_code or row.item}" if row.item else ""
+        when = f" on {row.settled_at:%Y-%m-%d}" if row.settled_at else ""
+        resolution = " ".join((row.resolution or "").split())
+        if len(resolution) > SETTLED_CHARS:
+            resolution = resolution[:SETTLED_CHARS].rsplit(" ", 1)[0] + " ..."
+        lines.append(f"- #{row.id}{about}, by {row.settled_by}{when}: {resolution}")
     return lines
 
 
@@ -247,6 +269,7 @@ async def _read(conn: AsyncConnection, who: Acting, args: dict) -> str:
         lines.append(f"Problems ({len(problems)}):")
         lines += [f"- {p.level}: {p.message}" for p in problems[:SHOWN_PROBLEMS]]
     lines += _open_lines(doc.slug, await findings.findings(conn, doc, findings.OPEN))
+    lines += _settled_lines(doc.slug, await findings.findings(conn, doc, findings.RESOLVED))
     lines += ["", markdown.render(snap.doc)]
     return "\n".join(lines)
 
