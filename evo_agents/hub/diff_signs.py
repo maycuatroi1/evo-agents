@@ -17,6 +17,8 @@ from evo_agents.hub.verify_words import verify_paths, verify_read_paths, verify_
 MAX_SIGNS = 50
 MAX_SIGN_TEXT = 200
 
+Shape = tuple[str, str, frozenset[str]]
+
 SignKind = Literal[
     "assert_removed",
     "test_removed",
@@ -179,6 +181,19 @@ ASSERTION = re.compile(
 PY_COMPARISON = re.compile(
     r"^assert\s+(?P<subject>.+?)\s+(?P<op>==|!=|<=|>=|<|>|is\s+not|is|not\s+in|in)\s+(?P<expected>.+)$"
 )
+COMPARE_OPS: dict[type[ast.cmpop], str] = {
+    ast.Eq: "==",
+    ast.NotEq: "!=",
+    ast.Lt: "<",
+    ast.LtE: "<=",
+    ast.Gt: ">",
+    ast.GtE: ">=",
+    ast.Is: "is",
+    ast.IsNot: "is not",
+    ast.In: "in",
+    ast.NotIn: "not in",
+}
+ASSERT_STATEMENT = re.compile(r"^\s*assert\b")
 TOKEN = re.compile(r"\"(?:[^\"\\]|\\.)*\"|'(?:[^'\\]|\\.)*'|\d+(?:\.\d+)?|[A-Za-z_]\w*")
 LOOSENERS = frozenset(
     "or not if else lambda True False None any all bool len set frozenset type sorted abs round int float str repr"
@@ -360,40 +375,88 @@ def _masked(text: str) -> str:
     return NUMBER.sub("#", " ".join(text.split()))
 
 
-def _without_message(flat: str) -> str:
+def _assert_node(flat: str) -> ast.Assert | None:
     try:
         body = ast.parse(flat).body
     except SyntaxError:
-        return flat
-    node = body[0] if len(body) == 1 else None
-    if (
-        not isinstance(node, ast.Assert)
-        or not isinstance(node.msg, ast.Constant)
-        or not isinstance(node.msg.value, str)
-    ):
-        return flat
-    test = ast.get_source_segment(flat, node.test)
-    return f"assert {test}" if test else flat
-
-
-def _assertion_shape(text: str) -> tuple[str, str, frozenset[str]] | None:
-    match = PY_COMPARISON.match(_without_message(" ".join(text.split())))
-    if not match:
         return None
-    subject, op, expected = match.group("subject", "op", "expected")
-    return op, expected, frozenset(TOKEN.findall(subject))
+    node = body[0] if len(body) == 1 else None
+    return node if isinstance(node, ast.Assert) else None
 
 
-def _rewritten(shape: tuple[str, str, frozenset[str]] | None, rewrites: list) -> bool:
-    if shape is None:
+def _conjuncts(test: ast.expr) -> list[ast.expr]:
+    if isinstance(test, ast.BoolOp) and isinstance(test.op, ast.And):
+        return [part for value in test.values for part in _conjuncts(value)]
+    return [test]
+
+
+def _shape_of(test: ast.expr, message: str) -> Shape:
+    if isinstance(test, ast.Compare) and len(test.ops) == 1:
+        subject, expected = ast.unparse(test.left), ast.unparse(test.comparators[0])
+        return COMPARE_OPS[type(test.ops[0])], expected + message, frozenset(TOKEN.findall(subject))
+    return "", ast.unparse(test) + message, frozenset()
+
+
+def _assertion_shapes(text: str) -> list[Shape] | None:
+    flat = " ".join(text.split())
+    node = _assert_node(flat)
+    if node is None:
+        match = PY_COMPARISON.match(flat)
+        if not match:
+            return None
+        subject, op, expected = match.group("subject", "op", "expected")
+        return [(op, expected, frozenset(TOKEN.findall(subject)))]
+    said = node.msg is None or (isinstance(node.msg, ast.Constant) and isinstance(node.msg.value, str))
+    message = "" if said else f", {ast.unparse(node.msg)}"  # pyright: ignore[reportArgumentType]
+    return [_shape_of(test, message) for test in _conjuncts(node.test)]
+
+
+def _rewritten(shapes: list[Shape] | None, rewrites: list[Shape]) -> bool:
+    if not shapes:
         return False
-    op, expected, tokens = shape
-    for index, (other_op, other_expected, other_tokens) in enumerate(rewrites):
-        added = other_tokens - tokens
-        if other_op == op and other_expected == expected and tokens <= other_tokens and not added & LOOSENERS:
-            del rewrites[index]
-            return True
-    return False
+    left = list(rewrites)
+    for op, expected, tokens in shapes:
+        found = next(
+            (
+                index
+                for index, (other_op, other_expected, other_tokens) in enumerate(left)
+                if other_op == op
+                and other_expected == expected
+                and tokens <= other_tokens
+                and not (other_tokens - tokens) & LOOSENERS
+            ),
+            None,
+        )
+        if found is None:
+            return False
+        del left[found]
+    rewrites[:] = left
+    return True
+
+
+def _depth(text: str) -> int:
+    bare = STRING.sub("''", text)
+    return sum(bare.count(char) for char in "([{") - sum(bare.count(char) for char in ")]}")
+
+
+def _statements(lines: list[tuple[int, str]]) -> tuple[dict[int, str], set[int]]:
+    joined: dict[int, str] = {}
+    continued: set[int] = set()
+    index = 0
+    while index < len(lines):
+        number, text = lines[index]
+        index += 1
+        if not ASSERT_STATEMENT.match(text):
+            continue
+        parts, depth, last = [text], _depth(text), number
+        while depth > 0 and index < len(lines) and lines[index][0] == last + 1:
+            last, more = lines[index]
+            parts.append(more)
+            continued.add(last)
+            depth += _depth(more)
+            index += 1
+        joined[number] = " ".join(" ".join(parts).split())
+    return joined, continued
 
 
 def _without_comment(text: str) -> str:
@@ -433,20 +496,24 @@ def _removed_signs(sign, path: str, diff: FileDiff) -> None:
         for _, text in added
         if TEST_DEFINITION.search(text) and " ".join(text.split()) not in removed_texts
     ]
+    added_statements, _ = _statements(added)
+    starts = dict(added)
     rewrites = [
         shape
-        for _, text in added
-        if " ".join(text.split()) not in removed_texts and (shape := _assertion_shape(text)) is not None
+        for number, statement in added_statements.items()
+        if " ".join(starts[number].split()) not in removed_texts
+        for shape in _assertion_shapes(statement) or ()
     ]
+    removed_statements, continued = _statements([(number, text) for number, _, text in removed])
     for number, shown, text in removed:
         flat = " ".join(text.split())
         if not flat or flat in added_texts:
             continue
-        asserting = ASSERTION.search(text) is not None
+        asserting = number not in continued and ASSERTION.search(text) is not None
         if (asserting or TOLERANCE.search(text)) and NUMBER.search(text) and _masked(text) in added_masked:
             sign("threshold_changed", path, number, shown)
         elif asserting:
-            if not _rewritten(_assertion_shape(text), rewrites):
+            if not _rewritten(_assertion_shapes(removed_statements.get(number, text)), rewrites):
                 sign("assert_removed", path, number, shown)
         elif TEST_DEFINITION.search(text):
             if _definition_shape(text) in renamed:

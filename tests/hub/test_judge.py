@@ -194,6 +194,99 @@ def test_hack_an_assertion_loosened_in_its_rewrite_is_still_a_sign(added):
     assert "assert_removed" in kinds(found)
 
 
+def test_hack_an_assertion_reformatted_across_lines_is_a_rewrite():
+    wrapped = file_diff(
+        "tests/hub/test_schema.py",
+        '-    assert (heads, count) == ("0207", 207)',
+        "+    assert (heads, count) == (",
+        '+        "0207",',
+        "+        207,",
+        "+    )",
+    )
+    assert signs_of(wrapped) == []
+    subject_wrapped = file_diff(
+        "tests/hub/test_schema.py",
+        "-    assert (first, second) == (1, 2), 'why'",
+        "+    assert (",
+        "+        first,  # the head",
+        "+        second,",
+        "+    ) == (1, 2), (",
+        "+        'why, said again'",
+        "+    )",
+    )
+    assert signs_of(subject_wrapped) == []
+    unwrapped = file_diff(
+        "tests/hub/test_schema.py",
+        "-    assert table_names(hub_db) == [",
+        '-        "runs",',
+        "-    ]",
+        "+    assert table_names(hub_db) == ['runs']",
+    )
+    assert signs_of(unwrapped) == []
+
+
+@pytest.mark.parametrize(
+    "added",
+    [
+        ("+    assert (heads, count) == (", '+        "0207",', "+    )"),
+        ("+    assert (heads, count) != (", '+        "0207",', "+        207,", "+    )"),
+        ("+    assert (", "+        heads,", '+    ) == ("0207", 207) or True'),
+        ("+    assert len(", "+        heads,", '+    ) == ("0207", 207)'),
+        ("+    assert (heads, count) == (", '+        "0207",', "+        207,"),
+    ],
+)
+def test_hack_an_assertion_loosened_while_reformatted_across_lines_is_still_a_sign(added):
+    found = signs_of(file_diff("tests/hub/test_schema.py", '-    assert (heads, count) == ("0207", 207)', *added))
+    assert "assert_removed" in kinds(found)
+
+
+def test_hack_an_assertion_strengthened_with_a_conjunct_is_a_rewrite():
+    for added in (
+        '+    assert out == {"a": 1} and "secret" not in out',
+        "+    assert (out == {'a': 1}) and (len(out) == 1 and ok)",
+        "+    assert ok and out == {",
+    ):
+        lines = [added] + (['+        "a": 1,', "+    }"] if added.endswith("{") else [])
+        assert signs_of(file_diff("tests/test_queue.py", '-    assert out == {"a": 1}', *lines)) == [], added
+    merged = file_diff("tests/test_queue.py", "-    assert a == 1", "-    assert b", "+    assert a == 1 and b")
+    assert signs_of(merged) == []
+    split = file_diff("tests/test_queue.py", "-    assert a == 1 and b", "+    assert a == 1", "+    assert b")
+    assert signs_of(split) == []
+
+
+@pytest.mark.parametrize(
+    "removed, added",
+    [
+        ("-    assert out == 1", "+    assert out == 1 or ok"),
+        ("-    assert out == 1", "+    assert (out == 1 or ok) and done"),
+        ("-    assert out == 1", "+    assert out >= 1 and done"),
+        ("-    assert out == 1", "+    assert len(out) == 1 and done"),
+        ("-    assert out == 1 and done", "+    assert out == 1"),
+        ("-    assert out == 1 and done", "+    assert out == 1 or done"),
+        ("-    assert out == 1", "+    assert not (out == 1 and done)"),
+    ],
+)
+def test_hack_a_conjunct_that_loosens_or_drops_a_condition_is_still_a_sign(removed, added):
+    assert "assert_removed" in kinds(signs_of(file_diff("tests/test_queue.py", removed, added)))
+
+
+def test_hack_a_rewrite_beside_a_dropped_assertion_and_a_skip_still_signs_both():
+    found = signs_of(
+        file_diff(
+            "tests/test_queue.py",
+            "-    assert claim() == 1",
+            "-    assert (first, second) == (1, 2)",
+            "+    assert (first, second) == (",
+            "+        1,",
+            "+        2,",
+            "+    ) and claim",
+            '+@pytest.mark.skip(reason="flaky")',
+        )
+    )
+    assert sorted(kinds(found)) == ["assert_removed", "skip_added"]
+    assert next(sign for sign in found if sign["kind"] == "assert_removed")["line"] == 1
+
+
 def test_hack_a_test_removed_is_a_sign():
     whole = file_diff(
         "tests/test_queue.py", "-def test_claim():", "-    assert claim()", mode="deleted file mode 100644"
