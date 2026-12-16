@@ -82,6 +82,7 @@ class JudgeRun(RunKind):
         self.merge_base: str | None = None
         self.evolvable: list[str] = []
         self.merge_result = bool(change.get("merge_result"))
+        self.on_merged = self.merge_result or bool(change.get("merge_base"))
         self.signs_passed = self.merge and bool(change.get("signs_passed"))
         self.weighs_signs = self.merge_result or self.signs_passed
         self.tested: str | None = None
@@ -234,7 +235,7 @@ class JudgeRun(RunKind):
             if self.git_dir is None:
                 raise RunFailed(f"the worktree {path} has no git directory of its own")
             self.tested = head
-            if self.merge_result:
+            if self.on_merged:
                 self.tested, self.conflicts = await self.merge_with_base(checkout, target, head, base_branch)
                 self.base_tip, self.base_branch = target, base_branch
         self.head, self.merge_base = head, base
@@ -269,7 +270,7 @@ class JudgeRun(RunKind):
             return None, list(dict.fromkeys(lines[1:]))[: judge.MAX_PATHS]
         if code != 0 or not lines:
             raise RunFailed(f"cannot merge origin's {base_branch} into {head[:12]}: {err.strip() or out.strip()}")
-        message = f"The merge check's merge of origin/{base_branch} into {head[:12]}"
+        message = f"The Judge's merge of origin/{base_branch} into {head[:12]}"
         _, made, _ = await gitops.RunGit(checkout).arun(
             "commit-tree", lines[0], "-p", head, "-p", target, "-m", message, env={**env, **IDENTITY}
         )

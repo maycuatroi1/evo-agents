@@ -153,6 +153,8 @@ async def run_curator(conn: AsyncConnection, project_id: int, view) -> dict | No
             head_sha=change.head_sha if policy.role in ("judge", "replay", "probe") else None,
             pr_url=change.pr_url,
         )
+        if policy.role == "judge" and change.base_branch:
+            found["merge_base"] = True
         if policy.role == "judge" and change.state == "judging" and change.judge_run_id == view.id:
             found["judge_key"] = await issue_judge_key(conn, change.id)
         if policy.role == "replay":

@@ -24663,6 +24663,12 @@ export interface components {
              */
             merge_result: boolean;
             /**
+             * Merge Base
+             * @description a Curator Judge: merge origin's base branch into the head in a scratch worktree and run the checks there, still judging the head and its diff; a conflict fails it with needs a rebase; left out when false
+             * @default false
+             */
+            merge_base: boolean;
+            /**
              * Signs Passed
              * @description a Judge of the merge queue: an admin passed gate 3 (score hacking) at the head it judges, so it weighs the signs of score hacking against the plan instead of failing the change unjudged
              * @default false

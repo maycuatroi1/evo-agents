@@ -144981,6 +144981,12 @@
               "description": "a Judge of a merge check: merge the current base into the head in a scratch worktree and run the checks there; a conflict fails it with needs a rebase",
               "default": false
             },
+            "merge_base": {
+              "type": "boolean",
+              "title": "Merge Base",
+              "description": "a Curator Judge: merge origin's base branch into the head in a scratch worktree and run the checks there, still judging the head and its diff; a conflict fails it with needs a rebase; left out when false",
+              "default": false
+            },
             "signs_passed": {
               "type": "boolean",
               "title": "Signs Passed",
