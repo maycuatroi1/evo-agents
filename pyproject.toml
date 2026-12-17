@@ -5,13 +5,12 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "evo-ak"
 dynamic = ["version"]
-description = "Shared tooling for agent harnesses: harness schema, multi-source knowledge graph, Claude Code plugins"
-readme = "README.md"
+description = "Shared knowledge base, plugin workspace and verified plan runs for AI agent teams using Claude Code, Codex CLI or opencode"
 license = "MIT"
 license-files = ["LICENSE"]
 requires-python = ">=3.11"
 authors = [{ name = "maycuatroi" }]
-keywords = ["agents", "harness", "knowledge-graph", "mcp", "claude-code"]
+keywords = ["agents", "harness", "knowledge-graph", "mcp", "claude-code", "codex", "opencode"]
 classifiers = [
     "Development Status :: 3 - Alpha",
     "Programming Language :: Python :: 3 :: Only",
@@ -99,7 +98,52 @@ worker = [
 ]
 
 [project.urls]
+Homepage = "https://evoagent.dev/"
+Documentation = "https://github.com/maycuatroi1/evo-agents/blob/main/docs/getting-started.md"
 Repository = "https://github.com/maycuatroi1/evo-agents"
+
+# PyPI shows this text, not README.md: it serves no repository files, so every link here is absolute and there are no images.
+[project.readme]
+content-type = "text/markdown"
+text = '''
+# evo-ak
+
+A shared knowledge base and plugin workspace for AI agent teams. evo-agents brings codebases, documents, chats and
+specifications into one permission-aware hub, and dispatches plan steps to **Claude Code, Codex CLI or opencode** on
+machines you control, re-running each step's verification before it is marked done.
+
+The package on PyPI is `evo-ak`; the command it installs is `evo-agents`.
+
+## Try the example
+
+- **In the browser, without an account:** the [example on hub.evoagent.dev](https://hub.evoagent.dev/about#product-try)
+  walks through a project and an acceptance check. It is a simulation: it does not connect to your repositories and
+  runs no worker.
+- **On your machine:** with [uv](https://docs.astral.sh/uv/) and Python 3.11 or later, check that the command runs:
+
+```sh
+uvx --from evo-ak evo-agents --version
+```
+
+`uvx evo-ak` alone fails, because the package has no command named `evo-ak`.
+
+## Run a real plan
+
+A real plan run needs a hub (your team's, or one you
+[host yourself](https://github.com/maycuatroi1/evo-agents/blob/main/docs/self-host.md)), a worker joined to it with
+`evo-agents worker join`, and Claude Code, Codex CLI or opencode signed in on the worker's machine. The
+[getting started guide](https://github.com/maycuatroi1/evo-agents/blob/main/docs/getting-started.md) covers each
+step.
+
+## Links
+
+- [Getting started](https://github.com/maycuatroi1/evo-agents/blob/main/docs/getting-started.md)
+- [Plugin guide](https://github.com/maycuatroi1/evo-agents/blob/main/docs/plugins.md)
+- [README in Vietnamese (Tiếng Việt)](https://github.com/maycuatroi1/evo-agents/blob/main/README.vi.md)
+- [Source and full README](https://github.com/maycuatroi1/evo-agents)
+
+evo-agents is pre-1.0: commands, APIs and schemas can change between releases. MIT licensed.
+'''
 
 [project.scripts]
 evo-agents = "evo_agents.launch:main"
