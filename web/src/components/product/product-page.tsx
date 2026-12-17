@@ -43,13 +43,18 @@ function Header() {
   );
 }
 
-function Hero({ signInHref, member }: Pick<Props, "signInHref" | "member">) {
+function Hero({ signInHref, member, hubUrl }: Props) {
   const t = useTranslations("product.hero");
   return (
     <section aria-labelledby="product-title" className={`${COLUMN} grid items-center gap-8 py-12 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-10 lg:py-16`}>
       <div className="flex min-w-0 flex-col gap-6">
         <h1 id="product-title" className="text-[32px] leading-tight font-semibold tracking-tight text-balance md:text-4xl">{t("title")}</h1>
         <Claim id="lede" className="text-base leading-7 text-muted-foreground" />
+        {!member && hubUrl === SALES_ORIGIN ? (
+          <a href="#product-try" data-testid="product-try-link" className={`${TEXT_LINK} inline-flex min-h-11 items-center self-start text-base font-medium`}>
+            {t("try")}<ArrowRight aria-hidden="true" className="ml-1 size-4" />
+          </a>
+        ) : null}
         <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
           {member ? (
             <Button asChild size="lg" className="h-11 text-base">
@@ -221,7 +226,7 @@ export function ProductPage({ signInHref, member, hubUrl }: Props) {
       </a>
       <Header />
       <main id="main" data-testid="product-page">
-        <Hero signInHref={signInHref} member={member} />
+        <Hero signInHref={signInHref} member={member} hubUrl={hubUrl} />
         <Needs />
         <Workflow />
         <TryChange />

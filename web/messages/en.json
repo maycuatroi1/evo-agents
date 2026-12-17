@@ -123,6 +123,7 @@
     },
     "hero": {
       "title": "A shared knowledge base and plugin workspace for AI agent teams.",
+      "try": "Try a simulated handoff, no account needed",
       "start": "Get started",
       "signIn": "Sign in with GitHub",
       "openHub": "Open the hub",

@@ -113,6 +113,41 @@ for (const locale of ["en", "vi"] as const) {
   });
 }
 
+describe("the try-out link in the hero", () => {
+  const official = { ...guest, hubUrl: SALES_ORIGIN };
+
+  for (const locale of ["en", "vi"] as const) {
+    it(`points a guest on the official origin at the example in ${locale}, ahead of the setup actions`, () => {
+      const { container } = renderPage(<ProductPage {...official} />, locale);
+      const link = screen.getByTestId("product-try-link");
+      expect(link).toHaveAttribute("href", "#product-try");
+      expect(link).toHaveTextContent((locale === "en" ? en : viMessages).product.hero.try);
+      expect(container.querySelector("#product-try")).not.toBeNull();
+      expect(link.compareDocumentPosition(screen.getByTestId("product-get-started")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      expect(screen.getByTestId("product-get-started")).toHaveAttribute("href", "#product-start");
+      expect(screen.getByTestId("product-sign-in")).toHaveAttribute("href", "/v1/auth/web/login");
+    });
+  }
+
+  it("is absent for a member on the official origin", () => {
+    renderPage(<ProductPage {...official} member />);
+    expect(screen.queryByTestId("product-try-link")).toBeNull();
+    expect(screen.getByTestId("product-open-hub")).toHaveAttribute("href", "/");
+  });
+
+  it.each([
+    "https://hub.acme.dev",
+    "https://hub.evoagent.dev.example.com",
+    "https://evil-hub.evoagent.dev",
+    "http://hub.evoagent.dev",
+    "https://hub.evoagent.dev:8443",
+    "http://localhost:3000",
+  ])("is absent on %s", (hubUrl) => {
+    renderPage(<ProductPage {...guest} hubUrl={hubUrl} />);
+    expect(screen.queryByTestId("product-try-link")).toBeNull();
+  });
+});
+
 describe("the sales routes", () => {
   const prefix = { en: "", vi: "/vi" } as const;
 
