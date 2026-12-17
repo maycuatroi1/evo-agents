@@ -7,7 +7,7 @@ import { describe, expect, it, vi } from "vitest";
 import en from "../../../messages/en.json";
 import viMessages from "../../../messages/vi.json";
 import { CLAIMS } from "./claims";
-import { docHref, GETTING_STARTED, INVITE_FORM_URL, LOCAL_GRAPH, REPO_URL } from "./links";
+import { docHref, GETTING_STARTED, INVITE_FORM_URL, LOCAL_GRAPH, REPO_URL, SALES_ORIGIN } from "./links";
 import { NEEDS } from "./needs";
 import { ProductPage } from "./product-page";
 
@@ -112,3 +112,29 @@ for (const locale of ["en", "vi"] as const) {
     });
   });
 }
+
+describe("the sales routes", () => {
+  const prefix = { en: "", vi: "/vi" } as const;
+
+  for (const locale of ["en", "vi"] as const) {
+    it(`link to the matching ${locale} pages with fixed referral tags on the public origin`, () => {
+      renderPage(<ProductPage {...guest} hubUrl={SALES_ORIGIN} />, locale);
+      const tags = "?utm_source=evo_hub&utm_medium=referral";
+      expect(screen.getByTestId("path-personal-link")).toHaveAttribute("href", `https://evoagent.dev${prefix[locale]}/personal/${tags}`);
+      expect(screen.getByTestId("path-teams-link")).toHaveAttribute("href", `https://evoagent.dev${prefix[locale]}/teams/${tags}`);
+    });
+  }
+
+  it.each([
+    "https://hub.acme.dev",
+    "https://hub.evoagent.dev.example.com",
+    "https://evil-hub.evoagent.dev",
+    "http://hub.evoagent.dev",
+    "https://hub.evoagent.dev:8443",
+    "http://localhost:3000",
+  ])("are absent on %s", (hubUrl) => {
+    renderPage(<ProductPage {...guest} hubUrl={hubUrl} />);
+    expect(screen.queryByTestId("path-personal")).toBeNull();
+    expect(screen.queryByTestId("path-teams")).toBeNull();
+  });
+});

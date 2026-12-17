@@ -10,8 +10,9 @@ import { Button } from "@/components/ui/button";
 import { Claim, TEXT_LINK } from "./claim";
 import { hubLoginCommand, INSTALL_COMMAND } from "./commands";
 import { DeliveryTry } from "./delivery-try";
-import { docHref, GETTING_STARTED, INVITE_FORM_URL, LICENSE, LOCAL_GRAPH, REPO_URL, ROADMAP } from "./links";
+import { docHref, GETTING_STARTED, INVITE_FORM_URL, LICENSE, LOCAL_GRAPH, REPO_URL, ROADMAP, SALES_ORIGIN } from "./links";
 import { NEEDS } from "./needs";
+import { SalesPaths } from "./sales-paths";
 import { Screenshot } from "./screenshot";
 
 type Props = {
@@ -108,6 +109,15 @@ function TryChange() {
   return (
     <Section id="product-try" title={t("title")}>
       <DeliveryTry />
+    </Section>
+  );
+}
+
+function Paths() {
+  const t = useTranslations("product.paths");
+  return (
+    <Section id="product-paths" title={t("title")}>
+      <SalesPaths />
     </Section>
   );
 }
@@ -215,6 +225,7 @@ export function ProductPage({ signInHref, member, hubUrl }: Props) {
         <Needs />
         <Workflow />
         <TryChange />
+        {hubUrl === SALES_ORIGIN ? <Paths /> : null}
         <GetStarted hubUrl={hubUrl} />
       </main>
       <Footer />

@@ -236,6 +236,19 @@
         "ready": "Sẵn sàng để một người ở QA quyết định."
       }
     },
+    "paths": {
+      "title": "Chọn gói hợp với bạn",
+      "personal": {
+        "title": "Một người, báo cáo ngoại tuyến",
+        "body": "Làm báo cáo từ tệp của bạn ngay trên máy mình, không cần hub hay máy chủ.",
+        "cta": "Xem Personal"
+      },
+      "teams": {
+        "title": "Đội cần giao hàng",
+        "body": "Chạy CI cho mọi thay đổi, dùng chung tri thức dự án và có người duyệt trước khi bàn giao.",
+        "cta": "Xem Delivery"
+      }
+    },
     "start": {
       "title": "Bắt đầu",
       "team": {

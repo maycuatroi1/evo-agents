@@ -236,6 +236,19 @@
         "ready": "Ready for a person on QA to decide."
       }
     },
+    "paths": {
+      "title": "Pick the plan that fits",
+      "personal": {
+        "title": "One person, offline reports",
+        "body": "Write reports from your own files on your own machine, with no hub and no server to run.",
+        "cta": "See Personal"
+      },
+      "teams": {
+        "title": "A team that delivers",
+        "body": "Run CI on every change, share project knowledge, and have a reviewer approve before work is handed off.",
+        "cta": "See Delivery"
+      }
+    },
     "start": {
       "title": "Get started",
       "team": {
