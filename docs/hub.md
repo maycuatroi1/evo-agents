@@ -1276,9 +1276,9 @@ work as before. The code is `evo_agents/hub/server/systems/repository/stats.py`,
 | `max_hop` | the deepest hop of those runs (hops have no limit) |
 | `trace_usd`, `trace_runs` | the limits of the revision the trace ran under |
 | `over_usd` | `usd` minus `trace_usd` when positive, else null |
-| `budget_refusals` | the asks and mentions the budget refused (`refused` spans whose reason is the budget's); an ask refused by the budget whose agent gave `--reason` keeps that reason on its span and is not counted (issue #549) |
+| `budget_refusals` | asks and mentions refused by the budget. The refusal is the span's reason. If the asking agent also gave `--reason`, the span keeps it in `evo.agent_reason`. Earlier spans without a recorded budget refusal are not counted. |
 | `loop_threads`, `idle_threads`, `rounds_threads` | the Orchestrator threads opened on it by those rules |
-| `edges` | per edge, the attempts to cross it (turns handed over it, asks and mentions refused on it), those off design (for a refused one, by the spec of the trace's revision) and their ratio |
+| `edges` | attempts to cross each edge, the number off design and their ratio. A refusal uses the trace revision's spec when available. Without the spec, the stored off-design flag stands. |
 | `open` | a turn of it is still running |
 
 `summary` gives, over those traces, p50, p95 and max of `usd`, `runs` and `max_hop` (interpolated between the two

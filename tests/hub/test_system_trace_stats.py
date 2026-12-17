@@ -5,7 +5,6 @@ import asyncio
 import pytest
 
 from evo_agents.hub import triage_rules
-from evo_agents.hub.server.systems.repository import stats
 from evo_agents.hub.system import context as system_context
 from tests.hub import pg
 
@@ -53,6 +52,9 @@ def test_a_trace_row_counts_the_overrun_only_when_positive_and_the_off_design_ra
 
 
 def test_a_trace_without_a_spec_keeps_the_stored_off_design_of_its_refusals(monkeypatch):
+    pytest.importorskip("sqlalchemy")
+    from evo_agents.hub.server.systems.repository import stats
+
     async def none(conn, trace_ids):
         return {}
 
