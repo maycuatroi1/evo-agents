@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
+import argparse
 from typing import Any
 
-from evo_agents.clikit import Arg, Group, Result, Table, Text, returns_array, returns_object
+from evo_agents.clikit import Arg, Group, Result, Table, Text, UsageError, Views, returns_array, returns_object
 from evo_agents.hub.cli.base import PROJECT, HubCommand, HubContext, ProjectResource, when
 from evo_agents.hub.client import HubError
 from evo_agents.hub.srs.baseline import FIX_STATES, SET_STATES
@@ -53,6 +54,19 @@ class Loop(ProjectResource):
 
     def goals(self) -> list[dict]:
         return self.call("GET", "goals")
+
+    def items(self, args: argparse.Namespace) -> dict:
+        return self.call(
+            "GET",
+            "items",
+            state=args.state,
+            kind=args.kind,
+            goal=args.goal,
+            problem=args.problem,
+            opportunity=args.opportunity,
+            open="true" if args.open else None,
+            limit=args.limit,
+        )
 
     def resume(self) -> Any:
         return self.call("POST", "resume")
@@ -184,6 +198,47 @@ class LoopGoals(HubCommand):
         return Result(found, Table(columns, rows, f"Project {ctx.project} has no goals."))
 
 
+class LoopItems(HubCommand):
+    name = "items"
+    help = "list work items with their state, reason and link to the chain of work"
+    arguments = (
+        PROJECT,
+        Arg("--open", action="store_true", help="exclude done and cancelled items"),
+        Arg("--state", help="one state, e.g. waiting_human for items that need a person"),
+        Arg("--kind", help="one kind of work, e.g. build or deliver"),
+        Arg("--goal", metavar="G-N", help="directly linked to this goal code or alias"),
+        Arg("--problem", metavar="P-N", help="linked to this problem"),
+        Arg("--opportunity", metavar="O-N", help="linked to this opportunity"),
+        Arg("--limit", type=int, metavar="N", help="newest N matches, 1 to 500 (default 200)"),
+    )
+    output = returns_object("project", "items", "more", schema="LoopItems")
+
+    def check(self, args: argparse.Namespace) -> None:
+        if args.open and args.state in ("done", "cancelled"):
+            raise UsageError(f"--open excludes items in state {args.state}")
+        if args.limit is not None and not 1 <= args.limit <= 500:
+            raise UsageError("--limit must be between 1 and 500")
+
+    def run(self, ctx: HubContext) -> Result:
+        found = Loop.of(ctx).items(ctx.args)
+        if ctx.args.json:
+            return Result(found)
+        columns = ("ITEM", "GOAL", "KIND", "STATE", "REASON", "RUN", "CHAIN")
+        rows = []
+        for item in found["items"]:
+            link = f"{ctx.hub.url}/p/{ctx.project}/loop/items/{item['id']}"
+            run = f"#{item['run']}" if item["run"] is not None else "-"
+            rows.append(
+                (item["id"], item["goal"] or "-", item["kind"], item["state"], item["reason"] or "-", run, link)
+            )
+        table = Table(columns, rows, f"No matching work items in project {ctx.project}.")
+        if found["more"]:
+            return Result(
+                found, Views(table, Text("More items match. Narrow the filters or raise --limit (up to 500)."))
+            )
+        return Result(found, table)
+
+
 class LoopResume(HubCommand):
     name = "resume"
     help = "reset the breaker of the Loop that tripped (the admin role on the project)"
@@ -201,9 +256,7 @@ class LoopItem(HubCommand):
     name = "item"
     help = "set a work item of the Loop queued, done or cancelled (the writer role on the project)"
     arguments = (
-        Arg(
-            "item", metavar="ITEM", type=int, help="the work item's id (`evo-agents hub loop status`, the Loop's page)"
-        ),
+        Arg("item", metavar="ITEM", type=int, help="the work item's id from `evo-agents hub loop items`"),
         Arg(
             "--state", required=True, choices=ITEM_STATES, help="queued: hand it out again; done or cancelled: close it"
         ),
@@ -294,5 +347,5 @@ class LoopAdopt(HubCommand):
 LOOP = Group(
     "loop",
     "the Loop of a project: its state, the reset of its breaker, the state of a work item and the baseline of a goal",
-    [LoopStatus(), LoopGoals(), LoopResume(), LoopItem(), LoopBaseline(), LoopAdopt()],
+    [LoopStatus(), LoopGoals(), LoopItems(), LoopResume(), LoopItem(), LoopBaseline(), LoopAdopt()],
 )
