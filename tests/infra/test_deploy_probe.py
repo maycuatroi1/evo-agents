@@ -95,6 +95,21 @@ def test_unusable_answers_are_unknown_never_the_new_commit(probe, capsys, hub):
     assert report["commit"]["other_before_seen"] == 0
 
 
+@pytest.mark.parametrize(
+    "body", [health(NEW, status="unavailable"), {"commit": NEW}, health(NEW[:7]), health(NEW[:-1] + "x")]
+)
+def test_http_ok_alone_does_not_confirm_a_build(probe, body):
+    assert probe.commit_state(200, body, NEW[:7]) == "unknown"
+
+
+def test_commit_and_version_must_match_the_same_healthy_answer(probe, capsys, hub):
+    url, answers, _ = hub
+    answers.extend([(200, health(NEW, version="0.86.0")), (200, health(OLD)), (200, health(NEW))])
+    report = run(probe, capsys, url, "--version", "0.87.0", "--commit", NEW)
+    assert report["commit"]["other_before_seen"] == 2
+    assert report["commit"]["first_seen_s"] is not None
+
+
 def test_unreachable_hub_counts_unknown(probe, capsys):
     report = run(probe, capsys, "http://127.0.0.1:1", "--commit", NEW, "--duration", "0.5")
     assert report["commit"]["unknown"] == report["commit"]["answers"] > 0

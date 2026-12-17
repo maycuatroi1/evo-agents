@@ -639,13 +639,14 @@ It exits 0 whatever it measured, 2 on a wrong argument; the token is sent as a b
 Two commits can report the same version, so `--version` alone can pass while old pods still answer. Add
 `--commit SHA` (the full SHA, or a prefix of at least 7 hex characters, matched against the full `commit` field of
 `/v1/health`, which the image sets from `EVO_HUB_COMMIT`; case is ignored) and the new build counts as seen only when
-a 200 answer returns that commit. With both flags, the version must match too, and one `/v1/health` request per
+a 200 answer reports `status: ok` and that commit as a full 40- or 64-digit hexadecimal SHA. With both flags,
+the version must match too, and one `/v1/health` request per
 probe serves both. `version_seen_s` is then the first such answer, and the report gains a `commit` object:
 
 - `first_seen_s`: seconds from the start to that first answer, null if it never came;
-- `other_before_seen` and `other_after_seen`: 200 answers from another commit before and after it, the latter being
-  old and new pods interleaved;
-- `unknown`: answers with no usable commit (no answer, non-200, a body that is not JSON, a missing `commit`), never
+- `other_before_seen` and `other_after_seen`: healthy answers from a different commit or version before and after
+  the first match;
+- `unknown`: missing, unhealthy or malformed answers, including an incomplete commit, never
   counted as healthy or as the new commit; `answers` is the total; `wanted` echoes the prefix.
 
 The probe keeps counting until `--settle` seconds after the first sighting. Without `--commit` the output is the

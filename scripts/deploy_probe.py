@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import sys
 import threading
 import time
@@ -97,7 +98,9 @@ def version_of(url: str, timeout: float) -> str | None:
 
 def commit_state(status: int | None, health: dict, wanted: str) -> str:
     commit = health.get("commit")
-    if status != 200 or not isinstance(commit, str) or not commit:
+    if status != 200 or health.get("status") != "ok":
+        return "unknown"
+    if not isinstance(commit, str) or not re.fullmatch(r"[0-9a-fA-F]{40}|[0-9a-fA-F]{64}", commit):
         return "unknown"
     return "wanted" if commit.lower().startswith(wanted) else "other"
 
@@ -202,10 +205,10 @@ def main(argv: list[str] | None = None) -> int:
                 seen.append(state)
         if watch is not None:
             status, health = health_of(url, min(args.timeout, 10.0))
-            seen = commit_state(status, health, watch.wanted)
-            if args.version and health.get("version") != args.version and seen == "wanted":
-                seen = "other"
-            if watch.record(seen, time.monotonic() - origin) and switched_at is None:
+            build = commit_state(status, health, watch.wanted)
+            if args.version and health.get("version") != args.version and build == "wanted":
+                build = "other"
+            if watch.record(build, time.monotonic() - origin) and switched_at is None:
                 switched_at = watch.first_seen
                 deadline = min(deadline, time.monotonic() + args.settle)
         elif args.version and switched_at is None and version_of(url, min(args.timeout, 10.0)) == args.version:
