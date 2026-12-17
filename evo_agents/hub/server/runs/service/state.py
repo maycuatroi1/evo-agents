@@ -562,7 +562,7 @@ async def record_move(
         )
 
         await chat_run_moved(conn, run_id, new, old)
-        return await release_named_steps(conn, found, new, token_id=token_id)
+        return await release_named_steps(conn, found, old, new, token_id=token_id)
     if found.kind == "task":
         from evo_agents.hub.server.runs.service.task_dispatch import task_run_ended
 
@@ -620,9 +620,9 @@ async def release_plan_steps(
 
 
 async def release_named_steps(
-    conn: AsyncConnection, found: RunStep, new: str, *, token_id: int | None = None
+    conn: AsyncConnection, found: RunStep, old: str, new: str, *, token_id: int | None = None
 ) -> int | None:
-    if new not in ("done", "failed", "cancelled"):
+    if new not in ("done", "failed", "cancelled") or old == "parked":
         return None
     from evo_agents.hub.server.runs.service.views import plan_activity
     from evo_agents.hub.server.systems.service import traces as system_traces

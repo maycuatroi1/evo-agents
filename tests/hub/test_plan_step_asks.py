@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from datetime import timedelta
+
 import pytest
 
 from tests.hub import pg
@@ -7,7 +9,7 @@ from tests.hub import pg
 if not pg.DSN:
     pytest.skip(pg.SKIP_REASON, allow_module_level=True)
 
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 
 from evo_agents.hub.model import router as model_router
 from evo_agents.hub.model.router import Rating
@@ -26,6 +28,7 @@ from tests.hub.test_chat_runs import (  # noqa: F401
     moved,
 )
 from tests.hub.test_model_router import put_policy
+from tests.hub.test_ops_batches import run_pass, system
 from tests.hub.test_system_traces import push_plan, put_system, system_dispatch
 from tests.hub.test_work_chats import asked, claimed, desk, opened, run_row
 
@@ -164,14 +167,33 @@ def test_a_step_run_that_ends_hands_its_in_progress_step_back_once(client, hub, 
     assert step_status(hub_db, "2")[0] == "in_progress", "a step the run did not name stays"
 
 
+def aged(db) -> None:
+    sql(db, update(tables.plans).values(updated_at=func.now() - timedelta(hours=2)))
+    sql(db, update(tables.system_traces).values(last_at=func.now() - timedelta(hours=2)))
+
+
 def test_a_step_whose_run_is_live_stays_in_progress_and_is_not_a_stalled_plan(client, hub, hub_db):
     studio, fixer, _, _, parent = desk(client, hub)
     push_plan(client, hub["owner"], in_progress_plan())
     first = asked(client, studio, parent, "fixer", "do step 1", refs=[step_ref(1)])["run_id"]
     assert claimed(client, fixer) == first
     moved(client, fixer, first, "running", session_id="sess-step-1")
+    system(hub_db, {"enabled": True, "plan_stall_minutes": 30})
+    aged(hub_db)
     assert step_status(hub_db, "1")[0] == "in_progress"
-    assert stalled_events(hub_db) == 0
+    assert run_pass(client)["stalled"] == 0 and stalled_events(hub_db) == 0
+
+
+def test_a_parked_step_run_that_the_hub_ends_to_resume_it_keeps_its_step(client, hub, hub_db):
+    studio, fixer, _, _, parent = desk(client, hub)
+    push_plan(client, hub["owner"], in_progress_plan())
+    first = asked(client, studio, parent, "fixer", "do step 1", refs=[step_ref(1)])["run_id"]
+    assert claimed(client, fixer) == first
+    moved(client, fixer, first, "running", session_id="sess-step-1")
+    sql(hub_db, update(tables.runs).values(state="parked", parked_at=func.now()).where(tables.runs.c.id == first))
+    later = asked(client, studio, parent, "fixer", "one more fix of step 1", refs=[step_ref(1)])["run_id"]
+    assert later != first and resumed_from(hub_db, later) == first
+    assert step_status(hub_db, "1")[0] == "in_progress"
 
 
 def test_a_step_a_run_marked_done_stays_done_when_the_run_ends(client, hub, hub_db):
