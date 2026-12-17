@@ -14,6 +14,7 @@ import shutil
 import signal
 import subprocess
 import sys
+import tempfile
 from collections.abc import Iterable, Mapping
 from importlib import metadata
 from pathlib import Path
@@ -155,6 +156,24 @@ def scoped_argv(command: Iterable[str], env: Mapping[str, str]) -> list[str]:
     if not env.get(run_scope.VARIABLE):
         return command
     return [sys.executable or "python3", "-I", "-c", _JOIN_SCOPE, *command]
+
+
+def _can_exec(directory: str) -> bool:
+    try:
+        return os.access(directory, os.W_OK | os.X_OK) and not os.statvfs(directory).f_flag & os.ST_NOEXEC
+    except (OSError, AttributeError):
+        return True
+
+
+def launcher_dir(prefix: str) -> Path:
+    home = Path.home() / ".cache"
+    candidates = [tempfile.gettempdir(), os.environ.get("XDG_RUNTIME_DIR"), "/dev/shm", str(home)]
+    for candidate in candidates:
+        if not candidate or not Path(candidate).is_dir():
+            continue
+        if _can_exec(candidate):
+            return Path(tempfile.mkdtemp(prefix=prefix, dir=candidate))
+    return Path(tempfile.mkdtemp(prefix=prefix))
 
 
 def write_launcher(directory: Path, program: str, *args: str, unset: Iterable[str] = ()) -> Path:

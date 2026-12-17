@@ -2576,3 +2576,29 @@ def test_has_session_finds_the_record_of_a_session_only_for_a_runtime_that_keeps
     assert not ClaudeCodeAdapter.has_session({"HOME": str(tmp_path)}, session), "another config dir holds none"
     assert not ClaudeCodeAdapter.has_session(env, "another-session")
     assert not OpencodeAdapter.has_session(env, session) and not Adapter.has_session(env, session)
+
+
+def test_the_launcher_directory_skips_a_noexec_tmpdir(tmp_path, monkeypatch):
+    blocked = tmp_path / "blocked"
+    open_dir = tmp_path / "open"
+    blocked.mkdir()
+    open_dir.mkdir()
+    monkeypatch.setattr(common.tempfile, "gettempdir", lambda: str(blocked))
+    monkeypatch.setenv("XDG_RUNTIME_DIR", str(open_dir))
+    real = os.statvfs
+
+    def statvfs(path):
+        found = real(path)
+        if str(path) == str(blocked):
+            return os.statvfs_result((*found[:8], found.f_flag | os.ST_NOEXEC, *found[9:]))
+        return found
+
+    monkeypatch.setattr(common.os, "statvfs", statvfs)
+    directory = common.launcher_dir("evo-test-")
+    assert directory.parent == open_dir
+    assert directory.stat().st_mode & 0o077 == 0
+
+
+def test_the_launcher_directory_stays_in_tmpdir_when_it_can_exec(tmp_path, monkeypatch):
+    monkeypatch.setattr(common.tempfile, "gettempdir", lambda: str(tmp_path))
+    assert common.launcher_dir("evo-test-").parent == tmp_path

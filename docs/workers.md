@@ -2684,7 +2684,9 @@ with the harness without a checkout of it when one does.
 official SDK or API, never by parsing what its CLI prints, and takes the state of a turn from the runtime's events,
 never from an exit code. Each starts its runtime in a session of its own, through a small launcher that calls
 `setsid`, so a Ctrl-C at the daemon's terminal does not reach the agent, and its process group, tools included, is
-killed once the agent has ended, or 20 seconds after an interrupt it did not end on.
+killed once the agent has ended, or 20 seconds after an interrupt it did not end on. The `claude-code` adapter
+runs its launcher as a file, so it makes the launcher's directory (mode 0700) on the first of `TMPDIR`,
+`XDG_RUNTIME_DIR`, `/dev/shm` and `~/.cache` that is not mounted `noexec`, and falls back to `TMPDIR`.
 
 The daemon drives every adapter (`evo_agents.worker.adapter.Adapter`) in one order. `detect()` and `models()`, class
 methods, tell the heartbeat whether the runtime is there, its version and the models it offers. For a run the daemon

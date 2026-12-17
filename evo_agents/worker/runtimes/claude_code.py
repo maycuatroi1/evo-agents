@@ -10,7 +10,6 @@ import logging
 import os
 import re
 import subprocess
-import tempfile
 import time
 import uuid
 from collections.abc import Callable, Mapping
@@ -54,6 +53,7 @@ from evo_agents.worker.runtimes.common import (
     kill_group,
     kill_tree,
     larger,
+    launcher_dir,
     run_setting,
     with_peak,
     write_launcher,
@@ -358,7 +358,7 @@ class ClaudeCodeAdapter(QueueAdapter):
         environment = self.context.environment
         program = environment.program(self.binary, self.context.env)
         self._opened = self._turn_began = time.time()
-        self._dir = Path(tempfile.mkdtemp(prefix="evo-claude-"))
+        self._dir = launcher_dir("evo-claude-")
         self.pid_file = self._dir / "pid"
         unset = [key for key in dropped_env(self.context) if key not in DROPPED_ENV]  # the SDK passes the daemon's
         command = environment.command(program, context=self.context, directory=self._dir)
