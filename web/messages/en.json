@@ -175,6 +175,67 @@
         }
       }
     },
+    "try": {
+      "title": "Try a change before it ships",
+      "fiction": "A made-up example. It runs in your browser: no API call, no test run, no device watched, nothing stored.",
+      "chainLabel": "From request to decision",
+      "chain": {
+        "request": "Request",
+        "plan": "Agent plan",
+        "change": "Code change",
+        "evidence": "Evidence",
+        "qa": "QA decision"
+      },
+      "chainValue": {
+        "request": "R-12: free shipping from {amount} USD",
+        "plan": "Step 2: update the shipping rule",
+        "change": "Pull request #48: shipping.ts and cart.ts",
+        "evidenceOld": "Version 1: a 50 USD order shipped free",
+        "evidenceNew": "Version 2: {count, plural, =0 {no run yet} one {# run} other {# runs}}"
+      },
+      "change": "Change the threshold from 50 to 40 USD",
+      "reset": "Reset",
+      "why": {
+        "title": "Why the 50 USD check proves nothing about 40 USD",
+        "body": "A 50 USD order ships free under both thresholds. It never tests an order between 40 and 50 USD, the only orders the new rule changes."
+      },
+      "criteria": {
+        "label": "Acceptance criteria",
+        "text": {
+          "free": "Orders of {amount} USD or more ship free",
+          "fee": "The cart shows a shipping fee below the threshold",
+          "gift": "Gift cards carry no shipping"
+        },
+        "waiver": "Waived: gift cards are delivered by email.",
+        "status": {
+          "passed": "Passed",
+          "unchecked": "Unchecked",
+          "failed": "Failed",
+          "waived": "Waived"
+        },
+        "evidenceLine": "Version {version}, {amount} USD order: {result}",
+        "result": {
+          "passed": "passed",
+          "failed": "failed"
+        }
+      },
+      "edge": {
+        "title": "Edge case: a 40 USD order",
+        "pass": "Simulate: ships free",
+        "fail": "Simulate: charged shipping",
+        "locked": "Change the threshold first."
+      },
+      "handoff": {
+        "ready": "Nothing blocks the handoff.",
+        "blocked": "Still blocking the handoff:"
+      },
+      "decision": {
+        "accepted": "QA accepted version 1 at 50 USD.",
+        "recheck": "QA re-check needed: a criterion has no result for version 2.",
+        "blocked": "QA blocked: the 40 USD case failed.",
+        "ready": "Ready for a person on QA to decide."
+      }
+    },
     "start": {
       "title": "Get started",
       "team": {

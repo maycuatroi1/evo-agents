@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
 import type { ReactElement } from "react";
 import { describe, expect, it, vi } from "vitest";
@@ -76,3 +76,39 @@ describe("the product page's integration", () => {
     expect(screen.getByTestId("product-login-command")).toHaveTextContent("evo-agents hub login --url https://hub.acme.dev");
   });
 });
+
+for (const locale of ["en", "vi"] as const) {
+  const copy = (locale === "en" ? en : viMessages).product.try;
+  describe(`the delivery try-out in ${locale}`, () => {
+    const status = (id: string) => screen.getByTestId(`criterion-${id}`).getAttribute("data-status");
+
+    it("marks the reworded criterion unchecked while the moved one keeps its result and the waiver stays apart", () => {
+      renderPage(<ProductPage {...guest} />, locale);
+      expect(screen.getByTestId("delivery-try-simulation")).toHaveTextContent(copy.fiction);
+      expect(status("free")).toBe("passed");
+      fireEvent.click(screen.getByTestId("delivery-change"));
+      expect(status("free")).toBe("unchecked");
+      expect(status("fee")).toBe("passed");
+      expect(status("gift")).toBe("waived");
+      expect(screen.getByTestId("status-free")).toHaveTextContent(copy.criteria.status.unchecked);
+      expect(screen.getByTestId("delivery-handoff")).toHaveTextContent(copy.handoff.blocked);
+    });
+
+    it("tries the 40 USD edge case both ways, names what blocks, and resets", () => {
+      renderPage(<ProductPage {...guest} />, locale);
+      expect(screen.getByTestId("delivery-edge-pass")).toBeDisabled();
+      fireEvent.click(screen.getByTestId("delivery-change"));
+      fireEvent.click(screen.getByTestId("delivery-edge-fail"));
+      expect(status("free")).toBe("failed");
+      expect(screen.getByTestId("delivery-decision")).toHaveAttribute("data-decision", "blocked");
+      expect(screen.getByTestId("delivery-handoff")).toHaveTextContent(copy.handoff.blocked);
+      fireEvent.click(screen.getByTestId("delivery-edge-pass"));
+      expect(status("free")).toBe("passed");
+      expect(screen.getByTestId("delivery-handoff")).toHaveTextContent(copy.handoff.ready);
+      fireEvent.click(screen.getByTestId("delivery-reset"));
+      expect(status("free")).toBe("passed");
+      expect(screen.getByTestId("delivery-decision")).toHaveAttribute("data-decision", "accepted");
+      expect(screen.getByTestId("delivery-change")).toBeEnabled();
+    });
+  });
+}

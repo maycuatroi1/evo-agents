@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 
 import { Claim, TEXT_LINK } from "./claim";
 import { hubLoginCommand, INSTALL_COMMAND } from "./commands";
+import { DeliveryTry } from "./delivery-try";
 import { docHref, GETTING_STARTED, INVITE_FORM_URL, LICENSE, LOCAL_GRAPH, REPO_URL, ROADMAP } from "./links";
 import { NEEDS } from "./needs";
 import { Screenshot } from "./screenshot";
@@ -98,6 +99,15 @@ function Needs() {
           </li>
         ))}
       </ul>
+    </Section>
+  );
+}
+
+function TryChange() {
+  const t = useTranslations("product.try");
+  return (
+    <Section id="product-try" title={t("title")}>
+      <DeliveryTry />
     </Section>
   );
 }
@@ -204,6 +214,7 @@ export function ProductPage({ signInHref, member, hubUrl }: Props) {
         <Hero signInHref={signInHref} member={member} />
         <Needs />
         <Workflow />
+        <TryChange />
         <GetStarted hubUrl={hubUrl} />
       </main>
       <Footer />
