@@ -128,15 +128,19 @@ async def cause_of(conn: AsyncConnection, event: hub_events.HubEvent, project_id
         return Cause(kind, str(payload.get("state") or "stuck"), f"plugin:{payload.get('plugin')}")
     if kind == hub_events.WORKER_HEALTH:
         worker_id = payload.get("worker_id")
-        wrong = health_causes(payload)
-        if any(cause.startswith("login:") for cause in wrong):
-            idle = await idle_logins(conn, worker_id, project_id)
-            wrong = [cause for cause in wrong if not (cause.startswith("login:") and cause.split(":")[1] in idle)]
+        wrong = await _not_idle(conn, worker_id, project_id, health_causes(payload))
         if not wrong:
             return None
         subject = await _host(conn, worker_id) if wrong == ["disk_low"] else None
         return Cause(kind, ",".join(wrong), subject or f"worker:{worker_id}", worker_id=worker_id)
     return None
+
+
+async def _not_idle(conn: AsyncConnection, worker_id, project_id: int | None, causes: list[str]) -> list[str]:
+    if not any(cause.startswith("login:") for cause in causes):
+        return causes
+    idle = await idle_logins(conn, worker_id, project_id)
+    return [cause for cause in causes if not (cause.startswith("login:") and cause.split(":")[1] in idle)]
 
 
 async def _host(conn: AsyncConnection, worker_id) -> str | None:
@@ -382,7 +386,27 @@ async def _recovered(conn: AsyncConnection, batch_id: int) -> int:
         .values(state="handled", handled_by="recovered", handled_at=func.now())
         .where(i.c.batch_id == batch_id, i.c.state == "pending", i.c.kind == hub_events.RUN_ENDED, back)
     )
-    return done.rowcount or 0
+    return (done.rowcount or 0) + await _leased_since(conn, batch_id)
+
+
+async def _leased_since(conn: AsyncConnection, batch_id: int) -> int:
+    i = tables.ops_items
+    pending = await conn.execute(
+        select(i.c.id, i.c.project_id, i.c.worker_id, i.c.cause).where(
+            i.c.batch_id == batch_id, i.c.state == "pending", i.c.kind == hub_events.WORKER_HEALTH
+        )
+    )
+    idle = [
+        row.id
+        for row in pending.all()
+        if not await _not_idle(conn, row.worker_id, row.project_id, row.cause.split(","))
+    ]
+    if not idle:
+        return 0
+    await conn.execute(
+        update(i).values(state="handled", handled_by="recovered", handled_at=func.now()).where(i.c.id.in_(idle))
+    )
+    return len(idle)
 
 
 async def close_batch(conn: AsyncConnection, batch_id: int) -> str | None:

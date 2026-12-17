@@ -428,3 +428,27 @@ def test_a_runtime_that_reports_no_refused_login_keeps_the_machines_login_whatev
     with_daemon(machine, body, adapters={"claude-code": NoAuthReport})
     assert found["leased"] == {"claude-code": False}
     assert health.with_leases({"claude-code": "unauthorized"}, found["leased"]) == {"claude-code": "unauthorized"}
+
+
+class NoLaunch(FakeAdapter):
+    async def start(self) -> None:
+        raise PermissionError(13, "Permission denied", "/tmp/evo-claude-x/launch")
+
+
+@pytest.mark.parametrize("lease", [True, False], ids=["lease", "no-lease"])
+def test_a_leased_run_whose_agent_does_not_start_still_says_its_login_is_leased(machine, monkeypatch, lease):  # noqa: F811
+    monkeypatch.setattr("evo_agents.worker.runner.agent.START_PAUSE", 0.0)
+    found = {}
+
+    async def body(hub: FakeHub, daemon):
+        run_id = hub.queue_step_run(PLAN, "1", "alpha", "feat/alpha")
+        if lease:
+            hub.leases[run_id] = {"leases": [oauth(1, token(), "claude-a")], "missing": []}
+        await until_ended(hub, run_id)
+        found.update(run=hub.runs[run_id], leased=dict(daemon.leased))
+
+    with_daemon(machine, body, adapters={"claude-code": NoLaunch})
+    assert "did not start" in found["run"]["error"]
+    assert found["leased"] == ({"claude-code": True} if lease else {})
+    said = health.with_leases({"claude-code": "unauthorized"}, found["leased"])
+    assert said == {"claude-code": "leased" if lease else "unauthorized"}

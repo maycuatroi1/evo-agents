@@ -604,6 +604,8 @@ class Agent:
             raise RunFailed(lacking, cause="credentials")
         self.phase = "headless"
         run.inbox.waits = False
+        if self.model_leased(cls):
+            run.daemon.saw_agent(run.runtime, leased=True, authenticated=True)
         adapter = await self.started(cls, context)
         self.running = True
         self.model_asked = self.asked_model(context)
