@@ -24,6 +24,10 @@ RESULT_MAX_BYTES = 1024 * 1024
 OUTPUT_TAIL_BYTES = 8 * 1024
 
 
+class ProofsRefused(RunFailed):
+    pass
+
+
 def read_result(run: Run) -> list[str]:
     path = run.worktree / runs.RESULT_FILE
     if path.is_symlink() or not path.is_file():
@@ -45,7 +49,7 @@ def result_proofs(data, criteria, worktree, linked=None) -> list[dict] | None:
     try:
         given = proofs.from_result(data) or []
     except proofs.ProofProblem as exc:
-        raise RunFailed(f"{runs.RESULT_FILE}: {exc}") from None
+        raise ProofsRefused(f"{runs.RESULT_FILE}: {exc}") from None
     if not wanted and not given:
         return None
     why = proofs.problem(wanted, given) or proofs.unproved(linked or [], given)
@@ -55,7 +59,7 @@ def result_proofs(data, criteria, worktree, linked=None) -> list[dict] | None:
         why = next(filter(None, found), None)
     if why is not None:
         how = f'give "{proofs.RESULT_KEY}" in {runs.RESULT_FILE} as the prompt says'
-        raise RunFailed(f"{runs.RESULT_FILE}: {why.replace(proofs.FLAG + ' ', '')}; {how}")
+        raise ProofsRefused(f"{runs.RESULT_FILE}: {why.replace(proofs.FLAG + ' ', '')}; {how}")
     return proofs.stored(given)
 
 

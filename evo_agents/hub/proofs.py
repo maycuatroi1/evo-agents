@@ -3,6 +3,7 @@ Standard library only: the worker and the hub both import it."""
 
 from __future__ import annotations
 
+import json
 import re
 from collections.abc import Iterable, Mapping
 from pathlib import Path
@@ -155,14 +156,32 @@ def from_result(data) -> list[dict] | None:
     given = data.get(RESULT_KEY) if isinstance(data, Mapping) else None
     if given is None:
         return None
-    if not isinstance(given, Mapping) or not all(isinstance(v, str) for v in given.values()):
-        raise ProofProblem(f'"{RESULT_KEY}" is an object of criterion id to its proof, each a string')
+    if not isinstance(given, Mapping):
+        raise ProofProblem(
+            f'"{RESULT_KEY}" is {_shape(given)}, not an object: give {{"a4": "path::test_name"}}, one entry for each '
+            "criterion"
+        )
     proofs = []
     for key, value in given.items():
         if not CRITERION_ID.fullmatch(str(key)):
             raise ProofProblem(f'"{RESULT_KEY}" has {str(key)[:40]!r}, which is not the id of a criterion (a4)')
+        if not isinstance(value, str):
+            raise ProofProblem(
+                f'"{RESULT_KEY}" gives {key} {_shape(value)}, not one string: a criterion takes one proof, the test '
+                'that proves it ("path::test_name"), one command that runs every test that proves it, or "n/a: why"'
+            )
         proofs.append(proof(str(key), value.strip()))
     return proofs
+
+
+def _shape(value) -> str:
+    if isinstance(value, list):
+        return f"a list of {len(value)}"
+    if isinstance(value, Mapping):
+        return "an object"
+    if value is None or isinstance(value, bool):
+        return json.dumps(value)
+    return "a number" if isinstance(value, (int, float)) else "a string"
 
 
 def _once(proofs: list[dict]) -> None:
@@ -302,7 +321,7 @@ def worker_how() -> str:
 
 def result_how() -> str:
     return (
-        f'Add "{RESULT_KEY}" to the result file: an object with one entry for each criterion above, its id to the test '
-        'that proves it ("path::test_name"), the command that shows it, or "n/a: why"; without one for each, the '
-        "run fails."
+        f'Add "{RESULT_KEY}" to the result file: an object with one entry for each criterion above, its id to one '
+        'string, never a list: the test that proves it ("path::test_name"), one command that shows it (a command '
+        'that runs several tests when one is not enough), or "n/a: why"; without one for each, the run fails.'
     )

@@ -918,6 +918,7 @@ class FakeHub:
             "verify",
             "failure_cause",
             "answer",
+            "proofs",
         )
         for name in fields:
             if body.get(name) is not None:

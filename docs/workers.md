@@ -768,9 +768,13 @@ shows it, or `n/a: why`:
 {"verify_commands": ["python -m pytest -q"], "summary": "...", "proofs": {"a4": "tests/hub/test_x.py::test_y", "a9": "n/a: no contract change"}}
 ```
 
-A result file without a proof for each criterion, or with one for a criterion the step does not name, fails the run
-and names what is missing. The proofs go to the hub with `review` or `done` and reach the plan's step when the run is
-done ([Proof of a step's criteria](hub.md#proof-of-a-steps-criteria)). A step that names no criterion takes none.
+Each proof is one string, never a list: when several tests prove a criterion, give one command that runs them all. A
+result file without a proof for each criterion, with one for a criterion the step does not name, or with a value that
+is not one string is refused with what is wrong (`"proofs" gives a4 a list of 2, not one string`). The worker then
+sends the agent back once, in the same session and the same worktree, with that error; when the result file it writes
+next is still refused, the run fails with the error, and nothing is committed or pushed. The proofs go to the hub with
+`review` or `done` and reach the plan's step when the run is done ([Proof of a step's
+criteria](hub.md#proof-of-a-steps-criteria)). A step that names no criterion takes none.
 
 A criterion whose words name a criterion of a use case (`UC ORD-1 ac2`) takes `output:FILE env: ENV`, FILE a file under
 `.evo-run/outputs/` of the run, or `URL env: ENV`, and nothing else; the hub records that use case criterion passed with
