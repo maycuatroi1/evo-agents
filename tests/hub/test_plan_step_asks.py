@@ -7,7 +7,7 @@ from tests.hub import pg
 if not pg.DSN:
     pytest.skip(pg.SKIP_REASON, allow_module_level=True)
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 
 from evo_agents.hub.model import router as model_router
 from evo_agents.hub.model.router import Rating
@@ -134,3 +134,58 @@ def test_a_plan_handed_to_a_system_and_an_ask_of_its_step_are_rated_by_the_harde
     easy = asked(client, studio, lead["id"], "fixer", "export the docs", refs=[step_ref(4)])["run_id"]
     assert easy != hard and claimed(client, fixer) == easy
     assert routing_of(hub_db, easy)["difficulty"] == "easy"
+
+
+def step_status(db, key: str) -> tuple[str, str | None]:
+    p = tables.plans
+    body = sql(db, select(p.c.body).where(p.c.plan_id == PLAN))[0][0]
+    step = next(item for item in body["steps"] if str(item["id"]) == key)
+    return step["status"], step.get("note")
+
+
+def in_progress_plan() -> dict:
+    body = credentials_api.plan_body()
+    for step in body["steps"][:2]:
+        step["status"] = "in_progress"
+    return body
+
+
+@pytest.mark.parametrize("ended", ["done", "failed"])
+def test_a_step_run_that_ends_hands_its_in_progress_step_back_once(client, hub, hub_db, ended):
+    studio, fixer, _, _, parent = desk(client, hub)
+    push_plan(client, hub["owner"], in_progress_plan())
+    first = asked(client, studio, parent, "fixer", "do step 1", refs=[step_ref(1)])["run_id"]
+    assert claimed(client, fixer) == first
+    moved(client, fixer, first, "running", session_id="sess-step-1")
+    assert step_status(hub_db, "1")[0] == "in_progress"
+    moved(client, fixer, first, "verifying", ended)
+    status, note = step_status(hub_db, "1")
+    assert status == "pending" and note == f"run #{first} ended {ended} with the step still in progress: handed back"
+    assert step_status(hub_db, "2")[0] == "in_progress", "a step the run did not name stays"
+
+
+def test_a_step_whose_run_is_live_stays_in_progress_and_is_not_a_stalled_plan(client, hub, hub_db):
+    studio, fixer, _, _, parent = desk(client, hub)
+    push_plan(client, hub["owner"], in_progress_plan())
+    first = asked(client, studio, parent, "fixer", "do step 1", refs=[step_ref(1)])["run_id"]
+    assert claimed(client, fixer) == first
+    moved(client, fixer, first, "running", session_id="sess-step-1")
+    assert step_status(hub_db, "1")[0] == "in_progress"
+    assert stalled_events(hub_db) == 0
+
+
+def test_a_step_a_run_marked_done_stays_done_when_the_run_ends(client, hub, hub_db):
+    studio, fixer, _, _, parent = desk(client, hub)
+    body = in_progress_plan()
+    body["steps"][0]["status"] = "done"
+    push_plan(client, hub["owner"], body)
+    first = asked(client, studio, parent, "fixer", "do step 1", refs=[step_ref(1)])["run_id"]
+    assert claimed(client, fixer) == first
+    moved(client, fixer, first, "running", session_id="sess-step-1")
+    moved(client, fixer, first, "verifying", "done")
+    assert step_status(hub_db, "1")[0] == "done"
+
+
+def stalled_events(db) -> int:
+    e = tables.hub_events
+    return sql(db, select(func.count()).where(e.c.kind == "plan.stalled"))[0][0]
