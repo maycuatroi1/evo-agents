@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from evo_agents.clikit import Arg, Group, Result, Text, returns_object
+from evo_agents.clikit import Arg, Group, Result, Table, Text, returns_array, returns_object
 from evo_agents.hub.cli.base import PROJECT, HubCommand, HubContext, ProjectResource, when
 from evo_agents.hub.client import HubError
 from evo_agents.hub.srs.baseline import FIX_STATES, SET_STATES
@@ -50,6 +50,9 @@ class Loop(ProjectResource):
 
     def status(self) -> Any:
         return self.call("GET")
+
+    def goals(self) -> list[dict]:
+        return self.call("GET", "goals")
 
     def resume(self) -> Any:
         return self.call("POST", "resume")
@@ -163,6 +166,24 @@ class LoopStatus(HubCommand):
         return Result(found, Text(*status_lines(found)))
 
 
+class LoopGoals(HubCommand):
+    name = "goals"
+    help = "each goal's current value, whether it meets its target, overdue date and work items by state"
+    arguments = (PROJECT,)
+    output = returns_array("code", "value", "reached", "overdue_since", "items", schema="LoopGoal")
+
+    def run(self, ctx: HubContext) -> Result:
+        found = Loop.of(ctx).goals()
+        columns = ("CODE", "VALUE", "REACHED", "OVERDUE SINCE", "WORK ITEMS")
+        rows = []
+        for goal in found:
+            value = goal["value"] if goal["value"] is not None else "-"
+            reached = {True: "yes", False: "no", None: "-"}[goal["reached"]]
+            counts = ", ".join(f"{state} {n}" for state, n in goal["items"].items() if n)
+            rows.append((goal["code"], value, reached, goal.get("overdue_since") or "-", counts or "none"))
+        return Result(found, Table(columns, rows, f"Project {ctx.project} has no goals."))
+
+
 class LoopResume(HubCommand):
     name = "resume"
     help = "reset the breaker of the Loop that tripped (the admin role on the project)"
@@ -273,5 +294,5 @@ class LoopAdopt(HubCommand):
 LOOP = Group(
     "loop",
     "the Loop of a project: its state, the reset of its breaker, the state of a work item and the baseline of a goal",
-    [LoopStatus(), LoopResume(), LoopItem(), LoopBaseline(), LoopAdopt()],
+    [LoopStatus(), LoopGoals(), LoopResume(), LoopItem(), LoopBaseline(), LoopAdopt()],
 )

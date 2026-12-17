@@ -4098,6 +4098,7 @@ category `loop` (run it again, drop it, leave it to a person), which the hub doe
 
 ```sh
 evo-agents hub loop status --project demo     # on or off, its breaker, cursor, last tick, work items by state
+evo-agents hub loop goals --project demo      # measured values, targets met, overdue dates and work by state
 evo-agents hub loop resume --project demo     # an admin resets the breaker that tripped
 evo-agents hub goal set G-1 --srs-document ordering --srs-heading "Cart" --metric srs.backlog.open --comparator "<=" \
   --target 0 --aggregate last --window-days 1 --project demo      # aim a goal at an SRS document (--no-srs-document clears)
@@ -4112,6 +4113,11 @@ evo-agents hub loop adopt PLAN-ID --goal G-1 --use-cases UC-1 --project demo   #
 
 `GET /v1/projects/{p}/loop` is what `status` prints, for anyone with a grant; `POST /v1/projects/{p}/loop/resume` the
 admin's reset (403 for anyone else, 409 when the breaker has not tripped), audited `loop.resume`.
+
+Use `hub goal list` for the targets and `hub loop goals` for the measurements, both in rank order. A dash in
+`VALUE` means no measurement, not zero. A dash in `REACHED` means the hub cannot compare a value to an active
+target. The table omits zero counts; `--json` preserves them and returns null for missing measurements.
+An item linked both directly and through the goal's problem or opportunity counts once for that goal.
 
 The Loop's work items, for anyone with a grant: `GET /v1/projects/{p}/loop/items` lists them newest first (`?state=`,
 `?kind=`, `?goal=` a code or alias, `?open=true` for those not done or cancelled, `?limit=` up to 500, 200 by default,

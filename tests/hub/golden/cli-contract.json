@@ -14867,6 +14867,38 @@
         "schema": "SrsBaseline"
       }
     },
+    "hub loop goals": {
+      "positionals": [],
+      "options": [
+        {
+          "flags": [
+            "--project"
+          ],
+          "value": "string",
+          "required": false,
+          "repeatable": false
+        },
+        {
+          "flags": [
+            "--json"
+          ],
+          "value": null,
+          "required": false,
+          "repeatable": false
+        }
+      ],
+      "json": {
+        "kind": "array",
+        "keys": [
+          "code",
+          "value",
+          "reached",
+          "overdue_since",
+          "items"
+        ],
+        "schema": "LoopGoal"
+      }
+    },
     "hub loop item": {
       "positionals": [
         {

@@ -6022,14 +6022,6 @@
                     "endColumn": 55,
                     "lineCount": 1
                 }
-            },
-            {
-                "code": "reportArgumentType",
-                "range": {
-                    "startColumn": 101,
-                    "endColumn": 107,
-                    "lineCount": 1
-                }
             }
         ],
         "./evo_agents/hub/server/loop/notices.py": [

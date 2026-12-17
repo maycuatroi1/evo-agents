@@ -232,18 +232,27 @@ def test_closed_goal_is_never_reached(hub, hub_db):
 def test_a_goal_counts_the_work_items_made_for_it_and_for_its_problem(hub, hub_db):
     from sqlalchemy import func, insert, select
 
+    from tests.hub.test_opportunities import DEPOT
+
     _problem(hub, "P-1")
+    _written(hub.client.put(f"/v1/projects/{PROJECT}/opportunities/O-1", json=DEPOT, headers=hub.headers["owner"]))
     _written(_put(hub, "owner", "G-1", {"statement": "Fewer searches find nothing", "problem": "P-1"}))
     _written(_put(hub, "owner", "G-2", {"statement": "Answer every ticket in a day"}))
+    _written(_put(hub, "owner", "G-3", {"statement": "Find the right shelf", "problem": "P-1"}))
+    _written(_put(hub, "owner", "G-4", {"statement": "Sell a scanner", "opportunity": "O-1"}))
     project = live.sql(hub_db, select(tables.projects.c.id).where(tables.projects.c.name == PROJECT))[0][0]
     goal = live.sql(hub_db, select(tables.goals.c.id).where(tables.goals.c.number == 1))[0][0]
     problem = live.sql(hub_db, select(tables.problems.c.id).where(tables.problems.c.number == 1))[0][0]
+    opportunity = live.sql(hub_db, select(tables.opportunities.c.id).where(tables.opportunities.c.number == 1))[0][0]
     base = {"project_id": project, "kind": "build", "cycle": "development", "engine": "rules/2"}
     for key, state, links in (
         ("a", "running", {"goal_id": goal}),
         ("b", "queued", {"problem_id": problem}),
         ("c", "queued", {"goal_id": goal, "problem_id": problem}),
         ("d", "done", {"goal_id": goal}),
+        ("e", "queued", {"goal_id": goal, "problem_id": problem}),
+        ("f", "running", {"opportunity_id": opportunity}),
+        ("g", "queued", {}),
     ):
         finished = {"finished_at": func.now()} if state == "done" else {}
         live.sql(hub_db, insert(tables.loop_items).values(**base, key=key, state=state, **links, **finished))
@@ -252,10 +261,12 @@ def test_a_goal_counts_the_work_items_made_for_it_and_for_its_problem(hub, hub_d
     by_code = {item["code"]: item["items"] for item in found.json()}
     assert {state: by_code["G-1"][state] for state in ("running", "queued", "done")} == {
         "running": 1,
-        "queued": 2,
+        "queued": 3,
         "done": 1,
     }
     assert sum(by_code["G-2"].values()) == 0
+    assert by_code["G-3"]["queued"] == sum(by_code["G-3"].values()) == 3
+    assert by_code["G-4"]["running"] == sum(by_code["G-4"].values()) == 1
 
 
 @needs_pg
@@ -463,6 +474,19 @@ def test_goals_from_the_command_line(hub_db, tmp_path, github, monkeypatch, caps
         assert listed[2].startswith("G-2 ") and " alice " in listed[2]
         assert_json_keys("hub goal list", as_json(goal("reader", "list", "--json")))
         assert_json_keys("hub goal show", as_json(goal("reader", "show", "G-1", "--revision", "1", "--json")))
+        pushed = httpx.post(
+            f"{url}/v1/signals/{PROJECT}",
+            json={"items": [{"key": "search.zero_rate", "value": 0}]},
+            headers=headers["owner"],
+        )
+        assert pushed.status_code == 202 and not pushed.json()["rejected"], pushed.text
+        figures = (monkeypatch, capsys, homes["reader"], "hub", "loop", "goals", "--project", PROJECT)
+        measured = as_json(run_cli(*figures, "--json"))
+        assert_json_keys("hub loop goals", measured)
+        assert [(row["value"], row["reached"]) for row in measured] == [(0, True), (None, None)]
+        rows = ok(run_cli(*figures)).out.splitlines()[1:]
+        assert rows[0].split()[1:3] == ["0.0", "yes"]
+        assert rows[1].split()[1:3] == ["-", "-"]
         paused = ok(goal("owner", "set", "G-2", "--status", "paused", "--no-metric")).out
         assert paused == f"Wrote goal G-2 of project {PROJECT}: revision 2.\n"
         closed = ok(goal("owner", "close", "G-1", "--reason", "achieved", "--note", "under 3%")).out
