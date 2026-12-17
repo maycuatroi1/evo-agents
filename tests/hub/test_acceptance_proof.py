@@ -86,9 +86,27 @@ def test_acceptance_proof_from_a_result_file():
         {"id": "a4", "kind": "command", "locator": "pytest -q"},
         {"id": "a9", "kind": "n/a", "reason": "untouched"},
     ]
-    for bad in ({"proofs": ["a4=pytest"]}, {"proofs": {"a4": 1}}, {"proofs": {"step": "pytest"}}):
+    for bad in (
+        {"proofs": {"a4": 1}},
+        {"proofs": {"step": "pytest"}},
+        {"proofs": "a4=pytest"},
+        {"proofs": [3]},
+        {"proofs": [{"id": "a4"}]},
+        {"proofs": ["pytest"]},
+        {"proofs": [{"id": "step", "proof": "pytest"}]},
+    ):
         with pytest.raises(proofs.ProofProblem):
             proofs.from_result(bad)
+
+
+def test_acceptance_proof_from_a_result_file_list():
+    expected = [
+        {"id": "a4", "kind": "command", "locator": "pytest -q"},
+        {"id": "a9", "kind": "n/a", "reason": "untouched"},
+    ]
+    assert proofs.from_result({"proofs": ["a4=pytest -q", "a9=n/a: untouched"]}) == expected
+    listed = [{"id": "a4", "proof": "pytest -q"}, {"id": "a9", "value": "n/a: untouched"}]
+    assert proofs.from_result({"proofs": listed}) == expected
 
 
 def test_acceptance_proof_criteria_are_the_plans_ids_the_step_names():

@@ -768,6 +768,8 @@ shows it, or `n/a: why`:
 {"verify_commands": ["python -m pytest -q"], "summary": "...", "proofs": {"a4": "tests/hub/test_x.py::test_y", "a9": "n/a: no contract change"}}
 ```
 
+A list is read too, as the same proofs: `"a4=VALUE"` strings, or objects with `id` and `proof`.
+
 A result file without a proof for each criterion, or with one for a criterion the step does not name, fails the run
 and names what is missing. The proofs go to the hub with `review` or `done` and reach the plan's step when the run is
 done ([Proof of a step's criteria](hub.md#proof-of-a-steps-criteria)). A step that names no criterion takes none.
