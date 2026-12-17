@@ -50,8 +50,8 @@ export function DeliveryTry() {
                 {changed ? <span className="block">{t("chainValue.evidenceNew", { count: state.edge ? 1 : 0 })}</span> : null}
               </dd>
               <dt className="text-muted-foreground">{t("chain.qa")}</dt>
-              <dd className="font-medium" role="status" data-testid="delivery-decision" data-decision={decision}>
-                {t(`decision.${decision}`)}
+              <dd className="font-medium">
+                <span role="status" data-testid="delivery-decision" data-decision={decision}>{t(`decision.${decision}`)}</span>
               </dd>
             </dl>
           </section>
