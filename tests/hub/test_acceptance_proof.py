@@ -273,3 +273,9 @@ def test_acceptance_proof_an_output_must_be_a_file_of_the_runs_outputs(tmp_path)
     assert "not a file" in proofs.missing_output(proofs.parse("a4=output:gone.png env: staging"), tmp_path)
     assert proofs.missing_output(held, None)
     assert proofs.stored([held | {"output_id": 7}]) == [held | {"output_id": 7}]
+
+
+def test_the_record_rule_tells_the_agent_to_keep_its_test_service_up_and_name_it_in_each_verify_command():
+    rule = record_rule.record_rule("4", "the step")
+    assert "leave the service up until the run ends" in rule
+    assert "TEST_DATABASE_URL" in rule and "in each verify command itself" in rule
