@@ -47,3 +47,21 @@ def test_heartbeats_and_claims_get_a_connection_while_the_main_pool_is_held(clie
             client.portal.call(pool.putconn, conn)
     body = client.get("/v1/health").json()
     assert (body["status"], body["heartbeat_db"]) == ("ok", "ok")
+
+
+@pytest.mark.wall_clock
+def test_health_stays_ok_while_the_heartbeat_pool_is_held(client, hub):  # noqa: F811
+    pool = client.app.state.heartbeat_pool
+    held = [client.portal.call(pool.getconn) for _ in range(pool.max_size)]
+    try:
+        started = time.monotonic()
+        health = client.get("/v1/health")
+        assert time.monotonic() - started < POOL_TIMEOUT
+        body = health.json()
+        assert health.status_code == 200
+        assert (body["status"], body["db"], body["heartbeat_db"], body["failed"]) == ("ok", "ok", "busy", [])
+        assert body["pools"]["heartbeat"]["available"] == 0
+    finally:
+        for conn in held:
+            client.portal.call(pool.putconn, conn)
+    assert client.get("/v1/health").json()["heartbeat_db"] == "ok"

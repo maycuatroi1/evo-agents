@@ -28966,7 +28966,7 @@ export interface components {
              * @description the same check on the pool of the workers' heartbeats and claims
              * @enum {string}
              */
-            heartbeat_db: "ok" | "unavailable";
+            heartbeat_db: "ok" | "busy" | "unavailable";
             /**
              * R2
              * @description the blob store, by a HeadBucket
