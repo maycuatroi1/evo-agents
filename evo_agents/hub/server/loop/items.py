@@ -7,7 +7,7 @@ from datetime import UTC, date, datetime
 from typing import Literal
 
 from pydantic import BaseModel, Field
-from sqlalchemy import false, select
+from sqlalchemy import false, func, select
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from evo_agents.hub import goals, opportunities, problems
@@ -295,8 +295,32 @@ async def listed(
     return LoopItems(project=reading.project, items=items, more=len(rows) > limit)
 
 
+async def _goal_counts(conn: AsyncConnection, project_id: int, rows: Sequence) -> dict[int, dict[str, int]]:
+    counted: dict[int, dict[str, int]] = {}
+    by_problem: dict[int, set[int]] = {}
+    by_opportunity: dict[int, set[int]] = {}
+    for row in rows:
+        counted[row.id] = dict.fromkeys(STATES, 0)
+        if row.problem_id is not None:
+            by_problem.setdefault(row.problem_id, set()).add(row.id)
+        if row.opportunity_id is not None:
+            by_opportunity.setdefault(row.opportunity_id, set()).add(row.id)
+    if not counted:
+        return counted
+    i = tables.loop_items
+    links = (i.c.goal_id, i.c.problem_id, i.c.opportunity_id, i.c.state)
+    groups = select(*links, func.count()).where(i.c.project_id == project_id, i.c.state.in_(STATES)).group_by(*links)
+    for goal, problem, opportunity, state, total in await conn.execute(groups):
+        served = by_problem.get(problem, set()) | by_opportunity.get(opportunity, set())
+        if goal in counted:
+            served.add(goal)
+        for goal_id in served:
+            counted[goal_id][state] += total
+    return counted
+
+
 async def goal_figures(conn: AsyncConnection, project_id: int, today: date) -> list[LoopGoal]:
-    g, r, i = tables.goals, tables.goal_revisions, tables.loop_items
+    g, r = tables.goals, tables.goal_revisions
     query = (
         select(g.c.id, g.c.number, r.c.metric, r.c.rank, r.c.status, r.c.deadline, r.c.problem_id, r.c.opportunity_id)
         .join_from(g, r, (r.c.goal_id == g.c.id) & (r.c.revision == g.c.revision))
@@ -304,26 +328,17 @@ async def goal_figures(conn: AsyncConnection, project_id: int, today: date) -> l
         .order_by(r.c.rank, g.c.number)
     )
     rows = list(await conn.execute(query))
-    counted: dict[int, dict[str, int]] = {row.id: dict.fromkeys(STATES, 0) for row in rows}
-    placed = select(i.c.goal_id, i.c.problem_id, i.c.opportunity_id, i.c.state).where(i.c.project_id == project_id)
-    items = list(await conn.execute(placed))
-    for row in rows:
-        for item in items:
-            serves = (
-                item.goal_id == row.id
-                or (row.problem_id is not None and item.problem_id == row.problem_id)
-                or (row.opportunity_id is not None and item.opportunity_id == row.opportunity_id)
-            )
-            if serves and item.state in counted[row.id]:
-                counted[row.id][item.state] += 1
+    counted = await _goal_counts(conn, project_id, rows)
     now = datetime.now(UTC)
     found = []
     for row in rows:
         metric = row.metric or None
         value = await measure(conn, project_id, metric, now, goal_id=row.id) if metric else None
         comparator, target = (metric or {}).get("comparator"), (metric or {}).get("target")
-        measured = value is not None and comparator in COMPARE and row.status == goals.ACTIVE
-        reached = COMPARE[comparator](value, target) if measured else None
+        compare = COMPARE.get(comparator) if comparator else None
+        reached = None
+        if row.status == goals.ACTIVE and value is not None and target is not None and compare is not None:
+            reached = compare(value, target)
         late = row.status == goals.ACTIVE and row.deadline is not None and row.deadline < today
         found.append(
             LoopGoal(
