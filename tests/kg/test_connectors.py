@@ -15,6 +15,7 @@ from evo_agents.kg.connectors import github as github_api
 from evo_agents.kg.connectors.conformance import run_conformance
 from evo_agents.kg.connectors.runner import ConnectorContext, ConnectorRun
 from evo_agents.kg.corpus import Corpus
+from evo_agents.kg.pipeline.stages import map_item
 from evo_agents.kg.project import load_project_at
 from evo_agents.kg.sync import accept_removals, sync_project
 from tests.kg import built
@@ -1018,3 +1019,17 @@ def test_git_commit_records_renames_below_the_default_similarity(tmp_path):
     assert all("renames" not in props for key, props in commits.items() if key != sha)
     assert commits[sha]["files"] == 2
     assert commits[sha]["paths"] == ["a.py", "pkg/a.py"]
+
+
+def test_git_commit_node_keeps_the_renames(tmp_path):
+    repo = make_repo(tmp_path / "app")
+    body = "".join(f"line {i} of the module\n" for i in range(10))
+    (repo / "a.py").write_text(body, newline="\n")
+    sh(repo, "add", "-A")
+    sh(repo, "commit", "-q", "-m", "add a")
+    sh(repo, "mv", "a.py", "b.py")
+    sh(repo, "commit", "-q", "-m", "move a")
+    sha = sh(repo, "rev-parse", "HEAD").strip()
+    (item,) = [m for m in run_git(repo) if m["type"] == "item" and m["kind"] == "commit" and m["props"]["sha"] == sha]
+    (fact,) = [f for f in map_item(item, item["id"].split(":")[0]) if f["t"] == "node" and f["id"] == item["id"]]
+    assert fact["props"]["renames"] == [["a.py", "b.py"]]
