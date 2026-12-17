@@ -175,6 +175,80 @@
         }
       }
     },
+    "try": {
+      "title": "Thử một thay đổi trước khi giao",
+      "fiction": "Ví dụ hư cấu, chạy ngay trong trình duyệt: không gọi API, không chạy kiểm thử, không theo dõi thiết bị, không lưu gì.",
+      "chainLabel": "Từ yêu cầu tới quyết định",
+      "chain": {
+        "request": "Yêu cầu",
+        "plan": "Plan của agent",
+        "change": "Thay đổi mã",
+        "evidence": "Bằng chứng",
+        "qa": "Quyết định của QA"
+      },
+      "chainValue": {
+        "request": "R-12: miễn phí giao hàng từ {amount} USD",
+        "plan": "Bước 2: sửa quy tắc phí giao hàng",
+        "change": "Pull request #48: shipping.ts và cart.ts",
+        "evidenceOld": "Bản 1: đơn 50 USD được miễn phí giao hàng",
+        "evidenceNew": "Bản 2: {count, plural, =0 {chưa có lần chạy} other {# lần chạy}}"
+      },
+      "change": "Đổi ngưỡng từ 50 xuống 40 USD",
+      "reset": "Đặt lại",
+      "why": {
+        "title": "Vì sao kiểm đơn 50 USD không chứng minh đơn 40 USD",
+        "body": "Đơn 50 USD được miễn phí giao hàng ở cả hai ngưỡng. Nó không kiểm đơn từ 40 đến dưới 50 USD, đúng nhóm đơn mà quy tắc mới thay đổi."
+      },
+      "criteria": {
+        "label": "Tiêu chí chấp nhận",
+        "text": {
+          "free": "Đơn từ {amount} USD trở lên được miễn phí giao hàng",
+          "fee": "Giỏ hàng hiện phí giao hàng khi dưới ngưỡng",
+          "gift": "Thẻ quà tặng không tính phí giao hàng"
+        },
+        "waiver": "Miễn kiểm: thẻ quà tặng gửi qua email.",
+        "status": {
+          "passed": "Đạt",
+          "unchecked": "Chưa kiểm",
+          "failed": "Không đạt",
+          "waived": "Miễn kiểm"
+        },
+        "evidenceLine": "Bản {version}, đơn {amount} USD: {result}",
+        "result": {
+          "passed": "đạt",
+          "failed": "không đạt"
+        }
+      },
+      "edge": {
+        "title": "Ca biên: đơn 40 USD",
+        "pass": "Mô phỏng: được miễn phí giao hàng",
+        "fail": "Mô phỏng: bị tính phí giao hàng",
+        "locked": "Hãy đổi ngưỡng trước."
+      },
+      "handoff": {
+        "ready": "Không còn gì chặn bàn giao.",
+        "blocked": "Còn chặn bàn giao:"
+      },
+      "decision": {
+        "accepted": "QA đã chấp nhận bản 1 ở ngưỡng 50 USD.",
+        "recheck": "Cần kiểm lại: có tiêu chí chưa có kết quả cho bản 2.",
+        "blocked": "QA chặn: ca 40 USD không đạt.",
+        "ready": "Sẵn sàng để một người ở QA quyết định."
+      }
+    },
+    "paths": {
+      "title": "Chọn gói hợp với bạn",
+      "personal": {
+        "title": "Một người, báo cáo ngoại tuyến",
+        "body": "Làm báo cáo từ tệp của bạn ngay trên máy mình, không cần hub hay máy chủ.",
+        "cta": "Xem Personal"
+      },
+      "teams": {
+        "title": "Đội cần giao hàng",
+        "body": "Chạy CI cho mọi thay đổi, dùng chung tri thức dự án và có người duyệt trước khi bàn giao.",
+        "cta": "Xem Delivery"
+      }
+    },
     "start": {
       "title": "Bắt đầu",
       "team": {

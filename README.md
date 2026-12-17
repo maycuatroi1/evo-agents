@@ -103,6 +103,10 @@ The PyPI distribution is `evo-ak` and the CLI command is `evo-agents`. evo-agent
 
 Agent instructions and MCP reference live in [AGENTS.md](AGENTS.md) and the [agent guide](docs/agents.md).
 
+## Personal and Delivery plans
+
+Everything in this repository stays free under the MIT licence. If you work alone and want reports from your own files offline, see [Personal](https://evoagent.dev/personal/?utm_source=evo_readme&utm_medium=referral). If a team needs CI, shared project knowledge and a reviewer before handoff, see [Delivery](https://evoagent.dev/teams/?utm_source=evo_readme&utm_medium=referral).
+
 ## License
 
 [MIT](LICENSE).

@@ -103,6 +103,10 @@ Tên gói trên PyPI là `evo-ak`, tên lệnh CLI là `evo-agents`. evo-agents 
 
 Hướng dẫn dành cho agent và chi tiết MCP nằm tại [AGENTS.md](AGENTS.md) cùng [agent guide](docs/agents.md).
 
+## Gói Personal và Delivery
+
+Mọi thứ trong kho này vẫn miễn phí theo giấy phép MIT. Nếu bạn làm một mình và cần báo cáo từ tệp của mình khi ngoại tuyến, xem [Personal](https://evoagent.dev/vi/personal/?utm_source=evo_readme&utm_medium=referral). Nếu cả đội cần CI, tri thức dự án dùng chung và người duyệt trước khi bàn giao, xem [Delivery](https://evoagent.dev/vi/teams/?utm_source=evo_readme&utm_medium=referral).
+
 ## Giấy phép
 
 [MIT](LICENSE).

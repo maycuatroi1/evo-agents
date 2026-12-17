@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
 import type { ReactElement } from "react";
 import { describe, expect, it, vi } from "vitest";
@@ -7,7 +7,7 @@ import { describe, expect, it, vi } from "vitest";
 import en from "../../../messages/en.json";
 import viMessages from "../../../messages/vi.json";
 import { CLAIMS } from "./claims";
-import { docHref, GETTING_STARTED, INVITE_FORM_URL, LOCAL_GRAPH, REPO_URL } from "./links";
+import { docHref, GETTING_STARTED, INVITE_FORM_URL, LOCAL_GRAPH, REPO_URL, SALES_ORIGIN } from "./links";
 import { NEEDS } from "./needs";
 import { ProductPage } from "./product-page";
 
@@ -74,5 +74,67 @@ describe("the product page's integration", () => {
     renderPage(<ProductPage {...guest} signInHref="/login" />);
     expect(screen.getByTestId("product-sign-in")).toHaveAttribute("href", "/login");
     expect(screen.getByTestId("product-login-command")).toHaveTextContent("evo-agents hub login --url https://hub.acme.dev");
+  });
+});
+
+for (const locale of ["en", "vi"] as const) {
+  const copy = (locale === "en" ? en : viMessages).product.try;
+  describe(`the delivery try-out in ${locale}`, () => {
+    const status = (id: string) => screen.getByTestId(`criterion-${id}`).getAttribute("data-status");
+
+    it("marks the reworded criterion unchecked while the moved one keeps its result and the waiver stays apart", () => {
+      renderPage(<ProductPage {...guest} />, locale);
+      expect(screen.getByTestId("delivery-try-simulation")).toHaveTextContent(copy.fiction);
+      expect(status("free")).toBe("passed");
+      fireEvent.click(screen.getByTestId("delivery-change"));
+      expect(status("free")).toBe("unchecked");
+      expect(status("fee")).toBe("passed");
+      expect(status("gift")).toBe("waived");
+      expect(screen.getByTestId("status-free")).toHaveTextContent(copy.criteria.status.unchecked);
+      expect(screen.getByTestId("delivery-handoff")).toHaveTextContent(copy.handoff.blocked);
+    });
+
+    it("tries the 40 USD edge case both ways, names what blocks, and resets", () => {
+      renderPage(<ProductPage {...guest} />, locale);
+      expect(screen.getByTestId("delivery-edge-pass")).toBeDisabled();
+      fireEvent.click(screen.getByTestId("delivery-change"));
+      fireEvent.click(screen.getByTestId("delivery-edge-fail"));
+      expect(status("free")).toBe("failed");
+      expect(screen.getByTestId("delivery-decision")).toHaveAttribute("data-decision", "blocked");
+      expect(screen.getByTestId("delivery-handoff")).toHaveTextContent(copy.handoff.blocked);
+      fireEvent.click(screen.getByTestId("delivery-edge-pass"));
+      expect(status("free")).toBe("passed");
+      expect(screen.getByTestId("delivery-handoff")).toHaveTextContent(copy.handoff.ready);
+      fireEvent.click(screen.getByTestId("delivery-reset"));
+      expect(status("free")).toBe("passed");
+      expect(screen.getByTestId("delivery-decision")).toHaveAttribute("data-decision", "accepted");
+      expect(screen.getByTestId("delivery-change")).toBeEnabled();
+    });
+  });
+}
+
+describe("the sales routes", () => {
+  const prefix = { en: "", vi: "/vi" } as const;
+
+  for (const locale of ["en", "vi"] as const) {
+    it(`link to the matching ${locale} pages with fixed referral tags on the public origin`, () => {
+      renderPage(<ProductPage {...guest} hubUrl={SALES_ORIGIN} />, locale);
+      const tags = "?utm_source=evo_hub&utm_medium=referral";
+      expect(screen.getByTestId("path-personal-link")).toHaveAttribute("href", `https://evoagent.dev${prefix[locale]}/personal/${tags}`);
+      expect(screen.getByTestId("path-teams-link")).toHaveAttribute("href", `https://evoagent.dev${prefix[locale]}/teams/${tags}`);
+    });
+  }
+
+  it.each([
+    "https://hub.acme.dev",
+    "https://hub.evoagent.dev.example.com",
+    "https://evil-hub.evoagent.dev",
+    "http://hub.evoagent.dev",
+    "https://hub.evoagent.dev:8443",
+    "http://localhost:3000",
+  ])("are absent on %s", (hubUrl) => {
+    renderPage(<ProductPage {...guest} hubUrl={hubUrl} />);
+    expect(screen.queryByTestId("path-personal")).toBeNull();
+    expect(screen.queryByTestId("path-teams")).toBeNull();
   });
 });
