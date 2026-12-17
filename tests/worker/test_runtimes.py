@@ -2579,26 +2579,36 @@ def test_has_session_finds_the_record_of_a_session_only_for_a_runtime_that_keeps
 
 
 def test_the_launcher_directory_skips_a_noexec_tmpdir(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+
     blocked = tmp_path / "blocked"
     open_dir = tmp_path / "open"
     blocked.mkdir()
     open_dir.mkdir()
     monkeypatch.setattr(common.tempfile, "gettempdir", lambda: str(blocked))
     monkeypatch.setenv("XDG_RUNTIME_DIR", str(open_dir))
-    real = os.statvfs
+    monkeypatch.setattr(common.os, "ST_NOEXEC", 8, raising=False)
 
     def statvfs(path):
-        found = real(path)
-        if str(path) == str(blocked):
-            return os.statvfs_result((*found[:8], found.f_flag | os.ST_NOEXEC, *found[9:]))
-        return found
+        return SimpleNamespace(f_flag=8 if Path(path) == blocked else 0)
 
-    monkeypatch.setattr(common.os, "statvfs", statvfs)
+    monkeypatch.setattr(common.os, "statvfs", statvfs, raising=False)
     directory = common.launcher_dir("evo-test-")
     assert directory.parent == open_dir
-    assert directory.stat().st_mode & 0o077 == 0
+    if os.name == "posix":
+        assert directory.stat().st_mode & 0o077 == 0
 
 
 def test_the_launcher_directory_stays_in_tmpdir_when_it_can_exec(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+
+    def no_home():
+        raise RuntimeError("no home directory")
+
+    monkeypatch.setattr(Path, "home", no_home)
+    monkeypatch.setattr(common.os, "ST_NOEXEC", 8, raising=False)
+    monkeypatch.setattr(common.os, "statvfs", lambda path: SimpleNamespace(f_flag=0), raising=False)
     monkeypatch.setattr(common.tempfile, "gettempdir", lambda: str(tmp_path))
+    assert common.launcher_dir("evo-test-").parent == tmp_path
+    monkeypatch.delattr(common.os, "ST_NOEXEC")
     assert common.launcher_dir("evo-test-").parent == tmp_path
