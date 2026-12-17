@@ -18,13 +18,13 @@ from evo_agents.kg.pipeline.code import CODE_EXTRACTORS
 from evo_agents.kg.pipeline.facts import edge, frag_unit, item_unit, node, ref
 from evo_agents.schema.ontology import node_kind_for_item
 
-MAP_VERSION = "8"
+MAP_VERSION = "9"
 STRUCTURE_VERSION = "15"
 MAP = Stage("map", MAP_VERSION)
 STRUCTURE = Stage("structure", STRUCTURE_VERSION)
 
 NODE_PROPS = {
-    "commit": ("sha", "files", "merge", "author_email"),
+    "commit": ("sha", "files", "merge", "author_email", "renames"),
     "pr": ("number", "status", "head", "base", "merge_commit"),
     "ticket": ("number", "type", "status", "status_group", "priority", "sprint", "assignees", "due_on"),
     "chat": ("chat",),
