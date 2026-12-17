@@ -304,6 +304,18 @@ if pg.DSN:
         refused = [s["id"] for s in spans_of(hub_db) if s["tool"] == "agent_ask" and s["status"] == "refused"]
         assert thread["evidence"] == refused and thread["key"].startswith("budget:trace:")
 
+    def test_a_budget_refusal_with_an_agent_reason_still_opens_a_budget_thread(client, hub, hub_db):
+        studio, _, _, parent = led_desk(client, hub, {**LED, "limits": {"trace_runs": 2, "trace_usd": 2}})
+        assert in_chats(client, studio, parent, "agent/asks", {"handle": "fixer", "body": "fix it"}).status_code == 201
+        said = {"handle": "fixer", "body": "and the clock", "reason": "the clock is urgent"}
+        over = in_chats(client, studio, parent, "agent/asks", said).json()
+        assert over["run_id"] is None and system_context.BUDGET_REFUSAL in over["refusal"]
+        (thread,) = [t for t in threads_of(hub_db) if t["rule"] == "budget"]
+        (span,) = [s for s in spans_of(hub_db) if s["tool"] == "agent_ask" and s["status"] == "refused"]
+        assert thread["evidence"] == [span["id"]]
+        assert span["reason"].startswith(system_context.BUDGET_REFUSAL)
+        assert span["attributes"]["evo.agent_reason"] == "the clock is urgent"
+
     def test_the_same_work_three_times_opens_a_loop_thread(client, hub, hub_db):
         studio, fixer, _, parent = led_desk(client, hub)
         for _ in range(3):

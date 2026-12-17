@@ -1,8 +1,11 @@
 from __future__ import annotations
 
+import asyncio
+
 import pytest
 
 from evo_agents.hub import triage_rules
+from evo_agents.hub.server.systems.repository import stats
 from evo_agents.hub.system import context as system_context
 from tests.hub import pg
 
@@ -47,6 +50,25 @@ def test_a_trace_row_counts_the_overrun_only_when_positive_and_the_off_design_ra
         ]
         is None
     ), "a spec with no limits has no cost limit to overrun"
+
+
+def test_a_trace_without_a_spec_keeps_the_stored_off_design_of_its_refusals(monkeypatch):
+    async def none(conn, trace_ids):
+        return {}
+
+    async def tree(conn, trace_ids):
+        return {1: (1, 0.0, 1)}
+
+    async def crossed(conn, trace_ids):
+        return {1: [("in", "review", False, True), ("in", "fix", True, True)]}
+
+    for name, fake in (("_refusals", none), ("_threads", none), ("tree_usage", tree), ("_crossings", crossed)):
+        monkeypatch.setattr(stats, name, fake)
+    found = asyncio.run(stats.numbers(None, [(1, None, 1)]))
+    assert [(e["from_node"], e["to_node"], e["off_design"]) for e in found[1]["edges"]] == [
+        ("in", "fix", 1),
+        ("in", "review", 0),
+    ]
 
 
 def test_the_distribution_of_a_system_sums_the_rows_and_none_is_empty():

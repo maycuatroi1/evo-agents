@@ -108,7 +108,7 @@ async def numbers(conn: AsyncConnection, traces: list[tuple[int, int | None, int
             threads=threads.get(trace_id, {}),
             crossings=[
                 # a refusal by the budget stores off_design false whatever the edge: the spec says
-                (start, end, off or (refused and not system_context.on_design(spec, start, end)))
+                (start, end, off or (bool(spec) and refused and not system_context.on_design(spec, start, end)))
                 for start, end, off, refused in crossings.get(trace_id, [])
             ],
         )

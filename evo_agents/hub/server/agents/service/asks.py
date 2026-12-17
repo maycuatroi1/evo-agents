@@ -159,6 +159,8 @@ async def ask_agent(
     else:
         shown = f"@{body.handle}: {refusal}"
     if found is not None:
+        given = (body.reason or "").strip()
+        budget = refusal is not None and refusal.startswith(system_context.BUDGET_REFUSAL)
         await system_traces.record_tool(
             conn,
             found,
@@ -166,10 +168,11 @@ async def ask_agent(
             to_handle=target.handle if target is not None else body.handle,
             status="ok" if refusal is None else "refused",
             off_design=off,
-            reason=(body.reason or "").strip() or (refusal if refusal is not None else None),
+            reason=refusal if budget else given or refusal,
             message_id=message_id,
             attributes={
                 "evo.brief_fields": system_context.brief_present(brief),
+                **({"evo.agent_reason": given} if budget and given else {}),
                 **({"evo.child_run_id": child} if child is not None else {}),
             },
         )
