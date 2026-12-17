@@ -152,17 +152,37 @@ def parse_all(given: Iterable[str]) -> list[dict]:
     return proofs
 
 
-def from_result(data) -> list[dict] | None:
-    given = data.get(RESULT_KEY) if isinstance(data, Mapping) else None
-    if given is None:
-        return None
-    if not isinstance(given, Mapping):
+LIST_VALUE_KEYS = ("proof", "value", "locator")
+
+
+def _entries(given) -> list[tuple[str, object]]:
+    if isinstance(given, Mapping):
+        return list(given.items())
+    if not isinstance(given, list):
         raise ProofProblem(
             f'"{RESULT_KEY}" is {_shape(given)}, not an object: give {{"a4": "path::test_name"}}, one entry for each '
             "criterion"
         )
+    pairs = []
+    for item in given:
+        if isinstance(item, str):
+            key, sep, value = item.partition("=")
+            pairs.append((key.strip(), value if sep else None))
+        elif isinstance(item, Mapping):
+            pairs.append((str(item.get("id", "")), next((item[k] for k in LIST_VALUE_KEYS if k in item), None)))
+        else:
+            raise ProofProblem(
+                f'"{RESULT_KEY}" lists {_shape(item)}: give "a4=VALUE" or {{"id": "a4", "proof": "..."}}'
+            )
+    return pairs
+
+
+def from_result(data) -> list[dict] | None:
+    given = data.get(RESULT_KEY) if isinstance(data, Mapping) else None
+    if given is None:
+        return None
     proofs = []
-    for key, value in given.items():
+    for key, value in _entries(given):
         if not CRITERION_ID.fullmatch(str(key)):
             raise ProofProblem(f'"{RESULT_KEY}" has {str(key)[:40]!r}, which is not the id of a criterion (a4)')
         if not isinstance(value, str):

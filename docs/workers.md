@@ -768,7 +768,9 @@ shows it, or `n/a: why`:
 {"verify_commands": ["python -m pytest -q"], "summary": "...", "proofs": {"a4": "tests/hub/test_x.py::test_y", "a9": "n/a: no contract change"}}
 ```
 
-Each proof is one string, never a list: when several tests prove a criterion, give one command that runs them all. A
+Each proof is one string: when several tests prove a criterion, give one command that runs them all. A list of
+`"a4=VALUE"` strings or of objects with `id` and `proof` is read as the same proofs, and a criterion given a list of
+values is refused. A
 result file without a proof for each criterion, with one for a criterion the step does not name, or with a value that
 is not one string is refused with what is wrong (`"proofs" gives a4 a list of 2, not one string`). The worker then
 sends the agent back once, in the same session and the same worktree, with that error; when the result file it writes
