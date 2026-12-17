@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 from contextlib import contextmanager
+from datetime import timedelta
 from functools import partial
 from types import SimpleNamespace
 
@@ -58,7 +59,7 @@ from tests.hub.test_plan_runs import reported
 from tests.hub.test_review_runs import DRAFT, MCP_HEADERS, answer, answered, collected, proposed
 from tests.hub.test_run_cli import as_json, cli, ok, write_credentials
 from tests.hub.test_run_stream import serving
-from tests.hub.test_runs import claim, moved
+from tests.hub.test_runs import claim, moved, of_run, recover, set_run
 
 WORKERS_APP = {"contents": "write", "metadata": "read", "pull_requests": "write", "checks": "write", "statuses": "read"}
 RULESET = {
@@ -534,6 +535,86 @@ def test_curator_plan_the_night_shift_keeps_why_it_passes_over_a_planned_change(
         f"pool agent-{PROJECT} on duty cannot build it: no ready node of pool agent-{PROJECT} fits it: mac-mini: it "
         f"has no checkout of {PROJECT}/evo-agents"
     )
+
+
+ENDS_THE_RUN = {
+    "key": "end",
+    "label": "End now, step 1 pending",
+    "description": "The hub opens the PR.",
+    "ends_run": True,
+}
+MERGED = {"key": "merged", "label": "Merged and deployed", "description": "Measure now."}
+
+
+def builder_ended_by_answer(world, *, held: bool) -> tuple[int, int]:
+    assert fire(world.client, NIGHT)["builder"] == 1
+    spec = claim(world.client, world.worker)
+    run_id = spec["id"]
+    moved(world.client, world.worker, run_id, "running")
+    question = "Step 1 needs its branch merged and deployed. End the run so the hub opens the PR?"
+    found = ask_decision(
+        world.client,
+        world.worker,
+        run_id,
+        category="scope",
+        question=question,
+        options=[ENDS_THE_RUN, MERGED],
+        recommended="end",
+        recommended_reason="The hub opens the PR when the run ends.",
+        step_key="1",
+    )
+    assert found.status_code == 201, found.text
+    moved(world.client, world.worker, run_id, "waiting")
+    if not held:
+        set_run(world.db, run_id, waiting_since=func.now() - timedelta(seconds=runs.DECISION_WAIT_SECONDS + 1))
+        recover(world.client)
+        assert of_run(world.db, run_id, "state") == [("parked",)]
+    decision_id = found.json()["id"]
+    path_ = f"/v1/projects/{PROJECT}/decisions/{decision_id}/answer"
+    response = world.client.post(path_, json={"option": "end"}, headers=world.headers["owner"])
+    assert response.status_code == 200, response.text
+    if held:
+        moved(world.client, world.worker, run_id, "running", "verifying", "done")
+    assert of_run(world.db, run_id, "state") == [("done",)]
+    return run_id, decision_id
+
+
+@pytest.mark.parametrize("held", [False, True], ids=["parked", "held"])
+def test_curator_plan_a_builder_its_owner_ended_by_an_answer_is_not_queued_again_to_ask_it_again(world, held):
+    accepted(world)
+    assert protect(world).json()["protected"] is True
+    run_id, decision_id = builder_ended_by_answer(world, held=held)
+
+    assert queue_now(world, "builder") is None
+    assert fire(world.client, NIGHT).get("builder") is None
+    assert one_change(world)["reason"] == (
+        f"its last Builder, run #{run_id}, ended by its owner's answer on decision #{decision_id}: the night shift "
+        "builds it again once its plan changes, or on Run plan"
+    )
+    d = tables.decisions
+    assert sql(world.db, select(func.count()).select_from(d).where(d.c.plan_id == PLAN_ID)) == [(1,)]
+
+    owner = world.headers["owner"]
+    plan = world.client.get(f"/v1/projects/{PROJECT}/plans/{PLAN_ID}", headers=owner).json()
+    patch = {
+        "section": "steps",
+        "step": "1",
+        "updates": {"note": "merged and deployed"},
+        "if_revision": plan["revision"],
+    }
+    assert world.client.patch(f"/v1/projects/{PROJECT}/plans/{PLAN_ID}", json=patch, headers=owner).status_code == 200
+    assert queue_now(world, "builder") is not None
+
+
+def test_curator_plan_run_plan_builds_a_change_whose_builder_its_owner_ended(world):
+    accepted(world)
+    assert protect(world).json()["protected"] is True
+    builder_ended_by_answer(world, held=False)
+    response = world.client.post(
+        f"/v1/projects/{PROJECT}/curator/plans/{PLAN_ID}/build", headers=world.headers["owner"]
+    )
+    assert response.status_code == 201, response.text
+    assert response.json()["kind"] == "plan"
 
 
 def test_curator_plan_its_builder_and_judge_run_outside_the_window_too(world):
