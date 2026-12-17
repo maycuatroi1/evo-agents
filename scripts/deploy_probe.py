@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import sys
 import threading
 import time
@@ -80,14 +81,69 @@ def run_state(url: str, run: str, token: str | None, timeout: float) -> str | No
         return None
 
 
-def version_of(url: str, timeout: float) -> str | None:
+def health_of(url: str, timeout: float) -> tuple[int | None, dict]:
     status, body = fetch(url + HEALTH, None, timeout)
     if status is None:
-        return None
+        return None, {}
     try:
-        return json.loads(body).get("version")
+        parsed = json.loads(body)
     except ValueError:
-        return None
+        return status, {}
+    return status, parsed if isinstance(parsed, dict) else {}
+
+
+def version_of(url: str, timeout: float) -> str | None:
+    return health_of(url, timeout)[1].get("version")
+
+
+def commit_state(status: int | None, health: dict, wanted: str) -> str:
+    commit = health.get("commit")
+    if status != 200 or health.get("status") != "ok":
+        return "unknown"
+    if not isinstance(commit, str) or not re.fullmatch(r"[0-9a-fA-F]{40}|[0-9a-fA-F]{64}", commit):
+        return "unknown"
+    return "wanted" if commit.lower().startswith(wanted) else "other"
+
+
+@dataclass
+class CommitWatch:
+    wanted: str
+    first_seen: float | None = None
+    answers: int = 0
+    other_before: int = 0
+    other_after: int = 0
+    unknown: int = 0
+
+    def record(self, state: str, at: float) -> bool:
+        self.answers += 1
+        if state == "unknown":
+            self.unknown += 1
+        elif state == "other":
+            if self.first_seen is None:
+                self.other_before += 1
+            else:
+                self.other_after += 1
+        elif self.first_seen is None:
+            self.first_seen = at
+            return True
+        return False
+
+    def report(self) -> dict:
+        return {
+            "wanted": self.wanted,
+            "first_seen_s": None if self.first_seen is None else round(self.first_seen, 1),
+            "answers": self.answers,
+            "other_before_seen": self.other_before,
+            "other_after_seen": self.other_after,
+            "unknown": self.unknown,
+        }
+
+
+def short_sha(value: str) -> str:
+    value = value.strip().lower()
+    if not 7 <= len(value) <= 64 or any(c not in "0123456789abcdef" for c in value):
+        raise argparse.ArgumentTypeError("expected 7 to 64 hex characters of a commit SHA")
+    return value
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -104,6 +160,12 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--interval", type=float, default=1.0, help="seconds between probes (default: %(default)s)")
     parser.add_argument("--duration", type=float, default=900.0, help="seconds to run at most (default: %(default)s)")
     parser.add_argument("--version", help="stop once /v1/health reports this version, plus --settle seconds")
+    parser.add_argument(
+        "--commit",
+        type=short_sha,
+        help="count the new build as seen once a healthy /v1/health returns this commit (full SHA, or a prefix of "
+        "at least 7 characters); with --version both must match",
+    )
     parser.add_argument("--settle", type=float, default=30.0, help="seconds after the version is seen (default: 30)")
     parser.add_argument("--timeout", type=float, default=130.0, help="seconds a request may take (default: 130)")
     parser.add_argument("--slow", type=float, default=2.0, help="seconds past which a request counts as held")
@@ -122,6 +184,7 @@ def main(argv: list[str] | None = None) -> int:
     origin = time.monotonic()
     deadline = origin + args.duration
     switched_at: float | None = None
+    watch = CommitWatch(args.commit) if args.commit else None
     while time.monotonic() < deadline:
         tick = time.monotonic()
         for route in (LIVE, args.route):
@@ -140,7 +203,15 @@ def main(argv: list[str] | None = None) -> int:
                 lost.add(run)
             if not seen or seen[-1] != state:
                 seen.append(state)
-        if args.version and switched_at is None and version_of(url, min(args.timeout, 10.0)) == args.version:
+        if watch is not None:
+            status, health = health_of(url, min(args.timeout, 10.0))
+            build = commit_state(status, health, watch.wanted)
+            if args.version and health.get("version") != args.version and build == "wanted":
+                build = "other"
+            if watch.record(build, time.monotonic() - origin) and switched_at is None:
+                switched_at = watch.first_seen
+                deadline = min(deadline, time.monotonic() + args.settle)
+        elif args.version and switched_at is None and version_of(url, min(args.timeout, 10.0)) == args.version:
             switched_at = time.monotonic() - origin
             deadline = min(deadline, time.monotonic() + args.settle)
         time.sleep(max(0.0, args.interval - (time.monotonic() - tick)))
@@ -166,6 +237,8 @@ def main(argv: list[str] | None = None) -> int:
         "statuses": dict(sorted(tally.statuses.items())),
         "runs": states,
     }
+    if watch is not None:
+        report["commit"] = watch.report()
     print(json.dumps(report, indent=2))
     return 0
 
