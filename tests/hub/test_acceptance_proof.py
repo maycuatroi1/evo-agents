@@ -12,6 +12,7 @@ from evo_agents.hub import proofs, record_rule
 from evo_agents.hub.curator import judge
 from evo_agents.hub.merge import gate as merge_gate
 from evo_agents.hub.plans.core import step_key
+from evo_agents.hub.runs import prompts
 from evo_agents.hub.runs.core import plan_repo
 from evo_agents.hub.runs.prompts import build_prompt, build_step_session_prompt
 from evo_agents.hub.server.runs.models import StepProof, StepReport
@@ -275,7 +276,6 @@ def test_acceptance_proof_an_output_must_be_a_file_of_the_runs_outputs(tmp_path)
     assert proofs.stored([held | {"output_id": 7}]) == [held | {"output_id": 7}]
 
 
-def test_the_record_rule_tells_the_agent_to_keep_its_test_service_up_and_name_it_in_each_verify_command():
-    rule = record_rule.record_rule("4", "the step")
-    assert "leave the service up until the run ends" in rule
-    assert "TEST_DATABASE_URL" in rule and "in each verify command itself" in rule
+def test_the_verify_database_rule_reaches_the_plan_step_and_the_step_run_prompts():
+    assert record_rule.VERIFY_DATABASE_RULE in record_rule.record_rule("4", "the step")
+    assert record_rule.VERIFY_DATABASE_RULE in "\n".join(prompts._rules("chat/1"))

@@ -9,6 +9,7 @@ import pytest
 from evo_agents.harness import load_schema, load_yaml
 from evo_agents.hub.autonomy.card import DECISION_CATEGORIES, DECISION_CATEGORY_TEXT, PROMPTED_DECISION_CATEGORIES
 from evo_agents.hub.plans.core import step_key
+from evo_agents.hub.record_rule import VERIFY_DATABASE_RULE
 from evo_agents.hub.runs import core as runs
 from evo_agents.hub.runs import prompts as run_prompts
 from evo_agents.hub.runs.core import (
@@ -586,7 +587,9 @@ def test_the_prompt_of_a_step_run_is_the_one_0_3_0_gave():
     for name, prompt in golden.items():
         assert made[name].count(OUTPUTS_RULE + "\n") == 1, name
         assert made[name].count(ROTATION_STANCE + "\n") == 1, name
+        assert made[name].count(f"- {VERIFY_DATABASE_RULE}\n") == 1, name
         stripped = made[name].replace(OUTPUTS_RULE + "\n", "", 1).replace(ROTATION_STANCE + "\n", "", 1)
+        stripped = stripped.replace(f"- {VERIFY_DATABASE_RULE}\n", "", 1)
         assert stripped == prompt, name
 
 
