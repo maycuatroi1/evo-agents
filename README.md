@@ -6,7 +6,7 @@ A shared knowledge base and plugin workspace for AI agent teams.
 
 evo-agents brings your codebases, documents, chats, specifications and business signals into one permission-aware hub, extends that workspace across product roles with plugins, and dispatches verified work to **Claude Code, Codex CLI or opencode** on machines you control.
 
-[Get started](docs/getting-started.md) | [Website](https://agents.omelet.tech) | [Plugin guide](docs/plugins.md) | [Documentation](#documentation)
+[Try the example](https://hub.evoagent.dev/about#product-try) | [Get started](docs/getting-started.md) | [Website](https://evoagent.dev/) | [Plugin guide](docs/plugins.md) | [Documentation](#documentation)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/kg-entities-1440-dark.png">

@@ -2,8 +2,67 @@
 
 Choose a starting point:
 
+- [Try the example without a hub](#try-the-example-without-a-hub): a simulated walkthrough on the web, or a manifest check on your machine.
 - [Build a project knowledge base](#build-a-project-knowledge-base) from uploaded archives or Git repositories on a hub.
 - [Run your first plan](#run-your-first-plan) with a team hub and a worker.
+
+## Try the example without a hub
+
+Two options need no hub account, no key and no model:
+
+- **Simulated walkthrough on the web.** The [try-out on hub.evoagent.dev](https://hub.evoagent.dev/about#product-try)
+  shows an example project. It is simulated and does not connect to your repos.
+- **Check the manifests on your machine.** The script below uses Git, [uv](https://docs.astral.sh/uv/) and Python 3.11+.
+  It creates two throwaway Git repos in a new temporary directory, writes `harness.yaml` and `knowledge.yaml` there,
+  and validates them. It does not register a project, send data or write into your repos. Validation checks only the
+  two manifests; it does not build the graph or run a plan.
+
+```sh
+(
+  set -eu
+  work=$(mktemp -d)
+  shop="$work/shop"
+  mkdir "$shop" "$shop/api" "$shop/web"
+  git -C "$shop/api" init -q -b main
+  git -C "$shop/web" init -q -b main
+  cd "$shop"
+  uv tool run --from evo-ak evo-agents harness init --project shop
+  uv tool run --from evo-ak evo-agents harness validate
+  echo "sample directory: $shop"
+)
+```
+
+The script runs in a subshell that stops at the first failed command, so a failed `mktemp` or `cd` never reaches
+`harness init`, and your shell's options and directory stay as they were. The first run downloads the package.
+`harness init` reports the two files it wrote; a passing check then prints one line per file, and the script ends
+with the sample directory:
+
+```text
+OK   harness   .../shop/harness.yaml  (0 error(s), 0 warning(s))
+OK   knowledge .../shop/knowledge.yaml  (0 error(s), 0 warning(s))
+2 file(s), 0 with errors
+sample directory: /tmp/tmp.XXXXXXXXXX/shop
+```
+
+Run the next commands in the sample directory the script printed. To see the error for a mismatch, change the
+`project:` line in `knowledge.yaml` there to another name, for example `project: shop-old`, and validate again:
+
+```sh
+cd /path/printed/above && uv tool run --from evo-ak evo-agents harness validate; echo "exit $?"
+```
+
+The check exits 1:
+
+```text
+FAIL knowledge .../shop/knowledge.yaml  (1 error(s), 0 warning(s))
+       error: project: harness.yaml says hub.project 'shop', but this file names 'shop-old'
+```
+
+Set `project:` back to the value of `hub.project` in `harness.yaml` (here `shop`), run the same command, and the
+check exits 0 again. The project name must match in both files. Run the commands in your own project only after you
+have read this, and use `harness init` there, not the example directory.
+
+After this check, [Run your first plan](#run-your-first-plan) needs a hub, which the steps below set up.
 
 ## Find your way on the web
 

@@ -123,6 +123,7 @@
     },
     "hero": {
       "title": "Knowledge base dùng chung và không gian làm việc mở rộng bằng plugin cho đội ngũ dùng AI agent.",
+      "try": "Thử bàn giao với dữ liệu mẫu, không cần tài khoản",
       "start": "Bắt đầu",
       "signIn": "Đăng nhập bằng GitHub",
       "openHub": "Mở hub",
