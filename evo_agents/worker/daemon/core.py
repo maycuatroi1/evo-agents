@@ -191,7 +191,13 @@ class Daemon:
         self.engine_usage = await asyncio.to_thread(self.cleaner.engine_usage)
 
     def saw_agent(self, runtime: str, *, leased: bool, authenticated: bool) -> None:
-        found = leased and authenticated
+        self._keep_leased(runtime, leased and authenticated)
+
+    def expect_lease(self, runtime: str) -> None:
+        if runtime not in self.leased:
+            self._keep_leased(runtime, True)
+
+    def _keep_leased(self, runtime: str, found: bool) -> None:
         if self.leased.get(runtime) == found:
             return
         self.leased[runtime] = found

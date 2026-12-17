@@ -602,6 +602,8 @@ class Agent:
         lacking = cls.environment_refusal(context)
         if lacking:
             raise RunFailed(lacking, cause="credentials")
+        if self.model_leased(cls):
+            run.daemon.expect_lease(run.runtime)
         self.phase = "headless"
         run.inbox.waits = False
         adapter = await self.started(cls, context)

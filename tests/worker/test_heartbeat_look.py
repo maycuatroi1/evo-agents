@@ -140,3 +140,45 @@ def test_a_status_command_that_times_out_keeps_the_login_last_found():
     }
     assert health.steady({}, {"codex": "unknown"}) == {"codex": "unknown"}
     assert health.steady({"codex": "ok"}, {"codex": "unauthorized"}) == {"codex": "unauthorized"}
+
+
+def _daemon(tmp_path):
+    from evo_agents.worker.daemon.core import Daemon
+    from evo_agents.worker.home import WorkerConfig, WorkerHome
+
+    home = WorkerHome(tmp_path / "worker")
+    home.root.mkdir(parents=True, exist_ok=True)
+    config = WorkerConfig(url="https://hub.example.org", worker_id=1, name="mac", projects=["demo"])
+    return home, Daemon(home, config, "evw_x", adapters={})
+
+
+UNAUTHORIZED = {"claude-code": "unauthorized"}
+
+
+def test_a_leased_run_that_fails_before_its_agent_starts_leaves_the_local_login_unread(tmp_path):
+    home, daemon = _daemon(tmp_path)
+    assert health.with_leases(UNAUTHORIZED, daemon.leased) == UNAUTHORIZED
+    daemon.expect_lease("claude-code")
+    assert health.with_leases(UNAUTHORIZED, daemon.leased) == {"claude-code": "leased"}
+    assert health.load_leased(home.root) == {"claude-code": True}
+
+
+def test_a_lease_not_yet_proven_never_overrides_what_an_agent_showed(tmp_path):
+    home, daemon = _daemon(tmp_path)
+    daemon.saw_agent("claude-code", leased=True, authenticated=False)
+    daemon.expect_lease("claude-code")
+    assert health.with_leases(UNAUTHORIZED, daemon.leased) == UNAUTHORIZED
+    assert health.load_leased(home.root) == {"claude-code": False}
+
+
+def test_a_leased_login_seen_authenticated_and_a_restart_keep_the_runtime_leased(tmp_path):
+    home, daemon = _daemon(tmp_path)
+    daemon.saw_agent("claude-code", leased=True, authenticated=True)
+    _, again = _daemon(tmp_path)
+    assert health.with_leases(UNAUTHORIZED, again.leased) == {"claude-code": "leased"}
+
+
+def test_a_worker_without_a_lease_keeps_an_unauthorized_local_login(tmp_path):
+    _, daemon = _daemon(tmp_path)
+    daemon.saw_agent("claude-code", leased=False, authenticated=True)
+    assert health.with_leases(UNAUTHORIZED, daemon.leased) == UNAUTHORIZED
