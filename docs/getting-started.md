@@ -18,37 +18,49 @@ Two options need no hub account, no key and no model:
   two manifests; it does not build the graph or run a plan.
 
 ```sh
-WORK=$(mktemp -d)
-mkdir -p "$WORK/shop/api" "$WORK/shop/web"
-for repo in api web; do
-  git -C "$WORK/shop/$repo" init -q -b main
-  git -C "$WORK/shop/$repo" -c user.name=try -c user.email=try@example.com commit -q --allow-empty -m init
-done
-cd "$WORK/shop"
-uv tool run --from evo-ak evo-agents harness init --project shop
-uv tool run --from evo-ak evo-agents harness validate
-echo "exit $?"
+(
+  set -eu
+  work=$(mktemp -d)
+  shop="$work/shop"
+  mkdir "$shop" "$shop/api" "$shop/web"
+  git -C "$shop/api" init -q -b main
+  git -C "$shop/web" init -q -b main
+  cd "$shop"
+  uv tool run --from evo-ak evo-agents harness init --project shop
+  uv tool run --from evo-ak evo-agents harness validate
+  echo "sample directory: $shop"
+)
 ```
 
-The first run downloads the package. A passing check prints one line per file and exits 0:
+The script runs in a subshell that stops at the first failed command, so a failed `mktemp` or `cd` never reaches
+`harness init`, and your shell's options and directory stay as they were. The first run downloads the package.
+`harness init` reports the two files it wrote; a passing check then prints one line per file, and the script ends
+with the sample directory:
 
 ```text
 OK   harness   .../shop/harness.yaml  (0 error(s), 0 warning(s))
 OK   knowledge .../shop/knowledge.yaml  (0 error(s), 0 warning(s))
 2 file(s), 0 with errors
+sample directory: /tmp/tmp.XXXXXXXXXX/shop
 ```
 
-To see the error for a mismatch, change the `project:` line in `knowledge.yaml` to another name, for example
-`project: shop-old`, and validate again. The check exits 1:
+Run the next commands in the sample directory the script printed. To see the error for a mismatch, change the
+`project:` line in `knowledge.yaml` there to another name, for example `project: shop-old`, and validate again:
+
+```sh
+cd /path/printed/above && uv tool run --from evo-ak evo-agents harness validate; echo "exit $?"
+```
+
+The check exits 1:
 
 ```text
 FAIL knowledge .../shop/knowledge.yaml  (1 error(s), 0 warning(s))
        error: project: harness.yaml says hub.project 'shop', but this file names 'shop-old'
 ```
 
-Set `project:` back to the value of `hub.project` in `harness.yaml` (here `shop`), and the check exits 0 again. The
-project name must match in both files. Run the commands in your own project only after you have read this, and use
-`harness init` there, not the example directory.
+Set `project:` back to the value of `hub.project` in `harness.yaml` (here `shop`), run the same command, and the
+check exits 0 again. The project name must match in both files. Run the commands in your own project only after you
+have read this, and use `harness init` there, not the example directory.
 
 After this check, [Run your first plan](#run-your-first-plan) needs a hub, which the steps below set up.
 
