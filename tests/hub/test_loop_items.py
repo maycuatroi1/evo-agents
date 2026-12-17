@@ -105,8 +105,14 @@ def chain(client, hub, db) -> dict:
 
 
 def test_loop_items_list_work_items_by_state_kind_and_goal_with_their_chain_and_the_figures_they_wait_on(
-    client, hub, hub_db
+    client, hub, hub_db, monkeypatch, capsys
 ):
+    import json
+
+    from evo_agents.hub.cli import base
+    from evo_agents.hub.cli.loop import LOOP as loop_group
+    from tests.hub.contract_keys import assert_json_keys
+
     policy(client, hub, {"enabled": True})
     ids = chain(client, hub, hub_db)
 
@@ -155,6 +161,35 @@ def test_loop_items_list_work_items_by_state_kind_and_goal_with_their_chain_and_
     limited = client.get(f"{LOOP}/items?limit=1", headers=hub["reader"]).json()
     assert [entry["id"] for entry in limited["items"]] == [ids["brainstorm"]] and limited["more"] is True
     assert client.get(f"{LOOP}/items?state=asleep", headers=hub["reader"]).status_code == 422
+
+    waiting = made(hub_db, "deliver", "deliver:blocked", "waiting_human", "merge_manual")
+    requests = []
+
+    class Reader:
+        url = "https://hub.example.org"
+
+        def call(self, method, path, body=None):
+            requests.append(method)
+            return client.request(method, path, json=body, headers=hub["reader"]).json()
+
+    monkeypatch.setattr(base, "signed_in", lambda: (Reader(), None))
+
+    def listed(*flags, code=0):
+        args = loop_group.parser().parse_args(["items", "--project", PROJECT, *flags])
+        assert args.func(args) == code
+        return capsys.readouterr().out
+
+    shown = listed("--state", "waiting_human")
+    assert "merge_manual" in shown and f"/p/{PROJECT}/loop/items/{waiting}" in shown
+    assert f"/loop/items/{ids['build']}" not in shown
+    queue = json.loads(listed("--open", "--kind", "build", "--goal", "G-1", "--limit", "1", "--json"))
+    assert_json_keys("hub loop items", queue)
+    assert queue["items"] == [build] and queue["more"] is False
+    assert json.loads(listed("--open", "--limit", "1", "--json"))["more"] is True
+    assert json.loads(listed("--goal", "G-2", "--json"))["items"] == []
+    listed("--open", "--state", "done", code=2)
+    listed("--limit", "501", code=2)
+    assert requests == ["GET"] * 4
 
 
 def test_loop_items_chain_runs_from_the_goal_to_the_release_with_the_ledger_of_the_work_item(client, hub, hub_db):

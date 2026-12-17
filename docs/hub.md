@@ -4099,6 +4099,8 @@ category `loop` (run it again, drop it, leave it to a person), which the hub doe
 ```sh
 evo-agents hub loop status --project demo     # on or off, its breaker, cursor, last tick, work items by state
 evo-agents hub loop goals --project demo      # measured values, targets met, overdue dates and work by state
+evo-agents hub loop items --project demo --state waiting_human
+evo-agents hub loop items --project demo --open --goal G-1 --limit 20 --json
 evo-agents hub loop resume --project demo     # an admin resets the breaker that tripped
 evo-agents hub goal set G-1 --srs-document ordering --srs-heading "Cart" --metric srs.backlog.open --comparator "<=" \
   --target 0 --aggregate last --window-days 1 --project demo      # aim a goal at an SRS document (--no-srs-document clears)
@@ -4118,6 +4120,16 @@ Use `hub goal list` for the targets and `hub loop goals` for the measurements, b
 `VALUE` means no measurement, not zero. A dash in `REACHED` means the hub cannot compare a value to an active
 target. The table omits zero counts; `--json` preserves them and returns null for missing measurements.
 An item linked both directly and through the goal's problem or opportunity counts once for that goal.
+
+Use `hub loop items --state waiting_human` to see what needs a person. Each row links to the chain of work
+so you can check why it stopped before acting. A queued build waiting for a worker appears with `--open`
+but not with `--state waiting_human`. This is a read-only project list, not a list of decisions assigned to you.
+Use `hub inbox` for those. The singular `hub loop item` changes state.
+
+Filters combine. Unlike the counts in `hub loop goals`, `--goal` only matches a direct link. Filter by
+`--problem` or `--opportunity` to see other items that serve the same need. The hub filters before limiting
+results and applies the reader's permissions. In JSON, check `more` before treating the list as complete;
+`items[].waiting` gives the details of the reason and `items[].hidden` names withheld stages.
 
 The Loop's work items, for anyone with a grant: `GET /v1/projects/{p}/loop/items` lists them newest first (`?state=`,
 `?kind=`, `?goal=` a code or alias, `?open=true` for those not done or cancelled, `?limit=` up to 500, 200 by default,
