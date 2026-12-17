@@ -2,8 +2,55 @@
 
 Choose a starting point:
 
+- [Try the example without a hub](#try-the-example-without-a-hub): a simulated walkthrough on the web, or a manifest check on your machine.
 - [Build a project knowledge base](#build-a-project-knowledge-base) from uploaded archives or Git repositories on a hub.
 - [Run your first plan](#run-your-first-plan) with a team hub and a worker.
+
+## Try the example without a hub
+
+Two options need no hub account, no key and no model:
+
+- **Simulated walkthrough on the web.** The [try-out on hub.evoagent.dev](https://hub.evoagent.dev/about#product-try)
+  shows an example project. It is simulated and does not connect to your repos.
+- **Check the manifests on your machine.** The script below uses Git, [uv](https://docs.astral.sh/uv/) and Python 3.11+.
+  It creates two throwaway Git repos in a new temporary directory, writes `harness.yaml` and `knowledge.yaml` there,
+  and validates them. It does not register a project, send data or write into your repos. Validation checks only the
+  two manifests; it does not build the graph or run a plan.
+
+```sh
+WORK=$(mktemp -d)
+mkdir -p "$WORK/shop/api" "$WORK/shop/web"
+for repo in api web; do
+  git -C "$WORK/shop/$repo" init -q -b main
+  git -C "$WORK/shop/$repo" -c user.name=try -c user.email=try@example.com commit -q --allow-empty -m init
+done
+cd "$WORK/shop"
+uv tool run --from evo-ak evo-agents harness init --project shop
+uv tool run --from evo-ak evo-agents harness validate
+echo "exit $?"
+```
+
+The first run downloads the package. A passing check prints one line per file and exits 0:
+
+```text
+OK   harness   .../shop/harness.yaml  (0 error(s), 0 warning(s))
+OK   knowledge .../shop/knowledge.yaml  (0 error(s), 0 warning(s))
+2 file(s), 0 with errors
+```
+
+To see the error for a mismatch, change the `project:` line in `knowledge.yaml` to another name, for example
+`project: shop-old`, and validate again. The check exits 1:
+
+```text
+FAIL knowledge .../shop/knowledge.yaml  (1 error(s), 0 warning(s))
+       error: project: harness.yaml says hub.project 'shop', but this file names 'shop-old'
+```
+
+Set `project:` back to the value of `hub.project` in `harness.yaml` (here `shop`), and the check exits 0 again. The
+project name must match in both files. Run the commands in your own project only after you have read this, and use
+`harness init` there, not the example directory.
+
+After this check, [Run your first plan](#run-your-first-plan) needs a hub, which the steps below set up.
 
 ## Find your way on the web
 

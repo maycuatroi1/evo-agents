@@ -6,7 +6,7 @@ Knowledge base dùng chung và không gian làm việc mở rộng bằng plugin
 
 evo-agents gom mã nguồn, tài liệu, tin nhắn nhóm, đặc tả sản phẩm và tín hiệu kinh doanh về một Hub có phân quyền chặt chẽ, mở rộng không gian làm việc cho từng vai trò qua hệ thống plugin, rồi giao việc có kiểm chứng cho **Claude Code, Codex CLI hoặc opencode** chạy trên dàn máy do bạn tự quản lý.
 
-[Bắt đầu](docs/getting-started.md) | [Website](https://agents.omelet.tech) | [Tài liệu Plugin](docs/plugins.md) | [Tài liệu chi tiết](#tài-liệu)
+[Thử ví dụ](https://hub.evoagent.dev/about#product-try) | [Bắt đầu](docs/getting-started.md) | [Website](https://evoagent.dev/vi/) | [Tài liệu Plugin](docs/plugins.md) | [Tài liệu chi tiết](#tài-liệu)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/kg-entities-1440-dark.png">
