@@ -28963,7 +28963,7 @@ export interface components {
             db: "ok" | "unavailable";
             /**
              * Heartbeat Db
-             * @description the same check on the pool of the workers' heartbeats and claims
+             * @description the same check on the pool of the workers' heartbeats and claims; busy: every connection is held or the check got none in time, which leaves the status ok
              * @enum {string}
              */
             heartbeat_db: "ok" | "busy" | "unavailable";
