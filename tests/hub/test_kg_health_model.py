@@ -829,6 +829,33 @@ def test_a_rename_chain_ending_in_a_deleted_file_stays_stale_even_with_a_basenam
     assert kept == [] and len(skipped) == 1 and commits.remapped == set()
 
 
+def identifier_graph(files: list[str], renames: list[list[str]], symbol_file: str) -> kg_health_eval.GraphCommits:
+    commit = {
+        "id": "app:commit:" + "a" * 40,
+        "kind": "Commit",
+        "rev_time": "2026-01-01T00:00:00Z",
+        "props": {"repo": "app", "sha": "a" * 40, "files": 1, "renames": renames},
+    }
+    nodes = [{"id": f"app:file:{i}", "kind": "File"} for i in files]
+    nodes.append({"id": f"symbol:app:{symbol_file}::Thing", "kind": "Symbol"})
+    return kg_health_eval.GraphCommits(FakeGraph([*nodes, commit], {}))
+
+
+def test_an_identifier_whose_module_became_a_package_remaps_to_its_symbol_file_not_the_renamed_file():
+    ids = ["pkg/__init__.py", "pkg/core.py"]
+    commits = identifier_graph(ids, [["pkg.py", "pkg/__init__.py"]], "pkg/core.py")
+    q = kg_health_eval.Question("i", "Thing", "identifier", "demo", "app", (("app", "pkg.py"),))
+    kept, skipped = kg_health_eval.drop_stale([q], commits, "demo")
+    assert skipped == [] and kept[0].files == (("app", "pkg/core.py"),)
+
+
+def test_an_identifier_whose_rename_chain_ends_in_a_deleted_file_still_remaps_to_its_symbol_file():
+    commits = identifier_graph(["pkg/core.py"], [["old.py", "gone.py"]], "pkg/core.py")
+    q = kg_health_eval.Question("i", "Thing", "identifier", "demo", "app", (("app", "old.py"),))
+    kept, skipped = kg_health_eval.drop_stale([q], commits, "demo")
+    assert skipped == [] and kept[0].files == (("app", "pkg/core.py"),)
+
+
 def test_a_moved_file_with_no_package_of_its_name_still_remaps_by_its_unique_basename():
     commits = package_graph()
     q = kg_health_eval.Question("w", "ppr walk", "where", "demo", "app", (("app", "evo_agents/old/ppr.py"),))
