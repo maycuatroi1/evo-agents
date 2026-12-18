@@ -13,6 +13,7 @@ export type AuditRow = Schemas["AuditRow"];
 export type AuditPage = Schemas["AuditPage"];
 export type AdminToken = Schemas["AdminToken"];
 export type TokenPage = Schemas["TokenPage"];
+export type AdminCredential = Schemas["AdminCredential"];
 export type AdminOverview = Schemas["AdminOverview"];
 export type ProjectFailedBuilds = Schemas["ProjectFailedBuilds"];
 export type ProjectGrantCounts = Schemas["ProjectGrantCounts"];
@@ -104,6 +105,7 @@ export const adminKeys = {
   auditAll: ["admin", "audit"] as const,
   audit: (params: AuditParams) => ["admin", "audit", "page", params] as const,
   auditActions: ["admin", "audit", "actions"] as const,
+  credentials: (params: CredentialParams) => ["admin", "credentials", params] as const,
   tokensAll: ["admin", "tokens"] as const,
   tokens: (params: TokenParams) => ["admin", "tokens", "page", params] as const,
   overview: ["admin", "overview"] as const,
@@ -303,3 +305,14 @@ export async function revokeToken(api: ApiClient, tokenId: number): Promise<void
 export function actionKey(action: string): string {
   return action.replaceAll(".", "_");
 }
+
+export const CREDENTIAL_KINDS = ["env", "git", "forge", "provider"] as const;
+export const CREDENTIAL_STATES = ["ready", "ends-soon", "expired", "paused", "cooling", "needs-relogin"] as const;
+export type CredentialParams = { owner?: string; project?: string; kind?: AdminCredential["kind"]; state?: AdminCredential["state"] };
+
+export const credentialsQuery = (api: ApiSource, params: CredentialParams) =>
+  queryOptions({
+    queryKey: adminKeys.credentials(params),
+    queryFn: ({ signal }) => call(api().GET("/v1/admin/credentials", { params: { query: params }, signal })),
+    placeholderData: keepPreviousData,
+  });

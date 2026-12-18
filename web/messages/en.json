@@ -1050,6 +1050,7 @@
       "overview": "Overview",
       "members": "Members",
       "tokens": "Tokens",
+      "credentials": "Credentials",
       "audit": "Audit",
       "invites": "Invites",
       "plugins": "Plugins",
@@ -1533,6 +1534,57 @@
         "rolledBackTo": "Rolled back to version {version}",
         "rollbackFailed": "Could not roll back to version {version}"
       }
+    },
+    "credentials": {
+      "title": "Credentials",
+      "caption": "Credentials of every member",
+      "count": "{count, plural, one {# credential} other {# credentials}}",
+      "note": "Metadata only: no value is shown or can be asked for here.",
+      "owner": "Owner",
+      "ownerPlaceholder": "All owners",
+      "project": "Project",
+      "projectPlaceholder": "All projects",
+      "kind": "Kind",
+      "state": "State",
+      "apply": "Filter",
+      "clear": "Clear filters",
+      "kinds": {
+        "env": "Environment variable",
+        "git": "Git",
+        "forge": "Forge",
+        "provider": "Provider key"
+      },
+      "states": {
+        "ready": "Ready",
+        "ends-soon": "Ends soon",
+        "expired": "Expired",
+        "paused": "Paused",
+        "cooling": "Cooling",
+        "needs-relogin": "Needs re-login"
+      },
+      "columns": {
+        "owner": "Owner",
+        "name": "Name",
+        "kind": "Kind",
+        "target": "Variable or URL",
+        "projects": "Projects",
+        "binding": "Bound to",
+        "state": "State",
+        "ends": "Ends",
+        "lastLeased": "Last leased",
+        "written": "Value written",
+        "shares": "Shares"
+      },
+      "agentOwner": "Agent {handle}",
+      "personal": "Personal",
+      "anyWorker": "Any worker",
+      "never": "Never",
+      "noEnd": "No end",
+      "emptyTitle": "No credentials",
+      "noMatchTitle": "No credential matches the filters",
+      "noAccessTitle": "No access",
+      "noAccessDescription": "Credentials of all members are visible to hub administrators only. Ask a hub administrator to grant you the role, from Administration, Members.",
+      "all": "All"
     }
   },
   "plans": {

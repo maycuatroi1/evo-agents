@@ -1050,6 +1050,7 @@
       "overview": "Tổng quan",
       "members": "Thành viên",
       "tokens": "Token",
+      "credentials": "Credentials",
       "audit": "Audit",
       "invites": "Lời mời",
       "plugins": "Plugin",
@@ -1533,6 +1534,57 @@
         "rolledBackTo": "Đã lùi về phiên bản {version}",
         "rollbackFailed": "Không lùi về phiên bản {version} được"
       }
+    },
+    "credentials": {
+      "title": "Credentials",
+      "caption": "Credentials của mọi thành viên",
+      "count": "{count, plural, other {# credential}}",
+      "note": "Chỉ có metadata: ở đây không hiện và không thể xin giá trị.",
+      "owner": "Chủ sở hữu",
+      "ownerPlaceholder": "Mọi chủ sở hữu",
+      "project": "Dự án",
+      "projectPlaceholder": "Mọi dự án",
+      "kind": "Loại",
+      "state": "Trạng thái",
+      "apply": "Lọc",
+      "clear": "Xoá bộ lọc",
+      "kinds": {
+        "env": "Biến môi trường",
+        "git": "Git",
+        "forge": "Forge",
+        "provider": "Khoá nhà cung cấp"
+      },
+      "states": {
+        "ready": "Sẵn sàng",
+        "ends-soon": "Sắp hết hạn",
+        "expired": "Đã hết hạn",
+        "paused": "Tạm dừng",
+        "cooling": "Đang nghỉ",
+        "needs-relogin": "Cần đăng nhập lại"
+      },
+      "columns": {
+        "owner": "Chủ sở hữu",
+        "name": "Tên",
+        "kind": "Loại",
+        "target": "Biến hoặc URL",
+        "projects": "Dự án",
+        "binding": "Gắn với",
+        "state": "Trạng thái",
+        "ends": "Hết hạn",
+        "lastLeased": "Lần lease cuối",
+        "written": "Ghi giá trị",
+        "shares": "Chia sẻ"
+      },
+      "agentOwner": "Agent {handle}",
+      "personal": "Cá nhân",
+      "anyWorker": "Mọi worker",
+      "never": "Chưa có",
+      "noEnd": "Không hạn",
+      "emptyTitle": "Chưa có credential nào",
+      "noMatchTitle": "Không credential nào khớp bộ lọc",
+      "noAccessTitle": "Không có quyền truy cập",
+      "noAccessDescription": "Chỉ quản trị viên hub xem được credential của mọi thành viên. Hãy nhờ một quản trị viên hub cấp quyền cho bạn, ở Administration, Thành viên.",
+      "all": "Tất cả"
     }
   },
   "plans": {

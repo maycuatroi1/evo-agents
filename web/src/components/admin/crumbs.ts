@@ -6,6 +6,7 @@ type CrumbSection = Exclude<AdminSection, "overview"> | OverviewPage;
 const SECTIONS: readonly string[] = [
   "members",
   "tokens",
+  "credentials",
   "audit",
   "invites",
   "plugins",
