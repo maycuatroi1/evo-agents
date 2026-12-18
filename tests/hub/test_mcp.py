@@ -337,7 +337,7 @@ def test_while_the_hub_does_not_answer_the_proxy_answers_for_it_and_tools_name_t
     assert replies[5]["error"]["code"] == -32000 and url in replies[5]["error"]["message"]
     assert len(replies) == 5
     report = err.getvalue()
-    assert report.count("\n") == 1 and url in report
+    assert report.count("\n") == 2 and url in report and "stand-in" in report
     assert TOKEN not in report and SECRET not in report
 
 
@@ -2293,3 +2293,59 @@ def test_run_events_with_its_defaults_keeps_its_text_under_the_cut_and_says_wher
     assert rest.split("\n")[1].startswith(f"{last_seq + 1} ")
     few = ok(hub, "alice", "run_events", {"run_id": run_id, "limit": 3}, data=False)["content"][0]["text"]
     assert len(few.split("\n")) == 5 and few.endswith("call again with after")
+
+
+SEQUENCE = [503, 503, 200, 403, 200]
+
+
+def sequenced_hub(statuses):
+    steps = iter(statuses)
+
+    def reply(message, headers):
+        status = next(steps)
+        if status != 200:
+            return status, {"error": "down", "message": "down"}
+        return hub_like(message, headers)
+
+    return FakeHub(reply)
+
+
+def drive(style, kg, methods):
+    send = request if style == "legacy" else modern
+    hub = sequenced_hub(SEQUENCE[: len(methods)])
+    err = io.StringIO()
+    proxy = Proxy("alpha", kg=kg, credentials=signed_in(hub.url), err=err, sleep=lambda s: None)
+    out = io.BytesIO()
+    proxy._out = out
+    try:
+        for n, method in enumerate(methods, 1):
+            if method == "call":
+                proxy.handle(
+                    call(n, "memory_search", {"query": "x"})
+                    if style == "legacy"
+                    else modern(n, "tools/call", {"name": "memory_search", "arguments": {}})
+                )
+            else:
+                proxy.handle(send(n, method))
+    finally:
+        hub.stop()
+    replies = [json.loads(line) for line in out.getvalue().decode().splitlines()]
+    return replies, [line for line in err.getvalue().splitlines() if "stand-in" in line]
+
+
+@pytest.mark.parametrize("kg", [True, False])
+@pytest.mark.parametrize("style", ["legacy", "modern"])
+def test_a_stand_in_tool_list_is_said_once_and_a_refresh_is_asked_once_when_the_hub_answers_again(style, kg):
+    replies, notes = drive(style, kg, ["tools/list", "tools/list", "ping", "tools/list", "ping"])
+    assert [r["id"] for r in replies] == [1, 2, 3, 4, 5]
+    assert len(notes) == 4
+    assert ["built-in" in n for n in notes] == [True, False, True, False]
+    assert "plugin" not in "".join(notes) and TOKEN not in "".join(notes)
+
+
+@pytest.mark.parametrize("style", ["legacy", "modern"])
+def test_no_stand_in_note_when_the_recovering_request_is_a_tools_list_or_only_a_call_failed(style):
+    _, notes = drive(style, True, ["tools/list", "tools/list", "tools/list"])
+    assert len(notes) == 1
+    _, notes = drive(style, True, ["call", "call", "ping"])
+    assert notes == []
