@@ -256,7 +256,7 @@ def test_a_push_origin_refuses_fails_the_chat_run_and_the_next_run_of_its_sessio
         elsewhere.mkdir()
         global_config = machine.tmp / "global-gitconfig"
         global_config.write_text(f"[core]\n\thooksPath = {elsewhere}\n", encoding="utf-8")
-        monkeypatch.setenv("GIT_CONFIG_GLOBAL", str(global_config))
+        monkeypatch.setitem(machine.env, "GIT_CONFIG_GLOBAL", str(global_config))
     hooks = machine.origins["alpha"] / "hooks"
     git("--git-dir", str(machine.origins["alpha"]), "config", "core.hooksPath", str(hooks))
     refuse = machine.tmp / "refuse-pushes"
