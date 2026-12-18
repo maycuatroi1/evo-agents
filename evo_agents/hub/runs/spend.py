@@ -95,17 +95,22 @@ def claude_tokens(usage: Mapping) -> dict[str, float]:
     )
 
 
+MODEL_USAGE_KEYS = {
+    "input": "inputTokens",
+    "output": "outputTokens",
+    "cache_read": "cacheReadInputTokens",
+    "cache_write": "cacheCreationInputTokens",
+    "cache_write_1h": "cacheCreation1hInputTokens",
+    "reasoning": "thinkingTokens",
+}
+
+
 def model_usage_tokens(usage: Mapping) -> dict[str, float]:
-    return _clean(
-        {
-            "input": _number(usage.get("inputTokens")),
-            "output": _number(usage.get("outputTokens")),
-            "cache_read": _number(usage.get("cacheReadInputTokens")),
-            "cache_write": _number(usage.get("cacheCreationInputTokens")),
-            "cache_write_1h": _number(usage.get("cacheCreation1hInputTokens")),
-            "reasoning": _number(usage.get("thinkingTokens")),
-        }
-    )
+    return _clean({figure: _number(usage.get(key)) for figure, key in MODEL_USAGE_KEYS.items()})
+
+
+def model_usage_present(usage: Mapping) -> frozenset[str]:
+    return frozenset(figure for figure, key in MODEL_USAGE_KEYS.items() if key in usage)
 
 
 def codex_tokens(usage: Mapping) -> dict[str, float]:
@@ -141,6 +146,7 @@ class Part:
     tokens_total: bool = False
     cost: float | None = None
     cost_total: bool = False
+    present: frozenset[str] | None = None
 
 
 @dataclass
@@ -149,6 +155,7 @@ class Report:
     parts: list[Part]
     gauge: float | None = None
     expected: float | None = None
+    turn: Mapping[str, float] | None = None
 
 
 def _total(tokens: Mapping[str, float]) -> float:
@@ -160,21 +167,25 @@ def _claude_report(body: Mapping, session: str, model: str) -> Report | None:
     turn = claude_tokens(usage)
     if models:
         parts = [
-            Part(model_key(name), model_usage_tokens(_map(figures)), True, _usd(_map(figures).get("costUSD")), True)
+            Part(
+                model_key(name),
+                model_usage_tokens(_map(figures)),
+                True,
+                _usd(_map(figures).get("costUSD")),
+                True,
+                model_usage_present(_map(figures)),
+            )
             for name, figures in models.items()
         ]
-        main = max(parts, key=lambda part: part.cost or 0.0).model
-    else:
-        parts = [Part(model, turn, False, cost, True)] if turn or cost is not None else []
-        main = model
-    if not parts:
+        if cost is None:
+            reported = [part.cost for part in parts if part.cost is not None]
+            cost = sum(reported) if reported else None
+        return Report(session, parts, cost, None, turn)
+    if not turn and cost is None:
         return None
-    price = price_of(main)
-    if cost is None and models:
-        reported = [part.cost for part in parts if part.cost is not None]
-        cost = sum(reported) if reported else None
+    price = price_of(model)
     expected = price.of(turn) if price is not None and turn else None
-    return Report(session, parts, cost, expected)
+    return Report(session, [Part(model, turn, False, cost, True)], cost, expected)
 
 
 def _codex_report(body: Mapping, session: str, model: str) -> Report | None:
@@ -205,7 +216,8 @@ def _local_report(body: Mapping, session: str) -> Report | None:
     parts = []
     for name, figures in models.items():
         part_cost = _usd(_map(figures).get("costUSD"))
-        parts.append(Part(model_key(name), model_usage_tokens(_map(figures)), total, part_cost, total))
+        present = model_usage_present(_map(figures))
+        parts.append(Part(model_key(name), model_usage_tokens(_map(figures)), total, part_cost, total, present))
     if not parts:
         return None
     if total and cost is None:
@@ -307,6 +319,8 @@ class _Model:
     def take(self, part: Part, on: bool) -> None:
         self.reports += 1
         for key in FIGURES:
+            if part.tokens_total and part.present is not None and key not in part.present:
+                continue
             series = self.tokens.setdefault(key, _Series())
             value = part.tokens.get(key, 0.0)
             if part.tokens_total:
@@ -323,6 +337,15 @@ class _Model:
             self.cost.total(part.cost, on)
         else:
             self.cost.delta(part.cost)
+
+    def moved(self, part: Part) -> bool:
+        if part.cost is not None and part.cost != self.cost.last:
+            return True
+        for key, value in part.tokens.items():
+            series = self.tokens.get(key)
+            if series is None or series.last != value:
+                return True
+        return False
 
     def restart(self) -> None:
         for series in (*self.tokens.values(), self.cost):
@@ -355,6 +378,16 @@ def _estimate(model: str, tokens: Mapping[str, float]) -> float | None:
     return price.of(tokens) if price is not None and _total(tokens) else None
 
 
+def _continues(before: float | None, report: Report, models: Mapping[str, _Model]) -> bool:
+    if report.turn is None:
+        return goes_on(before, report.gauge, report.expected)
+    moved = [part.model for part in report.parts if part.model not in models or models[part.model].moved(part)]
+    prices = [price for name in moved if (price := price_of(name)) is not None]
+    if not report.turn or not prices:
+        return goes_on(before, report.gauge, None)
+    return any(goes_on(before, report.gauge, price.of(report.turn)) for price in prices)
+
+
 def ledger(reports: Iterable[Report], bases: Mapping[str, Mapping] | None = None) -> list[Spend]:
     bases = bases or {}
     sessions: dict[str, dict[str, _Model]] = {}
@@ -367,7 +400,7 @@ def ledger(reports: Iterable[Report], bases: Mapping[str, Mapping] | None = None
             for name, ends in _map(base.get("models")).items():
                 models.setdefault(name, _Model()).start(_map(ends))
             gauges[report.session] = _number(base.get("gauge")) if base.get("gauge") is not None else None
-        on = goes_on(gauges.get(report.session), report.gauge, report.expected)
+        on = _continues(gauges.get(report.session), report, models)
         if not on:
             for found in models.values():
                 found.restart()
