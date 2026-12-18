@@ -4242,8 +4242,8 @@ worker, only what that member reads too.
 
 A long document overflows an agent's tool result, so `docs__read` also takes `offset` and `max_chars`, both counted in
 Unicode code points and both only with `document`. The answer keeps its header (title, version, images), then states
-the characters returned, the total length and, when text is left, the version and offset to read next; pass that
-`version` on every page so a save between two pages cannot mix versions. Without either parameter the answer is the
+the characters returned, the total length and, when text is left, the version and offset to read next; an `offset` above 0 needs that
+`version`, so a save between two pages cannot mix versions; offset 0 may leave it out. Without either parameter the answer is the
 whole version, unchanged. `offset` is 0 or more, `max_chars` 1 or more, and an `offset` past the end is refused.
 
 ```sh

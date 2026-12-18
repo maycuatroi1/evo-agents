@@ -20,7 +20,7 @@ READ_SCHEMA = {
         "offset": {
             "type": "integer",
             "minimum": 0,
-            "description": "with document: the first character to return, counted in Unicode code points; 0 when left out",
+            "description": "with document: the first character to return, counted in Unicode code points; 0 when left out; above 0 needs version",
         },
         "max_chars": {
             "type": "integer",
@@ -37,8 +37,8 @@ TOOLS = Tools(
         "Read a document of the project: without document, the list of documents; with it, a version (the latest unless "
         "version names one) as Markdown with its title, author and the images it shows, each by its name, or the "
         "source of an HTML page. With offset or max_chars it returns that range of the body, "
-        "states the range and the total length, and names the version and offset to read next; pass that version so "
-        "pages never mix versions.",
+        "states the range and the total length, and names the version and offset to read next; an offset above 0 needs version, "
+        "so pages never mix versions.",
         READ_SCHEMA,
     ),
 )

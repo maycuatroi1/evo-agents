@@ -118,6 +118,8 @@ async def _document(
     doc = await service.document(conn, who.access, slug, who.sink)
     if not who.sees(doc):
         raise service.missing(who.access.name, slug)
+    if wanted is not None and wanted[0] > 0 and number is None:
+        raise DocsError(422, "offset above 0 needs version: a page of another version would not follow")
     row = await service.version(conn, doc, number)
     when = row.created_at.strftime("%Y-%m-%d %H:%M UTC")
     lines = [f"{doc.slug}: {row.title}", f"Version {row.number} of {doc.latest_version}, by {row.author}, {when}."]

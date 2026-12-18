@@ -331,9 +331,9 @@ def test_docs_read_pages_a_version_by_code_points_and_the_pages_restore_the_body
     assert "read version 1 with offset 10" in first and first.endswith("\n\n" + text[:10])
     restored, count = read_pages(client, hub["eve"], 1, 7)
     assert restored == text and count == -(-len(text) // 7)
-    middle = page_of(client, hub["eve"], offset=10, max_chars=5)
+    middle = page_of(client, hub["eve"], version=1, offset=10, max_chars=5)
     assert body_of(middle) == "🙂" * 5
-    tail = page_of(client, hub["eve"], offset=len(text) - 3)
+    tail = page_of(client, hub["eve"], version=1, offset=len(text) - 3)
     assert body_of(tail) == text[-3:] and "That is the end of the version." in tail["content"][0]["text"]
     head = page_of(client, hub["eve"], max_chars=4)
     assert body_of(head) == text[:4]
@@ -348,17 +348,17 @@ def test_docs_read_pages_one_very_long_line_and_an_empty_body(client, hub):
     empty = page_of(client, hub["eve"], offset=0, max_chars=5)
     assert not empty["isError"] and "Characters 0 to 0 of 0," in empty["content"][0]["text"]
     assert body_of(empty) == ""
-    assert page_of(client, hub["eve"], offset=1)["isError"]
+    assert page_of(client, hub["eve"], version=2, offset=1)["isError"]
 
 
 def test_docs_read_range_ends_at_the_length_and_refuses_an_offset_past_it(client, hub):
     saved(client, hub["alice"], body="12345")
-    at_end = page_of(client, hub["eve"], offset=5, max_chars=3)
+    at_end = page_of(client, hub["eve"], version=1, offset=5, max_chars=3)
     assert not at_end["isError"] and "Characters 5 to 5 of 5," in at_end["content"][0]["text"]
     assert body_of(at_end) == "" and "end of the version" in at_end["content"][0]["text"]
-    exact = page_of(client, hub["eve"], offset=2, max_chars=3)["content"][0]["text"]
+    exact = page_of(client, hub["eve"], version=1, offset=2, max_chars=3)["content"][0]["text"]
     assert "Characters 2 to 5 of 5" in exact and "end of the version" in exact and exact.endswith("\n\n345")
-    past = page_of(client, hub["eve"], offset=6)
+    past = page_of(client, hub["eve"], version=1, offset=6)
     assert (
         past["isError"]
         and "offset 6 is past the end of version 1, which has 5 characters" in past["content"][0]["text"]
@@ -376,6 +376,19 @@ def test_docs_read_range_stays_on_the_version_the_caller_pins_while_the_latest_c
     assert "Version 2 of 2" in unpinned and "read version 2 with offset 3" in unpinned
     old = page_of(client, hub["eve"], version=1, offset=0)
     assert body_of(old) == "one two three four"
+
+
+def test_docs_read_offset_above_zero_needs_a_version_so_pages_never_mix_versions(client, hub):
+    saved(client, hub["alice"], body="AAAABBBB")
+    first = page_of(client, hub["eve"], max_chars=4)["content"][0]["text"]
+    assert first.endswith("\n\nAAAA") and "read version 1 with offset 4" in first
+    saved(client, hub["alice"], body="CCCCDDDD")
+    unpinned = page_of(client, hub["eve"], offset=4, max_chars=4)
+    assert unpinned["isError"] and "offset above 0 needs version" in unpinned["content"][0]["text"]
+    assert page_of(client, hub["eve"], offset=4)["isError"]
+    assert body_of(page_of(client, hub["eve"], version=1, offset=4, max_chars=4)) == "BBBB"
+    assert body_of(page_of(client, hub["eve"], offset=0, max_chars=4)) == "CCCC"
+    assert body_of(page_of(client, hub["eve"])) == "CCCCDDDD"
 
 
 @pytest.mark.parametrize(
@@ -413,6 +426,7 @@ def test_docs_read_range_answers_a_reader_who_cannot_see_the_document_as_before(
     assert missing["isError"] and "no document nothing" in missing["content"][0]["text"]
     past = page_of(client, hub["outsider"], offset=999)
     assert past == plain
+    assert page_of(client, hub["outsider"], version=1, offset=999) == plain
 
 
 def test_docs_read_range_keeps_the_header_lines_of_html_pages(client, hub):
