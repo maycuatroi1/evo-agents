@@ -414,7 +414,14 @@ def _repo_rule(branch: str, lazy: bool, harness: str | None, ships: bool = False
             "Merging is yours too, as your autonomy card says: when the work is done and the cases it puts at risk "
             f"pass, or when you are asked to merge, merge it yourself: commit, push {branch} (never forced), take its "
             "pull request (`gh pr list --head BRANCH`; open one with `gh pr create` when the hub has not yet), mark it "
-            "ready (`gh pr ready`) and merge it (`gh pr merge --merge`), then say so in your reply. Never switch "
+            "ready (`gh pr ready`) and merge it with `gh pr merge N --merge --match-head-commit FULL_SHA`, then say "
+            "so in your reply. FULL_SHA is the full 40-character SHA of the head you tested and had approved, never "
+            "an abbreviated one: read the current head with `gh pr view N --json headRefOid` before merging, and when "
+            "it differs, check again (the tests and the review the repo requires) at the new head instead of "
+            "swapping the SHA in the command. When the merge is refused, tell apart failing tests, the internal "
+            "review verdict, the forge's state and the actor's permission, and infer neither a missing permission "
+            "nor a missing review from a generic error; hand over the pull request number, repo, base, full SHA "
+            "and the evidence, with no raw logs, and never try to bypass the protection. Never switch "
             "branches, and never push to a default branch directly."
         )
     else:

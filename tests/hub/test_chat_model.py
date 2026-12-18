@@ -146,7 +146,13 @@ def test_a_chat_run_merges_its_own_pull_request_only_when_its_card_leaves_mergin
     assert "Never push, merge, switch branches or open a pull request yourself" in held and "gh pr merge" not in held
     ships = prompt(ships=True)
     assert "Never push, merge" not in ships and "merge it yourself: commit, push chat/41 (never forced)" in ships
-    assert "`gh pr merge --merge`" in ships and "never push to a default branch directly" in ships
+    assert "`gh pr merge N --merge --match-head-commit FULL_SHA`" in ships
+    assert "never an abbreviated one" in ships and "instead of swapping the SHA" in ships
+    assert "never try to bypass the protection" in ships and "never push to a default branch directly" in ships
+    assert "--match-head-commit" not in held
+    for lazy in (False, True):
+        assert "--match-head-commit FULL_SHA" in chat_runs._repo_rule("chat/41", lazy, "northwind-harness", True)
+        assert "--match-head-commit" not in chat_runs._repo_rule("chat/41", lazy, "northwind-harness", False)
 
 
 def test_a_chat_runs_rules_have_it_act_without_asking_and_warn_of_no_secret_that_stayed_on_the_hub():
