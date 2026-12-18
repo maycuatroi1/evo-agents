@@ -8,6 +8,7 @@ import { browserApi } from "@/lib/api/browser";
 
 import type { Actions } from "./account-columns";
 import { AccountGroup } from "./account-group";
+import { LazyAccountPoolsGroup } from "./account-pools-lazy";
 import { policyRows, serviceEntries } from "./model";
 import { PolicySection } from "./policy-section";
 import { type Account, policiesQuery } from "./queries";
@@ -34,4 +35,13 @@ export function Policies({ accounts }: { accounts: Account[] }) {
     );
   }
   return <PolicySection rows={policyRows(accounts, policies.data)} />;
+}
+
+export function PoolsTab({ accounts }: { accounts: Account[] }) {
+  return (
+    <div className="flex flex-col gap-8">
+      <Policies accounts={accounts} />
+      <LazyAccountPoolsGroup />
+    </div>
+  );
 }

@@ -312,17 +312,7 @@ export function SecretsPage({ initialError, embedded = false }: { initialError: 
 
   return (
     <>
-      {embedded ? (
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-          <p className="text-[13px] leading-[18px] text-pretty text-muted-foreground" data-testid="secrets-list-summary">
-            {secrets && secrets.length > 0 ? t("listSummary", { count: secrets.length }) : null}
-          </p>
-          <Button onClick={add} data-testid="secrets-add">
-            <Plus aria-hidden="true" />
-            {t("addButton")}
-          </Button>
-        </div>
-      ) : (
+      {embedded ? null : (
         <PageHeader
           title={t("title")}
           tags={secrets ? <Badge variant="secondary">{t("count", { count: secrets.length })}</Badge> : null}

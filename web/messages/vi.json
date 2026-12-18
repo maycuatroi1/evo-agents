@@ -5464,9 +5464,7 @@
   "accounts": {
     "title": "Tài khoản",
     "credentialsTitle": "Thông tin xác thực",
-    "count": "{count, plural, other {# tài khoản}}",
     "caption": "Tài khoản của bạn",
-    "listSummary": "Chỉ mình bạn thấy, và không giá trị nào được hiển thị.",
     "secrets": "Secret",
     "add": "Thêm tài khoản Claude",
     "columns": {
@@ -5936,15 +5934,6 @@
       "deleteLabel": "Xóa tài khoản nhà cung cấp {name}",
       "delete": "Xóa",
       "loadFailed": "Không tải được các tài khoản nhà cung cấp.",
-      "tabs": {
-        "label": "Tài khoản",
-        "providers": "Nhà cung cấp",
-        "models": "Mô hình",
-        "services": "Thông tin dịch vụ",
-        "rotation": "Luân phiên",
-        "sharing": "Chia sẻ",
-        "secrets": "Secret"
-      },
       "card": {
         "keys": "{count, plural, other {# khóa}}",
         "login": "Đăng nhập qua claude.ai",
@@ -6136,6 +6125,75 @@
       "noQuota": "Không nhận được quota cho {name}",
       "noQuotaText": "Các thanh giữ quota đọc lần trước.",
       "failed": "Không đọc được quota của {name}"
+    },
+    "tabs": {
+      "label": "Credential",
+      "overview": "Tổng quan",
+      "models": "Truy cập model",
+      "secrets": "Secret",
+      "pools": "Pool",
+      "sharing": "Chia sẻ"
+    },
+    "header": {
+      "add": "Thêm credential",
+      "addModel": "Truy cập model",
+      "addSecret": "Secret",
+      "accessCheck": "Kiểm tra truy cập"
+    },
+    "overview": {
+      "needsYou": {
+        "title": "Cần bạn",
+        "caption": "Credential và share cần bạn xử lý",
+        "item": "Việc",
+        "when": "Từ",
+        "action": "Thao tác",
+        "open": "Mở",
+        "openLabel": "Mở {title}"
+      },
+      "figures": {
+        "label": "Credential qua các con số",
+        "spend": "Chi tiêu model, 7 ngày",
+        "claude": "Gói Claude sẵn sàng",
+        "claudeValue": "{ready} trên {total}",
+        "ending": "Đã hết hạn hay hết trong 30 ngày",
+        "personal": "Secret cá nhân"
+      },
+      "spend": {
+        "credentialTitle": "Chi tiêu theo credential, 7 ngày",
+        "memberTitle": "Chi tiêu theo thành viên, 7 ngày",
+        "credential": "Credential",
+        "member": "Thành viên",
+        "runs": "Run",
+        "cost": "Chi phí",
+        "gone": "Thành viên đã bị xoá",
+        "none": "Không run nào dùng model account trong 7 ngày qua."
+      },
+      "quota": {
+        "title": "Quota tuần còn lại theo pool",
+        "pool": "Pool",
+        "left": "Còn lại tuần này",
+        "resets": "Đặt lại",
+        "unknown": "Chưa báo",
+        "readyOf": "{ready} trên {accounts} sẵn sàng",
+        "leftValue": "còn {percent}%",
+        "none": "Chưa model account nào báo mức dùng."
+      },
+      "cleanup": {
+        "title": "Dọn dẹp",
+        "item": "Việc",
+        "action": "Thao tác",
+        "none": "Không có gì cần dọn.",
+        "personal": "{count, plural, other {# secret chưa gắn project}}",
+        "review": "Xem",
+        "usageStale": "{name} chưa báo mức dùng từ {since}",
+        "usageNever": "{name} chưa từng báo mức dùng",
+        "noPool": "{project} có agent nhưng chưa có pool",
+        "addPool": "Thêm pool",
+        "pausedAgent": "{name} của @{handle} trong {project} đang tạm dừng",
+        "resume": "Chạy lại",
+        "resumed": "Đã chạy lại account {name}",
+        "resumeFailed": "Không chạy lại được {name}"
+      }
     }
   },
   "runs": {

@@ -5464,9 +5464,7 @@
   "accounts": {
     "title": "Accounts",
     "credentialsTitle": "Credentials",
-    "count": "{count, plural, one {# account} other {# accounts}}",
     "caption": "Your accounts",
-    "listSummary": "Yours alone, and no value is ever shown.",
     "secrets": "Secrets",
     "add": "Add Claude account",
     "columns": {
@@ -5936,15 +5934,6 @@
       "deleteLabel": "Delete provider account {name}",
       "delete": "Delete",
       "loadFailed": "The provider accounts could not be loaded.",
-      "tabs": {
-        "label": "Accounts",
-        "providers": "Providers",
-        "models": "Models",
-        "services": "Service credentials",
-        "rotation": "Rotation",
-        "sharing": "Sharing",
-        "secrets": "Secrets"
-      },
       "card": {
         "keys": "{count, plural, one {# key} other {# keys}}",
         "login": "Signed in on claude.ai",
@@ -6136,6 +6125,75 @@
       "noQuota": "No quota came back for {name}",
       "noQuotaText": "Its bars keep the last quota read.",
       "failed": "Couldn't read the quota of {name}"
+    },
+    "tabs": {
+      "label": "Credentials",
+      "overview": "Overview",
+      "models": "Model access",
+      "secrets": "Secrets",
+      "pools": "Pools",
+      "sharing": "Sharing"
+    },
+    "header": {
+      "add": "Add credential",
+      "addModel": "Model access",
+      "addSecret": "Secret",
+      "accessCheck": "Access check"
+    },
+    "overview": {
+      "needsYou": {
+        "title": "Needs you",
+        "caption": "Credentials and shares that need you",
+        "item": "Item",
+        "when": "Since",
+        "action": "Action",
+        "open": "Open",
+        "openLabel": "Open {title}"
+      },
+      "figures": {
+        "label": "Credentials in figures",
+        "spend": "Model spend, 7 d",
+        "claude": "Claude subscriptions ready",
+        "claudeValue": "{ready} of {total}",
+        "ending": "Expired or ending in 30 d",
+        "personal": "Personal secrets"
+      },
+      "spend": {
+        "credentialTitle": "Spend by credential, 7 d",
+        "memberTitle": "Spend by member, 7 d",
+        "credential": "Credential",
+        "member": "Member",
+        "runs": "Runs",
+        "cost": "Cost",
+        "gone": "Removed member",
+        "none": "No run took a model account in the last 7 days."
+      },
+      "quota": {
+        "title": "Weekly quota left by pool",
+        "pool": "Pool",
+        "left": "Left this week",
+        "resets": "Resets",
+        "unknown": "Not reported",
+        "readyOf": "{ready} of {accounts} ready",
+        "leftValue": "{percent}% left",
+        "none": "No model account reported its usage yet."
+      },
+      "cleanup": {
+        "title": "Clean up",
+        "item": "Item",
+        "action": "Action",
+        "none": "Nothing to clean up.",
+        "personal": "{count, plural, one {# secret has no project} other {# secrets have no project}}",
+        "review": "Review",
+        "usageStale": "{name} has not reported its usage since {since}",
+        "usageNever": "{name} has never reported its usage",
+        "noPool": "{project} has agents but no pool",
+        "addPool": "Add a pool",
+        "pausedAgent": "{name} of @{handle} in {project} is paused",
+        "resume": "Resume",
+        "resumed": "Account {name} resumed",
+        "resumeFailed": "Could not resume {name}"
+      }
     }
   },
   "runs": {
