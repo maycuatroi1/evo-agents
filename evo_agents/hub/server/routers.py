@@ -274,6 +274,7 @@ def members() -> Routers:
     from evo_agents.hub.server.chats.routes import people as chat_people
     from evo_agents.hub.server.chats.routes import read as chat_read
     from evo_agents.hub.server.credentials.routes import claude_sign_in
+    from evo_agents.hub.server.credentials.routes import inventory as credential_inventory
     from evo_agents.hub.server.credentials.routes import leases as credential_leases
     from evo_agents.hub.server.credentials.routes import scrubs as secret_scrubs
     from evo_agents.hub.server.credentials.routes import secrets as secret_routes
@@ -296,6 +297,7 @@ def members() -> Routers:
 
     return (
         secret_routes.router,
+        credential_inventory.router,
         secret_scrubs.router,
         credential_shares.router,
         secret_transfers.router,

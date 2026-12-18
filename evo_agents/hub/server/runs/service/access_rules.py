@@ -30,6 +30,7 @@ REFUSED = (
         "secrets and everything that holds a credential's value",
         (
             "/v1/secrets",
+            "/v1/admin/credentials",
             "/v1/secret-transfers",
             "/v1/shares",
             "/v1/accounts",
