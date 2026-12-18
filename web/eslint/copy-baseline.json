@@ -529,6 +529,10 @@
     "plugins.limit.description": {
       "kind": "consequence",
       "why": "leaving a project out cuts its access at once and keeps its enablements for when it is shown the plugin again"
+    },
+    "admin.credentials.noAccessDescription": {
+      "kind": "constraint",
+      "why": "names who can grant access, hub administrators, to a member who cannot read every member's credentials"
     }
   }
 }
