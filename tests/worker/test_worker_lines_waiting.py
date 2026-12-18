@@ -116,3 +116,9 @@ def test_offline_locked_and_unsupported_print_as_before():
     for state in ("updating", "failed", "unsupported"):
         assert "hub nightly" not in describe(row(state), NOW)
     assert "hub nightly" not in describe({**row(), "nightly": None}, NOW)
+
+
+def test_a_short_commit_that_prefixes_a_long_one_does_not_break_the_line():
+    line = describe(row(commit="a" * 40, nightly="a" * 64), NOW)
+    assert f"daemon target {'a' * 41}, hub nightly {'a' * 41}," in line
+    assert "hub nightly" in describe(row(commit="a" * 64, nightly="a" * 40), NOW)

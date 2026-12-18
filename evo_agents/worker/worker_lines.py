@@ -46,7 +46,9 @@ def _differing_targets(worker: dict, report: dict) -> str:
     daemon, hub = report.get("nightly_commit"), (worker.get("nightly") or {}).get("commit")
     if not all(isinstance(sha, str) and FULL_SHA.fullmatch(sha) for sha in (daemon, hub)) or daemon == hub:
         return ""
-    shared = next(index for index, (a, b) in enumerate(zip(daemon, hub, strict=False)) if a != b)
+    shared = next(
+        (index for index, (a, b) in enumerate(zip(daemon, hub, strict=False)) if a != b), min(len(daemon), len(hub))
+    )
     width = max(MIN_SHORT, shared + 1)
     return f", daemon target {daemon[:width]}, hub nightly {hub[:width]}"
 
