@@ -342,7 +342,8 @@ cards (`components/accounts/provider-card.tsx`), one per provider the visitor's 
 like any other, read from the same catalog. A card's header carries the provider's mark, its name as the title, the
 host of its base URL (or "Signed in on claude.ai" for Claude, whose count is of accounts), its format and a count of
 keys; the body is the table of
-its keys, each with its own state pill and actions, then its models as monospaced chips. An agent's account carries
+its keys, each with its own state pill and actions, then its models as monospaced chips (12 at first with a Show more
+/ Show less toggle once more than 13 are listed). An agent's account carries
 the agent mark, and a share the shared mark, both as text badges next to the account's name.
 
 The mark (`provider-mark.tsx`) is the provider's logo on a white tile with a border, the same in both themes because
