@@ -431,7 +431,10 @@ async def history_ended(conn: AsyncConnection, found: RunStep, new: str, *, reas
 
 
 def _run_view(row) -> HistoryRunView:
-    cost = curator.run_cost(row.usage) if isinstance(row.usage, dict) else None
+    if row.own_usd is not None:
+        cost = float(row.own_usd)
+    else:
+        cost = curator.run_cost(row.usage) if isinstance(row.usage, dict) else None
     fields = {name: getattr(row, name) for name in HistoryRunView.model_fields if name != "cost_usd"}
     return HistoryRunView(**fields, cost_usd=cost)
 

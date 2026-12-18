@@ -205,11 +205,17 @@ async def add_counts(conn: AsyncConnection, run_id: int, counts: dict[str, int])
 
 
 async def history_runs(conn: AsyncConnection, project_id: int) -> list:
-    r, h = tables.runs, tables.history_runs
-    columns = (r.c.id, r.c.schedule_night.label("night"), r.c.state, r.c.model, r.c.usage, r.c.queued_at)
+    r, h, s = tables.runs, tables.history_runs, tables.run_spend
+    own = (
+        select(s.c.run_id, func.sum(func.coalesce(s.c.reported_usd, s.c.estimated_usd)).label("own_usd"))
+        .group_by(s.c.run_id)
+        .subquery()
+    )
+    columns = (r.c.id, r.c.schedule_night.label("night"), r.c.state, r.c.model, r.c.usage, own.c.own_usd, r.c.queued_at)
     query = (
         select(*columns, r.c.finished_at, h.c.analyzed, h.c.failed, h.c.stale, h.c.named)
         .join_from(h, r, r.c.id == h.c.run_id)
+        .outerjoin(own, own.c.run_id == r.c.id)
         .where(h.c.project_id == project_id)
         .order_by(r.c.id.desc())
         .limit(MAX_RUNS_LISTED)
