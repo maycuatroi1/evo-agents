@@ -163,7 +163,7 @@ LIMITED = Outcome(
 )
 
 
-@pytest.mark.parametrize("kind", ["plan", "chat"])
+@pytest.mark.parametrize("kind", ["plan", "chat", "task"])
 def test_a_wait_of_the_hub_ends_the_turn_completed_with_its_decision_noted(tmp_path, kind):
     run, home, notes = a_run(tmp_path, kind, WAIT)
     outcome = asyncio.run(Limits(run).after(LIMITED))

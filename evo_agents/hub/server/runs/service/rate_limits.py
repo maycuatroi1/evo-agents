@@ -71,6 +71,7 @@ def _cooldown(report: RateLimitReport, run_id: int) -> tuple[datetime | None, st
     return report.resets_at, f"usage limit {report.rate_limit_type or 'reached'}, reported by run {run_id}"
 
 
+LIMIT_WAIT_FEATURES = {kind: runs.LIMIT_WAITS for kind in WAIT_KINDS} | {"task": runs.TASK_LIMIT_WAITS}
 WAIT_MARGIN = timedelta(seconds=60)  # a run waits at least this long, so it wakes past the reset it waits for
 
 
@@ -92,16 +93,17 @@ def _wait_reason(env_var: str, moved: Failover, wake_at: datetime) -> str:
 async def _wait(
     conn: AsyncConnection, run_id: int, worker_id: int, survey, report: RateLimitReport, moved: Failover, env_var: str
 ) -> tuple[int, datetime] | None:
-    if report.status != "rejected" or survey.run.kind not in WAIT_KINDS:
+    feature = LIMIT_WAIT_FEATURES.get(survey.run.kind)
+    if report.status != "rejected" or feature is None:
         return None
-    if not await repository.says(conn, worker_id, runs.LIMIT_WAITS):
+    if not await repository.says(conn, worker_id, feature):
         return None
     wake_at = wake_time(moved, datetime.now(UTC))
     if wake_at is None:
         return None
     try:
         async with conn.begin_nested():
-            row = await held_row(conn, run_id, worker_id, lock=True, kinds=WAIT_KINDS)
+            row = await held_row(conn, run_id, worker_id, lock=True, kinds=tuple(LIMIT_WAIT_FEATURES))
             view = await hub_wait(conn, run_id, row, _wait_reason(env_var, moved, wake_at), wake_at)
     except HTTPException as refused:
         log.info("account limited, no wait", extra={"run_id": run_id, "why": refused.detail})
