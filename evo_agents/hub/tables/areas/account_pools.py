@@ -4,16 +4,20 @@ from __future__ import annotations
 
 from sqlalchemy import (
     BigInteger,
+    Boolean,
     Column,
     ForeignKeyConstraint,
     Identity,
     Index,
+    Integer,
     MetaData,
     PrimaryKeyConstraint,
     SmallInteger,
     Table,
     Text,
+    false,
     func,
+    true,
 )
 
 from evo_agents.hub.tables.columns import stamp
@@ -31,11 +35,24 @@ def account_pool_tables(metadata: MetaData) -> tuple[Table, Table]:
         Column("strategy", Text, nullable=False, server_default="round-robin"),
         Column("hard_reserve_pct", SmallInteger, nullable=False, server_default="10"),
         Column("five_hour_ceiling_pct", SmallInteger, nullable=False, server_default="90"),
+        Column("owner_id", BigInteger),
+        Column("is_default", Boolean, nullable=False, server_default=false()),
+        Column("cooldown_seconds", Integer, nullable=False, server_default="3600"),
+        Column("failover", Boolean, nullable=False, server_default=true()),
+        Column("max_failovers", Integer, nullable=False, server_default="3"),
         ForeignKeyConstraint(["project_id"], ["projects.id"], ondelete="CASCADE", name="account_pools_project_id_fkey"),
         ForeignKeyConstraint(["created_by"], ["users.id"], ondelete="RESTRICT", name="account_pools_created_by_fkey"),
+        ForeignKeyConstraint(["owner_id"], ["users.id"], ondelete="CASCADE", name="account_pools_owner_id_fkey"),
         PrimaryKeyConstraint("id", name="account_pools_pkey"),
     )
     Index("account_pools_name_key", pools.c.project_id, func.lower(pools.c.name), unique=True)
+    Index(
+        "account_pools_default_key",
+        pools.c.project_id,
+        pools.c.owner_id,
+        unique=True,
+        postgresql_where=pools.c.is_default,
+    )
     members = Table(
         "account_pool_members",
         metadata,
