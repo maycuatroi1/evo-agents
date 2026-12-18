@@ -4240,6 +4240,12 @@ Markdown and its images back. A file ending in `.html` or `.htm` is saved as it 
 person it works for (the person who mentioned it in a chat, else who dispatched the run) and, on another member's
 worker, only what that member reads too.
 
+A long document overflows an agent's tool result, so `docs__read` also takes `offset` and `max_chars`, both counted in
+Unicode code points and both only with `document`. The answer keeps its header (title, version, images), then states
+the characters returned, the total length and, when text is left, the version and offset to read next; pass that
+`version` on every page so a save between two pages cannot mix versions. Without either parameter the answer is the
+whole version, unchanged. `offset` is 0 or more, `max_chars` 1 or more, and an `offset` past the end is refused.
+
 ```sh
 evo-agents hub docs put guide.md --project demo --summary "screenshots of the board"
 evo-agents hub docs list --project demo

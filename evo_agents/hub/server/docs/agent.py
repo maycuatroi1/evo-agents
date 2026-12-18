@@ -78,7 +78,43 @@ async def _documents(conn: AsyncConnection, who: Reader) -> str:
     return "\n".join(lines)
 
 
-async def _document(conn: AsyncConnection, who: Reader, slug: str, number: int | None) -> str:
+def _count(arguments: dict, name: str, minimum: int) -> int | None:
+    value = arguments.get(name)
+    if value is None:
+        return None
+    if isinstance(value, bool) or not isinstance(value, int) or value < minimum:
+        raise DocsError(422, f"{name} must be an integer of {minimum} or more, not {value!r}")
+    return value
+
+
+def _range(arguments: dict) -> tuple[int, int | None] | None:
+    offset = _count(arguments, "offset", 0)
+    limit = _count(arguments, "max_chars", 1)
+    if offset is None and limit is None:
+        return None
+    if not arguments.get("document"):
+        raise DocsError(422, "offset and max_chars read a range of a document: name the document")
+    return offset or 0, limit
+
+
+def _slice(row, wanted: tuple[int, int | None]) -> str:
+    body = row.body or ""
+    offset, limit = wanted
+    total = len(body)
+    if offset > total:
+        raise DocsError(422, f"offset {offset} is past the end of version {row.number}, which has {total} characters")
+    end = total if limit is None else min(total, offset + limit)
+    note = f"Characters {offset} to {end} of {total}, counted in Unicode code points."
+    if end < total:
+        note += f" To go on, read version {row.number} with offset {end}: a page of another version would not follow."
+    else:
+        note += " That is the end of the version."
+    return note + "\n\n" + body[offset:end]
+
+
+async def _document(
+    conn: AsyncConnection, who: Reader, slug: str, number: int | None, wanted: tuple[int, int | None] | None = None
+) -> str:
     doc = await service.document(conn, who.access, slug, who.sink)
     if not who.sees(doc):
         raise service.missing(who.access.name, slug)
@@ -89,6 +125,8 @@ async def _document(conn: AsyncConnection, who: Reader, slug: str, number: int |
         lines.append("An HTML page, which the hub's web shows in a sandboxed frame; its source follows.")
     if row.images:
         lines.append("Images it shows: " + ", ".join(f"{image.name} ({image.media_type})" for image in row.images))
+    if wanted is not None:
+        return "\n".join([*lines, _slice(row, wanted)])
     return "\n".join([*lines, "", row.body or ""])
 
 
@@ -98,8 +136,9 @@ async def read(params: dict, context: CoreContext) -> dict:
     try:
         async with UnitOfWork(context.engine) as conn:
             who = await reader(conn, params, context)
+            wanted = _range(arguments)
             if not arguments.get("document"):
                 return _text(await _documents(conn, who))
-            return _text(await _document(conn, who, arguments["document"], arguments.get("version")))
+            return _text(await _document(conn, who, arguments["document"], arguments.get("version"), wanted))
     except DocsError as exc:
         return _text(f"error: {exc.message}", error=True)
