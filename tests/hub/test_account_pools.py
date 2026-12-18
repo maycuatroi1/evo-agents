@@ -93,11 +93,16 @@ def test_admins_make_pools_add_accounts_and_attach_one_but_a_writer_may_do_none_
     env_secret(client, hub["admin"], "claude-b", VAR, sample("b-"))
     assert client.post(POOLS, json={"name": "main"}, headers=hub["other"]).status_code == 403
     assert client.get(POOLS, headers=hub["other"]).json() == []
+    assert (
+        client.patch("/v1/accounts/claude-a", json={"weight": 3, "priority": 2}, headers=hub["owner"]).status_code
+        == 200
+    )
     make_pool(client, hub["owner"], "main", "claude-a")
     assert client.post(POOLS, json={"name": "MAIN"}, headers=hub["owner"]).status_code == 409
     assert client.put(f"{POOLS}/main/accounts", json={"name": "claude-a"}, headers=hub["other"]).status_code == 403
     shown = client.get(f"{POOLS}/main", headers=hub["owner"]).json()
     assert [(a["name"], a["kind"], a["env_var"]) for a in shown["accounts"]] == [("claude-a", "env", VAR)]
+    assert (shown["accounts"][0]["weight"], shown["accounts"][0]["priority"]) == (3, 2)
     assert shown["agents"] == []
 
     made = client.post(POOLS, json={"name": "spare"}, headers=hub["admin"])

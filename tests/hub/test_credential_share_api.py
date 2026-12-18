@@ -246,3 +246,29 @@ def test_credential_share_terms_no_table_or_answer_holds_the_value(client, hub, 
     assert token not in str(made)
     dumped = [str(row) for table in (tables.credential_shares, tables.audit) for row in sql(hub_db, select(table))]
     assert dumped and all(token not in row for row in dumped)
+
+
+@needs_pg
+def test_credential_share_extend_moves_the_end_of_a_live_share_for_its_owner_only(client, hub, hub_db):
+    written(client, hub["owner"], "notes-key", env_secret(sample(), env_var="NOTES_KEY"))
+    made = share(client, hub["owner"], "notes-key", to_user(OTHER, budget_usd=5))
+    sql(hub_db, update(tables.credential_shares).values(expires_at=datetime.now(UTC) - timedelta(days=1)))
+    later = (datetime.now(UTC) + timedelta(days=60)).replace(microsecond=0)
+    body = {"expires_at": later.isoformat()}
+    for who in ("other", "admin"):
+        assert client.patch(f"/v1/shares/{made['id']}", json=body, headers=hub[who]).status_code == 404
+    past = {"expires_at": (datetime.now(UTC) - timedelta(hours=1)).isoformat()}
+    assert client.patch(f"/v1/shares/{made['id']}", json=past, headers=hub["owner"]).status_code == 422
+    response = client.patch(f"/v1/shares/{made['id']}", json=body, headers=hub["owner"])
+    assert response.status_code == 200, response.text
+    assert response.headers["cache-control"] == "no-store"
+    extended = response.json()
+    assert set(extended) == SHARE_FIELDS and datetime.fromisoformat(extended["expires_at"]) == later
+    assert (extended["id"], extended["budget_usd"], extended["grantee"]) == (made["id"], 5, OTHER)
+    forever = client.patch(f"/v1/shares/{made['id']}", json={"expires_at": None}, headers=hub["owner"]).json()
+    assert forever["expires_at"] is None
+    revoke(client, hub["owner"], made["id"])
+    assert client.patch(f"/v1/shares/{made['id']}", json=body, headers=hub["owner"]).status_code == 409
+    audit = [row for row in share_audit(hub_db) if row[0] == "share.extend"]
+    assert [target.split()[-1] for _, target in audit] == [f"expires_at={later.isoformat()}", "expires_at=none"]
+    assert all("notes-key" not in target for _, target in audit)

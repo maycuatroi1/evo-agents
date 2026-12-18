@@ -10376,7 +10376,12 @@ export interface paths {
         delete: operations["revoke_share_v1_shares__share_id__delete"];
         options?: never;
         head?: never;
-        patch?: never;
+        /**
+         * Extend Share
+         * @description Move the end of the caller's share that is not revoked, ended or not: its grantee keeps its runs and its
+         *     limits.
+         */
+        patch: operations["extend_share_v1_shares__share_id__patch"];
         trace?: never;
     };
     "/v1/secret-transfers": {
@@ -41034,6 +41039,18 @@ export interface components {
              * @description the agent that owns it; null for a member's account
              */
             agent: string | null;
+            /**
+             * Weight
+             * @description its share of the picks under weighted-round-robin
+             * @default 1
+             */
+            weight: number;
+            /**
+             * Priority
+             * @description the order fill-first takes it in, lowest first
+             * @default 0
+             */
+            priority: number;
             /** Paused */
             paused: boolean;
             /** Cooldown Until */
@@ -50534,6 +50551,17 @@ export interface components {
             dst_kind: string;
             /** Count */
             count: number;
+        };
+        /**
+         * ShareEnd
+         * @description A new end for a share that is not revoked.
+         */
+        ShareEnd: {
+            /**
+             * Expires At
+             * @description when the share ends, in the future; null for no end
+             */
+            expires_at: string | null;
         };
         /** ShareWrite */
         ShareWrite: {
@@ -97786,6 +97814,78 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    extend_share_v1_shares__share_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description the id of the share */
+                share_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ShareEnd"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CredentialShare"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
                 };
             };
         };

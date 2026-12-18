@@ -99,6 +99,8 @@ class PoolAccount(BaseModel):
     category: str = Field(description="model: the runtime's own sign-in or a provider account; service: any other")
     owner: str | None = Field(description="the member who owns it; null for an agent's account")
     agent: str | None = Field(description="the agent that owns it; null for a member's account")
+    weight: int = Field(1, description="its share of the picks under weighted-round-robin")
+    priority: int = Field(0, description="the order fill-first takes it in, lowest first")
     paused: bool
     cooldown_until: datetime | None
     expires_at: datetime | None

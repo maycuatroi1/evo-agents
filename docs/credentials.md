@@ -945,6 +945,8 @@ evo-agents hub secret unshare --share 13
 
 Only the owner creates a share, a hub admin included. The owner revokes it (`DELETE /v1/shares/{id}`), and a hub admin
 may revoke any share; a revoked share stays, with who revoked it and when, and deleting the secret revokes its shares.
+The owner moves the end of a share that is not revoked, ended or not, with `PATCH /v1/shares/{id}` and
+`{"expires_at": ...}` (null for no end), which the Sharing tab's Extend sends; the grantee, projects and limits stay.
 A forge secret is never shared. A unit grantee is a live unit: neither it nor a unit above it is archived, and no
 cohort holding it has ended. `hub secret list --json` and `hub account show --json` carry each one's live shares under
 `shares`; `GET /v1/secrets/{name}/shares` lists revoked ones too.

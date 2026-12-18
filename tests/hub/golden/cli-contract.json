@@ -94208,6 +94208,101 @@
         }
       },
       "/v1/shares/{share_id}": {
+        "patch": {
+          "tags": [
+            "shares"
+          ],
+          "summary": "Extend Share",
+          "description": "Move the end of the caller's share that is not revoked, ended or not: its grantee keeps its runs and its\nlimits.",
+          "operationId": "extend_share_v1_shares__share_id__patch",
+          "parameters": [
+            {
+              "name": "share_id",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "integer",
+                "maximum": 9223372036854775807,
+                "minimum": 1,
+                "description": "the id of the share",
+                "title": "Share Id"
+              },
+              "description": "the id of the share"
+            }
+          ],
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShareEnd"
+                }
+              }
+            }
+          },
+          "responses": {
+            "200": {
+              "description": "Successful Response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/CredentialShare"
+                  }
+                }
+              }
+            },
+            "401": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Unauthorized"
+            },
+            "403": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Forbidden"
+            },
+            "404": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Not Found"
+            },
+            "409": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Conflict"
+            },
+            "422": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Unprocessable Entity"
+            }
+          }
+        },
         "delete": {
           "tags": [
             "shares"
@@ -184228,6 +184323,18 @@
               "title": "Agent",
               "description": "the agent that owns it; null for a member's account"
             },
+            "weight": {
+              "type": "integer",
+              "title": "Weight",
+              "description": "its share of the picks under weighted-round-robin",
+              "default": 1
+            },
+            "priority": {
+              "type": "integer",
+              "title": "Priority",
+              "description": "the order fill-first takes it in, lowest first",
+              "default": 0
+            },
             "paused": {
               "type": "boolean",
               "title": "Paused"
@@ -205545,6 +205652,30 @@
             "count"
           ],
           "title": "ShapeRow"
+        },
+        "ShareEnd": {
+          "properties": {
+            "expires_at": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Expires At",
+              "description": "when the share ends, in the future; null for no end"
+            }
+          },
+          "additionalProperties": false,
+          "type": "object",
+          "required": [
+            "expires_at"
+          ],
+          "title": "ShareEnd",
+          "description": "A new end for a share that is not revoked."
         },
         "ShareWrite": {
           "properties": {

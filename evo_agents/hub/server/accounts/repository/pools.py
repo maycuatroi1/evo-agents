@@ -50,6 +50,8 @@ def _account_rows(source, *keys):
             owner.c.login.label("owner"),
             ap.c.handle.label("agent"),
             pa.c.provider.label("catalog"),
+            func.coalesce(a.c.weight, 1).label("weight"),
+            func.coalesce(a.c.priority, 0).label("priority"),
             a.c.paused_at,
             (a.c.cooldown_until > func.now()).label("cooling"),
             a.c.cooldown_until,

@@ -67,6 +67,8 @@ async def _accounts(conn: AsyncConnection, pool_ids: list[int], rows: list) -> d
                 category="model" if (not env or row.env_var in MODEL_ENV_VARS) else "service",
                 owner=row.owner,
                 agent=row.agent,
+                weight=row.weight,
+                priority=row.priority,
                 paused=row.paused_at is not None,
                 cooldown_until=row.cooldown_until if row.cooling else None,
                 expires_at=row.expires_at,

@@ -458,7 +458,7 @@ below means that. The actions and their targets:
   transfer=<n>`, one on each hub; `secret.scrub`, `<project> scrub=<id> sha256=<first 8 hex digits> <kind>=<rows> ...
   kg_build=<id or none>`; `share.create`, `share:<id> secret:<id> credential=<class> grantee=<kind>[:<who>]
   projects=<names> level=<level>` and each limit set, `share.terms_ack` (` warning=<the terms warning, word for
-  word>`), `share.revoke` (` by=<owner|admin>`).
+  word>`), `share.extend`, `share:<id> secret:<id> expires_at=<time|none>`, `share.revoke` (` by=<owner|admin>`).
 - Accounts: `account.set`, `secret:<id> weight=<n> priority=<n> paused=<yes|no>[ renamed=yes]`;
   `account.policy-put`, `account.policy-delete`, `<project> strategy=<s> cooldown=<seconds> failover=<yes|no>
   max_failovers=<n>`; `account.failover`, `<run target> env=<variable> from=secret:<id> to=secret:<id>`;
