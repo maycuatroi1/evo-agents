@@ -35,7 +35,7 @@ beforeEach(() => {
   window.history.replaceState(null, "", "/credentials");
 });
 
-function renderPage(onAddSecret = vi.fn()) {
+function renderPage(onAdd = vi.fn()) {
   const client = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity, retry: false } } });
   client.setQueryData(accountKeys.list, []);
   client.setQueryData(["secrets", "list"], []);
@@ -45,7 +45,7 @@ function renderPage(onAddSecret = vi.fn()) {
   client.setQueryData(queryKeys.whoami, { grants: [] });
   renderVi(
     <QueryClientProvider client={client}>
-      <AccountsPage initialError={null} secretsPanel={() => <div data-testid="secrets-panel" />} onAddSecret={onAddSecret} />
+      <AccountsPage initialError={null} secretsPanel={() => <div data-testid="secrets-panel" />} onAdd={onAdd} />
     </QueryClientProvider>,
   );
 }

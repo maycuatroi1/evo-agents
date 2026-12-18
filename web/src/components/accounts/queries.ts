@@ -50,6 +50,22 @@ export const accountListQuery = (api: ApiSource) =>
     refetchInterval: 30_000,
   });
 
+export const RUNS_PAGE = 50;
+export type AccountRun = components["schemas"]["AccountRun"];
+
+export const accountQuery = (api: ApiSource, name: string) =>
+  queryOptions({
+    queryKey: [...accountKeys.all, "one", name] as const,
+    queryFn: ({ signal }) => call(api().GET("/v1/accounts/{name}", { params: { path: { name } }, signal })),
+    refetchInterval: 30_000,
+  });
+
+export const accountRunsQuery = (api: ApiSource, name: string, offset: number) =>
+  queryOptions({
+    queryKey: [...accountKeys.all, "runs", name, offset] as const,
+    queryFn: ({ signal }) => call(api().GET("/v1/accounts/{name}/runs", { params: { path: { name }, query: { limit: RUNS_PAGE, offset } }, signal })),
+  });
+
 export const sharedAccountListQuery = (api: ApiSource) =>
   queryOptions({
     queryKey: accountKeys.shared,

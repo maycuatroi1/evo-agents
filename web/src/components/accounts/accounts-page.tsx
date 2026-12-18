@@ -1,7 +1,7 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { ChevronDown, KeyRound, LockKeyhole, Plus, Route as RouteIcon } from "lucide-react";
+import { Plus, Route as RouteIcon } from "lucide-react";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { type ReactNode, useCallback, useState } from "react";
@@ -11,7 +11,6 @@ import { PageHeader } from "@/components/shell/page-header";
 import { QueryView, useHubQuery } from "@/components/states/query-view";
 import { TableSkeleton } from "@/components/states/states";
 import { Button } from "@/components/ui/button";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { browserApi } from "@/lib/api/browser";
 import type { ApiErrorInfo } from "@/lib/api/errors";
@@ -52,6 +51,8 @@ type Dialog<T> = { open: boolean; value: T } | null;
 const opened = <T,>(value: T): Dialog<T> => ({ open: true, value });
 const toggled = <T,>(current: Dialog<T>, open: boolean): Dialog<T> => (current ? { ...current, open } : current);
 
+export type AddStart = { claude: () => void; providerKey: () => void; secrets: () => void };
+
 export type SecretsPanel = { now: number; hidden: ReadonlySet<string>; actionsOf: (name: string) => ReactNode };
 
 const modelNames = (accounts: readonly Account[]) => new Set(accounts.filter((account) => account.category === "model").map((account) => account.name));
@@ -59,11 +60,11 @@ const modelNames = (accounts: readonly Account[]) => new Set(accounts.filter((ac
 export function AccountsPage({
   initialError,
   secretsPanel,
-  onAddSecret,
+  onAdd,
 }: {
   initialError: ApiErrorInfo | null;
   secretsPanel: (panel: SecretsPanel) => ReactNode;
-  onAddSecret: () => void;
+  onAdd: (start: AddStart) => void;
 }) {
   const t = useTranslations("accounts");
   const tTabs = useTranslations("accounts.tabs");
@@ -119,10 +120,7 @@ export function AccountsPage({
     const account = accounts?.find((item) => item.name === name && item.category === "service");
     return account ? <ActionButtons account={account} {...actions} /> : null;
   };
-  const addSecret = () => {
-    setTab("secrets");
-    onAddSecret();
-  };
+  const add = () => onAdd({ claude: addClaude, providerKey: openCatalog, secrets: () => setTab("secrets") });
 
   return (
     <>
@@ -134,25 +132,10 @@ export function AccountsPage({
               <RouteIcon aria-hidden="true" />
               {tHeader("accessCheck")}
             </Button>
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button onPointerEnter={preloadProvider} onFocus={preloadProvider} data-testid="accounts-add">
-                  <Plus aria-hidden="true" />
-                  {tHeader("add")}
-                  <ChevronDown aria-hidden="true" data-icon="inline-end" />
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
-                <DropdownMenuItem onSelect={openCatalog} data-testid="accounts-add-model">
-                  <KeyRound aria-hidden="true" />
-                  {tHeader("addModel")}
-                </DropdownMenuItem>
-                <DropdownMenuItem onSelect={addSecret} data-testid="accounts-add-secret">
-                  <LockKeyhole aria-hidden="true" />
-                  {tHeader("addSecret")}
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
+            <Button onPointerEnter={preloadProvider} onFocus={preloadProvider} onClick={add} data-testid="accounts-add">
+              <Plus aria-hidden="true" />
+              {tHeader("add")}
+            </Button>
           </>
         }
       />

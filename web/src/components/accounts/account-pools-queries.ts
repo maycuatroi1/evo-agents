@@ -10,6 +10,8 @@ import { accountKeys, DEFAULT_POLICY } from "./queries";
 export type AccountPool = components["schemas"]["AccountPool"];
 export type PoolAccount = components["schemas"]["PoolAccount"];
 export type PoolPolicy = components["schemas"]["PoolPolicy"];
+export type AccessAsk = components["schemas"]["AccessAsk"];
+export type AccessCheck = components["schemas"]["AccessCheck"];
 
 export const accountPoolKeys = {
   all: [...accountKeys.all, "account-pools"] as const,
@@ -51,4 +53,9 @@ export async function attachAccountPool(api: ApiClient, project: string, handle:
 export async function setPoolPolicy(api: ApiClient, project: string, pool: string, body: PoolPolicy) {
   const headers = await csrfHeaders(api);
   return call(api.PATCH("/v1/projects/{project}/account-pools/{pool}", { params: { path: { project, pool } }, body, headers }));
+}
+
+export async function checkAccess(api: ApiClient, project: string, body: AccessAsk): Promise<AccessCheck> {
+  const headers = await csrfHeaders(api);
+  return call(api.POST("/v1/projects/{project}/access-check", { params: { path: { project } }, body, headers }));
 }

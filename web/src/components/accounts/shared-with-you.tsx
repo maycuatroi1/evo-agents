@@ -6,6 +6,7 @@ import { useMemo } from "react";
 
 import { DataCard } from "@/components/data/data-card";
 import { CellMain, DataTable, dataTableColumns } from "@/components/data/data-table";
+import { shareStatus } from "@/components/sharing/model";
 import { Badge } from "@/components/ui/badge";
 import { browserApi } from "@/lib/api/browser";
 
@@ -91,8 +92,12 @@ function SharedTable({ accounts, now }: { accounts: SharedAccount[]; now: number
         enableSorting: false,
         cell: (info) => {
           const ends = firstEnd(info.row.original);
+          const status = shareStatus({ expires_at: ends }, now);
           return (
-            <span className="inline-flex flex-col gap-0.5 text-sm" data-testid="shared-account-terms">
+            <span className="inline-flex flex-col items-start gap-0.5 text-sm" data-testid="shared-account-terms">
+              <Badge variant={status === "active" ? "success" : status === "ended" ? "secondary" : "warning"} data-testid="shared-account-status" data-status={status}>
+                {tList(`status.${status}`)}
+              </Badge>
               <span>{info.getValue()}</span>
               {ends ? <span className="text-xs text-fg-subtle">{tList.rich("ends", { day: () => <Day value={ends} /> })}</span> : null}
             </span>

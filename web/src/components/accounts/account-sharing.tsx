@@ -6,7 +6,7 @@ import { useCallback, useMemo } from "react";
 
 import { DataCard } from "@/components/data/data-card";
 import { CellMain, DataTable, dataTableColumns } from "@/components/data/data-table";
-import { type CredentialShare, liveShares, type ShareTarget } from "@/components/sharing/model";
+import { type CredentialShare, liveShares, type ShareTarget, shareSpent } from "@/components/sharing/model";
 import { SharesSection } from "@/components/sharing/shares-section";
 import { Badge } from "@/components/ui/badge";
 import { browserApi } from "@/lib/api/browser";
@@ -123,6 +123,8 @@ function CostByPrincipal({ accounts, shared }: { accounts: Account[]; shared: bo
 export function AccountSharing({ accounts, now }: { accounts: Account[]; now: number }) {
   const t = useTranslations("accounts.sharing");
   const queryClient = useQueryClient();
+  const { data: me } = useQuery(whoamiQuery(browserApi));
+  const login = me?.login ?? null;
   const shares = useMemo(() => liveShares(accounts), [accounts]);
   const targets = useMemo(() => shareTargets(accounts), [accounts]);
   const byName = useMemo(() => new Map(accounts.map((account) => [account.name, account])), [accounts]);
@@ -139,9 +141,16 @@ export function AccountSharing({ accounts, now }: { accounts: Account[]; now: nu
       ) : null,
     [byName, now, t],
   );
+  const spentOf = useCallback(
+    (share: CredentialShare) => {
+      const account = byName.get(share.secret);
+      return account ? shareSpent(share, account.cost_by_principal, login) : null;
+    },
+    [byName, login],
+  );
   return (
     <>
-      <SharesSection targets={targets} shares={shares} onChanged={onChanged} extra={extra} now={now} testId="account-shares" />
+      <SharesSection targets={targets} shares={shares} onChanged={onChanged} extra={extra} spentOf={spentOf} now={now} testId="account-shares" />
       <CostByPrincipal accounts={accounts} shared={shares.length > 0} />
       <SharedWithYou now={now} />
     </>

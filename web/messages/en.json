@@ -3903,6 +3903,51 @@
       "allProjects": "All projects",
       "needsValue": "Needs a value",
       "none": "No secret matches these filters."
+    },
+    "summary": {
+      "back": "Credentials",
+      "delete": "Delete",
+      "runsGet": "Runs of {projects} get it as {variable}.",
+      "gitFor": "Git uses it for {prefix}.",
+      "unbound": "No project yet.",
+      "projects": "Projects",
+      "workers": "Workers",
+      "pools": "Pools",
+      "ends": "Ends",
+      "never": "Never",
+      "updated": "Changed",
+      "none": "None",
+      "anyWorker": "Any worker"
+    },
+    "add": {
+      "title": "Add a credential",
+      "steps": "Steps",
+      "stepLabel": "{number}. {name}",
+      "step": {
+        "kind": "Kind",
+        "value": "Value",
+        "where": "Where"
+      },
+      "kind": {
+        "claude": "Claude subscription",
+        "providerKey": "Provider key",
+        "secret": "Secret variable",
+        "other": "Git or forge token"
+      },
+      "name": "Name",
+      "variable": "Variable",
+      "value": "Value",
+      "projects": "Projects",
+      "noProjects": "You hold writer on no project.",
+      "theVariable": "the variable",
+      "runsGet": "Runs of {projects} get it as {variable}.",
+      "pickProjects": "Pick the projects whose runs get {variable}.",
+      "ends": "Ends on",
+      "previous": "Back",
+      "next": "Next",
+      "cancel": "Cancel",
+      "save": "Add",
+      "saved": "{name} added"
     }
   },
   "org": {
@@ -5904,7 +5949,7 @@
       "overCeiling": "Over its ceiling: shared runs wait"
     },
     "sharedWithYou": {
-      "title": "Shared with you",
+      "title": "Lent to you",
       "description": "Accounts other members share with you. Your runs take one by the rules when none of your own is ready, or pick it by hand in a dispatch form. Runs and cost here are yours alone.",
       "caption": "Accounts shared with you, by owner",
       "owner": "Owner",
@@ -6218,8 +6263,6 @@
     },
     "header": {
       "add": "Add credential",
-      "addModel": "Model access",
-      "addSecret": "Secret",
       "accessCheck": "Access check"
     },
     "overview": {
@@ -6310,6 +6353,154 @@
         "clear": "Clear the search",
         "count": "{count} of {total}",
         "none": "No model matches."
+      }
+    },
+    "poolsTab": {
+      "title": "Pools",
+      "count": "{count, plural, one {# pool} other {# pools}}",
+      "bare": "{count, plural, one {# project without a pool} other {# projects without a pool}}",
+      "noProject": "You hold no project, so no pool.",
+      "of": "Pools of {project}",
+      "open": "Open pool {pool} of {project}",
+      "accounts": "{count, plural, one {# account} other {# accounts}}",
+      "noAgent": "No agent",
+      "kind": {
+        "default": "Default pool",
+        "shared": "Shared",
+        "agent": "Agent's own"
+      }
+    },
+    "poolPage": {
+      "back": "All pools",
+      "policy": {
+        "title": "Policy",
+        "strategy": "Strategy",
+        "cooldown": "Cooldown",
+        "minutes": "min",
+        "failover": "Fail over to the next account",
+        "maxFailovers": "Max fail-overs",
+        "reserve": "Reserve, %",
+        "ceiling": "5-hour ceiling, %",
+        "problem": "Enter whole numbers in range: cooldown 1 to 10080 minutes, fail-overs 0 to 20, percents 0 to 100.",
+        "save": "Save",
+        "create": "Create the Default pool",
+        "saved": "Policy of {pool} saved",
+        "failed": "Couldn't save the policy of {pool}"
+      },
+      "accounts": {
+        "title": "Accounts",
+        "caption": "Accounts in {pool}",
+        "empty": "No account in this pool.",
+        "account": "Account",
+        "weight": "Weight",
+        "priority": "Priority",
+        "state": "State",
+        "weeklyLeft": "Weekly quota left",
+        "unknown": "Not read yet",
+        "percent": "{percent}%",
+        "states": {
+          "ready": "Ready",
+          "paused": "Paused",
+          "cooling": "Cooling",
+          "ended": "Ended"
+        }
+      },
+      "agents": {
+        "title": "Agents that use it",
+        "none": "No agent uses this pool."
+      }
+    },
+    "accessCheck": {
+      "title": "Access check",
+      "project": "Project",
+      "variable": "Variable",
+      "agent": "Agent",
+      "anyAgent": "Default agent",
+      "run": "Check",
+      "gets": "A run of @{agent} gets {account} as {variable}.",
+      "none": "A run of @{agent} gets no account for {variable}.",
+      "waits": "It waits until <day></day>.",
+      "steps": "Steps of the check",
+      "step": {
+        "manual": "Hand pick",
+        "agent_account": "Agent's own account",
+        "agent_pool": "Agent's pool",
+        "default_pool": "Your Default pool",
+        "share": "Shared with you",
+        "read_secret": "Project secret"
+      },
+      "result": {
+        "used": "Used",
+        "skipped": "Skipped",
+        "not_reached": "Not reached"
+      },
+      "state": {
+        "ready": "ready",
+        "paused": "paused",
+        "cooling": "cooling",
+        "ended": "ended"
+      }
+    },
+    "credential": {
+      "back": "Credentials",
+      "delete": "Delete",
+      "deleting": "Deleting",
+      "cancel": "Cancel",
+      "deleteTitle": "Delete {name}?",
+      "deleteText": "Runs stop getting it at once. This cannot be undone.",
+      "deleted": "{name} deleted",
+      "missing": "No credential of yours is named {name}.",
+      "loadFailed": "Couldn't load this credential. The page tries again shortly.",
+      "figures": "Figures",
+      "runs24h": "Runs 24 h",
+      "runs7d": "Runs 7 d",
+      "cost24h": "Cost 24 h",
+      "cost7d": "Cost 7 d",
+      "members": {
+        "title": "Who ran it",
+        "empty": "No run has used it yet.",
+        "member": "Member",
+        "runs": "Runs this month",
+        "week": "Cost 7 d",
+        "month": "Cost this month",
+        "gone": "A member now gone"
+      },
+      "runs": {
+        "title": "Runs",
+        "empty": "No run has used it yet.",
+        "loadFailed": "Couldn't load its runs.",
+        "run": "Run",
+        "project": "Project",
+        "agent": "Agent",
+        "how": "How",
+        "at": "When",
+        "cost": "Cost",
+        "newer": "Newer",
+        "older": "Older",
+        "hows": {
+          "manual": "Hand pick",
+          "worker": "Worker",
+          "charter": "Charter",
+          "pool": "Pool",
+          "cooling": "Cooling",
+          "shared": "Shared"
+        }
+      },
+      "where": {
+        "title": "Where runs pick it up",
+        "runsGet": "Runs of {projects} get it as {variable}.",
+        "unbound": "No project yet: no run gets {variable} from it.",
+        "projects": "Projects",
+        "workers": "Workers",
+        "pools": "Pools",
+        "none": "None",
+        "anyWorker": "Any worker"
+      },
+      "rotation": {
+        "title": "Rotation",
+        "weight": "Weight {weight}",
+        "priority": "Priority {priority}",
+        "edit": "Edit"
       }
     }
   },
@@ -14039,7 +14230,7 @@
     "ownerAgentDefault": "Agent {handle} (default)"
   },
   "sharing": {
-    "title": "Shared with other members",
+    "title": "Lent by you",
     "description": "A credential's value never leaves the hub: a run gets it for its duration.",
     "share": "Share",
     "nothingToShare": "Only a credential bound to a project can be shared, and never a GitLab token for the hub.",
@@ -14100,7 +14291,6 @@
       "user": "{name}",
       "unit": "unit {name}",
       "to": "shared with",
-      "endsSoon": "Ends soon",
       "projects": "Projects",
       "level": "up to {level}",
       "budget": "{usd} budget",
@@ -14109,7 +14299,17 @@
       "noLimit": "no limit",
       "ends": "ends <day></day>",
       "revoke": "Revoke",
-      "revokeLabel": "Revoke share {id} of {name}"
+      "revokeLabel": "Revoke share {id} of {name}",
+      "status": {
+        "active": "Active",
+        "endsSoon": "Ends soon",
+        "ended": "Ended"
+      },
+      "used": "{spent} of {budget} used this month ({percent}%)",
+      "extend": "Extend",
+      "extendLabel": "Extend share {id} of {name} by 30 days",
+      "extended": "Share of {name} extended by 30 days",
+      "extendFailed": "Couldn't extend the share."
     },
     "revoke": {
       "title": "Revoke the share of {name}?",

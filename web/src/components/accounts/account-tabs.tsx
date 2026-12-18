@@ -6,7 +6,6 @@ import { useTranslations } from "next-intl";
 import { TableSkeleton } from "@/components/states/states";
 import { browserApi } from "@/lib/api/browser";
 
-import { LazyAccountPoolsGroup } from "./account-pools-lazy";
 import { policyRows } from "./model";
 import { PolicySection } from "./policy-section";
 import { type Account, policiesQuery } from "./queries";
@@ -23,13 +22,4 @@ export function Policies({ accounts }: { accounts: Account[] }) {
     );
   }
   return <PolicySection rows={policyRows(accounts, policies.data)} />;
-}
-
-export function PoolsTab({ accounts }: { accounts: Account[] }) {
-  return (
-    <div className="flex flex-col gap-8">
-      <Policies accounts={accounts} />
-      <LazyAccountPoolsGroup />
-    </div>
-  );
 }
