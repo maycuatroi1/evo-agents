@@ -609,6 +609,19 @@ for one already past, that no run takes it. `account list` adds such a line unde
 ends within 30 days or has ended. For a Claude account the line names `evo-agents hub account login NAME`, and for an
 account on another variable `hub secret set`.
 
+The hub tells the owner in the Inbox as well (`credential_expiry`, `docs/notifications.md`): the job
+`hub.credential_expiry` looks every 10 minutes and keeps one open item for each secret whose `expires_at` is
+`RENEW_WITHIN_DAYS` (30), 7 or 1 day away or past, for each OAuth account in `needs-relogin`, and for each share of
+the owner's secrets that ends within 7 days or has ended. Only the latest mark a credential reached is open: the item
+of the 7-day mark settles the 30-day one. Its `details.item_key` names the credential or share, the mark and the end
+(`credential:{secret}:{mark}:{end}`, `credential:{secret}:relogin:{written}`, `share:{share}:{mark}:{end}`), so a pass
+never tells a mark twice. The item settles (`details.settled_at`) once the value is written again, `expires_at` moves
+past the mark, the share is extended or revoked, the secret is deleted, or a new sign-in ends `needs-relogin`; a value
+written after a mark was reached gets no item for that mark. The title names the credential and a date, never a value.
+An OAuth account's `expires_at` is its access token's end and has no marks; the secrets of chat messages
+(`CHAT_SECRET_*`), which end after 7 days by design, and the shares made for one run have none either. An open item
+counts in `needs_you` of the bell, the Inbox and Today.
+
 On the web, the Accounts page has **Add Claude account** (the Claude card's Add account, the catalog's Claude entry,
 the empty state). The dialog suggests a name (`claude`, then `claude-2` and on), picks the visitor's project when they
 hold writer on one only, and folds the workers and pools under one line ("Any of yours" until some are picked). How the

@@ -5648,6 +5648,10 @@ once the transaction commits. Jobs:
 - `hub.inbox_items`, every minute: puts each item of a project's decision board in the Inbox of each member who may
   decide it, once, as the notice that announced it or else a notice `decide_item`, and settles the item once the
   board no longer shows it (`docs/notifications.md`, Items to decide).
+- `hub.credential_expiry`, every 10 minutes: keeps one open item, a notice `credential_expiry`, for each secret that
+  ends within 30, 7 or 1 day or has ended, each OAuth account that needs a new sign-in and each share that ends within
+  7 days or has ended, in its owner's Inbox, and settles it once the cause is gone (`docs/credentials.md`, Adding and
+  renewing a Claude account).
 - `hub.deliver_notifications`, every minute and once each transaction that stores a notification commits: hands each
   notification delivery that is due to its channel's class, or to the sender of its push device, after the member's
   quiet hours on the channels they hold, and tries a failing one again with a backoff,

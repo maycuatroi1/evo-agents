@@ -45,6 +45,7 @@ NOTICE_WORDS = {
     "today": "Today on the hub",
     "channel_digest": "Digest of your notifications",
     "decide_item": "Something waits for your decision",
+    "credential_expiry": "A credential or a share of yours ends soon",
 }
 
 

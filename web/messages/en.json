@@ -8619,7 +8619,8 @@
       "tasks_assigned": "Task assigned to you",
       "rule_proposed": "An agent proposed a rule from your correction",
       "channel_digest": "The digest of a chat channel",
-      "decide_item": "Something waits for your decision"
+      "decide_item": "Something waits for your decision",
+      "credential_expiry": "A credential or a share of yours ends soon or needs a new sign-in"
     },
     "item": {
       "unread": "Unread",
