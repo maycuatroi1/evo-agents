@@ -843,7 +843,13 @@
           "agents",
           "strategy",
           "hard_reserve_pct",
-          "five_hour_ceiling_pct"
+          "five_hour_ceiling_pct",
+          "cooldown_seconds",
+          "failover",
+          "max_failovers",
+          "is_default",
+          "owner",
+          "agent"
         ],
         "schema": "AccountPool"
       }
@@ -883,6 +889,31 @@
         },
         {
           "flags": [
+            "--cooldown"
+          ],
+          "value": "integer",
+          "required": false,
+          "repeatable": false
+        },
+        {
+          "flags": [
+            "--failover",
+            "--no-failover"
+          ],
+          "value": null,
+          "required": false,
+          "repeatable": false
+        },
+        {
+          "flags": [
+            "--max-failovers"
+          ],
+          "value": "integer",
+          "required": false,
+          "repeatable": false
+        },
+        {
+          "flags": [
             "--hard-reserve-pct"
           ],
           "value": "integer",
@@ -918,7 +949,13 @@
           "agents",
           "strategy",
           "hard_reserve_pct",
-          "five_hour_ceiling_pct"
+          "five_hour_ceiling_pct",
+          "cooldown_seconds",
+          "failover",
+          "max_failovers",
+          "is_default",
+          "owner",
+          "agent"
         ],
         "schema": "AccountPool"
       }
@@ -977,7 +1014,13 @@
           "agents",
           "strategy",
           "hard_reserve_pct",
-          "five_hour_ceiling_pct"
+          "five_hour_ceiling_pct",
+          "cooldown_seconds",
+          "failover",
+          "max_failovers",
+          "is_default",
+          "owner",
+          "agent"
         ],
         "schema": "AccountPool"
       }
@@ -1017,6 +1060,31 @@
         },
         {
           "flags": [
+            "--cooldown"
+          ],
+          "value": "integer",
+          "required": false,
+          "repeatable": false
+        },
+        {
+          "flags": [
+            "--failover",
+            "--no-failover"
+          ],
+          "value": null,
+          "required": false,
+          "repeatable": false
+        },
+        {
+          "flags": [
+            "--max-failovers"
+          ],
+          "value": "integer",
+          "required": false,
+          "repeatable": false
+        },
+        {
+          "flags": [
             "--hard-reserve-pct"
           ],
           "value": "integer",
@@ -1052,7 +1120,13 @@
           "agents",
           "strategy",
           "hard_reserve_pct",
-          "five_hour_ceiling_pct"
+          "five_hour_ceiling_pct",
+          "cooldown_seconds",
+          "failover",
+          "max_failovers",
+          "is_default",
+          "owner",
+          "agent"
         ],
         "schema": "AccountPool"
       }
@@ -1112,7 +1186,13 @@
           "agents",
           "strategy",
           "hard_reserve_pct",
-          "five_hour_ceiling_pct"
+          "five_hour_ceiling_pct",
+          "cooldown_seconds",
+          "failover",
+          "max_failovers",
+          "is_default",
+          "owner",
+          "agent"
         ],
         "schema": "AccountPool"
       }
@@ -1157,7 +1237,13 @@
           "agents",
           "strategy",
           "hard_reserve_pct",
-          "five_hour_ceiling_pct"
+          "five_hour_ceiling_pct",
+          "cooldown_seconds",
+          "failover",
+          "max_failovers",
+          "is_default",
+          "owner",
+          "agent"
         ],
         "schema": "AccountPool"
       }
@@ -99907,11 +99993,11 @@
               "required": true,
               "schema": {
                 "type": "string",
-                "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,39}$",
-                "description": "the pool's name, 1 to 40 characters",
+                "pattern": "^(default:)?[A-Za-z0-9][A-Za-z0-9._-]{0,39}$",
+                "description": "the pool's name, 1 to 40 characters; default:LOGIN names the caller's Default pool",
                 "title": "Pool"
               },
-              "description": "the pool's name, 1 to 40 characters"
+              "description": "the pool's name, 1 to 40 characters; default:LOGIN names the caller's Default pool"
             }
           ],
           "responses": {
@@ -100001,11 +100087,11 @@
               "required": true,
               "schema": {
                 "type": "string",
-                "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,39}$",
-                "description": "the pool's name, 1 to 40 characters",
+                "pattern": "^(default:)?[A-Za-z0-9][A-Za-z0-9._-]{0,39}$",
+                "description": "the pool's name, 1 to 40 characters; default:LOGIN names the caller's Default pool",
                 "title": "Pool"
               },
-              "description": "the pool's name, 1 to 40 characters"
+              "description": "the pool's name, 1 to 40 characters; default:LOGIN names the caller's Default pool"
             }
           ],
           "requestBody": {
@@ -100105,11 +100191,11 @@
               "required": true,
               "schema": {
                 "type": "string",
-                "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,39}$",
-                "description": "the pool's name, 1 to 40 characters",
+                "pattern": "^(default:)?[A-Za-z0-9][A-Za-z0-9._-]{0,39}$",
+                "description": "the pool's name, 1 to 40 characters; default:LOGIN names the caller's Default pool",
                 "title": "Pool"
               },
-              "description": "the pool's name, 1 to 40 characters"
+              "description": "the pool's name, 1 to 40 characters; default:LOGIN names the caller's Default pool"
             }
           ],
           "responses": {
@@ -100194,11 +100280,11 @@
               "required": true,
               "schema": {
                 "type": "string",
-                "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,39}$",
-                "description": "the pool's name, 1 to 40 characters",
+                "pattern": "^(default:)?[A-Za-z0-9][A-Za-z0-9._-]{0,39}$",
+                "description": "the pool's name, 1 to 40 characters; default:LOGIN names the caller's Default pool",
                 "title": "Pool"
               },
-              "description": "the pool's name, 1 to 40 characters"
+              "description": "the pool's name, 1 to 40 characters; default:LOGIN names the caller's Default pool"
             }
           ],
           "requestBody": {
@@ -100300,11 +100386,11 @@
               "required": true,
               "schema": {
                 "type": "string",
-                "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,39}$",
-                "description": "the pool's name, 1 to 40 characters",
+                "pattern": "^(default:)?[A-Za-z0-9][A-Za-z0-9._-]{0,39}$",
+                "description": "the pool's name, 1 to 40 characters; default:LOGIN names the caller's Default pool",
                 "title": "Pool"
               },
-              "description": "the pool's name, 1 to 40 characters"
+              "description": "the pool's name, 1 to 40 characters; default:LOGIN names the caller's Default pool"
             },
             {
               "name": "secret_id",
@@ -128236,6 +128322,54 @@
               "type": "integer",
               "title": "Five Hour Ceiling Pct",
               "default": 90
+            },
+            "cooldown_seconds": {
+              "type": "integer",
+              "title": "Cooldown Seconds",
+              "description": "how long an account cools down after a usage limit that gave no reset time",
+              "default": 3600
+            },
+            "failover": {
+              "type": "boolean",
+              "title": "Failover",
+              "description": "whether a run that hits a usage limit goes on with another account",
+              "default": true
+            },
+            "max_failovers": {
+              "type": "integer",
+              "title": "Max Failovers",
+              "description": "at most how many times a run moves on",
+              "default": 3
+            },
+            "is_default": {
+              "type": "boolean",
+              "title": "Is Default",
+              "description": "the caller's Default pool: their own accounts bound to the project, by their policy",
+              "default": false
+            },
+            "owner": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Owner",
+              "description": "the member whose Default pool it is; null for any other pool"
+            },
+            "agent": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Agent",
+              "description": "the agent whose own accounts it shows, by the default policy; no row holds such a pool, so its id is the negative of the agent's id and its name @HANDLE"
             },
             "created_by": {
               "type": "string",
@@ -183406,6 +183540,46 @@
               ],
               "title": "Strategy"
             },
+            "cooldown_seconds": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 604800.0,
+                  "minimum": 60.0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cooldown Seconds",
+              "description": "how long an account cools down after a usage limit that gave no reset time"
+            },
+            "failover": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Failover",
+              "description": "whether a run that hits a usage limit goes on with another account"
+            },
+            "max_failovers": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 20.0,
+                  "minimum": 0.0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Max Failovers",
+              "description": "at most how many times a run moves on"
+            },
             "hard_reserve_pct": {
               "anyOf": [
                 {
@@ -183629,6 +183803,28 @@
               "title": "Strategy",
               "description": "how a run picks among the pool's accounts",
               "default": "round-robin"
+            },
+            "cooldown_seconds": {
+              "type": "integer",
+              "maximum": 604800.0,
+              "minimum": 60.0,
+              "title": "Cooldown Seconds",
+              "description": "how long an account cools down after a usage limit that gave no reset time",
+              "default": 3600
+            },
+            "failover": {
+              "type": "boolean",
+              "title": "Failover",
+              "description": "whether a run that hits a usage limit goes on with another account",
+              "default": true
+            },
+            "max_failovers": {
+              "type": "integer",
+              "maximum": 20.0,
+              "minimum": 0.0,
+              "title": "Max Failovers",
+              "description": "at most how many times a run moves on",
+              "default": 3
             },
             "hard_reserve_pct": {
               "type": "integer",

@@ -235,7 +235,7 @@ def test_the_owners_policy_turning_failover_off_does_not_stop_a_run_on_the_accou
     assert account_row(hub_db, "claude-a")[0] == RESET
 
 
-def test_max_failovers_of_the_default_policy_reached_stops_the_run(client, hub, hub_db):
+def test_max_failovers_of_the_pools_policy_reached_stops_the_run(client, hub, hub_db):
     three(client, hub["owner"])
     env_secret(client, hub["owner"], "claude-d", VAR, sample("claude-d-"))
     account_pool(client, "claude-d")
@@ -245,7 +245,7 @@ def test_max_failovers_of_the_default_policy_reached_stops_the_run(client, hub, 
     for _ in range(DEFAULT_MAX_FAILOVERS):
         assert answer_of(client, worker, run_id, lease_of(client, worker, run_id))["action"] == "failover"
     answer = stopped(client, hub_db, worker, run_id, "claude-d", lease_of(client, worker, run_id))
-    assert answer["reason"] == f"it failed over {DEFAULT_MAX_FAILOVERS} times, the most the default policy allows"
+    assert answer["reason"] == f"it failed over {DEFAULT_MAX_FAILOVERS} times, the most the pool's policy allows"
     assert answer["failovers"] == DEFAULT_MAX_FAILOVERS
     assert run_account(hub_db, run_id) == ("claude-d", "worker", DEFAULT_MAX_FAILOVERS)
 

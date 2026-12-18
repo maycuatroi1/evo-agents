@@ -9091,6 +9091,146 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/x/ops/{project}/incidents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Incidents
+         * @description The project's incidents, newest first: those not resolved, or every one with all=true.
+         */
+        get: operations["list_incidents_v1_x_ops__project__incidents_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/x/ops/{project}/incidents/{ref}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Show Incident
+         * @description One incident with its alerts and its timeline.
+         */
+        get: operations["show_incident_v1_x_ops__project__incidents__ref__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/x/ops/{project}/incidents/{ref}/ack": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ack Incident
+         * @description Acknowledge an open incident, which stops its reminders (writer).
+         */
+        post: operations["ack_incident_v1_x_ops__project__incidents__ref__ack_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/x/ops/{project}/incidents/{ref}/notes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Note Incident
+         * @description Add a note to the timeline, and move the incident to acknowledged, mitigated or resolved (writer).
+         */
+        post: operations["note_incident_v1_x_ops__project__incidents__ref__notes_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/x/ops/{project}/incidents/{ref}/resolve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Resolve Incident
+         * @description Resolve the incident by hand, with what was done (writer); the same key firing within 30 minutes reopens it.
+         */
+        post: operations["resolve_incident_v1_x_ops__project__incidents__ref__resolve_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/x/ops/{project}/sites": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Sites
+         * @description Each site of the config: the age of its last Watchdog, its probes and its incidents not resolved.
+         */
+        get: operations["list_sites_v1_x_ops__project__sites_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/x/ops/{project}/sites/{site}/token": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Site Token
+         * @description The bearer token the site's Alertmanager sends, derived from webhook_secret, and the webhook's URL (admin).
+         */
+        get: operations["site_token_v1_x_ops__project__sites__site__token_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/x/pm/{project}/daily": {
         parameters: {
             query?: never;
@@ -16699,6 +16839,40 @@ export interface components {
              * @default 90
              */
             five_hour_ceiling_pct: number;
+            /**
+             * Cooldown Seconds
+             * @description how long an account cools down after a usage limit that gave no reset time
+             * @default 3600
+             */
+            cooldown_seconds: number;
+            /**
+             * Failover
+             * @description whether a run that hits a usage limit goes on with another account
+             * @default true
+             */
+            failover: boolean;
+            /**
+             * Max Failovers
+             * @description at most how many times a run moves on
+             * @default 3
+             */
+            max_failovers: number;
+            /**
+             * Is Default
+             * @description the caller's Default pool: their own accounts bound to the project, by their policy
+             * @default false
+             */
+            is_default: boolean;
+            /**
+             * Owner
+             * @description the member whose Default pool it is; null for any other pool
+             */
+            owner?: string | null;
+            /**
+             * Agent
+             * @description the agent whose own accounts it shows, by the default policy; no row holds such a pool, so its id is the negative of the agent's id and its name @HANDLE
+             */
+            agent?: string | null;
             /** Created By */
             created_by: string;
             /**
@@ -36578,6 +36752,11 @@ export interface components {
              */
             changed: string[];
         };
+        /** OpsAckIn */
+        OpsAckIn: {
+            /** Body */
+            body?: string | null;
+        };
         /** OpsActed */
         OpsActed: {
             /**
@@ -36601,6 +36780,27 @@ export interface components {
              * @default 0
              */
             handled: number;
+        };
+        /** OpsAlert */
+        OpsAlert: {
+            /** Fingerprint */
+            fingerprint: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "firing" | "resolved";
+            /**
+             * Severity
+             * @enum {string}
+             */
+            severity: "none" | "warning" | "critical";
+            /** Summary */
+            summary: string | null;
+            /** Starts At */
+            starts_at: string | null;
+            /** Ends At */
+            ends_at: string | null;
         };
         /** OpsBatch */
         OpsBatch: {
@@ -36678,6 +36878,35 @@ export interface components {
              */
             reason: string;
         };
+        /** OpsEvent */
+        OpsEvent: {
+            /** Id */
+            id: number;
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /**
+             * Kind
+             * @description opened, escalated, firing, resolved, reopened, note, ack, agent_handed, ...
+             */
+            kind: string;
+            /**
+             * Actor
+             * @description a member's login, alertmanager, hub or agent
+             */
+            actor: string;
+            /** Body */
+            body: string;
+            /**
+             * State
+             * @description the state the event moved the incident to, if any
+             */
+            state: ("open" | "acknowledged" | "mitigated" | "resolved") | null;
+            /** Run Id */
+            run_id: number | null;
+        };
         /** OpsFindingIn */
         OpsFindingIn: {
             /**
@@ -36719,6 +36948,132 @@ export interface components {
              */
             thread: string | null;
         };
+        /** OpsIncident */
+        OpsIncident: {
+            /**
+             * Ref
+             * @description OPS-<n>, numbered in the project
+             */
+            ref: string;
+            /** Site */
+            site: string;
+            /** Alertname */
+            alertname: string;
+            /** Service */
+            service: string;
+            /** Instance */
+            instance: string;
+            /**
+             * Severity
+             * @enum {string}
+             */
+            severity: "none" | "warning" | "critical";
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "open" | "acknowledged" | "mitigated" | "resolved";
+            /** Summary */
+            summary: string | null;
+            /**
+             * Opened At
+             * Format: date-time
+             */
+            opened_at: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /** Resolved At */
+            resolved_at: string | null;
+            /** Acknowledged At */
+            acknowledged_at: string | null;
+            /** Acknowledged By */
+            acknowledged_by: string | null;
+            /**
+             * Agent Runs
+             * @description the runs of the on-call agent handed this incident
+             */
+            agent_runs: number[];
+            /** Alerts */
+            alerts: components["schemas"]["OpsAlert"][];
+            /** Timeline */
+            timeline: components["schemas"]["OpsEvent"][];
+            /**
+             * Link
+             * @description the incident's page on the hub's web
+             */
+            link: string;
+        };
+        /** OpsIncidentSummary */
+        OpsIncidentSummary: {
+            /**
+             * Ref
+             * @description OPS-<n>, numbered in the project
+             */
+            ref: string;
+            /** Site */
+            site: string;
+            /** Alertname */
+            alertname: string;
+            /** Service */
+            service: string;
+            /** Instance */
+            instance: string;
+            /**
+             * Severity
+             * @enum {string}
+             */
+            severity: "none" | "warning" | "critical";
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "open" | "acknowledged" | "mitigated" | "resolved";
+            /** Summary */
+            summary: string | null;
+            /**
+             * Opened At
+             * Format: date-time
+             */
+            opened_at: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /** Resolved At */
+            resolved_at: string | null;
+            /** Acknowledged At */
+            acknowledged_at: string | null;
+            /** Acknowledged By */
+            acknowledged_by: string | null;
+            /**
+             * Agent Runs
+             * @description the runs of the on-call agent handed this incident
+             */
+            agent_runs: number[];
+        };
+        /** OpsNoteIn */
+        OpsNoteIn: {
+            /**
+             * Body
+             * @description what was done or found
+             */
+            body: string;
+            /**
+             * State
+             * @description the state the note moves the incident to
+             */
+            state?: ("acknowledged" | "mitigated" | "resolved") | null;
+            /**
+             * Needs Human
+             * @description tell the project's admins the incident needs a person
+             * @default false
+             */
+            needs_human: boolean;
+        };
         /** OpsPause */
         OpsPause: {
             /**
@@ -36758,6 +37113,29 @@ export interface components {
              * @description why, for the Decision: line
              */
             reason: string;
+        };
+        /** OpsProbe */
+        OpsProbe: {
+            /** Url */
+            url: string;
+            /** Expected */
+            expected: number;
+            /**
+             * Ok
+             * @description the last check's outcome; null before the first
+             */
+            ok: boolean | null;
+            /**
+             * Failures
+             * @description checks failed in a row
+             */
+            failures: number;
+            /** Status */
+            status: number | null;
+            /** Error */
+            error: string | null;
+            /** Checked At */
+            checked_at: string | null;
         };
         /** OpsReadIn */
         OpsReadIn: {
@@ -36827,6 +37205,49 @@ export interface components {
              * @description ids of workers whose queued runs write no run.queued_long
              */
             quiet_workers?: number[];
+        };
+        /** OpsSite */
+        OpsSite: {
+            /** Code */
+            code: string;
+            /** Title */
+            title: string;
+            /**
+             * Heartbeat At
+             * @description when its last Watchdog arrived
+             */
+            heartbeat_at: string | null;
+            /** Heartbeat Age Seconds */
+            heartbeat_age_seconds: number | null;
+            /** Heartbeat Minutes */
+            heartbeat_minutes: number;
+            /**
+             * Silent
+             * @description its Watchdog is older than heartbeat_minutes
+             */
+            silent: boolean;
+            /** Probes */
+            probes: components["schemas"]["OpsProbe"][];
+            /**
+             * Open Incidents
+             * @description the refs of its incidents not resolved
+             */
+            open_incidents: string[];
+        };
+        /** OpsSiteToken */
+        OpsSiteToken: {
+            /** Site */
+            site: string;
+            /**
+             * Token
+             * @description the bearer token Alertmanager of the site sends
+             */
+            token: string;
+            /**
+             * Url
+             * @description the webhook's URL on this hub
+             */
+            url: string | null;
         };
         /** OpsWaitIn */
         OpsWaitIn: {
@@ -40424,6 +40845,21 @@ export interface components {
         PoolPolicy: {
             /** Strategy */
             strategy?: ("round-robin" | "weighted-round-robin" | "fill-first" | "quota-pacing") | null;
+            /**
+             * Cooldown Seconds
+             * @description how long an account cools down after a usage limit that gave no reset time
+             */
+            cooldown_seconds?: number | null;
+            /**
+             * Failover
+             * @description whether a run that hits a usage limit goes on with another account
+             */
+            failover?: boolean | null;
+            /**
+             * Max Failovers
+             * @description at most how many times a run moves on
+             */
+            max_failovers?: number | null;
             /** Hard Reserve Pct */
             hard_reserve_pct?: number | null;
             /** Five Hour Ceiling Pct */
@@ -40506,6 +40942,24 @@ export interface components {
              * @enum {string}
              */
             strategy: "round-robin" | "weighted-round-robin" | "fill-first" | "quota-pacing";
+            /**
+             * Cooldown Seconds
+             * @description how long an account cools down after a usage limit that gave no reset time
+             * @default 3600
+             */
+            cooldown_seconds: number;
+            /**
+             * Failover
+             * @description whether a run that hits a usage limit goes on with another account
+             * @default true
+             */
+            failover: boolean;
+            /**
+             * Max Failovers
+             * @description at most how many times a run moves on
+             * @default 3
+             */
+            max_failovers: number;
             /**
              * Hard Reserve Pct
              * @description quota-pacing: the share of a weekly window kept back while another account has more
@@ -91891,6 +92345,524 @@ export interface operations {
             };
         };
     };
+    list_incidents_v1_x_ops__project__incidents_get: {
+        parameters: {
+            query?: {
+                /** @description one site's incidents */
+                site?: string | null;
+                /** @description only incidents in this state */
+                state?: ("open" | "acknowledged" | "mitigated" | "resolved") | null;
+                /** @description resolved incidents too */
+                all?: boolean;
+                /** @description text: the words `evo-agents hub ops` prints, as {text}, instead of the answer */
+                render?: "text" | null;
+            };
+            header?: never;
+            path: {
+                project: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OpsIncidentSummary"][];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    show_incident_v1_x_ops__project__incidents__ref__get: {
+        parameters: {
+            query?: {
+                /** @description text: the words `evo-agents hub ops` prints, as {text}, instead of the answer */
+                render?: "text" | null;
+            };
+            header?: never;
+            path: {
+                project: string;
+                /** @description the incident, OPS-<n> */
+                ref: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OpsIncident"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    ack_incident_v1_x_ops__project__incidents__ref__ack_post: {
+        parameters: {
+            query?: {
+                /** @description text: the words `evo-agents hub ops` prints, as {text}, instead of the answer */
+                render?: "text" | null;
+            };
+            header?: never;
+            path: {
+                project: string;
+                /** @description the incident, OPS-<n> */
+                ref: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["OpsAckIn"] | null;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OpsIncident"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    note_incident_v1_x_ops__project__incidents__ref__notes_post: {
+        parameters: {
+            query?: {
+                /** @description text: the words `evo-agents hub ops` prints, as {text}, instead of the answer */
+                render?: "text" | null;
+            };
+            header?: never;
+            path: {
+                project: string;
+                /** @description the incident, OPS-<n> */
+                ref: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OpsNoteIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OpsIncident"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    resolve_incident_v1_x_ops__project__incidents__ref__resolve_post: {
+        parameters: {
+            query?: {
+                /** @description text: the words `evo-agents hub ops` prints, as {text}, instead of the answer */
+                render?: "text" | null;
+            };
+            header?: never;
+            path: {
+                project: string;
+                /** @description the incident, OPS-<n> */
+                ref: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["OpsAckIn"] | null;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OpsIncident"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    list_sites_v1_x_ops__project__sites_get: {
+        parameters: {
+            query?: {
+                /** @description text: the words `evo-agents hub ops` prints, as {text}, instead of the answer */
+                render?: "text" | null;
+            };
+            header?: never;
+            path: {
+                project: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OpsSite"][];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    site_token_v1_x_ops__project__sites__site__token_get: {
+        parameters: {
+            query?: {
+                /** @description text: the words `evo-agents hub ops` prints, as {text}, instead of the answer */
+                render?: "text" | null;
+            };
+            header?: never;
+            path: {
+                project: string;
+                /** @description the site's code */
+                site: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OpsSiteToken"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
     daily_v1_x_pm__project__daily_get: {
         parameters: {
             query?: {
@@ -100531,7 +101503,7 @@ export interface operations {
             header?: never;
             path: {
                 project: string;
-                /** @description the pool's name, 1 to 40 characters */
+                /** @description the pool's name, 1 to 40 characters; default:LOGIN names the caller's Default pool */
                 pool: string;
             };
             cookie?: never;
@@ -100600,7 +101572,7 @@ export interface operations {
             header?: never;
             path: {
                 project: string;
-                /** @description the pool's name, 1 to 40 characters */
+                /** @description the pool's name, 1 to 40 characters; default:LOGIN names the caller's Default pool */
                 pool: string;
             };
             cookie?: never;
@@ -100667,7 +101639,7 @@ export interface operations {
             header?: never;
             path: {
                 project: string;
-                /** @description the pool's name, 1 to 40 characters */
+                /** @description the pool's name, 1 to 40 characters; default:LOGIN names the caller's Default pool */
                 pool: string;
             };
             cookie?: never;
@@ -100740,7 +101712,7 @@ export interface operations {
             header?: never;
             path: {
                 project: string;
-                /** @description the pool's name, 1 to 40 characters */
+                /** @description the pool's name, 1 to 40 characters; default:LOGIN names the caller's Default pool */
                 pool: string;
             };
             cookie?: never;
@@ -100813,7 +101785,7 @@ export interface operations {
             header?: never;
             path: {
                 project: string;
-                /** @description the pool's name, 1 to 40 characters */
+                /** @description the pool's name, 1 to 40 characters; default:LOGIN names the caller's Default pool */
                 pool: string;
                 secret_id: number;
             };

@@ -30,6 +30,7 @@ def upgrade() -> None:
     op.add_column(POOLS, sa.Column("cooldown_seconds", sa.Integer(), server_default="3600", nullable=False))
     op.add_column(POOLS, sa.Column("failover", sa.Boolean(), server_default=sa.true(), nullable=False))
     op.add_column(POOLS, sa.Column("max_failovers", sa.Integer(), server_default="3", nullable=False))
+    op.add_column(POOLS, sa.Column("updated_at", sa.DateTime(timezone=True), nullable=True))
     op.create_foreign_key(f"{POOLS}_owner_id_fkey", POOLS, "users", ["owner_id"], ["id"], ondelete="CASCADE")
     op.create_check_constraint(
         f"{POOLS}_cooldown_check", POOLS, col("cooldown_seconds").between(MIN_COOLDOWN_SECONDS, MAX_COOLDOWN_SECONDS)
@@ -50,10 +51,19 @@ def upgrade() -> None:
 
 
 def _backfill() -> None:
-    policies = sa.table("account_policies", col("owner_id"), col("project_id"), *(col(c) for c in COPIED))
+    policies = sa.table(
+        "account_policies", col("owner_id"), col("project_id"), col("updated_at"), *(col(c) for c in COPIED)
+    )
     users = sa.table("users", col("id"), col("login"))
     pools = sa.table(
-        POOLS, col("project_id"), col("owner_id"), col("is_default"), col("name"), col("created_by"), *map(col, COPIED)
+        POOLS,
+        col("project_id"),
+        col("owner_id"),
+        col("is_default"),
+        col("name"),
+        col("created_by"),
+        col("updated_at"),
+        *map(col, COPIED),
     )
     rows = sa.select(
         policies.c.project_id,
@@ -61,9 +71,10 @@ def _backfill() -> None:
         sa.true(),
         sa.literal(DEFAULT_PREFIX) + users.c.login,
         policies.c.owner_id,
+        policies.c.updated_at,
         *(policies.c[c] for c in COPIED),
     ).join_from(policies, users, users.c.id == policies.c.owner_id)
-    names = ["project_id", "owner_id", "is_default", "name", "created_by", *COPIED]
+    names = ["project_id", "owner_id", "is_default", "name", "created_by", "updated_at", *COPIED]
     op.execute(pg_insert(pools).from_select(names, rows).on_conflict_do_nothing())
 
 
@@ -76,5 +87,5 @@ def downgrade() -> None:
     op.drop_constraint(f"{POOLS}_failovers_check", POOLS, type_="check")
     op.drop_constraint(f"{POOLS}_cooldown_check", POOLS, type_="check")
     op.drop_constraint(f"{POOLS}_owner_id_fkey", POOLS, type_="foreignkey")
-    for name in ("max_failovers", "failover", "cooldown_seconds", "is_default", "owner_id"):
+    for name in ("updated_at", "max_failovers", "failover", "cooldown_seconds", "is_default", "owner_id"):
         op.drop_column(POOLS, name)

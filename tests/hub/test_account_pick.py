@@ -1,8 +1,11 @@
+import asyncio
 from collections import Counter
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
+from types import SimpleNamespace
 
-from evo_agents.hub.accounts import STRIDE, Candidate, account_state, pick
+from evo_agents.hub.accounts import DEFAULT_POLICY, STRIDE, Candidate, account_state, pick
+from evo_agents.hub.server.accounts.service import choice
 
 
 def runs(candidates: list[Candidate], strategy: str, count: int) -> list[str]:
@@ -68,3 +71,33 @@ def test_the_state_of_an_account():
     assert account_state(None, later, None, now) == "cooling"
     assert account_state(earlier, later, None, now) == "paused"
     assert account_state(earlier, None, earlier, now) == "expired"
+
+
+def test_a_members_own_account_follows_their_default_pool_an_agents_pool_its_own_and_an_agents_account_the_default(
+    monkeypatch,
+):
+    member = {**DEFAULT_POLICY, "strategy": "fill-first", "cooldown_seconds": 600}
+    pooled = {**DEFAULT_POLICY, "failover": False, "max_failovers": 0}
+    asked: list[tuple] = []
+
+    async def account_policy(conn, owner_id, project_id):
+        asked.append(("default_pool", owner_id, project_id))
+        return dict(member)
+
+    async def pool_policy(conn, pool_id):
+        asked.append(("pool", pool_id))
+        return dict(pooled)
+
+    monkeypatch.setattr(choice.repository, "account_policy", account_policy)
+    monkeypatch.setattr(choice.repository, "pool_policy", pool_policy)
+    run = SimpleNamespace(id=1, owner_id=7, project_id=3, account_pool_id=11, curator=None)
+
+    def secret(**extra):
+        return SimpleNamespace(**{"id": 1, "name": "claude-a", "agent": None, **extra})
+
+    assert asyncio.run(choice._policy_of(None, run, secret())) == member
+    assert asyncio.run(choice._policy_of(None, run, secret(pool="main"))) == pooled
+    assert asyncio.run(choice._policy_of(None, run, secret(agent="auditor"))) == DEFAULT_POLICY
+    assert asked == [("default_pool", 7, 3), ("pool", 11)]
+    assert choice._whose(secret(pool="main")) == "the pool's"
+    assert choice._whose(secret(agent="auditor")) == "the default"

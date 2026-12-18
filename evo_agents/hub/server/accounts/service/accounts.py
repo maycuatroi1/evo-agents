@@ -237,7 +237,7 @@ async def put_policy(engine: AsyncEngine, user: Principal, project: str, body: A
         if not holds(access.role, "writer"):
             role = access.role or "no role"
             raise Forbidden(f"a policy for project {project} needs the writer role on it; you hold {role}")
-        await repository.put_policy(conn, user.user_id, access.project_id, body.model_dump())
+        await repository.put_policy(conn, (user.user_id, user.login), access.project_id, body.model_dump())
         await audit.record(
             conn,
             actor_id=user.user_id,

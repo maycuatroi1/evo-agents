@@ -181,6 +181,10 @@ def _id(choice: Choice) -> int | None:
     return choice.secret.id if choice.secret is not None else None
 
 
+def _whose(secret: Secret) -> str:
+    return "the pool's" if getattr(secret, "pool", None) is not None else "the default"
+
+
 def _why_not(how: str | None, policy: dict, failovers: int, whose: str = "its owner's") -> str | None:
     if how == "manual":
         return "its account was picked by hand"
@@ -214,7 +218,7 @@ async def fail_over(
     others = [s for s in own if s.id != current]
     if failovers and taken != current and taken in {s.id for s in others}:
         return Failover(next(s for s in others if s.id == taken), failovers, until)
-    why = _why_not(how, policy, failovers, "the default" if owned else "its owner's")
+    why = _why_not(how, policy, failovers, _whose(held) if owned else "its owner's")
     if why is None:
         for tier_how, tier in _tiers(others, run.curator is not None and not owned):
             ready = [s for s in tier if not states[s.id].paused and states[s.id].cooling_until is None]
