@@ -151,7 +151,7 @@ def test_the_eval_returns_per_question_series_of_a_method_in_question_order():
             question=NS(id=qid),
             skipped=skipped,
             hit=lambda k, w=within: bool(w),
-            recall=lambda k, w=within, n=len(ranks): len(w) / n,
+            recall=lambda k, w=within, all_ranks=tuple(ranks): len(w) / len(all_ranks),
             tokens=tokens,
             ms=ms,
         )
