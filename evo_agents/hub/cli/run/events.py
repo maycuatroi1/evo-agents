@@ -23,6 +23,8 @@ RECONNECTS = 5
 BACKOFF_SECONDS = (1, 2, 4, 8, 15)
 RETRIED_STATUSES = frozenset({502, 503, 504})  # a proxy in front of a hub that restarts: worth another try
 RAW_CHARS = 300
+HUB_CUT_NOTE = "[cut by the hub:"  # the start of the note the hub writes into a body it cut
+HUB_CUT_MARK = "[cut by the hub]"
 
 KIND_LABELS = {
     "agent_message_chunk": "agent",
@@ -77,6 +79,8 @@ def format_event(event: dict) -> str:
     kind = str(event.get("kind"))
     prefix = f"{event.get('seq', '?'):>5} {clock(event.get('at'))} {KIND_LABELS.get(kind, kind):<{LABEL_WIDTH}} "
     lines = event_text(event).splitlines() or [""]
+    if event.get("truncated") is True and not any(HUB_CUT_NOTE in line for line in lines):
+        lines[-1] += f" {HUB_CUT_MARK}" if lines[-1] else HUB_CUT_MARK
     indent = " " * len(prefix)
     return (prefix + lines[0]).rstrip() + "".join(f"\n{indent}{line}".rstrip() for line in lines[1:])
 

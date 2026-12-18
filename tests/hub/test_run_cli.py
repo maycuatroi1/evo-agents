@@ -203,6 +203,26 @@ def test_an_event_is_one_line_with_seq_time_kind_and_text():
     assert len(line) == len("    7 --:--:-- output  ") + events.RAW_CHARS
 
 
+def test_a_hub_truncated_event_is_marked_once_and_other_lines_stay_as_they_are():
+    mark = events.HUB_CUT_MARK
+    tool = {"seq": 6, "at": AT, "kind": "tool_call", "body": {"title": "Bash: pytest -q", "status": "pending"}}
+    assert format_event({**tool, "truncated": True}) == format_event(tool) + f" {mark}"
+    assert format_event({**tool, "truncated": False}) == format_event(tool)
+    nested = {"seq": 7, "at": AT, "kind": "tool_call_update", "body": {"rawInput": {"a": {"b": "\u00e9" * 400}}}}
+    marked = format_event({**nested, "truncated": True})
+    assert marked.endswith(f"... {mark}") and marked.count(mark) == 1
+    assert format_event({**nested, "truncated": False}) == format_event(nested)
+    assert format_event({**nested, "truncated": False}).endswith("...")
+    multi = {"seq": 8, "at": AT, "kind": "agent_message_chunk", "body": {"text": "one\ntwo"}, "truncated": True}
+    assert format_event(multi).endswith(f"\n{' ' * 23}two {mark}")
+    dots = {**multi, "body": {"text": "wait\u2026 and... more"}, "truncated": False}
+    assert format_event(dots) == "    8 02:12:03 agent   wait\u2026 and... more"
+    already = {**multi, "body": {"text": "tail\n[cut by the hub: the event was over 65536 bytes]"}}
+    assert mark not in format_event(already)
+    empty = {**multi, "body": {"text": ""}}
+    assert format_event(empty).endswith(f"agent   {mark}")
+
+
 def sse(*messages: dict, end: dict | None = None) -> list[bytes]:
     lines = [b": ping\n", b"\n"]
     for message in messages:
@@ -1473,3 +1493,12 @@ def test_no_run_command_picks_the_machine(command, flag, monkeypatch, capsys):
     with pytest.raises(SystemExit) as refused:
         main(["hub", "run", command, *args, flag, "x"])
     assert refused.value.code == 2 and f"unrecognized arguments: {flag}" in capsys.readouterr().err
+
+
+def test_follow_prints_the_cut_mark_of_a_truncated_event(capsys):
+    cut = {**chunk(1), "truncated": True}
+    streams = FakeStreams(sse(cut, chunk(2), end={"state": "done", "last_seq": 2}))
+    follow(Hub(HUB_URL, "evh_test"), "demo", 12, opener=streams, sleep=lambda _: None)
+    first, second = capsys.readouterr().out.splitlines()
+    assert first.endswith(f"chunk 1 {events.HUB_CUT_MARK}")
+    assert second.endswith("chunk 2")
