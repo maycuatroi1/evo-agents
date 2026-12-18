@@ -36,8 +36,8 @@ def account_events(db, run_id: int) -> list[dict]:
 
 
 def a_daemon(client, hub, *, features=(runs.LIMIT_WAITS,)) -> dict:
-    worker = worker_of(client, hub["owner"], "mac-mini")
-    beat(client, worker, features=list(features))
+    worker = worker_of(client, hub["owner"], "mac-mini") | {"features": list(features)}
+    beat(client, worker, features=worker["features"])
     return worker
 
 
@@ -111,6 +111,40 @@ def test_a_step_run_does_not_wait(client, hub, hub_db):
     cool(hub_db, "claude-c", 90)
     answer = answer_of(client, worker, run_id, lease_of(client, worker, run_id))
     assert answer["action"] == "stop" and waits_of(hub_db, run_id) == []
+
+
+def task_run(client, headers, worker: dict) -> int:
+    beat(client, worker, features=worker["features"], run_kinds=list(runs.RUN_KINDS))
+    body = {"task": "Draft three taglines for the spring campaign of lumen-studio."}
+    response = client.post(f"/v1/projects/{credentials_api.PROJECT}/task-runs", json=body, headers=headers)
+    assert response.status_code == 201, response.text
+    run = claim(client, worker)
+    assert run["id"] == response.json()["task_id"] and run["kind"] == "task"
+    return run["id"]
+
+
+def test_a_task_run_with_no_account_ready_waits_when_its_daemon_says_task_limit_waits(client, hub, hub_db):
+    three(client, hub["owner"])
+    worker = a_daemon(client, hub, features=(runs.LIMIT_WAITS, runs.TASK_LIMIT_WAITS))
+    run_id = task_run(client, hub["owner"], worker)
+    cool(hub_db, "claude-b", 30)
+    cool(hub_db, "claude-c", 90)
+    answer = answer_of(client, worker, run_id, lease_of(client, worker, run_id))
+    assert answer["action"] == "wait" and answer["reason"] == f"no other account for {VAR} is ready"
+    ((decision_id, state, wake_at),) = waits_of(hub_db, run_id)
+    assert answer["decision_id"] == decision_id and state == "open"
+    assert wake_at == account_row(hub_db, "claude-b")[0]
+
+
+def test_a_task_run_on_a_daemon_with_limit_waits_alone_gets_stop(client, hub, hub_db):
+    three(client, hub["owner"])
+    worker = a_daemon(client, hub)
+    run_id = task_run(client, hub["owner"], worker)
+    cool(hub_db, "claude-b", 30)
+    cool(hub_db, "claude-c", 90)
+    answer = answer_of(client, worker, run_id, lease_of(client, worker, run_id))
+    assert answer["action"] == "stop" and answer.get("decision_id") is None
+    assert waits_of(hub_db, run_id) == []
 
 
 def test_another_account_ready_still_fails_over(client, hub, hub_db):

@@ -184,7 +184,7 @@ class Limits:
         from evo_agents.worker.runner.decisions import note_decision  # it imports the hub client: imported when used
 
         decision_id = answer.get("decision_id")
-        if not run_kinds.of(self.run.spec.get("kind")).waits or not isinstance(decision_id, int):
+        if not run_kinds.of(self.run.spec.get("kind")).parks or not isinstance(decision_id, int):
             return None
         note_decision(self.run.daemon.home, self.run.id, decision_id)
         self.run.note(

@@ -486,13 +486,14 @@ runs' usage.
 
 ### Waiting for an account
 
-A plan or chat run whose account hits its usage limit when no other account is ready does not fail: it waits for one,
-holding no worker, and goes on in the same session. The hub answers the worker's `rejected` report with `wait` instead
-of `stop` when all of these hold:
+A plan, chat or task run whose account hits its usage limit when no other account is ready does not fail: it waits for
+one, holding no worker, and goes on in the same session. The hub answers the worker's `rejected` report with `wait`
+instead of `stop` when all of these hold:
 
-- the run is a plan or chat run, whose agent can wait (`evo-agents worker wait`);
-- the worker's daemon names `limit_waits` in its heartbeat's features (a daemon of an older release gets `stop`, as
-  before);
+- the run is a plan, chat or task run, a kind whose run parks and resumes in its session; a task run's plugin sees it
+  parked, not failed, and hands no new task for the same work in the meantime;
+- the worker's daemon names `limit_waits` in its heartbeat's features, and `task_limit_waits` for a task run (a daemon
+  of an older release gets `stop`, as before);
 - the run wakes within 7 days (`runs.MAX_WAIT_DAYS`);
 - the run has room for one more open decision (and, for a chat run, its thread and its person for one more wait).
 
