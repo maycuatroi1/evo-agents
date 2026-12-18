@@ -430,7 +430,7 @@ The routes are the member's own, a hub admin included, and never carry a value:
   `cooling`, `paused` or `expired`), and its figures (`evo_agents/hub/server/accounts/service/views.py`): the last usage a run's
   CLI reported (`last_usage`, `last_usage_at`), the runs that took it in the last 24 hours and 7 days (`runs_24h`,
   `runs_7d`: a run took it at its first lease of it) and their estimated cost in USD from their usage (`cost_24h_usd`,
-  `cost_7d_usd`: a run that failed over counts with each account it took), and the runs a worker holds with it now
+  `cost_7d_usd`: a run counts once, on the model account that served it), and the runs a worker holds with it now
   (`held_by`); `GET /v1/accounts/{name}` gives one of them, 404 for a name that is not the caller's;
 - `PATCH /v1/accounts/{name}` with `weight`, `priority` or `paused`: 404 for a name that is not the caller's; audit
   `account.set` names the secret by id;
@@ -448,10 +448,16 @@ Each account has a **provider** and a **category**, read from its variable by a 
 `gitlab`, `GITHUB_*` and `GH_TOKEN` are `github`, `NOTION_*` is `notion`, `LARK_*` and `FEISHU_*` are `lark`, a variable
 ending in `_SSH_KEY` or starting with `SSH_` is `ssh`, and any other variable is `other`; all of these are category
 `service`. `GET /v1/accounts` and `GET /v1/accounts/{name}` carry both, and so do `account list --json` and
-`account show --json`; `account list` prints the provider in its own column. Only a `model` account has a cost: a run's
-cost (its usage, as above) is counted on the model accounts the run took, and `cost_24h_usd` and `cost_7d_usd` are null
-for a `service` account, which `account list` shows as `-` and `account show` leaves out; a run that took a Claude
-account and a GitLab token costs the Claude account alone. `runs_24h` and `runs_7d` count for every account.
+`account show --json`; `account list` prints the provider in its own column. Only a `model` account has a cost, and a
+run's cost (its usage, as above) counts exactly once, on the one model account that served the run's runtime
+(`evo_agents/hub/server/accounts/repository/views.py`, `served`): its gateway lease when it ran through the model
+gateway, else the account of a variable its runtime reads (`CLAUDE_CODE_OAUTH_TOKEN` or `ANTHROPIC_API_KEY` for
+`claude-code`, `OPENAI_API_KEY` for `codex`), else any model account it took; among those the last lease wins, so a run
+that failed over costs the account it ended on. A run that took a Claude account, an `OPENAI_API_KEY` and a GitHub
+token costs the Claude account alone, and the sum of `cost_7d_usd` over every account is the cost of the runs that took
+a model account in 7 days. `cost_24h_usd` and `cost_7d_usd` are null for a `service` account, which `account list`
+shows as `-` and `account show` leaves out, and its `cost_by_principal` rows carry runs with a cost of 0. The same rule
+holds for an agent's accounts and for a share's rows per member. `runs_24h` and `runs_7d` count for every account.
 
 The web's Accounts page (a tab of Credentials, in the avatar menu, next to Secrets) shows the same and edits weight, priority, pause and each
 project's policy; the run page shows the run's accounts and their failovers. Under the row of each Claude account, and

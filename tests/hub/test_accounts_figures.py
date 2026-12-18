@@ -148,3 +148,69 @@ def test_a_run_shows_its_account_and_each_failover_by_name_to_its_owner_alone(cl
         assert refused.status_code in (403, 404)
     assert "who dispatched run" in run_accounts(client, hub["other"], run_id).text
     assert run_accounts(client, hub["owner"], 999_999).status_code == 404
+
+
+def test_run_cost_counts_once_on_model_account(client, hub, hub_db):
+    for name in ("claude-a", "claude-b"):
+        env_secret(client, hub["owner"], name, VAR, sample(f"{name}-"))
+    env_secret(client, hub["owner"], "openai-a", "OPENAI_API_KEY", sample("openai-a-"))
+    env_secret(client, hub["owner"], "github-a", "GH_TOKEN", sample("github-a-"))
+    account_pool(client, "claude-a", "claude-b", "openai-a")
+    worker = worker_of(client, hub["owner"], "mac-mini", slots=3)
+
+    once = run_on(client, hub["owner"], worker, "evo-agents")
+    names = {lease["name"] for lease in leased(client, worker, once)["leases"]}
+    assert names >= {pooled("openai-a"), "github-a"}
+    first = account_of(client, worker, once)
+    assert report(client, worker, once, "failed", error="done").status_code == 200
+    cost(hub_db, once, 0.75)
+
+    moved = run_on(client, hub["owner"], worker, "evo-agents")
+    before = account_of(client, worker, moved)
+    answer_of(client, worker, moved, lease_of(client, worker, moved), resets_at=RESET.isoformat())
+    after = account_of(client, worker, moved)
+    assert {before, after} == {"claude-a", "claude-b"}
+    assert report(client, worker, moved, "failed", error="done").status_code == 200
+    cost(hub_db, moved, 2.0)
+
+    found = by_name(accounts(client, hub["owner"]))
+    expected = {"claude-a": 0.0, "claude-b": 0.0}
+    expected[first] += 0.75
+    expected[after] += 2.0
+    for name, usd in expected.items():
+        assert (found[name]["runs_7d"], found[name]["cost_24h_usd"], found[name]["cost_7d_usd"]) == (
+            1 + (name == first),
+            usd,
+            usd,
+        )
+    openai, github = found["openai-a"], found["github-a"]
+    assert (openai["category"], openai["runs_7d"], openai["cost_7d_usd"]) == ("model", 2, 0)
+    assert [row["cost_7d_usd"] for row in openai["cost_by_principal"]] == [0]
+    assert (github["category"], github["runs_7d"], github["cost_7d_usd"]) == ("service", 2, None)
+    assert sum(account["cost_7d_usd"] or 0 for account in found.values()) == 2.75
+    by_member = [row["cost_7d_usd"] for account in found.values() for row in account["cost_by_principal"]]
+    assert sum(by_member) == 2.75
+
+
+def test_service_secret_has_no_cost_by_principal(client, hub, hub_db):
+    env_secret(client, hub["owner"], "claude-a", VAR, sample("claude-a-"))
+    env_secret(client, hub["owner"], "github-a", "GH_TOKEN", sample("github-a-"))
+    account_pool(client, "claude-a")
+    worker = worker_of(client, hub["owner"], "mac-mini")
+    run = run_on(client, hub["owner"], worker, "evo-agents")
+    assert {lease["name"] for lease in leased(client, worker, run)["leases"]} >= {pooled("claude-a"), "github-a"}
+    assert report(client, worker, run, "failed", error="done").status_code == 200
+    cost(hub_db, run, 0.5)
+
+    github = client.get("/v1/accounts/github-a", headers=hub["owner"]).json()
+    assert (github["category"], github["runs_7d"], github["cost_24h_usd"], github["cost_7d_usd"]) == (
+        "service",
+        1,
+        None,
+        None,
+    )
+    (row,) = github["cost_by_principal"]
+    assert (row["runs_7d"], row["runs_month"]) == (1, 1)
+    assert (row["cost_24h_usd"], row["cost_7d_usd"], row["cost_month_usd"]) == (0, 0, 0)
+    (row,) = client.get("/v1/accounts/claude-a", headers=hub["owner"]).json()["cost_by_principal"]
+    assert (row["cost_24h_usd"], row["cost_7d_usd"], row["cost_month_usd"]) == (0.5, 0.5, 0.5)

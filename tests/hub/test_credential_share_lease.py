@@ -412,17 +412,17 @@ def test_credential_share_cost_by_principal_the_owner_sees_every_row_a_grantee_t
         "runs_24h": 1,
         "runs_7d": 1,
         "runs_month": 1,
-        "cost_24h_usd": 1.25,
-        "cost_7d_usd": 1.25,
-        "cost_month_usd": 1.25,
+        "cost_24h_usd": 0,
+        "cost_7d_usd": 0,
+        "cost_month_usd": 0,
     }
-    assert rows[OWNER]["cost_month_usd"] == 2.5
+    assert (rows[OWNER]["runs_month"], rows[OWNER]["cost_month_usd"]) == (1, 0)
     assert owner_view.json()["runs_7d"] == 2
     grantee_view = client.get(f"/v1/accounts/team-key?owner={OWNER}", headers=hub["other"])
     assert grantee_view.status_code == 200, grantee_view.text
     seen = grantee_view.json()
     assert [row["principal"] for row in seen["cost_by_principal"]] == [OTHER]
-    assert seen["cost_by_principal"][0]["cost_7d_usd"] == 1.25
+    assert seen["cost_by_principal"][0]["cost_7d_usd"] == 0
     assert seen["runs_7d"] == 1 and seen["cost_7d_usd"] is None
     assert [run["run_id"] for run in seen["held_by"]] == [theirs]
     assert [item["id"] for item in seen["shares"]] == [shared["share"]] and seen["workers"] == []

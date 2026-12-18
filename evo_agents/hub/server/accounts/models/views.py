@@ -16,6 +16,11 @@ from evo_agents.hub.server.errors import ErrorBody
 REFUSALS: dict[int | str, dict[str, Any]] = {403: {"model": ErrorBody}, 404: {"model": ErrorBody}}
 DAY, WEEK = timedelta(days=1), timedelta(days=7)
 TAKEN_BY = ("secret", GATEWAY)
+RUNTIME_MODEL_VARS: dict[str, tuple[str, ...]] = {
+    "claude-code": ("CLAUDE_CODE_OAUTH_TOKEN", "ANTHROPIC_API_KEY"),
+    "codex": ("OPENAI_API_KEY",),
+    "opencode": ("ANTHROPIC_API_KEY", "OPENAI_API_KEY"),
+}
 MAX_SWITCHES = 50
 
 
