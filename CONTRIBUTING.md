@@ -38,7 +38,10 @@ Before you merge into main, run `python scripts/drift_check.py --fix` as well. T
 this command runs what turns a tag red: the global tests (CLI contract, raw SQL, structure, comments, schema metadata,
 test hygiene), the tests of the modules you changed (against `--base`, `origin/main` by default) and an import of every
 module, in one `pytest -n auto` command that prints its time. It also prints how many modules were skipped at collection and how many cases were skipped for a missing
-Postgres (counts only; the exit code does not change). `--fix` writes the golden CLI contract again first.
+Postgres (counts only; the exit code does not change). `--fix` writes the golden CLI contract again first, and only
+when every distribution of `deploy/hub/core-plugins.txt` is installed at its pinned version and its core plugins load
+in this Python; otherwise it leaves the golden as it was and prints the `uv pip install --python ... --require-hashes
+-r deploy/hub/core-plugins.txt` command to run in this venv.
 
 Comments and docstrings follow [AGENTS.md](AGENTS.md#comments-and-docstrings). `python -m tests.comments check`
 holds each file to `tests/comments_baseline.json`, `python -m tests.comments report --json [PATH...]` counts comment

@@ -8,6 +8,7 @@ import argparse
 import ast
 import importlib
 import importlib.util
+import logging
 import os
 import subprocess
 import sys
@@ -24,6 +25,7 @@ WIDE_IMPORTERS = 30
 WORKER_MB = 1536
 RESERVED_MB = 1500
 GOLDEN = "tests/hub/golden/cli-contract.json"
+PINNED = "deploy/hub/core-plugins.txt"
 GLOBAL_TESTS = (
     "tests/hub/test_contract.py",
     "tests/test_no_raw_sql.py",
@@ -38,6 +40,8 @@ sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "scripts"))
 
 import drift_skips  # noqa: E402
+
+from evo_agents.plugins import core, core_install  # noqa: E402
 
 
 def git(*args: str) -> list[str]:
@@ -118,13 +122,80 @@ def workers() -> str:
     return str(fit) if fit < (os.cpu_count() or 1) else "auto"
 
 
+def _distribution(point) -> str | None:
+    dist = getattr(point, "dist", None)
+    return core_install.canonical(dist.name) if dist is not None else None
+
+
+def core_plugin_problems() -> list[str]:
+    pinned = core_install.read_pinned(ROOT / PINNED)
+    installed = core_install.installed_versions()
+    problems = []
+    for requirement in pinned:
+        have = installed.get(core_install.canonical(requirement.name))
+        if have is None:
+            problems.append(f"{requirement.name} {requirement.version} is not installed")
+        elif have != requirement.version:
+            problems.append(f"{requirement.name} {have} is installed, the pinned version is {requirement.version}")
+    names = {core_install.canonical(requirement.name) for requirement in pinned}
+    points = [point for point in core.entry_points(group=core.ENTRY_POINT_GROUP) if _distribution(point) in names]
+    declared = {_distribution(point) for point in points}
+    for requirement in pinned:
+        name = core_install.canonical(requirement.name)
+        if installed.get(name) is not None and name not in declared:
+            problems.append(f"{requirement.name} declares no core plugin entry point")
+    return problems + unloaded(points)
+
+
+def unloaded(points: list) -> list[str]:
+    logger = logging.getLogger(core.__name__)
+    disabled, logger.disabled = logger.disabled, True
+    try:
+        loaded = {(plugin.entry_point, plugin.value) for plugin in core.core_plugins()}
+    finally:
+        logger.disabled = disabled
+    return [
+        f"entry point {point.name} of {core_install.canonical(point.dist.name)} fails to load"
+        for point in points
+        if (point.name, point.value) not in loaded
+    ]
+
+
+def write_golden(text: str) -> None:
+    target = ROOT / GOLDEN
+    temp = None
+    try:
+        with tempfile.NamedTemporaryFile(
+            "w", encoding="utf-8", dir=target.parent, prefix=f".{target.name}.", suffix=".tmp", delete=False
+        ) as handle:
+            temp = Path(handle.name)
+            handle.write(text)
+        os.replace(temp, target)
+    except OSError as error:
+        raise RuntimeError(f"cannot write {GOLDEN}: {error.strerror or type(error).__name__}") from None
+    finally:
+        if temp is not None:
+            temp.unlink(missing_ok=True)
+
+
 def regenerate() -> None:
+    try:
+        problems = core_plugin_problems()
+    except core_install.InstallError as error:
+        raise RuntimeError(f"the golden cannot be regenerated: {error}") from None
+    if problems:
+        listed = "".join(f"\n  {problem}" for problem in problems)
+        raise RuntimeError(
+            f"the golden cannot be regenerated: the pinned core plugins do not all load in {sys.executable}{listed}\n"
+            f"install {PINNED} into this venv, then run drift_check again: "
+            f"uv pip install --python {sys.executable} --require-hashes -r {PINNED}"
+        )
     done = subprocess.run(
         [sys.executable, "-m", "evo_agents", "hub", "contract", "print"], cwd=ROOT, capture_output=True, text=True
     )
     if done.returncode:
-        raise RuntimeError(f"hub contract print failed: {done.stderr.strip()[-500:]}")
-    (ROOT / GOLDEN).write_text(done.stdout, encoding="utf-8")
+        raise RuntimeError(f"contract print failed with exit code {done.returncode}")
+    write_golden(done.stdout)
     print(f"drift_check: wrote {GOLDEN}")
 
 
@@ -153,7 +224,11 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     started = time.monotonic()
     if args.fix:
-        regenerate()
+        try:
+            regenerate()
+        except RuntimeError as error:
+            print(f"drift_check: {error}", file=sys.stderr)
+            return 1
     try:
         tests, files = selection(args.base)
     except RuntimeError as error:
