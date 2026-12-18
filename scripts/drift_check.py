@@ -11,6 +11,7 @@ import importlib.util
 import os
 import subprocess
 import sys
+import tempfile
 import time
 from pathlib import Path
 
@@ -34,6 +35,9 @@ GLOBAL_TESTS = (
 
 
 sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(ROOT / "scripts"))
+
+import drift_skips  # noqa: E402
 
 
 def git(*args: str) -> list[str]:
@@ -156,13 +160,19 @@ def main(argv: list[str] | None = None) -> int:
         print(f"drift_check: {error}; running the global tests only", file=sys.stderr)
         tests, files = list(GLOBAL_TESTS), []
     print(f"drift_check: {len(files)} changed files, {len(tests)} test files against {args.base}")
-    command = [sys.executable, "-m", "pytest", "-q", "-n", workers(), *tests]
-    pytest = subprocess.Popen(command, cwd=ROOT, env=os.environ.copy())
-    problems = import_problems()
-    for line in problems:
-        print(line, file=sys.stderr)
-    code = pytest.wait()
+    command = [sys.executable, "-m", "pytest", "-q", "-n", workers(), "-p", "drift_skips", *tests]
+    with tempfile.TemporaryDirectory() as scratch:
+        report = Path(scratch) / "skips.jsonl"
+        env = {**os.environ, drift_skips.REPORT_ENV: str(report)}
+        env["PYTHONPATH"] = os.pathsep.join(filter(None, [str(ROOT), str(ROOT / "scripts"), env.get("PYTHONPATH", "")]))
+        pytest = subprocess.Popen(command, cwd=ROOT, env=env)
+        problems = import_problems()
+        for line in problems:
+            print(line, file=sys.stderr)
+        code = pytest.wait()
+        counts = drift_skips.summarize(str(report))
     elapsed = time.monotonic() - started
+    print(drift_skips.describe(counts))
     print(f"drift_check: ran {elapsed:.0f} s ({'pytest passed' if code == 0 else f'pytest exit {code}'})")
     if elapsed > BUDGET_SECONDS:
         print(f"drift_check: WARNING over {BUDGET_SECONDS} s; cut what it selects", file=sys.stderr)
