@@ -65,3 +65,54 @@ def test_an_offline_worker_and_other_states_are_unchanged():
     assert "self-update updating," in describe(worker(ago(5), state="updating"), NOW)
     locked = {**worker(ago(5)), "version_locked": True}
     assert "version locked," in describe(locked, NOW)
+
+
+HUB = "c" * 40
+
+
+def row(state="current", commit=FIRST, nightly=HUB, status="online", **extra):
+    base = worker("", state=state, commit=commit, status=status)
+    return {**base, **({"nightly": {"commit": nightly}} if nightly is not None else {}), **extra}
+
+
+def test_differing_targets_show_both_sources_for_current_and_waiting():
+    assert "self-update current, daemon target aaaaaaa, hub nightly ccccccc," in describe(row(), NOW)
+    waiting = describe(row("waiting"), NOW)
+    assert "self-update waiting to aaaaaaa, daemon target aaaaaaa, hub nightly ccccccc," in waiting
+    assert "newer" not in waiting
+
+
+def test_a_draining_worker_shows_both_sources():
+    assert "hub nightly ccccccc" in describe(row(status="draining"), NOW)
+
+
+def test_equal_targets_print_as_before():
+    assert describe(row(nightly=FIRST), NOW) == describe(row(nightly=None), NOW)
+    assert "hub nightly" not in describe(row(nightly=FIRST), NOW)
+
+
+def test_a_shared_short_prefix_is_cut_longer_to_tell_the_builds_apart():
+    other = FIRST[:9] + "b" * 31
+    line = describe(row(nightly=other), NOW)
+    assert f"daemon target {FIRST[:10]}, hub nightly {other[:10]}," in line
+
+
+def test_a_missing_or_invalid_sha_prints_as_before():
+    for daemon, hub in (
+        (None, HUB),
+        (FIRST, None),
+        ("nightly", HUB),
+        (FIRST, "XYZ"),
+        (FIRST[:39], HUB),
+        (FIRST, "C" * 40),
+    ):
+        line = describe(row(commit=daemon, nightly=hub), NOW)
+        assert "hub nightly" not in line
+
+
+def test_offline_locked_and_unsupported_print_as_before():
+    assert "hub nightly" not in describe(row(status="offline"), NOW)
+    assert "hub nightly" not in describe(row(version_locked=True), NOW)
+    for state in ("updating", "failed", "unsupported"):
+        assert "hub nightly" not in describe(row(state), NOW)
+    assert "hub nightly" not in describe({**row(), "nightly": None}, NOW)
