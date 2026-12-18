@@ -785,7 +785,9 @@ def test_a_question_whose_module_became_a_package_is_remapped_to_its_core_or_ini
     assert commits.remapped == {"serve", "store"}
 
 
-def renamed_graph(ids: list[str], renames: list[list[str]]) -> kg_health_eval.GraphCommits:
+def renamed_graph(
+    ids: list[str], renames: list[list[str]], symbols: list[str] | None = None
+) -> kg_health_eval.GraphCommits:
     commit = {
         "id": "app:commit:" + "a" * 40,
         "kind": "Commit",
@@ -793,7 +795,8 @@ def renamed_graph(ids: list[str], renames: list[list[str]]) -> kg_health_eval.Gr
         "props": {"repo": "app", "sha": "a" * 40, "files": 1, "renames": renames},
     }
     files = [{"id": f"app:file:{i}", "kind": "File"} for i in ids]
-    return kg_health_eval.GraphCommits(FakeGraph([*files, commit], {}))
+    found = [{"id": f"symbol:app:{i}", "kind": "Symbol"} for i in symbols or []]
+    return kg_health_eval.GraphCommits(FakeGraph([*files, *found, commit], {}))
 
 
 def ask(commits: kg_health_eval.GraphCommits, path: str):
@@ -827,6 +830,37 @@ def test_a_rename_chain_ending_in_a_deleted_file_stays_stale_even_with_a_basenam
     commits = renamed_graph(["elsewhere/runs.py"], [["worker/runs.py", "worker/gone.py"]])
     kept, skipped = ask(commits, "worker/runs.py")
     assert kept == [] and len(skipped) == 1 and commits.remapped == set()
+
+
+def identifier_ask(commits: kg_health_eval.GraphCommits, path: str):
+    q = kg_health_eval.Question("q", "walk_ppr", "identifier", "demo", "app", (("app", path),))
+    return kg_health_eval.drop_stale([q], commits, "demo")
+
+
+def test_an_identifier_follows_its_live_symbol_rather_than_a_rename_to_another_file():
+    commits = renamed_graph(["pkg/core.py", "pkg/walk.py"], [["pkg/old.py", "pkg/core.py"]], ["pkg/walk.py::walk_ppr"])
+    kept, skipped = identifier_ask(commits, "pkg/old.py")
+    assert skipped == [] and kept[0].files == (("app", "pkg/walk.py"),)
+    assert commits.remapped == {"q"}
+
+
+def test_an_identifier_whose_rename_chain_ends_in_a_deleted_file_remaps_to_its_live_symbol_file():
+    commits = renamed_graph(["pkg/walk.py"], [["pkg/old.py", "pkg/gone.py"]], ["pkg/walk.py::walk_ppr"])
+    kept, skipped = identifier_ask(commits, "pkg/old.py")
+    assert skipped == [] and kept[0].files == (("app", "pkg/walk.py"),)
+
+
+def test_an_identifier_defined_in_two_files_or_none_follows_the_recorded_rename():
+    ids, renames = ["pkg/core.py", "pkg/walk.py", "pkg/other.py"], [["pkg/old.py", "pkg/core.py"]]
+    twice = renamed_graph(ids, renames, ["pkg/walk.py::walk_ppr", "pkg/other.py::walk_ppr"])
+    assert identifier_ask(twice, "pkg/old.py")[0][0].files == (("app", "pkg/core.py"),)
+    assert identifier_ask(renamed_graph(ids, renames), "pkg/old.py")[0][0].files == (("app", "pkg/core.py"),)
+
+
+def test_a_non_identifier_question_ignores_the_symbol_and_follows_the_rename():
+    commits = renamed_graph(["pkg/core.py", "pkg/walk.py"], [["pkg/old.py", "pkg/core.py"]], ["pkg/walk.py::walk_ppr"])
+    kept, _ = ask(commits, "pkg/old.py")
+    assert kept[0].files == (("app", "pkg/core.py"),)
 
 
 def test_a_moved_file_with_no_package_of_its_name_still_remaps_by_its_unique_basename():

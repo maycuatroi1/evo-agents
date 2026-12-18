@@ -152,13 +152,13 @@ class GraphCommits:
 
     def moved(self, repo: str, path: str, name: str | None) -> str | None:
         sources = list(dict.fromkeys([repo, *self.sources.get(repo, [])]))
-        followed = self.followed(repo, path, sources)
-        if followed is not None:
-            return followed or None
         if name:
             found = {p for source in sources for p in self.symbol_files.get((source, name), ())}
             if len(found) == 1:
                 return next(iter(found))
+        followed = self.followed(repo, path, sources)
+        if followed is not None:
+            return followed or None
         if path.endswith(".py"):
             package = path.removesuffix(".py")
             for base in ("core.py", "__init__.py"):
