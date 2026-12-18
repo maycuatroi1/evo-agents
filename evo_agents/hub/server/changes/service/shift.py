@@ -97,12 +97,19 @@ def unready_steps(body) -> list[tuple[str, str | None]]:
     return [(step_key(step, index), runs.unready_reason(body, step)) for index, step in enumerate(steps)]
 
 
-async def _run_wait(conn: AsyncConnection, project_id: int, change, held) -> str | None:
+async def _run_wait(conn: AsyncConnection, project_id: int, change, held, *, by_hand: bool) -> str | None:
     await lock_plan(conn, project_id, change.plan_id)
     activity = await plan_activity(conn, project_id, change.plan_id)
     judging = await store.judging(conn, project_id, change.plan_id)
     if activity.plan_run is not None or activity.steps or judging:
         return f"a run of its plan {change.plan_id} is still active: the night shift builds it once that run ends"
+    ended = None if by_hand else await store.owner_ended(conn, project_id, change.plan_id)
+    if ended is not None:
+        answer = f" on decision #{ended.decision_id}" if ended.decision_id is not None else ""
+        return (
+            f"its last Builder, run #{ended.run_id}, ended by its owner's answer{answer}: the night shift builds it "
+            f"again once its plan changes, or on Run plan"
+        )
     unready = unready_steps(held.body)
     if any(why is None for _, why in unready):
         return None
@@ -111,7 +118,7 @@ async def _run_wait(conn: AsyncConnection, project_id: int, change, held) -> str
     return f"its plan {change.plan_id} has no step ready to run ({shown}){last}"
 
 
-async def _build_wait(conn: AsyncConnection, due, gate, change, runtime: str, *, curator_app: bool):
+async def _build_wait(conn: AsyncConnection, due, gate, change, runtime: str, *, curator_app: bool, by_hand: bool):
     access = gate.access
     held = await plan_service.held(conn, access, change.plan_id)
     if held is None or not access.visible(held.label, plan_service.read_sink(access, None)):
@@ -125,7 +132,7 @@ async def _build_wait(conn: AsyncConnection, due, gate, change, runtime: str, *,
         why = await change_repos.ruleset_waits(conn, due.project_id, repos, curator_app=curator_app)
     elif forge is not None and forge.pushes_with_git_secret:
         why = await _git_secret_wait(conn, due, change)
-    why = why or await _run_wait(conn, due.project_id, change, held)
+    why = why or await _run_wait(conn, due.project_id, change, held, by_hand=by_hand)
     problems = [] if why else gate.duty.unfit(due.project, "plan", repos, runtime)
     if problems:
         why = f"{gate.duty.where} on duty cannot build it: {'; '.join(problems)}"
@@ -160,7 +167,9 @@ async def queue_builder(conn: AsyncConnection, due, gate, *, curator_app: bool, 
     runtime = builder.get("runtime") or curator.DEFAULT_RUNTIME
     skipped = []
     for change in planned:
-        held, why = await _build_wait(conn, due, gate, change, runtime, curator_app=curator_app)
+        held, why = await _build_wait(
+            conn, due, gate, change, runtime, curator_app=curator_app, by_hand=only is not None
+        )
         if held is not None:
             values = _run_values(
                 due,
