@@ -28,6 +28,8 @@ from evo_agents.kg.snapshot.core import SnapshotView
 
 SHARED_STATUS = "parsed"
 FULL_LINES = 5
+MAX_RESULTS = 25
+RANKER_LIMIT = 10
 CHAT_KINDS = frozenset({"ChatMessage", "ChatThread"})
 CHAT_LEAD = 3
 SEARCH_REACH = 2000
@@ -118,13 +120,14 @@ class KgSearch(Tool):
 
     def run(self, query: str, kinds: list | None = None, limit: int = 10, repo: str | None = None) -> tuple[str, dict]:
         store = self.store()
-        limit = max(1, min(int(limit), 25))
+        limit = max(1, min(int(limit), MAX_RESULTS))
         kinds = [kinds] if isinstance(kinds, str) else kinds
         repo = repo.strip() if isinstance(repo, str) and repo.strip() else None
         if self.session.plain:
             return self._plain_search(store, query, kinds, limit)
+        reach = MAX_RESULTS
         with phase("search"):
-            hits = self._search_hits(store, query, kinds, limit, repo)
+            hits = self._search_hits(store, query, kinds, reach, repo)
             stood: dict[str, list[str]] = {}
             if not kinds:
                 with phase("entities"):
@@ -135,23 +138,28 @@ class KgSearch(Tool):
                 hits = history_last(hits, query)
             with phase("mentions"):
                 results, via = with_mentions(
-                    store, [n for n in hits if not kinds or n["kind"] in kinds], limit, self.visibility, kinds
+                    store, [n for n in hits if not kinds or n["kind"] in kinds], reach, self.visibility, kinds
                 )
         if repo:
             results = [n for n in results if in_repo(n, repo)]
             via = {nid: reached for nid, reached in via.items() if any(n["id"] == nid for n in results)}
         direct = [n for n in results if n["id"] not in via]
-        matched = store.matched(
-            [n["id"] for n in direct], query, frozenset(n["id"] for n in direct if n["kind"] in SNIPPET_KINDS)
-        )
+        direct_ids = {n["id"] for n in direct}
         code: dict[str, list[int]] = {}
         if not kinds or "File" in kinds:
-            results, code = self._with_code(store, query, results, limit, repo)
+            results, code = self._with_code(store, query, results, reach, repo)
         terms = english_terms(query) if not kinds else []
         if terms and not names_step(results, query):
             with phase("search"), phase("terms"):
-                results = self._with_terms(store, query, terms, results, limit, repo)
-        results = spread_files(results)
+                results = self._with_terms(store, query, terms, results, reach, repo)
+        results = spread_files(results)[:limit]
+        direct = [n for n in results if n["id"] in direct_ids]
+        matched = store.matched(
+            [n["id"] for n in direct], query, frozenset(n["id"] for n in direct if n["kind"] in SNIPPET_KINDS)
+        )
+        kept = {n["id"] for n in results}
+        via = {nid: reached for nid, reached in via.items() if nid in kept}
+        code = {nid: found_lines for nid, found_lines in code.items() if nid in kept}
         explored = self._explore(store, results, hits, via)
         for reached in via.values():
             self.session.saw(reached["label"])
@@ -260,7 +268,9 @@ class KgSearch(Tool):
             if walk is not None:
                 ids = ppr.order(store, scored, walk, self.visibility)
             else:
-                ids = locate.arrange(store, query, scored, ranker=learned.ranker_for(self.session.rank), limit=limit)
+                ids = locate.arrange(
+                    store, query, scored, ranker=learned.ranker_for(self.session.rank), limit=RANKER_LIMIT
+                )
         if ids is None:
             return [i for i, _ in scored][: limit * 12]
         return ids[: max(limit * 4, 40)]

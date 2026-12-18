@@ -439,7 +439,10 @@ proposal alone. No member dispatches a run of
 it: the night shift alone does, at any hour, not only inside its window. Run plan on its page (`POST
 /v1/projects/{p}/curator/plans/{plan_id}/build`, a writer of the project) asks for its Builder now: the night shift's
 Builder in every other way, queued beside the night shift's other runs instead of after them, and refused (409 with
-why) while the night shift is paused, past its caps, or the change is not ready; audited as `curator.build_now`. Its
+why) while the night shift is paused, past its caps, or the change is not ready; audited as `curator.build_now`. A
+Builder its owner ended by choosing an option of a decision that ends the run (such as "end now, the step waits for the
+merge and deploy") is not queued again by the night shift until its plan changes (a step marked, a note written): the
+change keeps why it waits, naming the run and the decision, and Run plan builds it at once. Its
 agent holds no push credential: the daemon alone pushes, only the branch `curator/...`, and never a default branch
 whatever the plan says. On GitLab the push opens the merge request. An accepted proposal of a tier the charter plans
 that has no change yet, such as one of tier 2 accepted while that tier still recorded the answer alone, becomes its plan

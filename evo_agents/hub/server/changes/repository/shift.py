@@ -1,6 +1,6 @@
 """What the night shift's side of the Curator's changes (``evo_agents.hub.server.changes.service.shift``) reads and
 writes: the owner's git secret, the planned changes and the change waiting for its Judge, the judge runs of a plan
-still active, and the reason a planned change waits with."""
+still active, the last Builder its owner ended, and the reason a planned change waits with."""
 
 from __future__ import annotations
 
@@ -63,5 +63,38 @@ async def judge_waiting(conn: AsyncConnection, project_id: int):
         .where(c.c.project_id == project_id, c.c.state == "judge_pending")
         .order_by(c.c.id)
         .limit(1)
+    )
+    return (await conn.execute(query)).one_or_none()
+
+
+async def owner_ended(conn: AsyncConnection, project_id: int, plan_id: str):
+    r, p, d = tables.runs, tables.plans, tables.decisions
+    last = (
+        select(r.c.id, r.c.state, r.c.finish_requested_at, r.c.finished_at)
+        .where(
+            r.c.project_id == project_id,
+            r.c.plan_id == plan_id,
+            r.c.kind == "plan",
+            r.c.state.in_(runs.TERMINAL_STATES),
+        )
+        .order_by(r.c.id.desc())
+        .limit(1)
+        .subquery()
+    )
+    decision = (
+        select(d.c.id)
+        .where(d.c.run_id == last.c.id, d.c.state == "answered")
+        .order_by(d.c.answered_at.desc(), d.c.id.desc())
+        .limit(1)
+        .scalar_subquery()
+    )
+    query = (
+        select(last.c.id.label("run_id"), decision.label("decision_id"))
+        .join_from(last, p, (p.c.project_id == project_id) & (p.c.plan_id == plan_id))
+        .where(
+            last.c.state == "done",
+            last.c.finish_requested_at.is_not(None),
+            p.c.updated_at <= last.c.finished_at,
+        )
     )
     return (await conn.execute(query)).one_or_none()

@@ -768,9 +768,15 @@ shows it, or `n/a: why`:
 {"verify_commands": ["python -m pytest -q"], "summary": "...", "proofs": {"a4": "tests/hub/test_x.py::test_y", "a9": "n/a: no contract change"}}
 ```
 
-A result file without a proof for each criterion, or with one for a criterion the step does not name, fails the run
-and names what is missing. The proofs go to the hub with `review` or `done` and reach the plan's step when the run is
-done ([Proof of a step's criteria](hub.md#proof-of-a-steps-criteria)). A step that names no criterion takes none.
+Each proof is one string: when several tests prove a criterion, give one command that runs them all. A list of
+`"a4=VALUE"` strings or of objects with `id` and `proof` is read as the same proofs, and a criterion given a list of
+values is refused. A
+result file without a proof for each criterion, with one for a criterion the step does not name, or with a value that
+is not one string is refused with what is wrong (`"proofs" gives a4 a list of 2, not one string`). The worker then
+sends the agent back once, in the same session and the same worktree, with that error; when the result file it writes
+next is still refused, the run fails with the error, and nothing is committed or pushed. The proofs go to the hub with
+`review` or `done` and reach the plan's step when the run is done ([Proof of a step's
+criteria](hub.md#proof-of-a-steps-criteria)). A step that names no criterion takes none.
 
 A criterion whose words name a criterion of a use case (`UC ORD-1 ac2`) takes `output:FILE env: ENV`, FILE a file under
 `.evo-run/outputs/` of the run, or `URL env: ENV`, and nothing else; the hub records that use case criterion passed with
@@ -891,7 +897,7 @@ the way execute-plan does, and reports each through `evo-agents worker step`: th
 commands again in the repo's worktree, commits and pushes that repo's branch, and the hub writes the step
 `in_progress`, `done` with its evidence, or back to `pending`, as the member who dispatched the run. A run that ends
 `done` writes no step itself; one that fails, is cancelled, or is lost for the last time gives the steps it left
-`in_progress` back as `pending` with a note.
+`in_progress` back as `pending` with a note. A chat run an ask opened for a plan step (`--ref plan:ID/step:KEY`) does the same when it ends `done`, `failed` or `cancelled` and the step is still `in_progress`, unless a plan run or step run of the plan is active; the run a parked run is resumed from does not. The step is then `pending`, a ready step like any other, so `plan.stalled` is still written once per plan revision and run.
 
 The agent talks to the hub through four commands that use the worker's token and the run's id (`EVO_RUN_ID`), not a
 token of the owner's: `evo-agents worker step`, `ask`, `notify` and `plan`. Outside a run they refuse to run. A run its
