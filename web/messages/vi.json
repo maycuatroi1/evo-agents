@@ -3700,7 +3700,10 @@
       "workers": "Worker",
       "expires": "Hết hạn",
       "updated": "Ghi value lúc",
-      "actions": "Thao tác"
+      "actions": "Thao tác",
+      "runsOn": "Chạy trên",
+      "sharedWith": "Chia sẻ với",
+      "state": "Trạng thái"
     },
     "kind": {
       "env": "Biến môi trường",
@@ -3821,7 +3824,34 @@
       "failed": "Không xoá được secret {name}"
     },
     "forgeTarget": "<code>{prefix}</code>, chỉ hub dùng",
-    "hubOnly": "Chỉ hub"
+    "hubOnly": "Chỉ hub",
+    "state": {
+      "expired": "Đã hết hạn",
+      "endsSoon": "Sắp hết hạn",
+      "ready": "Sẵn sàng"
+    },
+    "pool": "Pool",
+    "poolTitle": "Pool worker {name}",
+    "notShared": "Chưa chia sẻ",
+    "everyone": "Mọi người",
+    "grantee": {
+      "user": "Thành viên {name}",
+      "unit": "Đơn vị {name} và cấp dưới",
+      "all": "Mọi người"
+    },
+    "groups": {
+      "personal": "Cá nhân",
+      "caption": "Secret của {name}"
+    },
+    "filters": {
+      "label": "Lọc secret",
+      "kind": "Loại",
+      "allKinds": "Mọi loại",
+      "project": "Dự án",
+      "allProjects": "Mọi dự án",
+      "needsValue": "Cần giá trị mới",
+      "none": "Không có secret nào khớp bộ lọc."
+    }
   },
   "org": {
     "title": "Sơ đồ tổ chức",
@@ -6193,6 +6223,41 @@
         "resume": "Chạy lại",
         "resumed": "Đã chạy lại account {name}",
         "resumeFailed": "Không chạy lại được {name}"
+      }
+    },
+    "access": {
+      "claudeTitle": "Gói Claude",
+      "claudeNone": "Chưa có gói Claude nào.",
+      "addClaude": "Đăng nhập Claude",
+      "keysTitle": "Khóa nhà cung cấp",
+      "keysNone": "Chưa có khóa nhà cung cấp nào.",
+      "addKey": "Thêm khóa nhà cung cấp",
+      "inUse": "Đang dùng",
+      "limited": "Hết hạn mức",
+      "percent": "{percent}%",
+      "stale": "Cũ",
+      "staleTitle": "Đọc lần cuối ngày {since}, đã hơn 7 ngày",
+      "sessionOf": "Hạn mức phiên của {name}",
+      "weeklyOf": "Hạn mức tuần của {name}",
+      "modelsLabel": "Xem {count, plural, other {# model}} của {name}",
+      "columns": {
+        "account": "Tài khoản",
+        "state": "Trạng thái",
+        "session": "Phiên",
+        "weekly": "Tuần",
+        "models": "Model",
+        "runs24h": "Run 24 giờ",
+        "runs7d": "Run 7 ngày",
+        "cost7d": "Chi phí 7 ngày",
+        "projects": "Dự án"
+      },
+      "drawer": {
+        "runtimes": "Mọi model chạy trên {runtimes}",
+        "search": "Tìm model",
+        "searchPlaceholder": "Tên model",
+        "clear": "Xóa tìm kiếm",
+        "count": "{count} trên {total}",
+        "none": "Không có model nào khớp."
       }
     }
   },

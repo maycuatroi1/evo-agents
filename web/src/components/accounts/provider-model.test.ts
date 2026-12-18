@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { inkOn, mergeRunnable, providerCards } from "./provider-cards";
+import { inkOn } from "./provider-cards";
 import {
   addModel,
   catalogMatches,
@@ -17,7 +17,6 @@ import {
   takenNames,
 } from "./provider-model";
 import type { CatalogProvider, ProviderAccount } from "./provider-queries";
-import type { Account } from "./queries";
 
 const entry = (id: string, group: string, extra: Partial<CatalogProvider> = {}): CatalogProvider => ({
   id,
@@ -182,69 +181,6 @@ describe("the host of a URL", () => {
   it("is null for a text that is no URL", () => {
     expect(hostOf("https://api.z.ai/api/v4")).toBe("api.z.ai");
     expect(hostOf("not a url")).toBeNull();
-  });
-});
-
-const account = (name: string, extra: Partial<Account>): Account => ({
-  name,
-  env_var: "CLAUDE_CODE_OAUTH_TOKEN",
-  provider: "claude",
-  category: "model",
-  auth: "token",
-  projects: ["demo"],
-  workers: [],
-  pools: [],
-  weight: 1,
-  priority: 0,
-  paused_at: null,
-  cooldown_until: null,
-  cooldown_reason: null,
-  last_leased_at: null,
-  expires_at: null,
-  state: "ready",
-  last_usage: null,
-  last_usage_at: null,
-  runs_24h: 0,
-  runs_7d: 0,
-  cost_24h_usd: 0,
-  cost_7d_usd: 0,
-  held_by: [],
-  shares: [],
-  cost_by_principal: [],
-  ...extra,
-});
-
-describe("the provider cards", () => {
-  it("put Claude first, then each provider by name, with the models of its provider accounts", () => {
-    const gateway = { provider: "glm", prefix: "glm", base_url_host: "api.z.ai", api_format: "openai", models: 1, status: "ok", reason: null } as const;
-    const cards = providerCards(
-      [
-        account("glm", { env_var: "gateway:glm", provider: "other", gateway }),
-        account("openai-key", { env_var: "OPENAI_API_KEY", provider: "openai" }),
-        account("claude-a", {}),
-        account("gitlab", { env_var: "GITLAB_TOKEN", provider: "gitlab", category: "service" }),
-      ],
-      [ACCOUNT],
-      CATALOG,
-    );
-    expect(cards.map((card) => [card.id, card.accounts.map((item) => item.name)])).toEqual([
-      ["claude", ["claude-a"]],
-      ["glm", ["glm"]],
-      ["openai", ["openai-key"]],
-    ]);
-    expect(cards[1].models).toEqual(["glm-5.3-flash"]);
-    expect(cards[1].keys.get("glm")?.base_url).toBe(ACCOUNT.base_url);
-  });
-});
-
-describe("the Models tab", () => {
-  it("merges the models of every project by name", () => {
-    const one = { model: "glm/glm-5.3-flash", prefix: "glm", runtimes: ["opencode"], accounts: ["glm"] };
-    const rows = mergeRunnable([
-      { project: "demo", models: [one] },
-      { project: "web", models: [{ ...one, runtimes: ["opencode", "claude-code"] }] },
-    ]);
-    expect(rows).toEqual([{ ...one, runtimes: ["opencode", "claude-code"], projects: ["demo", "web"] }]);
   });
 });
 

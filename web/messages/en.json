@@ -3700,7 +3700,10 @@
       "workers": "Workers",
       "expires": "Ends",
       "updated": "Value written",
-      "actions": "Actions"
+      "actions": "Actions",
+      "runsOn": "Runs on",
+      "sharedWith": "Shared with",
+      "state": "State"
     },
     "kind": {
       "env": "Variable",
@@ -3821,7 +3824,34 @@
       "failed": "Couldn't delete secret {name}"
     },
     "forgeTarget": "<code>{prefix}</code>, the hub alone",
-    "hubOnly": "The hub alone"
+    "hubOnly": "The hub alone",
+    "state": {
+      "expired": "Expired",
+      "endsSoon": "Ends soon",
+      "ready": "Ready"
+    },
+    "pool": "Pool",
+    "poolTitle": "Worker pool {name}",
+    "notShared": "Not shared",
+    "everyone": "Everyone",
+    "grantee": {
+      "user": "Member {name}",
+      "unit": "Unit {name} and below",
+      "all": "Everyone"
+    },
+    "groups": {
+      "personal": "Personal",
+      "caption": "Secrets of {name}"
+    },
+    "filters": {
+      "label": "Filter secrets",
+      "kind": "Kind",
+      "allKinds": "All kinds",
+      "project": "Project",
+      "allProjects": "All projects",
+      "needsValue": "Needs a value",
+      "none": "No secret matches these filters."
+    }
   },
   "org": {
     "title": "Org chart",
@@ -6193,6 +6223,41 @@
         "resume": "Resume",
         "resumed": "Account {name} resumed",
         "resumeFailed": "Could not resume {name}"
+      }
+    },
+    "access": {
+      "claudeTitle": "Claude subscriptions",
+      "claudeNone": "No Claude subscription yet.",
+      "addClaude": "Sign in to Claude",
+      "keysTitle": "Provider keys",
+      "keysNone": "No provider key yet.",
+      "addKey": "Add a provider key",
+      "inUse": "In use",
+      "limited": "Limited",
+      "percent": "{percent}%",
+      "stale": "Stale",
+      "staleTitle": "Last read on {since}, more than 7 days ago",
+      "sessionOf": "Session quota of {name}",
+      "weeklyOf": "Weekly quota of {name}",
+      "modelsLabel": "Show the {count, plural, one {# model} other {# models}} of {name}",
+      "columns": {
+        "account": "Account",
+        "state": "State",
+        "session": "Session",
+        "weekly": "Weekly",
+        "models": "Models",
+        "runs24h": "Runs 24 h",
+        "runs7d": "Runs 7 d",
+        "cost7d": "Cost 7 d",
+        "projects": "Projects"
+      },
+      "drawer": {
+        "runtimes": "Every model runs on {runtimes}",
+        "search": "Search models",
+        "searchPlaceholder": "Model name",
+        "clear": "Clear the search",
+        "count": "{count} of {total}",
+        "none": "No model matches."
       }
     }
   },

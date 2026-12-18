@@ -16,7 +16,7 @@ export function CredentialsView({ initialError }: { initialError: ApiErrorInfo |
   const secrets = useQuery({ ...secretsQuery(browserApi), enabled: adding });
   return (
     <>
-      <AccountsPage initialError={initialError} secretsPanel={<SecretsPage initialError={null} embedded />} onAddSecret={() => setAdding(true)} />
+      <AccountsPage initialError={initialError} secretsPanel={(panel) => <SecretsPage initialError={null} embedded {...panel} />} onAddSecret={() => setAdding(true)} />
       <SecretDialog open={adding} onOpenChange={setAdding} secret={null} taken={(secrets.data ?? []).map((secret) => secret.name)} onSaved={notify} />
     </>
   );
