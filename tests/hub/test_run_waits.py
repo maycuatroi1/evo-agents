@@ -1,6 +1,7 @@
 from datetime import UTC, datetime, timedelta
 
 import pytest
+import sqlalchemy as sa
 
 from tests.hub import live, pg
 
@@ -646,3 +647,97 @@ def test_waiting_on_names_the_step_an_event_a_time_a_merge_check_or_an_agent_and
         agent_wait["id"]: "agent_answer",
         question["id"]: None,
     }
+
+
+def finished_at(state: str):
+    return func.now() if state in ("done", "failed", "lost", "cancelled") else None
+
+
+def set_state(hub_db, run_id: int, state: str) -> None:
+    r = tables.runs
+    sql(hub_db, update(r).values(state=state, finished_at=finished_at(state)).where(r.c.id == run_id))
+
+
+def continued(hub_db, run_id: int, state: str, link: str = "resume_of_run_id", **values) -> int:
+    r = tables.runs
+    fixed = {link: run_id, "state": state, "finished_at": finished_at(state), "last_event_at": func.now()} | values
+    names = [c.name for c in r.c if c.name != "id" and c.name not in fixed]
+    source = select(
+        *[r.c[name] for name in names],
+        *[sa.literal(v) if isinstance(v, (str, int)) or v is None else v for v in fixed.values()],
+    ).where(r.c.id == run_id)
+    return sql(hub_db, insert(r).from_select([*names, *fixed], source).returning(r.c.id))[0][0]
+
+
+def an_agent_wait(client, hub, hub_db) -> tuple[int, int]:
+    worker, run, wait = a_waiting_run(client, hub, until=soon(2))
+    child = continued(hub_db, run["id"], "done")
+    set_state(hub_db, run["id"], "done")
+    d = tables.decisions
+    sql(hub_db, update(d).values(awaits_run_id=child).where(d.c.id == wait["id"]))
+    return child, wait["id"]
+
+
+def shown(client, hub, wait_id: int) -> dict:
+    one = decision(client, hub["owner"], wait_id)["waiting_on"]["agent_answer"]
+    response = client.get(f"/v1/projects/{PROJECT}/decisions", headers=hub["owner"])
+    assert response.status_code == 200, response.text
+    listed = next(item for item in response.json()["decisions"] if item["id"] == wait_id)
+    assert listed["waiting_on"]["agent_answer"] == one, "list and show agree"
+    return one
+
+
+def test_an_open_agent_answer_wait_shows_the_run_it_now_waits_on_down_a_chain_of_continuations(client, hub, hub_db):
+    child, wait_id = an_agent_wait(client, hub, hub_db)
+    before = shown(client, hub, wait_id)
+    assert (before["run"]["id"], before["run"]["state"]) == (child, "done")
+
+    first = continued(hub_db, child, "running")
+    seen = shown(client, hub, wait_id)
+    assert (seen["run"]["id"], seen["run"]["state"]) == (first, "running")
+    assert seen["last_activity_at"] is not None
+    assert (seen["handle"], seen["project"], seen["question"], seen["thread_id"]) == (
+        before["handle"],
+        before["project"],
+        before["question"],
+        before["thread_id"],
+    )
+
+    set_state(hub_db, first, "done")
+    second = continued(hub_db, first, "waiting")
+    seen = shown(client, hub, wait_id)
+    assert (seen["run"]["id"], seen["run"]["state"]) == (second, "waiting")
+
+
+def test_a_retry_of_a_lost_run_is_shown_unless_the_hub_cancelled_it(client, hub, hub_db):
+    child, wait_id = an_agent_wait(client, hub, hub_db)
+    set_state(hub_db, child, "lost")
+    retry = continued(hub_db, child, "queued", link="parent_run_id")
+    assert shown(client, hub, wait_id)["run"] == {"id": retry, "kind": "plan", "state": "queued"}
+
+    set_state(hub_db, retry, "cancelled")
+    set_state(hub_db, child, "running")
+    assert shown(client, hub, wait_id)["run"] == {"id": child, "kind": "plan", "state": "running"}
+
+
+def test_a_closed_agent_answer_wait_keeps_the_run_it_waited_on(client, hub, hub_db):
+    child, wait_id = an_agent_wait(client, hub, hub_db)
+    continued(hub_db, child, "running")
+    assert shown(client, hub, wait_id)["run"]["id"] != child
+    d = tables.decisions
+    closed = update(d).values(state="answered", answer_option="now", answered_at=func.now())
+    sql(hub_db, closed.where(d.c.id == wait_id))
+    assert shown(client, hub, wait_id)["run"]["id"] == child
+
+
+def test_a_continuation_under_another_agent_is_not_shown(client, hub, hub_db):
+    child, wait_id = an_agent_wait(client, hub, hub_db)
+    made = client.put(
+        f"/v1/admin/projects/{PROJECT}/grants/{OWNER}", json={**WRITER, "role": "admin"}, headers=hub["admin"]
+    )
+    assert made.status_code == 200, made.text
+    chat_tests.agent(client, hub["owner"], "fixer")
+    p = tables.agent_profiles
+    (profile,) = sql(hub_db, select(p.c.id).where(p.c.handle == "fixer"))[0]
+    continued(hub_db, child, "running", profile_id=profile)
+    assert shown(client, hub, wait_id)["run"]["id"] == child

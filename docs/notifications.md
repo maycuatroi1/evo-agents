@@ -401,7 +401,9 @@ where that stands: `workflow_run` (the run, its jobs and their steps with their 
 last read them; the poll keeps each read in `workflow_run_reads`, migration 0236, so a view never calls GitHub, and
 the first read also notes the median time of recent runs of the workflow that succeeded), `plan_step` (the plan, the
 step and the status waited for; its title, status and the run on it for a reader of that plan), `agent_answer` (the
-agent asked, its run and state, the question and its last activity), `merge_check` (the pull request, its head and
+agent asked, the question and, for the run and its last activity, the run the wait waits on now: while the wait is
+open, the run that continues the one asked through `resume_of_run_id` or a retry that was not cancelled, as the wait
+graph follows it, of the same agent; a closed wait keeps the run it waited on), `merge_check` (the pull request, its head and
 each Judge's state), `event` (the kind, a name for a kind the hub knows, and the pairs of `contains`) or `time`.
 
 ## Notices
