@@ -300,3 +300,137 @@ def test_docs_read_gives_an_html_versions_source(client, hub):
     text = rpc(client, hub["eve"], call(9, "docs__read", {"document": "guide"}))["content"][0]["text"]
     assert text.startswith("guide: Board page\nVersion 1 of 1, by alice, ")
     assert "An HTML page, which the hub's web shows in a sandboxed frame" in text and text.endswith(PAGE)
+
+
+def page_of(client, headers, **arguments) -> dict:
+    return rpc(client, headers, call(9, "docs__read", {"document": "guide", **arguments}))
+
+
+def body_of(answer: dict) -> str:
+    return answer["content"][0]["text"].split("\n\n", 1)[1]
+
+
+def read_pages(client, headers, version: int, size: int) -> tuple[str, int]:
+    pages, offset = [], 0
+    while True:
+        answer = page_of(client, headers, version=version, offset=offset, max_chars=size)
+        assert not answer["isError"], answer
+        text = answer["content"][0]["text"]
+        pages.append(text.split("\n\n", 1)[1])
+        offset += size
+        if "That is the end of the version." in text:
+            return "".join(pages), len(pages)
+
+
+def test_docs_read_pages_a_version_by_code_points_and_the_pages_restore_the_body(client, hub):
+    text = "é" * 7 + "日本語" + "🙂" * 5 + "a\r\nb" + "x" * 40
+    saved(client, hub["alice"], body=text)
+    first = page_of(client, hub["eve"], offset=0, max_chars=10)["content"][0]["text"]
+    assert first.startswith("guide: Guide\nVersion 1 of 1, by alice, ")
+    assert f"Characters 0 to 10 of {len(text)}, counted in Unicode code points." in first
+    assert "read version 1 with offset 10" in first and first.endswith("\n\n" + text[:10])
+    restored, count = read_pages(client, hub["eve"], 1, 7)
+    assert restored == text and count == -(-len(text) // 7)
+    middle = page_of(client, hub["eve"], version=1, offset=10, max_chars=5)
+    assert body_of(middle) == "🙂" * 5
+    tail = page_of(client, hub["eve"], version=1, offset=len(text) - 3)
+    assert body_of(tail) == text[-3:] and "That is the end of the version." in tail["content"][0]["text"]
+    head = page_of(client, hub["eve"], max_chars=4)
+    assert body_of(head) == text[:4]
+
+
+def test_docs_read_pages_one_very_long_line_and_an_empty_body(client, hub):
+    line = "ab" * 60000
+    saved(client, hub["alice"], body=line)
+    restored, count = read_pages(client, hub["eve"], 1, 50000)
+    assert restored == line and count == 3
+    saved(client, hub["alice"], body="")
+    empty = page_of(client, hub["eve"], offset=0, max_chars=5)
+    assert not empty["isError"] and "Characters 0 to 0 of 0," in empty["content"][0]["text"]
+    assert body_of(empty) == ""
+    assert page_of(client, hub["eve"], version=2, offset=1)["isError"]
+
+
+def test_docs_read_range_ends_at_the_length_and_refuses_an_offset_past_it(client, hub):
+    saved(client, hub["alice"], body="12345")
+    at_end = page_of(client, hub["eve"], version=1, offset=5, max_chars=3)
+    assert not at_end["isError"] and "Characters 5 to 5 of 5," in at_end["content"][0]["text"]
+    assert body_of(at_end) == "" and "end of the version" in at_end["content"][0]["text"]
+    exact = page_of(client, hub["eve"], version=1, offset=2, max_chars=3)["content"][0]["text"]
+    assert "Characters 2 to 5 of 5" in exact and "end of the version" in exact and exact.endswith("\n\n345")
+    past = page_of(client, hub["eve"], version=1, offset=6)
+    assert (
+        past["isError"]
+        and "offset 6 is past the end of version 1, which has 5 characters" in past["content"][0]["text"]
+    )
+
+
+def test_docs_read_range_stays_on_the_version_the_caller_pins_while_the_latest_changes(client, hub):
+    saved(client, hub["alice"], body="one two three four")
+    first = page_of(client, hub["eve"], offset=0, max_chars=7)["content"][0]["text"]
+    assert "read version 1 with offset 7" in first
+    saved(client, hub["alice"], body="NEW BODY, longer than the first one by far")
+    second = page_of(client, hub["eve"], version=1, offset=7, max_chars=20)["content"][0]["text"]
+    assert second.startswith("guide: Guide\nVersion 1 of 2, by alice, ") and second.endswith("\n\n three four")
+    unpinned = page_of(client, hub["eve"], offset=0, max_chars=3)["content"][0]["text"]
+    assert "Version 2 of 2" in unpinned and "read version 2 with offset 3" in unpinned
+    old = page_of(client, hub["eve"], version=1, offset=0)
+    assert body_of(old) == "one two three four"
+
+
+def test_docs_read_offset_above_zero_needs_a_version_so_pages_never_mix_versions(client, hub):
+    saved(client, hub["alice"], body="AAAABBBB")
+    first = page_of(client, hub["eve"], max_chars=4)["content"][0]["text"]
+    assert first.endswith("\n\nAAAA") and "read version 1 with offset 4" in first
+    saved(client, hub["alice"], body="CCCCDDDD")
+    unpinned = page_of(client, hub["eve"], offset=4, max_chars=4)
+    assert unpinned["isError"] and "offset above 0 needs version" in unpinned["content"][0]["text"]
+    assert page_of(client, hub["eve"], offset=4)["isError"]
+    assert body_of(page_of(client, hub["eve"], version=1, offset=4, max_chars=4)) == "BBBB"
+    assert body_of(page_of(client, hub["eve"], offset=0, max_chars=4)) == "CCCC"
+    assert body_of(page_of(client, hub["eve"])) == "CCCCDDDD"
+
+
+@pytest.mark.parametrize(
+    "arguments",
+    [
+        {"offset": -1},
+        {"max_chars": 0},
+        {"max_chars": -5},
+        {"offset": 1.5},
+        {"max_chars": "10"},
+        {"offset": True},
+        {"max_chars": 2.0},
+    ],
+)
+def test_docs_read_refuses_range_parameters_that_are_not_counts(client, hub, arguments):
+    saved(client, hub["alice"], body="12345")
+    answer = page_of(client, hub["eve"], **arguments)
+    assert answer["isError"], answer
+
+
+def test_docs_read_range_without_a_document_is_refused(client, hub):
+    saved(client, hub["alice"])
+    for arguments in ({"offset": 1}, {"max_chars": 5}, {"offset": 0, "max_chars": 5}):
+        answer = rpc(client, hub["eve"], call(9, "docs__read", arguments))
+        assert answer["isError"] and "name the document" in answer["content"][0]["text"], answer
+
+
+def test_docs_read_range_answers_a_reader_who_cannot_see_the_document_as_before(client, hub):
+    saved(client, hub["alice"], body="secret text of the guide")
+    plain = rpc(client, hub["outsider"], call(9, "docs__read", {"document": "guide"}))
+    ranged = page_of(client, hub["outsider"], offset=0, max_chars=5)
+    missing = page_of(client, hub["outsider"], document="nothing", offset=0, max_chars=5)
+    assert ranged == plain and plain["isError"]
+    assert "secret" not in ranged["content"][0]["text"]
+    assert missing["isError"] and "no document nothing" in missing["content"][0]["text"]
+    past = page_of(client, hub["outsider"], offset=999)
+    assert past == plain
+    assert page_of(client, hub["outsider"], version=1, offset=999) == plain
+
+
+def test_docs_read_range_keeps_the_header_lines_of_html_pages(client, hub):
+    saved(client, hub["alice"], body=PAGE, format="html", title="Board page")
+    text = page_of(client, hub["eve"], offset=0, max_chars=15)["content"][0]["text"]
+    assert "An HTML page, which the hub's web shows in a sandboxed frame" in text
+    assert text.endswith("\n\n" + PAGE[:15])
