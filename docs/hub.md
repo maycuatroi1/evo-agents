@@ -417,6 +417,8 @@ below means that. The actions and their targets:
   kind=<create|update|delete> sources=<n>`; `kg.branch`, `<project> branch=<name> kind=<create|apply|merge|drop>
   ops=<n>`.
 - Hub admin: `logs.read`, `service=<service> since=<duration>[ grep=<JSON-quoted, masked text>]`;
+  `credential.admin_list`, the filters of GET /v1/admin/credentials as `owner=<login> project=<p> kind=<k>
+  state=<s>`, those given only, or `all`;
   `settings.branding`, `settings.features`, `branding v<n>`, `features v<n>` or `<project>/features v<n>`, then
   ` fields=<names>` or ` rollback-to=v<n>`; `settings.outputs`, `<project>/outputs tool_images=on|off`.
 - Workers: `worker.pair`, `pairing:<id> name=<n>`; `worker.join`, `worker:<id> name=<n> pairing:<id>` or `... pool:<id>

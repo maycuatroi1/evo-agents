@@ -53,7 +53,13 @@ listing shows names, kinds, targets, bindings and dates, never the value. A secr
 the owner holds writer on, and optionally to some of the owner's workers or worker pools. A secret bound to no project
 is **personal**: the hub keeps it for its owner and leases it to no run until it is bound to a project, by a PUT that
 names its projects, or when a run of its owner asks for its variable and the owner (or K12 on auto) binds it, as
-"A run that asks for a credential" tells. A hub admin sees only their own secrets.
+"A run that asks for a credential" tells. Through these routes a hub admin reads, changes and deletes only their own
+secrets. To audit every member's, a hub admin reads `GET /v1/admin/credentials`: for each secret, provider account and
+agent account, its owner (a member, or an agent and its project), name, kind, variable or URL prefix, projects,
+workers or pools, state (`ready`, `ends-soon` within 7 days, `expired`, `paused`, `cooling`, `needs-relogin`), end,
+last lease, when its value was last written and how many live shares it has, filtered by `owner`, `project`, `kind`
+and `state`. No field holds a value or a seal, and each read writes the audit row `credential.admin_list` with the
+filters used. A run's token never reaches it.
 
 The **GitHub App** is the hub's own (`EVO_HUB_GITHUB_APP_ID`, `EVO_HUB_GITHUB_APP_PRIVATE_KEY`). For each owner of a
 run's github.com repos the hub finds the installation (`GET /repos/{owner}/{repo}/installation`) and asks for a token
@@ -1563,6 +1569,10 @@ medium findings as `warning:` lines; they never stop the install.
 - A static secret (a GitLab project access token, a `claude setup-token` token) read during a run works until it
   expires on its own service: 90 days, a year. Keep one per project, with the least role (Developer), with an end
   date, bound to the workers that need it.
+- A hub admin sees the metadata of every member's credentials (`GET /v1/admin/credentials`): which services each
+  member holds a credential for, their projects and workers, when each ends and when a run last took it. That map
+  tells an attacker who took over an admin's session or token which member to aim at. Each read is in the audit trail
+  as `credential.admin_list`; no value or seal goes out.
 - `EVO_HUB_SECRETS_KEY` and a dump of the hub's database together open every secret. Keep the key only in the hub's
   environment and the operator's secret store; rotate it by `key_id` (see the harness's `docs/hub-deployment.md`).
 - The GitHub App's private key lets whoever holds it ask a token for every repo the App is installed on.
