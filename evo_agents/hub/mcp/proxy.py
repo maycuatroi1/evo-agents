@@ -288,6 +288,7 @@ class Proxy:
         self._out = None
         self._lock = threading.Lock()
         self._failing: str | None = None
+        self._stand_in_list = False
 
     def run(self, stdin, stdout) -> int:
         self._out = stdout
@@ -350,6 +351,7 @@ class Proxy:
         self._report(None, client.url)
         if not isinstance(message, dict):
             return reply
+        self._remind_refresh(message, reply)
         if "id" not in message:
             return None
         if isinstance(reply, dict) and reply.get("id") is None:
@@ -386,6 +388,7 @@ class Proxy:
             result = {}
         elif method == "tools/list":
             result = {"tools": TOOLS}
+            self._note_stand_in_list()
         elif method == "tools/call":
             result = {"content": [{"type": "text", "text": f"error: {reason}"}], "isError": True}
         else:
@@ -395,6 +398,30 @@ class Proxy:
                 result.update(cacheScope="private", ttlMs=0)
             result.update(resultType="complete", _meta={SERVER_INFO: {"name": SERVER_NAME, "version": __version__}})
         return {"jsonrpc": "2.0", "id": message["id"], "result": result}
+
+    def _note_stand_in_list(self) -> None:
+        with self._lock:
+            first, self._stand_in_list = not self._stand_in_list, True
+            if first:
+                self.err.write(
+                    "evo-agents hub mcp: tools/list was answered with the built-in stand-in list, not the hub's; "
+                    "refresh the tool list once the hub answers again\n"
+                )
+                self.err.flush()
+
+    def _remind_refresh(self, message: dict, reply) -> None:
+        result = reply.get("result") if isinstance(reply, dict) else None
+        fresh = (
+            message.get("method") == "tools/list" and isinstance(result, dict) and isinstance(result.get("tools"), list)
+        )
+        with self._lock:
+            pending, self._stand_in_list = self._stand_in_list, False
+            if pending and not fresh:
+                self.err.write(
+                    "evo-agents hub mcp: the hub answers again; the tool list your client holds is the stand-in "
+                    "one, refresh it (reload or reconnect this MCP server) to get the hub's list\n"
+                )
+                self.err.flush()
 
     def _write(self, reply) -> None:
         line = json.dumps(reply, ensure_ascii=False).encode() + b"\n"

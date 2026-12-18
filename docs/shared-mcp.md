@@ -51,4 +51,7 @@ on this machine that a plain HTTP server entry cannot: it records the label of e
 session's file (`~/.evo/kg/sessions`) and joins that label into `memory_write`; it names the local session's run for
 `plan_step` and `ask_member`; it picks the hub and login of the harness the session is in; it drops the `kg_*` tools
 when evo-kg is on; and it answers `initialize` and `tools/list` itself while the hub cannot be reached, so the session
-still starts. A `headersHelper` could send the token and the project, not the labels of what the session read.
+still starts. That `tools/list` is a stand-in list, the built-in tools whatever the hub would have offered, and the
+client keeps it until it asks again: stderr says so once, and once more when the hub answers again and the client has
+not fetched a fresh list since, so refresh the tool list (reload or reconnect the MCP server). The JSON-RPC replies do
+not change. A `headersHelper` could send the token and the project, not the labels of what the session read.
