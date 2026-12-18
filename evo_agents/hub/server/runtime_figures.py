@@ -31,17 +31,16 @@ def _session_item(session: Session) -> Item:
     return Item(evidence, name, session.lists, messages=session.messages, model=session.model)
 
 
+def _own_spend(*, tokens: bool = False):
+    p = tables.run_spend
+    summed = (func.sum(p.c[column]).label(column) for column in SPEND_USAGE) if tokens else ()
+    usd = func.sum(func.coalesce(p.c.reported_usd, p.c.estimated_usd)).label("own_usd")
+    return select(p.c.run_id, usd, *summed).group_by(p.c.run_id).subquery()
+
+
 async def _runs(conn: AsyncConnection, ended: tuple) -> list[Item]:
-    r, f, p = tables.runs, tables.session_facets, tables.run_spend
-    own = (
-        select(
-            p.c.run_id,
-            func.sum(func.coalesce(p.c.reported_usd, p.c.estimated_usd)).label("own_usd"),
-            *(func.sum(p.c[column]).label(column) for column in SPEND_USAGE),
-        )
-        .group_by(p.c.run_id)
-        .subquery()
-    )
+    r, f = tables.runs, tables.session_facets
+    own = _own_spend(tokens=True)
     parts = [f.c.body[name].label(name) for name in RUN_PARTS]
     rows = await conn.execute(
         select(r.c.id, r.c.kind, r.c.plan_id, r.c.usage, own, *parts)
@@ -120,14 +119,18 @@ async def _merged(conn: AsyncConnection, project_id: int, plans: list[str], sinc
     costs: dict[str, dict] = defaultdict(lambda: {"runs": 0, "priced": 0, "cost_usd": 0.0})
     named = sorted({entry["plan_id"] for entry in merged})
     if named:
+        own = _own_spend()
         ran = await conn.execute(
-            select(r.c.plan_id, r.c.usage)
+            select(r.c.plan_id, r.c.usage, own.c.own_usd)
+            .select_from(r.outerjoin(own, own.c.run_id == r.c.id))
             .where(r.c.project_id == project_id, r.c.plan_id.in_(named), r.c.kind != "local")
             .where(r.c.finished_at.is_not(None), r.c.finished_at < until)
             .order_by(r.c.id)
         )
         for row in ran:
-            cost, entry = runtime_metrics.run_cost(row.usage), costs[row.plan_id]
+            own_usd = None if row.own_usd is None else float(row.own_usd)
+            cost = own_usd if own_usd is not None else runtime_metrics.run_cost(row.usage)
+            entry = costs[row.plan_id]
             entry["runs"] += 1
             entry["priced"] += 1 if cost is not None else 0
             entry["cost_usd"] += cost or 0.0

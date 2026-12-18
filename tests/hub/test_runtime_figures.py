@@ -368,3 +368,20 @@ def test_a_parked_run_without_usage_takes_its_tokens_from_run_spend(busy):
     assert heaviest[f"run:{kept}"]["tokens"] == 10
     assert runs["tokens"]["cache_read"] >= 330
     assert runs["counted"] == runs["priced"]
+
+
+def test_a_run_resumed_in_its_session_counts_only_its_run_spend_in_every_figure(busy):
+    db = busy.db
+    first = ended_run(busy, SHIPPED, {"total_cost_usd": 189.54, "input_tokens": 1}, hours=2)
+    resumed = ended_run(busy, SHIPPED, {"total_cost_usd": 190.34, "input_tokens": 1}, hours=1)
+    add_spend(db, first, "sess-19976", 189.54)
+    add_spend(db, resumed, "sess-19976", 0.80)
+    held_review(busy)
+    ((figures,),) = sql(db, select(tables.curator_figures.c.figures))
+    runs, merged = figures["runtime"]["runs"], figures["runtime"]["merged_prs"]
+    assert runs["cost_usd"] == round(0.6 + 190.34, 4)
+    heaviest = {entry["run"]: entry["cost_usd"] for entry in runs["heaviest"]}
+    assert heaviest[f"run:{first}"] == 189.54 and heaviest[f"run:{resumed}"] == 0.8
+    assert [entry["run"] for entry in runs["heaviest"]] == [f"run:{first}", f"run:{resumed}", f"run:{busy.shipped_run}"]
+    assert {entry["kind"]: entry["cost_usd"] for entry in runs["by_kind"]} == {"step": runs["cost_usd"]}
+    assert (merged["runs"], merged["cost_usd"], merged["cost_per_pr"]) == (4, 191.24, 191.24)
