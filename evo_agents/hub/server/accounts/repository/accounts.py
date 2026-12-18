@@ -1,6 +1,6 @@
 """The SQL of a member's accounts and their policies (``evo_agents.hub.server.accounts.service.accounts`` says what
 they are): the accounts of a member, those other members share with them, the writes of an account row, and the
-policies of a member by project."""
+policies of a member by project, which their Default pools hold."""
 
 from __future__ import annotations
 
@@ -9,6 +9,8 @@ from sqlalchemy.dialects.postgresql import ARRAY, insert
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from evo_agents.hub.credentials.core import PROVIDER_KIND
+from evo_agents.hub.server.accounts.repository import pools
+from evo_agents.hub.server.accounts.repository.choice import policy_columns
 from evo_agents.hub.tables import core as tables
 
 
@@ -133,20 +135,11 @@ async def rename(conn: AsyncConnection, owner_id: int, secret_id: int, name: str
 
 
 def _policies(owner_id: int):
-    p, projects = tables.account_policies, tables.projects
+    p, projects = tables.account_pools, tables.projects
     return (
-        select(
-            projects.c.name.label("project"),
-            p.c.strategy,
-            p.c.cooldown_seconds,
-            p.c.failover,
-            p.c.max_failovers,
-            p.c.hard_reserve_pct,
-            p.c.five_hour_ceiling_pct,
-            p.c.updated_at,
-        )
+        select(projects.c.name.label("project"), *policy_columns(p), p.c.updated_at)
         .join_from(p, projects, projects.c.id == p.c.project_id)
-        .where(p.c.owner_id == owner_id)
+        .where(p.c.is_default, p.c.owner_id == owner_id, p.c.updated_at.is_not(None))
         .order_by(projects.c.name)
     )
 
@@ -159,7 +152,10 @@ async def policy(conn: AsyncConnection, owner_id: int, project: str):
     return (await conn.execute(_policies(owner_id).where(tables.projects.c.name == project))).one_or_none()
 
 
-async def put_policy(conn: AsyncConnection, owner_id: int, project_id: int, values: dict) -> None:
+async def put_policy(conn: AsyncConnection, owner: tuple[int, str], project_id: int, values: dict) -> None:
+    owner_id, login = owner
+    await pools.put_default(conn, project_id, owner_id, login, values)
+    # The api of the release before reads account_policies until it stops serving.
     p = tables.account_policies
     made = insert(p).values(owner_id=owner_id, project_id=project_id, **values)
     set_ = {**values, "updated_at": func.now()}
@@ -168,7 +164,5 @@ async def put_policy(conn: AsyncConnection, owner_id: int, project_id: int, valu
 
 async def drop_policy(conn: AsyncConnection, owner_id: int, project_id: int) -> bool:
     p = tables.account_policies
-    dropped = await conn.execute(
-        delete(p).where(p.c.owner_id == owner_id, p.c.project_id == project_id).returning(p.c.owner_id)
-    )
-    return dropped.first() is not None
+    await conn.execute(delete(p).where(p.c.owner_id == owner_id, p.c.project_id == project_id))
+    return await pools.reset_default(conn, project_id, owner_id)

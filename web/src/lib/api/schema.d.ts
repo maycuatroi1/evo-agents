@@ -16881,6 +16881,40 @@ export interface components {
              * @default 90
              */
             five_hour_ceiling_pct: number;
+            /**
+             * Cooldown Seconds
+             * @description how long an account cools down after a usage limit that gave no reset time
+             * @default 3600
+             */
+            cooldown_seconds: number;
+            /**
+             * Failover
+             * @description whether a run that hits a usage limit goes on with another account
+             * @default true
+             */
+            failover: boolean;
+            /**
+             * Max Failovers
+             * @description at most how many times a run moves on
+             * @default 3
+             */
+            max_failovers: number;
+            /**
+             * Is Default
+             * @description the caller's Default pool: their own accounts bound to the project, by their policy
+             * @default false
+             */
+            is_default: boolean;
+            /**
+             * Owner
+             * @description the member whose Default pool it is; null for any other pool
+             */
+            owner?: string | null;
+            /**
+             * Agent
+             * @description the agent whose own accounts it shows, by the default policy; no row holds such a pool, so its id is the negative of the agent's id and its name @HANDLE
+             */
+            agent?: string | null;
             /** Created By */
             created_by: string;
             /**
@@ -40973,6 +41007,21 @@ export interface components {
         PoolPolicy: {
             /** Strategy */
             strategy?: ("round-robin" | "weighted-round-robin" | "fill-first" | "quota-pacing") | null;
+            /**
+             * Cooldown Seconds
+             * @description how long an account cools down after a usage limit that gave no reset time
+             */
+            cooldown_seconds?: number | null;
+            /**
+             * Failover
+             * @description whether a run that hits a usage limit goes on with another account
+             */
+            failover?: boolean | null;
+            /**
+             * Max Failovers
+             * @description at most how many times a run moves on
+             */
+            max_failovers?: number | null;
             /** Hard Reserve Pct */
             hard_reserve_pct?: number | null;
             /** Five Hour Ceiling Pct */
@@ -41055,6 +41104,24 @@ export interface components {
              * @enum {string}
              */
             strategy: "round-robin" | "weighted-round-robin" | "fill-first" | "quota-pacing";
+            /**
+             * Cooldown Seconds
+             * @description how long an account cools down after a usage limit that gave no reset time
+             * @default 3600
+             */
+            cooldown_seconds: number;
+            /**
+             * Failover
+             * @description whether a run that hits a usage limit goes on with another account
+             * @default true
+             */
+            failover: boolean;
+            /**
+             * Max Failovers
+             * @description at most how many times a run moves on
+             * @default 3
+             */
+            max_failovers: number;
             /**
              * Hard Reserve Pct
              * @description quota-pacing: the share of a weekly window kept back while another account has more
@@ -101718,7 +101785,7 @@ export interface operations {
             header?: never;
             path: {
                 project: string;
-                /** @description the pool's name, 1 to 40 characters */
+                /** @description the pool's name, 1 to 40 characters; default:LOGIN names the caller's Default pool */
                 pool: string;
             };
             cookie?: never;
@@ -101787,7 +101854,7 @@ export interface operations {
             header?: never;
             path: {
                 project: string;
-                /** @description the pool's name, 1 to 40 characters */
+                /** @description the pool's name, 1 to 40 characters; default:LOGIN names the caller's Default pool */
                 pool: string;
             };
             cookie?: never;
@@ -101854,7 +101921,7 @@ export interface operations {
             header?: never;
             path: {
                 project: string;
-                /** @description the pool's name, 1 to 40 characters */
+                /** @description the pool's name, 1 to 40 characters; default:LOGIN names the caller's Default pool */
                 pool: string;
             };
             cookie?: never;
@@ -101927,7 +101994,7 @@ export interface operations {
             header?: never;
             path: {
                 project: string;
-                /** @description the pool's name, 1 to 40 characters */
+                /** @description the pool's name, 1 to 40 characters; default:LOGIN names the caller's Default pool */
                 pool: string;
             };
             cookie?: never;
@@ -102000,7 +102067,7 @@ export interface operations {
             header?: never;
             path: {
                 project: string;
-                /** @description the pool's name, 1 to 40 characters */
+                /** @description the pool's name, 1 to 40 characters; default:LOGIN names the caller's Default pool */
                 pool: string;
                 secret_id: number;
             };

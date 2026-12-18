@@ -7366,7 +7366,7 @@ POLICY = ("strategy", "cooldown_seconds", "failover", "max_failovers", "hard_res
 
 def _default_pools(db) -> list[tuple]:
     p = hub_tables.account_pools
-    picked = select(p.c.project_id, p.c.owner_id, p.c.name, p.c.created_by, *(p.c[c] for c in POLICY))
+    picked = select(p.c.project_id, p.c.owner_id, p.c.name, p.c.created_by, p.c.updated_at, *(p.c[c] for c in POLICY))
     return query(db, picked.where(p.c.is_default).order_by(p.c.project_id, p.c.owner_id))
 
 
@@ -7418,7 +7418,8 @@ def test_0312_turns_each_account_policy_into_a_default_pool_once_and_going_back_
     with live.connect(hub_db) as conn:
         rows = conn.execute(owned).all()
     expected = [
-        (r.project_id, r.owner_id, f"default:{r.login}", r.owner_id, *(r._mapping[c] for c in POLICY)) for r in rows
+        (r.project_id, r.owner_id, f"default:{r.login}", r.owner_id, r.updated_at, *(r._mapping[c] for c in POLICY))
+        for r in rows
     ]
     assert len(expected) == len(policies)
     assert _default_pools(hub_db) == expected
@@ -7446,7 +7447,7 @@ def test_0312_turns_each_account_policy_into_a_default_pool_once_and_going_back_
         conn.execute(insert(pools).values(project_id=second, name="x" * 41, created_by=other))
 
     move_to(hub_db, "0311", down=True)
-    assert not {"owner_id", "is_default", "cooldown_seconds", "failover", "max_failovers"} & columns(
+    assert not {"owner_id", "is_default", "cooldown_seconds", "failover", "max_failovers", "updated_at"} & columns(
         hub_db, "account_pools"
     )
     assert query(hub_db, select(pools.c.name)) == [("Main",)]

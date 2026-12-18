@@ -144,7 +144,8 @@ def test_an_admin_sets_the_policy_of_an_account_pool_and_a_writer_may_not(client
     assert (changed.json()["strategy"], changed.json()["five_hour_ceiling_pct"]) == (QUOTA_PACING, 70)
     targets = [row[0] for row in audit_rows(hub_db, "account-pool.policy")]
     assert targets == [
-        f"{PROJECT} account-pool:{pool['id']} strategy=quota-pacing hard_reserve_pct=10 five_hour_ceiling_pct=70"
+        f"{PROJECT} account-pool:{pool['id']} strategy=quota-pacing cooldown=3600 failover=yes max_failovers=3"
+        " hard_reserve_pct=10 five_hour_ceiling_pct=70"
     ]
 
 

@@ -340,7 +340,7 @@ take the same turn:
 1. the account the run took already: a run keeps its account on every ask for its leases and in every step, and a run
    that resumes another takes the one that run took;
 2. else the accounts bound to this worker or to its pool (for a run of the Curator: only those its charter lists in `env_secrets`),
-   then the others bound to the project, by the strategy of the owner's policy for the project:
+   then the others bound to the project, by the strategy of the policy of the pool the account is in (see below):
    - `round-robin` (the default): each run takes the account whose turn it is;
    - `weighted-round-robin`: each account takes runs in proportion to its `weight`; weight 0 leaves the pool;
    - `fill-first`: the lowest `priority` (then the name) while it is usable;
@@ -425,9 +425,13 @@ sign-in ends it. If the limit has not reset, the next run's `rejected` cools the
 
 `run_accounts` records which account each run took for each variable and how (`manual`, `worker`, `charter`, `pool` or
 `cooling`); `accounts` holds each account's weight (0 to 1000, default 1), priority (0 to 1000, default 0), pause,
-cooldown, rotation and the last usage a run reported (`last_usage`, `last_usage_at`); `account_policies` holds a
-member's policy for a project: `strategy`, `cooldown_seconds` (60 to 604800, default 3600), `failover` (default on) and
-`max_failovers` (0 to 20, default 3).
+cooldown, rotation and the last usage a run reported (`last_usage`, `last_usage_at`). Every policy lives on a row of
+`account_pools`: `strategy`, `cooldown_seconds` (60 to 604800, default 3600), `failover` (default on), `max_failovers`
+(0 to 20, default 3) and the quota-pacing thresholds. A run of an agent in pool mode takes the policy of the agent's
+pool; a member's own accounts take the policy of the member's **Default pool** for the project, the row named
+`default:<login>` with `is_default` set, whose members are the owner's env secrets bound to the project; a member
+without one, and an agent's own accounts, take `DEFAULT_POLICY`. `account_policies` is still written alongside the
+Default pool so that the release before can read it; the hub no longer reads it.
 
 The routes are the member's own, a hub admin included, and never carry a value:
 
@@ -446,7 +450,8 @@ The routes are the member's own, a hub admin included, and never carry a value:
 - `PATCH /v1/accounts/{name}` with `weight`, `priority` or `paused`: 404 for a name that is not the caller's; audit
   `account.set` names the secret by id;
 - `GET /v1/account-policies`, `GET|PUT|DELETE /v1/account-policies/{project}`: the caller's policy for a project they
-  may read (the defaults, `updated_at` null, when they set none); `PUT` needs the writer role; audits
+  may read, read from and written to their Default pool there (the defaults, `updated_at` null, when they set none);
+  `PUT` needs the writer role and creates the Default pool when missing; `DELETE` resets it to `DEFAULT_POLICY`; audits
   `account.policy-put` and `account.policy-delete`;
 - `GET /v1/projects/{project}/runs/{id}/accounts`, for the member who dispatched the run alone (403 for anyone else,
   as for its credentials): per variable, the account the run has now by name, how it came by it, its failovers, and
@@ -776,13 +781,19 @@ by id, never by name or value.
 - API: `GET|POST /v1/projects/{p}/account-pools`, `GET|DELETE .../account-pools/{pool}`,
   `PUT .../account-pools/{pool}/accounts` (body `name`, optional `agent`), `DELETE .../accounts/{secret_id}` and
   `PUT /v1/projects/{p}/agents/{handle}/account-pool` (body `account_pool`, null to detach). Reading and changing need the
-  admin role on the project or on the hub.
+  admin role on the project or on the hub, except for the caller's own Default pool (`default:<login>`, see the section
+  Accounts): `GET .../account-pools` lists it for any member, flagged `is_default` with `owner`, and its members are the
+  caller's accounts bound to the project. For an admin the list also holds one read-only pool per agent that has
+  accounts of its own, named `@HANDLE`, with a negative id, `agent` set and `DEFAULT_POLICY`. A `default:` name cannot
+  be created, deleted, attached or given members by hand (409).
 - CLI: `evo-agents hub account-pool list|show|create|delete|add|remove|policy` and `evo-agents hub agent account-pool HANDLE POOL`
   (`--none` detaches).
-- Policy: a pool has its own `strategy` (round-robin by default) and the quota-pacing thresholds `hard_reserve_pct` and
-  `five_hour_ceiling_pct`, given at creation or changed with `PATCH .../account-pools/{pool}` (admin only, audited as
-  `account-pool.policy`): `evo-agents hub account-pool policy POOL --strategy quota-pacing --five-hour-ceiling-pct 80`.
-  Cooldown and failover stay the defaults.
+- Policy: a pool has its own `strategy` (round-robin by default), `cooldown_seconds`, `failover`, `max_failovers` and
+  the quota-pacing thresholds `hard_reserve_pct` and `five_hour_ceiling_pct`, given at creation or changed with
+  `PATCH .../account-pools/{pool}` (audited as `account-pool.policy`): an admin changes an admin pool, and each member
+  changes only their own Default pool, with the writer role. The runs of the pool's agents cool an account down and
+  fail over by it: `evo-agents hub account-pool policy POOL --strategy quota-pacing --five-hour-ceiling-pct 80`,
+  `evo-agents hub account-pool policy default:LOGIN --cooldown 1800 --no-failover --max-failovers 1`.
 - Web: the Account pools group of the Accounts page, a section for each project the visitor administers: its pools as
   cards, each listing its accounts (an X removes one) and the agents that use it, with a menu that adds one of the
   visitor's model accounts or of the project's agents (no name to type); New pool; and a select per agent of the
