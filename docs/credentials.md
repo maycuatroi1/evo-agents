@@ -456,7 +456,24 @@ The routes are the member's own, a hub admin included, and never carry a value:
 - `GET /v1/projects/{project}/runs/{id}/accounts`, for the member who dispatched the run alone (403 for anyone else,
   as for its credentials): per variable, the account the run has now by name, how it came by it, its failovers, and
   each usage limit it hit (`events`: `failover` with the account it moved `to`, or `stop`), read from the run's
-  `system` events, which carry `account_event`, `to_secret_id` and `cooldown_until` besides the secret ids.
+  `system` events, which carry `account_event`, `to_secret_id` and `cooldown_until` besides the secret ids;
+- `POST /v1/projects/{project}/access-check` with `env_var`, and `agent` (a handle; the project's default agent
+  without one) and `worker` (the name of a worker of the caller's or shared in the project; any without one): the
+  account a run dispatched now would get for the variable (`account`, its lease name such as `@pool.main:claude-b`,
+  and `how`), or `null` and the `reason` there is none, with `steps`, each step of the resolver in its order: `manual`
+  (an account picked by hand, which only a dispatch with `--account` gives), `agent_account` (the agent's own accounts
+  in its pool), `agent_pool` (the rest of its pool), `default_pool` (the caller's own accounts under their Default
+  pool), `share` (an account shared with the caller, and why a share lends nothing) and `read_secret` (the project's
+  read secret, which answers only a repo's origin, never a variable). Each step is `used`, `skipped` or `not_reached`,
+  with its `reason` and the `accounts` it weighed (lease name, `ready`, `paused` or `cooling` and `cooling_until`).
+  A run of an agent in pool mode whose pool accounts for a model variable all cool down waits in the queue instead of
+  falling back: the check gives no account and `waits_until`, when the first is ready. An agent with no account pool
+  gets the refusal dispatch would give. The check needs what dispatching a run needs (the writer role on the project
+  and a seat); it reads the lease's own survey and the resolver's own decision (`decide` in
+  `evo_agents/hub/server/accounts/service/choice.py`, which `choose_accounts` calls too), without locking a row or
+  adding an `accounts` row, and rolls back: no `run_accounts`, `credential_leases`, event or audit row, and no
+  rotation moves. A run's token never reaches it. `evo-agents hub account check PROJECT --var VAR [--agent HANDLE]
+  [--worker NAME] [--json]` prints the same.
 
 Each account has a **provider** and a **category**, read from its variable by a table in
 `evo_agents/hub/account_providers.py` (no column, no migration): `CLAUDE_CODE_OAUTH_TOKEN` is `claude`,
@@ -483,7 +500,7 @@ other name in words), each with its share used and when it resets ("Resets in 2 
 7:00 AM" past that), and above them how long ago a run reported it: the bars change only when a run uses the account.
 A bar turns amber from 80% and red at 100% or at the limit the CLI rejected. A Claude account no run reported for says
 "No usage reported yet". `evo-agents hub
-account list|show|set|pause|resume|policy` call them:
+account list|show|set|pause|resume|policy|check` call them:
 
 ```sh
 evo-agents hub account list                                   # state, weight, priority, usage, runs, cost, holders
@@ -496,6 +513,7 @@ evo-agents hub account policy demo --reset                    # the defaults aga
 evo-agents hub account policy demo --strategy quota-pacing --hard-reserve-pct 15 --five-hour-ceiling-pct 80
 evo-agents hub account set claude-a --weekly-budget-usd 50 --weekly-reset-at 2026-11-16T06:00:00Z
 evo-agents hub account set claude-a --no-weekly-budget
+evo-agents hub account check demo --var CLAUDE_CODE_OAUTH_TOKEN --agent auditor   # what a new run would take, and why
 ```
 
 **A weekly budget.** An owner may give an account `weekly_budget_usd` and, if they like, `weekly_reset_at`, the UTC
@@ -1241,7 +1259,8 @@ later call gets 401. A run that resumes gets a new token at its first ask.
 the method, and a route added later under one of their prefixes is refused with the group:
 
 - secrets and everything that holds a credential's value: `/v1/secrets`, `/v1/shares`, the accounts and provider
-  accounts, an agent's accounts and provider accounts, browser identities, a run's credentials and accounts;
+  accounts, an agent's accounts and provider accounts, browser identities, a project's access check, a run's
+  credentials and accounts;
 - tokens, invite links and signing in: `/v1/tokens`, `/v1/admin/tokens`, the invites, `/v1/auth/*` but `whoami`, a
   project's signal ingest keys;
 - the worker protocol (`/v1/worker/*`) and the terminal, the live view, takeover and handback of a run;

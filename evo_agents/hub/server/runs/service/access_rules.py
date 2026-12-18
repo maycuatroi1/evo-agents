@@ -40,6 +40,7 @@ REFUSED = (
             "/v1/provider-accounts",
             rf"{_PROJECT}/agents/[^/]+/(?:accounts|provider-accounts)",
             rf"{_PROJECT}/browser-identities",
+            rf"{_PROJECT}/access-check",
             rf"{_RUN}/(?:credentials|accounts)",
         ),
     ),

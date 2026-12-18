@@ -306,6 +306,7 @@ REFUSED = [
     ("GET", "/v1/provider-accounts"),
     ("GET", f"/v1/projects/{PROJECT}/agents/reviewer/accounts"),
     ("GET", f"/v1/projects/{PROJECT}/browser-identities"),
+    ("POST", f"/v1/projects/{PROJECT}/access-check"),
     ("GET", f"/v1/projects/{PROJECT}/runs/{{run}}/credentials"),
     ("GET", f"/v1/projects/{PROJECT}/runs/{{run}}/accounts"),
     ("GET", "/v1/tokens"),

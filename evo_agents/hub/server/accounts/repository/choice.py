@@ -35,10 +35,9 @@ async def pool_policy(conn: AsyncConnection, pool_id: int | None) -> dict:
     return await _policy(conn, tables.account_pools.c.id == pool_id)
 
 
-async def lock_accounts(conn: AsyncConnection, ordered: list[int]) -> list:
+def _accounts_of(ordered: list[int]):
     a = tables.accounts
-    await conn.execute(insert(a).values([{"secret_id": i} for i in ordered]).on_conflict_do_nothing())
-    rows = await conn.execute(
+    return (
         select(
             a.c.secret_id,
             a.c.weight,
@@ -51,9 +50,17 @@ async def lock_accounts(conn: AsyncConnection, ordered: list[int]) -> list:
         )
         .where(a.c.secret_id.in_(ordered))
         .order_by(a.c.secret_id)
-        .with_for_update()
     )
-    return list(rows.all())
+
+
+async def lock_accounts(conn: AsyncConnection, ordered: list[int]) -> list:
+    a = tables.accounts
+    await conn.execute(insert(a).values([{"secret_id": i} for i in ordered]).on_conflict_do_nothing())
+    return list((await conn.execute(_accounts_of(ordered).with_for_update())).all())
+
+
+async def read_accounts(conn: AsyncConnection, ordered: list[int]) -> list:
+    return list((await conn.execute(_accounts_of(ordered))).all())
 
 
 async def kept(conn: AsyncConnection, run_id: int) -> dict[str, int]:

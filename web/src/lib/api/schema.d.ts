@@ -10272,6 +10272,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/projects/{project}/access-check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Check Access
+         * @description The account a run dispatched now in the project would get for one variable, or why it would get none, with
+         *     each step of the resolver: hand pick, the agent's own account, its pool, your Default pool, a share and the
+         *     project's read secret. It needs what dispatching a run needs, the writer role and a seat, and it leases,
+         *     records, audits and rotates nothing.
+         */
+        post: operations["check_access_v1_projects__project__access_check_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/projects/{project}/secret-scrubs": {
         parameters: {
             query?: never;
@@ -16558,6 +16581,45 @@ export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
         /**
+         * AccessAccount
+         * @description An account a step weighed: its lease name and its state now, never its value.
+         */
+        AccessAccount: {
+            /**
+             * Name
+             * @description the name the run would be leased it under, such as @pool.main:claude-a
+             */
+            name: string;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "ready" | "paused" | "cooling" | "ended";
+            /**
+             * Cooling Until
+             * @description state cooling: when it is ready again
+             */
+            cooling_until: string | null;
+        };
+        /** AccessAsk */
+        AccessAsk: {
+            /**
+             * Env Var
+             * @description the variable a run would be given
+             */
+            env_var: string;
+            /**
+             * Agent
+             * @description the agent's handle; null for the project's default agent
+             */
+            agent?: string | null;
+            /**
+             * Worker
+             * @description the name of a worker of yours or shared in the project the run would be pinned to; null for any
+             */
+            worker?: string | null;
+        };
+        /**
          * AccessChange
          * @description What PUT /v1/projects/{p}/runs/{id}/access changes of a run of the caller's.
          */
@@ -16567,6 +16629,78 @@ export interface components {
              * @description true: the run's agent calls the hub's API as you, with your grants on every project and hub admin if you are one, but never your secrets, tokens or workers, through a token of the run's own that ends with the run (evo_agents.hub.server.runs.service.access); a run's own token may not ask it; false: it stops, and its token ends at once, as a run that never ran as you
              */
             as_me: boolean;
+        };
+        /**
+         * AccessCheck
+         * @description The account a run dispatched now would get for one variable, or why it would get none; nothing is leased,
+         *     recorded or rotated by the check.
+         */
+        AccessCheck: {
+            /** Project */
+            project: string;
+            /** Env Var */
+            env_var: string;
+            /**
+             * Agent
+             * @description the handle of the agent the run would be of
+             */
+            agent: string;
+            /**
+             * Worker
+             * @description the worker it was checked for; null for any
+             */
+            worker: string | null;
+            /**
+             * Account
+             * @description the lease name of the account the run would get; null for none
+             */
+            account: string | null;
+            /**
+             * How
+             * @description worker, pool, shared or cooling (every account cools and it takes the one ready first): how the resolver would take it; null for none
+             */
+            how: string | null;
+            /**
+             * Reason
+             * @description in one sentence, why this account or why none
+             */
+            reason: string;
+            /**
+             * Waits Until
+             * @description a pool-mode run whose accounts all cool down waits in the queue instead of falling back; when its first account is ready again
+             */
+            waits_until: string | null;
+            /**
+             * Steps
+             * @description every step of the resolver, in its order
+             */
+            steps: components["schemas"]["AccessStep"][];
+        };
+        /**
+         * AccessStep
+         * @description One step of the resolver, in its order: whether it gave the account, was passed over, or was never reached.
+         */
+        AccessStep: {
+            /**
+             * Step
+             * @enum {string}
+             */
+            step: "manual" | "agent_account" | "agent_pool" | "default_pool" | "share" | "read_secret";
+            /**
+             * Result
+             * @enum {string}
+             */
+            result: "used" | "skipped" | "not_reached";
+            /**
+             * Reason
+             * @description why the step gave this result
+             */
+            reason: string;
+            /**
+             * Accounts
+             * @description the accounts the step weighed for the variable
+             */
+            accounts: components["schemas"]["AccessAccount"][];
         };
         /**
          * Account
@@ -97237,6 +97371,77 @@ export interface operations {
             };
             /** @description Forbidden */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    check_access_v1_projects__project__access_check_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AccessAsk"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccessCheck"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Conflict */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
