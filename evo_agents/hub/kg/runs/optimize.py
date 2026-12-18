@@ -17,7 +17,8 @@ MIN_NEW_LABELS = 20
 
 BOOTSTRAP_SAMPLES = 1000
 BOOTSTRAP_CONFIDENCE = 0.95
-AXES = (("hit@5", True, "mean"), ("tokens_per_file", False, "mean"), ("p95_ms", False, "p95"))
+AXES = (("hit@5", True, "mean"), ("tokens_per_file", False, "ratio"), ("p95_ms", False, "p95"))
+RECALL_KEY = "recall@5"
 
 ON, OFF, KEEP, UNAVAILABLE = "on", "off", "keep", "unavailable"
 
@@ -125,7 +126,7 @@ def gate_weight(proposal: Mapping, runs: Mapping[str, Mapping | None] | None, cu
     series = {k: v for k, v in (runs or {}).items() if v and k in (key, now)}
     if key not in series or now not in series or series[key].get("ids") != series[now].get("ids"):
         return {**stay, "reason": "the holdout was not measured for both weights: the weight stays", "pareto": None}
-    axes = {k: {a: v[a] for a, _, _ in AXES if a in v} for k, v in series.items()}
+    axes = {k: {a: v[a] for a in (*(a for a, _, _ in AXES), RECALL_KEY, "ids") if a in v} for k, v in series.items()}
     try:
         chosen = pareto_select(now, axes)
     except ValueError as exc:
@@ -141,11 +142,30 @@ def gate_weight(proposal: Mapping, runs: Mapping[str, Mapping | None] | None, cu
     }
 
 
-def _statistic(kind: str, values: Sequence[float]) -> float:
+def _statistic(kind: str, values: Sequence[float], recall: Sequence[float] | None = None) -> float:
     if kind == "p95":
         ordered = sorted(values)
         return ordered[min(len(ordered) - 1, math.ceil(0.95 * len(ordered)) - 1)]
+    if kind == "ratio":
+        found = sum(recall or ())
+        return sum(values) / found if found > 0 else math.inf
     return sum(values) / len(values)
+
+
+def _check_series(name: str, series: Mapping[str, Sequence[float]], axes, size: int) -> None:
+    keys = [key for key, _, _ in axes]
+    if any(kind == "ratio" for _, _, kind in axes):
+        keys.append(RECALL_KEY)
+    for key in keys:
+        values = series.get(key)
+        if values is None:
+            raise ValueError(f"{name} has no {key} per question")
+        if len(values) != size:
+            raise ValueError("the configurations must be measured on the same questions")
+        if any(isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(v) for v in values):
+            raise ValueError(f"{name} has a {key} that is not a number")
+    if RECALL_KEY in keys and any(not 0 <= v <= 1 for v in series[RECALL_KEY]):
+        raise ValueError(f"{name} has a {RECALL_KEY} outside 0 to 1")
 
 
 def paired_bootstrap(
@@ -155,23 +175,32 @@ def paired_bootstrap(
     seed: int = 0,
 ) -> dict[str, dict]:
     rng = random.Random(seed)
-    size = len(next(iter(base.values()))) if base else 0
     axes = [(key, up, kind) for key, up, kind in AXES if key in base and key in other]
-    if not size or any(len(base[k]) != size or len(other[k]) != size for k, _, _ in axes):
+    size = len(next(iter(base.values()))) if base else 0
+    if not size or base.get("ids") != other.get("ids"):
         raise ValueError("the configurations must be measured on the same questions")
+    _check_series("the current configuration", base, axes, size)
+    _check_series("the candidate", other, axes, size)
+    for name, series in (("the current configuration", base), ("the candidate", other)):
+        if any(kind == "ratio" for _, _, kind in axes) and sum(series[RECALL_KEY]) <= 0:
+            raise ValueError(f"{name} found no answer file, so its tokens per file is undefined")
     sign = {key: 1.0 if up else -1.0 for key, up, _ in axes}
     wins = {key: [0, 0] for key, _, _ in axes}
+
+    def stat(series, kind: str, key: str, pick: Sequence[int] | None) -> float:
+        rows = range(size) if pick is None else pick
+        recall = [series[RECALL_KEY][i] for i in rows] if kind == "ratio" else None
+        return _statistic(kind, [series[key][i] for i in rows], recall)
+
     for _ in range(samples):
         pick = [rng.randrange(size) for _ in range(size)]
         for key, _, kind in axes:
-            diff = sign[key] * (
-                _statistic(kind, [other[key][i] for i in pick]) - _statistic(kind, [base[key][i] for i in pick])
-            )
+            diff = sign[key] * (stat(other, kind, key, pick) - stat(base, kind, key, pick))
             wins[key][0] += diff < 0
             wins[key][1] += diff > 0
     return {
         key: {
-            "delta": round(sign[key] * (_statistic(kind, other[key]) - _statistic(kind, base[key])), 4),
+            "delta": round(sign[key] * (stat(other, kind, key, None) - stat(base, kind, key, None)), 4),
             "worse": wins[key][0] / samples,
             "better": wins[key][1] / samples,
         }

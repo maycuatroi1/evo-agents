@@ -1072,7 +1072,10 @@ that run (200; a new run answers 201). `--status` (or `GET`) lists the runs with
    it into the graph. A weight that differs from the current one is kept only when the Pareto gate on the holdout
    accepts it (`kg_optimize.gate_weight`, `pareto_select`): the holdout is asked at each weight too, and each
    candidate is compared with the current weight on three axes, hit@5 (higher), tokens per file and p95 ms (lower),
-   by a paired bootstrap of 1,000 resamples of the same questions. A candidate that 95% of the resamples find worse on
+   by a paired bootstrap of 1,000 resamples of the same questions. On each resample, tokens per file is the sum of
+   the tokens over the sum of recall@5 of the drawn questions, so a candidate that loses answer files does not win on
+   fewer tokens. A holdout series without recall@5, a mismatch of question ids, or a configuration with no recall at
+   all keeps the current weight, and the run says why. A candidate that 95% of the resamples find worse on
    any axis is rejected; among the rest, those no other dominates form the front, and the one that 95% of the resamples
    find better on some axis is chosen, else the current weight stays. The gate covers the asked weight only; the
    semantic advice stays advice. The run records the front, the choice and why each candidate was rejected.

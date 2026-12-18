@@ -367,6 +367,7 @@ def question_series(outcomes: Iterable) -> dict:
         "ids": [o.question.id for o in ran],
         "hit@5": [1.0 if o.hit(5) else 0.0 for o in ran],
         "tokens_per_file": [float(o.tokens) for o in ran],
+        "recall@5": [float(o.recall(5)) for o in ran],
         "p95_ms": [float(o.ms) for o in ran],
     }
 
