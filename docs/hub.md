@@ -1503,8 +1503,10 @@ tier 0 hands work again. Nor is any other login of a runtime no run of the proje
 hub has an account to lease its runs, whether or not one ran there yet. On a node of an agent's pool that is a model
 account of the agent's account pool (an env account of a model variable, or a provider account); on any worker, an
 env secret bound to the project that reaches it, but a model variable or a provider account only off an agent's node;
-and an account a run there took in the last 7 days. The variables that log each runtime in are
-`ops_queue.LEASE_VARS`: claude-code `CLAUDE_CODE_OAUTH_TOKEN` and `ANTHROPIC_API_KEY`, codex `OPENAI_API_KEY`,
+and an account a run there took in the last 7 days. The batch checks again as it closes: a `worker.health` item whose
+causes are all logins that are idle by then (an account pool given to the agent, a secret bound, a run leased there
+since) is handled as `recovered`, as is a `run.ended` item whose run came back. The variables that log each runtime in
+are `ops_queue.LEASE_VARS`: claude-code `CLAUDE_CODE_OAUTH_TOKEN` and `ANTHROPIC_API_KEY`, codex `OPENAI_API_KEY`,
 opencode the keys of its providers (`ZHIPU_API_KEY`, `ZAI_API_KEY`, `OPENROUTER_API_KEY`, `ANTHROPIC_API_KEY`,
 `OPENAI_API_KEY`); a provider account, reached through the gateway, logs every runtime of the gateway in. Payloads
 carry ids and states alone, never an error, a question or a reason. No plugin takes these kinds (they are not in
