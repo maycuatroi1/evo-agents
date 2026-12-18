@@ -37,7 +37,8 @@ python -m pytest -q
 Before you merge into main, run `python scripts/drift_check.py --fix` as well. The release tag is the only CI, and
 this command runs what turns a tag red: the global tests (CLI contract, raw SQL, structure, comments, schema metadata,
 test hygiene), the tests of the modules you changed (against `--base`, `origin/main` by default) and an import of every
-module, in one `pytest -n auto` command that prints its time. `--fix` writes the golden CLI contract again first.
+module, in one `pytest -n auto` command that prints its time. It also prints how many modules were skipped at collection and how many cases were skipped for a missing
+Postgres (counts only; the exit code does not change). `--fix` writes the golden CLI contract again first.
 
 Comments and docstrings follow [AGENTS.md](AGENTS.md#comments-and-docstrings). `python -m tests.comments check`
 holds each file to `tests/comments_baseline.json`, `python -m tests.comments report --json [PATH...]` counts comment

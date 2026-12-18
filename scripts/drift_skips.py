@@ -1,0 +1,82 @@
+"""pytest plugin of drift_check: records which skips came from a missing Postgres, one JSON line per skip."""
+
+from __future__ import annotations
+
+import json
+import os
+
+REPORT_ENV = "EVO_DRIFT_SKIPS_FILE"
+DB = "db"
+OTHER = "other"
+UNCLEAR = "unclear"
+
+
+def missing_database_reason() -> str | None:
+    try:
+        from tests.hub import pg
+    except Exception:  # noqa: BLE001 - without the reason text nothing can be classified
+        return None
+    return pg.SKIP_REASON
+
+
+def classify(report) -> str:
+    if getattr(report, "wasxfail", None) is not None:
+        return ""
+    longrepr = report.longrepr
+    if not isinstance(longrepr, tuple) or len(longrepr) != 3 or not isinstance(longrepr[2], str):
+        return UNCLEAR
+    expected = missing_database_reason()
+    if expected is None:
+        return UNCLEAR
+    return DB if longrepr[2].removeprefix("Skipped: ") == expected else OTHER
+
+
+def record(kind: str, report) -> None:
+    path = os.environ.get(REPORT_ENV)
+    if not path or not report.skipped:
+        return
+    verdict = classify(report)
+    if not verdict:
+        return
+    line = json.dumps({"kind": kind, "id": report.nodeid, "class": verdict}) + "\n"
+    with open(path, "a", encoding="utf-8") as out:
+        out.write(line)
+
+
+def pytest_collectreport(report) -> None:
+    record("module", report)
+
+
+def pytest_runtest_logreport(report) -> None:
+    record("case", report)
+
+
+def summarize(path: str) -> dict[str, int]:
+    seen: dict[tuple[str, str], str] = {}
+    try:
+        lines = open(path, encoding="utf-8").read().splitlines()
+    except OSError:
+        lines = []
+    for text in lines:
+        try:
+            entry = json.loads(text)
+            seen[(entry["kind"], entry["id"])] = entry["class"]
+        except (ValueError, KeyError):
+            continue
+    counts = {"modules": 0, "modules_db": 0, "cases_db": 0, "unclear": 0}
+    for (kind, _), verdict in seen.items():
+        if verdict == UNCLEAR:
+            counts["unclear"] += 1
+        elif kind == "module":
+            counts["modules"] += 1
+            counts["modules_db"] += verdict == DB
+        elif verdict == DB:
+            counts["cases_db"] += 1
+    return counts
+
+
+def describe(counts: dict[str, int]) -> str:
+    return (
+        f"drift_check: skipped {counts['modules']} modules at collection ({counts['modules_db']} for missing Postgres),"
+        f" {counts['cases_db']} cases for missing Postgres, {counts['unclear']} unclear"
+    )
