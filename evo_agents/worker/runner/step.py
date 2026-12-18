@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+from dataclasses import replace
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -15,6 +16,7 @@ from evo_agents.worker.runner import traits as run_kinds
 from evo_agents.worker.runner.common import RunFailed, commit_cause, push_cause
 from evo_agents.worker.runner.conversation import fresh_follow_up, on_branch
 from evo_agents.worker.runner.kind import RunKind
+from evo_agents.worker.runner.sessions import session_usage
 from evo_agents.worker.runner.transitions import final_state, start_refs, verify_failure
 
 if TYPE_CHECKING:
@@ -34,6 +36,12 @@ FOLLOW_UP_PROMPT = (
     "session and the same worktree; EVO_RUN_ID names the new run, and the commands of `evo-agents worker` use it. Do "
     "what the owner's message below asks, then finish as the step's prompt says: its verify runs again, and the run "
     "reports with `evo-agents worker step` as any run of the step. A step the plan holds as done stays done."
+)
+
+PROOFS_PROMPT = (
+    "The worker refused the proofs of your result file, so the step is not verified, committed or pushed yet: {error}. "
+    "Your work stays in the worktree as it is. Write {file} again with \"proofs\" as the step's prompt asks, one "
+    "string for each criterion, and end your turn."
 )
 
 
@@ -84,8 +92,8 @@ class StepRun(RunKind):
         run.check()
         await venv.prepare(run, [(run.repo, run.worktree)])
         run.check()
-        await self.run_agent(cls)
-        commands = verify.read_result(run)
+        session_id = await self.run_agent(cls)
+        commands = await self.read_result(cls, session_id)
         await run.reports.report("verifying")
         run.check()
         await venv.refresh(run)
@@ -219,7 +227,7 @@ class StepRun(RunKind):
         refused = await on_branch(path, branch, run.repo)
         return refused if refused is not None else (record, path)
 
-    async def run_agent(self, cls) -> None:
+    async def run_agent(self, cls) -> str | None:
         run = self.run
         prompt, session_id = run.spec["prompt"], None
         if self.goes_on_lost:
@@ -232,7 +240,14 @@ class StepRun(RunKind):
             )
         elif self.follow_up is not None:
             prompt = await fresh_follow_up(run, prompt)
-        run.outcome, _ = await run.agent.turns(cls, prompt, session_id, terminal_first=run.mode == "interactive")
+        run.outcome, session_id = await run.agent.turns(
+            cls, prompt, session_id, terminal_first=run.mode == "interactive"
+        )
+        self.check_completed()
+        return session_id
+
+    def check_completed(self) -> None:
+        run = self.run
         if not run.outcome.completed:
             raise RunFailed(
                 run.outcome.error or f"{run.runtime} ended before its turn completed",
@@ -240,6 +255,22 @@ class StepRun(RunKind):
                 cap=run.outcome.cap,
                 cause=run.outcome.cause,
             )
+
+    async def read_result(self, cls, session_id: str | None) -> list[str]:
+        run = self.run
+        try:
+            return verify.read_result(run)
+        except verify.ProofsRefused as exc:
+            if not session_id:
+                raise
+            run.note(f"{exc.error}. The agent goes on in its session once to write the proofs again.")
+            prompt = PROOFS_PROMPT.format(error=exc.error, file=runs.RESULT_FILE)
+            first = run.outcome.usage
+            run.outcome, _ = await run.agent.turns(cls, prompt, session_id, terminal_first=False)
+            run.outcome = replace(run.outcome, usage=session_usage([first, run.outcome.usage]))
+            self.check_completed()
+        run.check()
+        return verify.read_result(run)
 
     def step_replay(self, commands: list[str]) -> gitops.Replay:
         run = self.run

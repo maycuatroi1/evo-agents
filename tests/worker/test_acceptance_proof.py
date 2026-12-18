@@ -124,3 +124,41 @@ def test_output_proof_names_a_run_output(tmp_path):
     with pytest.raises(RunFailed, match="a4"):
         result_proofs({"proofs": {"a4": "n/a: not checked"}}, ["a4"], tmp_path, ["a4"])
     assert result_proofs({"proofs": {"a4": "n/a: untouched"}}, ["a4"], tmp_path) is not None
+
+
+LISTED = {"a4": ["test_a.py::test_one_line", "test_a.py::test_two_lines"]}
+
+
+@pytest.mark.parametrize("again", ["test_a.py::test_one_line", ["test_a.py::test_one_line"]])
+def test_a_step_run_whose_proofs_are_a_list_goes_back_to_its_agent_once(machine, again):
+    tests = "def test_one_line():\n    pass\n\n\ndef test_two_lines():\n    pass\n"
+    machine.scenarios(
+        {
+            "1": [
+                {"write": {"a.txt": "a\n", "test_a.py": tests}},
+                {"result": {"verify_commands": ["test -f a.txt"], "summary": "Wrote a.txt.", "proofs": LISTED}},
+            ],
+            "1/2": [{"result": {"verify_commands": ["test -f a.txt"], "proofs": {"a4": again}}}],
+        }
+    )
+    found = {}
+
+    async def body(hub: FakeHub, daemon):
+        run_id = hub.queue_step_run(PLAN, "1", "alpha", "feat/alpha")
+        hub.runs[run_id]["spec"]["criteria"] = ["a4"]
+        found.update(hub=hub, run=run_id, state=await hub.wait_state(run_id, "done", "failed", "review"))
+        await wait_for(lambda: not daemon.runs, "the run to let go of its slot")
+
+    with_daemon(machine, body)
+    hub, run_id = found["hub"], found["run"]
+    starts = [item for item in machine.starts() if item["run"] == run_id]
+    shape = '"proofs" gives a4 a list of 2, not one string'
+    assert len(starts) == 2 and starts[1]["resume"] == starts[0]["session"]
+    assert shape in starts[1]["prompt"] and "one string for each criterion" in starts[1]["prompt"]
+    if isinstance(again, str):
+        assert found["state"] == "done", hub.texts(run_id)
+        assert hub.runs[run_id]["proofs"] == [{"id": "a4", "kind": "test", "locator": "test_a.py::test_one_line"}]
+        assert machine.origin_rev("alpha", "refs/heads/feat/alpha") is not None
+    else:
+        assert found["state"] == "failed"
+        assert '"proofs" gives a4 a list of 1, not one string' in hub.runs[run_id]["error"]
