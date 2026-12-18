@@ -5,24 +5,45 @@ from __future__ import annotations
 from datetime import datetime
 
 
+def _span(seconds: int) -> str:
+    for unit, size in (("d", 86400), ("h", 3600), ("m", 60)):
+        if seconds >= size:
+            return f"{seconds // size}{unit}"
+    return f"{seconds}s"
+
+
 def _ago(value: str | None, now: datetime) -> str:
     if not value:
         return "never"
-    seconds = max(0, int((now - datetime.fromisoformat(value)).total_seconds()))
-    for unit, size in (("d", 86400), ("h", 3600), ("m", 60)):
-        if seconds >= size:
-            return f"{seconds // size}{unit} ago"
-    return f"{seconds}s ago"
+    return f"{_span(max(0, int((now - datetime.fromisoformat(value)).total_seconds())))} ago"
 
 
-def _updating(worker: dict) -> str:
+def _waited(since: object, now: datetime) -> str:
+    if not isinstance(since, str):
+        return ""
+    try:
+        seconds = int((now - datetime.fromisoformat(since)).total_seconds())
+    except (ValueError, TypeError):
+        return ""
+    return f" for {_span(seconds)}" if seconds >= 0 else ""
+
+
+def _waiting(worker: dict, report: dict, now: datetime) -> str:
+    if report["state"] != "waiting" or worker.get("status") not in ("online", "draining"):
+        return ""
+    target = report.get("nightly_commit")
+    target = f" to {target[:7]}" if isinstance(target, str) and target else ""
+    return f"{_waited(report.get('since'), now)}{target}"
+
+
+def _updating(worker: dict, now: datetime) -> str:
     if worker.get("version_locked"):
         return "version locked"
     report = worker.get("self_update") or {}
     if not report.get("state"):
         return "self-update not reported"
     reason = f" ({report['reason']})" if report.get("reason") else ""
-    return f"self-update {report['state']}{reason}"
+    return f"self-update {report['state']}{reason}{_waiting(worker, report, now)}"
 
 
 def _health(worker: dict) -> str:
@@ -57,7 +78,7 @@ def describe(worker: dict, now: datetime) -> str:
         shared += f", quarantined until {worker['quarantined_until']} ({worker.get('lost_runs', 0)} runs lost)"
     return (
         f"#{worker['id']} {worker['owner']}/{worker['name']} on {worker.get('hostname') or '?'}: {worker['status']}"
-        f"{shared}, evo-agents {version}, {_updating(worker)}, {worker.get('held_runs', 0)} of "
+        f"{shared}, evo-agents {version}, {_updating(worker, now)}, {worker.get('held_runs', 0)} of "
         f"{worker.get('slots', 0)} slot(s) held{_health(worker)}{_red_networks(worker, now)}, last heartbeat "
         f"{_ago(worker.get('last_heartbeat_at'), now)}"
     )
