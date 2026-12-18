@@ -417,6 +417,8 @@ below means that. The actions and their targets:
   kind=<create|update|delete> sources=<n>`; `kg.branch`, `<project> branch=<name> kind=<create|apply|merge|drop>
   ops=<n>`.
 - Hub admin: `logs.read`, `service=<service> since=<duration>[ grep=<JSON-quoted, masked text>]`;
+  `credential.admin_list`, the filters of GET /v1/admin/credentials as `owner=<login> project=<p> kind=<k>
+  state=<s>`, those given only, or `all`;
   `settings.branding`, `settings.features`, `branding v<n>`, `features v<n>` or `<project>/features v<n>`, then
   ` fields=<names>` or ` rollback-to=v<n>`; `settings.outputs`, `<project>/outputs tool_images=on|off`.
 - Workers: `worker.pair`, `pairing:<id> name=<n>`; `worker.join`, `worker:<id> name=<n> pairing:<id>` or `... pool:<id>
@@ -456,7 +458,7 @@ below means that. The actions and their targets:
   transfer=<n>`, one on each hub; `secret.scrub`, `<project> scrub=<id> sha256=<first 8 hex digits> <kind>=<rows> ...
   kg_build=<id or none>`; `share.create`, `share:<id> secret:<id> credential=<class> grantee=<kind>[:<who>]
   projects=<names> level=<level>` and each limit set, `share.terms_ack` (` warning=<the terms warning, word for
-  word>`), `share.revoke` (` by=<owner|admin>`).
+  word>`), `share.extend`, `share:<id> secret:<id> expires_at=<time|none>`, `share.revoke` (` by=<owner|admin>`).
 - Accounts: `account.set`, `secret:<id> weight=<n> priority=<n> paused=<yes|no>[ renamed=yes]`;
   `account.policy-put`, `account.policy-delete`, `<project> strategy=<s> cooldown=<seconds> failover=<yes|no>
   max_failovers=<n>`; `account.failover`, `<run target> env=<variable> from=secret:<id> to=secret:<id>`;
@@ -5646,6 +5648,10 @@ once the transaction commits. Jobs:
 - `hub.inbox_items`, every minute: puts each item of a project's decision board in the Inbox of each member who may
   decide it, once, as the notice that announced it or else a notice `decide_item`, and settles the item once the
   board no longer shows it (`docs/notifications.md`, Items to decide).
+- `hub.credential_expiry`, every 10 minutes: keeps one open item, a notice `credential_expiry`, for each secret that
+  ends within 30, 7 or 1 day or has ended, each OAuth account that needs a new sign-in and each share that ends within
+  7 days or has ended, in its owner's Inbox, and settles it once the cause is gone (`docs/credentials.md`, Adding and
+  renewing a Claude account).
 - `hub.deliver_notifications`, every minute and once each transaction that stores a notification commits: hands each
   notification delivery that is due to its channel's class, or to the sender of its push device, after the member's
   quiet hours on the channels they hold, and tries a failing one again with a backoff,

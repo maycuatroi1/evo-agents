@@ -1050,6 +1050,7 @@
       "overview": "Tổng quan",
       "members": "Thành viên",
       "tokens": "Token",
+      "credentials": "Credentials",
       "audit": "Audit",
       "invites": "Lời mời",
       "plugins": "Plugin",
@@ -1533,6 +1534,57 @@
         "rolledBackTo": "Đã lùi về phiên bản {version}",
         "rollbackFailed": "Không lùi về phiên bản {version} được"
       }
+    },
+    "credentials": {
+      "title": "Credentials",
+      "caption": "Credentials của mọi thành viên",
+      "count": "{count, plural, other {# credential}}",
+      "note": "Chỉ có metadata: ở đây không hiện và không thể xin giá trị.",
+      "owner": "Chủ sở hữu",
+      "ownerPlaceholder": "Mọi chủ sở hữu",
+      "project": "Dự án",
+      "projectPlaceholder": "Mọi dự án",
+      "kind": "Loại",
+      "state": "Trạng thái",
+      "apply": "Lọc",
+      "clear": "Xoá bộ lọc",
+      "kinds": {
+        "env": "Biến môi trường",
+        "git": "Git",
+        "forge": "Forge",
+        "provider": "Khoá nhà cung cấp"
+      },
+      "states": {
+        "ready": "Sẵn sàng",
+        "ends-soon": "Sắp hết hạn",
+        "expired": "Đã hết hạn",
+        "paused": "Tạm dừng",
+        "cooling": "Đang nghỉ",
+        "needs-relogin": "Cần đăng nhập lại"
+      },
+      "columns": {
+        "owner": "Chủ sở hữu",
+        "name": "Tên",
+        "kind": "Loại",
+        "target": "Biến hoặc URL",
+        "projects": "Dự án",
+        "binding": "Gắn với",
+        "state": "Trạng thái",
+        "ends": "Hết hạn",
+        "lastLeased": "Lần lease cuối",
+        "written": "Ghi giá trị",
+        "shares": "Chia sẻ"
+      },
+      "agentOwner": "Agent {handle}",
+      "personal": "Cá nhân",
+      "anyWorker": "Mọi worker",
+      "never": "Chưa có",
+      "noEnd": "Không hạn",
+      "emptyTitle": "Chưa có credential nào",
+      "noMatchTitle": "Không credential nào khớp bộ lọc",
+      "noAccessTitle": "Không có quyền truy cập",
+      "noAccessDescription": "Chỉ quản trị viên hub xem được credential của mọi thành viên. Hãy nhờ một quản trị viên hub cấp quyền cho bạn, ở Administration, Thành viên.",
+      "all": "Tất cả"
     }
   },
   "plans": {
@@ -3700,7 +3752,10 @@
       "workers": "Worker",
       "expires": "Hết hạn",
       "updated": "Ghi value lúc",
-      "actions": "Thao tác"
+      "actions": "Thao tác",
+      "runsOn": "Chạy trên",
+      "sharedWith": "Chia sẻ với",
+      "state": "Trạng thái"
     },
     "kind": {
       "env": "Biến môi trường",
@@ -3821,7 +3876,79 @@
       "failed": "Không xoá được secret {name}"
     },
     "forgeTarget": "<code>{prefix}</code>, chỉ hub dùng",
-    "hubOnly": "Chỉ hub"
+    "hubOnly": "Chỉ hub",
+    "state": {
+      "expired": "Đã hết hạn",
+      "endsSoon": "Sắp hết hạn",
+      "ready": "Sẵn sàng"
+    },
+    "pool": "Pool",
+    "poolTitle": "Pool worker {name}",
+    "notShared": "Chưa chia sẻ",
+    "everyone": "Mọi người",
+    "grantee": {
+      "user": "Thành viên {name}",
+      "unit": "Đơn vị {name} và cấp dưới",
+      "all": "Mọi người"
+    },
+    "groups": {
+      "personal": "Cá nhân",
+      "caption": "Secret của {name}"
+    },
+    "filters": {
+      "label": "Lọc secret",
+      "kind": "Loại",
+      "allKinds": "Mọi loại",
+      "project": "Dự án",
+      "allProjects": "Mọi dự án",
+      "needsValue": "Cần giá trị mới",
+      "none": "Không có secret nào khớp bộ lọc."
+    },
+    "summary": {
+      "back": "Credential",
+      "delete": "Xoá",
+      "runsGet": "Run của {projects} nhận nó qua {variable}.",
+      "gitFor": "Git dùng nó cho {prefix}.",
+      "unbound": "Chưa gắn dự án.",
+      "projects": "Dự án",
+      "workers": "Worker",
+      "pools": "Pool",
+      "ends": "Hết hạn",
+      "never": "Không bao giờ",
+      "updated": "Đổi lúc",
+      "none": "Không có",
+      "anyWorker": "Mọi worker"
+    },
+    "add": {
+      "title": "Thêm credential",
+      "steps": "Các bước",
+      "stepLabel": "{number}. {name}",
+      "step": {
+        "kind": "Loại",
+        "value": "Giá trị",
+        "where": "Nơi dùng"
+      },
+      "kind": {
+        "claude": "Gói Claude",
+        "providerKey": "Key nhà cung cấp",
+        "secret": "Biến secret",
+        "other": "Token git hoặc forge"
+      },
+      "name": "Tên",
+      "variable": "Biến",
+      "value": "Giá trị",
+      "projects": "Dự án",
+      "noProjects": "Bạn không có quyền writer ở dự án nào.",
+      "theVariable": "biến này",
+      "runsGet": "Run của {projects} nhận nó qua {variable}.",
+      "pickProjects": "Chọn các dự án mà run nhận {variable}.",
+      "ends": "Hết hạn ngày",
+      "previous": "Quay lại",
+      "next": "Tiếp",
+      "cancel": "Huỷ",
+      "save": "Thêm",
+      "saved": "Đã thêm {name}"
+    }
   },
   "org": {
     "title": "Sơ đồ tổ chức",
@@ -5464,9 +5591,7 @@
   "accounts": {
     "title": "Tài khoản",
     "credentialsTitle": "Thông tin xác thực",
-    "count": "{count, plural, other {# tài khoản}}",
     "caption": "Tài khoản của bạn",
-    "listSummary": "Chỉ mình bạn thấy, và không giá trị nào được hiển thị.",
     "secrets": "Secret",
     "add": "Thêm tài khoản Claude",
     "columns": {
@@ -5824,7 +5949,7 @@
       "overCeiling": "Vượt ngưỡng: run được chia sẻ phải chờ"
     },
     "sharedWithYou": {
-      "title": "Được chia sẻ với bạn",
+      "title": "Bạn được mượn",
       "description": "Tài khoản thành viên khác chia sẻ cho bạn. Run của bạn lấy chúng theo quy tắc khi không còn tài khoản riêng nào sẵn sàng, hoặc bạn chọn tay trong form chạy. Số run và chi phí ở đây chỉ tính run của bạn.",
       "caption": "Tài khoản được chia sẻ với bạn, theo chủ sở hữu",
       "owner": "Chủ sở hữu",
@@ -5936,15 +6061,6 @@
       "deleteLabel": "Xóa tài khoản nhà cung cấp {name}",
       "delete": "Xóa",
       "loadFailed": "Không tải được các tài khoản nhà cung cấp.",
-      "tabs": {
-        "label": "Tài khoản",
-        "providers": "Nhà cung cấp",
-        "models": "Mô hình",
-        "services": "Thông tin dịch vụ",
-        "rotation": "Luân phiên",
-        "sharing": "Chia sẻ",
-        "secrets": "Secret"
-      },
       "card": {
         "keys": "{count, plural, other {# khóa}}",
         "login": "Đăng nhập qua claude.ai",
@@ -6136,6 +6252,256 @@
       "noQuota": "Không nhận được quota cho {name}",
       "noQuotaText": "Các thanh giữ quota đọc lần trước.",
       "failed": "Không đọc được quota của {name}"
+    },
+    "tabs": {
+      "label": "Credential",
+      "overview": "Tổng quan",
+      "models": "Truy cập model",
+      "secrets": "Secret",
+      "pools": "Pool",
+      "sharing": "Chia sẻ"
+    },
+    "header": {
+      "add": "Thêm credential",
+      "accessCheck": "Kiểm tra truy cập"
+    },
+    "overview": {
+      "needsYou": {
+        "title": "Cần bạn",
+        "caption": "Credential và share cần bạn xử lý",
+        "item": "Việc",
+        "when": "Từ",
+        "action": "Thao tác",
+        "open": "Mở",
+        "openLabel": "Mở {title}"
+      },
+      "figures": {
+        "label": "Credential qua các con số",
+        "spend": "Chi tiêu model, 7 ngày",
+        "claude": "Gói Claude sẵn sàng",
+        "claudeValue": "{ready} trên {total}",
+        "ending": "Đã hết hạn hay hết trong 30 ngày",
+        "personal": "Secret cá nhân"
+      },
+      "spend": {
+        "credentialTitle": "Chi tiêu theo credential, 7 ngày",
+        "memberTitle": "Chi tiêu theo thành viên, 7 ngày",
+        "credential": "Credential",
+        "member": "Thành viên",
+        "runs": "Run",
+        "cost": "Chi phí",
+        "gone": "Thành viên đã bị xoá",
+        "none": "Không run nào dùng model account trong 7 ngày qua."
+      },
+      "quota": {
+        "title": "Quota tuần còn lại theo pool",
+        "pool": "Pool",
+        "left": "Còn lại tuần này",
+        "resets": "Đặt lại",
+        "unknown": "Chưa báo",
+        "readyOf": "{ready} trên {accounts} sẵn sàng",
+        "leftValue": "còn {percent}%",
+        "none": "Chưa model account nào báo mức dùng."
+      },
+      "cleanup": {
+        "title": "Dọn dẹp",
+        "item": "Việc",
+        "action": "Thao tác",
+        "none": "Không có gì cần dọn.",
+        "personal": "{count, plural, other {# secret chưa gắn project}}",
+        "review": "Xem",
+        "usageStale": "{name} chưa báo mức dùng từ {since}",
+        "usageNever": "{name} chưa từng báo mức dùng",
+        "noPool": "{project} có agent nhưng chưa có pool",
+        "addPool": "Thêm pool",
+        "pausedAgent": "{name} của @{handle} trong {project} đang tạm dừng",
+        "resume": "Chạy lại",
+        "resumed": "Đã chạy lại account {name}",
+        "resumeFailed": "Không chạy lại được {name}"
+      }
+    },
+    "access": {
+      "claudeTitle": "Gói Claude",
+      "claudeNone": "Chưa có gói Claude nào.",
+      "addClaude": "Đăng nhập Claude",
+      "keysTitle": "Khóa nhà cung cấp",
+      "keysNone": "Chưa có khóa nhà cung cấp nào.",
+      "addKey": "Thêm khóa nhà cung cấp",
+      "inUse": "Đang dùng",
+      "limited": "Hết hạn mức",
+      "percent": "{percent}%",
+      "stale": "Cũ",
+      "staleTitle": "Đọc lần cuối ngày {since}, đã hơn 7 ngày",
+      "sessionOf": "Hạn mức phiên của {name}",
+      "weeklyOf": "Hạn mức tuần của {name}",
+      "modelsLabel": "Xem {count, plural, other {# model}} của {name}",
+      "columns": {
+        "account": "Tài khoản",
+        "state": "Trạng thái",
+        "session": "Phiên",
+        "weekly": "Tuần",
+        "models": "Model",
+        "runs24h": "Run 24 giờ",
+        "runs7d": "Run 7 ngày",
+        "cost7d": "Chi phí 7 ngày",
+        "projects": "Dự án"
+      },
+      "drawer": {
+        "runtimes": "Mọi model chạy trên {runtimes}",
+        "search": "Tìm model",
+        "searchPlaceholder": "Tên model",
+        "clear": "Xóa tìm kiếm",
+        "count": "{count} trên {total}",
+        "none": "Không có model nào khớp."
+      }
+    },
+    "poolsTab": {
+      "title": "Pool",
+      "count": "{count, plural, other {# pool}}",
+      "bare": "{count, plural, other {# dự án chưa có pool}}",
+      "noProject": "Bạn chưa có dự án nào, nên chưa có pool.",
+      "of": "Pool của {project}",
+      "open": "Mở pool {pool} của {project}",
+      "accounts": "{count, plural, other {# tài khoản}}",
+      "noAgent": "Chưa có agent",
+      "kind": {
+        "default": "Pool mặc định",
+        "shared": "Dùng chung",
+        "agent": "Của riêng agent"
+      }
+    },
+    "poolPage": {
+      "back": "Tất cả pool",
+      "policy": {
+        "title": "Chính sách",
+        "strategy": "Chiến lược",
+        "cooldown": "Thời gian nghỉ",
+        "minutes": "phút",
+        "failover": "Chuyển sang tài khoản kế tiếp",
+        "maxFailovers": "Số lần chuyển tối đa",
+        "reserve": "Dự trữ, %",
+        "ceiling": "Trần 5 giờ, %",
+        "problem": "Nhập số nguyên trong khoảng: nghỉ 1 đến 10080 phút, chuyển 0 đến 20 lần, phần trăm 0 đến 100.",
+        "save": "Lưu",
+        "create": "Tạo pool mặc định",
+        "saved": "Đã lưu chính sách của {pool}",
+        "failed": "Không lưu được chính sách của {pool}"
+      },
+      "accounts": {
+        "title": "Tài khoản",
+        "caption": "Tài khoản trong {pool}",
+        "empty": "Pool này chưa có tài khoản.",
+        "account": "Tài khoản",
+        "weight": "Trọng số",
+        "priority": "Ưu tiên",
+        "state": "Trạng thái",
+        "weeklyLeft": "Quota tuần còn lại",
+        "unknown": "Chưa đọc",
+        "percent": "{percent}%",
+        "states": {
+          "ready": "Sẵn sàng",
+          "paused": "Tạm dừng",
+          "cooling": "Đang nghỉ",
+          "ended": "Đã hết hạn"
+        }
+      },
+      "agents": {
+        "title": "Agent dùng pool này",
+        "none": "Chưa có agent nào dùng pool này."
+      }
+    },
+    "accessCheck": {
+      "title": "Kiểm tra truy cập",
+      "project": "Dự án",
+      "variable": "Biến",
+      "agent": "Agent",
+      "anyAgent": "Agent mặc định",
+      "run": "Kiểm tra",
+      "gets": "Run của @{agent} nhận {account} qua {variable}.",
+      "none": "Run của @{agent} không nhận tài khoản nào cho {variable}.",
+      "waits": "Nó chờ đến <day></day>.",
+      "steps": "Các bước kiểm tra",
+      "step": {
+        "manual": "Chọn tay",
+        "agent_account": "Tài khoản riêng của agent",
+        "agent_pool": "Pool của agent",
+        "default_pool": "Pool mặc định của bạn",
+        "share": "Được cho mượn",
+        "read_secret": "Secret của dự án"
+      },
+      "result": {
+        "used": "Đã dùng",
+        "skipped": "Bỏ qua",
+        "not_reached": "Chưa tới"
+      },
+      "state": {
+        "ready": "sẵn sàng",
+        "paused": "tạm dừng",
+        "cooling": "đang nghỉ",
+        "ended": "hết hạn"
+      }
+    },
+    "credential": {
+      "back": "Credential",
+      "delete": "Xoá",
+      "deleting": "Đang xoá",
+      "cancel": "Huỷ",
+      "deleteTitle": "Xoá {name}?",
+      "deleteText": "Run thôi nhận nó ngay. Không hoàn tác được.",
+      "deleted": "Đã xoá {name}",
+      "missing": "Bạn không có credential nào tên {name}.",
+      "loadFailed": "Không tải được credential này. Trang sẽ thử lại sau ít phút.",
+      "figures": "Số liệu",
+      "runs24h": "Run 24 giờ",
+      "runs7d": "Run 7 ngày",
+      "cost24h": "Chi phí 24 giờ",
+      "cost7d": "Chi phí 7 ngày",
+      "members": {
+        "title": "Ai đã chạy",
+        "empty": "Chưa có run nào dùng nó.",
+        "member": "Thành viên",
+        "runs": "Run tháng này",
+        "week": "Chi phí 7 ngày",
+        "month": "Chi phí tháng này",
+        "gone": "Thành viên đã rời"
+      },
+      "runs": {
+        "title": "Run",
+        "empty": "Chưa có run nào dùng nó.",
+        "loadFailed": "Không tải được các run.",
+        "run": "Run",
+        "project": "Dự án",
+        "agent": "Agent",
+        "how": "Cách nhận",
+        "at": "Lúc",
+        "cost": "Chi phí",
+        "newer": "Mới hơn",
+        "older": "Cũ hơn",
+        "hows": {
+          "manual": "Chọn tay",
+          "worker": "Worker",
+          "charter": "Charter",
+          "pool": "Pool",
+          "cooling": "Đang nghỉ",
+          "shared": "Được cho mượn"
+        }
+      },
+      "where": {
+        "title": "Run nhận nó ở đâu",
+        "runsGet": "Run của {projects} nhận nó qua {variable}.",
+        "unbound": "Chưa gắn dự án: chưa run nào nhận {variable} từ nó.",
+        "projects": "Dự án",
+        "workers": "Worker",
+        "pools": "Pool",
+        "none": "Không có",
+        "anyWorker": "Mọi worker"
+      },
+      "rotation": {
+        "title": "Xoay vòng",
+        "weight": "Trọng số {weight}",
+        "priority": "Ưu tiên {priority}",
+        "edit": "Sửa"
+      }
     }
   },
   "runs": {
@@ -8619,7 +8985,8 @@
       "tasks_assigned": "Được giao task",
       "rule_proposed": "Một agent đề xuất luật từ lần bạn sửa",
       "channel_digest": "Bản tóm tắt của một kênh chat",
-      "decide_item": "Một việc chờ bạn quyết định"
+      "decide_item": "Một việc chờ bạn quyết định",
+      "credential_expiry": "Một credential hay một share của bạn sắp hết hạn hoặc cần đăng nhập lại"
     },
     "item": {
       "unread": "Chưa đọc",
@@ -13863,7 +14230,7 @@
     "ownerAgentDefault": "Agent {handle} (mặc định)"
   },
   "sharing": {
-    "title": "Chia sẻ với member khác",
+    "title": "Bạn cho mượn",
     "description": "Value của credential không bao giờ rời hub: một run chỉ nhận nó trong lúc chạy.",
     "share": "Chia sẻ",
     "nothingToShare": "Chỉ chia sẻ được credential đã gắn với một dự án, và không bao giờ chia sẻ token GitLab của hub.",
@@ -13924,7 +14291,6 @@
       "user": "{name}",
       "unit": "đơn vị {name}",
       "to": "chia sẻ với",
-      "endsSoon": "Sắp hết hạn",
       "projects": "Dự án",
       "level": "tới {level}",
       "budget": "ngân sách {usd}",
@@ -13933,7 +14299,17 @@
       "noLimit": "không giới hạn",
       "ends": "hết hạn <day></day>",
       "revoke": "Thu hồi",
-      "revokeLabel": "Thu hồi chia sẻ {id} của {name}"
+      "revokeLabel": "Thu hồi chia sẻ {id} của {name}",
+      "status": {
+        "active": "Đang hiệu lực",
+        "endsSoon": "Sắp hết hạn",
+        "ended": "Đã hết hạn"
+      },
+      "used": "Đã dùng {spent} trên {budget} tháng này ({percent}%)",
+      "extend": "Gia hạn",
+      "extendLabel": "Gia hạn chia sẻ {id} của {name} thêm 30 ngày",
+      "extended": "Đã gia hạn chia sẻ {name} thêm 30 ngày",
+      "extendFailed": "Không gia hạn được chia sẻ."
     },
     "revoke": {
       "title": "Thu hồi chia sẻ của {name}?",

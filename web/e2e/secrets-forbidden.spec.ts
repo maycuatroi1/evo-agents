@@ -61,7 +61,8 @@ test("a reader cannot write a secret, in the dialog or through the API, and no w
   const project = me.projects[0];
 
   await page.goto("/secrets");
-  await main(page).getByTestId("secrets-add").click();
+  await main(page).getByTestId("accounts-add").click();
+  await page.getByTestId("accounts-add-secret").click();
   const dialog = page.getByTestId("secret-dialog");
   await expect(dialog.getByTestId("secret-no-projects")).toContainText("writer role");
   await expect(dialog.getByTestId("secret-save")).toBeDisabled();
@@ -88,7 +89,8 @@ test("a secret binds only to my own workers that are not revoked", async ({ page
   const theirs = await registerWorker(colleague, { name: uniqueName("theirs"), projects: [project] });
 
   await page.goto("/secrets");
-  await main(page).getByTestId("secrets-add").click();
+  await main(page).getByTestId("accounts-add").click();
+  await page.getByTestId("accounts-add-secret").click();
   const workers = page.getByTestId("secret-dialog").getByTestId("secret-workers");
   await expect(workers.getByRole("checkbox")).toHaveCount(1);
   await expect(workers.getByRole("checkbox", { name: mine.name })).toBeVisible();

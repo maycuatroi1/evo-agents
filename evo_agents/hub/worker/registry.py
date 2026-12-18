@@ -24,6 +24,7 @@ JOBS: tuple[Job, ...] = (
     runs.RecoverRuns(),
     runs.MachineNotices(),
     runs.InboxItems(),
+    runs.CredentialExpiry(),
     runs.DeliverNotifications(),
     curator.FireSchedules(),
     curator.CuratorCollect(),

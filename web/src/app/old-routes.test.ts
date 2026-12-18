@@ -4,6 +4,8 @@ import { fileURLToPath } from "node:url";
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { credentialTabOf } from "@/components/accounts/tabs";
+
 import nextConfig from "../../next.config";
 
 const nav = vi.hoisted(() => ({ to: null as string | null }));
@@ -23,6 +25,7 @@ const OPENS = [
   "/admin",
   "/admin/audit",
   "/admin/branding",
+  "/admin/credentials",
   "/admin/diagnostics",
   "/admin/features",
   "/admin/invites",
@@ -36,6 +39,7 @@ const OPENS = [
   "/chats",
   "/chats/[id]",
   "/credentials",
+  "/credentials/[name]",
   "/inbox",
   "/market/[source]/[plugin]",
   "/memories",
@@ -191,5 +195,32 @@ describe("old routes", () => {
     expect(await landing(() => signals({ params, searchParams: Promise.resolve({ key: "churn" }) }))).toBe(
       "/p/demo/goals?tab=signals&key=churn",
     );
+  });
+
+  it("opens the new Credentials tab an old ?tab= link names, Overview by default", () => {
+    const opens = (link: string) => credentialTabOf(new URL(link, "https://hub.test").searchParams.get("tab"));
+    expect(opens("/credentials")).toBe("overview");
+    expect(opens("/credentials?tab=providers")).toBe("models");
+    expect(opens("/credentials?tab=models")).toBe("models");
+    expect(opens("/credentials?tab=services")).toBe("secrets");
+    expect(opens("/credentials?tab=secrets")).toBe("secrets");
+    expect(opens("/credentials?tab=rotation")).toBe("pools");
+    expect(opens("/credentials?tab=sharing")).toBe("sharing");
+    expect(opens("/credentials?tab=unknown")).toBe("overview");
+  });
+
+  it("keeps the tab of an old /accounts or /secrets link through the redirect", async () => {
+    const redirects = (await nextConfig.redirects?.()) ?? [];
+    const accounts = redirects.find((item) => item.source === "/accounts");
+    const secrets = redirects.find((item) => item.source === "/secrets");
+    const landed = (destination: string, query: string) => {
+      const url = new URL(destination, "https://hub.test");
+      for (const [key, value] of new URLSearchParams(query)) if (!url.searchParams.has(key)) url.searchParams.set(key, value);
+      return credentialTabOf(url.searchParams.get("tab"));
+    };
+    expect(landed(accounts?.destination ?? "", "tab=rotation")).toBe("pools");
+    expect(landed(accounts?.destination ?? "", "tab=providers")).toBe("models");
+    expect(landed(accounts?.destination ?? "", "")).toBe("overview");
+    expect(landed(secrets?.destination ?? "", "")).toBe("secrets");
   });
 });

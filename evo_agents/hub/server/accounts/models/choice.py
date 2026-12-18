@@ -1,6 +1,6 @@
 """What the choice of an account for a run reads and decides (``evo_agents.hub.server.accounts.service.choice``): a
-secret and a run as it reads them, the state of an account, a choice, a failover, and the cooldown of an OAuth account
-that needs a new sign-in."""
+secret and a run as it reads them, the state of an account, a choice per variable, a failover, and the cooldown of
+an OAuth account that needs a new sign-in."""
 
 from __future__ import annotations
 
@@ -43,12 +43,22 @@ class AccountState:
     seven_day: Window | None = None
 
 
+NEW_ACCOUNT = AccountState(weight=1, priority=0, paused=False, cooling_until=None, rotation=0.0)
+
+
 @dataclass(frozen=True)
 class Choice:
     secret: Secret | None
     how: str | None
     rotation: float | None = None
     note: str | None = None
+
+
+@dataclass(frozen=True)
+class Decisions:
+    states: dict[int, AccountState]
+    choices: dict[str, Choice]
+    policies: dict[str, dict]
 
 
 @dataclass(frozen=True)

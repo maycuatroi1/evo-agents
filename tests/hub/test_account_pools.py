@@ -1,5 +1,8 @@
 from __future__ import annotations
 
+import asyncio
+from datetime import UTC, datetime, timedelta
+
 import pytest
 
 from tests.hub import pg
@@ -7,8 +10,9 @@ from tests.hub import pg
 if not pg.DSN:
     pytest.skip(pg.SKIP_REASON, allow_module_level=True)
 
-from sqlalchemy import select, update
+from sqlalchemy import insert, select, update
 
+from evo_agents.hub.accounts import DEFAULT_POLICY
 from evo_agents.hub.runs import core as runs
 from evo_agents.hub.tables import core as tables
 from tests.hub import test_credentials_api as credentials_api
@@ -20,9 +24,11 @@ from tests.hub.test_agent_pool_placement import (  # noqa: F401  (fixtures and h
     pool_id,
 )
 from tests.hub.test_chat_runs import created, sent
-from tests.hub.test_credentials_api import PLAN, PROJECT, STEPS, by_name, env_secret, leased, sample
+from tests.hub.test_credentials_api import PLAN, PROJECT, STEPS, audit_rows, by_name, env_secret, leased, sample
 from tests.hub.test_credentials_api import worker_of as plain_worker
 from tests.hub.test_profile_runs import beat
+from tests.hub.test_rate_limit_failover import answer_of, lease_of
+from tests.hub.test_runs import report
 
 app_key, config, client = credentials_api.app_key, credentials_api.config, credentials_api.client
 
@@ -86,12 +92,17 @@ def test_admins_make_pools_add_accounts_and_attach_one_but_a_writer_may_do_none_
     env_secret(client, hub["owner"], "claude-a", VAR, sample("a-"))
     env_secret(client, hub["admin"], "claude-b", VAR, sample("b-"))
     assert client.post(POOLS, json={"name": "main"}, headers=hub["other"]).status_code == 403
-    assert client.get(POOLS, headers=hub["other"]).status_code == 403
+    assert client.get(POOLS, headers=hub["other"]).json() == []
+    assert (
+        client.patch("/v1/accounts/claude-a", json={"weight": 3, "priority": 2}, headers=hub["owner"]).status_code
+        == 200
+    )
     make_pool(client, hub["owner"], "main", "claude-a")
     assert client.post(POOLS, json={"name": "MAIN"}, headers=hub["owner"]).status_code == 409
     assert client.put(f"{POOLS}/main/accounts", json={"name": "claude-a"}, headers=hub["other"]).status_code == 403
     shown = client.get(f"{POOLS}/main", headers=hub["owner"]).json()
     assert [(a["name"], a["kind"], a["env_var"]) for a in shown["accounts"]] == [("claude-a", "env", VAR)]
+    assert (shown["accounts"][0]["weight"], shown["accounts"][0]["priority"]) == (3, 2)
     assert shown["agents"] == []
 
     made = client.post(POOLS, json={"name": "spare"}, headers=hub["admin"])
@@ -179,3 +190,160 @@ def test_a_mention_of_an_agent_in_pool_mode_with_no_account_pool_is_answered_wit
     (refusal,) = [m["refusal"] for m in mention["mentions"]]
     assert refusal.startswith("@reviewer: ") and "has no account pool" in refusal and "ask an admin" in refusal
     assert sql(hub_db, select(tables.runs.c.id).where(tables.runs.c.kind == "chat")) == []
+
+
+def mine(client, headers, project: str = PROJECT):
+    return client.get(f"/v1/projects/{project}/account-pools", headers=headers)
+
+
+def agent_account(db, handle: str, name: str) -> int:
+    ap, s = tables.agent_profiles, tables.secrets
+    profile_id = sql(db, select(ap.c.id).where(ap.c.handle == handle))[0][0]
+    sealed = {"sealed": b"x" * 32, "nonce": b"n" * 12, "key_id": "0123abcd"}
+    made = insert(s).values(profile_id=profile_id, name=name, kind="env", env_var=VAR, **sealed).returning(s.c.id)
+    sql(db, made)
+    return profile_id
+
+
+def test_a_members_default_pool_holds_their_own_accounts_by_their_policy_and_only_they_change_it(client, hub, hub_db):
+    env_secret(client, hub["other"], "claude-mine", VAR, sample("m-"))
+    env_secret(client, hub["other"], "claude-elsewhere", VAR, sample("e-"), projects=[])
+    env_secret(client, hub["owner"], "claude-owner", VAR, sample("o-"))
+    own = f"{POOLS}/default:{credentials_api.OTHER}"
+    assert mine(client, hub["other"]).json() == []
+    assert client.get(own, headers=hub["other"]).status_code == 404
+
+    set_to = {"strategy": "fill-first", "cooldown_seconds": 600, "failover": False}
+    put = client.put(f"/v1/account-policies/{PROJECT}", json=set_to, headers=hub["other"])
+    assert put.status_code == 200, put.text
+    (pool,) = mine(client, hub["other"]).json()
+    assert (pool["name"], pool["is_default"], pool["owner"], pool["agent"]) == (
+        f"default:{credentials_api.OTHER}",
+        True,
+        credentials_api.OTHER,
+        None,
+    )
+    assert (pool["strategy"], pool["cooldown_seconds"], pool["failover"], pool["max_failovers"]) == (
+        "fill-first",
+        600,
+        False,
+        3,
+    )
+    assert [(a["name"], a["owner"]) for a in pool["accounts"]] == [("claude-mine", credentials_api.OTHER)]
+    assert pool["agents"] == []
+    assert client.get(own, headers=hub["other"]).json() == pool
+
+    changed = client.patch(own, json={"max_failovers": 5, "failover": True}, headers=hub["other"])
+    assert changed.status_code == 200, changed.text
+    assert (changed.json()["strategy"], changed.json()["failover"], changed.json()["max_failovers"]) == (
+        "fill-first",
+        True,
+        5,
+    )
+    policy = client.get(f"/v1/account-policies/{PROJECT}", headers=hub["other"]).json()
+    assert (policy["strategy"], policy["cooldown_seconds"], policy["failover"], policy["max_failovers"]) == (
+        "fill-first",
+        600,
+        True,
+        5,
+    )
+    assert client.patch(own, json={"failover": False}, headers=hub["owner"]).status_code == 404
+    assert client.patch(own, json={"cooldown_seconds": 30}, headers=hub["other"]).status_code == 422
+    for refused in (
+        client.put(f"{own}/accounts", json={"name": "claude-mine"}, headers=hub["owner"]),
+        client.delete(own, headers=hub["owner"]),
+        attach(client, hub["owner"], f"default:{credentials_api.OTHER}"),
+    ):
+        assert refused.status_code in (409, 422), refused.text
+
+    agent_account(hub_db, "auditor", "claude-auditor")
+    make_pool(client, hub["owner"], "main", "claude-owner")
+    listed = mine(client, hub["owner"]).json()
+    assert [(p["name"], p["is_default"], p["agent"]) for p in listed] == [
+        ("main", False, None),
+        ("@auditor", False, "auditor"),
+    ]
+    (theirs,) = [p for p in listed if p["agent"] == "auditor"]
+    assert theirs["id"] < 0 and [a["name"] for a in theirs["accounts"]] == ["claude-auditor"]
+    assert theirs["agents"] == ["auditor"] and theirs["strategy"] == "round-robin"
+    assert [p["name"] for p in mine(client, hub["other"]).json()] == [f"default:{credentials_api.OTHER}"]
+
+    assert client.delete(f"/v1/account-policies/{PROJECT}", headers=hub["other"]).status_code == 204
+    (reset,) = mine(client, hub["other"]).json()
+    assert (reset["strategy"], reset["cooldown_seconds"], reset["failover"], reset["max_failovers"]) == (
+        "round-robin",
+        3600,
+        True,
+        3,
+    )
+    assert client.get("/v1/account-policies", headers=hub["other"]).json() == []
+    assert client.delete(f"/v1/account-policies/{PROJECT}", headers=hub["other"]).status_code == 404
+
+
+def test_the_resolver_reads_a_members_policy_from_their_default_pool_alone(client, hub, hub_db):
+    env_secret(client, hub["other"], "claude-mine", VAR, sample("m-"))
+    u, p = tables.users, tables.projects
+    owner_id = sql(hub_db, select(u.c.id).where(u.c.login == credentials_api.OTHER))[0][0]
+    project_id = sql(hub_db, select(p.c.id).where(p.c.name == PROJECT))[0][0]
+    assert policy_of(hub_db, owner_id, project_id) == DEFAULT_POLICY
+    body = {"strategy": "quota-pacing", "cooldown_seconds": 900, "max_failovers": 2, "hard_reserve_pct": 20}
+    assert client.put(f"/v1/account-policies/{PROJECT}", json=body, headers=hub["other"]).status_code == 200
+    expected = DEFAULT_POLICY | body
+    assert policy_of(hub_db, owner_id, project_id) == expected
+    old = tables.account_policies
+    sql(hub_db, update(old).values(strategy="fill-first", cooldown_seconds=60, failover=False))
+    assert policy_of(hub_db, owner_id, project_id) == expected
+    assert client.delete(f"/v1/account-policies/{PROJECT}", headers=hub["other"]).status_code == 204
+    assert policy_of(hub_db, owner_id, project_id) == DEFAULT_POLICY
+    assert sql(hub_db, select(old.c.owner_id)) == []
+
+
+def policy_of(db, owner_id: int, project_id: int) -> dict:
+    from sqlalchemy.ext.asyncio import create_async_engine
+
+    from evo_agents.hub.server.accounts.repository.choice import account_policy
+
+    async def go() -> dict:
+        engine = create_async_engine(db.dsn.replace("postgresql://", "postgresql+psycopg://", 1))
+        try:
+            async with engine.connect() as conn:
+                return await account_policy(conn, owner_id, project_id)
+        finally:
+            await engine.dispose()
+
+    return asyncio.run(go())
+
+
+def test_a_pools_cooldown_and_failover_hold_for_the_runs_of_its_agents(client, hub, hub_db):
+    for name in ("claude-a", "claude-b"):
+        env_secret(client, hub["owner"], name, VAR, sample(f"{name}-"))
+    made = make_pool(client, hub["owner"], "main", "claude-a", "claude-b")
+    assert (made["cooldown_seconds"], made["failover"], made["max_failovers"]) == (3600, True, 3)
+    for wrong in ({"cooldown_seconds": 30}, {"max_failovers": 21}, {"failover": "maybe"}):
+        assert client.patch(f"{POOLS}/main", json=wrong, headers=hub["owner"]).status_code == 422
+    assert client.patch(f"{POOLS}/main", json={"failover": False}, headers=hub["other"]).status_code == 403
+    changed = client.patch(f"{POOLS}/main", json={"cooldown_seconds": 120, "failover": False}, headers=hub["owner"])
+    assert changed.status_code == 200, changed.text
+    assert (changed.json()["cooldown_seconds"], changed.json()["failover"]) == (120, False)
+    (target,) = [row[0] for row in audit_rows(hub_db, "account-pool.policy")]
+    assert target.endswith(
+        "strategy=round-robin cooldown=120 failover=no max_failovers=3 hard_reserve_pct=10 five_hour_ceiling_pct=90"
+    )
+    assert attach(client, hub["owner"], "main").status_code == 200
+    worker = node(client, hub_db, hub["owner"])
+
+    first = dispatch(client, hub["owner"]).json()[0]["id"]
+    assert claim(client, worker)["id"] == first
+    before = datetime.now(UTC)
+    answer = answer_of(client, worker, first, lease_of(client, worker, first), rate_limit_type=None)
+    assert (answer["action"], answer["reason"]) == ("stop", "the pool's policy turns failover off")
+    until = datetime.fromisoformat(answer["cooldown_until"])
+    assert before + timedelta(seconds=110) < until < datetime.now(UTC) + timedelta(seconds=130)
+
+    assert report(client, worker, first, "failed", error="done").status_code == 200
+    reopened = client.patch(f"{POOLS}/main", json={"failover": True, "max_failovers": 0}, headers=hub["owner"])
+    assert reopened.status_code == 200, reopened.text
+    second = dispatch(client, hub["owner"]).json()[0]["id"]
+    assert claim(client, worker)["id"] == second
+    answer = answer_of(client, worker, second, lease_of(client, worker, second), rate_limit_type=None)
+    assert (answer["action"], answer["reason"]) == ("stop", "it failed over 0 times, the most the pool's policy allows")

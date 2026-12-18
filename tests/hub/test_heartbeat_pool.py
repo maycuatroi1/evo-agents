@@ -85,7 +85,9 @@ def test_health_is_unavailable_when_the_heartbeat_pool_cannot_connect(client, hu
     import psycopg_pool
     from sqlalchemy import exc as sa_exc
 
-    _fail_heartbeat_check(monkeypatch, client, sa_exc.OperationalError("select 1", {}, psycopg_pool.PoolTimeout("none")))
+    _fail_heartbeat_check(
+        monkeypatch, client, sa_exc.OperationalError("select 1", {}, psycopg_pool.PoolTimeout("none"))
+    )
     health = client.get("/v1/health")
     body = health.json()
     assert health.status_code == 503

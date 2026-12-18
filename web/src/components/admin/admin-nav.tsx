@@ -1,7 +1,7 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { KeyRound, LayoutDashboard, Link2, type LucideIcon, Palette, Puzzle, ScrollText, Store, ToggleRight, Users } from "lucide-react";
+import { KeyRound, LayoutDashboard, Link2, type LucideIcon, LockKeyhole, Palette, Puzzle, ScrollText, Store, ToggleRight, Users } from "lucide-react";
 import type { Route } from "next";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -12,7 +12,7 @@ import { browserApi } from "@/lib/api/browser";
 import { whoamiQuery } from "@/lib/queries";
 import { cn } from "@/lib/utils";
 
-export type AdminSection = "overview" | "members" | "tokens" | "audit" | "invites" | "plugins" | "market" | "branding" | "features";
+export type AdminSection = "overview" | "members" | "tokens" | "audit" | "invites" | "plugins" | "market" | "branding" | "features" | "credentials";
 
 export const OVERVIEW_PAGES = ["diagnostics"] as const;
 export type OverviewPage = (typeof OVERVIEW_PAGES)[number];
@@ -21,6 +21,7 @@ export const ADMIN_SECTIONS: readonly { id: AdminSection; href: Route; icon: Luc
   { id: "overview", href: "/admin", icon: LayoutDashboard },
   { id: "members", href: "/admin/members", icon: Users },
   { id: "tokens", href: "/admin/tokens", icon: KeyRound },
+  { id: "credentials", href: "/admin/credentials", icon: LockKeyhole },
   { id: "audit", href: "/admin/audit", icon: ScrollText },
   { id: "invites", href: "/admin/invites", icon: Link2 },
   { id: "plugins", href: "/admin/plugins", icon: Puzzle },

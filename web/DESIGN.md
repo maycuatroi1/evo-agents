@@ -336,9 +336,13 @@ An account that is ready has no pill; the pill appears only for Paused, Cooling,
 
 ### Provider cards and the catalog
 
-The Accounts page is in tabs held in `?tab=` (Providers, the default, then Models, Service credentials, Rotation,
-Sharing), so a link or a reload opens the same one; the arrow keys move between them. The Providers tab is a grid of
-cards (`components/accounts/provider-card.tsx`), one per provider the visitor's model accounts call. Claude is a card
+The Credentials page is in five tabs held in `?tab=` (Overview, the default, then Model access, Secrets, Pools,
+Sharing), so a link or a reload opens the same one; the arrow keys move between them, and an old `?tab=` value
+(`providers`, `services`, `rotation`) opens the tab that took its place (`components/accounts/tabs.ts`). One header
+above every tab holds Add credential and Access check. Overview reads as tables, not cards: Needs you only when a
+credential item is open, the figures, 7-day spend by credential and by member, weekly quota left by pool, and a
+cleanup list whose rows each carry one action; a quiet section is one muted line with a green dot. Model access opens
+on a grid of cards (`components/accounts/provider-card.tsx`), one per provider the visitor's model accounts call. Claude is a card
 like any other, read from the same catalog. A card's header carries the provider's mark, its name as the title, the
 host of its base URL (or "Signed in on claude.ai" for Claude, whose count is of accounts), its format and a count of
 keys; the body is the table of
@@ -368,7 +372,7 @@ the same dialog, with Back to the catalog. The form takes the name and base URL 
 the key in a password field emptied as the form is sent (or an env secret of the visitor's instead), projects,
 workers, expiry, Test connection and Fetch models, and the models as a searchable list of checkboxes with a field to
 add an id. Edit opens the same form without the key; Change key is a dialog of its own. With the hub's model gateway off
-the Providers tab says runs cannot take provider accounts until an admin turns it on, and, when the gateway does not
+the Model access tab says runs cannot take provider accounts until an admin turns it on, and, when the gateway does not
 answer, that runs asking for a provider model wait.
 
 The mark (`components/brand.tsx`) is a brush-weight lowercase e drawn as an ensō, heavy at the lower left with a

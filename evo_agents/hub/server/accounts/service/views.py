@@ -7,7 +7,11 @@ from datetime import datetime
 from pydantic import ValidationError
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
+from evo_agents.hub.account_providers import MODEL_ENV_VARS
+from evo_agents.hub.credentials.core import PROVIDER_KIND
+from evo_agents.hub.server.accounts.models.accounts import NO_ACCOUNT
 from evo_agents.hub.server.accounts.models.views import (
+    AccountRun,
     AccountUsage,
     Figures,
     HeldBy,
@@ -17,10 +21,11 @@ from evo_agents.hub.server.accounts.models.views import (
 )
 from evo_agents.hub.server.accounts.repository import views as repository
 from evo_agents.hub.server.accounts.service.budgets import budget_windows, with_budgets
-from evo_agents.hub.server.base.errors import Forbidden
+from evo_agents.hub.server.base.errors import Forbidden, NotFound, Unprocessable
 from evo_agents.hub.server.base.unit_of_work import UnitOfWork
+from evo_agents.hub.server.project_registry.service.access import project_access
 from evo_agents.hub.server.runs.service.views import readable_run
-from evo_agents.hub.server.security import Principal
+from evo_agents.hub.server.security import Principal, holds
 from evo_agents.hub.tables import core as tables
 
 
@@ -142,3 +147,42 @@ async def accounts_of_run(
                 )
             )
         return found
+
+
+async def runs_of_account(
+    engine: AsyncEngine,
+    user: Principal,
+    name: str,
+    project: str | None,
+    handle: str | None,
+    limit: int,
+    offset: int,
+) -> list[AccountRun]:
+    if (project is None) != (handle is None):
+        raise Unprocessable("project and handle go together: give both for an account of an agent, or neither")
+    async with UnitOfWork(engine) as conn:
+        if project is None or handle is None:
+            found = await repository.account_secret(conn, user.user_id, name)
+            if found is None:
+                raise NotFound(NO_ACCOUNT.format(name=name))
+        else:
+            access = await project_access(conn, user, project)
+            if not holds(access.role, "admin"):
+                raise Forbidden(f"the runs of an account of an agent of project {project} need the admin role on it")
+            found = await repository.agent_account_secret(conn, access.project_id, handle, name)
+            if found is None:
+                raise NotFound(f"agent @{handle} of project {project} has no live account named {name}")
+        model = found.kind == PROVIDER_KIND or found.env_var in MODEL_ENV_VARS
+        rows = await repository.rows(conn, repository.runs_of(found.id, limit, offset))
+    return [
+        AccountRun(
+            run_id=row.run_id,
+            project=row.project,
+            agent=row.agent,
+            worker=row.worker,
+            how=row.how,
+            at=row.at,
+            cost_usd=round(float(row.cost), 6) if model else None,
+        )
+        for row in rows
+    ]

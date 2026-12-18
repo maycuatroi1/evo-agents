@@ -1,251 +1,81 @@
 "use client";
 
-import { GitBranch, GitMerge, Hourglass, LockKeyhole, Plus, RefreshCw, Trash2, Variable } from "lucide-react";
+import { ChevronRight, LockKeyhole, Plus } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { type ReactNode, useCallback, useEffect, useMemo, useState } from "react";
 
 import { ConfirmAction } from "@/components/admin/confirm-action";
-import { When } from "@/components/admin/when";
 import { DataCard } from "@/components/data/data-card";
-import { CellMain, DataTable, dataTableColumns } from "@/components/data/data-table";
-import { Tag } from "@/components/data/identifier";
 import { notify, notifyFailure } from "@/components/feedback/toast";
-import { useNow } from "@/components/kg/use-now";
 import { PageHeader } from "@/components/shell/page-header";
 import { QueryView, useHubQuery } from "@/components/states/query-view";
 import { EmptyState, TableSkeleton } from "@/components/states/states";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { ChipList } from "@/components/workers/badges";
+import { useNow } from "@/hooks/use-now";
 import { browserApi } from "@/lib/api/browser";
 import type { ApiErrorInfo } from "@/lib/api/errors";
+import { cn } from "@/lib/utils";
 
 import { useDeleteSecret, useSecretFailure } from "./hooks";
-import { isExpired } from "./model";
-import { type Secret, type SecretKind, secretsQuery } from "./queries";
+import { type Secret, secretsQuery } from "./queries";
 import { SecretDialog } from "./secret-dialog";
+import { SecretFilters } from "./secret-filters";
+import { filterSecrets, groupSecrets, NO_FILTERS, PERSONAL, type SecretGroup, secretProjects } from "./secret-rows";
 import { SecretSharing } from "./secret-sharing";
+import { type SecretActions, SecretsTable } from "./secrets-table";
 
-const NARROW_HIDDEN = {
-  kind: "hidden sm:table-cell",
-  projects: "hidden md:table-cell",
-  workers: "hidden lg:table-cell",
-  expires: "hidden sm:table-cell",
-  updated: "hidden xl:table-cell",
-};
-
-const KIND_ICONS: Record<SecretKind, typeof Variable> = { env: Variable, git: GitBranch, forge: GitMerge };
-
-export function SecretKindBadge({ kind }: { kind: SecretKind }) {
-  const t = useTranslations("secrets.kind");
-  const Icon = KIND_ICONS[kind];
+function GroupSection({ group, now, ...actions }: { group: SecretGroup; now: number | null } & SecretActions) {
+  const t = useTranslations("secrets.groups");
+  const personal = group.key === PERSONAL;
+  const [open, setOpen] = useState(!personal);
+  const title = personal ? t("personal") : group.projects.join(", ");
+  const id = `secrets-group-${personal ? "personal" : group.key}`;
   return (
-    <Tag data-kind={kind} data-testid="secret-kind-badge">
-      <Icon aria-hidden="true" />
-      {t(kind)}
-    </Tag>
-  );
-}
-
-const MONO = (chunks: ReactNode) => <span className="font-mono">{chunks}</span>;
-const PLAIN = (chunks: string) => chunks;
-
-function useTarget() {
-  const t = useTranslations("secrets");
-  return useCallback(
-    (secret: Secret): { text: string; shown: ReactNode } => {
-      if (secret.kind === "env") return { text: secret.env_var ?? "", shown: MONO(secret.env_var ?? "") };
-      if (secret.kind === "forge") {
-        const prefix = { prefix: secret.url_prefix ?? "" };
-        return { text: t.markup("forgeTarget", { ...prefix, code: PLAIN }), shown: t.rich("forgeTarget", { ...prefix, code: MONO }) };
-      }
-      const values = { prefix: secret.url_prefix ?? "", user: secret.username ?? "" };
-      return { text: t.markup("gitTarget", { ...values, code: PLAIN }), shown: t.rich("gitTarget", { ...values, code: MONO }) };
-    },
-    [t],
-  );
-}
-
-function Expiry({ secret }: { secret: Secret }) {
-  const t = useTranslations("secrets");
-  const now = useNow(secret.expires_at !== null);
-  if (!secret.expires_at) return <span className="text-fg-subtle">{t("never")}</span>;
-  const expired = now !== null && isExpired(secret, now);
-  return (
-    <span className="inline-flex flex-col items-end gap-1">
-      <When value={secret.expires_at} short />
-      {expired ? (
-        <Badge variant="warning" data-testid="secret-expired">
-          <Hourglass aria-hidden="true" />
-          {t("expired")}
-        </Badge>
+    <section aria-labelledby={id} className="flex flex-col gap-2" data-testid="secrets-group" data-group={personal ? "personal" : group.key}>
+      <h3 id={id} className="text-sm font-semibold">
+        <button
+          type="button"
+          aria-expanded={open}
+          onClick={() => setOpen((value) => !value)}
+          className="inline-flex items-center gap-1.5 text-left [overflow-wrap:anywhere]"
+          data-testid="secrets-group-toggle"
+        >
+          <ChevronRight aria-hidden="true" className={cn("size-4 shrink-0 transition-transform", open && "rotate-90")} />
+          {title}
+          <Badge variant="secondary">{group.secrets.length}</Badge>
+        </button>
+      </h3>
+      {open ? (
+        <DataCard>
+          <SecretsTable secrets={group.secrets} now={now} caption={t("caption", { name: title })} {...actions} />
+        </DataCard>
       ) : null}
-    </span>
+    </section>
   );
 }
 
-function MobileExpired({ secret }: { secret: Secret }) {
+function SecretGroups({ secrets, now, ...actions }: { secrets: Secret[]; now: number | null } & SecretActions) {
   const t = useTranslations("secrets");
-  const now = useNow(secret.expires_at !== null);
-  if (now === null || !isExpired(secret, now)) return null;
+  const [filters, setFilters] = useState(NO_FILTERS);
+  const projects = useMemo(() => secretProjects(secrets), [secrets]);
+  const groups = useMemo(() => groupSecrets(now === null ? secrets : filterSecrets(secrets, filters, now)), [secrets, filters, now]);
   return (
-    <Badge variant="warning" data-testid="secret-expired">
-      <Hourglass aria-hidden="true" />
-      {t("expired")}
-    </Badge>
-  );
-}
-
-function SecretsTable({
-  secrets,
-  onReplace,
-  onDelete,
-}: {
-  secrets: Secret[];
-  onReplace: (secret: Secret) => void;
-  onDelete: (secret: Secret) => void;
-}) {
-  const t = useTranslations("secrets");
-  const targetOf = useTarget();
-  const columns = useMemo(() => {
-    const helper = dataTableColumns<Secret>();
-    return helper.columns([
-      helper.accessor("name", {
-        header: () => t("columns.secret"),
-        sortFn: "alphanumeric",
-        meta: { primary: true },
-        cell: (info) => {
-          const secret = info.row.original;
-          const target = targetOf(secret);
-          return (
-            <CellMain sub={target.shown} subTitle={target.text} subTestId="secret-target">
-              <span className="truncate font-mono text-[13px]" title={secret.name} data-secret-name={secret.name}>
-                {secret.name}
-              </span>
-            </CellMain>
-          );
-        },
-      }),
-      helper.accessor("kind", {
-        header: () => t("columns.kind"),
-        sortFn: "text",
-        cell: (info) => <SecretKindBadge kind={info.getValue()} />,
-      }),
-      helper.display({
-        id: "projects",
-        header: () => t("columns.projects"),
-        cell: (info) => <ChipList items={info.row.original.projects} empty="-" compact />,
-      }),
-      helper.display({
-        id: "workers",
-        header: () => t("columns.workers"),
-        cell: (info) =>
-          info.row.original.kind === "forge" ? (
-            <span className="text-xs text-muted-foreground">{t("hubOnly")}</span>
-          ) : (
-            <ChipList items={[...info.row.original.workers, ...info.row.original.pools.map((pool) => `pool=${pool}`)]} empty={t("anyWorker")} compact />
-          ),
-      }),
-      helper.accessor((row) => (row.expires_at ? new Date(row.expires_at) : new Date(8.64e15)), {
-        id: "expires",
-        header: () => t("columns.expires"),
-        sortFn: "datetime",
-        meta: { numeric: true },
-        cell: (info) => <Expiry secret={info.row.original} />,
-      }),
-      helper.accessor((row) => new Date(row.updated_at), {
-        id: "updated",
-        header: () => t("columns.updated"),
-        sortFn: "datetime",
-        meta: { numeric: true },
-        cell: (info) => <When value={info.row.original.updated_at} short />,
-      }),
-      helper.display({
-        id: "actions",
-        header: () => <span className="sr-only">{t("columns.actions")}</span>,
-        meta: { actions: true },
-        cell: (info) => {
-          const secret = info.row.original;
-          return (
-            <>
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                aria-label={t("replaceLabel", { name: secret.name })}
-                onClick={() => onReplace(secret)}
-                data-testid="secret-replace"
-              >
-                <RefreshCw aria-hidden="true" />
-                <span className="hidden sm:inline">{t("replace")}</span>
-              </Button>
-              <Button
-                type="button"
-                variant="quiet-danger"
-                size="sm"
-                aria-label={t("deleteLabel", { name: secret.name })}
-                onClick={() => onDelete(secret)}
-                data-testid="secret-delete"
-              >
-                <Trash2 aria-hidden="true" />
-                <span className="hidden sm:inline">{t("delete")}</span>
-              </Button>
-            </>
-          );
-        },
-      }),
-    ]);
-  }, [t, targetOf, onReplace, onDelete]);
-
-  return (
-    <DataTable
-      data={secrets}
-      columns={columns}
-      caption={t("caption")}
-      getRowId={(row) => row.name}
-      initialSorting={[{ id: "name", desc: false }]}
-      columnClassNames={NARROW_HIDDEN}
-      testId="secrets-table"
-      mobile={(secret) => {
-        const target = targetOf(secret);
-        return {
-          title: secret.name,
-          titleText: secret.name,
-          titleClassName: "font-mono text-[13px]",
-          tags: <MobileExpired secret={secret} />,
-          status: <SecretKindBadge kind={secret.kind} />,
-          meta: target.shown,
-          metaText: target.text,
-          actions: (
-            <>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                aria-label={t("replaceLabel", { name: secret.name })}
-                title={t("replaceLabel", { name: secret.name })}
-                onClick={() => onReplace(secret)}
-                data-testid="secret-replace"
-              >
-                <RefreshCw aria-hidden="true" />
-              </Button>
-              <Button
-                type="button"
-                variant="quiet-danger"
-                size="icon"
-                aria-label={t("deleteLabel", { name: secret.name })}
-                title={t("deleteLabel", { name: secret.name })}
-                onClick={() => onDelete(secret)}
-                data-testid="secret-delete"
-              >
-                <Trash2 aria-hidden="true" />
-              </Button>
-            </>
-          ),
-          data: { "secret-name": secret.name },
-        };
-      }}
-    />
+    <section aria-labelledby="secrets-list-title" className="flex flex-col gap-4">
+      <h2 id="secrets-list-title" className="sr-only">
+        {t("caption")}
+      </h2>
+      <SecretFilters filters={filters} projects={projects} onChange={setFilters} />
+      <div className="flex flex-col gap-6" data-testid="secrets-table">
+        {groups.length === 0 ? (
+          <p className="rounded-md border border-dashed px-3 py-4 text-sm text-fg-subtle" data-testid="secrets-filter-none">
+            {t("filters.none")}
+          </p>
+        ) : (
+          groups.map((group) => <GroupSection key={group.key || "personal"} group={group} now={now} {...actions} />)
+        )}
+      </div>
+    </section>
   );
 }
 
@@ -298,8 +128,22 @@ function DeleteSecret({ secret, open, onOpenChange }: { secret: Secret | null; o
   );
 }
 
-export function SecretsPage({ initialError, embedded = false }: { initialError: ApiErrorInfo | null; embedded?: boolean }) {
+export function SecretsPage({
+  initialError,
+  embedded = false,
+  now: fixedNow,
+  hidden,
+  actionsOf,
+}: {
+  initialError: ApiErrorInfo | null;
+  embedded?: boolean;
+  now?: number;
+  hidden?: ReadonlySet<string>;
+  actionsOf?: (name: string) => ReactNode;
+}) {
   const t = useTranslations("secrets");
+  const ticking = useNow(fixedNow === undefined);
+  const now = fixedNow ?? ticking;
   const state = useHubQuery(secretsQuery(browserApi), initialError);
   const [editing, setEditing] = useState<{ open: boolean; secret: Secret | null }>({ open: false, secret: null });
   const [deleting, setDeleting] = useState<{ open: boolean; secret: Secret | null }>({ open: false, secret: null });
@@ -312,17 +156,7 @@ export function SecretsPage({ initialError, embedded = false }: { initialError: 
 
   return (
     <>
-      {embedded ? (
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-          <p className="text-[13px] leading-[18px] text-pretty text-muted-foreground" data-testid="secrets-list-summary">
-            {secrets && secrets.length > 0 ? t("listSummary", { count: secrets.length }) : null}
-          </p>
-          <Button onClick={add} data-testid="secrets-add">
-            <Plus aria-hidden="true" />
-            {t("addButton")}
-          </Button>
-        </div>
-      ) : (
+      {embedded ? null : (
         <PageHeader
           title={t("title")}
           tags={secrets ? <Badge variant="secondary">{t("count", { count: secrets.length })}</Badge> : null}
@@ -336,8 +170,9 @@ export function SecretsPage({ initialError, embedded = false }: { initialError: 
         />
       )}
       <QueryView state={state} loading={<TableSkeleton rows={4} />}>
-        {(list) =>
-          list.length === 0 ? (
+        {(list) => {
+          const shown = hidden ? list.filter((secret) => !hidden.has(secret.name)) : list;
+          return shown.length === 0 ? (
             <EmptyState
               icon={LockKeyhole}
               title={t("empty.title")}
@@ -352,18 +187,11 @@ export function SecretsPage({ initialError, embedded = false }: { initialError: 
             </EmptyState>
           ) : (
             <div className="flex flex-col gap-8">
-              <section aria-labelledby="secrets-list-title">
-                <h2 id="secrets-list-title" className="sr-only">
-                  {t("caption")}
-                </h2>
-                <DataCard>
-                  <SecretsTable secrets={list} onReplace={replace} onDelete={remove} />
-                </DataCard>
-              </section>
+              <SecretGroups secrets={shown} now={now} onReplace={replace} onDelete={remove} actionsOf={actionsOf} />
               <SecretSharing secrets={list} />
             </div>
-          )
-        }
+          );
+        }}
       </QueryView>
       <SecretDialog
         open={editing.open}

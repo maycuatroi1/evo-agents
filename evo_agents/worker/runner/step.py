@@ -40,7 +40,7 @@ FOLLOW_UP_PROMPT = (
 
 PROOFS_PROMPT = (
     "The worker refused the proofs of your result file, so the step is not verified, committed or pushed yet: {error}. "
-    "Your work stays in the worktree as it is. Write {file} again with \"proofs\" as the step's prompt asks, one "
+    'Your work stays in the worktree as it is. Write {file} again with "proofs" as the step\'s prompt asks, one '
     "string for each criterion, and end your turn."
 )
 

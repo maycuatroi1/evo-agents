@@ -122,3 +122,30 @@ export function endsSoon(share: Pick<CredentialShare, "expires_at">, now: number
 export function liveShares(items: { shares: CredentialShare[] }[]): CredentialShare[] {
   return items.flatMap((item) => item.shares).filter((share) => share.revoked_at === null).sort((a, b) => b.id - a.id);
 }
+
+export type ShareStatus = "active" | "endsSoon" | "ended";
+export const EXTEND_DAYS = 30;
+
+export function shareStatus(share: Pick<CredentialShare, "expires_at">, now: number): ShareStatus {
+  if (share.expires_at && Date.parse(share.expires_at) <= now) return "ended";
+  return endsSoon(share, now) ? "endsSoon" : "active";
+}
+
+export function extendedEnd(share: Pick<CredentialShare, "expires_at">, now: number): string {
+  const from = Math.max(now, share.expires_at ? Date.parse(share.expires_at) : now);
+  return `${utcDay(from + EXTEND_DAYS * DAY_MS)}T00:00:00Z`;
+}
+
+export type MemberSpend = { principal: string | null; cost_month_usd: number };
+
+export function shareSpent(share: Pick<CredentialShare, "grantee_kind" | "grantee">, costs: readonly MemberSpend[], owner: string | null): number {
+  const counted = share.grantee_kind === "user" ? costs.filter((row) => row.principal === share.grantee) : costs.filter((row) => row.principal !== owner);
+  return counted.reduce((sum, row) => sum + row.cost_month_usd, 0);
+}
+
+export type BudgetUse = { spent: number; budget: number; percent: number };
+
+export function budgetUse(share: Pick<CredentialShare, "budget_usd">, spent: number): BudgetUse | null {
+  if (share.budget_usd === null || share.budget_usd <= 0) return null;
+  return { spent, budget: share.budget_usd, percent: Math.round((spent / share.budget_usd) * 100) };
+}

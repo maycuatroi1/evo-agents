@@ -18,10 +18,12 @@ from evo_agents.hub.accounts import (
     window_of,
 )
 from evo_agents.hub.server.accounts.models.choice import (
+    NEW_ACCOUNT,
     RELOGIN_REASON,
     RELOGIN_SPAN,
     AccountState,
     Choice,
+    Decisions,
     Failover,
     Run,
     Secret,
@@ -37,11 +39,11 @@ def pacing_of(policy: dict) -> Pacing:
     )
 
 
-async def _lock_accounts(conn: AsyncConnection, ids: list[int]) -> dict[int, AccountState]:
+async def account_states(conn: AsyncConnection, ids: list[int], *, lock: bool = True) -> dict[int, AccountState]:
     ordered = sorted(set(ids))
-    rows = await repository.lock_accounts(conn, ordered)
+    rows = await (repository.lock_accounts if lock else repository.read_accounts)(conn, ordered)
     usages = with_budgets({row.secret_id: row.last_usage for row in rows}, await budget_windows(conn, ordered))
-    return {
+    states = {
         row.secret_id: AccountState(
             weight=row.weight,
             priority=row.priority,
@@ -53,6 +55,7 @@ async def _lock_accounts(conn: AsyncConnection, ids: list[int]) -> dict[int, Acc
         )
         for row in rows
     }
+    return {secret_id: states.get(secret_id, NEW_ACCOUNT) for secret_id in ordered}
 
 
 def _candidate(secret: Secret, state: AccountState) -> Candidate:
@@ -141,28 +144,44 @@ async def _policy_of(conn: AsyncConnection, run: Run, secret: Secret, member: di
     return member if member is not None else await repository.account_policy(conn, run.owner_id, run.project_id)
 
 
-async def choose_accounts(
-    conn: AsyncConnection, run: Run, secrets: list[Secret], held: set[int], ended: tuple[str, ...] = ()
-) -> list[Secret]:
+def by_env_var(secrets: list[Secret]) -> dict[str, list[Secret]]:
     by_var: dict[str, list[Secret]] = {}
     for secret in sorted((s for s in secrets if s.kind == "env"), key=lambda s: s.name):
         by_var.setdefault(secret.env_var, []).append(secret)  # pyright: ignore[reportArgumentType]
-    if not by_var and not ended:
-        return []
+    return by_var
+
+
+async def decide(
+    conn: AsyncConnection, run: Run, by_var: dict[str, list[Secret]], held: set[int], *, lock: bool = True
+) -> Decisions:
     ids = [secret.id for group in by_var.values() for secret in group]
-    states = await _lock_accounts(conn, ids) if ids else {}
+    states = await account_states(conn, ids, lock=lock) if ids else {}
     kept = await repository.kept(conn, run.id)
     for env_var in await repository.left_cooling(conn, run.id) if kept else ():
         kept.pop(env_var, None)
     member = await repository.account_policy(conn, run.owner_id, run.project_id)
+    choices: dict[str, Choice] = {}
+    policies: dict[str, dict] = {}
+    for env_var, group in sorted(by_var.items()):
+        policies[env_var] = await _policy_of(conn, run, group[0], member)
+        context = (policies[env_var], run.curator is not None and not follows_default(group[0]))
+        choices[env_var] = _decide(env_var, group, states, kept.get(env_var), held, context)
+    return Decisions(states, choices, policies)
+
+
+async def choose_accounts(
+    conn: AsyncConnection, run: Run, secrets: list[Secret], held: set[int], ended: tuple[str, ...] = ()
+) -> list[Secret]:
+    by_var = by_env_var(secrets)
+    if not by_var and not ended:
+        return []
+    choices = (await decide(conn, run, by_var, held)).choices
     chosen: list[Secret] = []
     for env_var in sorted(set(by_var) | set(ended)):
         if env_var not in by_var:
             await _ended_event(conn, run, env_var)
             continue
-        owned = follows_default(by_var[env_var][0])
-        context = (await _policy_of(conn, run, by_var[env_var][0], member), run.curator is not None and not owned)
-        choice = _decide(env_var, by_var[env_var], states, kept.get(env_var), held, context)
+        choice = choices[env_var]
         if choice.note is not None:
             from evo_agents.hub.server.runs.service.state import (
                 write_event,
@@ -179,6 +198,10 @@ async def choose_accounts(
 
 def _id(choice: Choice) -> int | None:
     return choice.secret.id if choice.secret is not None else None
+
+
+def _whose(secret: Secret) -> str:
+    return "the pool's" if getattr(secret, "pool", None) is not None else "the default"
 
 
 def _why_not(how: str | None, policy: dict, failovers: int, whose: str = "its owner's") -> str | None:
@@ -204,7 +227,7 @@ async def fail_over(
         if held is not None and owned
         else await repository.account_policy(conn, run.owner_id, run.project_id)
     )
-    states = await _lock_accounts(conn, [s.id for s in own] + [current])
+    states = await account_states(conn, [s.id for s in own] + [current])
     now = datetime.now(UTC)
     until = (
         resets_at if resets_at is not None and resets_at > now else now + timedelta(seconds=policy["cooldown_seconds"])
@@ -214,7 +237,7 @@ async def fail_over(
     others = [s for s in own if s.id != current]
     if failovers and taken != current and taken in {s.id for s in others}:
         return Failover(next(s for s in others if s.id == taken), failovers, until)
-    why = _why_not(how, policy, failovers, "the default" if owned else "its owner's")
+    why = _why_not(how, policy, failovers, _whose(held) if owned else "its owner's")
     if why is None:
         for tier_how, tier in _tiers(others, run.curator is not None and not owned):
             ready = [s for s in tier if not states[s.id].paused and states[s.id].cooling_until is None]
