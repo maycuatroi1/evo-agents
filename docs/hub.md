@@ -2860,7 +2860,7 @@ schema 0024; the Curator's figures read the cause of those from the error (`evo_
 step or an author run that failed for a cause of the preflight sends its owner the notice `run_failed`, as a plan,
 review or judge run does for any failure.
 
-`run logs` prints one line per event: its number, its time in UTC, its kind and what it says. With `--follow` it reads
+`run logs` prints one line per event: its number, its time in UTC, its kind and what it says; an event the hub cut to its 64 KiB cap ends with `[cut by the hub]`, unless the text already shows the hub's own cut note, and the rest of that event is not kept. With `--follow` it reads
 the run's server-sent events (`GET .../runs/{id}/stream`) until the hub sends `end` once the run is final, and stops
 there. A stream that breaks off before that, because a proxy closed it or the hub restarted, is opened again with
 `Last-Event-ID` set to the last event read, so no event is missed or printed twice; after five tries in a row to read
