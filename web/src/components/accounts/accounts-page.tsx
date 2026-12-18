@@ -4,7 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { ChevronDown, KeyRound, LockKeyhole, Plus, Route as RouteIcon } from "lucide-react";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { type ReactNode, useCallback, useMemo, useState } from "react";
+import { type ReactNode, useCallback, useState } from "react";
 
 import { notify, notifyFailure } from "@/components/feedback/toast";
 import { PageHeader } from "@/components/shell/page-header";
@@ -17,11 +17,11 @@ import { browserApi } from "@/lib/api/browser";
 import type { ApiErrorInfo } from "@/lib/api/errors";
 
 import { AccountDialog } from "./account-dialog";
-import { LazyAccountSharing, LazyModelsTab, LazyPools, LazyProvidersTab, LazyServicesTab, LazySharedWithYou } from "./account-tabs-lazy";
+import { ActionButtons } from "./account-columns";
+import { LazyAccountSharing, LazyModelAccessTab, LazyPools } from "./account-tabs-lazy";
 import { useChangeAccount, useFailure } from "./hooks";
 import { LazyLoginDialog, preloadLogin } from "./login-lazy";
-import { resumable, sharedVariables } from "./model";
-import type { ProviderCardData } from "./provider-cards";
+import { resumable } from "./model";
 import type { ProviderStart } from "./provider-dialog";
 import { LazyBudgetDialog, LazyProviderDeleteDialog, LazyProviderDialog, LazyProviderKeyDialog, preloadProvider } from "./provider-lazy";
 import { catalogQuery, providerAccountsQuery } from "./provider-queries";
@@ -52,13 +52,17 @@ type Dialog<T> = { open: boolean; value: T } | null;
 const opened = <T,>(value: T): Dialog<T> => ({ open: true, value });
 const toggled = <T,>(current: Dialog<T>, open: boolean): Dialog<T> => (current ? { ...current, open } : current);
 
+export type SecretsPanel = { now: number; hidden: ReadonlySet<string>; actionsOf: (name: string) => ReactNode };
+
+const modelNames = (accounts: readonly Account[]) => new Set(accounts.filter((account) => account.category === "model").map((account) => account.name));
+
 export function AccountsPage({
   initialError,
   secretsPanel,
   onAddSecret,
 }: {
   initialError: ApiErrorInfo | null;
-  secretsPanel: ReactNode;
+  secretsPanel: (panel: SecretsPanel) => ReactNode;
   onAddSecret: () => void;
 }) {
   const t = useTranslations("accounts");
@@ -91,14 +95,7 @@ export function AccountsPage({
     [providers.data, entryOf],
   );
   const renew = useCallback((account: Account) => setLogin(opened<Account | null>(account)), []);
-  const addTo = useCallback(
-    (card: ProviderCardData) => {
-      if (card.id === "claude") return setLogin(opened<Account | null>(null));
-      const entry = card.entry ?? entryOf(card.id);
-      setProvider(opened<ProviderStart>(entry && entry.via !== "login" ? { kind: "add", entry } : { kind: "catalog" }));
-    },
-    [entryOf],
-  );
+  const addClaude = useCallback(() => setLogin(opened<Account | null>(null)), []);
   const pause = useCallback(
     async (account: Account) => {
       const paused = !resumable(account);
@@ -118,7 +115,10 @@ export function AccountsPage({
   const onDelete = useCallback((account: Account) => setDeleting(opened(account)), []);
   const onBudget = useCallback((account: Account) => setBudget(opened(account)), []);
   const actions = { onEdit: edit, onPause, onRenew: renew, onKey, onDelete, onBudget };
-  const shared = useMemo(() => sharedVariables(accounts ?? []), [accounts]);
+  const serviceActions = (name: string) => {
+    const account = accounts?.find((item) => item.name === name && item.category === "service");
+    return account ? <ActionButtons account={account} {...actions} /> : null;
+  };
   const addSecret = () => {
     setTab("secrets");
     onAddSecret();
@@ -171,22 +171,13 @@ export function AccountsPage({
         </TabsContent>
         <TabsContent value="models" data-testid="accounts-panel-models">
           <QueryView state={state} loading={<TableSkeleton rows={4} />}>
-            {(list) => (
-              <div className="flex flex-col gap-8">
-                <LazyProvidersTab accounts={list} now={now} onCatalog={openCatalog} onAdd={addTo} {...actions} />
-                <LazySharedWithYou now={now} hideEmpty />
-                <LazyModelsTab accounts={list} onCatalog={openCatalog} />
-              </div>
-            )}
+            {(list) => <LazyModelAccessTab accounts={list} now={now} onCatalog={openCatalog} onAddClaude={addClaude} {...actions} />}
           </QueryView>
         </TabsContent>
         <TabsContent value="secrets" data-testid="accounts-panel-secrets">
-          <div className="flex flex-col gap-8">
-            {secretsPanel}
-            <QueryView state={state} loading={<TableSkeleton rows={2} />}>
-              {(list) => <LazyServicesTab accounts={list} shared={shared} now={now} {...actions} />}
-            </QueryView>
-          </div>
+          <QueryView state={state} loading={<TableSkeleton rows={4} />}>
+            {(list) => secretsPanel({ now, hidden: modelNames(list), actionsOf: serviceActions })}
+          </QueryView>
         </TabsContent>
         <TabsContent value="pools" data-testid="accounts-panel-pools">
           <QueryView state={state} loading={<TableSkeleton rows={4} />}>

@@ -45,7 +45,7 @@ function renderPage(onAddSecret = vi.fn()) {
   client.setQueryData(queryKeys.whoami, { grants: [] });
   renderVi(
     <QueryClientProvider client={client}>
-      <AccountsPage initialError={null} secretsPanel={<div data-testid="secrets-panel" />} onAddSecret={onAddSecret} />
+      <AccountsPage initialError={null} secretsPanel={() => <div data-testid="secrets-panel" />} onAddSecret={onAddSecret} />
     </QueryClientProvider>,
   );
 }

@@ -178,7 +178,7 @@ test("a git secret for one worker with an end date, once the form's checks pass"
   await expect(listed).toContainText("https://gitlab.example.org/group as oauth2");
   await expect(listed).toContainText(mini.name);
   await expect(listed).not.toContainText(spare.name);
-  await expect(listed.getByTestId("secret-expired")).toHaveCount(0);
+  await expect(listed.getByTestId("secret-state")).not.toHaveAttribute("data-state", "expired");
   expect(await page.content()).not.toContain(value);
   expect(await secretsOf(me)).toEqual([
     expect.objectContaining({

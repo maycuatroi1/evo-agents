@@ -11,8 +11,6 @@ import {
   policyProblems,
   policyRows,
   renewalDue,
-  serviceEntries,
-  sharedVariables,
 } from "./model";
 import type { Account, AccountPolicy } from "./queries";
 
@@ -133,19 +131,5 @@ describe("the groups of accounts", () => {
       ["service", ["lark-id"]],
     ]);
     expect(groupAccounts([ACCOUNT])[1].accounts).toEqual([]);
-  });
-
-  it("merges service accounts of one provider with the same projects, whatever the order of the projects", () => {
-    const secret = { ...SERVICE, name: "lark-secret", env_var: "LARK_APP_SECRET", projects: ["docs", "demo"] };
-    const other = { ...SERVICE, name: "lark-other", env_var: "LARK_TOKEN", projects: ["demo"] };
-    const gitlab = { ...SERVICE, name: "gl", env_var: "GITLAB_TOKEN", provider: "gitlab" as const };
-    const entries = serviceEntries([SERVICE, secret, other, gitlab]);
-    expect(entries.map((entry) => entry.accounts.map((account) => account.name))).toEqual([["lark-id", "lark-secret"], ["lark-other"], ["gl"]]);
-  });
-
-  it("names the variables the visitor has two accounts for", () => {
-    const second = { ...ACCOUNT, name: "claude-b" };
-    expect([...sharedVariables([ACCOUNT, second, SERVICE])]).toEqual(["CLAUDE_CODE_OAUTH_TOKEN"]);
-    expect(sharedVariables([ACCOUNT, SERVICE]).size).toBe(0);
   });
 });

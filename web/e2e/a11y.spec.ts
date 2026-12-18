@@ -867,13 +867,12 @@ const PAGES: Entry[] = [
     },
   },
   {
-    name: "accounts' service credentials tab with a merged line open",
+    name: "accounts' secrets tab grouped by project, with its filters",
     open: async ({ page, me }) => {
       await seedAccounts(me);
-      await page.goto("/accounts?tab=services");
-      const services = page.locator("#main").getByTestId("accounts-group-service");
-      await services.getByTestId("service-group-toggle").click();
-      await expect(services.getByTestId("service-variables")).toBeVisible();
+      await page.goto("/accounts?tab=secrets");
+      await expect(page.locator("#main").getByTestId("secrets-filters")).toBeVisible();
+      await expect(page.locator("#main").getByTestId("secrets-group").first()).toBeVisible();
     },
   },
   {
@@ -882,18 +881,19 @@ const PAGES: Entry[] = [
       await seedAccounts(me);
       await page.setViewportSize({ width: 375, height: 812 });
       await page.goto("/accounts?tab=models");
-      await expect(page.locator("#main").getByTestId("provider-card").first()).toBeVisible();
+      await expect(page.locator("#main").getByTestId("access-claude")).toBeVisible();
     },
   },
   {
-    name: "accounts' provider cards with a provider account, and its Models tab",
+    name: "accounts' model access with a provider key, and its models drawer",
     open: async ({ page, me }) => {
       await seedAccounts(me);
       await putProviderByApi(me, "glm-a11y", { provider: "glm", value: providerKey(), projects: [me.projects[0]], models: ["fake-large"] });
       await page.goto("/accounts?tab=models");
-      await expect(page.locator("#main").locator('[data-provider-id="glm"]').getByTestId("provider-card-model")).toBeVisible();
+      await expect(page.locator("#main").getByTestId("access-keys-table")).toBeVisible();
       await expectNoSeriousViolations(page, "accounts with a provider account");
-      await expect(page.locator("#main").getByTestId("runnable-model").first()).toBeVisible();
+      await page.locator("#main").getByTestId("access-models-open").first().click();
+      await expect(page.getByTestId("access-model").first()).toBeVisible();
     },
   },
   {

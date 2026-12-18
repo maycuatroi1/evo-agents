@@ -122,31 +122,3 @@ export type AccountGroupId = (typeof ACCOUNT_GROUPS)[number]["id"];
 export function groupAccounts(accounts: Account[]): { id: AccountGroupId; accounts: Account[] }[] {
   return ACCOUNT_GROUPS.map(({ id, category }) => ({ id, accounts: accounts.filter((account) => account.category === category) }));
 }
-
-export function sharedVariables(accounts: Account[]): Set<string> {
-  const seen = new Map<string, number>();
-  for (const account of accounts) seen.set(account.env_var, (seen.get(account.env_var) ?? 0) + 1);
-  return new Set([...seen].filter(([, count]) => count >= 2).map(([variable]) => variable));
-}
-
-export type ServiceEntry = { key: string; provider: Account["provider"]; projects: string[]; accounts: Account[] };
-
-export function serviceEntries(accounts: Account[]): ServiceEntry[] {
-  const entries = new Map<string, ServiceEntry>();
-  for (const account of accounts) {
-    const projects = [...account.projects].sort();
-    const key = `${account.provider}:${projects.join(",")}`;
-    const entry = entries.get(key);
-    if (entry) entry.accounts.push(account);
-    else entries.set(key, { key, provider: account.provider, projects, accounts: [account] });
-  }
-  return [...entries.values()];
-}
-
-export function entryAccount(entry: ServiceEntry): Account {
-  return entry.accounts.find((account) => account.state !== "ready") ?? entry.accounts[0];
-}
-
-export function lastLeased(accounts: Account[]): string | null {
-  return accounts.reduce<string | null>((latest, { last_leased_at: at }) => (at && (!latest || Date.parse(at) > Date.parse(latest)) ? at : latest), null);
-}
