@@ -562,7 +562,7 @@ async def record_move(
         )
 
         await chat_run_moved(conn, run_id, new, old)
-        return None
+        return await release_named_steps(conn, found, old, new, token_id=token_id)
     if found.kind == "task":
         from evo_agents.hub.server.runs.service.task_dispatch import task_run_ended
 
@@ -615,6 +615,31 @@ async def release_plan_steps(
     revision = None
     for key in sorted(keys, key=_natural):
         written = await write_step(conn, replace(found, step_key=key), back, token_id=token_id)
+        revision = written or revision
+    return revision
+
+
+async def release_named_steps(
+    conn: AsyncConnection, found: RunStep, old: str, new: str, *, token_id: int | None = None
+) -> int | None:
+    if new not in ("done", "failed", "cancelled") or old == "parked":
+        return None
+    from evo_agents.hub.server.runs.service.views import plan_activity
+    from evo_agents.hub.server.systems.service import traces as system_traces
+
+    note = _note(f"run #{found.run_id} ended {new} with the step still in progress: handed back")
+
+    def back(step):
+        return {"status": "pending", "note": note} if step.get("status") == "in_progress" else None
+
+    revision = None
+    for project_id, plan_id, key in await system_traces.plan_work(conn, found.run_id):
+        if key is None or project_id != found.project_id:
+            continue
+        activity = await plan_activity(conn, project_id, plan_id)
+        if key in activity.steps or activity.plan_run is not None:
+            continue
+        written = await write_step(conn, replace(found, plan_id=plan_id, step_key=key), back, token_id=token_id)
         revision = written or revision
     return revision
 

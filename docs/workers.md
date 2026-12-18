@@ -891,7 +891,7 @@ the way execute-plan does, and reports each through `evo-agents worker step`: th
 commands again in the repo's worktree, commits and pushes that repo's branch, and the hub writes the step
 `in_progress`, `done` with its evidence, or back to `pending`, as the member who dispatched the run. A run that ends
 `done` writes no step itself; one that fails, is cancelled, or is lost for the last time gives the steps it left
-`in_progress` back as `pending` with a note.
+`in_progress` back as `pending` with a note. A chat run an ask opened for a plan step (`--ref plan:ID/step:KEY`) does the same when it ends `done`, `failed` or `cancelled` and the step is still `in_progress`, unless a plan run or step run of the plan is active; the run a parked run is resumed from does not. The step is then `pending`, a ready step like any other, so `plan.stalled` is still written once per plan revision and run.
 
 The agent talks to the hub through four commands that use the worker's token and the run's id (`EVO_RUN_ID`), not a
 token of the owner's: `evo-agents worker step`, `ask`, `notify` and `plan`. Outside a run they refuse to run. A run its
