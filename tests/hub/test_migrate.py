@@ -7361,6 +7361,99 @@ def test_0311_adds_the_plan_held_reason_and_going_back_drops_it(hub_db):
     assert pg.migrate_in_steps(hub_db) == ALL[ALL.index("0311") :]
 
 
+POLICY = ("strategy", "cooldown_seconds", "failover", "max_failovers", "hard_reserve_pct", "five_hour_ceiling_pct")
+
+
+def _default_pools(db) -> list[tuple]:
+    p = hub_tables.account_pools
+    picked = select(p.c.project_id, p.c.owner_id, p.c.name, p.c.created_by, *(p.c[c] for c in POLICY))
+    return query(db, picked.where(p.c.is_default).order_by(p.c.project_id, p.c.owner_id))
+
+
+def _backfill_default_pools_again(db) -> None:
+    from alembic.migration import MigrationContext
+    from alembic.operations import Operations
+
+    module = ScriptDirectory.from_config(alembic_config()).get_revision("0312").module
+    with live.connect(db) as conn, Operations.context(MigrationContext.configure(conn)):
+        module._backfill()
+
+
+def test_0312_turns_each_account_policy_into_a_default_pool_once_and_going_back_drops_default_pools(hub_db):
+    t = hub_tables
+    move_to(hub_db, "0311")
+    long_login = "l" * 39
+    with live.connect(hub_db) as conn:
+        ids = seed(conn)
+        other = one(conn, insert(t.users).values(login=long_login, github_id=2).returning(t.users.c.id))
+        project = insert(t.projects).values(
+            name="ops", levels=["internal"], locations=["any"], default_label={"level": "internal"}, created_by=other
+        )
+        second = one(conn, project.returning(t.projects.c.id))
+        policies = [
+            {"owner_id": ids["user"], "project_id": ids["project"]},
+            {"owner_id": ids["user"], "project_id": second, "strategy": "fill-first", "cooldown_seconds": 600},
+            {
+                "owner_id": other,
+                "project_id": second,
+                "strategy": "quota-pacing",
+                "cooldown_seconds": 7200,
+                "failover": False,
+                "max_failovers": 0,
+                "hard_reserve_pct": 25,
+                "five_hour_ceiling_pct": 70,
+            },
+        ]
+        conn.execute(insert(t.account_policies), policies)
+        pools = t.account_pools
+        conn.execute(insert(pools).values(project_id=second, name="Main", created_by=other, strategy="fill-first"))
+    move_to(hub_db, "0312")
+    policy = t.account_policies
+    before = query(hub_db, select(policy).order_by(policy.c.project_id, policy.c.owner_id))
+    owned = (
+        select(policy, t.users.c.login)
+        .join(t.users, t.users.c.id == policy.c.owner_id)
+        .order_by(policy.c.project_id, policy.c.owner_id)
+    )
+    with live.connect(hub_db) as conn:
+        rows = conn.execute(owned).all()
+    expected = [
+        (r.project_id, r.owner_id, f"default:{r.login}", r.owner_id, *(r._mapping[c] for c in POLICY)) for r in rows
+    ]
+    assert len(expected) == len(policies)
+    assert _default_pools(hub_db) == expected
+    assert ("default:" + long_login,) in query(hub_db, select(pools.c.name).where(pools.c.is_default))
+    assert query(hub_db, select(pools.c.name, pools.c.is_default, pools.c.owner_id).where(~pools.c.is_default)) == [
+        ("Main", False, None)
+    ]
+    assert query(
+        hub_db, select(pools.c.cooldown_seconds, pools.c.failover, pools.c.max_failovers).where(~pools.c.is_default)
+    ) == [(3600, True, 3)]
+
+    _backfill_default_pools_again(hub_db)
+    assert _default_pools(hub_db) == expected
+    assert query(hub_db, select(policy).order_by(policy.c.project_id, policy.c.owner_id)) == before
+
+    with live.connect(hub_db) as conn, pytest.raises(errors.CheckViolation):
+        conn.execute(insert(pools).values(project_id=second, name="Orphan", created_by=other, is_default=True))
+    with live.connect(hub_db) as conn, pytest.raises(errors.UniqueViolation):
+        conn.execute(
+            insert(pools).values(
+                project_id=second, name="default:again", owner_id=other, created_by=other, is_default=True
+            )
+        )
+    with live.connect(hub_db) as conn, pytest.raises(errors.CheckViolation):
+        conn.execute(insert(pools).values(project_id=second, name="x" * 41, created_by=other))
+
+    move_to(hub_db, "0311", down=True)
+    assert not {"owner_id", "is_default", "cooldown_seconds", "failover", "max_failovers"} & columns(
+        hub_db, "account_pools"
+    )
+    assert query(hub_db, select(pools.c.name)) == [("Main",)]
+    assert len(query(hub_db, select(policy.c.owner_id))) == len(policies)
+    assert pg.migrate_in_steps(hub_db) == ALL[ALL.index("0312") :]
+
+
 VERSIONS = Path(hub_migrate.__file__).parent / "migrations" / "versions"
 EXPAND_ONLY_MARK = "EXPAND_ONLY_EXCEPTION"
 GRANDFATHERED = {"0063", "0072", "0176", "0194"}
