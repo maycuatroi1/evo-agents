@@ -245,10 +245,23 @@ def test_chat_run_adopts_lost_attempt(machine):  # noqa: F811
     assert any(f"Goes on from run #{first}, which the hub lost" in text for text in hub.texts(second))
 
 
-def test_a_push_origin_refuses_fails_the_chat_run_and_the_next_run_of_its_session_pushes_the_commit(machine):  # noqa: F811
+@pytest.mark.parametrize("outside_hooks_path", [False, True], ids=["default-config", "outside-hooks-path"])
+def test_a_push_origin_refuses_fails_the_chat_run_and_the_next_run_of_its_session_pushes_the_commit(
+    machine,  # noqa: F811
+    monkeypatch,
+    outside_hooks_path,
+):
+    if outside_hooks_path:
+        elsewhere = machine.tmp / "elsewhere-hooks"
+        elsewhere.mkdir()
+        global_config = machine.tmp / "global-gitconfig"
+        global_config.write_text(f"[core]\n\thooksPath = {elsewhere}\n", encoding="utf-8")
+        monkeypatch.setenv("GIT_CONFIG_GLOBAL", str(global_config))
+    hooks = machine.origins["alpha"] / "hooks"
+    git("--git-dir", str(machine.origins["alpha"]), "config", "core.hooksPath", str(hooks))
     refuse = machine.tmp / "refuse-pushes"
     refuse.write_text("on\n", encoding="utf-8")
-    hook = machine.origins["alpha"] / "hooks" / "pre-receive"
+    hook = hooks / "pre-receive"
     hook.write_text(
         f"#!/bin/sh\nif [ -e {shlex.quote(str(refuse))} ]; then echo 'no write access to alpha' >&2; exit 1; fi\n",
         encoding="utf-8",
