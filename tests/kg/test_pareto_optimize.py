@@ -43,8 +43,10 @@ def test_ips_is_unbiased_for_the_chance_when_nothing_is_clipped():
 
 
 def series(rng, n, hit, tokens, ms):
+    hits = [1.0 if rng.random() < hit else 0.0 for _ in range(n)]
     return {
-        "hit@5": [1.0 if rng.random() < hit else 0.0 for _ in range(n)],
+        "hit@5": hits,
+        "recall@5": list(hits),
         "tokens_per_file": [rng.gauss(tokens, 20) for _ in range(n)],
         "p95_ms": [abs(rng.gauss(ms, 4)) for _ in range(n)],
     }
@@ -55,9 +57,9 @@ def paired(base, hit_gain=0.0, token_gain=0.0, ms_gain=0.0, seed=2):
     out = {k: list(v) for k, v in base.items()}
     for i in range(len(out["hit@5"])):
         if hit_gain > 0 and out["hit@5"][i] == 0 and rng.random() < hit_gain:
-            out["hit@5"][i] = 1.0
+            out["hit@5"][i] = out["recall@5"][i] = 1.0
         if hit_gain < 0 and out["hit@5"][i] == 1 and rng.random() < -hit_gain:
-            out["hit@5"][i] = 0.0
+            out["hit@5"][i] = out["recall@5"][i] = 0.0
         out["tokens_per_file"][i] -= token_gain
         out["p95_ms"][i] -= ms_gain
     return out
@@ -90,9 +92,7 @@ def test_the_bootstrap_is_paired_and_seeded_and_refuses_other_questions():
     other = paired(base, token_gain=10)
     first = opt.paired_bootstrap(base, other, samples=100)
     assert first == opt.paired_bootstrap(base, other, samples=100)
-    assert (
-        first["tokens_per_file"]["delta"] == pytest.approx(10.0, abs=1e-6) and first["tokens_per_file"]["better"] == 1.0
-    )
+    assert first["tokens_per_file"]["better"] == 1.0 and first["tokens_per_file"]["delta"] > 0
     short = {k: v[:10] for k, v in other.items()}
     with pytest.raises(ValueError):
         opt.paired_bootstrap(base, short)
@@ -147,9 +147,83 @@ def test_the_eval_returns_per_question_series_of_a_method_in_question_order():
 
     def outcome(qid, ranks, tokens, ms, skipped=None):
         within = [r for r in ranks if r is not None and r <= 5]
-        return NS(question=NS(id=qid), skipped=skipped, hit=lambda k, w=within: bool(w), tokens=tokens, ms=ms)
+        return NS(
+            question=NS(id=qid),
+            skipped=skipped,
+            hit=lambda k, w=within: bool(w),
+            recall=lambda k, w=within, n=len(ranks): len(w) / n,
+            tokens=tokens,
+            ms=ms,
+        )
 
     got = kg_health_eval.question_series(
-        [outcome("a", [1], 100, 5.0), outcome("b", [None], 80, 7.5), outcome("c", [2], 1, 1.0, skipped="x")]
+        [outcome("a", [1, 2], 100, 5.0), outcome("b", [1, None], 80, 7.5), outcome("c", [2], 1, 1.0, skipped="x")]
     )
-    assert got == {"ids": ["a", "b"], "hit@5": [1.0, 0.0], "tokens_per_file": [100.0, 80.0], "p95_ms": [5.0, 7.5]}
+    assert got == {
+        "ids": ["a", "b"],
+        "hit@5": [1.0, 1.0],
+        "tokens_per_file": [100.0, 80.0],
+        "recall@5": [1.0, 0.5],
+        "p95_ms": [5.0, 7.5],
+    }
+
+
+def _config(recall: float, tokens: float, n: int = 40, **extra) -> dict:
+    return {
+        "ids": [f"q{i}" for i in range(n)],
+        "hit@5": [1.0] * n,
+        "recall@5": [recall] * n,
+        "tokens_per_file": [tokens] * n,
+        "p95_ms": [10.0] * n,
+        **extra,
+    }
+
+
+def _gate(a: dict, b: dict) -> dict:
+    return opt.gate_weight(_proposal(), {"1": a, "2": b}, 1.0)
+
+
+def test_a_candidate_that_loses_a_file_is_rejected_even_when_it_costs_fewer_raw_tokens():
+    kept = _gate(_config(1.0, 100.0), _config(0.5, 80.0))
+    assert kept["changed"] is False and kept["weight"] == 1.0
+    assert "tokens_per_file" in kept["pareto"]["rejected"]["2"]
+
+
+def test_a_candidate_that_finds_every_file_for_fewer_tokens_is_accepted_and_a_tie_keeps_the_current():
+    moved = _gate(_config(1.0, 100.0), _config(1.0, 80.0))
+    assert moved["changed"] is True and moved["weight"] == 2.0
+    assert _gate(_config(1.0, 100.0), _config(1.0, 100.0))["changed"] is False
+
+
+def test_the_ratio_is_taken_over_the_resample_not_per_question():
+    base = _config(1.0, 100.0, n=4)
+    other = {
+        **_config(1.0, 100.0, n=4),
+        "recall@5": [1.0, 1.0, 1.0, 0.0],
+        "tokens_per_file": [100.0, 100.0, 100.0, 10.0],
+    }
+    got = opt.paired_bootstrap(base, other, samples=50)["tokens_per_file"]
+    assert got["delta"] == pytest.approx(100.0 - 310.0 / 3, abs=1e-3)
+
+
+@pytest.mark.parametrize(
+    "broken",
+    [
+        {"ids": [f"z{i}" for i in range(40)]},
+        {"recall@5": None},
+        {"recall@5": [0.0] * 40},
+        {"recall@5": [1.0] * 39},
+        {"recall@5": [float("nan")] * 40},
+    ],
+)
+def test_a_candidate_without_usable_recall_or_ids_keeps_the_current_weight_with_a_reason(broken):
+    other = {k: v for k, v in {**_config(1.0, 80.0), **broken}.items() if v is not None}
+    kept = _gate(_config(1.0, 100.0), other)
+    assert kept["changed"] is False and kept["weight"] == 1.0 and kept["pareto"] is None
+    assert "stays" in kept["reason"]
+
+
+def test_the_current_weight_without_recall_keeps_the_weight():
+    base = {k: v for k, v in _config(1.0, 100.0).items() if k != "recall@5"}
+    kept = _gate(base, _config(1.0, 80.0))
+    assert kept["changed"] is False and "recall@5" in kept["reason"]
