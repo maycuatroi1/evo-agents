@@ -25,7 +25,7 @@ export const accountPoolsQuery = (api: ApiSource, project: string) =>
 
 export async function createAccountPool(api: ApiClient, project: string, name: string) {
   const headers = await csrfHeaders(api);
-  return call(api.POST("/v1/projects/{project}/account-pools", { params: { path: { project } }, body: { name, strategy: DEFAULT_POLICY.strategy, hard_reserve_pct: DEFAULT_POLICY.hard_reserve_pct, five_hour_ceiling_pct: DEFAULT_POLICY.five_hour_ceiling_pct }, headers }));
+  return call(api.POST("/v1/projects/{project}/account-pools", { params: { path: { project } }, body: { name, ...DEFAULT_POLICY }, headers }));
 }
 
 export async function deleteAccountPool(api: ApiClient, project: string, pool: string): Promise<void> {
