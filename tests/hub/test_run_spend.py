@@ -390,3 +390,17 @@ def test_a_larger_start_over_of_several_models_is_counted_whole():
     _, ends = run_of([resumed(before, (100_000, 0))])
     spent, _ = run_of([snapshot(300_000, 90_000, 300_000)], ends)
     assert summary(spent.values())["tokens"] == {"input": 390_000}
+
+
+def test_a_child_that_outgrew_the_turn_does_not_hide_a_session_that_started_over():
+    _, ends = run_of([resumed({SONNET: figures(SONNET, 100_000)}, (100_000, 0))])
+    spent, _ = run_of([snapshot(250_000, 300_000, 250_000)], ends)
+    assert summary(spent.values())["tokens"] == {"input": 550_000}
+    assert summary(spent.values())["reported_usd"] == pytest.approx(0.53)
+
+
+def test_the_same_larger_child_with_a_turn_the_main_model_matches_is_a_continuation():
+    _, ends = run_of([resumed({SONNET: figures(SONNET, 100_000)}, (100_000, 0))])
+    spent, _ = run_of([snapshot(250_000, 300_000, 150_000)], ends)
+    assert summary(spent.values())["tokens"] == {"input": 450_000}
+    assert summary(spent.values())["reported_usd"] == pytest.approx(0.33)

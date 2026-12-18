@@ -347,12 +347,12 @@ class _Model:
                 return True
         return False
 
-    def covers(self, part: Part, turn: Mapping[str, float]) -> bool:
-        for key, value in turn.items():
+    def matches(self, part: Part, turn: Mapping[str, float]) -> bool:
+        for key in FIGURES:
             if part.present is not None and key not in part.present:
                 continue
             series = self.tokens.get(key)
-            if part.tokens.get(key, 0.0) - (series.last or 0.0 if series else 0.0) < value:
+            if abs(part.tokens.get(key, 0.0) - (series.last or 0.0 if series else 0.0) - turn.get(key, 0.0)) >= 0.5:
                 return False
         return True
 
@@ -396,7 +396,7 @@ def _continues(before: float | None, report: Report, models: Mapping[str, _Model
     moved = [part for part in report.parts if part.model not in models or models[part.model].moved(part)]
     if not moved:
         return goes_on(before, report.gauge, None)
-    covering = [part for part in moved if models.get(part.model, fresh).covers(part, report.turn)]
+    covering = [part for part in moved if models.get(part.model, fresh).matches(part, report.turn)]
     prices = [price for part in covering if (price := price_of(part.model)) is not None]
     if prices:
         return any(goes_on(before, report.gauge, price.of(report.turn)) for price in prices)
