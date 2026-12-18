@@ -12,6 +12,7 @@ from evo_agents.hub.log import MASK
 from evo_agents.hub.redact import redact, secret_spans
 
 KEEP_DAYS = 7
+ENV_PREFIX = "CHAT_SECRET_"
 MAX_PER_MESSAGE = 10
 MIN_CHARS = 6
 REFERENCE = re.compile(r"\[secret:(?P<name>chat-(?P<chat>[0-9]+)-(?P<message>[0-9]+)-(?P<n>[0-9]+))\]")
@@ -30,7 +31,7 @@ def env_var(name: str) -> str:
     found = REFERENCE.fullmatch(reference(name))
     if found is None:
         raise ValueError(f"{name!r} is not the name of a chat message's secret")
-    return f"CHAT_SECRET_{found['chat']}_{found['message']}_{found['n']}"
+    return f"{ENV_PREFIX}{found['chat']}_{found['message']}_{found['n']}"
 
 
 def values(text: str, max_bytes: int) -> list[str]:
