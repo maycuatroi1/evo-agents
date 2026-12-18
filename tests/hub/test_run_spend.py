@@ -404,3 +404,14 @@ def test_the_same_larger_child_with_a_turn_the_main_model_matches_is_a_continuat
     spent, _ = run_of([snapshot(250_000, 300_000, 150_000)], ends)
     assert summary(spent.values())["tokens"] == {"input": 450_000}
     assert summary(spent.values())["reported_usd"] == pytest.approx(0.33)
+
+
+@pytest.mark.parametrize(("turn", "tokens", "usd"), [(250_000, 250_000, 0.5001), (150_000, 150_000, 0.3001)])
+def test_a_child_that_leaves_out_its_input_is_no_evidence_of_a_continuation(turn, tokens, usd):
+    _, ends = run_of([resumed({SONNET: figures(SONNET, 100_000)}, (100_000, 0))])
+    child = {"outputTokens": 0, "costUSD": 0.0001}
+    body = resumed({SONNET: figures(SONNET, 250_000), HAIKU: child}, (turn, 0))
+    body["usage"].update(output_tokens=0, cache_read_input_tokens=0, cache_creation_input_tokens=0)
+    spent, _ = run_of([body], ends)
+    assert summary(spent.values())["tokens"] == {"input": tokens}
+    assert summary(spent.values())["reported_usd"] == pytest.approx(usd)

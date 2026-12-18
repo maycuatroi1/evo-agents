@@ -350,6 +350,8 @@ class _Model:
     def matches(self, part: Part, turn: Mapping[str, float]) -> bool:
         for key in FIGURES:
             if part.present is not None and key not in part.present:
+                if turn.get(key, 0.0) > 0:
+                    return False
                 continue
             series = self.tokens.get(key)
             if abs(part.tokens.get(key, 0.0) - (series.last or 0.0 if series else 0.0) - turn.get(key, 0.0)) >= 0.5:
