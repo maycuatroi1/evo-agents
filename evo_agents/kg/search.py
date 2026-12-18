@@ -374,11 +374,17 @@ MENTIONS_PER_HIT = 4
 
 
 def with_mentions(
-    store, hits: list[dict], limit: int, visibility: Visibility, kinds: list[str] | None = None
+    store,
+    hits: list[dict],
+    limit: int,
+    visibility: Visibility,
+    kinds: list[str] | None = None,
+    query: str = "",
 ) -> tuple[list[dict], dict[str, dict]]:
     out: list[dict] = []
     via: dict[str, dict] = {}
     listed: set[str] = set()
+    words = [w.lower() for w in query_words(query) if len(w) >= 2] if query else []
     for hit in hits:
         if len(out) >= limit:
             break
@@ -387,14 +393,19 @@ def with_mentions(
         out.append(hit)
         listed.add(hit["id"])
         if hit["kind"] in MENTIONING:
-            for node, label in _mentioned(store, hit, listed, visibility, kinds)[: max(0, limit - len(out))]:
+            for node, label in _mentioned(store, hit, listed, visibility, kinds, words)[: max(0, limit - len(out))]:
                 out.append(node)
                 listed.add(node["id"])
                 via[node["id"]] = {"from": hit["id"], "label": label}
     return out, via
 
 
-def _mentioned(store, hit: dict, listed: set[str], visibility, kinds) -> list[tuple[dict, tuple]]:
+def _word_hits(node: dict, words: list[str]) -> int:
+    held = f"{node['id']} {node.get('name') or ''}".lower()
+    return sum(1 for w in words if w in held)
+
+
+def _mentioned(store, hit: dict, listed: set[str], visibility, kinds, words: list[str]) -> list[tuple[dict, tuple]]:
     edges = [
         e
         for e in store.edges_of(hit["id"], direction="out", limit=400, rel="mentions")
@@ -402,16 +413,25 @@ def _mentioned(store, hit: dict, listed: set[str], visibility, kinds) -> list[tu
     ]
     targets = store.nodes([e["dst"] for e in edges if e["dst"] not in listed])
     found: list[tuple[dict, tuple]] = []
+    seen: set[str] = set()
     for e in edges:
         node = targets.get(e["dst"])
         if node is None or node["kind"] not in MENTIONED or not visibility.seen(node):
             continue
-        if (kinds and node["kind"] not in kinds) or any(n["id"] == node["id"] for n, _ in found):
+        if (kinds and node["kind"] not in kinds) or node["id"] in seen:
             continue
+        seen.add(node["id"])
         found.append((node, e["label"]))
-        if len(found) >= MENTIONS_PER_HIT:
-            break
-    return found
+    if not words:
+        return found[:MENTIONS_PER_HIT]
+    scores = [_word_hits(node, words) for node, _ in found]
+    order = sorted(range(len(found)), key=lambda i: -scores[i])
+    if len(order) > MENTIONS_PER_HIT:
+        edge = scores[order[MENTIONS_PER_HIT - 1]]
+        tied = {i for i in order if scores[i] == edge}
+        crowd = {i: store.degree(found[i][0]["id"]) for i in tied}
+        order.sort(key=lambda i: (-scores[i], crowd.get(i, 0) if i in tied else 0))
+    return [found[i] for i in order[:MENTIONS_PER_HIT]]
 
 
 ENTITY_DOCS = 3
