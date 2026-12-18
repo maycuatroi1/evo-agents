@@ -106,7 +106,7 @@ def test_regenerates_the_golden_when_the_pinned_plugins_load(repo, monkeypatch):
         lambda *args, **kwargs: subprocess.CompletedProcess(args, 0, stdout='{"commands": 541}\n', stderr=""),
     )
     drift_check.regenerate()
-    assert repo.read_text(encoding="utf-8") == '{"commands": 541}\n'
+    assert repo.read_bytes() == b'{"commands": 541}\n'
 
 
 def test_write_error_on_the_golden_is_reported(repo, monkeypatch, capsys):
