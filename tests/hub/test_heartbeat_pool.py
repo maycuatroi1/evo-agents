@@ -47,3 +47,53 @@ def test_heartbeats_and_claims_get_a_connection_while_the_main_pool_is_held(clie
             client.portal.call(pool.putconn, conn)
     body = client.get("/v1/health").json()
     assert (body["status"], body["heartbeat_db"]) == ("ok", "ok")
+
+
+@pytest.mark.wall_clock
+def test_health_stays_ok_while_the_heartbeat_pool_is_held(client, hub):  # noqa: F811
+    pool = client.app.state.heartbeat_pool
+    held = [client.portal.call(pool.getconn) for _ in range(pool.max_size)]
+    try:
+        started = time.monotonic()
+        health = client.get("/v1/health")
+        assert time.monotonic() - started < POOL_TIMEOUT
+        body = health.json()
+        assert health.status_code == 200
+        assert (body["status"], body["db"], body["heartbeat_db"], body["failed"]) == ("ok", "ok", "busy", [])
+        assert body["pools"]["heartbeat"]["available"] == 0
+    finally:
+        for conn in held:
+            client.portal.call(pool.putconn, conn)
+    assert client.get("/v1/health").json()["heartbeat_db"] == "ok"
+
+
+def _fail_heartbeat_check(monkeypatch, client, error):
+    from evo_agents.hub.server.hub_admin.routes import health as route
+
+    real = route.schema_revision
+    engine = client.app.state.heartbeat_engine
+
+    async def check(target, timeout):
+        if target is engine:
+            raise error
+        return await real(target, timeout)
+
+    monkeypatch.setattr(route, "schema_revision", check)
+
+
+def test_health_is_unavailable_when_the_heartbeat_pool_cannot_connect(client, hub, monkeypatch):  # noqa: F811
+    import psycopg_pool
+    from sqlalchemy import exc as sa_exc
+
+    _fail_heartbeat_check(monkeypatch, client, sa_exc.OperationalError("select 1", {}, psycopg_pool.PoolTimeout("none")))
+    health = client.get("/v1/health")
+    body = health.json()
+    assert health.status_code == 503
+    assert (body["status"], body["db"], body["heartbeat_db"]) == ("unavailable", "ok", "unavailable")
+
+
+def test_health_is_unavailable_on_an_error_it_cannot_classify(client, hub, monkeypatch):  # noqa: F811
+    _fail_heartbeat_check(monkeypatch, client, RuntimeError("unknown"))
+    health = client.get("/v1/health")
+    assert health.status_code == 503
+    assert health.json()["heartbeat_db"] == "unavailable"

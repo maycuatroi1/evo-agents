@@ -34,8 +34,9 @@ class Health(BaseModel):
     version: str = Field(description="evo-agents package version")
     schema_revision: str | None = Field(alias="schema", description="Alembic revision applied to the database")
     db: Literal["ok", "unavailable"]
-    heartbeat_db: Literal["ok", "unavailable"] = Field(
-        description="the same check on the pool of the workers' heartbeats and claims"
+    heartbeat_db: Literal["ok", "busy", "unavailable"] = Field(
+        description="the same check on the pool of the workers' heartbeats and claims; busy: the pool shows every connection held, "
+        "which leaves the status ok"
     )
     r2: Literal["ok", "unavailable", "unconfigured"] = Field(description="the blob store, by a HeadBucket")
     gateway: Literal["ok", "error", "off"] = Field(description="the model gateway, by its health check")

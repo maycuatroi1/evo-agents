@@ -8,6 +8,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Literal, cast
 
 import psycopg
+import psycopg_pool
 from fastapi import APIRouter, Request, Response
 from fastapi.responses import JSONResponse
 from sqlalchemy import exc as sa_exc
@@ -45,7 +46,7 @@ async def health(request: Request, response: Response):
     cached = asyncio.ensure_future(shared.check()) if shared is not None else None
     state = request.app.state
     heartbeat_engine = getattr(state, "heartbeat_engine", None)
-    beats = asyncio.ensure_future(_revision(heartbeat_engine, "heartbeat pool")) if heartbeat_engine else None
+    beats = asyncio.ensure_future(_heartbeat_revision(state)) if heartbeat_engine else None
     reaped = asyncio.ensure_future(_reaper(state.engine))
     built = asyncio.ensure_future(_build(state.engine))
     schema, db = await _revision(state.engine, "database")
@@ -89,6 +90,25 @@ async def _revision(engine, what: str) -> tuple[str | None, Literal["ok", "unava
         return await schema_revision(engine, HEALTH_TIMEOUT), "ok"
     except (psycopg.Error, sa_exc.DBAPIError, OSError, TimeoutError) as exc:  # PoolTimeout arrives as a DBAPIError
         log.warning(f"health check failed: {what} unavailable", extra={"error": type(exc).__name__})
+        return None, "unavailable"
+
+
+def _saturated(pool) -> bool:
+    stats = pool.get_stats()
+    return stats.get("pool_available", 0) == 0 and stats.get("pool_size", 0) >= pool.max_size
+
+
+async def _heartbeat_revision(state) -> tuple[str | None, Literal["ok", "busy", "unavailable"]]:
+    pool = state.heartbeat_pool
+    if _saturated(pool):
+        return None, "busy"
+    try:
+        return await schema_revision(state.heartbeat_engine, HEALTH_TIMEOUT), "ok"
+    except Exception as exc:
+        # a timeout is busy only when the pool shows every connection held; otherwise it cannot be told from a lost link
+        if isinstance(getattr(exc, "orig", exc), (psycopg_pool.PoolTimeout, TimeoutError)) and _saturated(pool):
+            return None, "busy"
+        log.warning("health check failed: heartbeat pool unavailable", extra={"error": type(exc).__name__})
         return None, "unavailable"
 
 

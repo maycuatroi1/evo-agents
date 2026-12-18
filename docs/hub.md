@@ -4997,7 +4997,11 @@ was slow held the main pool, and a worker that cannot heartbeat loses its runs' 
 pool, a worker still gets a connection within `EVO_HUB_POOL_TIMEOUT`
 (`tests/hub/test_heartbeat_pool.py`). The heartbeat pool is made as the main one is, its check, timeout and
 keepalives the same, so it reconnects after Postgres restarts too. `/v1/health` checks both: `heartbeat_db` is the
-`db` check on the heartbeat pool and fails the status as `db` does, and `pools` gives, for `api` and `heartbeat`, the
+`db` check on the heartbeat pool and fails the status as `db` does, except that a pool whose statistics show every connection held
+(none free, the largest size reached) is `busy`; a heartbeat pool that cannot connect, or any error not told from that, is `unavailable`
+with a 503. `busy` leaves the status `ok` (the heartbeats saturating their own
+pool must not take the health route, which load balancers and deploy probes read, down; the `db` check still fails the
+status when Postgres is gone), and `pools` gives, for `api` and `heartbeat`, the
 largest size, the connections held, those free and the requests waiting for one. 
 
 The pool reconnects by itself after Postgres restarts. When Postgres goes away without closing its connections (its

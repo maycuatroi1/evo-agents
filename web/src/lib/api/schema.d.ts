@@ -28963,10 +28963,10 @@ export interface components {
             db: "ok" | "unavailable";
             /**
              * Heartbeat Db
-             * @description the same check on the pool of the workers' heartbeats and claims
+             * @description the same check on the pool of the workers' heartbeats and claims; busy: the pool shows every connection held, which leaves the status ok
              * @enum {string}
              */
-            heartbeat_db: "ok" | "unavailable";
+            heartbeat_db: "ok" | "busy" | "unavailable";
             /**
              * R2
              * @description the blob store, by a HeadBucket
