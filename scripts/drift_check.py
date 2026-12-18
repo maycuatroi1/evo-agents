@@ -8,6 +8,7 @@ import argparse
 import ast
 import importlib
 import importlib.util
+import logging
 import os
 import subprocess
 import sys
@@ -143,7 +144,38 @@ def core_plugin_problems() -> list[str]:
         name = core_install.canonical(requirement.name)
         if installed.get(name) is not None and name not in declared:
             problems.append(f"{requirement.name} declares no core plugin entry point")
-    return problems + core_install.check_problems(points)[1]
+    return problems + unloaded(points)
+
+
+def unloaded(points: list) -> list[str]:
+    logger = logging.getLogger(core.__name__)
+    disabled, logger.disabled = logger.disabled, True
+    try:
+        loaded = {(plugin.entry_point, plugin.value) for plugin in core.core_plugins()}
+    finally:
+        logger.disabled = disabled
+    return [
+        f"entry point {point.name} of {core_install.canonical(point.dist.name)} fails to load"
+        for point in points
+        if (point.name, point.value) not in loaded
+    ]
+
+
+def write_golden(text: str) -> None:
+    target = ROOT / GOLDEN
+    temp = None
+    try:
+        with tempfile.NamedTemporaryFile(
+            "w", encoding="utf-8", dir=target.parent, prefix=f".{target.name}.", suffix=".tmp", delete=False
+        ) as handle:
+            temp = Path(handle.name)
+            handle.write(text)
+        os.replace(temp, target)
+    except OSError as error:
+        raise RuntimeError(f"cannot write {GOLDEN}: {error.strerror or type(error).__name__}") from None
+    finally:
+        if temp is not None:
+            temp.unlink(missing_ok=True)
 
 
 def regenerate() -> None:
@@ -162,11 +194,8 @@ def regenerate() -> None:
         [sys.executable, "-m", "evo_agents", "hub", "contract", "print"], cwd=ROOT, capture_output=True, text=True
     )
     if done.returncode:
-        raise RuntimeError(f"hub contract print failed: {done.stderr.strip()[-500:]}")
-    try:
-        (ROOT / GOLDEN).write_text(done.stdout, encoding="utf-8")
-    except OSError as error:
-        raise RuntimeError(f"cannot write {GOLDEN}: {error.strerror or type(error).__name__}") from None
+        raise RuntimeError(f"contract print failed with exit code {done.returncode}")
+    write_golden(done.stdout)
     print(f"drift_check: wrote {GOLDEN}")
 
 

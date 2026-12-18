@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import errno
 import subprocess
 import sys
 from pathlib import Path
@@ -16,6 +17,7 @@ from evo_agents.plugins import core, core_install  # noqa: E402
 
 DIGEST = "ab" * 32
 OLD = b"old golden\n"
+MARKER = "marker-7f3a"
 
 
 class Point:
@@ -32,7 +34,7 @@ class Point:
 
 
 def broken():
-    raise ImportError("no module named lumen_relay.plugin")
+    raise ImportError(f"no module named lumen_relay.plugin {MARKER}")
 
 
 @pytest.fixture
@@ -83,7 +85,8 @@ def test_entry_point_that_fails_to_load_refuses_and_leaves_the_golden_as_it_was(
     no_run(monkeypatch)
     assert drift_check.main(["--fix"]) == 1
     err = capsys.readouterr().err
-    assert "entry point lumen-relay (lumen_relay.plugin:manifest) of lumen-relay 1.0.0 does not load" in err
+    assert "entry point lumen-relay of lumen-relay fails to load" in err
+    assert MARKER not in err
     assert repo.read_bytes() == OLD
 
 
@@ -117,3 +120,56 @@ def test_write_error_on_the_golden_is_reported(repo, monkeypatch, capsys):
     )
     assert drift_check.main(["--fix"]) == 1
     assert f"cannot write {drift_check.GOLDEN}" in capsys.readouterr().err
+
+
+def contract_runs(monkeypatch, returncode=0, stdout="{}\n", stderr=""):
+    monkeypatch.setattr(drift_check, "core_plugin_problems", lambda: [])
+    monkeypatch.setattr(
+        drift_check.subprocess,
+        "run",
+        lambda *args, **kwargs: subprocess.CompletedProcess(args, returncode, stdout=stdout, stderr=stderr),
+    )
+
+
+def test_contract_print_failure_does_not_print_its_stderr(repo, monkeypatch, capsys):
+    contract_runs(monkeypatch, returncode=1, stderr=f"Traceback {MARKER}")
+    assert drift_check.main(["--fix"]) == 1
+    err = capsys.readouterr().err
+    assert "contract print failed" in err
+    assert MARKER not in err
+    assert repo.read_bytes() == OLD
+
+
+def test_failure_mid_write_keeps_the_golden_and_leaves_no_temp_file(repo, monkeypatch, capsys):
+    contract_runs(monkeypatch, stdout="new golden\n")
+    real = drift_check.tempfile.NamedTemporaryFile
+
+    def partial(*args, **kwargs):
+        handle = real(*args, **kwargs)
+        original = handle.write
+
+        def write(text):
+            original(text[:3])
+            raise OSError(errno.ENOSPC, "No space left on device")
+
+        handle.write = write
+        return handle
+
+    monkeypatch.setattr(drift_check.tempfile, "NamedTemporaryFile", partial)
+    assert drift_check.main(["--fix"]) == 1
+    assert f"cannot write {drift_check.GOLDEN}" in capsys.readouterr().err
+    assert repo.read_bytes() == OLD
+    assert list(repo.parent.iterdir()) == [repo]
+
+
+def test_failure_at_replace_keeps_the_golden_and_leaves_no_temp_file(repo, monkeypatch, capsys):
+    contract_runs(monkeypatch, stdout="new golden\n")
+
+    def replace(source, target):
+        raise OSError(errno.EXDEV, "Invalid cross-device link")
+
+    monkeypatch.setattr(drift_check.os, "replace", replace)
+    assert drift_check.main(["--fix"]) == 1
+    assert f"cannot write {drift_check.GOLDEN}" in capsys.readouterr().err
+    assert repo.read_bytes() == OLD
+    assert list(repo.parent.iterdir()) == [repo]
