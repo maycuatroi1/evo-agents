@@ -362,3 +362,31 @@ def test_a_parent_run_keeps_the_tokens_of_its_sub_agent():
     grown = {OPUS: figures(OPUS, 25_000, 900), HAIKU: figures(HAIKU, 6_000, 150)}
     later, _ = run_of([resumed(grown, (10_000, 300))], ends)
     assert summary(later.values())["tokens"] == {"input": 10_000, "output": 300}
+
+
+def snapshot(sonnet: int, haiku: int, turn: int) -> dict:
+    models = {SONNET: figures(SONNET, sonnet), HAIKU: figures(HAIKU, haiku)}
+    body = resumed(models, (turn, 0))
+    body["usage"].update(output_tokens=0, cache_read_input_tokens=0, cache_creation_input_tokens=0)
+    return body
+
+
+def test_a_cheap_model_that_moved_does_not_hide_a_session_that_started_over():
+    _, ends = run_of([resumed({SONNET: figures(SONNET, 100_000)}, (100_000, 0))])
+    spent, _ = run_of([snapshot(250_000, 1_000, 250_000)], ends)
+    assert summary(spent.values())["tokens"] == {"input": 251_000}
+    assert summary(spent.values())["reported_usd"] == pytest.approx(0.5001)
+
+
+def test_the_same_snapshot_with_a_turn_the_deltas_cover_is_a_continuation():
+    _, ends = run_of([resumed({SONNET: figures(SONNET, 100_000)}, (100_000, 0))])
+    spent, _ = run_of([snapshot(250_000, 1_000, 150_000)], ends)
+    assert summary(spent.values())["tokens"] == {"input": 151_000}
+    assert summary(spent.values())["reported_usd"] == pytest.approx(0.3001)
+
+
+def test_a_larger_start_over_of_several_models_is_counted_whole():
+    before = {SONNET: figures(SONNET, 100_000), HAIKU: figures(HAIKU, 80_000)}
+    _, ends = run_of([resumed(before, (100_000, 0))])
+    spent, _ = run_of([snapshot(300_000, 90_000, 300_000)], ends)
+    assert summary(spent.values())["tokens"] == {"input": 390_000}

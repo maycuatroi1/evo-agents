@@ -347,6 +347,15 @@ class _Model:
                 return True
         return False
 
+    def covers(self, part: Part, turn: Mapping[str, float]) -> bool:
+        for key, value in turn.items():
+            if part.present is not None and key not in part.present:
+                continue
+            series = self.tokens.get(key)
+            if part.tokens.get(key, 0.0) - (series.last or 0.0 if series else 0.0) < value:
+                return False
+        return True
+
     def restart(self) -> None:
         for series in (*self.tokens.values(), self.cost):
             series.last = None if series.last is None else 0.0
@@ -381,11 +390,18 @@ def _estimate(model: str, tokens: Mapping[str, float]) -> float | None:
 def _continues(before: float | None, report: Report, models: Mapping[str, _Model]) -> bool:
     if report.turn is None:
         return goes_on(before, report.gauge, report.expected)
-    moved = [part.model for part in report.parts if part.model not in models or models[part.model].moved(part)]
-    prices = [price for name in moved if (price := price_of(name)) is not None]
-    if not report.turn or not prices:
+    if not report.turn or not report.parts:
         return goes_on(before, report.gauge, None)
-    return any(goes_on(before, report.gauge, price.of(report.turn)) for price in prices)
+    fresh = _Model()
+    moved = [part for part in report.parts if part.model not in models or models[part.model].moved(part)]
+    if not moved:
+        return goes_on(before, report.gauge, None)
+    covering = [part for part in moved if models.get(part.model, fresh).covers(part, report.turn)]
+    prices = [price for part in covering if (price := price_of(part.model)) is not None]
+    if prices:
+        return any(goes_on(before, report.gauge, price.of(report.turn)) for price in prices)
+    main = price_of(max(report.parts, key=lambda part: part.cost or 0.0).model)
+    return goes_on(before, report.gauge, main.of(report.turn) if main is not None else None)
 
 
 def ledger(reports: Iterable[Report], bases: Mapping[str, Mapping] | None = None) -> list[Spend]:
