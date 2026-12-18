@@ -236,3 +236,197 @@ def test_run_show_says_the_cost_and_how_it_came_then_each_model():
         ("", "-: $0.0050 estimated at list prices, 7 tokens"),
     ]
     assert spend_lines(None) == []
+
+
+OPUS, SONNET, HAIKU = "claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5"
+
+
+def figures(model: str, given: int, output: int = 0, **extra) -> dict:
+    cost = price_of(model).of({"input": given, "output": output})
+    return {"inputTokens": given, "outputTokens": output, "costUSD": cost, **extra}
+
+
+def resumed(models: dict, turn: tuple, session: str = "s", keys: list | None = None) -> dict:
+    total = sum(item["costUSD"] for item in models.values())
+    ordered = {name: models[name] for name in keys or models}
+    return claude((turn[0], turn[1], 0, 0), total, models=ordered, session_id=session)
+
+
+def run_of(bodies: list, bases: dict | None = None) -> tuple[dict, dict]:
+    spent = ledger(reports_of("claude-code", events(*bodies), "", ""), bases)
+    ends = {item.session: {"gauge": item.ends["gauge"], "models": {}} for item in spent}
+    for item in spent:
+        ends[item.session]["models"][item.model] = item.ends
+    return {(item.session, item.model): item for item in spent}, ends
+
+
+def test_a_resumed_session_that_adds_a_cheaper_model_takes_its_delta_and_not_the_totals_again():
+    first, ends = run_of([resumed({SONNET: figures(SONNET, 100_000)}, (100_000, 0))])
+    assert first["s", SONNET].tokens == {"input": 100_000}
+    assert first["s", SONNET].reported_usd == pytest.approx(0.2)
+    both = {SONNET: figures(SONNET, 100_000), HAIKU: figures(HAIKU, 80_000)}
+    later, _ = run_of([resumed(both, (80_000, 0))], ends)
+    assert later["s", SONNET].tokens == {}, "the model that did not move spent nothing in this run"
+    assert later["s", SONNET].reported_usd == 0
+    assert later["s", HAIKU].tokens == {"input": 80_000}
+    assert later["s", HAIKU].reported_usd == pytest.approx(0.008)
+    assert summary(later.values())["tokens"] == {"input": 80_000}
+    assert summary(later.values())["reported_usd"] == pytest.approx(0.008)
+
+
+@pytest.mark.parametrize("order", [(OPUS, SONNET), (SONNET, OPUS)])
+def test_the_order_of_the_models_in_a_report_does_not_change_what_a_resumed_run_took(order):
+    opus, sonnet = figures(OPUS, 10_000, 100), figures(SONNET, 20_000, 200)
+    assert (opus["costUSD"], sonnet["costUSD"]) == (pytest.approx(0.042), pytest.approx(0.042))
+    first, ends = run_of([resumed({OPUS: opus}, (10_000, 100))])
+    assert first["s", OPUS].reported_usd == pytest.approx(0.042)
+    later, _ = run_of([resumed({OPUS: opus, SONNET: sonnet}, (20_000, 200), keys=list(order))], ends)
+    assert later["s", OPUS].tokens == {}
+    assert later["s", OPUS].reported_usd == 0
+    assert later["s", SONNET].reported_usd == pytest.approx(0.042)
+    assert later["s", SONNET].tokens == {"input": 20_000, "output": 200}
+
+
+def test_two_runs_of_a_session_that_switches_model_add_up_to_the_totals_it_ended_with():
+    steps = [
+        {SONNET: figures(SONNET, 100_000)},
+        {SONNET: figures(SONNET, 100_000), HAIKU: figures(HAIKU, 80_000)},
+        {SONNET: figures(SONNET, 100_000), HAIKU: figures(HAIKU, 150_000)},
+        {SONNET: figures(SONNET, 130_000), HAIKU: figures(HAIKU, 150_000)},
+    ]
+    turns = [(100_000, 0), (80_000, 0), (70_000, 0), (30_000, 0)]
+    bodies = [resumed(models, turn) for models, turn in zip(steps, turns, strict=True)]
+    first, ends = run_of(bodies[:2])
+    second, _ = run_of(bodies[2:], ends)
+    spent = [*first.values(), *second.values()]
+    assert summary(spent)["tokens"] == {"input": 130_000 + 150_000}
+    assert summary(spent)["reported_usd"] == pytest.approx(figures(SONNET, 130_000)["costUSD"] + 0.015)
+
+
+def test_a_model_that_comes_back_after_another_took_its_turns_adds_only_its_own_delta():
+    steps = [
+        {SONNET: figures(SONNET, 100_000)},
+        {SONNET: figures(SONNET, 100_000), HAIKU: figures(HAIKU, 80_000)},
+        {SONNET: figures(SONNET, 140_000), HAIKU: figures(HAIKU, 80_000)},
+    ]
+    bodies = [
+        resumed(models, turn) for models, turn in zip(steps, [(100_000, 0), (80_000, 0), (40_000, 0)], strict=True)
+    ]
+    spent, _ = run_of(bodies)
+    assert spent["s", SONNET].tokens == {"input": 140_000}
+    assert spent["s", HAIKU].tokens == {"input": 80_000}
+
+
+def test_a_report_repeated_unchanged_adds_nothing():
+    body = resumed({SONNET: figures(SONNET, 100_000), HAIKU: figures(HAIKU, 80_000)}, (80_000, 0))
+    spent, ends = run_of([body, body, body])
+    assert spent["s", SONNET].tokens == {"input": 100_000}
+    assert spent["s", HAIKU].tokens == {"input": 80_000}
+    again, _ = run_of([body], ends)
+    assert summary(again.values())["tokens"] == {}
+    assert summary(again.values())["reported_usd"] == 0
+
+
+@pytest.mark.parametrize("total", [60_000, 250_000])
+def test_a_session_that_starts_over_with_a_lower_or_a_higher_total_is_counted_whole(total):
+    before = {SONNET: figures(SONNET, 100_000), HAIKU: figures(HAIKU, 80_000)}
+    over = {SONNET: figures(SONNET, total)}
+    spent, _ = run_of([resumed(before, (100_000, 0)), resumed(over, (total, 0))])
+    assert spent["s", SONNET].tokens == {"input": 100_000 + total}
+    assert spent["s", HAIKU].tokens == {"input": 80_000}
+
+
+def test_a_field_a_report_leaves_out_is_not_counted_again_when_it_comes_back():
+    def body(given: int, read: int | None) -> dict:
+        extra = {} if read is None else {"cacheReadInputTokens": read}
+        return resumed({SONNET: figures(SONNET, given, **extra)}, (10_000, 0))
+
+    spent, _ = run_of([body(10_000, 500), body(20_000, None), body(30_000, 500)])
+    assert spent["s", SONNET].tokens == {"input": 30_000, "cache_read": 500}
+
+
+def test_the_sessions_of_the_reports_are_kept_apart():
+    one = resumed({SONNET: figures(SONNET, 100_000)}, (100_000, 0), session="a")
+    other = resumed({HAIKU: figures(HAIKU, 80_000)}, (80_000, 0), session="b")
+    again = resumed({SONNET: figures(SONNET, 100_000), HAIKU: figures(HAIKU, 80_000)}, (80_000, 0), session="a")
+    spent, _ = run_of([one, other, again])
+    assert spent["a", SONNET].tokens == {"input": 100_000}
+    assert spent["a", HAIKU].tokens == {"input": 80_000}
+    assert spent["b", HAIKU].tokens == {"input": 80_000}
+
+
+def test_a_parent_run_keeps_the_tokens_of_its_sub_agent():
+    models = {OPUS: figures(OPUS, 15_000, 600), HAIKU: figures(HAIKU, 6_000, 150)}
+    spent, ends = run_of([resumed(models, (15_000, 600))])
+    assert summary(spent.values())["tokens"] == {"input": 21_000, "output": 750}
+    grown = {OPUS: figures(OPUS, 25_000, 900), HAIKU: figures(HAIKU, 6_000, 150)}
+    later, _ = run_of([resumed(grown, (10_000, 300))], ends)
+    assert summary(later.values())["tokens"] == {"input": 10_000, "output": 300}
+
+
+def snapshot(sonnet: int, haiku: int, turn: int) -> dict:
+    models = {SONNET: figures(SONNET, sonnet), HAIKU: figures(HAIKU, haiku)}
+    body = resumed(models, (turn, 0))
+    body["usage"].update(output_tokens=0, cache_read_input_tokens=0, cache_creation_input_tokens=0)
+    return body
+
+
+def test_a_cheap_model_that_moved_does_not_hide_a_session_that_started_over():
+    _, ends = run_of([resumed({SONNET: figures(SONNET, 100_000)}, (100_000, 0))])
+    spent, _ = run_of([snapshot(250_000, 1_000, 250_000)], ends)
+    assert summary(spent.values())["tokens"] == {"input": 251_000}
+    assert summary(spent.values())["reported_usd"] == pytest.approx(0.5001)
+
+
+def test_the_same_snapshot_with_a_turn_the_deltas_cover_is_a_continuation():
+    _, ends = run_of([resumed({SONNET: figures(SONNET, 100_000)}, (100_000, 0))])
+    spent, _ = run_of([snapshot(250_000, 1_000, 150_000)], ends)
+    assert summary(spent.values())["tokens"] == {"input": 151_000}
+    assert summary(spent.values())["reported_usd"] == pytest.approx(0.3001)
+
+
+def test_a_larger_start_over_of_several_models_is_counted_whole():
+    before = {SONNET: figures(SONNET, 100_000), HAIKU: figures(HAIKU, 80_000)}
+    _, ends = run_of([resumed(before, (100_000, 0))])
+    spent, _ = run_of([snapshot(300_000, 90_000, 300_000)], ends)
+    assert summary(spent.values())["tokens"] == {"input": 390_000}
+
+
+def test_a_child_that_outgrew_the_turn_does_not_hide_a_session_that_started_over():
+    _, ends = run_of([resumed({SONNET: figures(SONNET, 100_000)}, (100_000, 0))])
+    spent, _ = run_of([snapshot(250_000, 300_000, 250_000)], ends)
+    assert summary(spent.values())["tokens"] == {"input": 550_000}
+    assert summary(spent.values())["reported_usd"] == pytest.approx(0.53)
+
+
+def test_the_same_larger_child_with_a_turn_the_main_model_matches_is_a_continuation():
+    _, ends = run_of([resumed({SONNET: figures(SONNET, 100_000)}, (100_000, 0))])
+    spent, _ = run_of([snapshot(250_000, 300_000, 150_000)], ends)
+    assert summary(spent.values())["tokens"] == {"input": 450_000}
+    assert summary(spent.values())["reported_usd"] == pytest.approx(0.33)
+
+
+@pytest.mark.parametrize(("turn", "tokens", "usd"), [(250_000, 250_000, 0.5001), (150_000, 150_000, 0.3001)])
+def test_a_child_that_leaves_out_its_input_is_no_evidence_of_a_continuation(turn, tokens, usd):
+    _, ends = run_of([resumed({SONNET: figures(SONNET, 100_000)}, (100_000, 0))])
+    child = {"outputTokens": 0, "costUSD": 0.0001}
+    body = resumed({SONNET: figures(SONNET, 250_000), HAIKU: child}, (turn, 0))
+    body["usage"].update(output_tokens=0, cache_read_input_tokens=0, cache_creation_input_tokens=0)
+    spent, _ = run_of([body], ends)
+    assert summary(spent.values())["tokens"] == {"input": tokens}
+    assert summary(spent.values())["reported_usd"] == pytest.approx(usd)
+
+
+def test_a_child_that_reports_no_hour_long_cache_write_still_matches_the_turn():
+    _, ends = run_of([resumed({SONNET: figures(SONNET, 100_000)}, (100_000, 0))])
+    haiku = figures(HAIKU, 80_000, cacheCreationInputTokens=1_000)
+    models = {SONNET: figures(SONNET, 100_000), HAIKU: haiku}
+    body = claude(
+        (80_000, 0, 0, 1_000), sum(item["costUSD"] for item in models.values()), models=models, session_id="s"
+    )
+    assert body["usage"]["cache_creation"]["ephemeral_1h_input_tokens"] == 1_000
+    spent, _ = run_of([body], ends)
+    assert spent["s", SONNET].tokens == {}
+    assert spent["s", HAIKU].tokens == {"input": 80_000, "cache_write": 1_000}
+    assert sum(summary(spent.values())["tokens"].values()) == 81_000
+    assert summary(spent.values())["reported_usd"] == pytest.approx(haiku["costUSD"])
