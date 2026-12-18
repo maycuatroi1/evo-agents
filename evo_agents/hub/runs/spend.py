@@ -348,7 +348,7 @@ class _Model:
         return False
 
     def matches(self, part: Part, turn: Mapping[str, float]) -> bool:
-        for key in FIGURES:
+        for key in TOKENS:
             if part.present is not None and key not in part.present:
                 if turn.get(key, 0.0) > 0:
                     return False

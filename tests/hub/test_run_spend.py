@@ -415,3 +415,18 @@ def test_a_child_that_leaves_out_its_input_is_no_evidence_of_a_continuation(turn
     spent, _ = run_of([body], ends)
     assert summary(spent.values())["tokens"] == {"input": tokens}
     assert summary(spent.values())["reported_usd"] == pytest.approx(usd)
+
+
+def test_a_child_that_reports_no_hour_long_cache_write_still_matches_the_turn():
+    _, ends = run_of([resumed({SONNET: figures(SONNET, 100_000)}, (100_000, 0))])
+    haiku = figures(HAIKU, 80_000, cacheCreationInputTokens=1_000)
+    models = {SONNET: figures(SONNET, 100_000), HAIKU: haiku}
+    body = claude(
+        (80_000, 0, 0, 1_000), sum(item["costUSD"] for item in models.values()), models=models, session_id="s"
+    )
+    assert body["usage"]["cache_creation"]["ephemeral_1h_input_tokens"] == 1_000
+    spent, _ = run_of([body], ends)
+    assert spent["s", SONNET].tokens == {}
+    assert spent["s", HAIKU].tokens == {"input": 80_000, "cache_write": 1_000}
+    assert sum(summary(spent.values())["tokens"].values()) == 81_000
+    assert summary(spent.values())["reported_usd"] == pytest.approx(haiku["costUSD"])
