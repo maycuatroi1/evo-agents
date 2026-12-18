@@ -316,3 +316,29 @@ def test_the_other_upserts_on_a_partial_index_name_its_predicate_as_a_literal():
 
 def compiled(statement) -> str:
     return str(statement.compile(dialect=postgresql.psycopg.dialect()))
+
+
+def test_a_login_the_hub_leases_before_its_batch_closes_leaves_it(client, hub, hub_db):
+    system(hub_db, {"enabled": True})
+    run_pass(client)
+    runtimes = {"claude-code": {"available": True}, "opencode": {"available": True}}
+    worker = add_worker(client, hub["owner"], "fresh", runtimes=runtimes)
+    out = {"worker_id": worker["id"], "disk": "ok", "disk_free_pct": 40, "logins": {"opencode": "unauthorized"}}
+    record(client, hub_db, hub_events.WORKER_HEALTH, **out)
+    assert run_pass(client)["queued"] == 1
+    due(hub_db)
+    assert run_pass(client)["ready"] == 1, "a worker logged out with no lease stays an item"
+
+    record(client, hub_db, hub_events.WORKER_HEALTH, **out)
+    record(client, hub_db, hub_events.WORKER_HEALTH, **{**out, "disk": "low", "disk_free_pct": 3})
+    assert run_pass(client)["queued"] == 2
+    bound_secret(hub_db, "zhipu-glm", "ZHIPU_API_KEY")
+    due(hub_db)
+    assert run_pass(client)["ready"] == 1
+    i = tables.ops_items
+    assert sql(hub_db, select(i.c.cause, i.c.state, i.c.handled_by).order_by(i.c.id)) == [
+        ("login:opencode:unauthorized", "pending", None),
+        ("login:opencode:unauthorized", "handled", "recovered"),
+        ("disk_low,login:opencode:unauthorized", "pending", None),
+    ]
+    assert [state for _, state, *_ in batches(hub_db)] == ["ready", "empty", "ready"]
