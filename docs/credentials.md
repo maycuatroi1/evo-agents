@@ -438,6 +438,11 @@ The routes are the member's own, a hub admin included, and never carry a value:
   `runs_7d`: a run took it at its first lease of it) and their estimated cost in USD from their usage (`cost_24h_usd`,
   `cost_7d_usd`: a run counts once, on the model account that served it), and the runs a worker holds with it now
   (`held_by`); `GET /v1/accounts/{name}` gives one of them, 404 for a name that is not the caller's;
+- `GET /v1/accounts/{name}/runs` (`limit` 1 to 200, default 50, `offset`): the runs that took the account, newest first
+  by their first lease of it, each with `run_id`, `project`, `agent` (handle), `worker`, `how` (the `run_accounts`
+  choice, null for a gateway lease), `at` and `cost_usd` (the run's cost when this account served its model, 0 when
+  another did, null for a service secret); the caller's own account, or with `project` and `handle` an account of that
+  agent for an admin of the project (403 otherwise); 404 for a name that is neither; never a value;
 - `PATCH /v1/accounts/{name}` with `weight`, `priority` or `paused`: 404 for a name that is not the caller's; audit
   `account.set` names the secret by id;
 - `GET /v1/account-policies`, `GET|PUT|DELETE /v1/account-policies/{project}`: the caller's policy for a project they

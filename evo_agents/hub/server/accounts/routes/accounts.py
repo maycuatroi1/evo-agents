@@ -5,8 +5,9 @@ each gives."""
 from __future__ import annotations
 
 import logging
+from typing import Annotated
 
-from fastapi import APIRouter, Request, Response
+from fastapi import APIRouter, Query, Request, Response
 
 from evo_agents.hub.server.accounts.models.accounts import (
     CHANGE_REFUSALS,
@@ -19,7 +20,9 @@ from evo_agents.hub.server.accounts.models.accounts import (
     OwnerLogin,
     SharedAccount,
 )
+from evo_agents.hub.server.accounts.models.views import AccountRun
 from evo_agents.hub.server.accounts.service import accounts as service
+from evo_agents.hub.server.accounts.service import views as view_service
 from evo_agents.hub.server.autonomy.service import guards as route_autonomy
 from evo_agents.hub.server.base.models import ProjectName
 from evo_agents.hub.server.errors import ErrorBody
@@ -43,6 +46,24 @@ async def list_accounts(request: Request, user: CurrentUser, response: Response)
     """The caller's own env secrets as accounts, by variable and name, without their values, with their figures
     (``account_views``); a hub admin's own too."""
     found = await service.list_own(request.app.state.engine, user, _seen(request))
+    response.headers.update(NO_STORE)
+    return found
+
+
+@router.get("/accounts/{name}/runs", response_model=list[AccountRun], responses=REFUSALS)
+async def list_account_runs(
+    request: Request,
+    name: AccountName,
+    user: CurrentUser,
+    response: Response,
+    project: Annotated[str | None, Query(description="with handle: the account of that agent, for an admin")] = None,
+    handle: Annotated[str | None, Query(description="the handle of the agent that holds the account")] = None,
+    limit: Annotated[int, Query(ge=1, le=200)] = 50,
+    offset: Annotated[int, Query(ge=0)] = 0,
+) -> list[AccountRun]:
+    """The runs that took the caller's account ``name``, newest first, each with its project, agent, worker, how it
+    took it and its cost (null for a service secret); with ``project`` and ``handle``, those of an agent's account."""
+    found = await view_service.runs_of_account(request.app.state.engine, user, name, project, handle, limit, offset)
     response.headers.update(NO_STORE)
     return found
 

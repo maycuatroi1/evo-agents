@@ -117,6 +117,51 @@ def by_principal(owned, principal_id: int | None):
     )
 
 
+def runs_of(secret_id: int, limit: int, offset: int):
+    cl, r, projects, workers, ap, ra = (
+        tables.credential_leases,
+        tables.runs,
+        tables.projects,
+        tables.workers,
+        tables.agent_profiles,
+        tables.run_accounts,
+    )
+    took = (
+        select(cl.c.run_id, func.min(cl.c.issued_at).label("at"))
+        .where(cl.c.secret_id == secret_id, cl.c.provider.in_(TAKEN_BY))
+        .group_by(cl.c.run_id)
+        .order_by(func.min(cl.c.issued_at).desc(), cl.c.run_id.desc())
+        .limit(limit)
+        .offset(offset)
+        .subquery()
+    )
+    paid = served(select(took.c.run_id))
+    how = (
+        select(ra.c.how)
+        .where(ra.c.run_id == took.c.run_id, ra.c.secret_id == secret_id)
+        .order_by(ra.c.env_var)
+        .limit(1)
+        .scalar_subquery()
+    )
+    return (
+        select(
+            took.c.run_id,
+            took.c.at,
+            projects.c.name.label("project"),
+            ap.c.handle.label("agent"),
+            workers.c.name.label("worker"),
+            how.label("how"),
+            case((paid.c.secret_id == secret_id, usage_cost(r.c.usage)), else_=0).label("cost"),
+        )
+        .join_from(took, r, r.c.id == took.c.run_id)
+        .join(projects, projects.c.id == r.c.project_id)
+        .outerjoin(workers, workers.c.id == r.c.worker_id)
+        .outerjoin(ap, ap.c.id == r.c.profile_id)
+        .outerjoin(paid, paid.c.run_id == took.c.run_id)
+        .order_by(took.c.at.desc(), took.c.run_id.desc())
+    )
+
+
 def held(owned, principal_id: int | None):
     ra, cl, r, projects = tables.run_accounts, tables.credential_leases, tables.runs, tables.projects
 
@@ -131,6 +176,30 @@ def held(owned, principal_id: int | None):
 
     found = union(holding(ra), holding(cl, cl.c.provider == GATEWAY, cl.c.revoked_at.is_(None))).subquery()
     return select(found).order_by(found.c.id, found.c.secret_id)
+
+
+async def account_secret(conn: AsyncConnection, owner_id: int, name: str):
+    s = tables.secrets
+    found = select(s.c.id, s.c.kind, s.c.env_var).where(
+        s.c.owner_id == owner_id, s.c.name == name, s.c.kind.in_(("env", PROVIDER_KIND)), s.c.deleted_at.is_(None)
+    )
+    return (await conn.execute(found)).one_or_none()
+
+
+async def agent_account_secret(conn: AsyncConnection, project_id: int, handle: str, name: str):
+    s, ap = tables.secrets, tables.agent_profiles
+    found = (
+        select(s.c.id, s.c.kind, s.c.env_var)
+        .join_from(s, ap, ap.c.id == s.c.profile_id)
+        .where(
+            ap.c.project_id == project_id,
+            ap.c.handle == handle,
+            s.c.name == name,
+            s.c.kind.in_(("env", PROVIDER_KIND)),
+            s.c.deleted_at.is_(None),
+        )
+    )
+    return (await conn.execute(found)).one_or_none()
 
 
 async def last_usages(conn: AsyncConnection, owned) -> list:

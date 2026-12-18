@@ -10542,6 +10542,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/accounts/{name}/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Account Runs
+         * @description The runs that took the caller's account ``name``, newest first, each with its project, agent, worker, how it
+         *     took it and its cost (null for a service secret); with ``project`` and ``handle``, those of an agent's account.
+         */
+        get: operations["list_account_runs_v1_accounts__name__runs_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/accounts/{name}": {
         parameters: {
             query?: never;
@@ -16882,6 +16903,39 @@ export interface components {
              * @description the name of an account pool of the project to attach; null detaches the agent's
              */
             account_pool: string | null;
+        };
+        /** AccountRun */
+        AccountRun: {
+            /** Run Id */
+            run_id: number;
+            /** Project */
+            project: string;
+            /**
+             * Agent
+             * @description the handle of the agent the run was for, null for none
+             */
+            agent: string | null;
+            /**
+             * Worker
+             * @description the worker that ran it, null before one claimed it
+             */
+            worker: string | null;
+            /**
+             * How
+             * @description how the run came to take it; null for a lease through the gateway, which no choice made
+             */
+            how: ("manual" | "worker" | "charter" | "pool" | "cooling" | "shared") | null;
+            /**
+             * At
+             * Format: date-time
+             * @description when the run first took it
+             */
+            at: string;
+            /**
+             * Cost Usd
+             * @description what the run cost when this account served its model, 0 when another did; null for a service secret
+             */
+            cost_usd: number | null;
         };
         /**
          * AccountUsage
@@ -98054,6 +98108,72 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    list_account_runs_v1_accounts__name__runs_get: {
+        parameters: {
+            query?: {
+                /** @description with handle: the account of that agent, for an admin */
+                project?: string | null;
+                /** @description the handle of the agent that holds the account */
+                handle?: string | null;
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path: {
+                /** @description one of the caller's env secrets */
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountRun"][];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
