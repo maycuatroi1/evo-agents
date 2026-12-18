@@ -93,15 +93,20 @@ async def _revision(engine, what: str) -> tuple[str | None, Literal["ok", "unava
         return None, "unavailable"
 
 
+def _saturated(pool) -> bool:
+    stats = pool.get_stats()
+    return stats.get("pool_available", 0) == 0 and stats.get("pool_size", 0) >= pool.max_size
+
+
 async def _heartbeat_revision(state) -> tuple[str | None, Literal["ok", "busy", "unavailable"]]:
     pool = state.heartbeat_pool
-    stats = pool.get_stats()
-    if stats.get("pool_available", 0) == 0 and stats.get("pool_size", 0) >= pool.max_size:
+    if _saturated(pool):
         return None, "busy"
     try:
         return await schema_revision(state.heartbeat_engine, HEALTH_TIMEOUT), "ok"
-    except (psycopg.Error, sa_exc.DBAPIError, OSError, TimeoutError) as exc:
-        if isinstance(getattr(exc, "orig", exc), psycopg_pool.PoolTimeout):
+    except Exception as exc:
+        # a timeout is busy only when the pool shows every connection held; otherwise it cannot be told from a lost link
+        if isinstance(getattr(exc, "orig", exc), (psycopg_pool.PoolTimeout, TimeoutError)) and _saturated(pool):
             return None, "busy"
         log.warning("health check failed: heartbeat pool unavailable", extra={"error": type(exc).__name__})
         return None, "unavailable"

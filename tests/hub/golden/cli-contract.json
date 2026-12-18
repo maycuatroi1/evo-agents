@@ -156351,7 +156351,7 @@
                 "unavailable"
               ],
               "title": "Heartbeat Db",
-              "description": "the same check on the pool of the workers' heartbeats and claims; busy: every connection is held or the check got none in time, which leaves the status ok"
+              "description": "the same check on the pool of the workers' heartbeats and claims; busy: the pool shows every connection held, which leaves the status ok"
             },
             "r2": {
               "type": "string",
