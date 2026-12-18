@@ -8,7 +8,7 @@ from evo_agents.hub.decision_asks import ASK_RULE, OWNER_ONLY_RULE
 from evo_agents.hub.outputs import OUTPUTS_DIR
 from evo_agents.hub.plans.core import step_key
 from evo_agents.hub.proofs import criteria, prompt_lines, result_how, worker_how
-from evo_agents.hub.record_rule import record_rule
+from evo_agents.hub.record_rule import VERIFY_DATABASE_RULE, record_rule
 from evo_agents.hub.rules import PROPOSE_RULE
 from evo_agents.hub.runs.core import (
     DECISION_OPTIONS,
@@ -70,6 +70,7 @@ def _rules(branch: str) -> list[str]:
         '  "summary": what you changed, how you checked it, and anything left undone.',
         "  The worker runs every verify command again in this directory, and the step counts as verified only when "
         "each one exits 0.",
+        f"- {VERIFY_DATABASE_RULE}",
         ROTATION_STANCE,
         OUTPUTS_RULE,
     ]

@@ -2,6 +2,12 @@
 
 from __future__ import annotations
 
+VERIFY_DATABASE_RULE = (
+    "A verify command that needs a database or another service starts its own throwaway one inside the command "
+    "and stops it there: the worker and the Judge run each verify again after your turn, when no service you "
+    "started is up."
+)
+
 
 def record_rule(key: str, which: str) -> str:
     return (
@@ -15,7 +21,8 @@ def record_rule(key: str, which: str) -> str:
         "whole suite, a `timeout` of at most 600 s: a hook refuses broader runs, as the Judge of the merge check runs "
         "the verify of every done step again and the full CI runs on the release tag). In a JavaScript workspace, "
         "typecheck and test only the packages you changed (`pnpm --filter PACKAGE typecheck`): the hook refuses "
-        "`pnpm check`, `turbo run` without `--filter` and `pnpm -r`, in the background too. Then run the whole verify "
+        "`pnpm check`, `turbo run` without `--filter` and `pnpm -r`, in the background too. "
+        f"{VERIFY_DATABASE_RULE} Then run the whole verify "
         "once: "
         f"`evo-agents worker step {key} verify "
         "--repo REPO --verify COMMAND` runs it on its own, past your turn, and done with the same commands reuses its "

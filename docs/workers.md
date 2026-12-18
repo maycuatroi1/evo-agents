@@ -812,6 +812,8 @@ to:
   criterion of the plan's acceptance the step names (`record_rule`; a step's session also gets the criteria in the
   plan's words), never with the hub's `plan_step` tool,
   `evo harness step` or `evo-agents hub plan`;
+- a verify command that needs a database starts its own throwaway one inside the command, since the worker and the Judge
+  run each verify again after the turn, when no service the agent started is up (`VERIFY_DATABASE_RULE`);
 - ask the owner with `evo-agents worker ask` only a decision of the categories in `docs/notifications.md`, decide
   everything else itself and write each choice, with why, in the step's evidence on a line starting with `Decision:`;
   since the owner may answer on a phone in one tap, give every question with a natural choice `--recommended` and
