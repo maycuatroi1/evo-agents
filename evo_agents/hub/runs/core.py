@@ -284,6 +284,7 @@ HUB_BEHIND_NOTICE = "hub_behind"
 CHANNEL_DIGEST_NOTICE = "channel_digest"
 MENTION_BRIDGE_NOTICE = "chat_mention_bridge"
 DECIDE_ITEM_NOTICE = "decide_item"
+CREDENTIAL_EXPIRY_NOTICE = "credential_expiry"
 ITEM_KEY, ITEM_SETTLED = "item_key", "settled_at"
 ITEM_STATES = ("open", "settled")
 ITEM_FILTER = "item"
@@ -338,6 +339,7 @@ NOTICE_KINDS = (
     MENTION_BRIDGE_NOTICE,
     DECIDE_ITEM_NOTICE,
     "merge_held",
+    CREDENTIAL_EXPIRY_NOTICE,
 )
 REPORT_NOTICE_KINDS = ("push_default_branch", "merge_default_branch", "plan_finished", OUTPUT_NOTICE)
 REPORT_ASK = "ask"

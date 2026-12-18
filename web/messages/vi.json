@@ -8619,7 +8619,8 @@
       "tasks_assigned": "Được giao task",
       "rule_proposed": "Một agent đề xuất luật từ lần bạn sửa",
       "channel_digest": "Bản tóm tắt của một kênh chat",
-      "decide_item": "Một việc chờ bạn quyết định"
+      "decide_item": "Một việc chờ bạn quyết định",
+      "credential_expiry": "Một credential hay một share của bạn sắp hết hạn hoặc cần đăng nhập lại"
     },
     "item": {
       "unread": "Chưa đọc",

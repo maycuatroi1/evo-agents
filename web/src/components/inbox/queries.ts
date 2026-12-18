@@ -75,6 +75,7 @@ export const NOTICE_KINDS = [
   "rule_proposed",
   "channel_digest",
   "decide_item",
+  "credential_expiry",
 ] as const satisfies readonly NoticeKind[];
 export const DECISION_STATES = ["open", "answered", "expired", "cancelled"] as const satisfies readonly DecisionState[];
 export const DECISION_CATEGORIES = [

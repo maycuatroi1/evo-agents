@@ -149,6 +149,7 @@ export const NOTICE_LOOK: Record<NoticeKind, { icon: LucideIcon }> = {
   rule_proposed: { icon: Gavel },
   channel_digest: { icon: Newspaper },
   decide_item: { icon: Signpost },
+  credential_expiry: { icon: KeyRound },
   tasks_assigned: { icon: ClipboardList },
 };
 

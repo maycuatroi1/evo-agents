@@ -60,6 +60,7 @@ ACTION_NOTICES = frozenset(
         "run_stuck",
         "plan_idle",
         "decide_item",
+        "credential_expiry",
     }
 )
 QUIET_KINDS = frozenset(RUN_QUIET_KINDS)
