@@ -2,7 +2,11 @@
 
 from __future__ import annotations
 
+import re
 from datetime import datetime
+
+FULL_SHA = re.compile(r"([0-9a-f]{40}|[0-9a-f]{64})")
+MIN_SHORT = 7
 
 
 def _span(seconds: int) -> str:
@@ -36,6 +40,19 @@ def _waiting(worker: dict, report: dict, now: datetime) -> str:
     return f"{_waited(report.get('since'), now)}{target}"
 
 
+def _differing_targets(worker: dict, report: dict) -> str:
+    if report["state"] not in ("current", "waiting") or worker.get("status") not in ("online", "draining"):
+        return ""
+    daemon, hub = report.get("nightly_commit"), (worker.get("nightly") or {}).get("commit")
+    if not all(isinstance(sha, str) and FULL_SHA.fullmatch(sha) for sha in (daemon, hub)) or daemon == hub:
+        return ""
+    shared = next(
+        (index for index, (a, b) in enumerate(zip(daemon, hub, strict=False)) if a != b), min(len(daemon), len(hub))
+    )
+    width = max(MIN_SHORT, shared + 1)
+    return f", daemon target {daemon[:width]}, hub nightly {hub[:width]}"
+
+
 def _updating(worker: dict, now: datetime) -> str:
     if worker.get("version_locked"):
         return "version locked"
@@ -43,7 +60,7 @@ def _updating(worker: dict, now: datetime) -> str:
     if not report.get("state"):
         return "self-update not reported"
     reason = f" ({report['reason']})" if report.get("reason") else ""
-    return f"self-update {report['state']}{reason}{_waiting(worker, report, now)}"
+    return f"self-update {report['state']}{reason}{_waiting(worker, report, now)}{_differing_targets(worker, report)}"
 
 
 def _health(worker: dict) -> str:
