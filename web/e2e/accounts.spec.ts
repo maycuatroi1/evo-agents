@@ -67,6 +67,8 @@ test("the avatar menu leads to Credentials, whose Secrets tab sits beside the ac
   await openNav(page, "nav-credentials");
   await page.waitForURL("**/credentials");
   await expect(page.getByRole("heading", { level: 1, name: "Credentials" })).toBeVisible();
+  await expect(main(page).getByTestId("accounts-tab-overview")).toHaveAttribute("aria-selected", "true");
+  await main(page).getByTestId("accounts-tab-models").click();
   const empty = main(page).getByTestId("state-empty");
   await expect(empty).toContainText("No model account yet");
   await main(page).getByTestId("accounts-tab-secrets").click();
@@ -83,7 +85,7 @@ test("Add Claude account signs in on claude.ai and keeps the token it buys, and 
   const renewed = secretValue("setup-token-new");
   const received = recordResponses(page);
 
-  await page.goto("/accounts");
+  await page.goto("/accounts?tab=models");
   await expect(main(page).getByTestId("accounts-add")).toBeVisible();
   await main(page).getByTestId("accounts-empty-add").click();
   const catalog = page.getByTestId("provider-dialog");
@@ -168,7 +170,7 @@ test("a token that ends within 30 days is reminded with its day, on its row and 
   });
   await putSecretByApi(me, "claude-later", { kind: "env", env_var: VAR, projects: [me.projects[0]], value: secretValue("later") });
 
-  await page.goto("/accounts");
+  await page.goto("/accounts?tab=models");
   const day = soon.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
   await expect(row(page, "claude-soon").getByTestId("account-renew-reminder")).toHaveText(`Renew before ${day}`);
   await expect(row(page, "claude-later").getByTestId("account-renew-reminder")).toHaveCount(0);
@@ -196,7 +198,7 @@ test("each account shows its state, usage limits, runs and holder without a valu
   expect((await rateLimit(live, run.id, warned)).action).toBe("none");
   const received = recordResponses(page);
 
-  await page.goto("/accounts");
+  await page.goto("/accounts?tab=models");
   const held = row(page, "claude-a");
   await expect(held.getByTestId("account-state")).toHaveAttribute("data-state", "ready");
   await expect(held.getByTestId("account-target")).toContainText(VAR);
@@ -261,7 +263,7 @@ test("the rotation policy of a project is set on the page and reset to the defau
   await twoAccounts(me);
 
   await page.goto("/accounts?tab=rotation");
-  await expect(main(page).getByTestId("accounts-tab-rotation")).toHaveAttribute("aria-selected", "true");
+  await expect(main(page).getByTestId("accounts-tab-pools")).toHaveAttribute("aria-selected", "true");
   const policy = policyRow(page, project);
   await expect(policy.getByTestId("policy-origin")).toHaveText("Defaults");
   await expect(policy.getByTestId("policy-strategy-text")).toHaveText("Round robin");
@@ -346,8 +348,8 @@ test("model accounts are a card per provider and service credentials their own t
   await putSecretByApi(me, "lark-secret", { kind: "env", env_var: "LARK_APP_SECRET", projects: [project], value: secretValue("secret") });
   await putSecretByApi(me, "gitlab-token", { kind: "env", env_var: "GITLAB_TOKEN", projects: [project], value: secretValue("gl") });
 
-  await page.goto("/accounts");
-  await expect(main(page).getByTestId("accounts-tab-providers")).toHaveAttribute("aria-selected", "true");
+  await page.goto("/accounts?tab=providers");
+  await expect(main(page).getByTestId("accounts-tab-models")).toHaveAttribute("aria-selected", "true");
   const cards = main(page).getByTestId("provider-card");
   await expect(cards).toHaveCount(2);
   await expect(cards.locator("h3")).toHaveText(["Claude subscription", "Anthropic"]);
@@ -368,8 +370,8 @@ test("model accounts are a card per provider and service credentials their own t
   await expect(main(page).getByTestId("account-target").filter({ hasText: "weight" })).toHaveCount(0);
   await expect(main(page).getByTestId("accounts-group-service")).toHaveCount(0);
 
-  await main(page).getByTestId("accounts-tab-services").click();
-  await expect(page).toHaveURL(/[?&]tab=services/);
+  await main(page).getByTestId("accounts-tab-secrets").click();
+  await expect(page).toHaveURL(/[?&]tab=secrets/);
   const services = main(page).getByTestId("accounts-group-service");
   await expect(services.getByRole("heading", { level: 2, name: "Service credentials" })).toBeVisible();
   await expect(services.getByTestId("accounts-group-service-count")).toHaveText("3");
@@ -394,14 +396,14 @@ test("model accounts are a card per provider and service credentials their own t
   expect(await overflow(page)).toBe(0);
 
   await page.reload();
-  await expect(main(page).getByTestId("accounts-tab-services")).toHaveAttribute("aria-selected", "true");
+  await expect(main(page).getByTestId("accounts-tab-secrets")).toHaveAttribute("aria-selected", "true");
   await expect(async () => {
-    await main(page).getByTestId("accounts-tab-services").focus();
+    await main(page).getByTestId("accounts-tab-secrets").focus();
     await page.keyboard.press("ArrowLeft");
     await expect(main(page).getByTestId("accounts-tab-models")).toHaveAttribute("aria-selected", "true", { timeout: 1_000 });
   }).toPass();
   await page.keyboard.press("ArrowLeft");
-  await expect(main(page).getByTestId("accounts-tab-providers")).toHaveAttribute("aria-selected", "true");
+  await expect(main(page).getByTestId("accounts-tab-overview")).toHaveAttribute("aria-selected", "true");
   await expect(page).not.toHaveURL(/tab=/);
 });
 
@@ -411,7 +413,7 @@ test("a hub with model accounts only says there is no service credential, and th
   await putSecretByApi(me, "claude-b", { kind: "env", env_var: VAR, projects: [me.projects[0]], value: secretValue("b") });
   for (const width of [375, 800]) {
     await page.setViewportSize({ width, height: 900 });
-    await page.goto("/accounts");
+    await page.goto("/accounts?tab=models");
     await expect(main(page).getByTestId("provider-card-count")).toHaveText("2 accounts");
     await expect(row(page, "claude-a").getByTestId("account-target")).toContainText("weight 1, priority 0");
     expect(await overflow(page)).toBe(0);
@@ -450,7 +452,7 @@ test("the accounts of the agents of the visitor's projects follow the provider c
   const value = secretValue("agent");
   await putAgentAccountByApi(me, project, handle, "openai-agent", { env_var: "OPENAI_API_KEY", value, workers: [gpu.name] });
 
-  await page.goto("/accounts");
+  await page.goto("/accounts?tab=models");
   await expect(main(page).getByTestId("state-empty")).toBeVisible();
   const agents = main(page).getByTestId("accounts-group-agent");
   await expect(agents.getByRole("heading", { level: 2, name: "Agent accounts" })).toBeVisible();
@@ -509,8 +511,9 @@ test("Add provider searches and filters the catalog, tests the key, fetches the 
   const key = providerKey();
   const received = recordResponses(page);
 
-  await page.goto("/accounts");
+  await page.goto("/accounts?tab=models");
   await main(page).getByTestId("accounts-add").click();
+  await page.getByTestId("accounts-add-model").click();
   const dialog = providerDialog(page);
   await expect(dialog).toHaveAttribute("data-step", "catalog");
   await expect(dialog.getByRole("heading", { name: "Add provider" })).toBeVisible();
@@ -615,8 +618,9 @@ test("a self-declared endpoint takes its own base URL, format and model, and a k
   await putSecretByApi(me, "router-key", { kind: "env", env_var: "E2E_ROUTER_KEY", projects: [project], value: key });
   const received = recordResponses(page);
 
-  await page.goto("/accounts");
+  await page.goto("/accounts?tab=models");
   await main(page).getByTestId("accounts-add").click();
+  await page.getByTestId("accounts-add-model").click();
   const dialog = providerDialog(page);
   await dialog.getByTestId("provider-catalog-group").and(page.locator('[data-filter="custom"]')).click();
   await catalogEntry(page, "custom-openai").click();
@@ -661,6 +665,7 @@ test("a self-declared endpoint takes its own base URL, format and model, and a k
   await expect(custom.getByTestId("provider-card-model")).toHaveText(["my-model-1"]);
 
   await main(page).getByTestId("accounts-add").click();
+  await page.getByTestId("accounts-add-model").click();
   await dialog.getByTestId("provider-catalog-search").fill("custom-openai");
   await catalogEntry(page, "custom-openai").click();
   await dialog.getByTestId("provider-name").fill("router-key");
@@ -686,7 +691,7 @@ test("a provider account is edited without its key, its key changed, paused and 
   await putProviderByApi(me, "glm-api", { provider: "glm", value: first, projects: [project], models: ["fake-large"] });
   const received = recordResponses(page);
 
-  await page.goto("/accounts");
+  await page.goto("/accounts?tab=models");
   const glm = card(page, "glm");
   await expect(glm.getByTestId("provider-card-model")).toHaveText(["fake-large"]);
   const account = row(page, "glm-api");
@@ -734,6 +739,7 @@ test("a provider account is edited without its key, its key changed, paused and 
       await expect(glm).toBeVisible();
       expect(await overflow(page)).toBe(0);
       await main(page).getByTestId("accounts-add").click();
+      await page.getByTestId("accounts-add-model").click();
       await expect(providerDialog(page).getByTestId("provider-catalog-entry").first()).toBeVisible();
       expect(await overflow(page)).toBe(0);
       await providerDialog(page).getByTestId("provider-catalog-search").fill("glm");

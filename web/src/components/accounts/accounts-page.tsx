@@ -1,7 +1,7 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { Plus } from "lucide-react";
+import { ChevronDown, KeyRound, LockKeyhole, Plus, Route as RouteIcon } from "lucide-react";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { type ReactNode, useCallback, useMemo, useState } from "react";
@@ -10,14 +10,14 @@ import { notify, notifyFailure } from "@/components/feedback/toast";
 import { PageHeader } from "@/components/shell/page-header";
 import { QueryView, useHubQuery } from "@/components/states/query-view";
 import { TableSkeleton } from "@/components/states/states";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { browserApi } from "@/lib/api/browser";
 import type { ApiErrorInfo } from "@/lib/api/errors";
 
 import { AccountDialog } from "./account-dialog";
-import { LazyAccountSharing, LazyModelsTab, LazyPolicies, LazyServicesTab, LazySharedWithYou } from "./account-tabs-lazy";
+import { LazyAccountSharing, LazyModelsTab, LazyPools, LazyProvidersTab, LazyServicesTab, LazySharedWithYou } from "./account-tabs-lazy";
 import { useChangeAccount, useFailure } from "./hooks";
 import { LazyLoginDialog, preloadLogin } from "./login-lazy";
 import { resumable, sharedVariables } from "./model";
@@ -25,25 +25,26 @@ import type { ProviderCardData } from "./provider-cards";
 import type { ProviderStart } from "./provider-dialog";
 import { LazyBudgetDialog, LazyProviderDeleteDialog, LazyProviderDialog, LazyProviderKeyDialog, preloadProvider } from "./provider-lazy";
 import { catalogQuery, providerAccountsQuery } from "./provider-queries";
-import { ProvidersTab } from "./providers-tab";
+import { OverviewTab } from "./overview-tab";
 import { type Account, accountListQuery } from "./queries";
+import { CREDENTIAL_TABS, type CredentialTab, credentialTabOf, DEFAULT_TAB } from "./tabs";
 
-const TABS = ["providers", "models", "services", "rotation", "sharing", "secrets"] as const;
-type Tab = (typeof TABS)[number];
-const tabOf = (value: string | null): Tab => (TABS as readonly string[]).includes(value ?? "") ? (value as Tab) : "providers";
-
-function useTab(): [Tab, (next: string) => void] {
+function useTab(): [CredentialTab, (next: string) => void] {
   const params = useSearchParams();
   const pathname = usePathname();
-  const [tab, setTab] = useState<Tab>(() => tabOf(params.get("tab")));
-  const set = (next: string) => {
-    setTab(tabOf(next));
-    const search = new URLSearchParams(window.location.search);
-    if (next === "providers") search.delete("tab");
-    else search.set("tab", next);
-    const query = search.toString();
-    window.history.replaceState(null, "", `${pathname}${query ? `?${query}` : ""}`);
-  };
+  const [tab, setTab] = useState<CredentialTab>(() => credentialTabOf(params.get("tab")));
+  const set = useCallback(
+    (next: string) => {
+      const chosen = credentialTabOf(next);
+      setTab(chosen);
+      const search = new URLSearchParams(window.location.search);
+      if (chosen === DEFAULT_TAB) search.delete("tab");
+      else search.set("tab", chosen);
+      const query = search.toString();
+      window.history.replaceState(null, "", `${pathname}${query ? `?${query}` : ""}`);
+    },
+    [pathname],
+  );
   return [tab, set];
 }
 
@@ -51,9 +52,18 @@ type Dialog<T> = { open: boolean; value: T } | null;
 const opened = <T,>(value: T): Dialog<T> => ({ open: true, value });
 const toggled = <T,>(current: Dialog<T>, open: boolean): Dialog<T> => (current ? { ...current, open } : current);
 
-export function AccountsPage({ initialError, secretsPanel }: { initialError: ApiErrorInfo | null; secretsPanel: ReactNode }) {
+export function AccountsPage({
+  initialError,
+  secretsPanel,
+  onAddSecret,
+}: {
+  initialError: ApiErrorInfo | null;
+  secretsPanel: ReactNode;
+  onAddSecret: () => void;
+}) {
   const t = useTranslations("accounts");
-  const tTabs = useTranslations("accounts.provider.tabs");
+  const tTabs = useTranslations("accounts.tabs");
+  const tHeader = useTranslations("accounts.header");
   const state = useHubQuery(accountListQuery(browserApi), initialError);
   const accounts = state.status === "success" ? state.data : null;
   const [tab, setTab] = useTab();
@@ -109,64 +119,84 @@ export function AccountsPage({ initialError, secretsPanel }: { initialError: Api
   const onBudget = useCallback((account: Account) => setBudget(opened(account)), []);
   const actions = { onEdit: edit, onPause, onRenew: renew, onKey, onDelete, onBudget };
   const shared = useMemo(() => sharedVariables(accounts ?? []), [accounts]);
-
-  const onSecrets = tab === "secrets";
+  const addSecret = () => {
+    setTab("secrets");
+    onAddSecret();
+  };
 
   return (
     <>
       <PageHeader
         title={t("credentialsTitle")}
-        tags={accounts && !onSecrets ? <Badge variant="secondary">{t("count", { count: accounts.length })}</Badge> : null}
         actions={
-          onSecrets ? null : (
-            <Button onClick={openCatalog} onPointerEnter={preloadProvider} onFocus={preloadProvider} data-testid="accounts-add">
-              <Plus aria-hidden="true" />
-              {t("addProvider")}
+          <>
+            <Button variant="outline" onClick={() => setTab("pools")} data-testid="accounts-access-check">
+              <RouteIcon aria-hidden="true" />
+              {tHeader("accessCheck")}
             </Button>
-          )
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button onPointerEnter={preloadProvider} onFocus={preloadProvider} data-testid="accounts-add">
+                  <Plus aria-hidden="true" />
+                  {tHeader("add")}
+                  <ChevronDown aria-hidden="true" data-icon="inline-end" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuItem onSelect={openCatalog} data-testid="accounts-add-model">
+                  <KeyRound aria-hidden="true" />
+                  {tHeader("addModel")}
+                </DropdownMenuItem>
+                <DropdownMenuItem onSelect={addSecret} data-testid="accounts-add-secret">
+                  <LockKeyhole aria-hidden="true" />
+                  {tHeader("addSecret")}
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </>
         }
-        sub={accounts && accounts.length > 0 && !onSecrets ? <span data-testid="accounts-list-summary">{t("listSummary")}</span> : null}
       />
       <Tabs value={tab} onValueChange={setTab} className="min-w-0">
         <TabsList aria-label={tTabs("label")}>
-          {TABS.map((item) => (
+          {CREDENTIAL_TABS.map((item) => (
             <TabsTrigger key={item} value={item} data-testid={`accounts-tab-${item}`}>
               {tTabs(item)}
             </TabsTrigger>
           ))}
         </TabsList>
-        <TabsContent value="providers" data-testid="accounts-panel-providers">
+        <TabsContent value="overview" data-testid="accounts-panel-overview">
           <QueryView state={state} loading={<TableSkeleton rows={4} />}>
-            {(list) => (
-              <>
-                <ProvidersTab accounts={list} now={now} onCatalog={openCatalog} onAdd={addTo} {...actions} />
-                <LazySharedWithYou now={now} hideEmpty />
-              </>
-            )}
+            {(list) => <OverviewTab accounts={list} now={now} onOpen={setTab} />}
           </QueryView>
         </TabsContent>
         <TabsContent value="models" data-testid="accounts-panel-models">
           <QueryView state={state} loading={<TableSkeleton rows={4} />}>
-            {(list) => <LazyModelsTab accounts={list} onCatalog={openCatalog} />}
+            {(list) => (
+              <div className="flex flex-col gap-8">
+                <LazyProvidersTab accounts={list} now={now} onCatalog={openCatalog} onAdd={addTo} {...actions} />
+                <LazySharedWithYou now={now} hideEmpty />
+                <LazyModelsTab accounts={list} onCatalog={openCatalog} />
+              </div>
+            )}
           </QueryView>
         </TabsContent>
-        <TabsContent value="services" data-testid="accounts-panel-services">
-          <QueryView state={state} loading={<TableSkeleton rows={4} />}>
-            {(list) => <LazyServicesTab accounts={list} shared={shared} now={now} {...actions} />}
-          </QueryView>
+        <TabsContent value="secrets" data-testid="accounts-panel-secrets">
+          <div className="flex flex-col gap-8">
+            {secretsPanel}
+            <QueryView state={state} loading={<TableSkeleton rows={2} />}>
+              {(list) => <LazyServicesTab accounts={list} shared={shared} now={now} {...actions} />}
+            </QueryView>
+          </div>
         </TabsContent>
-        <TabsContent value="rotation" data-testid="accounts-panel-rotation">
+        <TabsContent value="pools" data-testid="accounts-panel-pools">
           <QueryView state={state} loading={<TableSkeleton rows={4} />}>
-            {(list) => <LazyPolicies accounts={list} />}
+            {(list) => <LazyPools accounts={list} />}
           </QueryView>
         </TabsContent>
         <TabsContent value="sharing" data-testid="accounts-panel-sharing">
           <QueryView state={state} loading={<TableSkeleton rows={4} />}>
             {(list) => <LazyAccountSharing accounts={list} now={now} />}
           </QueryView>
-        </TabsContent>
-        <TabsContent value="secrets" data-testid="accounts-panel-secrets">
-          {secretsPanel}
         </TabsContent>
       </Tabs>
       {login ? (
