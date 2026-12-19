@@ -99,7 +99,9 @@ async def _notify_asked(
 async def _held_for_ops(conn: AsyncConnection, project_id: int, run_id: int, body: DecisionAsk) -> bool:
     if not decision_asks.for_orchestrator(body.owner_only, body.credential_request):
         return False
-    return await ops_queue.holds_decisions(conn, project_id) and not await ops_queue.ops_run(conn, run_id)
+    if not await ops_queue.holds_decisions(conn, project_id) or await ops_queue.ops_run(conn, run_id):
+        return False
+    return not await ops_queue.person_drives(conn, run_id)
 
 
 async def pass_on(conn: AsyncConnection, decision_id: int) -> bool:

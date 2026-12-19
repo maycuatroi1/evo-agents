@@ -104,6 +104,8 @@ async def cause_of(conn: AsyncConnection, event: hub_events.HubEvent, project_id
         return Cause(kind, cause, subject, run_id=run_id, worker_id=payload.get("worker_id"))
     if kind == hub_events.DECISION_OPENED:
         run_id = payload.get("run_id")
+        if await person_drives(conn, run_id):
+            return None
         plan_id = await _plan_of(conn, run_id)
         subject = f"plan:{plan_id}" if plan_id else f"user:{payload.get('asked_of')}"
         return Cause(
@@ -167,6 +169,14 @@ async def ops_run(conn: AsyncConnection, run_id) -> bool:
         .limit(1)
     )
     return await conn.scalar(query) is not None
+
+
+async def person_drives(conn: AsyncConnection, run_id) -> bool:
+    if not isinstance(run_id, int):
+        return False
+    r = tables.runs
+    live = or_(r.c.kind == "local", r.c.mode == "interactive")
+    return await conn.scalar(select(r.c.id).where(r.c.id == run_id, live)) is not None
 
 
 def lease_runtimes(env_var: str | None) -> set[str]:
@@ -542,6 +552,7 @@ __all__ = [
     "leased_runtimes",
     "ops_config",
     "ops_run",
+    "person_drives",
     "read_ops",
     "run_leased",
     "settle",
