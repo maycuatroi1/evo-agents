@@ -30,7 +30,7 @@ from tests.hub.test_chat_runs import (  # noqa: F401 (fixtures)
 from tests.hub.test_ops_batches import batches, due, run_pass
 from tests.hub.test_ops_threads import lead_claims, ops, ops_on, ops_threads_of, root_of, threads_pass
 from tests.hub.test_run_access import hub_lease
-from tests.hub.test_runs import OWNER, PROJECT, claim, moved, set_run
+from tests.hub.test_runs import OTHER, OWNER, PROJECT, claim, moved, set_run
 from tests.hub.test_system_orchestrator import audited, led_desk
 from tests.hub.test_system_traces import push_plan
 
@@ -273,5 +273,45 @@ def test_orchestrator_as_me_for_a_curator_run_is_refused_and_the_decision_stays_
     assert CHARTER_REFUSAL in refused["message"], refused
     assert not as_owner(hub_db, asking)
     assert hub_lease(credentials_api.leased(client, planner, asking)) is None
+    found = client.get(f"/v1/projects/{PROJECT}/decisions/{account}", headers=hub["owner"]).json()
+    assert (found["state"], found["answer_option"]) == ("open", None)
+
+
+def test_owner_reversing_the_orchestrators_as_me_takes_the_account_back(client, hub, hub_db):
+    _, _, lead, _ = led_desk(client, hub)
+    ops_on(hub_db)
+    planner, asking = plan_run(client, hub)
+    (account,), thread = queued_thread(client, hub_db, planner, asking, ACCOUNT)
+    run_id = thread["orchestrator_run_id"]
+    lead_claims(client, lead, run_id)
+    body = {"decision_id": account, "option": credential_requests.AS_ME, "reason": "kg health needs the hub"}
+    ops(client, lead, run_id, "answer-decision", body)
+    assert as_owner(hub_db, asking)
+
+    reversed_ = client.post(
+        f"/v1/projects/{PROJECT}/decisions/{account}/reverse",
+        json={"option": credential_requests.REFUSE},
+        headers=hub["owner"],
+    )
+    assert reversed_.status_code == 200, reversed_.text
+    assert not as_owner(hub_db, asking)
+    assert hub_lease(credentials_api.leased(client, planner, asking)) is None
+
+
+def test_orchestrator_as_me_for_a_run_another_member_dispatched_is_forbidden(client, hub, hub_db):
+    _, _, lead, _ = led_desk(client, hub)
+    ops_on(hub_db)
+    planner, asking = plan_run(client, hub)
+    (account,), thread = queued_thread(client, hub_db, planner, asking, ACCOUNT)
+    run_id = thread["orchestrator_run_id"]
+    lead_claims(client, lead, run_id)
+    u, r = tables.users, tables.runs
+    other = sql(hub_db, select(u.c.id).where(u.c.login == OTHER))[0][0]
+    sql(hub_db, update(r).values(dispatched_by=other).where(r.c.id == asking))
+
+    body = {"decision_id": account, "option": credential_requests.AS_ME, "reason": "kg health needs the hub"}
+    refused = ops(client, lead, run_id, "answer-decision", body, 403)
+    assert "only the member who dispatched it lends it their hub account" in refused["message"], refused
+    assert not as_owner(hub_db, asking)
     found = client.get(f"/v1/projects/{PROJECT}/decisions/{account}", headers=hub["owner"]).json()
     assert (found["state"], found["answer_option"]) == ("open", None)
