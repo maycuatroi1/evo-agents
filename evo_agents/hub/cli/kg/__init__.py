@@ -37,6 +37,7 @@ from evo_agents.hub.kg.build.messages import (
     STALLED,
     STALLED_NOT_QUEUED,
     STALLED_REUSED,
+    STALLED_UNSETTLED,
     STOPPED,
     STOPPED_NOT_QUEUED,
     STOPPED_REUSED,
@@ -128,6 +129,7 @@ RECOVERY = {
     STALLED: "heartbeats stopped; new build queued",
     STALLED_REUSED: "heartbeats stopped; waiting build takes over",
     STALLED_NOT_QUEUED: "heartbeats stopped; none queued, project archived",
+    STALLED_UNSETTLED: "heartbeats stopped; queueing not recorded",
     ORPHANED: "job ended unrecorded; next build takes over",
     HALTED: "worker died again; none queued, queue by hand once fixed",
 }

@@ -16,7 +16,7 @@ from evo_agents.hub.db import make_engine, open_pool
 from evo_agents.hub.jobs import JobQueue
 from evo_agents.hub.kg.build import messages
 from evo_agents.hub.kg.build.build import _stopped
-from evo_agents.hub.kg.build.queue import CREATED, HALTED, NOT_QUEUED, REUSED, queue_outcome
+from evo_agents.hub.kg.build.queue import CREATED, HALTED, NOT_QUEUED, QUEUE_ATTEMPTS, REUSED, QueueBusy, queue_outcome
 from evo_agents.hub.tables import core as tables
 from tests.hub.test_kg import (
     PROJECT,
@@ -275,3 +275,50 @@ def test_a_queue_with_nothing_waiting_in_an_archived_project_is_not_queued(hub, 
     created, first = queue_now(hub, tmp_path)
     again, second = queue_now(hub, tmp_path)
     assert (first, second, again) == (REUSED, REUSED, created)
+
+
+def test_a_busy_queue_leaves_the_stalled_build_without_a_queued_claim(hub, tmp_path, monkeypatch):
+    pushed(hub, tmp_path)
+    first = kill(hub, tmp_path)
+    calls = []
+
+    async def busy(self, *args, **kwargs):
+        calls.append(1)
+
+    monkeypatch.setattr(JobQueue, "defer_kg", busy)
+    with pytest.raises(QueueBusy):
+        recover(hub, tmp_path / "recover")
+    assert len(calls) == QUEUE_ATTEMPTS
+    assert errors(hub) == [messages.STALLED_UNSETTLED]
+    assert waiting_jobs(hub) == [] and in_flight(hub) == []
+    assert "queued" not in messages.STALLED_UNSETTLED.replace("whether a new build was queued", "")
+    assert shown(hub, first) == "heartbeats stopped; queueing not recorded"
+    monkeypatch.undo()
+    again = recover(hub, tmp_path / "recover")
+    assert (again["failed"], again["queued"], again["reused"], again["not_queued"]) == (0, [], [], [])
+    assert errors(hub) == [messages.STALLED_UNSETTLED]
+    assert shown(hub, first, STAGE) == f"in {STAGE}: heartbeats stopped; queueing not recorded"
+
+
+def test_an_interruption_after_the_job_was_created_records_no_queued_claim(hub, tmp_path, monkeypatch):
+    pushed(hub, tmp_path)
+    first = kill(hub, tmp_path)
+    original = JobQueue.defer_kg
+
+    async def created_then_stopped(self, *args, **kwargs):
+        await original(self, *args, **kwargs)
+        raise RuntimeError("connection lost")
+
+    monkeypatch.setattr(JobQueue, "defer_kg", created_then_stopped)
+    with pytest.raises(RuntimeError, match="connection lost"):
+        recover(hub, tmp_path / "recover")
+    assert errors(hub) == [messages.STALLED_UNSETTLED]
+    assert waiting_jobs(hub) == [] and in_flight(hub) == []
+    assert shown(hub, first) == "heartbeats stopped; queueing not recorded"
+
+
+def test_an_unsettled_stall_counts_in_the_row_and_is_replaced_by_the_outcome_of_a_queue(hub, tmp_path):
+    from evo_agents.hub.kg.build.queue import DIED, REPLACED
+
+    assert messages.STALLED_UNSETTLED in DIED and messages.STALLED_UNSETTLED in REPLACED
+    assert "queued" not in messages.STALLED_UNSETTLED.split("whether")[0]

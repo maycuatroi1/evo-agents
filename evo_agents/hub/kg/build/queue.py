@@ -16,6 +16,7 @@ from evo_agents.hub.kg.build.messages import (
     STALLED_ENDS,
     STALLED_NOT_QUEUED,
     STALLED_REUSED,
+    STALLED_UNSETTLED,
     STOPPED,
     STOPPED_ENDS,
     STOPPED_NOT_QUEUED,
@@ -353,7 +354,7 @@ async def recover_stalled(context, manager) -> dict:
                 update(builds)
                 .values(
                     status="failed",
-                    error=STALLED,
+                    error=STALLED_UNSETTLED,
                     started_at=func.coalesce(builds.c.started_at, func.now()),
                     finished_at=func.now(),
                 )

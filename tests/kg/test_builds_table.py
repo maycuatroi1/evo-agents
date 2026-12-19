@@ -34,6 +34,7 @@ RECOVERED = {
     messages.STALLED: "new build queued",
     messages.STALLED_REUSED: "waiting build takes over",
     messages.STALLED_NOT_QUEUED: "none queued, project archived",
+    messages.STALLED_UNSETTLED: "queueing not recorded",
     messages.ORPHANED: "next build takes over",
     messages.HALTED: "none queued, queue by hand once fixed",
 }
