@@ -1,7 +1,6 @@
 from datetime import UTC, datetime, timedelta
 
 import pytest
-import sqlalchemy as sa
 
 from tests.hub import live, pg
 
@@ -9,7 +8,7 @@ if not pg.DSN:
     pytest.skip(pg.SKIP_REASON, allow_module_level=True)
 
 from fastapi.testclient import TestClient
-from sqlalchemy import func, insert, select, update
+from sqlalchemy import func, insert, literal, select, update
 
 from evo_agents.hub import hub_events
 from evo_agents.hub.runs import core as runs
@@ -664,7 +663,7 @@ def continued(hub_db, run_id: int, state: str, link: str = "resume_of_run_id", *
     names = [c.name for c in r.c if c.name != "id" and c.name not in fixed]
     source = select(
         *[r.c[name] for name in names],
-        *[sa.literal(v) if isinstance(v, (str, int)) or v is None else v for v in fixed.values()],
+        *[literal(v) if isinstance(v, (str, int)) or v is None else v for v in fixed.values()],
     ).where(r.c.id == run_id)
     return sql(hub_db, insert(r).from_select([*names, *fixed], source).returning(r.c.id))[0][0]
 
