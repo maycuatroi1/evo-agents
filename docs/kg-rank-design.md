@@ -323,7 +323,8 @@ The numbers of `Params` are tuned from outside the module on the tune part of `k
 ### Exploration
 
 `evo_agents/kg/rank/explore.py`: on a share `RATE` (5%) of the searches agents make on the hub, a candidate no agent
-read yet (no `node_asked` row), drawn from the next `POOL` past the results, goes to rank 4 or 5, and the result's last
+read yet (no `node_asked` row), drawn from the next `POOL` past the results, goes to rank 4 or 5 (only a rank within the caller's limit, so a limit of 3 never
+explores and a limit of 4 explores rank 4 only), and the result's last
 line names it with its chance (`MARK`). The session facet keeps that chance with the search's label, so clicks on such
 candidates measure how far down agents look (`evo_agents.kg.asked.propensities`) and an unread node gets a chance to
 be learned. Only the hub's agent sessions explore; local sessions, the eval and the tests do not.
