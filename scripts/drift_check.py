@@ -223,11 +223,26 @@ def import_problems() -> list[str]:
     return problems
 
 
+def check_core_plugins() -> int:
+    try:
+        problems = core_plugin_problems()
+    except core_install.InstallError as error:
+        problems = [str(error)]
+    for problem in problems:
+        print(problem, file=sys.stderr)
+    return 1 if problems else 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Check for drift before a merge into main.")
     parser.add_argument("--base", default="origin/main", help="commit or tag the change started from (origin/main)")
     parser.add_argument("--fix", action="store_true", help="write the golden CLI contract again before the tests")
+    parser.add_argument("--core-plugins", action="store_true", help="only check that the pinned core plugins load here")
     args = parser.parse_args(argv)
+    if args.core_plugins and args.fix:
+        parser.error("--core-plugins and --fix cannot be combined")
+    if args.core_plugins:
+        return check_core_plugins()
     started = time.monotonic()
     if args.fix:
         try:
