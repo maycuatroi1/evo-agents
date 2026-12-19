@@ -128,10 +128,26 @@ def test_a_standard_stop_keeps_its_stage_and_recovery_in_the_cell(error, stage):
     assert cell.startswith(f"in {stage}: ") and cell.endswith(RECOVERED[error]) and len(cell) <= OUTCOME_CHARS
 
 
+def _without_stages(**fields) -> dict:
+    build = _build(**fields)
+    del build["stages"]
+    return build
+
+
 @pytest.mark.parametrize("error", RECOVERED)
-def test_a_standard_stop_without_a_stage_stays_as_the_hub_recorded_it(error):
-    assert _build_row(_build(error=error))[-1] == error[:OUTCOME_CHARS]
-    assert _build_row(_build(error=error, stages={"seconds": {}, "ended_in": None}))[-1] == error[:OUTCOME_CHARS]
+@pytest.mark.parametrize(
+    "build",
+    [
+        _without_stages(error=messages.STOPPED),
+        _build(error=messages.STOPPED, stages=None),
+        _build(error=messages.STOPPED, stages={"seconds": {}, "ended_in": None}),
+    ],
+    ids=["stages-missing", "stages-null", "ended-in-null"],
+)
+def test_a_standard_stop_without_a_stage_keeps_its_recovery_in_the_cell(build, error):
+    build = {**build, "error": error}
+    cell = _build_row(build)[-1]
+    assert cell.endswith(RECOVERED[error]) and not cell.startswith("in ") and len(cell) <= OUTCOME_CHARS
 
 
 @pytest.mark.parametrize(
@@ -149,6 +165,7 @@ def test_a_standard_stop_without_a_stage_stays_as_the_hub_recorded_it(error):
 def test_a_near_miss_or_unknown_error_gets_no_recovery_text(error):
     cell = _build_row(_build(error=error, stages={"seconds": {}, "ended_in": "graph/entities"}))[-1]
     assert cell == f"in graph/entities: {error}"[:OUTCOME_CHARS]
+    assert _build_row(_build(error=error))[-1] == error[:OUTCOME_CHARS]
 
 
 def test_the_json_keeps_the_raw_error_and_the_queue_keeps_its_names(monkeypatch):

@@ -123,9 +123,8 @@ RECOVERY = {
 def _failure(build: dict) -> str:
     error = build["error"]
     stage = (build.get("stages") or {}).get("ended_in")
-    if stage and error in RECOVERY:
-        return f"in {stage}: {RECOVERY[error]}"
-    return f"in {stage}: {error}" if stage else error
+    prefix = f"in {stage}: " if stage else ""
+    return prefix + RECOVERY.get(error, error)
 
 
 def _build_row(build: dict) -> tuple:
