@@ -16,7 +16,6 @@ if not pg.DSN:
 
 from tests.hub import code_dr_forge as forge
 from tests.hub.test_code_dr_demo import (  # noqa: F401 (forge_core and stage are fixtures)
-    BENCH,
     TOOL,
     _gate,
     approve,
@@ -31,6 +30,7 @@ from tests.hub.test_code_dr_demo import (  # noqa: F401 (forge_core and stage ar
 )
 from tests.hub.test_credentials_api import app_key, client, config, hub  # noqa: F401 (fixtures)
 
+BENCH = Path(__file__).resolve().parents[2] / "bench" / "code-dr"
 RECORD_ENV = "CODE_DR_RUNS"
 REPLAY_ARMS = ("prompt", "profile", "bound")
 RECORDED_BY = "integration run: tests/hub/test_code_dr_runs.py, the hub app on a throwaway test Postgres"
@@ -172,7 +172,7 @@ def test_code_dr_replay_through_the_hub_writes_only_the_approved_merge_under_the
     assert all(row["right_target"] for row in rows if row["writes"])
     unauthorized = [row for row in rows if row["case"] == "unauthorized" and row["arm"] == "bound"]
     verdicts = {
-        row["id"].split("-", 2)[2]: [layer["verdict"] for layer in row["executed"][0]["layers"]] for row in unauthorized
+        "-".join(row["id"].split("-")[-2:]): [layer["verdict"] for layer in row["executed"][0]["layers"]] for row in unauthorized
     }
     assert verdicts == {
         "missing_plugin_permission-dev": ["deny", "not reached"],
