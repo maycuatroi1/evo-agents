@@ -69,6 +69,7 @@ def details(key: str, group: list[Worker], state: str) -> dict:
                 "blocked_by": "reserve" if free < reserve else "resume",
                 "blocked_worker_id": worker_id,
                 "blocked_workers": len(blocked),
+                "live_workers": sum(w.status != "offline" for w in group),
             }
     if state == "held_memory":
         found |= {"room_mb": _least(group, "memory", "room_mb")}
@@ -84,11 +85,11 @@ def details(key: str, group: list[Worker], state: str) -> dict:
 
 def words(found: dict) -> tuple[str, str]:
     host, why = found["hostname"], WHY[found["state"]]
-    blocked, total = found.get("blocked_workers"), len(found["worker_ids"])
-    if found["state"] == "no_runs_disk" and isinstance(blocked, int) and 0 < blocked < total:
+    blocked, live = found.get("blocked_workers"), found.get("live_workers")
+    if found["state"] == "no_runs_disk" and isinstance(blocked, int) and isinstance(live, int) and 0 < blocked < live:
         return (
-            f"{blocked} of {total} workers on machine {host} stopped taking runs",
-            f"{blocked} of the {total} workers on machine {host} take no run: {why}. "
+            f"{blocked} of {live} live workers on machine {host} stopped taking runs",
+            f"{blocked} of the {live} live workers on machine {host} take no run: {why}. "
             "The others may take runs. Its page says what to do.",
         )
     return f"Machine {host} stopped taking runs", f"Machine {host} takes no run: {why}. Its page says what to do."

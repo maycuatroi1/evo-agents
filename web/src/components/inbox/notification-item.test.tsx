@@ -70,23 +70,30 @@ describe("a machine_stopped notice", () => {
     stopped({ machine: "lumen-build-1", hostname: "lumen-build-1", state: "no_runs_disk", worker_ids: [4, 7], blocked_worker_id: 4, ...more });
 
   it("names one blocked worker under its reserve and never says the whole machine stopped", () => {
-    show(blocked({ free_gb: 18, reserve_gb: 20, resume_gb: 25, blocked_by: "reserve", blocked_workers: 1 }));
+    show(blocked({ free_gb: 18, reserve_gb: 20, resume_gb: 25, blocked_by: "reserve", blocked_workers: 1, live_workers: 2 }));
     const facts = screen.getByTestId("notice-machine-facts");
-    expect(facts).toHaveTextContent("Worker trên lumen-build-1 không nhận run: 1 trong 2.");
+    expect(facts).toHaveTextContent("1 trong 2 worker đang online của lumen-build-1 không nhận run. Các worker còn lại có thể nhận run.");
     expect(facts).toHaveTextContent("còn 18 GB trống, dưới mức dự trữ 20 GB.");
     expect(facts).not.toHaveTextContent("và 2 worker của nó");
   });
 
   it("states the resume threshold for a worker held by its headroom", () => {
-    show(blocked({ free_gb: 23, reserve_gb: 20, resume_gb: 25, blocked_by: "resume", blocked_workers: 1 }));
+    show(blocked({ free_gb: 23, reserve_gb: 20, resume_gb: 25, blocked_by: "resume", blocked_workers: 1, live_workers: 2 }));
     const facts = screen.getByTestId("notice-machine-facts");
     expect(facts).toHaveTextContent("còn 23 GB trống; nó nhận run lại từ 25 GB, tức mức dự trữ 20 GB cộng khoảng đệm.");
     expect(facts).not.toHaveTextContent("dưới mức dự trữ");
   });
 
   it("says the machine takes no run when every worker is blocked", () => {
-    show(blocked({ free_gb: 18, reserve_gb: 20, resume_gb: 25, blocked_by: "reserve", blocked_workers: 2 }));
+    show(blocked({ free_gb: 18, reserve_gb: 20, resume_gb: 25, blocked_by: "reserve", blocked_workers: 2, live_workers: 2 }));
     expect(screen.getByTestId("notice-machine-facts")).toHaveTextContent("lumen-build-1 và 2 worker của nó không nhận run.");
+  });
+
+  it("does not say the others take runs when their only peer is offline", () => {
+    show(blocked({ free_gb: 18, reserve_gb: 20, resume_gb: 25, blocked_by: "reserve", blocked_workers: 1, live_workers: 1 }));
+    const facts = screen.getByTestId("notice-machine-facts");
+    expect(facts).not.toHaveTextContent("Các worker còn lại có thể nhận run");
+    expect(facts).not.toHaveTextContent("trong 2");
   });
 
   it("writes no figure when the disk figures are missing", () => {
@@ -102,9 +109,9 @@ describe("a machine_stopped notice", () => {
   });
 
   it.each([
-    [{ free_gb: 18, reserve_gb: 20, resume_gb: 25, blocked_by: "reserve", blocked_workers: 1 }, "Workers on lumen-build-1 that take no run: 1 of 2.", "One of them has 18 GB free, under its reserve of 20 GB."],
-    [{ free_gb: 23, reserve_gb: 20, resume_gb: 25, blocked_by: "resume", blocked_workers: 1 }, "Workers on lumen-build-1 that take no run: 1 of 2.", "One of them has 23 GB free; it takes runs again from 25 GB, its reserve of 20 GB plus headroom."],
-    [{ free_gb: 18, reserve_gb: 20, resume_gb: 25, blocked_by: "reserve", blocked_workers: 2 }, "lumen-build-1 and its 2 workers take no run.", "under its reserve of 20 GB."],
+    [{ free_gb: 18, reserve_gb: 20, resume_gb: 25, blocked_by: "reserve", blocked_workers: 1, live_workers: 2 }, "1 of the 2 live workers on lumen-build-1 take no run. The others may take runs.", "One of them has 18 GB free, under its reserve of 20 GB."],
+    [{ free_gb: 23, reserve_gb: 20, resume_gb: 25, blocked_by: "resume", blocked_workers: 1, live_workers: 2 }, "1 of the 2 live workers on lumen-build-1 take no run. The others may take runs.", "One of them has 23 GB free; it takes runs again from 25 GB, its reserve of 20 GB plus headroom."],
+    [{ free_gb: 18, reserve_gb: 20, resume_gb: 25, blocked_by: "reserve", blocked_workers: 2, live_workers: 2 }, "lumen-build-1 and its 2 workers take no run.", "under its reserve of 20 GB."],
     [{}, "A worker on lumen-build-1 takes no run for want of free disk.", "for want of free disk"],
   ])("writes the same facts in English", (more, lead, why) => {
     render(

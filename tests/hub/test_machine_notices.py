@@ -219,11 +219,31 @@ def test_words_never_say_the_machine_takes_no_run_while_a_worker_is_free():
     held = member(9, disk(23.0, 20.0, band="low", headroom_gb=5.0))
     free = member(4, disk(75.0, 10.0))
     title, body = machine_notices.words(machine_notices.details(FIRST, [held, free], "no_runs_disk"))
-    assert title == "1 of 2 workers on machine h stopped taking runs"
-    assert body.startswith("1 of the 2 workers on machine h take no run") and "resume threshold" in body
+    assert title == "1 of 2 live workers on machine h stopped taking runs"
+    assert body.startswith("1 of the 2 live workers on machine h take no run") and "resume threshold" in body
     assert "Machine h takes no run" not in body
     title, body = machine_notices.words(machine_notices.details(FIRST, [held], "no_runs_disk"))
     assert title == "Machine h stopped taking runs" and body.startswith("Machine h takes no run")
+
+
+def test_offline_peer_is_not_a_worker_that_takes_runs():
+    held = member(9, disk(18.0, 20.0, band="low"))
+    gone = SimpleNamespace(id=4, status="offline", health=disk(75.0, 10.0), last_heartbeat_at=None, hostname="h")
+    found = machine_notices.details(FIRST, [held, gone], "no_runs_disk")
+    assert (found["blocked_workers"], found["live_workers"]) == (1, 1)
+    title, body = machine_notices.words(found)
+    assert title == "Machine h stopped taking runs"
+    assert body.startswith("Machine h takes no run") and "others" not in body
+
+
+def test_offline_peer_does_not_join_the_count_of_live_workers():
+    held = member(9, disk(18.0, 20.0, band="low"))
+    free = member(4, disk(75.0, 10.0))
+    gone = SimpleNamespace(id=7, status="offline", health=disk(75.0, 10.0), last_heartbeat_at=None, hostname="h")
+    found = machine_notices.details(FIRST, [held, free, gone], "no_runs_disk")
+    assert (found["blocked_workers"], found["live_workers"], len(found["worker_ids"])) == (1, 2, 3)
+    title, _ = machine_notices.words(found)
+    assert title == "1 of 2 live workers on machine h stopped taking runs"
 
 
 def test_sweep_notice_for_a_worker_held_by_headroom(client, hub, hub_db):  # noqa: F811
@@ -260,8 +280,8 @@ def test_notice_names_the_figures_of_one_blocked_worker_in_either_order(client, 
     assert (details["blocked_by"], details["resume_gb"]) == ("reserve", 25.0)
     assert details["worker_ids"] == sorted([a["id"], b["id"]])
     ((_, title, _, _), body) = notices(hub_db)[0], notice_body(hub_db)
-    assert title == f"1 of 2 workers on machine {details['hostname']} stopped taking runs"
-    assert "1 of the 2 workers" in body and "others may take runs" in body and "takes no run: " not in body
+    assert title == f"1 of 2 live workers on machine {details['hostname']} stopped taking runs"
+    assert "1 of the 2 live workers" in body and "others may take runs" in body and "takes no run: " not in body
 
 
 def test_least_headroom_then_lowest_id_among_blocked_workers(client, hub, hub_db):  # noqa: F811
@@ -290,6 +310,21 @@ def test_offline_worker_is_not_named(client, hub, hub_db):  # noqa: F811
     assert sweep(client)["sent"] == 1
     ((_, _, details, _),) = notices(hub_db)
     assert (details["free_gb"], details["blocked_worker_id"], details["blocked_workers"]) == (15.0, live["id"], 1)
+    assert details["live_workers"] == 1
+
+
+def test_one_blocked_worker_and_an_offline_peer_say_no_other_takes_runs(client, hub, hub_db):  # noqa: F811
+    held = add_worker(client, hub["owner"], "held")
+    gone = add_worker(client, hub["owner"], "gone")
+    beat(client, held, machine=FIRST, health=disk(18.0, 20.0))
+    beat(client, gone, machine=FIRST, health=disk(75.0, 10.0))
+    silent_for(hub_db, gone, timedelta(minutes=31))
+    assert sweep(client)["sent"] == 1
+    ((_, title, details, _),) = notices(hub_db)
+    host = details["hostname"]
+    assert title == f"Machine {host} stopped taking runs"
+    body = notice_body(hub_db)
+    assert body.startswith(f"Machine {host} takes no run") and "others may take runs" not in body
 
 
 def test_missing_reserve_uses_the_default_and_never_zero(client, hub, hub_db):  # noqa: F811

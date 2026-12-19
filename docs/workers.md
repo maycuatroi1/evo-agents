@@ -517,9 +517,10 @@ The notice carries ids and figures in `details`, and the web writes its words fr
 machine and owner that is not offline and whose disk band is low, the one with the least headroom (free minus
 reserve), then the lowest id; `blocked_by`, `reserve` when its free disk is under the reserve, `resume` when it is at or
 over the reserve and under `resume_gb` (a worker stopped earlier stays so until free disk reaches `resume_gb`);
-`blocked_worker_id`; and `blocked_workers` (how many workers of the machine are so blocked; the others may take runs).
-A worker with no free figure is not blocked and never counts as 0. When `blocked_workers` is under the count of
-`worker_ids`, the title and body say "N of M workers on machine X", never that the machine takes no run. A notice
+`blocked_worker_id`; `blocked_workers` (how many workers of the machine are so blocked); and `live_workers` (how many of its
+workers are not offline).
+A worker with no free figure is not blocked and never counts as 0. When `blocked_workers` is under `live_workers`, the title and body say "N of M live workers on machine X" and that the
+others may take runs; otherwise, an offline peer or none, they say the machine takes no run and name no count. A notice
 stored before these fields lacks `blocked_worker_id`, `blocked_workers`, `resume_gb` and `blocked_by`, and the web
 writes it with no figure: a worker of the machine takes no run for want of free disk. For
 `recovered` carries `machine`, `hostname` and `worker_ids` only. Then `room_mb` for `held_memory`, or
