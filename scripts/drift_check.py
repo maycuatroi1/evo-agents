@@ -261,7 +261,7 @@ def main(argv: list[str] | None = None) -> int:
     except RuntimeError as error:
         print(f"drift_check: {error}; running the global tests only", file=sys.stderr)
         tests, files = list(GLOBAL_TESTS), []
-    print(f"drift_check: {len(files)} changed files, {len(tests)} test files against {args.base}")
+    print(f"drift_check: {len(files)} changed files, {len(tests)} test files against {args.base}", flush=True)
     command = [sys.executable, "-m", "pytest", "-q", "-n", workers(), "-p", "drift_skips", *tests]
     with tempfile.TemporaryDirectory() as scratch:
         report = Path(scratch) / "skips.jsonl"
