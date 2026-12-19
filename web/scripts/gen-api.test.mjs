@@ -80,8 +80,19 @@ describe("gen-api", () => {
     const result = run({ PYTHON: python, FAKE_PLUGINS: problem });
     expect(result.status).not.toBe(0);
     expect(result.stderr).toContain(problem);
-    expect(result.stderr).toContain(`uv pip install --python ${python} -r deploy/hub/core-plugins.txt`);
+    expect(result.stderr).toContain(
+      `uv pip install --python ${python} --no-deps --require-hashes -r ${path.join(root, "deploy/hub/core-plugins.txt")}`,
+    );
     expect(readFileSync(target, "utf8")).toBe(before);
+  });
+
+  it("quotes an interpreter path with a space in the repair command", () => {
+    const bin = path.join(root, "my bin");
+    mkdirSync(bin);
+    symlinkSync(realPython(), path.join(bin, "python3"));
+    const python = path.join(bin, "python3");
+    const result = run({ PYTHON: python, FAKE_PLUGINS: MISSING });
+    expect(result.stderr).toContain(`--python '${python}' --no-deps`);
   });
 
   it("does not create the file when the plugins are missing", () => {

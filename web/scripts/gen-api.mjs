@@ -39,6 +39,10 @@ function runPluginCheck(python) {
   });
 }
 
+function shellQuote(value) {
+  return /^[\w@%+=:,./-]+$/.test(value) ? value : `'${value.replaceAll("'", "'\\''")}'`;
+}
+
 function openapiDocument() {
   const candidates = process.env.PYTHON ? [process.env.PYTHON] : ["python3", "python"];
   for (const python of candidates) {
@@ -48,7 +52,8 @@ function openapiDocument() {
       process.stderr.write(plugins.stderr ?? "");
       throw new Error(
         `${python} lacks the pinned core plugins of ${PINNED}, so the API types would lose their routes; ` +
-          `install them: uv pip install --python ${python} -r ${PINNED}`,
+          `install them from the repo root ${repoRoot}: ` +
+          `uv pip install --python ${shellQuote(python)} --no-deps --require-hashes -r ${shellQuote(path.join(repoRoot, PINNED))}`,
       );
     }
     const result = runOpenapi(python);

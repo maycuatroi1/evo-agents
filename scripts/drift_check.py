@@ -239,6 +239,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--fix", action="store_true", help="write the golden CLI contract again before the tests")
     parser.add_argument("--core-plugins", action="store_true", help="only check that the pinned core plugins load here")
     args = parser.parse_args(argv)
+    if args.core_plugins and args.fix:
+        parser.error("--core-plugins and --fix cannot be combined")
     if args.core_plugins:
         return check_core_plugins()
     started = time.monotonic()

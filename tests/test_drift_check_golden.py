@@ -206,3 +206,12 @@ def test_core_plugins_flag_reports_an_unreadable_pin_file(repo, capsys):
     (drift_check.ROOT / drift_check.PINNED).unlink()
     assert drift_check.main(["--core-plugins"]) == 1
     assert "core-plugins.txt" in capsys.readouterr().err
+
+
+def test_core_plugins_flag_cannot_be_combined_with_fix(repo, monkeypatch, capsys):
+    no_run(monkeypatch)
+    with pytest.raises(SystemExit) as stop:
+        drift_check.main(["--core-plugins", "--fix"])
+    assert stop.value.code == 2
+    assert "cannot be combined" in capsys.readouterr().err
+    assert repo.read_bytes() == OLD
