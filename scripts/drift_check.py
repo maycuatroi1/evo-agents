@@ -52,8 +52,30 @@ def git(*args: str) -> list[str]:
     return [line for line in done.stdout.splitlines() if line]
 
 
-def changed_files(base: str) -> list[str]:
-    origin = git("merge-base", base, "HEAD")[0]
+def resolve_points(base: str) -> dict[str, str]:
+    found: dict[str, str] = {}
+    for key, ref in (("HEAD", "HEAD"), ("base", base)):
+        try:
+            found[key] = git("rev-parse", "--verify", "--quiet", f"{ref}^{{commit}}")[0]
+        except (RuntimeError, IndexError):
+            continue
+    if len(found) == 2:
+        try:
+            found["merge-base"] = git("merge-base", found["base"], found["HEAD"])[0]
+        except (RuntimeError, IndexError):
+            pass
+    return found
+
+
+def points_line(base: str, found: dict[str, str]) -> str | None:
+    if not found:
+        return None
+    shown = ", ".join(f"{key} {found[key]}" for key in ("HEAD", "base", "merge-base") if key in found)
+    return f"drift_check: comparison points: {shown} (base given as {base}); not a merge result, uncommitted files are not in these commits"
+
+
+def changed_files(base: str, origin: str | None = None) -> list[str]:
+    origin = origin or git("merge-base", base, "HEAD")[0]
     return sorted({*git("diff", "--name-only", origin), *git("ls-files", "--others", "--exclude-standard")})
 
 
@@ -91,8 +113,8 @@ def importers(changed: set[str]) -> dict[str, list[str]]:
     return found
 
 
-def selection(base: str) -> tuple[list[str], list[str]]:
-    files = changed_files(base)
+def selection(base: str, origin: str | None = None) -> tuple[list[str], list[str]]:
+    files = changed_files(base, origin)
     modules = {m for f in files if (m := module_of(f))}
     own = [f for f in files if f.startswith("tests/") and Path(f).name.startswith("test_") and (ROOT / f).exists()]
     chosen = [*GLOBAL_TESTS, *own]
@@ -256,12 +278,15 @@ def main(argv: list[str] | None = None) -> int:
         except RuntimeError as error:
             print(f"drift_check: {error}", file=sys.stderr)
             return 1
+    found = resolve_points(args.base)
     try:
-        tests, files = selection(args.base)
+        tests, files = selection(args.base, found.get("merge-base"))
     except RuntimeError as error:
         print(f"drift_check: {error}; running the global tests only", file=sys.stderr)
         tests, files = list(GLOBAL_TESTS), []
     print(f"drift_check: {len(files)} changed files, {len(tests)} test files against {args.base}", flush=True)
+    if line := points_line(args.base, found):
+        print(line, flush=True)
     command = [sys.executable, "-m", "pytest", "-q", "-n", workers(), "-p", "drift_skips", *tests]
     with tempfile.TemporaryDirectory() as scratch:
         report = Path(scratch) / "skips.jsonl"
