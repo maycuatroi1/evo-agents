@@ -111,6 +111,16 @@ def test_assemble_splits_into_add_join_and_text(tmp_path, kg_env, monkeypatch):
     assert all(len(name) <= 30 for name in seconds)
 
 
+def test_join_splits_into_its_operations(tmp_path, kg_env, monkeypatch):
+    from tests.kg.projects import make_project
+
+    stages, _ = _assemble_run(make_project(tmp_path, kg_env), monkeypatch)
+    seconds = stages["seconds"]
+    parts = ("nodes", "edges", "drop", "write", "keys")
+    assert {f"graph/assemble/join/{part}" for part in parts} <= set(seconds)
+    assert sum(seconds[f"graph/assemble/join/{part}"] for part in parts) <= seconds["graph/assemble/join"] + 0.005
+
+
 def test_timing_leaves_the_rows_unchanged(tmp_path, kg_env):
     from evo_agents.kg.build import build_rows
     from tests.kg.projects import make_project

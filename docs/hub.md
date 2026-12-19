@@ -4687,7 +4687,7 @@ those totals count messages most members may not read.
 spent in each stage, and `ended_in`, the stage the build was in when it failed or its worker stopped it, null once it
 succeeded. The stages are `inputs` (the hub's tables read), `sources` and `corpus` (the run logs and blobs brought into
 the worker's cache), `graph` (the pipeline, with `graph/map`, `graph/link`, `graph/entities`, `graph/entity_map`,
-`graph/assemble`, `graph/clusters`, `graph/review` and `graph/rows` inside it, each counted in `graph` too), `passes`
+`graph/assemble`, `graph/clusters`, `graph/review` and `graph/rows` inside it, each counted in `graph` too; `graph/assemble` holds `add`, `join` and `text`, and `join` holds `nodes`, `edges`, `drop`, `write` and `keys`), `passes`
 (the hub's passes over the rows, such as the vectors) and `record` (the graph written to the tables). A stage left out
 did not run; one still running when the build ended counts until then. `evo-agents hub kg builds` starts the OUTCOME
 of a failed build with `in <stage>:`, and its `--json` holds the seconds. The table shows QUEUED, STARTED and FINISHED
