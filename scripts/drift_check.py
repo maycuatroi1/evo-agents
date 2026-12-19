@@ -185,13 +185,18 @@ def write_golden(text: str) -> None:
             temp.unlink(missing_ok=True)
 
 
+def install_command(python: str, posix: bool) -> str:
+    argv = ["uv", "pip", "install", "--python", python, "--require-hashes", "-r", PINNED]
+    return shlex.join(argv) if posix else " ".join(argv)
+
+
 def regenerate() -> None:
     try:
         problems = core_plugin_problems()
     except core_install.InstallError as error:
         raise RuntimeError(f"the golden cannot be regenerated: {error}") from None
     if problems:
-        install = shlex.join(["uv", "pip", "install", "--python", sys.executable, "--require-hashes", "-r", PINNED])
+        install = install_command(sys.executable, posix=os.name == "posix")
         listed = "".join(f"\n  {problem}" for problem in problems)
         raise RuntimeError(
             f"the golden cannot be regenerated: the pinned core plugins do not all load in {sys.executable}{listed}\n"

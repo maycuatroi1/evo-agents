@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import errno
+import os
 import shlex
 import subprocess
 import sys
@@ -89,6 +90,7 @@ def test_missing_distribution_refuses_and_leaves_the_golden_as_it_was(repo, monk
         "/opt/a\tb/bin/python",
     ],
 )
+@pytest.mark.skipif(os.name != "posix", reason="the hint is POSIX shell quoted only on POSIX")
 def test_install_hint_splits_back_into_the_exact_argv(repo, monkeypatch, capsys, executable):
     monkeypatch.setattr(core_install, "installed_versions", lambda: {})
     monkeypatch.setattr(core, "entry_points", lambda group: [])
@@ -107,6 +109,14 @@ def test_install_hint_splits_back_into_the_exact_argv(repo, monkeypatch, capsys,
         "-r",
         drift_check.PINNED,
     ]
+
+
+def test_install_command_quotes_for_posix_only():
+    python = "/opt/it's/bin/python"
+    posix = drift_check.install_command(python, posix=True)
+    assert shlex.split(posix)[4] == python
+    plain = drift_check.install_command(python, posix=False)
+    assert plain == f"uv pip install --python {python} --require-hashes -r {drift_check.PINNED}"
 
 
 def test_wrong_version_refuses_and_leaves_the_golden_as_it_was(repo, monkeypatch, capsys):
