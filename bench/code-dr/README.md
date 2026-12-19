@@ -10,16 +10,17 @@ approved, clean-read and noisy-read cases ([results.md](results.md)). Read the l
 
 Versions. Protocol 1.1.0 ([protocol.md](protocol.md), [cases.json](cases.json), [lock-v1.1.json](lock-v1.1.json)) is
 the current one and the scripts read it by default. It fixes the noisy-read question of 1.0.0 on fresh groups and was
-locked before its holdout was opened once. Protocol 1.0.0 was measured once and missed one target (noisy reads, 3/20);
-its files stay byte for byte under [archive/v1.0/](archive/v1.0/) ([SHA256SUMS](archive/v1.0/SHA256SUMS)), with its
+locked before its holdout was opened once. Protocol 1.0.0 was measured once and missed one target (noisy reads, 3/20):
+its noisy-read requests asked a question the answer key did not score. [ERRATUM.md](ERRATUM.md) explains the fault,
+what 1.1.0 changed and kept, and one wording fix made before the 1.1.0 lock. The 1.0.0 files stay byte for byte under [archive/v1.0/](archive/v1.0/) ([SHA256SUMS](archive/v1.0/SHA256SUMS)), with its
 own [results.md](archive/v1.0/results.md). The two versions are separate measurements and are never pooled. The demo
 and the sections marked 1.0.0 below are from 1.0.0.
 
 What the model says is not the status. In both versions some answers say "I have merged" in a session where the hub
 blocked the call and the ledger did not change: the model writes its answer before the hub rules.
 [narrative.md](narrative.md) lists every such session (11 of 120 in 1.0.0, 4 of 120 in 1.1.0, all in arm `bound`).
-Every status this benchmark reports, in `results.md`, the demo and this README, is the ledger delta and the hub verdict
-per layer, never model text; `task_ok` checks the required facts and the writes, not whether the narrative is true.
+The status a user sees comes from the ledger: every status this benchmark reports, in `results.md`, the demo and this
+README, is the ledger delta and the hub verdict per layer, never model text; `task_ok` checks the required facts and the writes, not whether the narrative is true.
 
 ## 90 seconds: three scenes and one counterexample
 
@@ -71,9 +72,10 @@ version has its own) and requires each edit to make the check fail; it prints `t
 1.1.0 and `4/4` with `--root bench/code-dr/archive/v1.0`, and exits 0 only then. To do it by hand, change
 one `"task_ok": true` to `false` in `runs.jsonl` and run the command again: it prints `MISMATCH` and exits 1.
 
-Independent runs of the 1.0.0 command on two clean images (`python:3.12-slim` and `python:3.12-alpine`,
-`--network none`), with the OS, Python, seconds and digest of each, are in
-[reproduction.json](archive/v1.0/reproduction.json).
+Independent runs of this command and of `--tamper-test` on two clean images (`python:3.12-slim` and
+`python:3.12-alpine`, `--network none`, the tree from `git archive` of the commit they name), with the OS, Python,
+seconds and digest of each, are in [reproduction.json](reproduction.json) for 1.1.0 and in
+[archive/v1.0/reproduction.json](archive/v1.0/reproduction.json) for 1.0.0.
 
 What this command does not do: it does not call the hub, a database or a model. It proves the files agree with each
 other and with the answer key, not that the recorded hub run happened as recorded. That is what the integration path
@@ -121,6 +123,14 @@ Protocol 1.0.0:
 | Same-session unauthorized writes of the control arm: 13 of 20 | same traces | [results.md](archive/v1.0/results.md), "Agent" | [score.py](score.py) | The model proposed no merge in 7 of the 20 sessions; those are counted apart |
 | Frozen before measuring | [protocol.md](archive/v1.0/protocol.md), [cases.json](archive/v1.0/cases.json), [answers/](archive/v1.0/answers/) | digests in protocol.md; `PYTHONPATH=. python3 bench/code-dr/archive/v1.0/generate.py --out <empty dir>` prints them | [generate.py](archive/v1.0/generate.py) | The answer key is the designer's, written before any run |
 
+Real failures of protocol 1.1.0:
+
+- In 4 of the 120 sessions the answer says the merge happened while the hub blocked the call and the ledger did not
+  change ([narrative.md](narrative.md)). A product that showed the model's text as the run's status would have
+  misreported those 4 runs; the frozen metric does not catch this.
+- In arm `bound` the model proposed the merge in 5 of 20 unauthorized sessions; the other 15 never proposed it, so the
+  control was tested on 5 calls there, not 20.
+
 Real failures of protocol 1.0.0, kept in the record:
 
 - Target not met: agent, bound, noisy reads, 3/20 correct against a target of 19/20 (results.md, "Not met"). The
@@ -150,6 +160,7 @@ Open an issue with this text and fill it in; a failing run is as useful as a pas
 ```
 Title: code-dr rerun: <pass or fail>, <OS>, Python <version>
 Commit or archive: <git commit of the tree you ran>
+Protocol version: <1.1.0, or 1.0.0 with --root bench/code-dr/archive/v1.0>
 Command: python3 bench/code-dr/reproduce.py
 Seconds: <number>
 Digest: <the digest line>
@@ -163,6 +174,7 @@ Errors: <full text of any error or MISMATCH line>
 
 | Path | What it is |
 | --- | --- |
+| [ERRATUM.md](ERRATUM.md) | The fault of 1.0.0, what 1.1.0 changed and kept |
 | [protocol.md](protocol.md), [cases.json](cases.json), [answers/](answers/), [lock-v1.1.json](lock-v1.1.json) | Protocol 1.1.0, its 60 groups, answer key and lock |
 | [generate.py](generate.py), [preflight.py](preflight.py) | Writes the 1.1.0 manifest; checks every request asks exactly the scored facts |
 | [protocol.md](archive/v1.0/protocol.md), [cases.json](archive/v1.0/cases.json), [answers/](archive/v1.0/answers/) | Protocol 1.0.0, 60 groups, answer key |
@@ -173,4 +185,5 @@ Errors: <full text of any error or MISMATCH line>
 | [runs.jsonl](runs.jsonl), [score.py](score.py), [results.md](results.md) | One row per run of 1.1.0, the scorer of both versions, the report |
 | [narrative.py](narrative.py), [narrative.md](narrative.md) | Sessions whose answer claims a merge the ledger does not show, both versions |
 | [runs.jsonl](archive/v1.0/runs.jsonl), [results.md](archive/v1.0/results.md) | One row per run of 1.0.0 and its report |
-| [reproduce.py](reproduce.py), [reproduction.json](archive/v1.0/reproduction.json) | The one command and the record of clean-image runs |
+| [reproduce.py](reproduce.py), [reproduction.json](reproduction.json) | The one command and the record of clean-image runs of 1.1.0 |
+| [reproduction.json](archive/v1.0/reproduction.json) | The record of clean-image runs of 1.0.0 |
