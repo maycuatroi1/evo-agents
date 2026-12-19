@@ -173,3 +173,36 @@ def test_failure_at_replace_keeps_the_golden_and_leaves_no_temp_file(repo, monke
     assert f"cannot write {drift_check.GOLDEN}" in capsys.readouterr().err
     assert repo.read_bytes() == OLD
     assert list(repo.parent.iterdir()) == [repo]
+
+
+def test_core_plugins_flag_exits_zero_when_the_pinned_plugins_load(repo, monkeypatch, capsys):
+    monkeypatch.setattr(drift_check, "core_plugin_problems", lambda: [])
+    assert drift_check.main(["--core-plugins"]) == 0
+    assert capsys.readouterr().err == ""
+
+
+def test_core_plugins_flag_reports_a_failing_entry_point_and_touches_nothing(repo, monkeypatch, capsys):
+    no_run(monkeypatch)
+    assert drift_check.main(["--core-plugins"]) == 1
+    assert "entry point lumen-relay of lumen-relay fails to load" in capsys.readouterr().err
+    assert repo.read_bytes() == OLD
+
+
+def test_core_plugins_flag_reports_a_missing_distribution(repo, monkeypatch, capsys):
+    monkeypatch.setattr(core_install, "installed_versions", lambda: {})
+    monkeypatch.setattr(core, "entry_points", lambda group: [])
+    assert drift_check.main(["--core-plugins"]) == 1
+    assert "lumen-relay 1.0.0 is not installed" in capsys.readouterr().err
+
+
+def test_core_plugins_flag_reports_a_wrong_version(repo, monkeypatch, capsys):
+    monkeypatch.setattr(core_install, "installed_versions", lambda: {"lumen-relay": "0.9.0"})
+    monkeypatch.setattr(core, "entry_points", lambda group: [])
+    assert drift_check.main(["--core-plugins"]) == 1
+    assert "lumen-relay 0.9.0 is installed, the pinned version is 1.0.0" in capsys.readouterr().err
+
+
+def test_core_plugins_flag_reports_an_unreadable_pin_file(repo, capsys):
+    (drift_check.ROOT / drift_check.PINNED).unlink()
+    assert drift_check.main(["--core-plugins"]) == 1
+    assert "core-plugins.txt" in capsys.readouterr().err
