@@ -272,6 +272,30 @@ def test_a_recurring_cause_key_asks_for_a_fix_and_the_digest_comes_once_a_day(cl
     assert len(notices(hub_db, "ops_digest")) == 1, "one a day"
 
 
+def asked_batch(db, run_id: int, categories: tuple[str, ...], state: str = "done") -> int:
+    b, i = tables.ops_batches, tables.ops_items
+    row = {"project_id": project_id(db), "kind": "decision.opened", "subject": "user:1"}
+    key = f"decision.opened|asked|user:1|run:{run_id}"
+    values = {**row, "cause": "asked", "key": key, "state": state, "closes_at": func.now(), "closed_at": func.now()}
+    ((batch_id,),) = sql(db, insert(b).values(**values).returning(b.c.id))
+    for category in categories:
+        sql(db, insert(i).values(**row, cause=category, batch_id=batch_id, run_id=run_id))
+    return batch_id
+
+
+def test_a_batch_of_questions_recurs_per_category_and_subject_whatever_its_runs(client, hub, hub_db):
+    led_desk(client, hub)
+    ops_on(hub_db)
+    asked_batch(hub_db, 501, ("scope",))
+    asked_batch(hub_db, 502, ("question", "scope"))
+    asked_batch(hub_db, 503, ("credential",))
+    first = asked_batch(hub_db, 504, ("question",), state="ready")
+    third = asked_batch(hub_db, 505, ("scope", "credential"), state="ready")
+    assert threads_pass(client)["opened"] == 2
+    assert batch_row(hub_db, first)["recurring"] is False
+    assert batch_row(hub_db, third)["recurring"] is True
+
+
 def test_a_batch_no_node_of_the_lead_can_take_stays_ready_with_no_thread_until_one_can(client, hub, hub_db):
     _, _, lead, parent = led_desk(client, hub)
     ops_on(hub_db)

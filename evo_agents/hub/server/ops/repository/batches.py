@@ -67,12 +67,17 @@ class Cause:
     worker_id: int | None = None
 
     @property
+    def asked_by_run(self) -> bool:
+        return self.kind == hub_events.DECISION_OPENED and isinstance(self.run_id, int)
+
+    @property
     def grouped(self) -> str:
-        return ASKED if self.kind == hub_events.DECISION_OPENED else self.cause
+        return ASKED if self.asked_by_run else self.cause
 
     @property
     def key(self) -> str:
-        return cause_key(self.kind, self.grouped, self.subject)
+        key = cause_key(self.kind, self.grouped, self.subject)
+        return f"{key}|run:{self.run_id}" if self.asked_by_run else key
 
 
 def cause_key(kind: str, cause: str, subject: str) -> str:
