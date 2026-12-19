@@ -1694,6 +1694,74 @@ def test_a_build_the_worker_stops_is_recorded_and_queued_again(hub, tmp_path, mo
     assert latest(hub)["status"] == "succeeded"
 
 
+def build_stages(hub) -> list:
+    builds = tables.kg_builds
+    return [stages for (stages,) in query(hub.db, select(builds.c.coverage["stages"]).order_by(builds.c.id))]
+
+
+def test_a_build_that_succeeded_records_the_seconds_of_each_stage(hub, tmp_path):
+    laptop = Machine(tmp_path, "laptop")
+    laptop.sync("docs", doc("guide", "How the app works."))
+    assert push(hub, laptop).ok
+    run_jobs(hub.db, hub.s3, hub.worker_dir)
+    assert latest(hub)["status"] == "succeeded", latest(hub)["error"]
+    (stages,) = build_stages(hub)
+    assert stages["ended_in"] is None
+    stage_names = {"inputs", "sources", "corpus", "graph", "graph/map", "graph/link", "graph/rows", "passes", "record"}
+    assert stage_names <= set(stages["seconds"])
+    assert all(seconds >= 0 for seconds in stages["seconds"].values())
+    assert latest(hub)["stages"] == stages
+
+
+@pytest.mark.parametrize(("step", "ended_in"), [("map_items", "graph/map"), ("link_items", "graph/link")])
+def test_a_build_the_worker_stops_records_the_stage_it_was_in(hub, tmp_path, monkeypatch, step, ended_in):
+    from evo_agents.hub.db import open_pool
+    from evo_agents.hub.jobs import JobQueue
+    from evo_agents.hub.kg.build.build import run_build
+    from evo_agents.hub.kg.build.queue import STOPPED
+
+    laptop = Machine(tmp_path, "laptop")
+    laptop.sync("docs", doc("guide", "How the app works."))
+    assert push(hub, laptop).ok
+    ((job_id, *_),) = jobs(hub.db)
+    builds = tables.kg_builds
+    ((build_id,),) = query(hub.db, select(builds.c.id))
+    set_job_status(hub.db, job_id, "doing")
+    original = getattr(kg_build_module, step)
+    building, stopped_build = threading.Event(), threading.Event()
+
+    def step_until_stopped(*args, **kwargs):
+        building.set()
+        stopped_build.wait(60)
+        return original(*args, **kwargs)
+
+    monkeypatch.setattr(kg_build_module, step, step_until_stopped)
+
+    async def stop_during_the_step():
+        config = make_config(hub.db, hub.worker_dir, hub.s3)
+        pool = await open_pool(config)
+        store = BlobStore.from_config(config)
+        try:
+            job_queue = await JobQueue.open(pool)
+            context = HubContext(config, pool, store, config.data_dir)
+            task = asyncio.ensure_future(run_build(context, PROJECT, build_id, job_id, job_queue._manager))
+            assert await asyncio.to_thread(building.wait, 60)
+            task.cancel()
+            with pytest.raises(asyncio.CancelledError):
+                await task
+        finally:
+            stopped_build.set()
+            await pool.close()
+            store.close()
+
+    asyncio.run(stop_during_the_step())
+    (stopped,) = [build for build in build_rows(hub) if build["id"] == build_id]
+    assert (stopped["status"], stopped["error"]) == ("failed", STOPPED)
+    assert stopped["stages"]["ended_in"] == ended_in
+    assert {"inputs", "sources", "corpus", "graph", ended_in} <= set(stopped["stages"]["seconds"])
+    assert "record" not in stopped["stages"]["seconds"]
+
+
 def test_a_build_whose_entities_step_stopped_at_its_ceiling_queues_the_next(hub, tmp_path, monkeypatch):
     from evo_agents.hub.db import open_pool
     from evo_agents.hub.jobs import JobQueue

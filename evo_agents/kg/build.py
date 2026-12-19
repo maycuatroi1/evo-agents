@@ -40,6 +40,7 @@ from evo_agents.kg.settings import DEFAULT as DEFAULT_TUNING
 from evo_agents.kg.settings import SettingsError, Tuning
 from evo_agents.kg.settings import read as read_tuning
 from evo_agents.kg.snapshot.core import Snapshot, StoreRows
+from evo_agents.kg.stage_clock import stage
 from evo_agents.kg.text import split_passages
 from evo_agents.plugins.connectors import REGISTRY as CONNECTORS
 from evo_agents.schema.ontology import known_kinds, known_relations
@@ -120,9 +121,11 @@ def run_pipeline(
             texts_cache[rec.item_id] = corpus.body_text(rec.record)
         return texts_cache[rec.item_id]
 
-    first, structure_out, code_items = map_items(records, sources, backends, identifiers, memo, body)
-    index = build_index(first, identifiers)
-    second = link_items(records, structure_out, index, memo, corpus, body)
+    with stage("map"):
+        first, structure_out, code_items = map_items(records, sources, backends, identifiers, memo, body)
+    with stage("link"):
+        index = build_index(first, identifiers)
+        second = link_items(records, structure_out, index, memo, corpus, body)
     del structure_out
     tuning = tuning_of(project)
     extracted: dict[str, list[dict]] = {}
@@ -132,39 +135,42 @@ def run_pipeline(
         if config is None:
             entities_coverage = entities.not_enabled(tuning)
         else:
-            extracted, entities_coverage = entities.run(
-                config,
-                project,
-                records,
-                body,
-                entity_memo or memo,
-                unit_labels,
-                first,
-                kinds,
-                known_relations(ontology) if ontology is not None else None,
-                offline=offline,
-                semantic_settings=_semantic_of(tuning),
-                outbox=entity_outbox,
-                inbox=entity_inbox,
-                keys=entity_keys,
-            )
+            with stage("entities"):
+                extracted, entities_coverage = entities.run(
+                    config,
+                    project,
+                    records,
+                    body,
+                    entity_memo or memo,
+                    unit_labels,
+                    first,
+                    kinds,
+                    known_relations(ontology) if ontology is not None else None,
+                    offline=offline,
+                    semantic_settings=_semantic_of(tuning),
+                    outbox=entity_outbox,
+                    inbox=entity_inbox,
+                    keys=entity_keys,
+                )
     mapped: dict[str, list[dict]] = {}
     map_coverage = None
     harness_root = getattr(getattr(project, "harness", None), "root", None)
     if "entity_map" in strategy.steps_of(tuning.strategy, harness_root):
-        maps, map_errors = entity_map.read_maps(project.root)
-        node_kinds = _map_kinds(tuning.strategy, harness_root, kinds)
-        mapped, map_coverage = entity_map.run(maps, records, unit_labels, _nodes_of(first, second), node_kinds)
+        with stage("entity_map"):
+            maps, map_errors = entity_map.read_maps(project.root)
+            node_kinds = _map_kinds(tuning.strategy, harness_root, kinds)
+            mapped, map_coverage = entity_map.run(maps, records, unit_labels, _nodes_of(first, second), node_kinds)
         map_coverage["errors"] = map_errors
 
-    facts = Facts(kinds)
-    for rec in records:
-        facts.add_item(
-            rec,
-            first[rec.item_id] + second[rec.item_id] + extracted.get(rec.item_id, []) + mapped.get(rec.item_id, []),
-        )
-    dangling = assemble(graph, facts, unit_labels)
-    cut = search_texts(graph, records, corpus, body, facts.notes, tuning_of(project))
+    with stage("assemble"):
+        facts = Facts(kinds)
+        for rec in records:
+            facts.add_item(
+                rec,
+                first[rec.item_id] + second[rec.item_id] + extracted.get(rec.item_id, []) + mapped.get(rec.item_id, []),
+            )
+        dangling = assemble(graph, facts, unit_labels)
+        cut = search_texts(graph, records, corpus, body, facts.notes, tuning_of(project))
     per_source = [_source_coverage(sid, facts, backends[sid], code_items[sid]) for sid in sorted(sources)]
     coverage = {
         "sources": per_source,
@@ -494,9 +500,11 @@ def _assemble(
         report.errors = errors
         return None
     add_curation(graph, coverage)
-    warm = warm_of()
-    add_clusters(project, graph, coverage, warm)
-    add_review(graph, coverage, project.ontology)
+    with stage("clusters"):
+        warm = warm_of()
+        add_clusters(project, graph, coverage, warm)
+    with stage("review"):
+        add_review(graph, coverage, project.ontology)
     return graph, coverage, warm
 
 
@@ -531,7 +539,8 @@ def build_rows(
                 "state_digest": corpus.read_digest,
                 "warm": len(warm.members) if warm is not None else 0,
             }
-            rows = graph_rows(graph, coverage=coverage, stats=stats, built_at=utc_now())
+            with stage("rows"):
+                rows = graph_rows(graph, coverage=coverage, stats=stats, built_at=utc_now())
             size = rows.summary["stats"]["size"]
             report.ok, report.content_hash = True, rows.content_hash
             report.nodes, report.edges, report.units = size["nodes"], size["edges"], size["units"]

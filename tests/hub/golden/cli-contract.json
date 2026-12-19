@@ -134709,6 +134709,17 @@
               "title": "Problems",
               "description": "what a succeeded build left out of the graph and how to fix it, such as a type a document declares that the project's ontology does not add (kg_builds.coverage.problems)"
             },
+            "stages": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/BuildStages"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "where the build spent its time (kg_builds.coverage.stages); null for a build that recorded none, such as one whose worker was killed without being stopped"
+            },
             "queued_at": {
               "type": "string",
               "format": "date-time",
@@ -134761,6 +134772,36 @@
             "finished_at"
           ],
           "title": "Build"
+        },
+        "BuildStages": {
+          "properties": {
+            "seconds": {
+              "additionalProperties": {
+                "type": "number"
+              },
+              "type": "object",
+              "title": "Seconds",
+              "description": "seconds spent in each stage, by its path: a stage inside another one is named outer/inner and its time counts in both; a stage left open when the build ended counts until then"
+            },
+            "ended_in": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Ended In",
+              "description": "the stage the build was in when it stopped or failed, as outer/inner; null for a build that succeeded"
+            }
+          },
+          "type": "object",
+          "required": [
+            "seconds",
+            "ended_in"
+          ],
+          "title": "BuildStages"
         },
         "BuilderProposal": {
           "properties": {
