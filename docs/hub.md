@@ -1028,7 +1028,9 @@ and puts each that no
 rule of tier 0 handled in the open batch of its cause key (kind, cause, then the worker for a cause of the
 environment, else the plan; a worker's `disk_low` alone keys by its machine, `host:<hostname>`, since the workers of
 one machine share its drive); a batch closes `debounce_minutes` after it opened or once it holds `max_items`, and one
-whose items tier 0 all handled closes empty, with no run. `evo-agents hub system ops show|pause|resume|batches SLUG
+whose items tier 0 all handled closes empty, with no run. A `decision.opened` of a run a person drives (a local
+session, or a run in `interactive` mode) is no item: the person asked answers it live, and the hub tells them as it
+tells any decision. `evo-agents hub system ops show|pause|resume|batches SLUG
 --project P` reads the ops of a system and its batches; pausing (admin) holds closed batches, and the queue still
 gathers.
 

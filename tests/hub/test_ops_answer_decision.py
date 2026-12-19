@@ -71,6 +71,18 @@ def queued_thread(client, db, worker: dict, run_id: int, *bodies: dict) -> tuple
     return ids, thread
 
 
+def test_a_reach_decision_of_a_run_a_person_drives_reaches_them_at_once(client, hub, hub_db):
+    studio, _, _, parent = led_desk(client, hub)
+    ops_on(hub_db)
+    r = tables.runs
+    sql(hub_db, update(r).values(mode="interactive").where(r.c.id == parent))
+    run_pass(client)
+    reach = asked(client, studio, parent, REACH)
+    assert told(hub_db, reach) == ["decision"]
+    assert run_pass(client)["queued"] == 0
+    assert batches(hub_db) == []
+
+
 def test_reach_decision_goes_to_the_ops_queue_first(client, hub, hub_db):
     studio, _, lead, parent = led_desk(client, hub)
     ops_on(hub_db)

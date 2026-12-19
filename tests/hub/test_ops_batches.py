@@ -156,11 +156,15 @@ def test_items_tier_0_handled_leave_and_an_emptied_batch_closes_without_a_run(cl
     ]
 
 
-def a_run(client, db, state: str) -> int:
+def owner_id(db) -> int:
     u = tables.users
-    owner = sql(db, select(u.c.id).where(u.c.login == OWNER))[0][0]
+    return sql(db, select(u.c.id).where(u.c.login == OWNER))[0][0]
+
+
+def a_run(client, db, state: str, *, mode: str = "headless") -> int:
+    owner = owner_id(db)
     values = {"kind": "author", "project_id": project_id(db), "title": "Loop", "dispatched_by": owner}
-    values |= {"requested_runtime": "claude-code", "runtime": "claude-code", "mode": "headless", "approval": "auto"}
+    values |= {"requested_runtime": "claude-code", "runtime": "claude-code", "mode": mode, "approval": "auto"}
     values |= {"timeout_s": 600, "request": "Write the plan"}
     values["repos"] = [{"repo": "evo-agents-harness", "branch": None}]
 
@@ -191,6 +195,34 @@ def test_a_run_back_before_its_batch_closes_leaves_it(client, hub, hub_db):
         (still, "pending", None),
         (9901, "pending", None),
     ], "a run back in the queue leaves; one still failed, or one the hub does not know, stays"
+
+
+def a_local_run(client, db) -> int:
+    values = {"project_id": project_id(db), "kind": "local", "title": "mac: ~/lumen-api", "session_id": "s1"}
+    values |= {"dispatched_by": owner_id(db), "requested_runtime": "claude-code", "runtime": "claude-code"}
+    values |= {"mode": "interactive", "approval": "auto", "timeout_s": 86400, "state": "running"}
+    values |= {"machine": "mac", "cwd": "~/lumen-api", "claude_email": "owner@lumenops.example"}
+    values["last_activity_at"] = func.now()
+
+    async def made() -> int:
+        async with client.app.state.engine.begin() as conn:
+            return await local_runs.insert_local(conn, values)
+
+    return client.portal.call(made)
+
+
+def test_a_decision_of_a_session_the_owner_drives_is_no_item(client, hub, hub_db):
+    system(hub_db, {"enabled": True})
+    run_pass(client)
+    local = a_local_run(client, hub_db)
+    driven = a_run(client, hub_db, "queued", mode="interactive")
+    unattended = a_run(client, hub_db, "queued")
+    for decision_id, run_id in enumerate((local, driven, unattended), start=1):
+        asked = {"decision_id": decision_id, "category": "question", "run_id": run_id, "asked_of": 1}
+        record(client, hub_db, hub_events.DECISION_OPENED, **asked)
+    assert run_pass(client)["queued"] == 1
+    i = tables.ops_items
+    assert sql(hub_db, select(i.c.run_id, i.c.decision_id)) == [(unattended, 3)]
 
 
 def test_read_ops_defaults_and_bounds():
