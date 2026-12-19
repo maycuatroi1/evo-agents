@@ -2871,7 +2871,7 @@ the run's server-sent events (`GET .../runs/{id}/stream`) until the hub sends `e
 there. A stream that breaks off before that, because a proxy closed it or the hub restarted, is opened again with
 `Last-Event-ID` set to the last event read, so no event is missed or printed twice; after five tries in a row to read
 on that bring nothing, not even the hub's ping, the command gives up and names the `--after` that reads what came
-since. `--json` prints what the hub answered, with the keys the command line contract declares; for `logs` that is
+since, with the project it read and the `--kind` filters it ran with. `--json` prints what the hub answered, with the keys the command line contract declares; for `logs` that is
 every event read as one object, so it does not go with `--follow`. `send`, `cancel`, `approve`, `takeover`,
 `handback` and `rerun` belong to the member who dispatched the run: another member gets 403. An admin of the run's
 project (the admin role on it, or a hub admin holding any grant on it), signed in as themself, may `cancel`, `approve`
