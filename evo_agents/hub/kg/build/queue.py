@@ -8,6 +8,7 @@ from sqlalchemy import delete, exists, func, insert, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from evo_agents.hub.jobs import KG_BUILD, JobQueue, kg_lock, procrastinate_jobs
+from evo_agents.hub.kg.build.messages import DIED_IN_A_ROW, HALTED, ORPHANED, STALLED, STOPPED
 from evo_agents.hub.kg.store import rows as kg_graph_rows
 from evo_agents.hub.tables import core as tables
 
@@ -16,19 +17,7 @@ log = logging.getLogger("evo_agents.hub.kg.build.build")
 
 QUEUE_ATTEMPTS = 5
 STALLED_AFTER_SECONDS = 120.0
-STOPPED = "the worker running this build stopped before it finished; a new build was queued"
-ORPHANED = "the job of this build ended without recording how it went; the project's next build takes its place"
-STALLED = (
-    "the worker running this build stopped sending heartbeats before it finished (killed, out of memory, or its machine "
-    "lost); a new build was queued"
-)
 REPLACED = (STOPPED, STALLED, ORPHANED)
-DIED_IN_A_ROW = 3
-HALTED = (
-    f"the worker running this build stopped before it finished, as it did for at least {DIED_IN_A_ROW - 1} builds of "
-    "the project before it; no new build was queued and the project's admins were told: queue one by hand once the "
-    "cause is fixed"
-)
 DIED = (STALLED, ORPHANED, HALTED)
 DIED_READ = 100
 HALTED_NOTICE = "kg_build_halted"
