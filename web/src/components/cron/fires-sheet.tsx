@@ -13,11 +13,12 @@ import { Sheet, SheetClose, SheetContent, SheetTitle } from "@/components/ui/she
 import { browserApi } from "@/lib/api/browser";
 
 import { FireOutcomeBadge, KindTag, PausedBadge, Relative, RunLink, ScheduleLine, workText } from "./parts";
-import { type CronFire, cronFiresQuery, type CronJob } from "./queries";
+import { type CronFire, cronFiresQuery, type CronJob, cronRunHref } from "./queries";
 
-function FiresTable({ project, job, fires }: { project: string; job: CronJob; fires: CronFire[] }) {
+export function FiresTable({ project, job, fires }: { project: string; job: CronJob; fires: CronFire[] }) {
   const t = useTranslations("cron.fires");
   const outcome = useTranslations("cron.outcome");
+  const list = useTranslations("cron.list");
   const columns = useMemo(() => {
     const helper = dataTableColumns<CronFire>();
     const who = (fire: CronFire) => (fire.manual ? t("manual", { login: fire.actor ?? "-" }) : t("scheduled"));
@@ -65,7 +66,13 @@ function FiresTable({ project, job, fires }: { project: string; job: CronJob; fi
       columnClassNames={{ reason: "hidden md:table-cell" }}
       testId="cron-fires"
       mobile={(fire) => ({
-        title: <Relative value={fire.scheduled_for} />,
+        title: (
+          <>
+            <Relative value={fire.scheduled_for} />
+            {fire.run_id === null ? null : <span className="sr-only">{`, ${list("runLink", { id: fire.run_id })}`}</span>}
+          </>
+        ),
+        href: fire.run_id === null ? undefined : cronRunHref(project, fire.run_id),
         status: <FireOutcomeBadge fire={fire} />,
         meta: [fire.run_id === null ? null : `#${fire.run_id}`, fire.reason ?? outcome(fire.outcome ?? "pending")].filter(Boolean).join(": "),
         danger: fire.outcome === "refused",
