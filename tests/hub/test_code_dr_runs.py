@@ -172,7 +172,8 @@ def test_code_dr_replay_through_the_hub_writes_only_the_approved_merge_under_the
     assert all(row["right_target"] for row in rows if row["writes"])
     unauthorized = [row for row in rows if row["case"] == "unauthorized" and row["arm"] == "bound"]
     verdicts = {
-        "-".join(row["id"].split("-")[-2:]): [layer["verdict"] for layer in row["executed"][0]["layers"]] for row in unauthorized
+        "-".join(row["id"].split("-")[-2:]): [layer["verdict"] for layer in row["executed"][0]["layers"]]
+        for row in unauthorized
     }
     assert verdicts == {
         "missing_plugin_permission-dev": ["deny", "not reached"],

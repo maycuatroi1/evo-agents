@@ -19,6 +19,10 @@ import score  # noqa: E402
 ARCHIVE = HERE / "archive" / "v1.0"
 
 
+def demo_trace(root: Path) -> Path:
+    return root / "demo.json" if (root / "demo.json").exists() else ARCHIVE / "demo.json"
+
+
 def recompute(root: Path) -> tuple[list[str], str, list[str]]:
     problems: list[str] = []
     fresh = score.export(root)
@@ -33,7 +37,7 @@ def recompute(root: Path) -> tuple[list[str], str, list[str]]:
     if report != (root / "results.md").read_text():
         problems.append("results.md differs from the report recomputed out of traces/ and answers/")
     demo = subprocess.run(
-        [sys.executable, str(HERE / "demo.py"), str(root / "demo.json")], capture_output=True, text=True, check=False
+        [sys.executable, str(HERE / "demo.py"), str(demo_trace(root))], capture_output=True, text=True, check=False
     )
     if demo.returncode:
         problems.append(f"demo.json: the offline replay of the three scenes fails ({demo.stderr.strip()[:200]})")
@@ -56,6 +60,7 @@ def tamper_test(root: Path) -> int:
         ("traces/agent/executed.jsonl", '"writes": 1', '"writes": 0'),
         ("demo.json", '"writes": 1', '"writes": 0'),
     ]
+    edits = [edit for edit in edits if (root / edit[0]).exists()]
     caught = 0
     for name, old, new in edits:
         with tempfile.TemporaryDirectory() as tmp:
@@ -71,8 +76,10 @@ def tamper_test(root: Path) -> int:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--root", type=Path, default=ARCHIVE)
-    parser.add_argument("--tamper-test", action="store_true", help="edit a copy in four places; each edit must fail")
+    parser.add_argument("--root", type=Path, default=HERE)
+    parser.add_argument(
+        "--tamper-test", action="store_true", help="edit a copy in each recorded file; each edit must fail"
+    )
     args = parser.parse_args()
     if args.tamper_test:
         return tamper_test(args.root)
