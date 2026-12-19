@@ -31,7 +31,7 @@ function pinPath() {
 }
 
 function quoted(value) {
-  return /^[\w@%+=:,./-]+$/.test(value) ? value : `'${value}'`;
+  return /^[\w@%+=:,./-]+$/.test(value) ? value : `'${value.replaceAll("'", "'\\''")}'`;
 }
 
 function layoutBase(name, tmp) {
@@ -43,6 +43,10 @@ function layoutBase(name, tmp) {
   }
   if (name === "space") {
     const dir = mkdtempSync(path.join(tmp, "gen api "));
+    return { dir, cleanup: [dir] };
+  }
+  if (name === "quote") {
+    const dir = mkdtempSync(path.join(tmp, "gen api's "));
     return { dir, cleanup: [dir] };
   }
   return { dir: tmp, cleanup: [] };
@@ -97,6 +101,7 @@ describe.each([
   ["a plain temp dir", "plain"],
   ["a symlinked temp dir", "symlink"],
   ["a temp dir with a space", "space"],
+  ["a temp dir with a space and an apostrophe", "quote"],
 ])("gen-api in %s", (_label, layout) => {
   beforeEach(() => setup(layout));
 
@@ -118,7 +123,7 @@ describe.each([
     expect(result.status).not.toBe(0);
     expect(result.stderr).toContain(problem);
     expect(result.stderr).toContain(
-      `uv pip install --python ${python} --no-deps --require-hashes -r ${quoted(pinPath())}`,
+      `uv pip install --python ${quoted(python)} --no-deps --require-hashes -r ${quoted(pinPath())}`,
     );
     expect(readFileSync(target, "utf8")).toBe(before);
   });
@@ -129,7 +134,7 @@ describe.each([
     symlinkSync(realPython(), path.join(bin, "python3"));
     const python = path.join(bin, "python3");
     const result = run({ PYTHON: python, FAKE_PLUGINS: MISSING });
-    expect(result.stderr).toContain(`--python '${python}' --no-deps`);
+    expect(result.stderr).toContain(`--python ${quoted(python)} --no-deps`);
   });
 
   it("does not create the file when the plugins are missing", () => {
