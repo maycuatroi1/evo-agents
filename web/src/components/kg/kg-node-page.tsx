@@ -88,7 +88,7 @@ function Node({ project, detail, hops, neighbourhoodError }: { project: string; 
       <NeighbourhoodSection project={project} id={node.id} hops={hops} initialError={neighbourhoodError} />
       <div className="grid gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
         <div className="flex min-w-0 flex-col gap-6">
-          <NodeFacts node={node} evidence={detail.evidence} />
+          <NodeFacts project={project} node={node} evidence={detail.evidence} />
           <NodeEvidence project={project} node={node} evidence={detail.evidence} />
         </div>
         <div className="min-w-0">

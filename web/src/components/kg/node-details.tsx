@@ -1,15 +1,18 @@
 "use client";
 
 import { ArrowLeft, ArrowRight, ExternalLink, FileText } from "lucide-react";
+import type { Route } from "next";
 import Link from "next/link";
 import { useFormatter, useTranslations } from "next-intl";
 import { Fragment, type ReactNode, useMemo, useState } from "react";
 
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { SLUG, versionParam } from "@/lib/doc-rules";
 import { isWebLink } from "@/lib/kg/format";
 import { groupRelations } from "@/lib/kg/graph";
 import { nodeHref } from "@/lib/kg/routes";
+import { pluginPageHref } from "@/lib/plugin-queries";
 import type { Evidence, KgNode, NodeDetail } from "@/lib/kg/types";
 import { cn } from "@/lib/utils";
 
@@ -18,6 +21,8 @@ import { CopyButton, KindBadge, LabelBadge } from "./badges";
 const EDGES_READ = 400;
 const SHOWN_PROPS = new Set(["source", "uri"]);
 const WEAK = new Set(["resolved", "proposed"]);
+const DOCS_SOURCE = "plugin.docs";
+const DOCS_PLUGIN = "docs";
 
 function Mono({ children }: { children: ReactNode }) {
   return <span className="font-mono text-xs [overflow-wrap:anywhere]">{children}</span>;
@@ -40,18 +45,29 @@ function Uri({ uri }: { uri: string }) {
   );
 }
 
+function indexedDocument(project: string, node: KgNode, source: string | null): { href: Route; version: number } | null {
+  const slug = node.props.document;
+  const version = node.props.version;
+  if (node.kind !== "Document" || source !== DOCS_SOURCE) return null;
+  if (typeof slug !== "string" || !SLUG.test(slug)) return null;
+  if (typeof version !== "number" || versionParam(String(version)) !== version) return null;
+  const href = `${pluginPageHref(project, DOCS_PLUGIN, "documents")}/${encodeURIComponent(slug)}?v=${version}` as Route;
+  return { href, version };
+}
+
 function propText(value: unknown): string {
   if (value === null || value === undefined) return "-";
   if (typeof value === "string") return value;
   return JSON.stringify(value);
 }
 
-export function NodeFacts({ node, evidence }: { node: KgNode; evidence: Evidence[] }) {
+export function NodeFacts({ project, node, evidence }: { project: string; node: KgNode; evidence: Evidence[] }) {
   const t = useTranslations("kg.node");
   const format = useFormatter();
   const source = typeof node.props.source === "string" ? node.props.source : (evidence[0]?.source ?? null);
   const uri = typeof node.props.uri === "string" ? node.props.uri : (evidence[0]?.uri ?? null);
   const props = Object.entries(node.props).filter(([key]) => !SHOWN_PROPS.has(key));
+  const indexed = indexedDocument(project, node, source);
   return (
     <Card data-testid="kg-node-facts">
       <CardHeader>
@@ -82,7 +98,14 @@ export function NodeFacts({ node, evidence }: { node: KgNode; evidence: Evidence
           <dt className="text-muted-foreground">{t("source")}</dt>
           <dd data-testid="node-source">{source ? <Mono>{source}</Mono> : "-"}</dd>
           <dt className="text-muted-foreground">{t("uri")}</dt>
-          <dd>{uri ? <Uri uri={uri} /> : "-"}</dd>
+          <dd className="flex flex-col gap-1">
+            {uri ? <Uri uri={uri} /> : "-"}
+            {indexed ? (
+              <Link href={indexed.href} className="text-xs text-brand underline-offset-4 hover:underline" data-testid="node-indexed-version">
+                {t("indexedVersion", { version: indexed.version })}
+              </Link>
+            ) : null}
+          </dd>
           <dt className="text-muted-foreground">{t("status")}</dt>
           <dd className="flex flex-col gap-0.5">
             <Mono>{node.status}</Mono>

@@ -2547,6 +2547,7 @@
       "labelParts": "location {location}, integrity {integrity}",
       "source": "Source",
       "uri": "URI",
+      "indexedVersion": "Indexed version (v{version})",
       "status": "Status",
       "weakStatus": "resolved and proposed are weaker than parsed and declared: read the source before relying on it.",
       "confidence": "Confidence",
