@@ -1396,7 +1396,12 @@ run's project and, when the run is on a worker of the owner's, to that worker. A
 something else is 409 and changes nothing. `as_me` and `both` let the run run as its owner as `hub run access --as-me`
 does (a run of the Curator or a release run never does; 409), with the audit row `run_access.grant` ending
 `by=decision:<id>`. Only the member who dispatched the run gives either (403 for a lead the decision escalated to, who
-may still refuse); a run's token answers no decision at all.
+may still refuse); a run's token answers no decision at all. The Orchestrator's `as_me` or `both` (`evo-agents worker
+ops answer-decision`, `docs/hub.md`, Ops) does the same in the dispatcher's name, so the run's next `worker env` reads
+its hub lease, when the person the ops thread works for dispatched the run (403 otherwise); a run that never runs as
+its owner gets 409, and the decision stays open for the owner. When the owner reverses that answer to an option that
+lends no account, the hub takes the account back as `hub run access --revoke` does: the run and its chain stop
+running as the owner and their hub leases end.
 
 An admin of the run's project (the admin role on it, or a hub admin holding a grant on it) may answer another member's
 request too, with the value alone: `as_me`, `both` and `found` lend the dispatcher's own account or secret, which are

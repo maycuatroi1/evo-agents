@@ -119,6 +119,7 @@ async def answer_decision(conn: AsyncConnection, run: AgentRun, body: OpsDecisio
         row.plan_id,
         handle=run.profile.handle,
         orchestrator_run=run.run_id,
+        owner=await orchestrator.machine_person(conn, run.principal.user_id),
         option=body.option,
         text=text,
         reason=body.reason,
