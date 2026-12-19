@@ -1645,7 +1645,7 @@ def test_decision_list_and_show_render_the_current_child_run_once(monkeypatch, c
         assert listed.count(f"run #{run_id}") == 1 and "run #7" not in listed.split("\n", 2)[2]
         shown = decisions_shown(monkeypatch, capsys, tmp_path, None, wait)
         assert next(line for line in shown.splitlines() if "waits on" in line).split(None, 2)[2] == (
-            f"run #{run_id} of @ea-reviewer, running"
+            f"run #{run_id}, running"
         )
         assert f"`evo-agents hub run show {run_id} --project demo`" in shown
 
@@ -1675,4 +1675,6 @@ def test_decision_show_of_a_wait_offers_the_early_answer_only_as_a_choice(monkey
             delivered_at=None,
         ),
     )
-    assert "The hub answers it" not in closed
+    assert "The hub answers it" not in closed and "waits on" not in closed and "run #21" not in closed
+    opened = decisions_shown(monkeypatch, capsys, tmp_path, None, a_wait(5))
+    assert "ea-reviewer" not in opened.split("Question:")[0]

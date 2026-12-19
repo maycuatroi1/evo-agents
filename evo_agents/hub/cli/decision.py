@@ -287,11 +287,10 @@ def answer_lines(decision: dict) -> list[tuple[str, str]]:
 
 def wait_lines(decision: dict) -> list[tuple[str, str]]:
     lines = []
-    child = child_run(decision)
+    child = child_run(decision) if decision["state"] == "open" and is_wait(decision) else None
     if child is not None:
         state = f", {child['state']}" if child["state"] else ""
-        agent = f" of @{child['handle']}" if child["handle"] else ""
-        lines.append(("waits on", f"run #{child['id']}{agent}{state}"))
+        lines.append(("waits on", f"run #{child['id']}{state}"))
     if decision.get("wake_on"):
         on = decision["wake_on"]
         contains = (
