@@ -13,6 +13,7 @@ from evo_agents.hub import author, chat_runs
 from evo_agents.hub.outputs import CDN_HOSTS
 from evo_agents.hub.runs import core as runs
 from evo_agents.worker import gitops
+from evo_agents.worker.runner import push
 from evo_agents.worker.runner.branch_work import BRANCH_BACK_PROMPT
 from tests.worker.test_plan_runs import (
     PLAN,
@@ -160,8 +161,8 @@ def test_the_next_chat_run_goes_on_in_the_worktrees_and_session_of_the_run_befor
     looked = [entry for entry in machine.commands() if entry["run"] == later][0]["stdout"].splitlines()
     assert looked == [str(directory.resolve()), str(later), "one"]
     assert machine.origin("alpha", "log", "--format=%s", branch).splitlines() == [
-        f"run #{later}: {hub.runs[later]['spec']['title']}",
-        f"run #{first}: {hub.runs[first]['spec']['title']}",
+        f"run #{later}: {push.CHAT_SUBJECT}",
+        f"run #{first}: {push.CHAT_SUBJECT}",
         "first commit",
     ]
     assert [item[0] for item in pulls(hub)] == [first, later]

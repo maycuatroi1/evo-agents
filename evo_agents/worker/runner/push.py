@@ -13,12 +13,14 @@ from evo_agents.worker.runner.common import HARD_STOP_TRIES, log, wait_or
 if TYPE_CHECKING:
     from evo_agents.worker.runner.context import Run
 
+CHAT_SUBJECT = "commit what the agent left in a chat run"
 MAX_LEFT_OUT_NAMED = 20
 MAX_LEFT_OUT_LISTED = 200
 
 
 async def commit(run: Run, path: Path, repo: str | None = None) -> bool:
-    message = f"run #{run.id}: {run.title}"
+    subject = CHAT_SUBJECT if run.spec.get("kind") == "chat" else run.title
+    message = f"run #{run.id}: {subject}"
     author = authorship.agent_author(run.spec, authorship.hub_url(run))
     full = authorship.commit_message(run.spec, message)
     committed = await gitops.commit_run(path, full, author=author.flag if author else None)
