@@ -24,6 +24,7 @@ log = logging.getLogger("evo_agents.hub.server.decisions")
 
 VIA = "autopilot"
 NEVER = (*autonomy.AUTOPILOT_NEVER, *runs.HUB_DECISION_CATEGORIES)
+AUTOPILOT_OWNER_ONLY = ("product_scope",)
 
 
 def settings(policy: dict) -> tuple[int | None, list[str]]:
@@ -49,6 +50,7 @@ def qualifies(row, categories: list[str]) -> bool:
         and bool((row.undo or "").strip())
         and row.credential_request is None
         and row.approval is None
+        and row.owner_only in (None, *AUTOPILOT_OWNER_ONLY)
         and recommended(row.options) is not None
     )
 
@@ -71,7 +73,9 @@ async def autopilot_pass(engine: AsyncEngine, batch: int) -> int:
             minutes, categories = settings(await effective_policy(conn, project_id))
             if minutes is None or not categories:
                 continue
-            due = await repository.autopilot_due(conn, project_id, categories, minutes, NEVER, batch)
+            due = await repository.autopilot_due(
+                conn, project_id, categories, minutes, NEVER, AUTOPILOT_OWNER_ONLY, batch
+            )
         for row in due:
             async with UnitOfWork(engine) as conn:
                 if await answer_by_autopilot(conn, row.id, row.project_id, row.plan_id, minutes, categories):

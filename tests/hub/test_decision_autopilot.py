@@ -9,7 +9,9 @@ if not pg.DSN:
 
 from sqlalchemy import func, select, update
 
+from evo_agents.hub import decision_asks
 from evo_agents.hub.runs import core as runs
+from evo_agents.hub.server.decisions.service.autopilot import AUTOPILOT_OWNER_ONLY
 from evo_agents.hub.tables import core as tables
 from tests.hub.live import sql
 from tests.hub.test_plan_runs import (
@@ -176,6 +178,30 @@ def test_irreversible_unrecommended_or_class_decisions_are_never_answered(client
             f"/v1/projects/{PROJECT}/policy", json={"policy": {"decisions": decisions}}, headers=hub["admin"]
         )
         assert response.status_code == 422, response.text
+
+
+def test_owner_only_decisions_but_product_scope_are_never_answered(client, hub, hub_db):  # noqa: F811
+    policy(client, hub, {"autopilot": {"after_minutes": 30}})
+    worker, run_id = running(client, hub)
+    reasons = [reason for reason in decision_asks.OWNER_ONLY_REASONS if reason not in AUTOPILOT_OWNER_ONLY]
+    assert "reach" in reasons and "product_scope" not in reasons
+    left = [ask(client, worker, run_id, owner_only=reason) for reason in reasons if reason != "card"]
+    left.append(ask(client, worker, run_id))
+    answered = [ask(client, worker, run_id), ask(client, worker, run_id)]
+    d = tables.decisions
+    sql(hub_db, update(d).values(owner_only="card").where(d.c.id == left[-1]["id"]))
+    sql(hub_db, update(d).values(owner_only=None).where(d.c.id == answered[1]["id"]))
+    moved(client, worker, run_id, "waiting")
+    for asked in [*left, *answered]:
+        asked_ago(hub_db, asked["id"], timedelta(hours=2))
+    recover(client)
+    for asked in left:
+        found = decision(client, hub["owner"], asked["id"])
+        assert (found["state"], found["answered_via"]) == ("open", None), found["owner_only"]
+    for asked in answered:
+        found = decision(client, hub["owner"], asked["id"])
+        assert (found["state"], found["answer_option"], found["answered_via"]) == ("answered", "postgres", "autopilot")
+    assert len(audits(hub_db, "decision.answer")) == 2
 
 
 def test_project_without_autopilot_waits_for_a_person(client, hub, hub_db):  # noqa: F811
