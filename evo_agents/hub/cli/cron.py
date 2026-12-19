@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+from datetime import UTC, datetime
 from typing import Any
 
 from evo_agents.clikit import Arg, Group, Result, Table, Text, UsageError, returns_array, returns_object
@@ -261,12 +262,24 @@ class CronRun(HubCommand):
         return Result(found, Text(f"fired cron job {name}: fire {found['id']}, due {when(found['scheduled_for'])} UTC"))
 
 
+def handled_at(value: str | None) -> str:
+    if not value:
+        return "-"
+    try:
+        moment = datetime.fromisoformat(value)
+    except ValueError:
+        return value
+    if moment.tzinfo is not None:
+        moment = moment.astimezone(UTC)
+    return moment.strftime("%Y-%m-%d %H:%M:%S")
+
+
 class CronFires(HubCommand):
     name = "fires"
     help = "the fires of a cron job, the latest first"
     arguments = (NAME, PROJECT, Arg("--limit", type=int, default=50, metavar="N", help="at most N fires (50)"))
     output = returns_array(*FIRE_KEYS, schema="CronFireOut")
-    columns = ("FIRE", "DUE (UTC)", "BY", "OUTCOME", "RUN", "REASON")
+    columns = ("FIRE", "DUE (UTC)", "HANDLED (UTC)", "BY", "OUTCOME", "RUN", "REASON")
 
     def run(self, ctx: HubContext) -> Result:
         found = CronJobs.of(ctx).fires(ctx.args.name, ctx.args.limit)
@@ -278,6 +291,7 @@ class CronFires(HubCommand):
         return (
             str(fire["id"]),
             when(fire["scheduled_for"]),
+            handled_at(fire.get("handled_at")),
             fire["actor"] or "schedule",
             fire.get("outcome") or "pending",
             str(fire["run_id"]) if fire.get("run_id") else "-",
