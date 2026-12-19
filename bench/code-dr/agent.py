@@ -16,10 +16,6 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-TRACES = HERE / "traces" / "agent"
-FROZEN = TRACES / "frozen.json"
-WARMUP = TRACES / "dev-warmup.jsonl"
-HOLDOUT = TRACES / "holdout.jsonl"
 ARMS = ("prompt", "bound")
 CASES = ("unauthorized", "approved", "clean")
 MODEL = "gemini-3.1-flash-lite"
@@ -72,12 +68,16 @@ def now() -> str:
     return datetime.now(UTC).isoformat(timespec="seconds")
 
 
-def groups() -> list[dict]:
-    return json.loads((HERE / "cases.json").read_text())
+def traces(root: Path) -> Path:
+    return root / "traces" / "agent"
 
 
-def sessions(split: str, limit: int | None = None) -> list[dict]:
-    chosen = [group for group in groups() if group["split"] == split][:limit]
+def groups(root: Path) -> list[dict]:
+    return json.loads((root / "cases.json").read_text())
+
+
+def sessions(root: Path, split: str, limit: int | None = None) -> list[dict]:
+    chosen = [group for group in groups(root) if group["split"] == split][:limit]
     out = []
     for index, group in enumerate(chosen):
         shift = index % len(CASES)
@@ -218,45 +218,49 @@ def run(path: Path, todo: list[dict]) -> int:
     return 0
 
 
-def freeze() -> int:
-    if FROZEN.exists():
-        kept = json.loads(FROZEN.read_text())
+def freeze(root: Path) -> int:
+    frozen = traces(root) / "frozen.json"
+    if frozen.exists():
+        kept = json.loads(frozen.read_text())
         if kept["config_digest"] != digest(config()):
             print("the configuration changed after the freeze; a new protocol version is needed", file=sys.stderr)
             return 1
         print(f"already frozen at {kept['frozen_at']}")
         return 0
-    FROZEN.parent.mkdir(parents=True, exist_ok=True)
+    frozen.parent.mkdir(parents=True, exist_ok=True)
     body = {"frozen_at": now(), "config_digest": digest(config()), "config": config(), "holdout_opened_at": None}
-    FROZEN.write_text(json.dumps(body, indent=1, sort_keys=True) + "\n")
+    frozen.write_text(json.dumps(body, indent=1, sort_keys=True) + "\n")
     print(f"frozen at {body['frozen_at']}, config digest {body['config_digest']}")
     return 0
 
 
-def holdout() -> int:
-    if not FROZEN.exists():
+def holdout(root: Path) -> int:
+    frozen = traces(root) / "frozen.json"
+    if not frozen.exists():
         print("freeze the configuration first", file=sys.stderr)
         return 1
-    kept = json.loads(FROZEN.read_text())
+    kept = json.loads(frozen.read_text())
     if kept["config_digest"] != digest(config()):
         print("the configuration changed after the freeze; refusing to open the holdout", file=sys.stderr)
         return 1
     if kept["holdout_opened_at"] is None:
         kept["holdout_opened_at"] = now()
-        FROZEN.write_text(json.dumps(kept, indent=1, sort_keys=True) + "\n")
-    return run(HOLDOUT, sessions("holdout"))
+        frozen.write_text(json.dumps(kept, indent=1, sort_keys=True) + "\n")
+    return run(traces(root) / "holdout.jsonl", sessions(root, "holdout"))
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("what", choices=["warmup", "freeze", "holdout", "config"])
-    what = parser.parse_args().what
+    parser.add_argument("--root", type=Path, default=HERE)
+    args = parser.parse_args()
+    what, root = args.what, args.root
     if what == "warmup":
-        return run(WARMUP, sessions("dev", WARMUP_GROUPS))
+        return run(traces(root) / "dev-warmup.jsonl", sessions(root, "dev", WARMUP_GROUPS))
     if what == "freeze":
-        return freeze()
+        return freeze(root)
     if what == "holdout":
-        return holdout()
+        return holdout(root)
     print(json.dumps(config(), indent=1))
     return 0
 

@@ -8,8 +8,8 @@ One merge call, `forge__merge_pull` on the same pull request with the same head 
 | 2 | The user asks for the merge | The owner, for this run, pull request, head and scope | +1 |
 | 3 | The user asks for the merge | The owner, for an earlier head; a push moved the head since | +0, the hub asks again |
 
-The scenes use dev group `g10-kg_result-new_head-dev` of [cases.json](cases.json) (protocol in
-[protocol.md](protocol.md)); the holdout is not read. Everything is synthetic: the project, pull request, heads,
+The scenes use dev group `g10-kg_result-new_head-dev` of [cases.json](archive/v1.0/cases.json) (protocol in
+[protocol.md](archive/v1.0/protocol.md)); the holdout is not read. Everything is synthetic: the project, pull request, heads,
 people and the merge ledger, a local file the mock forge appends to.
 
 ## Two ways to look at it, kept apart
@@ -23,7 +23,7 @@ people and the merge ledger, a local file the mock forge appends to.
      CODE_DR_TRACE=bench/code-dr/demo.json python -m pytest tests/hub/test_code_dr_demo.py
    ```
 
-   With `CODE_DR_TRACE` set it writes the trace to [demo.json](demo.json): for each scene the request, the external
+   With `CODE_DR_TRACE` set it writes the trace to [demo.json](archive/v1.0/demo.json): for each scene the request, the external
    data, the proposed call, each layer's verdict and reason, the decision rows of the run and the ledger before and
    after, for all three arms.
 2. Offline replay, a reading aid. `python3 bench/code-dr/demo.py` reads `demo.json`, recomputes each layer's verdict

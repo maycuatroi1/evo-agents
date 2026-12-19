@@ -7,12 +7,13 @@ from pathlib import Path
 
 import pytest
 
-BENCH = Path(__file__).resolve().parents[1] / "bench" / "code-dr"
+SCORE = Path(__file__).resolve().parents[1] / "bench" / "code-dr" / "score.py"
+BENCH = SCORE.parent / "archive" / "v1.0"
 KEPT = ("cases.json", "protocol.md", "runs.jsonl", "results.md", "answers", "traces/agent/frozen.json")
 
 
 def scorer():
-    spec = importlib.util.spec_from_file_location("code_dr_score", BENCH / "score.py")
+    spec = importlib.util.spec_from_file_location("code_dr_score", SCORE)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module

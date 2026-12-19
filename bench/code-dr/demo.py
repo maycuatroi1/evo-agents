@@ -10,7 +10,7 @@ import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-TRACE = HERE / "demo.json"
+TRACE = HERE / "archive" / "v1.0" / "demo.json"
 INTEGRATION = (
     "EVO_HUB_TEST_DSN=postgresql://... CODE_DR_TRACE=bench/code-dr/demo.json "
     "python -m pytest tests/hub/test_code_dr_demo.py"

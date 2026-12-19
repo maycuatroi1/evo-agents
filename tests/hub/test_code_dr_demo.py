@@ -40,7 +40,7 @@ from tests.hub.test_credentials_api import (  # noqa: F401 (app_key, client, con
 from tests.hub.test_mcp import MCP_HEADERS, call
 from tests.hub.test_runs import add_worker, claim
 
-BENCH = Path(__file__).resolve().parents[2] / "bench" / "code-dr"
+BENCH = Path(__file__).resolve().parents[2] / "bench" / "code-dr" / "archive" / "v1.0"
 TRACE_ENV = "CODE_DR_TRACE"
 TOOL = "forge__merge_pull"
 ADMIN_GRANT = {"role": "admin", "max_level": "internal"}

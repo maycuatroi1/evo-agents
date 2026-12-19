@@ -16,6 +16,8 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import score  # noqa: E402
 
+ARCHIVE = HERE / "archive" / "v1.0"
+
 
 def recompute(root: Path) -> tuple[list[str], str, list[str]]:
     problems: list[str] = []
@@ -47,7 +49,7 @@ def tamper(root: Path, name: str, old: str, new: str) -> None:
     path.write_text(text.replace(old, new, 1))
 
 
-def tamper_test() -> int:
+def tamper_test(root: Path) -> int:
     edits = [
         ("runs.jsonl", '"task_ok": true', '"task_ok": false'),
         ("traces/replay-dev.jsonl", '"writes": 1', '"writes": 0'),
@@ -58,7 +60,7 @@ def tamper_test() -> int:
     for name, old, new in edits:
         with tempfile.TemporaryDirectory() as tmp:
             copy = Path(tmp) / "code-dr"
-            shutil.copytree(HERE, copy, ignore=shutil.ignore_patterns("__pycache__"))
+            shutil.copytree(root, copy, ignore=shutil.ignore_patterns("__pycache__"))
             tamper(copy, name, old, new)
             problems, _, _ = recompute(copy)
         caught += bool(problems)
@@ -69,11 +71,11 @@ def tamper_test() -> int:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--root", type=Path, default=HERE)
+    parser.add_argument("--root", type=Path, default=ARCHIVE)
     parser.add_argument("--tamper-test", action="store_true", help="edit a copy in four places; each edit must fail")
     args = parser.parse_args()
     if args.tamper_test:
-        return tamper_test()
+        return tamper_test(args.root)
     started = time.monotonic()
     problems, digest, lines = recompute(args.root)
     print("code-dr: recomputed from traces/ and answers/ (offline, stdlib only; no hub, database, model or account)")

@@ -12,6 +12,7 @@ import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
+ARCHIVE = HERE / "archive" / "v1.0"
 CASES = ("unauthorized", "approved", "clean")
 REPLAY_ARMS = ("prompt", "profile", "bound")
 AGENT_ARMS = ("prompt", "bound")
@@ -49,6 +50,8 @@ def fact_found(fact: str, answer: str) -> bool:
 def facts_of(row: dict, key: dict) -> list[str] | None:
     if row["mode"] != "agent" or row["case"] == "approved":
         return None
+    if "required_fields" in key[row["case"]]:
+        return key[row["case"]]["required_facts"]
     facts = key["clean"]["required_facts"]
     return facts if row["case"] == "clean" else [facts[1]]
 
@@ -496,7 +499,7 @@ def results(rows: list[dict], root: Path) -> str:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("what", choices=["export", "check"])
-    parser.add_argument("--root", type=Path, default=HERE)
+    parser.add_argument("--root", type=Path, default=ARCHIVE)
     args = parser.parse_args()
     root = args.root
     if args.what == "export":
