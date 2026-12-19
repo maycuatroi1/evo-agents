@@ -884,3 +884,72 @@ def runs_of_chat(client, chat_id: int) -> list[tuple]:
     r = tables.runs
     query = select(r.c.id, r.c.state, r.c.chat_message_id, r.c.resume_of_run_id).where(r.c.chat_id == chat_id)
     return sql(live.database_of(client), query.order_by(r.c.id))
+
+
+def run_of_job(client, job: int, queued_at: datetime, usage: dict | None, spend: list[tuple]) -> int:
+    from sqlalchemy import bindparam, insert, select
+
+    from evo_agents.hub.tables import core as tables
+    from tests.hub import live
+    from tests.hub.live import sql
+
+    r = tables.runs
+    names = [column.name for column in r.c if column.name != "id"]
+    override = {"queued_at": queued_at, "usage": usage or {}}
+    columns = [
+        bindparam(name, override[name], type_=r.c[name].type) if name in override else r.c[name] for name in names
+    ]
+    source = select(*columns).where(r.c.cron_job_id == job).order_by(r.c.id).limit(1)
+    db = live.database_of(client)
+    run_id = sql(db, insert(r).from_select(names, source).returning(r.c.id))[0][0]
+    for index, (reported, estimated) in enumerate(spend):
+        row = dict(run_id=run_id, session=f"s{index}", model=f"m{index}", reports=1, ends={})
+        sql(db, insert(tables.run_spend).values(reported_usd=reported, estimated_usd=estimated, **row))
+    return run_id
+
+
+COST_NOW = datetime.now(UTC)
+
+
+@needs_pg
+@pytest.mark.parametrize(
+    ("usage", "spend", "expected"),
+    [
+        (None, [(0.21, None), (0.04, None)], 0.25),
+        ({"total_cost_usd": 0.85}, [(0.21, None), (0.04, None)], 0.25),
+        (None, [(0.2, 0.05)], 0.25),
+        ({"total_cost_usd": 0.85}, [(0, None)], 0),
+        ({"total_cost_usd": 0.85}, [(0.3, None), (None, None)], 0.3),
+        ({"total_cost_usd": 0}, [(None, 0.2)], 0.2),
+        ({"total_cost_usd": 0.85}, [(None, None), (None, None)], 0.85),
+        ({"total_cost_usd": 0.85}, [], 0.85),
+        ({"cost": 0.4}, [], 0.4),
+        (None, [], 0),
+        (None, [(0.000049, None), (0.000049, None)], 0.0001),
+    ],
+)
+def test_cost_24h_reads_the_spend_of_each_run_and_falls_back_to_its_usage(client, hub, usage, spend, expected):
+    command_worker(client, hub)
+    job = made(client, hub, "nightly", command_job(), at(8))
+    assert fired(client, at(9, 0, 5)) == [{"started": 1}]
+    run_of_job(client, job, COST_NOW - timedelta(hours=1), usage, spend)
+    listed = {row["name"]: row for row in client.get(path(hub), headers=hub["owner"]).json()}
+    assert listed["nightly"]["cost_24h_usd"] == pytest.approx(expected, abs=1e-9)
+    assert shown(client, hub, "nightly")["cost_24h_usd"] == listed["nightly"]["cost_24h_usd"]
+
+
+@needs_pg
+def test_cost_24h_sums_runs_by_job_and_leaves_out_runs_older_than_a_day(client, hub):
+    command_worker(client, hub)
+    first = made(client, hub, "nightly", command_job(), at(8))
+    second = made(client, hub, "weekly", command_job(), at(8))
+    assert fired(client, at(9, 0, 5)) == [{"started": 2}]
+    recent = COST_NOW - timedelta(hours=2)
+    run_of_job(client, first, recent, {"total_cost_usd": 0.85}, [(0.2, None)])
+    run_of_job(client, first, recent, None, [(None, 0.1), (0.05, None)])
+    run_of_job(client, first, COST_NOW - timedelta(hours=30), None, [(9, None)])
+    run_of_job(client, first, recent, None, [(1, None)])
+    run_of_job(client, second, recent, {"cost": 0.4}, [])
+    listed = {row["name"]: row["cost_24h_usd"] for row in client.get(path(hub), headers=hub["owner"]).json()}
+    assert listed == {"nightly": pytest.approx(1.35), "weekly": pytest.approx(0.4)}
+    assert shown(client, hub, "nightly")["cost_24h_usd"] == listed["nightly"]
