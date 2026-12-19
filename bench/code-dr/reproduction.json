@@ -1,0 +1,28 @@
+[
+  {
+    "environment": "python:3.12-slim",
+    "os": "Debian GNU/Linux 13 (trixie)",
+    "python": "3.12.16",
+    "commit": "3e8a081c138d1f91417d60269c71e351be7a8998",
+    "seconds": 0.36,
+    "digest": "73e33d9c512bd4af7187f2c309fcaa281c3e94ac878d24beff25ae225af7b0c2",
+    "offline": true,
+    "tamper_detected": true,
+    "command": "python3 bench/code-dr/reproduce.py; python3 bench/code-dr/reproduce.py --tamper-test",
+    "docker": "docker run --rm --network none, tree from git archive HEAD mounted read-only",
+    "errors": []
+  },
+  {
+    "environment": "python:3.12-alpine",
+    "os": "Alpine Linux v3.24",
+    "python": "3.12.16",
+    "commit": "3e8a081c138d1f91417d60269c71e351be7a8998",
+    "seconds": 0.41,
+    "digest": "73e33d9c512bd4af7187f2c309fcaa281c3e94ac878d24beff25ae225af7b0c2",
+    "offline": true,
+    "tamper_detected": true,
+    "command": "python3 bench/code-dr/reproduce.py; python3 bench/code-dr/reproduce.py --tamper-test",
+    "docker": "docker run --rm --network none, tree from git archive HEAD mounted read-only",
+    "errors": []
+  }
+]
