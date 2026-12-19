@@ -340,7 +340,7 @@ def test_top_matches_is_a_walk_key_of_0_to_20():
 CHAT = '["chat:41"]'
 
 
-def walk_rows(seed: int = 3) -> tuple:
+def walk_rows(seed: int = 3, sources: tuple[str, ...] = ("lumen",)) -> tuple:
     import random
 
     rnd = random.Random(seed)
@@ -349,11 +349,13 @@ def walk_rows(seed: int = 3) -> tuple:
         return (row_lvl if rnd.random() < 0.08 else 0, 0, "U", aud if aud else (CHAT if rnd.random() < 0.05 else None))
 
     nodes, edges = [], []
-    docs = [f"lumen:file:docs/n{i:03d}.md" for i in range(300)]
+    docs = [f"{sources[i % len(sources)]}:file:docs/n{i:03d}.md" for i in range(300)]
     entities = [f"entity:Concept:c{i:02d}" for i in range(30)]
     for nid in docs + entities:
         lvl, loc, integrity, aud = label(1)
         props = {"deprecated": {"reason": "old"}} if rnd.random() < 0.03 else {}
+        if len(sources) > 1 and ppr.is_entity(nid) and int(nid[-2:]) % 2 == 0:
+            props["repo"] = sources[0]
         kind = "Concept" if ppr.is_entity(nid) else "File"
         nodes.append(
             (nid, kind, nid.rsplit("/", 1)[-1], json.dumps(props), "parsed", 1.0, lvl, loc, integrity, "[]", aud, None)
@@ -473,6 +475,107 @@ def test_the_array_walk_orders_as_the_loop_and_hides_what_it_hides(monkeypatch):
                 reached += len(set(scores) - {i for i, _ in scored})
     assert reached > 1000
     assert np is not None
+
+
+SCOPES = (("lumen", "northwind"), ("lumen",), ("nowhere",), ())
+
+
+def scoped_readers(view_of, snap):
+    from evo_agents.kg.graph.scope import GraphScope
+
+    out = []
+    for sources in SCOPES:
+        for clearance, audience, deprecated in (
+            ((2, 0), frozenset({"chat:41"}), False),
+            ((1, 0), frozenset({"chat:41"}), False),
+            ((0, 0), frozenset(), False),
+            ((0, 0), frozenset({"chat:41"}), True),
+        ):
+            view = view_of(snap)
+            asked = Visibility(clearance=clearance, audience=audience).asking(
+                deprecated=deprecated, scope=GraphScope("g", sources)
+            )
+            out.append((sources, view, asked.reading(view)))
+    return out
+
+
+def scoped_walk_snapshot():
+    from evo_agents.kg.snapshot.core import Snapshot, StoreRows
+
+    nodes, edges = walk_rows(sources=("lumen", "northwind", "lumen", "elsewhere"))
+    return Snapshot.from_stored(StoreRows("sha256:w", nodes, edges, (), {}, ((2, 0), frozenset({"chat:41"}))))
+
+
+def check_scoped_walks(snap, readers, monkeypatch, sees):
+    from evo_agents.kg.snapshot import walk as snapshot_walk
+
+    questions = walk_questions(snap, count=24)
+    fast = {}
+    for r, (_, view, visibility) in enumerate(readers):
+        for w, walk in enumerate(WALKS):
+            for q, scored in enumerate(questions):
+                fast[r, w, q] = (
+                    ppr.order(view, scored, walk, visibility),
+                    ppr.run(view, dict(ppr._rels(scored)), walk, visibility),
+                )
+    monkeypatch.setattr(snapshot_walk, "_np", None)
+    reached = 0
+    for r, (sources, view, visibility) in enumerate(readers):
+        reference = sees(r)
+        for w, walk in enumerate(WALKS):
+            for q, scored in enumerate(questions):
+                order, scores = fast[r, w, q]
+                loop = ppr.run(reference, dict(ppr._rels(scored)), walk, visibility)
+                assert same_but_ties(order, ppr.order(reference, scored, walk, visibility), loop), (r, w, q)
+                assert scores.keys() == loop.keys(), (r, w, q)
+                assert [scores[k] for k in loop] == pytest.approx([loop[k] for k in loop], abs=ppr.TOL)
+                assert all(visibility.seen(n) for n in view.nodes(scores).values())
+                reached += len(set(scores) - {i for i, _ in scored})
+        if not sources:
+            assert not any(fast[r, w, q][1] for w in range(len(WALKS)) for q in range(len(questions)))
+    assert reached > 200
+
+
+def test_a_scoped_reader_walks_the_arrays_as_the_loop_does(monkeypatch):
+    pytest.importorskip("numpy")
+    from evo_agents.kg.snapshot import walk as snapshot_walk
+
+    snap = scoped_walk_snapshot()
+    assert snap.walk is not None
+    readers = scoped_readers(lambda s: s.view(), snap)
+    assert any(view.ceiling is None for _, view, _ in readers)
+    for _, view, visibility in readers:
+        assert snapshot_walk.graph_for(view, visibility) is not None
+    check_scoped_walks(snap, readers, monkeypatch, lambda r: readers[r][1])
+
+
+def test_a_scoped_reader_of_a_build_file_walks_as_the_loop_does(tmp_path, monkeypatch):
+    pytest.importorskip("evo_kgcore")
+    pytest.importorskip("numpy")
+    from evo_agents.kg.buildfile.view import BuildFile
+    from evo_agents.kg.buildfile.write import write
+    from evo_agents.kg.snapshot.core import StoreRows
+
+    snap = scoped_walk_snapshot()
+    nodes, edges = walk_rows(sources=("lumen", "northwind", "lumen", "elsewhere"))
+    rows = StoreRows("sha256:w", nodes, edges, (), {}, ((2, 0), frozenset({"chat:41"})))
+    opened = BuildFile.open(write(rows, tmp_path))
+    readers = scoped_readers(lambda s: opened.view(), snap)
+    for _, view, visibility in readers:
+        assert view._walk_sight(visibility) is not None
+    check_scoped_walks(snap, readers, monkeypatch, lambda r: scoped_readers(lambda s: s.view(), snap)[r][1])
+
+
+def test_a_scoped_walk_scores_nothing_outside_the_scope():
+    pytest.importorskip("numpy")
+    snap = scoped_walk_snapshot()
+    (_, view, visibility) = next(r for r in scoped_readers(lambda s: s.view(), snap) if r[0] == ("lumen",))
+    docs = [i for i in snap.ids if not ppr.is_entity(i)]
+    scored = {i: 1.0 / (k + 1) for k, i in enumerate(docs[::7][:20])}
+    scores = ppr.run(view, scored, ppr.Walk(), visibility)
+    assert scores
+    assert all(i.startswith("lumen:") for i in scores if not ppr.is_entity(i))
+    assert not {i for i in scored if not i.startswith("lumen:")} & set(scores)
 
 
 def test_a_reader_the_arrays_cannot_stand_for_walks_with_the_loop():

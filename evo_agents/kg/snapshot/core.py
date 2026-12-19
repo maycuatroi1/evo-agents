@@ -845,6 +845,17 @@ class SnapshotView(snapshot_text.TextReads):
     def walk_run(self, base: dict[str, float], walk, visibility) -> dict[str, float] | None:
         return snapshot_walk.run(self, base, walk, visibility)
 
+    def walk_scope(self, scope) -> tuple:
+        held = self.snap.__dict__.setdefault("_walk_scopes", {})
+        key = (scope.sources, self.reader)
+        found = held.get(key)
+        if found is None:
+            if len(held) >= snapshot_walk.SCOPES_HELD:
+                held.clear()
+            repos = (n["props"].get("repo") for n in self.snap.nodes)
+            found = held[key] = snapshot_walk.scope_arrays(scope, self.snap.ids, repos)
+        return found
+
     def walk_edge(self, number: int) -> dict | None:
         if not self.sight.sees[self.sight.policies.edge[number]]:
             return None

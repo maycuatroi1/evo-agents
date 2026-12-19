@@ -49,6 +49,10 @@ class GraphScope:
             return True
         return self.holds_id(node["id"])
 
+    def membership(self, ids, repos) -> tuple[list[bool], list[bool]]:
+        by_id = [self.holds_id(i) for i in ids]
+        return [h or self._named(r) for h, r in zip(by_id, repos, strict=True)], by_id
+
     def holds(self, element: dict) -> bool:
         if "src" in element and "dst" in element:
             return self.holds_id(element["src"]) and self.holds_id(element["dst"])

@@ -14,6 +14,7 @@ except ImportError:
     _np = None
 
 SLACK = 8
+SCOPES_HELD = 8
 
 
 def deprecated(x: dict) -> bool:
@@ -202,16 +203,31 @@ def carried(old: WalkGraph | None, carry, read: list[dict], held: list[dict], sr
     return WalkGraph(start, other, edge, weight, conf, coded, node_dep, edge_dep)
 
 
+def scope_arrays(scope, ids, repos) -> tuple:
+    np = _np
+    assert np is not None
+    nodes, held = scope.membership(ids, repos)
+    return np.array(nodes, dtype=bool), np.array(held, dtype=bool)
+
+
+def scope_edges(held, src, dst):
+    return held[_ints(src)] & held[_ints(dst)]
+
+
 def graph_for(store, visibility) -> WalkGraph | None:
-    if _np is None or visibility.scope is not None:
+    if _np is None:
         return None
     graph = getattr(getattr(store, "snap", None), "walk", None)
     if graph is None:
         return None
     if visibility.sees_all:
-        return graph
-    if visibility.clearance is None or store.reader != visibility.audience or store.ceiling is None:
+        return graph if visibility.scope is None else None
+    if visibility.clearance is None or store.reader != visibility.audience:
         return None
+    if visibility.scope is not None and not hasattr(store, "walk_scope"):
+        return None
+    if store.ceiling is None:
+        return graph if visibility.scope is not None else None
     return graph if tuple(store.ceiling) == tuple(visibility.clearance) else None
 
 
@@ -220,7 +236,8 @@ def masks(store, graph: WalkGraph, visibility) -> tuple:
     assert np is not None
     sight = store.sight
     ceiling = None if visibility.sees_all else tuple(visibility.clearance)
-    key = (ceiling, visibility.deprecated, store.ceiling)
+    scope = visibility.scope
+    key = (ceiling, visibility.deprecated, store.ceiling, None if scope is None else scope.sources)
     held = sight.__dict__.setdefault("_walk_masks", {})
     found = held.get(key)
     if found is None:
@@ -236,6 +253,10 @@ def masks(store, graph: WalkGraph, visibility) -> tuple:
         if not visibility.deprecated:
             node_ok &= ~graph.node_dep
             edge_ok &= ~graph.edge_dep
+        if scope is not None:
+            in_scope, held_ids = store.walk_scope(scope)
+            node_ok &= in_scope
+            edge_ok &= scope_edges(held_ids, store.snap.src, store.snap.dst)
         if len(held) >= 16:
             held.clear()
         found = held[key] = (node_ok, edge_ok, listed)
