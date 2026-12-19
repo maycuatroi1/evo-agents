@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import http.client
 import json
+import shlex
 import sys
 import time
 import urllib.error
@@ -190,9 +191,20 @@ def follow(
         if received:
             tries = 0
         if tries >= RECONNECTS:
+            resume = " ".join(
+                [
+                    "evo-agents hub run logs",
+                    str(run_id),
+                    "--project",
+                    shlex.quote(project),
+                    "--after",
+                    str(last),
+                    *(f"--kind {kind}" for kind in sorted(kinds)),
+                ]
+            )
             raise HubError(
                 f"the stream of run {run_id} stopped {tries + 1} times in a row without bringing anything ({reason}); "
-                f"`evo-agents hub run logs {run_id} --after {last}` reads what came since"
+                f"`{resume}` reads what came since"
             )
         delay = BACKOFF_SECONDS[min(tries, len(BACKOFF_SECONDS) - 1)]
         tries += 1

@@ -298,7 +298,45 @@ def test_follow_gives_up_after_tries_in_a_row_that_bring_nothing():
     with pytest.raises(HubError) as raised:
         run_follow(FakeStreams(sse(chunk(1)), *down))
     assert "stopped 6 times in a row without bringing anything" in str(raised.value)
-    assert "`evo-agents hub run logs 12 --after 1` reads what came since" in str(raised.value)
+    assert "`evo-agents hub run logs 12 --project demo --after 1` reads what came since" in str(raised.value)
+
+
+def give_up_hint(project: str, kinds=frozenset(), first=None) -> str:
+    down = [Unreachable("cannot reach https://hub.example.org: refused", refused=True)] * (events.RECONNECTS + 1)
+    with pytest.raises(HubError) as raised:
+        follow(
+            Hub(HUB_URL, "evh_test"),
+            project,
+            12,
+            opener=FakeStreams(first or sse(chunk(1)), *down),
+            kinds=kinds,
+            sleep=lambda _: None,
+            warn=lambda _: None,
+        )
+    return str(raised.value).split("`")[1]
+
+
+@pytest.mark.parametrize("project", ["demo", "other-project"])
+def test_the_resume_hint_names_the_project_the_command_used(project):
+    assert give_up_hint(project) == f"evo-agents hub run logs 12 --project {project} --after 1"
+
+
+def test_the_resume_hint_keeps_every_kind_in_a_stable_order():
+    kinds = frozenset({"tool_call", "agent_message_chunk", "system"})
+    assert give_up_hint("demo", kinds) == (
+        "evo-agents hub run logs 12 --project demo --after 1 --kind agent_message_chunk --kind system --kind tool_call"
+    )
+
+
+def test_the_resume_hint_after_the_last_event_the_filter_hid():
+    first = sse(chunk(1), chunk(2, "system"))
+    hint = give_up_hint("demo", frozenset({"agent_message_chunk"}), first)
+    assert hint == "evo-agents hub run logs 12 --project demo --after 2 --kind agent_message_chunk"
+
+
+def test_the_resume_hint_carries_no_url_or_token():
+    hint = give_up_hint("demo", frozenset({"system"}))
+    assert "https://" not in hint and "evh_test" not in hint
 
 
 def test_follow_counts_again_after_a_stream_that_brought_a_ping():
