@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import re
-from datetime import datetime
+from datetime import datetime, timedelta
 
 FULL_SHA = re.compile(r"([0-9a-f]{40}|[0-9a-f]{64})")
 MIN_SHORT = 7
@@ -22,26 +22,27 @@ def _ago(value: str | None, now: datetime) -> str:
     return f"{_span(max(0, int((now - datetime.fromisoformat(value)).total_seconds())))} ago"
 
 
-def _waited(since: object, now: datetime) -> str:
-    if not isinstance(since, str):
-        return ""
+def _elapsed(value: object, now: datetime) -> timedelta | None:
+    if not isinstance(value, str):
+        return None
     try:
-        seconds = int((now - datetime.fromisoformat(since)).total_seconds())
-    except (ValueError, TypeError):
-        return ""
-    return f" for {_span(seconds)}" if seconds >= 0 else ""
+        moment = datetime.fromisoformat(value)
+    except ValueError:
+        return None
+    if moment.utcoffset() is None:
+        return None
+    elapsed = now - moment
+    return elapsed if elapsed >= timedelta(0) else None
+
+
+def _waited(since: object, now: datetime) -> str:
+    elapsed = _elapsed(since, now)
+    return "" if elapsed is None else f" for {_span(elapsed // timedelta(seconds=1))}"
 
 
 def _checked(report: dict, now: datetime) -> str:
-    value = report.get("checked_at")
-    if not isinstance(value, str):
-        return ""
-    try:
-        read_at = datetime.fromisoformat(value)
-        seconds = int((now - read_at).total_seconds())
-    except (ValueError, TypeError):
-        return ""
-    return f" checked {_span(seconds)} ago" if read_at.utcoffset() is not None and seconds >= 0 else ""
+    elapsed = _elapsed(report.get("checked_at"), now)
+    return "" if elapsed is None else f" checked {_span(elapsed // timedelta(seconds=1))} ago"
 
 
 def _active(worker: dict, report: dict, states: tuple[str, ...]) -> bool:

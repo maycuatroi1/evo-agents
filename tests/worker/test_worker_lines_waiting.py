@@ -1,4 +1,4 @@
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime, timedelta, timezone
 
 from evo_agents.worker.worker_lines import describe
 
@@ -187,3 +187,57 @@ def test_a_current_worker_shows_no_checked_time():
 
 def test_an_offline_waiting_worker_shows_no_checked_time():
     assert "checked" not in describe(checked_worker(ago(1), status="offline"), NOW)
+
+
+ZONES = (UTC, timezone(timedelta(hours=7)), timezone(timedelta(hours=-5, minutes=-30)))
+FUTURE_BY_MICROSECONDS = (1, 500000, 999999)
+
+
+def at(offset, zone=UTC):
+    return (NOW + offset).astimezone(zone).isoformat()
+
+
+def test_a_checked_at_within_a_second_in_the_future_omits_the_time():
+    for micros in FUTURE_BY_MICROSECONDS:
+        for zone in ZONES:
+            line = describe(checked_worker(at(timedelta(microseconds=micros), zone)), NOW)
+            assert "self-update waiting for 1h to aaaaaaa," in line
+            assert "checked" not in line
+
+
+def test_a_checked_at_exactly_now_or_a_microsecond_past_reads_zero_seconds():
+    for offset in (timedelta(0), timedelta(microseconds=-1)):
+        for zone in ZONES:
+            line = describe(checked_worker(at(offset, zone)), NOW)
+            assert "daemon target aaaaaaa checked 0s ago," in line
+
+
+def test_a_checked_at_a_whole_second_in_the_future_also_omits_the_time():
+    line = describe(checked_worker(at(timedelta(seconds=1))), NOW)
+    assert "checked" not in line
+
+
+def test_a_since_within_a_second_in_the_future_omits_the_duration():
+    for micros in FUTURE_BY_MICROSECONDS:
+        for zone in ZONES:
+            line = describe(worker(at(timedelta(microseconds=micros), zone)), NOW)
+            assert "self-update waiting to aaaaaaa," in line
+            assert " for " not in line
+
+
+def test_a_since_exactly_now_or_a_microsecond_past_reads_zero_seconds():
+    for offset in (timedelta(0), timedelta(microseconds=-1)):
+        for zone in ZONES:
+            assert "self-update waiting for 0s to aaaaaaa," in describe(worker(at(offset, zone)), NOW)
+
+
+def test_the_offset_does_not_change_the_duration():
+    for zone in ZONES:
+        assert "self-update waiting for 1h to aaaaaaa," in describe(worker(at(timedelta(hours=-1), zone)), NOW)
+        assert "checked 2m ago" in describe(checked_worker(at(timedelta(minutes=-2), zone)), NOW)
+
+
+def test_a_naive_checked_at_keeps_the_old_target_text():
+    line = describe(checked_worker("2026-12-18T11:59:00"), NOW)
+    assert "self-update waiting for 1h to aaaaaaa," in line
+    assert "checked" not in line
