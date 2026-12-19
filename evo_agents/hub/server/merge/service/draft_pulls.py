@@ -94,6 +94,7 @@ async def open_for(
     *,
     base: str | None = None,
     defaults: tuple[str | None, ...] = (),
+    draft: bool = True,
 ) -> Made:
     owner, name = target
 
@@ -110,11 +111,10 @@ async def open_for(
             if base is not None and (found.get("base") or {}).get("ref") != base:
                 found = await pulls.update_pull(app, token, owner, name, found["number"], base=base)
             return Made(found, False, into)
-        return Made(
-            await _opened(app, token, owner, name, {"branch": branch, "base": into, "title": title, "body": text}),
-            True,
-            into,
-        )
+        pull = {"branch": branch, "base": into, "title": title, "body": text}
+        if not draft:
+            return Made(await pulls.open_pull(app, token, owner, name, draft=False, **pull), True, into)
+        return Made(await _opened(app, token, owner, name, pull), True, into)
 
     return await pulls.with_token(app, owner, name, "open", made)
 

@@ -1620,6 +1620,16 @@ another answer. An option that stops the run here (end the run, leave the steps 
 KEY`: choosing it resumes nothing, the agent's next turn takes the answer and writes the summary, and the run ends
 `done` with the steps of its plan as they are (`docs/notifications.md`, Decisions).
 
+A plan run's step that needs the run's own branch merged into the default branch (a measure after the merge, a check
+of the deploy) waits for that merge rather than ask for it. The hub opens no pull request of a plan run's branch when the
+run ends, and the agent may have no sign-in of `gh` or a merge GitHub refuses, so the agent pushes the branch, runs
+`evo-agents worker pull REPO --step KEY --reason TEXT`, and ends its turn. The hub (POST /v1/worker/runs/{id}/pull,
+`evo_agents.hub.server.runs.routes.plan_pulls`) opens the pull request of the branch into the repo's default branch
+with its GitHub App, or finds the one open, and opens a wait of the run on it, `--on github.pull_request --contains
+repo=OWNER/NAME --contains number=N --contains moment=merged`: the run parks and holds no worker, no decision asks the
+owner, the step stays as it is and is not dispatched again, and the merge wakes the same session with a message naming
+the wait. A branch with no commit its base lacks gets no pull request and no wait, and the command says to go on.
+
 A GitHub Actions run (the CI of a tag or a commit pushed, a deploy) is waited for on the run itself, with
 `evo-agents worker wait --on github.workflow_run --contains repo=OWNER/NAME --contains run_id=ID --until +90m`: the hub
 reads that run every minute and wakes the agent on its first failed job, or when it completes (`docs/notifications.md`,
@@ -2515,6 +2525,7 @@ page's own origin, under the CSP's `connect-src 'self'`.
 | `evo-agents worker output FILE ... [--caption TEXT] [--interactive]` | for the agent of any run: sends files to the run's outputs on the hub, in the background (see [Outputs of a run on the machine](#outputs-of-a-run-on-the-machine)) |
 | `evo-agents worker backup --target WHAT --location WHERE [--made-at ISO] [--restore COMMAND]` | for the agent of any run: records a backup it made before deleting or overwriting data, on the hub (the run's log and the audit row `autonomy.backup`) and in the run's `backups.jsonl`; a command that deletes data for good (K9) runs only after one made within the last 24 hours (see [The hook of autonomy on the worker](autonomy.md#the-hook-of-autonomy-on-the-worker)) |
 | `evo-agents worker notify --kind push_default_branch\|merge_default_branch --title T [--body B] [--repo R] [--branch B] [--commit SHA ...]` | for the agent of a plan run: sends the run's owner a notice of a push or merge into a default branch |
+| `evo-agents worker pull REPO --step KEY [--reason TEXT]` | for the agent of a plan run whose step needs the run's own pushed branch merged into the default branch: the hub opens its pull request, or finds the one open, and opens a wait of the run on its merge, which the command notes as `worker wait` does; end the turn after it, and ask no decision for the merge ([A plan run on the machine](#a-plan-run-on-the-machine)) |
 | `evo-agents worker plan [--json]` | for the agent of a plan run: prints the run's plan as the hub holds it now |
 | `evo-agents worker git-credential --run N get\|store\|erase` | git's credential helper for run N, named by the run's git configuration: `get` answers from the run's leases through its socket, `store` and `erase` do nothing (see [docs/credentials.md](credentials.md)) |
 | `evo-agents worker env --run N` | prints what run N's leases add to its agent's environment as `export` lines, `EVO_HUB_TOKEN` and `EVO_HUB_URL` among them for a run that runs as its owner ([credentials.md](credentials.md#a-run-that-runs-as-its-owner)); an interactive pane evaluates it |

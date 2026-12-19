@@ -32,6 +32,7 @@ from evo_agents.worker.cli.pool import POOL
 from evo_agents.worker.cli.probe import PROBE
 from evo_agents.worker.cli.projects import PROJECTS
 from evo_agents.worker.cli.propose import PROPOSE
+from evo_agents.worker.cli.pull import PULL
 from evo_agents.worker.cli.put import PUT
 from evo_agents.worker.cli.recovery import RECOVERY
 from evo_agents.worker.cli.register import REGISTER
@@ -66,7 +67,7 @@ def tree() -> Group:
             REVOKE,
             GIT_CREDENTIAL,
             ENV,
-            *(STEP, ASK, WAIT, NOTIFY, FINDING, PROPOSE, PLAN, PUT),
+            *(STEP, ASK, WAIT, PULL, NOTIFY, FINDING, PROPOSE, PLAN, PUT),
             *(CHAT, REPO, TRIAGE, PLAYBOOK, RULE, OUTPUT, BACKUP, PROBE, MERGE_CHECK),
             *(CURATOR, AGENT, ESCALATE, WORK, CRON, OPS),
             PROJECTS,

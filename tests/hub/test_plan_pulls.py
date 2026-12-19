@@ -1,0 +1,152 @@
+from __future__ import annotations
+
+import pytest
+
+from tests.hub import pg
+
+if not pg.DSN:
+    pytest.skip(pg.SKIP_REASON, allow_module_level=True)
+
+from sqlalchemy import select
+
+from evo_agents.hub import hub_events
+from evo_agents.hub.runs import core as runs
+from evo_agents.hub.tables import core as tables
+from tests.hub.live import sql
+from tests.hub.test_credentials_api import (  # noqa: F401 (app_key, client, config, hub: fixtures)
+    MINE,
+    PLAN,
+    app_key,
+    claimable,
+    client,
+    config,
+    hub,
+    install,
+    plan_body,
+    plan_run,
+    reap,
+    worker_of,
+)
+from tests.hub.test_decisions import SESSION, decision, inbox
+from tests.hub.test_runs import PROJECT, claim, moved
+from tests.hub.test_workflow_waits import READ_PULLS
+
+BRANCH = "curator/9-measure-after"
+HEAD = "c" * 40
+
+
+def own_branch_plan(client, hub) -> None:
+    body = plan_body()
+    for entry in body["repos"]:
+        if entry["repo"] == "evo-agents":
+            entry["branch"] = BRANCH
+    response = client.put(
+        f"/v1/projects/{PROJECT}/plans/{PLAN}", json={"body": body, "if_revision": 1}, headers=hub["owner"]
+    )
+    assert response.status_code == 200, response.text
+
+
+def running_plan_run(client, hub) -> tuple[dict, int]:
+    claimable(client)
+    worker = worker_of(client, hub["owner"], "mac-mini")
+    run_id = plan_run(client, hub["owner"], worker)
+    moved(client, worker, run_id, "running", session_id=SESSION)
+    return worker, run_id
+
+
+def ask_pull(client, worker: dict, run_id: int, repo: str = "evo-agents"):
+    body = {"repo": repo, "step_key": "1", "reason": "measure-after reads the deployed hub"}
+    return client.post(f"/v1/worker/runs/{run_id}/pull", json=body, headers=worker["headers"])
+
+
+def decisions_of(db, run_ids: list[int]) -> list[str]:
+    d = tables.decisions
+    return [category for (category,) in sql(db, select(d.c.category).where(d.c.run_id.in_(run_ids)))]
+
+
+def plan_runs(db) -> list[tuple[int, str]]:
+    r = tables.runs
+    query = select(r.c.id, r.c.state).where(r.c.plan_id == PLAN, r.c.kind == "plan").order_by(r.c.id)
+    return [(run_id, state) for run_id, state in sql(db, query)]
+
+
+def test_a_plan_run_blocked_on_its_own_branch_waits_for_the_merge_and_resumes_once_merged(client, hub, github, hub_db):
+    install(github, "evo-agents", permissions=READ_PULLS)
+    github.add_repo(MINE, "evo-agents")
+    github.push(MINE, "evo-agents", BRANCH, HEAD)
+    own_branch_plan(client, hub)
+    worker, run_id = running_plan_run(client, hub)
+
+    response = ask_pull(client, worker, run_id)
+    assert response.status_code == 200, response.text
+    found = response.json()
+    assert found["branch"] == BRANCH and found["base"] == "main" and found["opened"] is True
+    assert found["head_sha"] == HEAD and found["number"] == 1
+    pull = github.pull_of(MINE, "evo-agents", BRANCH)
+    assert pull is not None and pull.draft is False and pull.base == "main"
+    wait = found["wait"]
+    assert wait["category"] == runs.WAIT_DECISION_CATEGORY and wait["step_key"] == "1"
+    assert wait["wake_on"]["kind"] == hub_events.PULL_REQUEST
+    assert wait["wake_on"]["contains"] == {"repo": f"{MINE}/evo-agents", "number": 1, "moment": "merged"}
+    assert pull.title and str(found["url"]) in wait["question"]
+
+    assert moved(client, worker, run_id, "waiting")["state"] == "waiting"
+    github.ci(HEAD, runs=[{"name": "ci / test", "status": "completed", "conclusion": "success"}])
+    reap(client)
+    reap(client)
+    assert decision(client, hub["owner"], wait["id"])["state"] == "open"
+    assert claim(client, worker) is None
+    assert plan_runs(hub_db) == [(run_id, "parked")]
+    assert decisions_of(hub_db, [run_id]) == [runs.WAIT_DECISION_CATEGORY]
+
+    pull.state, pull.merged = "closed", True
+    reap(client)
+    woke = decision(client, hub["owner"], wait["id"])
+    assert woke["state"] == "answered" and '"moment": "merged"' in woke["answer_text"]
+    new_id = woke["answer_run_id"]
+    assert claim(client, worker)["id"] == new_id
+    moved(client, worker, new_id, "running")
+    (message,) = inbox(client, worker, new_id)
+    assert message["decision_id"] == wait["id"]
+    assert decisions_of(hub_db, [run_id, new_id]) == [runs.WAIT_DECISION_CATEGORY]
+
+
+def test_the_pull_request_open_already_is_found_and_a_branch_with_nothing_new_gets_no_wait(client, hub, github, hub_db):
+    install(github, "evo-agents", permissions=READ_PULLS)
+    repo = github.add_repo(MINE, "evo-agents")
+    github.push(MINE, "evo-agents", BRANCH, HEAD)
+    own_branch_plan(client, hub)
+    worker, run_id = running_plan_run(client, hub)
+    first = ask_pull(client, worker, run_id).json()
+    response = client.post(
+        f"/v1/projects/{PROJECT}/decisions/{first['wait']['id']}/answer",
+        json={"option": "now"},
+        headers=hub["owner"],
+    )
+    assert response.status_code == 200, response.text
+
+    again = ask_pull(client, worker, run_id)
+    assert again.status_code == 200, again.text
+    assert again.json()["number"] == first["number"] and again.json()["opened"] is False
+
+    repo.heads[BRANCH] = repo.heads["main"]
+    github.pull_of(MINE, "evo-agents", BRANCH).state = "closed"
+    nothing = ask_pull(client, worker, run_id)
+    assert nothing.status_code == 200, nothing.text
+    assert nothing.json()["number"] is None and nothing.json()["wait"] is None
+    assert "has no commit that main lacks" in nothing.json()["nothing"]
+
+
+def test_a_plan_on_the_default_branch_or_a_repo_off_github_gets_no_pull_request_and_no_wait(
+    client, hub, github, hub_db
+):
+    install(github, "evo-agents", permissions=READ_PULLS)
+    github.add_repo(MINE, "evo-agents")
+    worker, run_id = running_plan_run(client, hub)
+    on_main = ask_pull(client, worker, run_id)
+    assert on_main.status_code == 200, on_main.text
+    assert on_main.json()["nothing"] == "main has no commit that main lacks" and on_main.json()["wait"] is None
+    off_github = ask_pull(client, worker, run_id, repo="lumen-kb-docs")
+    assert off_github.status_code == 409 and "not on github.com" in off_github.text
+    assert github.pull_of(MINE, "evo-agents", "main") is None
+    assert decisions_of(hub_db, [run_id]) == []

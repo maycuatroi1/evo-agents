@@ -163,6 +163,15 @@ def _push_rule(autonomy) -> str:
     )
 
 
+MERGE_WAIT_RULE = (
+    "- A step that needs this run's own branch merged into the default branch (a measure after the merge, a check of "
+    "the deploy) while you cannot merge it (no sign-in of gh, a merge GitHub refuses) needs no decision, and ending "
+    "the run opens no pull request: push the branch, run `evo-agents worker pull REPO --step {step}`, and end your "
+    "turn. The hub opens the branch's pull request, or finds the one open, and the run waits for its merge, holding "
+    "no worker; this session goes on once it is merged. Never ask the owner to merge it or to end the run for it."
+)
+
+
 RELAY_RULE = (
     "- Never ask the owner to answer another open decision (one the hub asked, such as a stopped release cycle's, or "
     "one of another run): they have it already. Wait for what it brings instead, with `evo-agents worker wait "
@@ -253,6 +262,7 @@ def _plan_rules(autonomy) -> list[str]:
         "with `--owner-only reach`, naming what the owner must do, with a way around the block among the options when there is one, and end "
         "your turn. When the answer did not lift the block, ask again with what you found; never end the run on it.",
         _push_rule(autonomy),
+        MERGE_WAIT_RULE.format(step="KEY"),
         ROTATION_STANCE,
         OUTPUTS_RULE,
         f"- Keep {RESULT_DIR}/ out of your commits. A turn that ends with no decision open ends the run: the worker "
@@ -414,6 +424,7 @@ def _step_session_rules(key: str, autonomy) -> list[str]:
         ATTACH_RULE,
         PROPOSE_RULE,
         _push_rule(autonomy),
+        MERGE_WAIT_RULE.format(step=key),
         ROTATION_STANCE,
         OUTPUTS_RULE,
         f"- Keep {RESULT_DIR}/ out of your commits. When you stop, because the step is done or because you cannot go "

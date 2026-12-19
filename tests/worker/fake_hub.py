@@ -155,6 +155,7 @@ class FakeHub:
                 post("/v1/worker/runs/{id}/steps/{key}", self._step),
                 post("/v1/worker/runs/{id}/decisions", self._decision),
                 post("/v1/worker/runs/{id}/waits", self._wait),
+                post("/v1/worker/runs/{id}/pull", self._pull),
                 post("/v1/worker/runs/{id}/notices", self._notice),
                 post("/v1/worker/runs/{id}/backups", self._backup),
                 post("/v1/worker/runs/{id}/autonomy-acts", self._autonomy_act),
@@ -1309,6 +1310,27 @@ class FakeHub:
             **body,
         }
         return web.json_response({"id": decision_id, "run_id": run_id, "state": "open", "wake_at": wake_at}, status=201)
+
+    async def _pull(self, request: web.Request) -> web.Response:
+        run_id, _ = self._held_plan_run(request)
+        body = await request.json()
+        decision_id = next(self._decision_ids)
+        contains = {"repo": f"lumen/{body['repo']}", "number": 7, "moment": "merged"}
+        wait = {
+            "id": decision_id,
+            "run_id": run_id,
+            "state": "open",
+            "category": "wait",
+            "question": body.get("reason") or "merge",
+            "options": [{"key": "now", "label": "Go on now"}, {"key": "stop", "label": "Stop waiting"}],
+            "on": "github.pull_request",
+            "contains": contains,
+            "step_key": body["step_key"],
+        }
+        self.decisions[decision_id] = wait
+        pull = {"repo": body["repo"], "branch": f"plan/{run_id}", "base": "main", "number": 7, "opened": True}
+        pull |= {"url": f"https://github.com/lumen/{body['repo']}/pull/7", "head_sha": None}
+        return web.json_response({**pull, "wait": {"id": decision_id, "run_id": run_id, "state": "open"}})
 
     async def _notice(self, request: web.Request) -> web.Response:
         run_id, _ = self._held_plan_run(request)
