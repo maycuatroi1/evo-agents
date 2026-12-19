@@ -113,12 +113,15 @@ class CommitWatch:
     other_before: int = 0
     other_after: int = 0
     unknown: int = 0
+    last_other_commit: str | None = None
 
-    def record(self, state: str, at: float) -> bool:
+    def record(self, state: str, at: float, commit: str | None = None) -> bool:
         self.answers += 1
         if state == "unknown":
             self.unknown += 1
         elif state == "other":
+            if isinstance(commit, str) and not commit.lower().startswith(self.wanted):
+                self.last_other_commit = commit.lower()
             if self.first_seen is None:
                 self.other_before += 1
             else:
@@ -136,6 +139,7 @@ class CommitWatch:
             "other_before_seen": self.other_before,
             "other_after_seen": self.other_after,
             "unknown": self.unknown,
+            "last_other_commit": self.last_other_commit,
         }
 
 
@@ -208,7 +212,7 @@ def main(argv: list[str] | None = None) -> int:
             build = commit_state(status, health, watch.wanted)
             if args.version and health.get("version") != args.version and build == "wanted":
                 build = "other"
-            if watch.record(build, time.monotonic() - origin) and switched_at is None:
+            if watch.record(build, time.monotonic() - origin, health.get("commit")) and switched_at is None:
                 switched_at = watch.first_seen
                 deadline = min(deadline, time.monotonic() + args.settle)
         elif args.version and switched_at is None and version_of(url, min(args.timeout, 10.0)) == args.version:
