@@ -513,11 +513,15 @@ gets no end notice. `disk_low_soon`, `cpu_saturated` and every other state send 
 
 The notice carries ids and figures in `details`, and the web writes its words from them: `machine` (the key),
 `hostname`, `state`, `worker_ids`, `last_heartbeat_at`, and for `no_runs_disk` the figures of one worker, never a mix:
-`free_gb` and `reserve_gb` (its effective reserve) of the worker of the machine and owner that is not offline and
-whose free disk is under its own reserve, the one with the least headroom (free minus reserve), then the lowest id,
-`blocked_worker_id` and `blocked_workers` (how many workers of the machine are so blocked; the others may take runs).
-A worker with no free figure is not blocked and never counts as 0. A notice stored before these fields lacks
-`blocked_worker_id` and `blocked_workers`, and the web still writes it from `free_gb` and `reserve_gb`. For
+`free_gb`, `reserve_gb` (its effective reserve) and `resume_gb` (the reserve plus its headroom) of the worker of the
+machine and owner that is not offline and whose disk band is low, the one with the least headroom (free minus
+reserve), then the lowest id; `blocked_by`, `reserve` when its free disk is under the reserve, `resume` when it is at or
+over the reserve and under `resume_gb` (a worker stopped earlier stays so until free disk reaches `resume_gb`);
+`blocked_worker_id`; and `blocked_workers` (how many workers of the machine are so blocked; the others may take runs).
+A worker with no free figure is not blocked and never counts as 0. When `blocked_workers` is under the count of
+`worker_ids`, the title and body say "N of M workers on machine X", never that the machine takes no run. A notice
+stored before these fields lacks `blocked_worker_id`, `blocked_workers`, `resume_gb` and `blocked_by`, and the web
+writes it with no figure: a worker of the machine takes no run for want of free disk. For
 `recovered` carries `machine`, `hostname` and `worker_ids` only. Then `room_mb` for `held_memory`, or
 `quarantined_until` (the latest end) and `lost_runs` for `quarantined`. Its title and body are the English the hub's channels and push show,
 and its link is the machine's page, `/workers/machines/{key}`. A member turns the kind off in the Inbox's settings

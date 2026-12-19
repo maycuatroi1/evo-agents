@@ -8656,8 +8656,10 @@
       "openPlan": "Mở plan",
       "machine": {
         "stopped": "{workers, plural, =0 {{host} không nhận run.} one {{host} và worker của nó không nhận run.} other {{host} và # worker của nó không nhận run.}}",
-        "stoppedDisk": "{blocked, plural, other {{host} có # worker không nhận run.}}",
+        "stoppedDisk": "Worker trên {host} không nhận run: {blocked, number} trong {total, number}.",
+        "stoppedDiskLegacy": "Một worker trên {host} không nhận run vì thiếu đĩa trống.",
         "no_runs_disk": "Một worker trong đó còn {free, number} GB trống, dưới mức dự trữ {reserve, number} GB.",
+        "no_runs_disk_resume": "Một worker trong đó còn {free, number} GB trống; nó nhận run lại từ {resume, number} GB, tức mức dự trữ {reserve, number} GB cộng khoảng đệm.",
         "recovered": "Hub đã đóng đợt dừng của {host} sau {minutes} phút không có trạng thái nào chặn run.",
         "offline": "Không worker nào trên máy gửi heartbeat từ {since}.",
         "offlineNever": "Không worker nào trên máy gửi heartbeat trong 15 phút.",

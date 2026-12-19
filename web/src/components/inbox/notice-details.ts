@@ -27,6 +27,8 @@ export type MachineFacts = {
   freeGb: number | null;
   reserveGb: number | null;
   blockedWorkers: number | null;
+  resumeGb: number | null;
+  blockedBy: "reserve" | "resume" | null;
   roomMb: number | null;
   quarantinedUntil: string | null;
   lostRuns: number | null;
@@ -46,6 +48,8 @@ export function machineFacts(details: Notification["details"]): MachineFacts {
     freeGb: figure(details?.free_gb),
     reserveGb: figure(details?.reserve_gb),
     blockedWorkers: figure(details?.blocked_workers),
+    resumeGb: figure(details?.resume_gb),
+    blockedBy: details?.blocked_by === "reserve" || details?.blocked_by === "resume" ? details.blocked_by : null,
     roomMb: figure(details?.room_mb),
     quarantinedUntil: text(details?.quarantined_until),
     lostRuns: figure(details?.lost_runs),

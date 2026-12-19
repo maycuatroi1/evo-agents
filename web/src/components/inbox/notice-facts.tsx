@@ -101,7 +101,19 @@ export function MachineStoppedFacts({ notification }: { notification: Notificati
     );
   }
   const disk =
-    facts.freeGb !== null && facts.reserveGb !== null ? t("no_runs_disk", { free: facts.freeGb, reserve: facts.reserveGb }) : "";
+    facts.freeGb === null || facts.reserveGb === null || facts.blockedWorkers === null
+      ? ""
+      : facts.blockedBy === "resume" && facts.resumeGb !== null
+        ? t("no_runs_disk_resume", { free: facts.freeGb, reserve: facts.reserveGb, resume: facts.resumeGb })
+        : t("no_runs_disk", { free: facts.freeGb, reserve: facts.reserveGb });
+  const lead =
+    facts.state !== "no_runs_disk"
+      ? t("stopped", { host: facts.hostname, workers: facts.workers })
+      : facts.blockedWorkers === null
+        ? t("stoppedDiskLegacy", { host: facts.hostname })
+        : facts.blockedWorkers > 0 && facts.blockedWorkers < facts.workers
+          ? t("stoppedDisk", { host: facts.hostname, blocked: facts.blockedWorkers, total: facts.workers })
+          : t("stopped", { host: facts.hostname, workers: facts.workers });
   const why =
     facts.state === "no_runs_disk"
       ? disk
@@ -119,10 +131,7 @@ export function MachineStoppedFacts({ notification }: { notification: Notificati
           : t("offlineNever");
   return (
     <p className="text-sm text-muted-foreground [overflow-wrap:anywhere]" data-testid="notice-machine-facts" data-state={facts.state}>
-      {facts.state === "no_runs_disk" && facts.blockedWorkers !== null
-        ? t("stoppedDisk", { host: facts.hostname, blocked: facts.blockedWorkers })
-        : t("stopped", { host: facts.hostname, workers: facts.workers })}{" "}
-      {why}
+      {lead} {why}
     </p>
   );
 }

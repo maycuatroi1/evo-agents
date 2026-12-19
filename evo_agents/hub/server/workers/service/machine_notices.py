@@ -23,7 +23,7 @@ log = logging.getLogger(__name__)
 STABLE_FOR = timedelta(minutes=60)
 
 WHY = {
-    "no_runs_disk": "its free disk is under the reserve",
+    "no_runs_disk": "free disk is under the reserve, or under the resume threshold (reserve plus headroom) after a stop",
     "offline": "none of its workers has sent a heartbeat for 15 minutes",
     "held_memory": "its daemon has held runs back for want of memory for 10 minutes",
     "quarantined": "a worker of it lost runs, and claims no new run until its quarantine ends",
@@ -39,13 +39,13 @@ def _least(group: list[Worker], part: str, figure: str) -> float | None:
     return min(found) if found else None
 
 
-def _blocked(group: list[Worker]) -> list[tuple[float, int, float, float]]:
+def _blocked(group: list[Worker]) -> list[tuple[float, int, float, float, float]]:
     found = []
     for w in group:
         if w.status == "offline" or machines.disk_band(w.health) != "low":
             continue
-        free, reserve = w.health["disk"]["free_gb"], machines.disk_reserve(w.health)
-        found.append((free - reserve, w.id, float(free), reserve))
+        free, reserve = float(w.health["disk"]["free_gb"]), machines.disk_reserve(w.health)
+        found.append((free - reserve, w.id, free, reserve, reserve + machines.disk_headroom(w.health)))
     return sorted(found)
 
 
@@ -61,10 +61,12 @@ def details(key: str, group: list[Worker], state: str) -> dict:
     if state == "no_runs_disk":
         blocked = _blocked(group)
         if blocked:
-            _, worker_id, free, reserve = blocked[0]
+            _, worker_id, free, reserve, resume = blocked[0]
             found |= {
                 "free_gb": free,
                 "reserve_gb": reserve,
+                "resume_gb": resume,
+                "blocked_by": "reserve" if free < reserve else "resume",
                 "blocked_worker_id": worker_id,
                 "blocked_workers": len(blocked),
             }
@@ -80,15 +82,27 @@ def details(key: str, group: list[Worker], state: str) -> dict:
     return found
 
 
+def words(found: dict) -> tuple[str, str]:
+    host, why = found["hostname"], WHY[found["state"]]
+    blocked, total = found.get("blocked_workers"), len(found["worker_ids"])
+    if found["state"] == "no_runs_disk" and isinstance(blocked, int) and 0 < blocked < total:
+        return (
+            f"{blocked} of {total} workers on machine {host} stopped taking runs",
+            f"{blocked} of the {total} workers on machine {host} take no run: {why}. "
+            "The others may take runs. Its page says what to do.",
+        )
+    return f"Machine {host} stopped taking runs", f"Machine {host} takes no run: {why}. Its page says what to do."
+
+
 async def _notify(conn, owner_id: int, found: dict) -> None:
-    host = found["hostname"]
+    title, body = words(found)
     await NOTIFIER.notify(
         conn,
         user_id=owner_id,
         kind="notice",
         notice_kind=runs.MACHINE_STOPPED_NOTICE,
-        title=f"Machine {host} stopped taking runs",
-        body=f"Machine {host} takes no run: {WHY[found['state']]}. Its page says what to do.",
+        title=title,
+        body=body,
         details=found,
         link=link(found["machine"]),
     )

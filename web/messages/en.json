@@ -8656,8 +8656,10 @@
       "openPlan": "Open the plan",
       "machine": {
         "stopped": "{workers, plural, =0 {{host} takes no run.} one {{host} and its worker take no run.} other {{host} and its # workers take no run.}}",
-        "stoppedDisk": "{blocked, plural, one {{host} has # worker that takes no run.} other {{host} has # workers that take no run.}}",
+        "stoppedDisk": "Workers on {host} that take no run: {blocked, number} of {total, number}.",
+        "stoppedDiskLegacy": "A worker on {host} takes no run for want of free disk.",
         "no_runs_disk": "One of them has {free, number} GB free, under its reserve of {reserve, number} GB.",
+        "no_runs_disk_resume": "One of them has {free, number} GB free; it takes runs again from {resume, number} GB, its reserve of {reserve, number} GB plus headroom.",
         "recovered": "The hub closed the stop of {host} after {minutes} minutes with no state that blocks runs.",
         "offline": "No worker on it has sent a heartbeat since {since}.",
         "offlineNever": "No worker on it has sent a heartbeat for 15 minutes.",

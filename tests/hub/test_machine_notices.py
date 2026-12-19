@@ -169,6 +169,79 @@ def disk(free, reserve=20.0, **more) -> dict:
     return {"disk": {"free_gb": free, "free_pct": 10.0, "reserve_gb": reserve, **more}}
 
 
+def notice_body(db) -> str:
+    n = tables.notifications
+    return sql(db, select(n.c.body).where(n.c.notice_kind == "machine_stopped").order_by(n.c.id))[0][0]
+
+
+def member(id, health):
+    return SimpleNamespace(id=id, status="idle", health=health, last_heartbeat_at=None, hostname="h")
+
+
+@pytest.mark.parametrize(
+    ("free", "blocked_by"), [(18.0, "reserve"), (20.0, "resume"), (23.0, "resume"), (24.9, "resume"), (25.0, None)]
+)
+def test_worker_held_by_its_resume_threshold_says_so(free, blocked_by):
+    found = machine_notices.details(FIRST, [member(1, disk(free, 20.0, band="low", headroom_gb=5.0))], "no_runs_disk")
+    assert found.get("blocked_by") == blocked_by
+    if blocked_by:
+        assert (found["free_gb"], found["reserve_gb"], found["resume_gb"]) == (free, 20.0, 25.0)
+        assert found["blocked_workers"] == 1
+    else:
+        assert "free_gb" not in found and "blocked_workers" not in found
+
+
+def test_defaults_give_the_resume_threshold_of_reserve_plus_headroom():
+    bare = {"disk": {"free_gb": 22.0, "band": "low"}}
+    found = machine_notices.details(FIRST, [member(1, bare)], "no_runs_disk")
+    assert (found["reserve_gb"], found["resume_gb"], found["blocked_by"]) == (20.0, 25.0, "resume")
+    share = machine_notices.details(FIRST, [member(1, disk(70.0, 100.0, band="low"))], "no_runs_disk")
+    assert (share["resume_gb"], share["blocked_by"]) == (125.0, "reserve")
+
+
+def test_headroom_zero_has_no_resume_zone():
+    low = disk(20.0, 20.0, band="low", headroom_gb=0)
+    assert "blocked_by" not in machine_notices.details(FIRST, [member(1, low)], "no_runs_disk")
+    found = machine_notices.details(FIRST, [member(1, disk(19.0, 20.0, headroom_gb=0))], "no_runs_disk")
+    assert (found["blocked_by"], found["resume_gb"]) == ("reserve", 20.0)
+
+
+def test_hysteresis_worker_is_named_whatever_the_order_of_the_group():
+    held = member(9, disk(23.0, 20.0, band="low", headroom_gb=5.0))
+    free = member(4, disk(75.0, 10.0))
+    for group in ([held, free], [free, held]):
+        found = machine_notices.details(FIRST, group, "no_runs_disk")
+        assert (found["blocked_worker_id"], found["blocked_workers"], found["free_gb"]) == (9, 1, 23.0)
+        assert found["blocked_by"] == "resume"
+
+
+def test_words_never_say_the_machine_takes_no_run_while_a_worker_is_free():
+    held = member(9, disk(23.0, 20.0, band="low", headroom_gb=5.0))
+    free = member(4, disk(75.0, 10.0))
+    title, body = machine_notices.words(machine_notices.details(FIRST, [held, free], "no_runs_disk"))
+    assert title == "1 of 2 workers on machine h stopped taking runs"
+    assert body.startswith("1 of the 2 workers on machine h take no run") and "resume threshold" in body
+    assert "Machine h takes no run" not in body
+    title, body = machine_notices.words(machine_notices.details(FIRST, [held], "no_runs_disk"))
+    assert title == "Machine h stopped taking runs" and body.startswith("Machine h takes no run")
+
+
+def test_sweep_notice_for_a_worker_held_by_headroom(client, hub, hub_db):  # noqa: F811
+    held = add_worker(client, hub["owner"], "held")
+    free = add_worker(client, hub["owner"], "free")
+    beat(client, held, machine=FIRST, health=disk(18.0, 20.0, headroom_gb=5.0))
+    beat(client, held, health=disk(23.0, 20.0, headroom_gb=5.0))
+    beat(client, free, machine=FIRST, health=disk(75.0, 10.0))
+    assert sweep(client)["sent"] == 1
+    ((_, _, details, _),) = notices(hub_db)
+    assert (details["free_gb"], details["reserve_gb"], details["resume_gb"]) == (23.0, 20.0, 25.0)
+    assert (details["blocked_by"], details["blocked_workers"], details["blocked_worker_id"]) == (
+        "resume",
+        1,
+        held["id"],
+    )
+
+
 def two_workers(client, hub, a_first: bool):
     names = ("a", "b") if a_first else ("b", "a")
     made = {name: add_worker(client, hub["owner"], name) for name in names}
@@ -184,7 +257,11 @@ def test_notice_names_the_figures_of_one_blocked_worker_in_either_order(client, 
     ((_, _, details, _),) = notices(hub_db)
     assert (details["free_gb"], details["reserve_gb"]) == (18.0, 20.0)
     assert (details["blocked_worker_id"], details["blocked_workers"]) == (a["id"], 1)
+    assert (details["blocked_by"], details["resume_gb"]) == ("reserve", 25.0)
     assert details["worker_ids"] == sorted([a["id"], b["id"]])
+    ((_, title, _, _), body) = notices(hub_db)[0], notice_body(hub_db)
+    assert title == f"1 of 2 workers on machine {details['hostname']} stopped taking runs"
+    assert "1 of the 2 workers" in body and "others may take runs" in body and "takes no run: " not in body
 
 
 def test_least_headroom_then_lowest_id_among_blocked_workers(client, hub, hub_db):  # noqa: F811
