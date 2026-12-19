@@ -133,6 +133,8 @@ def _moves(run: dict) -> list[tuple[str, str]]:
         lines.append(("resumes", f"run #{run['resume_of_run_id']}, in its session and worktrees"))
     if run.get("follow_up_run_id"):
         lines.append(("followed up", f"by run #{run['follow_up_run_id']}"))
+    if run.get("spawned_by_run_id"):
+        lines.append(("asked by", f"run #{run['spawned_by_run_id']}"))
     if run["lease_expires_at"] and run["state"] not in TERMINAL_STATES:
         lines.append(("lease until", f"{when(run['lease_expires_at'])} UTC"))
     asks = [(name, run[f"{name}_requested_at"]) for name in ("cancel", "takeover", "handback")]
