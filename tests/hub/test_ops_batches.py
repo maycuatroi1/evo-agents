@@ -120,6 +120,61 @@ def test_events_gather_by_cause_key_and_a_batch_closes_after_its_debounce(client
     assert batches(hub_db)[-1] == ("run.ended|checkout|worker:7", "open", 1, None), "a new batch for the same key"
 
 
+def asked(client, db, run_id: int, decision_id: int, category: str, asked_of: int = 1) -> int:
+    payload = {"run_id": run_id, "decision_id": decision_id, "category": category, "asked_of": asked_of}
+    return record(client, db, hub_events.DECISION_OPENED, **payload)
+
+
+def closes_at(db) -> list:
+    b = tables.ops_batches
+    return [row[0] for row in sql(db, select(b.c.closes_at).order_by(b.c.id))]
+
+
+def test_the_questions_a_run_asks_at_once_are_one_batch_whatever_their_category(client, hub, hub_db):
+    system(hub_db, {"enabled": True, "debounce_minutes": 5, "max_items": 20})
+    run_pass(client)
+    asked(client, hub_db, 301, 31, "credential")
+    run_pass(client)
+    first = closes_at(hub_db)
+    asked(client, hub_db, 301, 32, "scope")
+    asked(client, hub_db, 301, 33, "question")
+    assert run_pass(client)["queued"] == 2
+    assert batches(hub_db) == [("decision.opened|asked|user:1", "open", 3, None)]
+    assert closes_at(hub_db) == first, "a question that joins does not move the close"
+    i = tables.ops_items
+    assert [row[0] for row in sql(hub_db, select(i.c.cause).order_by(i.c.id))] == ["credential", "scope", "question"]
+    b = tables.ops_batches
+    assert sql(hub_db, select(b.c.cause)) == [("asked",)]
+
+
+def test_a_question_after_its_batch_closed_opens_a_new_one(client, hub, hub_db):
+    system(hub_db, {"enabled": True, "debounce_minutes": 5, "max_items": 20})
+    run_pass(client)
+    asked(client, hub_db, 311, 41, "credential")
+    asked(client, hub_db, 311, 42, "scope")
+    run_pass(client)
+    due(hub_db)
+    assert run_pass(client)["ready"] == 1
+    asked(client, hub_db, 311, 43, "scope")
+    run_pass(client)
+    assert batches(hub_db)[-1] == ("decision.opened|asked|user:1", "open", 1, None)
+    assert len(batches(hub_db)) == 2
+
+
+def test_questions_of_other_subjects_stay_in_their_own_batches(client, hub, hub_db):
+    system(hub_db, {"enabled": True, "debounce_minutes": 5, "max_items": 20})
+    run_pass(client)
+    asked(client, hub_db, 321, 51, "scope", asked_of=1)
+    asked(client, hub_db, 322, 52, "scope", asked_of=2)
+    failed(client, hub_db, 321, "agent", worker_id=7)
+    run_pass(client)
+    assert sorted(row[0] for row in batches(hub_db)) == [
+        "decision.opened|asked|user:1",
+        "decision.opened|asked|user:2",
+        "run.ended|agent|worker:7",
+    ]
+
+
 def test_a_batch_closes_at_max_items(client, hub, hub_db):
     system(hub_db, {"enabled": True, "max_items": 2})
     run_pass(client)

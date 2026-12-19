@@ -1030,7 +1030,8 @@ environment, else the plan; a worker's `disk_low` alone keys by its machine, `ho
 one machine share its drive); a batch closes `debounce_minutes` after it opened or once it holds `max_items`, and one
 whose items tier 0 all handled closes empty, with no run. `evo-agents hub system ops show|pause|resume|batches SLUG
 --project P` reads the ops of a system and its batches; pausing (admin) holds closed batches, and the queue still
-gathers.
+gathers. A `decision.opened` takes the cause `asked` in its key whatever its category, so the questions a run or plan
+asks at once are one batch, each item keeping its category; a later item never moves the close of its batch.
 
 The same pass every minute writes two of those events, with no model (plan orchestrator-keeps-plans-moving):
 `plan.stalled` for an active plan a trace names (`system_traces.plan_id`) that has a ready step (pending or
