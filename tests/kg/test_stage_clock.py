@@ -82,3 +82,57 @@ def test_the_builds_table_names_the_stage_a_failed_build_ended_in():
     assert _row({"seconds": {}, "ended_in": "graph/map"}) == "in graph/map: worker stopped"
     assert _row({"seconds": {}, "ended_in": "graph/link"}) == "in graph/link: worker stopped"
     assert _row(None) == "worker stopped"
+
+
+def _assemble_run(project, monkeypatch, fail_in=None):
+    from evo_agents.kg import build as kg_build
+
+    if fail_in:
+        monkeypatch.setattr(kg_build, fail_in, lambda *a, **k: (_ for _ in ()).throw(RuntimeError("stopped")))
+    clock = StageClock()
+    token = CLOCK.set(clock)
+    try:
+        with stage("graph"):
+            try:
+                rows = kg_build.build_rows(project)[1]
+            except RuntimeError:
+                rows = None
+    finally:
+        CLOCK.reset(token)
+    return clock.read(), rows
+
+
+def test_assemble_splits_into_add_join_and_text(tmp_path, kg_env, monkeypatch):
+    from tests.kg.projects import make_project
+
+    stages, _ = _assemble_run(make_project(tmp_path, kg_env), monkeypatch)
+    seconds = stages["seconds"]
+    assert {"graph/assemble", "graph/assemble/add", "graph/assemble/join", "graph/assemble/text"} <= set(seconds)
+    assert all(len(name) <= 30 for name in seconds)
+
+
+def test_timing_leaves_the_rows_unchanged(tmp_path, kg_env):
+    from evo_agents.kg.build import build_rows
+    from tests.kg.projects import make_project
+
+    project = make_project(tmp_path, kg_env)
+    plain = build_rows(project)[1]
+    token = CLOCK.set(StageClock())
+    try:
+        timed = build_rows(project)[1]
+    finally:
+        CLOCK.reset(token)
+    assert plain.nodes == timed.nodes
+    assert plain.edges == timed.edges
+
+
+@pytest.mark.parametrize(("failing", "child"), [("assemble", "join"), ("search_texts", "text")])
+def test_a_stop_in_a_child_names_it(tmp_path, kg_env, monkeypatch, failing, child):
+    from tests.kg.projects import make_project
+
+    stages, rows = _assemble_run(make_project(tmp_path, kg_env), monkeypatch, fail_in=failing)
+    assert rows is None
+    assert stages["ended_in"] == f"graph/assemble/{child}"
+    if child == "join":
+        assert "graph/assemble/text" not in stages["seconds"]
+    assert "graph/assemble" in stages["seconds"]

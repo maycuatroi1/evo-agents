@@ -164,13 +164,19 @@ def run_pipeline(
 
     with stage("assemble"):
         facts = Facts(kinds)
-        for rec in records:
-            facts.add_item(
-                rec,
-                first[rec.item_id] + second[rec.item_id] + extracted.get(rec.item_id, []) + mapped.get(rec.item_id, []),
-            )
-        dangling = assemble(graph, facts, unit_labels)
-        cut = search_texts(graph, records, corpus, body, facts.notes, tuning_of(project))
+        with stage("add"):
+            for rec in records:
+                facts.add_item(
+                    rec,
+                    first[rec.item_id]
+                    + second[rec.item_id]
+                    + extracted.get(rec.item_id, [])
+                    + mapped.get(rec.item_id, []),
+                )
+        with stage("join"):
+            dangling = assemble(graph, facts, unit_labels)
+        with stage("text"):
+            cut = search_texts(graph, records, corpus, body, facts.notes, tuning_of(project))
     per_source = [_source_coverage(sid, facts, backends[sid], code_items[sid]) for sid in sorted(sources)]
     coverage = {
         "sources": per_source,
