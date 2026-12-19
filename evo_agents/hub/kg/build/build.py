@@ -29,7 +29,15 @@ from evo_agents.hub.kg.build import asked as kg_asked
 from evo_agents.hub.kg.build import entity_maps as kg_entity_maps
 from evo_agents.hub.kg.build import entity_relay as kg_entity_relay
 from evo_agents.hub.kg.build.passes import ROW_PASSES, Kept, Passed, after_build
-from evo_agents.hub.kg.build.queue import HALTED_NOTICE, STOPPED, QueueBusy, project_id_query, queue_build
+from evo_agents.hub.kg.build.queue import (
+    HALTED_NOTICE,
+    STOPPED,
+    STOPPED_BY_OUTCOME,
+    QueueBusy,
+    project_id_query,
+    queue_build,
+    queue_outcome,
+)
 from evo_agents.hub.kg.protocol import ONTOLOGY_FILE, blob_refs
 from evo_agents.hub.kg.sources import plugins as kg_sources
 from evo_agents.hub.kg.sources import uploads as kg_upload_sources
@@ -579,11 +587,13 @@ async def _failed(engine, digest: str | None, runs: int, error: str, build_id: i
 async def _stopped(
     engine, digest: str | None, runs: int, build_id: int, project_id: int, project: str, manager, stages: dict
 ) -> None:
-    error = STOPPED if manager else STOPPED.split(";")[0]
     async with engine.begin() as conn:
+        if manager is None:
+            error = STOPPED.split(";")[0]
+        else:
+            _, outcome = await queue_outcome(JobQueue(manager), conn, project_id, project, None)
+            error = STOPPED_BY_OUTCOME[outcome]
         await conn.execute(_failed_build(build_id, digest, runs, error, stages))
-        if manager is not None:
-            await queue_build(JobQueue(manager), conn, project_id, project, None)
 
 
 async def _go_on(engine, manager, project_id: int, project: str, coverage: dict | None) -> None:

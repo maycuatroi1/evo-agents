@@ -8,7 +8,19 @@ from sqlalchemy import delete, exists, func, insert, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from evo_agents.hub.jobs import KG_BUILD, JobQueue, kg_lock, procrastinate_jobs
-from evo_agents.hub.kg.build.messages import DIED_IN_A_ROW, HALTED, ORPHANED, STALLED, STOPPED
+from evo_agents.hub.kg.build.messages import (
+    DIED_IN_A_ROW,
+    HALTED,
+    ORPHANED,
+    STALLED,
+    STALLED_ENDS,
+    STALLED_NOT_QUEUED,
+    STALLED_REUSED,
+    STOPPED,
+    STOPPED_ENDS,
+    STOPPED_NOT_QUEUED,
+    STOPPED_REUSED,
+)
 from evo_agents.hub.kg.store import rows as kg_graph_rows
 from evo_agents.hub.tables import core as tables
 
@@ -17,8 +29,14 @@ log = logging.getLogger("evo_agents.hub.kg.build.build")
 
 QUEUE_ATTEMPTS = 5
 STALLED_AFTER_SECONDS = 120.0
-REPLACED = (STOPPED, STALLED, ORPHANED)
-DIED = (STALLED, ORPHANED, HALTED)
+REPLACED = (*STOPPED_ENDS, *STALLED_ENDS, ORPHANED)
+DIED = (*STALLED_ENDS, ORPHANED, HALTED)
+CREATED = "created"
+REUSED = "reused"
+NOT_QUEUED = "not_queued"
+HALTED_OUTCOME = "halted"
+STALLED_BY_OUTCOME = {CREATED: STALLED, REUSED: STALLED_REUSED, NOT_QUEUED: STALLED_NOT_QUEUED}
+STOPPED_BY_OUTCOME = {CREATED: STOPPED, REUSED: STOPPED_REUSED, NOT_QUEUED: STOPPED_NOT_QUEUED}
 DIED_READ = 100
 HALTED_NOTICE = "kg_build_halted"
 FAILED_IN_A_ROW = 3
@@ -39,10 +57,17 @@ def project_id_query(name: str):
 async def queue_build(
     job_queue: JobQueue, conn: AsyncConnection, project_id: int, project: str, requested_by: int | None
 ) -> tuple[int | None, bool]:
+    build_id, outcome = await queue_outcome(job_queue, conn, project_id, project, requested_by)
+    return build_id, outcome == CREATED
+
+
+async def queue_outcome(
+    job_queue: JobQueue, conn: AsyncConnection, project_id: int, project: str, requested_by: int | None
+) -> tuple[int | None, str]:
     p = tables.projects
     if await conn.scalar(select(p.c.archived_at).where(p.c.id == project_id)) is not None:
         log.info("kg build not queued: the project is archived", extra={"project": project})
-        return None, False
+        return None, NOT_QUEUED
     key = kg_lock(project)
     builds, jobs = tables.kg_builds, procrastinate_jobs
     for _ in range(QUEUE_ATTEMPTS):
@@ -56,7 +81,7 @@ async def queue_build(
         job_id = await job_queue.defer_kg(KG_BUILD, project, connection=conn, project=project, build_id=build_id)
         if job_id is not None:
             await conn.execute(update(builds).values(job_id=job_id).where(builds.c.id == build_id))
-            return build_id, True
+            return build_id, CREATED
         await conn.execute(delete(builds).where(builds.c.id == build_id))
         waiting = (
             await conn.execute(
@@ -67,7 +92,7 @@ async def queue_build(
             )
         ).first()
         if waiting is not None:
-            return waiting.build_id, False
+            return waiting.build_id, REUSED
         # The waiting job started in between: queue another, which will see this transaction's rows.
     raise QueueBusy(f"a build of project {project} could not be queued; try again shortly")
 
@@ -196,10 +221,10 @@ async def _fail_orphaned(context, manager) -> tuple[int, list[str], list[str]]:
                     continue
                 later = exists().where(builds.c.project_id == project_id, builds.c.id > max(ended))
                 if not await conn.scalar(select(later)):
-                    build_id, halted = await _requeue(conn, manager, project_id, project, ended)
+                    build_id, outcome = await _requeue(conn, manager, project_id, project, ended)
                     if build_id is not None:
                         queued.append(project)
-                    elif halted:
+                    elif outcome == HALTED_OUTCOME:
                         stopped.append(project)
         except QueueBusy:
             log.warning("orphaned kg builds left for the next pass: the queue was busy", extra={"project": project})
@@ -303,17 +328,16 @@ async def no_graph_reason(conn: AsyncConnection, project_id: int, project: str) 
 
 async def _requeue(
     conn: AsyncConnection, manager, project_id: int, project: str, ended: list[int]
-) -> tuple[int | None, bool]:
+) -> tuple[int | None, str]:
     count, told = await _died_in_a_row(conn, project_id)
     if count < DIED_IN_A_ROW:
-        build_id, _ = await queue_build(JobQueue(manager), conn, project_id, project, None)
-        return build_id, False
+        return await queue_outcome(JobQueue(manager), conn, project_id, project, None)
     builds = tables.kg_builds
     await conn.execute(update(builds).values(error=HALTED).where(builds.c.id.in_(ended)))
     if not told:
         await _halted_notice(conn, project_id, project, count)
     log.warning("kg builds whose worker died not queued again", extra={"project": project, "in_a_row": count})
-    return None, True
+    return None, HALTED_OUTCOME
 
 
 async def recover_stalled(context, manager) -> dict:
@@ -337,17 +361,30 @@ async def recover_stalled(context, manager) -> dict:
                 .returning(builds.c.id)
             )
         ended.setdefault(job.task_kwargs.get("project"), []).extend(failed.scalars().all())
-    queued, halted = [], []
+    by_outcome: dict[str, list[str]] = {CREATED: [], REUSED: [], NOT_QUEUED: [], HALTED_OUTCOME: []}
     for project in sorted(p for p in ended if isinstance(p, str)):
         async with context.engine.begin() as conn:
             row = (await conn.execute(project_id_query(project))).one_or_none()
             if row is not None:
-                build_id, stopped = await _requeue(conn, manager, row[0], project, ended[project])
-                (halted if stopped else queued).append(project)
+                _, outcome = await _requeue(conn, manager, row[0], project, ended[project])
+                if outcome in STALLED_BY_OUTCOME:
+                    await conn.execute(
+                        update(tables.kg_builds)
+                        .values(error=STALLED_BY_OUTCOME[outcome])
+                        .where(tables.kg_builds.c.id.in_(ended[project]))
+                    )
+                by_outcome[outcome].append(project)
+    queued, halted = by_outcome[CREATED], by_outcome[HALTED_OUTCOME]
     if stalled:
         log.warning(
-            "abandoned kg builds failed and queued again",
-            extra={"jobs": len(stalled), "projects": queued, "halted": halted},
+            "abandoned kg builds failed and recovered",
+            extra={
+                "jobs": len(stalled),
+                "projects": queued,
+                "reused": by_outcome[REUSED],
+                "not_queued": by_outcome[NOT_QUEUED],
+                "halted": halted,
+            },
         )
     orphaned, requeued, stopped = await _fail_orphaned(context, manager)
     filled = await _fill_headless(context, manager)
@@ -355,6 +392,8 @@ async def recover_stalled(context, manager) -> dict:
         "failed": len(stalled),
         "orphaned": orphaned,
         "queued": sorted({*queued, *requeued}),
+        "reused": sorted(by_outcome[REUSED]),
+        "not_queued": sorted(by_outcome[NOT_QUEUED]),
         "halted": sorted({*halted, *stopped}),
         "filled": filled,
     }

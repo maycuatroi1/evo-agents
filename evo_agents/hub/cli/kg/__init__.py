@@ -31,7 +31,16 @@ from evo_agents.hub.cli.kg import (
     upload,
 )
 from evo_agents.hub.client import HubError
-from evo_agents.hub.kg.build.messages import HALTED, ORPHANED, STALLED, STOPPED
+from evo_agents.hub.kg.build.messages import (
+    HALTED,
+    ORPHANED,
+    STALLED,
+    STALLED_NOT_QUEUED,
+    STALLED_REUSED,
+    STOPPED,
+    STOPPED_NOT_QUEUED,
+    STOPPED_REUSED,
+)
 from evo_agents.hub.kg.client import routes as kg_routes
 from evo_agents.hub.kg.client.push import PushReport
 from evo_agents.hub.kg.client.remote import push, push_json
@@ -114,7 +123,11 @@ def _problem_lines(build_id, problems: list[str]) -> View:
 OUTCOME_CHARS = 80
 RECOVERY = {
     STOPPED: "worker stopped; new build queued",
+    STOPPED_REUSED: "worker stopped; waiting build takes over",
+    STOPPED_NOT_QUEUED: "worker stopped; none queued, project archived",
     STALLED: "heartbeats stopped; new build queued",
+    STALLED_REUSED: "heartbeats stopped; waiting build takes over",
+    STALLED_NOT_QUEUED: "heartbeats stopped; none queued, project archived",
     ORPHANED: "job ended unrecorded; next build takes over",
     HALTED: "worker died again; none queued, queue by hand once fixed",
 }
