@@ -2547,6 +2547,7 @@
       "labelParts": "vị trí {location}, toàn vẹn {integrity}",
       "source": "Nguồn",
       "uri": "URI",
+      "indexedVersion": "Phiên bản đã lập chỉ mục (v{version})",
       "status": "Trạng thái",
       "weakStatus": "resolved và proposed yếu hơn parsed và declared: đọc nguồn trước khi dựa vào.",
       "confidence": "Độ tin cậy",

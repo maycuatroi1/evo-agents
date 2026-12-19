@@ -7,7 +7,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { ApiErrorInfo } from "@/lib/api/errors";
 import { kgKeys, NODE_PAGE_GROUPING } from "@/lib/kg/queries";
-import type { GraphNode, GraphShape, KgBuild, Neighbourhood, SourceRead } from "@/lib/kg/types";
+import type { GraphNode, GraphShape, KgBuild, KgNode, Neighbourhood, SourceRead } from "@/lib/kg/types";
 import { makeQueryClient } from "@/lib/query-client";
 import { renderVi } from "@/test/render";
 
@@ -20,6 +20,7 @@ import { GraphShapeSection } from "./graph-shape";
 import { KgNodePage } from "./kg-node-page";
 import { KgBuildsPage } from "./kg-builds";
 import { NeighbourhoodSection } from "./neighbourhood";
+import { NodeFacts } from "./node-details";
 import { SourceCommits } from "./source-commits";
 
 vi.mock("next/navigation", () => ({
@@ -467,5 +468,51 @@ describe("knowledge graph overview", () => {
       client.setQueryData(kgKeys.shape("demo"), { graph: null, shape: [] }),
     );
     expect(screen.queryByTestId("kg-shape-table")).toBeNull();
+  });
+});
+
+describe("document node details", () => {
+  const docNode = (props: Record<string, unknown>, kind = "Document"): KgNode => ({
+    id: "plugin.docs:document:acme",
+    kind,
+    name: "Acme",
+    status: "parsed",
+    conf: 1,
+    label,
+    props: { source: "plugin.docs", uri: "https://lumenops.example/p/demo/x/docs/documents/acme", document: "acme", version: 3, ...props },
+    aliases: [],
+  });
+  const indexedLink = (node: KgNode) => {
+    withQueries(<NodeFacts project="demo" node={node} evidence={[]} />);
+    return screen.queryByTestId("node-indexed-version");
+  };
+
+  it("links the indexed version next to the latest uri of a plugin.docs Document", () => {
+    expect(indexedLink(docNode({}))).toHaveAttribute("href", expect.stringMatching(/\/documents\/acme\?v=3$/));
+    expect(screen.getByTestId("node-uri")).toHaveAttribute("href", "https://lumenops.example/p/demo/x/docs/documents/acme");
+  });
+
+  it("links an old version the same way", () => {
+    expect(indexedLink(docNode({ version: 1 }))).toHaveAttribute("href", expect.stringMatching(/\/documents\/acme\?v=1$/));
+  });
+
+  it("falls back to the source of the evidence when the node has no source prop", () => {
+    const node = { ...docNode({}), props: { document: "acme", version: 3 } };
+    withQueries(<NodeFacts project="demo" node={node} evidence={[{ item: node.id, anchor: null, source: "plugin.docs", rev: null, span: null, uri: null }]} />);
+    expect(screen.getByTestId("node-indexed-version")).toBeInTheDocument();
+  });
+
+  it.each([
+    ["another kind", docNode({}, "Section")],
+    ["another source", docNode({ source: "repo.code" })],
+    ["a missing version", docNode({ version: undefined })],
+    ["version 0", docNode({ version: 0 })],
+    ["a negative version", docNode({ version: -2 })],
+    ["a fractional version", docNode({ version: 1.5 })],
+    ["a version as text", docNode({ version: "3" })],
+    ["a missing slug", docNode({ document: undefined })],
+    ["an empty slug", docNode({ document: "" })],
+  ])("gives no indexed link for %s", (_, node) => {
+    expect(indexedLink(node)).toBeNull();
   });
 });
