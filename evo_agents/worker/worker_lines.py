@@ -32,25 +32,52 @@ def _waited(since: object, now: datetime) -> str:
     return f" for {_span(seconds)}" if seconds >= 0 else ""
 
 
-def _waiting(worker: dict, report: dict, now: datetime) -> str:
-    if report["state"] != "waiting" or worker.get("status") not in ("online", "draining"):
+def _checked(report: dict, now: datetime) -> str:
+    value = report.get("checked_at")
+    if not isinstance(value, str):
         return ""
-    target = report.get("nightly_commit")
-    target = f" to {target[:7]}" if isinstance(target, str) and target else ""
-    return f"{_waited(report.get('since'), now)}{target}"
+    try:
+        read_at = datetime.fromisoformat(value)
+        seconds = int((now - read_at).total_seconds())
+    except (ValueError, TypeError):
+        return ""
+    return f" checked {_span(seconds)} ago" if read_at.utcoffset() is not None and seconds >= 0 else ""
 
 
-def _differing_targets(worker: dict, report: dict) -> str:
-    if report["state"] not in ("current", "waiting") or worker.get("status") not in ("online", "draining"):
-        return ""
+def _active(worker: dict, report: dict, states: tuple[str, ...]) -> bool:
+    return report["state"] in states and worker.get("status") in ("online", "draining")
+
+
+def _differing(worker: dict, report: dict) -> tuple[str, str] | None:
+    if not _active(worker, report, ("current", "waiting")):
+        return None
     daemon, hub = report.get("nightly_commit"), (worker.get("nightly") or {}).get("commit")
     if not all(isinstance(sha, str) and FULL_SHA.fullmatch(sha) for sha in (daemon, hub)) or daemon == hub:
-        return ""
+        return None
     shared = next(
         (index for index, (a, b) in enumerate(zip(daemon, hub, strict=False)) if a != b), min(len(daemon), len(hub))
     )
     width = max(MIN_SHORT, shared + 1)
-    return f", daemon target {daemon[:width]}, hub nightly {hub[:width]}"
+    return daemon[:width], hub[:width]
+
+
+def _waiting(worker: dict, report: dict, now: datetime) -> str:
+    if not _active(worker, report, ("waiting",)):
+        return ""
+    waited = _waited(report.get("since"), now)
+    target = report.get("nightly_commit")
+    if not isinstance(target, str) or not target or _differing(worker, report):
+        return waited
+    checked = _checked(report, now)
+    return f"{waited}, daemon target {target[:7]}{checked}" if checked else f"{waited} to {target[:7]}"
+
+
+def _differing_targets(worker: dict, report: dict, now: datetime) -> str:
+    shorts = _differing(worker, report)
+    if shorts is None:
+        return ""
+    checked = _checked(report, now) if report["state"] == "waiting" else ""
+    return f", daemon target {shorts[0]}{checked}, hub nightly {shorts[1]}"
 
 
 def _updating(worker: dict, now: datetime) -> str:
@@ -60,7 +87,9 @@ def _updating(worker: dict, now: datetime) -> str:
     if not report.get("state"):
         return "self-update not reported"
     reason = f" ({report['reason']})" if report.get("reason") else ""
-    return f"self-update {report['state']}{reason}{_waiting(worker, report, now)}{_differing_targets(worker, report)}"
+    return (
+        f"self-update {report['state']}{reason}{_waiting(worker, report, now)}{_differing_targets(worker, report, now)}"
+    )
 
 
 def _health(worker: dict) -> str:
