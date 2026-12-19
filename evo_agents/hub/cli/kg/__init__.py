@@ -31,6 +31,7 @@ from evo_agents.hub.cli.kg import (
     upload,
 )
 from evo_agents.hub.client import HubError
+from evo_agents.hub.kg.build.messages import HALTED, ORPHANED, STALLED, STOPPED
 from evo_agents.hub.kg.client import routes as kg_routes
 from evo_agents.hub.kg.client.push import PushReport
 from evo_agents.hub.kg.client.remote import push, push_json
@@ -110,24 +111,36 @@ def _problem_lines(build_id, problems: list[str]) -> View:
     return Stderr(Text(f"build {build_id} left out of the graph:", *(f"  {problem}" for problem in problems)))
 
 
-def _ended_in(build: dict) -> str:
+OUTCOME_CHARS = 80
+RECOVERY = {
+    STOPPED: "worker stopped; new build queued",
+    STALLED: "heartbeats stopped; new build queued",
+    ORPHANED: "job ended unrecorded; next build takes over",
+    HALTED: "worker died again; none queued, queue by hand once fixed",
+}
+
+
+def _failure(build: dict) -> str:
+    error = build["error"]
     stage = (build.get("stages") or {}).get("ended_in")
-    return f"in {stage}: " if stage else ""
+    if stage and error in RECOVERY:
+        return f"in {stage}: {RECOVERY[error]}"
+    return f"in {stage}: {error}" if stage else error
 
 
 def _build_row(build: dict) -> tuple:
     succeeded = build["status"] == "succeeded"
     note = f"{_artifact_note(build)}{_problems_note(build)}"
-    error = build.get("error")
-    outcome = f"{_ended_in(build)}{error}" if error else (f"{_counts(build)}{note}" if succeeded else "")
+    outcome = _failure(build) if build.get("error") else (f"{_counts(build)}{note}" if succeeded else "")
     return (
         build["id"],
         build["status"],
         when(build.get("queued_at")),
+        when(build.get("started_at")),
         when(build.get("finished_at")),
         build.get("runs") if build.get("runs") is not None else "-",
         (build.get("content_hash") or "-")[:19],
-        outcome[:80],
+        outcome[:OUTCOME_CHARS],
     )
 
 
@@ -144,7 +157,7 @@ class KgBuilds(HubCommand):
         Arg("--limit", type=int, default=20, help="builds to show (default: 20, at most 100)"),
     )
     output = returns_object("builds", "jobs", schema="Builds")
-    columns = ("BUILD", "STATUS", "QUEUED (UTC)", "FINISHED (UTC)", "RUNS", "CONTENT HASH", "OUTCOME")
+    columns = ("BUILD", "STATUS", "QUEUED (UTC)", "STARTED (UTC)", "FINISHED (UTC)", "RUNS", "CONTENT HASH", "OUTCOME")
 
     def run(self, ctx: HubContext) -> Result:
         found = Builds(ctx.hub, ctx.project).list(ctx.args.limit)

@@ -4690,7 +4690,10 @@ the worker's cache), `graph` (the pipeline, with `graph/map`, `graph/link`, `gra
 `graph/assemble`, `graph/clusters`, `graph/review` and `graph/rows` inside it, each counted in `graph` too), `passes`
 (the hub's passes over the rows, such as the vectors) and `record` (the graph written to the tables). A stage left out
 did not run; one still running when the build ended counts until then. `evo-agents hub kg builds` starts the OUTCOME
-of a failed build with `in <stage>:`, and its `--json` holds the seconds. A build whose worker was killed without
+of a failed build with `in <stage>:`, and its `--json` holds the seconds. The table shows QUEUED, STARTED and FINISHED
+(UTC; `-` where the build has none yet), so the wait in the queue and the run time can be told apart. For the four
+messages the hub records when a worker stopped, the 80-character OUTCOME cell gives a short form that keeps the stage
+and whether a new build was queued; `--json` keeps the error as recorded. A build whose worker was killed without
 being stopped (its stall found later) records none. The worker-kg log says the same in the `stages` of its lines
 `kg build succeeded`, `kg build failed` and `kg build stopped with the worker`.
 
