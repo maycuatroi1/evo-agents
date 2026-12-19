@@ -4691,9 +4691,11 @@ the worker's cache), `graph` (the pipeline, with `graph/map`, `graph/link`, `gra
 (the hub's passes over the rows, such as the vectors) and `record` (the graph written to the tables). A stage left out
 did not run; one still running when the build ended counts until then. `evo-agents hub kg builds` starts the OUTCOME
 of a failed build with `in <stage>:`, and its `--json` holds the seconds. The table shows QUEUED, STARTED and FINISHED
-(UTC; `-` where the build has none yet), so the wait in the queue and the run time can be told apart. For the four
+(UTC; `-` where the build has none yet), so the wait in the queue and the run time can be told apart. For the
 messages the hub records when a worker stopped, the 80-character OUTCOME cell gives a short form that keeps the stage
-and whether a new build was queued; `--json` keeps the error as recorded. A build whose worker was killed without
+and what became of the replacement: a new build queued, the project's waiting build taking over (no second job), or none
+queued because the project is archived; the result of the recovery task lists those projects under `queued`, `reused`
+and `not_queued`; `--json` keeps the error as recorded. A build whose worker was killed without
 being stopped (its stall found later) records none. The worker-kg log says the same in the `stages` of its lines
 `kg build succeeded`, `kg build failed` and `kg build stopped with the worker`.
 
@@ -5661,7 +5663,9 @@ once the transaction commits. Jobs:
   build already took their place or the same count of three stops it. Then it fails every other job a worker left
   running when it stopped sending heartbeats for 2 minutes (killed, out of memory): procrastinate leaves such a job
   `doing` for ever, and one with a lock, such as `hub.release_schedules`, would hold back every later job of that
-  lock.
+  lock. A stalled build first records that the queueing of a new build was not recorded, and the outcome of the queue
+  transaction (queued, waiting build, or none) replaces it once that transaction commits, so a busy queue or an
+  interruption never leaves a claim of a queued build.
 - `hub.prune_kg_artifacts`, hourly at minute 31: deletes the graph files older builds uploaded, past each project's
   `EVO_HUB_KG_KEEP_ARTIFACTS` newest.
 - `hub.recover_runs`, every minute: runs whose worker stopped extending the lease become lost and their step is
