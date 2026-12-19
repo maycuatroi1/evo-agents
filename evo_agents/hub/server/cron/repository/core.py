@@ -14,6 +14,8 @@ from evo_agents.hub.runs import core as runs
 from evo_agents.hub.server.curator.repository.night_cost import usage_cost
 from evo_agents.hub.tables import core as tables
 
+CONTINUED_ROOTS = 20
+
 
 async def costs(conn: AsyncConnection, job_ids: list[int], since: datetime) -> dict[int, float]:
     r = tables.runs
@@ -57,7 +59,38 @@ async def active_run(conn: AsyncConnection, job_id: int):
         .order_by(r.c.id)
         .limit(1)
     )
-    return (await conn.execute(query)).one_or_none()
+    return (await conn.execute(query)).one_or_none() or await _active_continuation(conn, job_id)
+
+
+async def _active_continuation(conn: AsyncConnection, job_id: int):
+    r = tables.runs
+    started = (
+        select(r.c.id, r.c.chat_id, r.c.chat_message_id, r.c.queued_at)
+        .where(r.c.cron_job_id == job_id, r.c.chat_message_id.is_not(None))
+        .order_by(r.c.id.desc())
+        .limit(CONTINUED_ROOTS)
+    )
+    roots = (await conn.execute(started)).all()
+    if not roots:
+        return None
+    message_of = {row.id: row.chat_message_id for row in roots}
+    query = (
+        select(r.c.id, r.c.state, r.c.resume_of_run_id, r.c.chat_message_id, r.c.cron_job_id)
+        .where(
+            r.c.chat_id.in_({row.chat_id for row in roots}),
+            r.c.queued_at >= min(row.queued_at for row in roots),
+            r.c.chat_message_id.in_(set(message_of.values())),
+            r.c.resume_of_run_id.is_not(None),
+        )
+        .order_by(r.c.id)
+    )
+    for row in await conn.execute(query):
+        if row.cron_job_id not in (None, job_id) or message_of.get(row.resume_of_run_id) != row.chat_message_id:
+            continue
+        if row.state in runs.ACTIVE_STATES:
+            return row
+        message_of[row.id] = row.chat_message_id
+    return None
 
 
 async def mark_run(conn: AsyncConnection, run_id: int, job_id: int) -> None:

@@ -765,3 +765,122 @@ def test_no_reply_fire_posts_nothing(client, hub):
     assert messages_of(client, chat_id) == before, "the hub posts nothing in the thread"
     fires = client.get(f"/v1/projects/{PROJECT}/cron-jobs/standup/fires", headers=hub["owner"]).json()
     assert [(fire["outcome"], fire["run_id"]) for fire in fires] == [("quiet", run_id)]
+
+
+def parked_and_continued(client, worker: dict, run_id: int) -> int:
+    from evo_agents.hub.server.chats.service.runs import go_on_parked
+    from tests.hub.test_runs import claim, moved, recover
+
+    if run_row(client, run_id)[0] == "queued":
+        assert claim(client, worker)["id"] == run_id
+        moved(client, worker, run_id, "running", session_id="sess-1")
+    until = (datetime.now(UTC) + timedelta(hours=1)).isoformat()
+    body = {"reason": "the checks of #41", "until": until}
+    waited = client.post(f"/v1/worker/runs/{run_id}/waits", json=body, headers=worker["headers"])
+    assert waited.status_code == 201, waited.text
+    moved(client, worker, run_id, "waiting")
+    recover(client)
+    assert run_row(client, run_id)[0] == "parked"
+
+    async def go_on() -> int:
+        async with client.app.state.engine.begin() as conn:
+            return await go_on_parked(conn, run_id, "as its wait was answered", woken_by=None)
+
+    return client.portal.call(go_on)
+
+
+def ended(client, worker: dict, run_id: int) -> None:
+    from tests.hub.test_runs import claim, moved
+
+    if run_row(client, run_id)[0] == "queued":
+        assert claim(client, worker)["id"] == run_id
+        moved(client, worker, run_id, "running", session_id="sess-1")
+    moved(client, worker, run_id, "verifying", "done", summary="Wrote the standup.")
+
+
+def run_row(client, run_id: int) -> tuple:
+    from sqlalchemy import select
+
+    from evo_agents.hub.tables import core as tables
+    from tests.hub import live
+    from tests.hub.live import sql
+
+    r = tables.runs
+    query = select(r.c.state, r.c.resume_of_run_id, r.c.chat_message_id, r.c.cron_job_id).where(r.c.id == run_id)
+    return sql(live.database_of(client), query)[0]
+
+
+def next_day(n: int) -> datetime:
+    return at(9, 0, 5, day=DAY + timedelta(days=n))
+
+
+@needs_pg
+def test_busy_while_a_continuation_of_the_jobs_turn_is_active_then_fires_once(client, hub):
+    worker, first, _ = fired_chat_run(client, hub)
+    job = run_row(client, first)[3]
+    second = parked_and_continued(client, worker, first)
+    (state, resumed, message, cron_job) = run_row(client, second)
+    assert (state, resumed, cron_job) == ("queued", first, None) and message == run_row(client, first)[2]
+    assert fired(client, next_day(1)) == [{"busy": 1}]
+    assert f"run #{second} " in fires_of(client, job)[-1][3]
+
+    third = parked_and_continued(client, worker, second)
+    assert fired(client, next_day(2)) == [{"busy": 1}]
+    assert f"run #{third} " in fires_of(client, job)[-1][3]
+    assert [row[0] for row in runs_of(client, job)] == [first], "no new run while the turn goes on"
+
+    ended(client, worker, third)
+    assert fired(client, next_day(3)) == [{"started": 1}]
+    assert fired(client, next_day(4)) == [{"busy": 1}], "the new run of the job is active"
+    assert len(runs_of(client, job)) == 2
+
+
+@needs_pg
+def test_continuation_concurrent_passes_and_a_run_now_press_stay_busy(client, hub):
+    worker, first, _ = fired_chat_run(client, hub)
+    job = run_row(client, first)[3]
+    second = parked_and_continued(client, worker, first)
+    counts = fired(client, next_day(1), times=3)
+    assert sum(count.get("busy", 0) for count in counts) == 1 and not any("started" in count for count in counts)
+    pressed = client.post(f"{path(hub, 'standup')}/run", json={}, headers=hub["owner"])
+    assert pressed.status_code == 200, pressed.text
+    (counts,) = fired(client, datetime.now(UTC))
+    assert counts.get("busy") == 1 and "started" not in counts, counts
+    (press,) = [fire for fire in fires_of(client, job) if fire[1]]
+    assert press[2] == "busy" and f"run #{second} " in press[3]
+    assert len(runs_of(client, job)) == 1
+
+
+@needs_pg
+def test_a_new_message_in_the_jobs_thread_does_not_lock_the_schedule(client, hub):
+    from tests.hub.test_chats import sent
+
+    worker, first, chat_id = fired_chat_run(client, hub)
+    ended(client, worker, first)
+    message = run_row(client, first)[2]
+    sent(client, hub["owner"], chat_id, f"@{AGENT} one more thing", reply_to=message)
+    later = [row for row in runs_of_chat(client, chat_id) if row[0] > first]
+    assert [(row[1], row[3]) for row in later] == [("queued", first)] and later[0][2] != message, later
+    assert fired(client, next_day(1)) == [{"started": 1}]
+
+
+@needs_pg
+def test_another_job_of_the_same_agent_is_not_busy_with_this_jobs_continuation(client, hub):
+    worker, first, _ = fired_chat_run(client, hub)
+    parked_and_continued(client, worker, first)
+    other = made(client, hub, "digest", {**agent_job(), "cron": "30 9 * * *", "timezone": "UTC"}, at(9, 10))
+    assert fired(client, at(9, 30, 5)) == [{"started": 1}]
+    ((_, _, outcome, _, run_id),) = fires_of(client, other)
+    assert outcome == "started" and run_id is not None
+
+
+def runs_of_chat(client, chat_id: int) -> list[tuple]:
+    from sqlalchemy import select
+
+    from evo_agents.hub.tables import core as tables
+    from tests.hub import live
+    from tests.hub.live import sql
+
+    r = tables.runs
+    query = select(r.c.id, r.c.state, r.c.chat_message_id, r.c.resume_of_run_id).where(r.c.chat_id == chat_id)
+    return sql(live.database_of(client), query.order_by(r.c.id))

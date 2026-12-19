@@ -1764,7 +1764,11 @@ job's row locked, so two workers never handle the same job at once:
 
 Each fire first checks the owner again. When the owner is no longer a writer of the project, or their seat ended, the
 fire is `refused`, the hub pauses the job and the owner gets a `cron_paused` notice. When a run of the job is still
-queued or running, the fire is `busy` and starts nothing. For a plan job, an active run of the plan makes it `busy`
+queued or running, the fire is `busy` and starts nothing. A chat run of an agent job that parked and went on in a new
+run counts too: the hub follows `resume_of_run_id` from the job's last 20 runs through the continuations that keep the
+same `chat_message_id`, and the reason names the active continuation. A message written in the thread starts a run of
+its own message, which leaves the schedule free; `cron_job_id` stays on the run the fire started, so the breaker and
+the cost count only that run. For a plan job, an active run of the plan makes it `busy`
 too. Otherwise the fire starts the work as the owner, with the checks the owner's own action would meet. A refusal is
 the fire's reason, and its outcome is `refused`:
 
