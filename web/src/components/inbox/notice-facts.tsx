@@ -93,9 +93,18 @@ export function MachineStoppedFacts({ notification }: { notification: Notificati
   const format = useFormatter();
   const facts = machineFacts(notification.details);
   if (!facts.state || !facts.hostname) return null;
+  if (facts.state === "recovered") {
+    return (
+      <p className="text-sm text-muted-foreground [overflow-wrap:anywhere]" data-testid="notice-machine-facts" data-state={facts.state}>
+        {t("recovered", { host: facts.hostname, minutes: 60 })}
+      </p>
+    );
+  }
+  const disk =
+    facts.freeGb !== null && facts.reserveGb !== null ? t("no_runs_disk", { free: facts.freeGb, reserve: facts.reserveGb }) : "";
   const why =
     facts.state === "no_runs_disk"
-      ? t("no_runs_disk", { free: facts.freeGb ?? 0, reserve: facts.reserveGb ?? 0 })
+      ? disk
       : facts.state === "held_memory"
         ? t("held_memory", { room: facts.roomMb ?? 0 })
         : facts.state === "quarantined"
@@ -110,7 +119,10 @@ export function MachineStoppedFacts({ notification }: { notification: Notificati
           : t("offlineNever");
   return (
     <p className="text-sm text-muted-foreground [overflow-wrap:anywhere]" data-testid="notice-machine-facts" data-state={facts.state}>
-      {t("stopped", { host: facts.hostname, workers: facts.workers })} {why}
+      {facts.state === "no_runs_disk" && facts.blockedWorkers !== null
+        ? t("stoppedDisk", { host: facts.hostname, blocked: facts.blockedWorkers })
+        : t("stopped", { host: facts.hostname, workers: facts.workers })}{" "}
+      {why}
     </p>
   );
 }
