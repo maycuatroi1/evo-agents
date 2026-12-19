@@ -296,9 +296,9 @@ RULES_INTRO = (
 
 
 WAITING_NOTE = (
-    "Claude Code refuses `sleep N` chained with a poll, before any hook can answer. To wait for a hub run, "
-    "`evo-agents hub run logs RUN --follow` streams its log until it ends; work on this machine runs with "
-    "run_in_background: true."
+    "To wait on a hub run from this session, start `evo-agents hub run watch RUN` in the background "
+    "(run_in_background: true): it exits when the run, a decision of the project or a plan step changes. "
+    "`evo-agents hub run logs RUN --follow` shows its live log until it ends. Do not poll with sleep."
 )
 
 
@@ -333,8 +333,6 @@ def session_start(payload: dict, line: Line) -> None:
     run_id = worker_run()
     if run_id is not None:
         line.add(run_note(run_id))
-    else:
-        line.waiting = WAITING_NOTE
     look_from(session_dir(payload))
     try:
         credentials = load_credentials()
@@ -378,6 +376,8 @@ def session_start(payload: dict, line: Line) -> None:
         )
         return
     state.mark_up(hub.url)
+    if run_id is None and line.project:
+        line.waiting = WAITING_NOTE
     places = getattr(sync, "places", None)
     deadline = min(time.monotonic() + SWEEP_SECONDS, started + BUDGETS["session-start"] - SWEEP_MARGIN_SECONDS)
     if run_id is None and places is not None:

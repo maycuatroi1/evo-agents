@@ -213,7 +213,7 @@ def test_a_hub_that_does_not_answer_is_left_alone_for_a_while(own_home, monkeypa
     told = context_of(out)
     assert (code, err) == (0, "") and len(requests) == 3
     assert told["context"].startswith(f"evo-hub {url}, no hub project here (personal memories): the hub did not answer")
-    assert told["message"] == told["context"].partition("\n\n")[0] and MARKER not in out
+    assert told["message"] == told["context"] and MARKER not in out
 
 
 def hanging_server() -> socket.socket:
@@ -242,10 +242,7 @@ def test_a_hub_that_hangs_costs_at_most_the_budget(own_home, monkeypatch, capsys
         code, out, err = run_hook("session-start", {}, monkeypatch, capsys)
         assert code == 0 and time.monotonic() - started < 5
         told = context_of(out)
-        assert (
-            "stopped after 1s with what was done" in told["context"]
-            and told["message"] == told["context"].partition("\n\n")[0]
-        )
+        assert "stopped after 1s with what was done" in told["context"] and told["message"] == told["context"]
 
         started = time.monotonic()
         code, out, err = run_hook("stop", {}, monkeypatch, capsys)
@@ -301,18 +298,56 @@ def test_a_closed_stdout_does_not_fail_the_hook(own_home, monkeypatch):
     assert main(["hub", "hook", "session-start"]) == 0
 
 
-def test_session_start_of_a_member_points_a_hub_run_wait_to_run_logs_follow(own_home, monkeypatch, capsys):
-    monkeypatch.setenv("CLAUDE_PROJECT_DIR", str(own_home))
-    monkeypatch.delenv(hooks.RUN_VARIABLE, raising=False)
-    code, out, err = run_hook("session-start", {"cwd": str(own_home)}, monkeypatch, capsys)
-    told = context_of(out)
-    assert (code, err) == (0, "")
-    assert told["context"].endswith(hooks.WAITING_NOTE)
-    assert "evo-agents hub run logs RUN --follow" in told["context"]
+def stub_member_session(monkeypatch, project):
+    def pull(hub, login, where, line):
+        line.project = project
+        return object()
+
+    monkeypatch.setattr(hooks, "_pull_memories", pull)
+    monkeypatch.setattr(hooks, "_check_skills", lambda hub, line: None)
+    monkeypatch.setattr(hooks, "_load_rules", lambda hub, project, line: None)
+    monkeypatch.setattr("evo_agents.hub.guard.hook.take", lambda hub: "")
+
+
+def test_the_wait_note_reaches_only_a_signed_in_member_session_of_a_hub_project(
+    own_home, monkeypatch, capsys, requests
+):
+    for payload in ({}, {"cwd": str(own_home)}, "not json", "[1, 2]", "sleep 5; hub run 123"):
+        _, out, _ = run_hook("session-start", payload, monkeypatch, capsys)
+        assert hooks.WAITING_NOTE not in context_of(out)["context"]
+    assert requests == []
+
+    sign_in(own_home, closed_port_url())
+    stub_member_session(monkeypatch, None)
+    _, out, _ = run_hook("session-start", {"cwd": str(own_home)}, monkeypatch, capsys)
+    assert hooks.WAITING_NOTE not in context_of(out)["context"]
+
+    stub_member_session(monkeypatch, "demo")
+    for payload in ({"cwd": str(own_home)}, "not json", "[1, 2]", "sleep 5; hub run 123"):
+        _, out, _ = run_hook("session-start", payload, monkeypatch, capsys)
+        told = context_of(out)
+        assert told["context"].endswith(hooks.WAITING_NOTE) and "project demo" in told["context"]
+        assert told["message"] is None
+    assert "run watch RUN" in hooks.WAITING_NOTE and "run logs RUN --follow" in hooks.WAITING_NOTE
+    assert not any(char.isdigit() for char in hooks.WAITING_NOTE)
 
     monkeypatch.setenv(hooks.RUN_VARIABLE, "12")
     _, out, _ = run_hook("session-start", {"cwd": str(own_home)}, monkeypatch, capsys)
     assert hooks.WAITING_NOTE not in context_of(out)["context"]
+
+
+def test_a_failing_hook_gives_no_wait_note_and_still_exits_zero(own_home, monkeypatch, capsys):
+    sign_in(own_home, closed_port_url())
+    stub_member_session(monkeypatch, "demo")
+
+    def broken(hub, line):
+        raise RuntimeError("boom")
+
+    monkeypatch.setattr(hooks, "_check_skills", broken)
+    code, out, err = run_hook("session-start", {"cwd": str(own_home)}, monkeypatch, capsys)
+    told = context_of(out)
+    assert (code, err) == (0, "") and "the SessionStart hook failed" in told["context"]
+    assert hooks.WAITING_NOTE not in told["context"]
 
 
 def test_in_a_worker_run_session_start_exports_no_plan_and_stop_pushes_no_memory(
@@ -664,7 +699,7 @@ def test_two_machines_share_memories_plans_and_skills_through_the_hooks(hub_db, 
         assert (started.returncode, started.stderr, told["message"]) == (0, "", None)
         assert told["context"] == (
             f"evo-hub {served.url}, project demo: 1 memory pulled; 1 plan copy written of 1 plan (no commit); "
-            f"1 skill to sync (`evo-agents hub skills sync`).\n\n{hooks.WAITING_NOTE}"
+            "1 skill to sync (`evo-agents hub skills sync`)."
         )
         assert (memory_dir(desktop, desktop_root) / "deploys.md").read_bytes() == note.read_bytes()
         assert "(deploys.md)" in (memory_dir(desktop, desktop_root) / INDEX).read_text(encoding="utf-8")
@@ -686,7 +721,7 @@ def test_two_machines_share_memories_plans_and_skills_through_the_hooks(hub_db, 
         outputs.append(flagged)
         told = context_of(flagged.stdout)
         assert "1 plan file edited outside the hub, left as it is" in told["context"]
-        assert told["message"] == told["context"].partition("\n\n")[0] and copy.read_text(encoding="utf-8") == edited
+        assert told["message"] == told["context"] and copy.read_text(encoding="utf-8") == edited
 
         note.write_text(typed("project", f"Deploy on Wednesdays. {MARKER}"), encoding="utf-8")
         with ThreadPoolExecutor(3) as pool:
