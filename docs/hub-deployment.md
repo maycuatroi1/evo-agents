@@ -649,7 +649,11 @@ probe serves both. `version_seen_s` is then the first such answer, and the repor
 - `other_before_seen` and `other_after_seen`: healthy answers from a different commit or version before and after
   the first match;
 - `unknown`: missing, unhealthy or malformed answers, including an incomplete commit, never
-  counted as healthy or as the new commit; `answers` is the total; `wanted` echoes the prefix.
+  counted as healthy or as the new commit; `answers` is the total; `wanted` echoes the prefix;
+- `last_other_commit`: the full SHA, lowercased, of the last answer that was 200, `status: ok`, carried a valid
+  40- or 64-digit SHA and was not the wanted commit; null if none came. Errors, malformed SHAs, wanted matches and
+  a matching SHA with another version never overwrite it. It says which build answered last, not whether it is older
+  or newer than the wanted one.
 
 The probe keeps counting until `--settle` seconds after the first sighting. Without `--commit` the output is the
 same as before.
