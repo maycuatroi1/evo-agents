@@ -32,6 +32,8 @@ from evo_agents.hub.server.runs.service.views import lock_plan, plan_activity
 log = logging.getLogger(__name__)
 
 BUILD = "curator.build"
+NIGHT_SHIFT = "night_shift"
+RUN_PLAN = "run_plan"
 JUDGE = "curator.judge"
 
 
@@ -139,14 +141,15 @@ async def _build_wait(conn: AsyncConnection, due, gate, change, runtime: str, *,
     return (None, why) if why else (held, None)
 
 
-async def _builder_queued(conn: AsyncConnection, due, gate, change, run_id: int) -> None:
+async def _builder_queued(conn: AsyncConnection, due, gate, change, run_id: int, trigger: str) -> None:
     await set_change(conn, change.id, builder_run_id=run_id, reason=None)
+    source = "Queued by the night shift" if trigger == NIGHT_SHIFT else "Queued from Run plan, not by the night shift"
     text = (
-        f"Queued by the night shift of project {due.project} as the Builder of the Curator's change #{change.id} "
+        f"{source} of project {due.project} as the Builder of the Curator's change #{change.id} "
         f"(proposal #{change.proposal_id}, tier {change.tier}), as {due.owner} on {gate.duty.where}, on "
         f"{change.branch} of {change.repo} alone: {_caps(gate.budget)}."
     )
-    await write_event(conn, run_id, {"text": text, "change_id": change.id, **gate.budget})
+    await write_event(conn, run_id, {"text": text, "change_id": change.id, "builder_trigger": trigger, **gate.budget})
     await notify_queued(conn, run_id)
     await audit.record(
         conn,
@@ -159,7 +162,9 @@ async def _builder_queued(conn: AsyncConnection, due, gate, change, run_id: int)
     log.info("curator builder queued", extra={"project": due.project, "run_id": run_id, "change_id": change.id})
 
 
-async def queue_builder(conn: AsyncConnection, due, gate, *, curator_app: bool, only: int | None = None) -> int | None:
+async def queue_builder(
+    conn: AsyncConnection, due, gate, *, curator_app: bool, trigger: str, only: int | None = None
+) -> int | None:
     planned = await store.planned(conn, due.project_id, only)
     if not planned:
         return None
@@ -187,7 +192,7 @@ async def queue_builder(conn: AsyncConnection, due, gate, *, curator_app: bool, 
             except IntegrityError:
                 why = f"a run of its plan {change.plan_id} got in first: the night shift builds it once that run ends"
             else:
-                await _builder_queued(conn, due, gate, change, run_id)
+                await _builder_queued(conn, due, gate, change, run_id, trigger)
                 return run_id
         assert why is not None
         skipped.append(await _waits(conn, change, why))

@@ -201,6 +201,7 @@ async def project_gate(conn: AsyncConnection, project_id: int):
 
 async def _fire(conn: AsyncConnection, due, *, curator_app: bool) -> str:
     from evo_agents.hub.server.changes.service.shift import (
+        NIGHT_SHIFT,
         queue_builder,
         queue_judge,
     )
@@ -224,7 +225,10 @@ async def _fire(conn: AsyncConnection, due, *, curator_app: bool) -> str:
         return "history"
     if await queue_judge(conn, due, gate) is not None:
         return "judge"
-    if not infra.holds(body, "plan") and await queue_builder(conn, due, gate, curator_app=curator_app) is not None:
+    if (
+        not infra.holds(body, "plan")
+        and await queue_builder(conn, due, gate, curator_app=curator_app, trigger=NIGHT_SHIFT) is not None
+    ):
         return "builder"
     if not infra.holds(body, "replay") and await queue_replay(conn, due, gate) is not None:
         return "replay"

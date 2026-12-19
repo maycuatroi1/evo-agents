@@ -12,7 +12,7 @@ from evo_agents.hub.curator import judge
 from evo_agents.hub.server import audit
 from evo_agents.hub.server.base.unit_of_work import UnitOfWork
 from evo_agents.hub.server.changes.repository.views import change_of_plan
-from evo_agents.hub.server.changes.service.shift import queue_builder
+from evo_agents.hub.server.changes.service.shift import RUN_PLAN, queue_builder
 from evo_agents.hub.server.curator.service.night_duty import on_duty
 from evo_agents.hub.server.curator.service.shift import project_gate
 from evo_agents.hub.server.plans.service import core as plan_service
@@ -61,7 +61,7 @@ async def build_now(conn: AsyncConnection, user: Principal, project: str, plan_i
         if word == "pool":
             why = (await on_duty(conn, due))[1] or why
         raise HTTPException(409, f"{why}; nothing was queued")
-    run_id = await queue_builder(conn, due, gate, curator_app=curator_app, only=change.id)
+    run_id = await queue_builder(conn, due, gate, curator_app=curator_app, trigger=RUN_PLAN, only=change.id)
     if run_id is None:
         why = (await change_of_plan(conn, access.project_id, plan_id)).reason or "it is not ready to build"  # pyright: ignore[reportOptionalMemberAccess]
         raise HTTPException(409, f"change #{change.id} of plan {plan_id} waits: {why}; nothing was queued")

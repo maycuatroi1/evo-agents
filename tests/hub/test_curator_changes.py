@@ -665,6 +665,35 @@ def test_curator_plan_run_plan_queues_its_builder_now_beside_the_night_shifts_ot
     assert again.status_code == 409 and f"a run of its plan {PLAN_ID} is still active" in again.text
 
 
+def system_events(world, run_id: int) -> list[dict]:
+    response = world.client.get(f"/v1/projects/{PROJECT}/runs/{run_id}/events", headers=world.headers["owner"])
+    assert response.status_code == 200, response.text
+    return [event["body"] for event in response.json()["events"] if event["kind"] == "system"]
+
+
+def test_curator_plan_builders_first_event_names_the_night_shift(world):
+    accepted(world)
+    assert protect(world).json()["protected"] is True
+    assert fire(world.client, NIGHT)["builder"] == 1
+    (run_id,) = sql(world.db, select(tables.runs.c.id).where(tables.runs.c.plan_id == PLAN_ID))[0]
+    first, *rest = system_events(world, run_id)
+    assert first["builder_trigger"] == "night_shift"
+    assert first["text"].startswith(f"Queued by the night shift of project {PROJECT} as the Builder")
+    assert all("builder_trigger" not in event for event in rest)
+
+
+def test_curator_plan_builders_first_event_names_run_plan(world):
+    accepted(world)
+    assert protect(world).json()["protected"] is True
+    run_id = build_now(world).json()["id"]
+    first, second, *rest = system_events(world, run_id)
+    assert first["builder_trigger"] == "run_plan"
+    assert first["text"].startswith(f"Queued from Run plan, not by the night shift of project {PROJECT} as the Builder")
+    assert "asked for it from Run plan" in second["text"] and "builder_trigger" not in second
+    assert first["change_id"] == second["change_id"]
+    assert all("builder_trigger" not in event for event in rest)
+
+
 def test_curator_plan_run_plan_refusals_say_why_and_queue_nothing(world):
     accepted(world)
     refused = build_now(world)
@@ -678,6 +707,10 @@ def test_curator_plan_run_plan_refusals_say_why_and_queue_nothing(world):
     assert paused.status_code == 409 and "the night shift is paused" in paused.text
     r = tables.runs
     assert sql(world.db, select(func.count()).select_from(r).where(r.c.plan_id == PLAN_ID)) == [(0,)]
+    planned = select(r.c.id).where(r.c.plan_id == PLAN_ID)
+    assert sql(
+        world.db, select(func.count()).select_from(tables.run_events).where(tables.run_events.c.run_id.in_(planned))
+    ) == [(0,)]
 
 
 def test_curator_plan_a_planned_change_whose_plan_left_the_hub_says_so(world):
@@ -959,7 +992,9 @@ def queue_now(world, which: str):
             budget = {"max_usd": 0.5, "max_turns": 40, "max_seconds": 1800}
             gate = Gate(night=THE_NIGHT, figures=None, budget=budget, access=access, duty=duty)
             if which == "builder":
-                return await change_shift.queue_builder(conn, due, gate, curator_app=True)
+                return await change_shift.queue_builder(
+                    conn, due, gate, curator_app=True, trigger=change_shift.NIGHT_SHIFT
+                )
             return await change_shift.queue_judge(conn, due, gate)
 
     return world.client.portal.call(go)
