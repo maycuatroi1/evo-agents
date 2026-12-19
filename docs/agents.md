@@ -101,6 +101,9 @@ Hooks (`evo-agents hub hook session-start|stop|post-tool-use|user-prompt|local-t
   hub deleted leaves with its MEMORY.md line when its file did not change here), writes the
   plan copies of its harness (no commit; a copy edited by hand is left as it is and named), counts the skills
   `evo-agents hub skills sync` would change, and prints one line: hub, project, memories pulled, skills to sync.
+  A member's session (not a run's) also gets a line that a wait on a hub run is `evo-agents hub run logs RUN --follow`:
+  Claude Code refuses `sleep N` chained with a poll in its own input check, before PreToolUse hooks run and without a
+  PostToolUse, so SessionStart is the place the product reaches the model before the poll.
 - Stop pushes the memory files that changed since the last sync, so the next session on another machine has them.
   A turn that wrote no memory sends nothing; when the hub does not answer, the files wait and a later Stop pushes
   them (state in `~/.evo/hub/memory-state.json`).

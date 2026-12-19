@@ -167,6 +167,7 @@ class Line:
     parts: list[str] = field(default_factory=list)
     trouble: bool = False
     rules: str = ""
+    waiting: str = ""
 
     def add(self, part: str, trouble: bool = False) -> None:
         self.parts.append(part)
@@ -179,7 +180,7 @@ class Line:
         return one_line(f"{head}: {'; '.join(self.parts)}." if self.parts else f"{head}.")
 
     def context(self) -> str:
-        return self.text() + (f"\n\n{self.rules}" if self.rules else "")
+        return "\n\n".join(part for part in (self.text(), self.rules, self.waiting) if part)
 
 
 def _ends_the_run(exc: BaseException) -> bool:
@@ -294,6 +295,13 @@ RULES_INTRO = (
 )
 
 
+WAITING_NOTE = (
+    "Claude Code refuses `sleep N` chained with a poll, before any hook can answer. To wait for a hub run, "
+    "`evo-agents hub run logs RUN --follow` streams its log until it ends; work on this machine runs with "
+    "run_in_background: true."
+)
+
+
 def _load_rules(hub: Hub, project: str | None, line: Line) -> None:
     from evo_agents.hub import rules
     from evo_agents.hub.api.routes import query_string
@@ -325,6 +333,8 @@ def session_start(payload: dict, line: Line) -> None:
     run_id = worker_run()
     if run_id is not None:
         line.add(run_note(run_id))
+    else:
+        line.waiting = WAITING_NOTE
     look_from(session_dir(payload))
     try:
         credentials = load_credentials()
