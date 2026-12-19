@@ -14,6 +14,8 @@ from evo_agents.hub.cli.run.spend import spend_lines
 from evo_agents.hub.client import origin
 from evo_agents.hub.runs.core import STEADY_GAP_SECONDS, STEADY_SECONDS, TERMINAL_STATES
 
+LIVE_STATES = ("running", "leased", "verifying")
+
 
 def step_text(run: dict) -> str:
     title = f" ({run['title']})" if run.get("title") else ""
@@ -123,6 +125,8 @@ def _moves(run: dict) -> list[tuple[str, str]]:
     times = [(name, run[f"{name}_at"]) for name in ("leased", "started", "finished") if run[f"{name}_at"]]
     if times:
         lines.append(("times (UTC)", ", ".join(f"{name} {when(value)}" for name, value in times)))
+    if run.get("last_event_at") and run["state"] in LIVE_STATES:
+        lines.append(("last event", f"{when(run['last_event_at'])} UTC"))
     if run["waiting_since"] and run["state"] == "waiting":
         lines.append(("waiting", f"since {when(run['waiting_since'])} UTC, for the answer to a decision"))
     if run["parked_at"]:
