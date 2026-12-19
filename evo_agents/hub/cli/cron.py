@@ -266,7 +266,7 @@ class CronFires(HubCommand):
     help = "the fires of a cron job, the latest first"
     arguments = (NAME, PROJECT, Arg("--limit", type=int, default=50, metavar="N", help="at most N fires (50)"))
     output = returns_array(*FIRE_KEYS, schema="CronFireOut")
-    columns = ("FIRE", "DUE (UTC)", "BY", "OUTCOME", "RUN", "REASON")
+    columns = ("FIRE", "DUE (UTC)", "HANDLED (UTC)", "BY", "OUTCOME", "RUN", "REASON")
 
     def run(self, ctx: HubContext) -> Result:
         found = CronJobs.of(ctx).fires(ctx.args.name, ctx.args.limit)
@@ -278,6 +278,7 @@ class CronFires(HubCommand):
         return (
             str(fire["id"]),
             when(fire["scheduled_for"]),
+            when(fire.get("handled_at")),
             fire["actor"] or "schedule",
             fire.get("outcome") or "pending",
             str(fire["run_id"]) if fire.get("run_id") else "-",
