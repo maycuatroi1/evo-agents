@@ -1,5 +1,5 @@
 import { execFileSync, spawnSync } from "node:child_process";
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -23,7 +23,32 @@ print(json.dumps({"openapi": "3.1.0", "info": {"title": "t", "version": "1"}, "p
 const MISSING = "lumen-relay 1.0.0 is not installed";
 
 let root;
+let realRoot;
 let target;
+
+function pinPath() {
+  return path.join(realRoot, "deploy/hub/core-plugins.txt");
+}
+
+function quoted(value) {
+  return /^[\w@%+=:,./-]+$/.test(value) ? value : `'${value}'`;
+}
+
+function layoutBase(name, tmp) {
+  if (name === "symlink") {
+    const real = mkdtempSync(path.join(tmp, "gen-api-real-"));
+    const link = path.join(tmp, `gen-api-link-${path.basename(real)}`);
+    symlinkSync(real, link);
+    return { dir: link, cleanup: [link, real] };
+  }
+  if (name === "space") {
+    const dir = mkdtempSync(path.join(tmp, "gen api "));
+    return { dir, cleanup: [dir] };
+  }
+  return { dir: tmp, cleanup: [] };
+}
+
+let cleanup = [];
 
 function realPython() {
   return execFileSync("sh", ["-c", "command -v python3"], { encoding: "utf8" }).trim();
@@ -44,8 +69,12 @@ function pathWith(...names) {
   return bin;
 }
 
-beforeEach(() => {
-  root = mkdtempSync(path.join(tmpdir(), "gen-api-"));
+function setup(layout) {
+  const tmp = realpathSync(tmpdir());
+  const made = layoutBase(layout, tmp);
+  cleanup = made.cleanup;
+  root = mkdtempSync(path.join(made.dir, "gen-api-"));
+  realRoot = realpathSync(root);
   mkdirSync(path.join(root, "web", "scripts"), { recursive: true });
   mkdirSync(path.join(root, "web", "src", "lib", "api"), { recursive: true });
   mkdirSync(path.join(root, "scripts"));
@@ -56,13 +85,21 @@ beforeEach(() => {
   writeFileSync(path.join(root, "evo_agents", "__init__.py"), "");
   writeFileSync(path.join(root, "evo_agents", "__main__.py"), FAKE_OPENAPI);
   target = path.join(root, "web", "src", "lib", "api", "schema.d.ts");
-});
+}
 
 afterEach(() => {
   rmSync(root, { recursive: true, force: true });
+  for (const entry of cleanup) rmSync(entry, { recursive: true, force: true });
+  cleanup = [];
 });
 
-describe("gen-api", () => {
+describe.each([
+  ["a plain temp dir", "plain"],
+  ["a symlinked temp dir", "symlink"],
+  ["a temp dir with a space", "space"],
+])("gen-api in %s", (_label, layout) => {
+  beforeEach(() => setup(layout));
+
   it("writes the types when the pinned core plugins load", () => {
     const result = run({ PYTHON: realPython(), FAKE_PLUGINS: "ok" });
     expect(result.status).toBe(0);
@@ -81,7 +118,7 @@ describe("gen-api", () => {
     expect(result.status).not.toBe(0);
     expect(result.stderr).toContain(problem);
     expect(result.stderr).toContain(
-      `uv pip install --python ${python} --no-deps --require-hashes -r ${path.join(root, "deploy/hub/core-plugins.txt")}`,
+      `uv pip install --python ${python} --no-deps --require-hashes -r ${quoted(pinPath())}`,
     );
     expect(readFileSync(target, "utf8")).toBe(before);
   });
