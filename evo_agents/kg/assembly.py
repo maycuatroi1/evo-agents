@@ -10,6 +10,7 @@ from dataclasses import dataclass, field
 from evo_agents.kg.graph.model import Graph, edge_id, key_conflicts
 from evo_agents.kg.id_bounds import MAX_ID_BYTES, oversized, sample
 from evo_agents.kg.pipeline import curation
+from evo_agents.kg.stage_clock import stage
 from evo_agents.schema.policy import Label, PolicyDNF, join_all
 
 STATUS_RANK = {"declared": 5, "parsed": 4, "introspected": 3, "resolved": 2, "extracted": 1.5, "proposed": 1}
@@ -163,11 +164,16 @@ class _UnionFind:
 
 
 def assemble(graph: Graph, facts: Facts, unit_labels: dict[str, Label]) -> int:
-    merged = _merge_nodes(facts, graph.deprecations)
-    _merge_edges(facts, merged)
-    dangling = _drop_dangling(merged)
-    _write_labelled(graph, facts, merged, unit_labels)
-    facts.errors.extend(_key_errors(graph))
+    with stage("nodes"):
+        merged = _merge_nodes(facts, graph.deprecations)
+    with stage("edges"):
+        _merge_edges(facts, merged)
+    with stage("drop"):
+        dangling = _drop_dangling(merged)
+    with stage("write"):
+        _write_labelled(graph, facts, merged, unit_labels)
+    with stage("keys"):
+        facts.errors.extend(_key_errors(graph))
     return dangling
 
 
