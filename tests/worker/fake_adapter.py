@@ -13,13 +13,18 @@ import sys
 import uuid
 from pathlib import Path
 
-from evo_agents.worker import packs
+from evo_agents.worker import health, packs
 from evo_agents.worker.adapter import Adapter, AgentEvent, AgentFinished, Detection, Outcome
 from evo_agents.worker.interactive.core import Tui
 
 FAKE_TUI = Path(__file__).with_name("fake_tui.py")
 
 VERSION = "2.1.289"
+
+
+def without_login_calls(monkeypatch) -> None:
+    monkeypatch.setattr(health, "login", lambda runtime, **kwargs: "missing")
+
 
 SAMPLES = [
     {

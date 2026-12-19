@@ -140,6 +140,7 @@ def machine(tmp_path, monkeypatch) -> Machine:
     monkeypatch.setattr(adapter_module, "probe_binary", lambda *args, **kwargs: unavailable)
     for key, value in GIT_IDENTITY.items():
         monkeypatch.setenv(key, value)
+    fake_adapter.without_login_calls(monkeypatch)
     fake_adapter.FakeAdapter.starts.clear()
     return Machine(tmp_path)
 
