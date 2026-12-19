@@ -1540,3 +1540,141 @@ def test_follow_prints_the_cut_mark_of_a_truncated_event(capsys):
     first, second = capsys.readouterr().out.splitlines()
     assert first.endswith(f"chunk 1 {events.HUB_CUT_MARK}")
     assert second.endswith("chunk 2")
+
+
+def a_decision(number: int, **fields) -> dict:
+    return {
+        "id": number,
+        "project": "demo",
+        "run_id": 40,
+        "run_state": "waiting",
+        "plan_id": None,
+        "step_key": None,
+        "category": "scope",
+        "question": "Poll, or subscribe?",
+        "context": None,
+        "options": [{"key": "poll", "label": "Poll", "description": None, "recommended": True}],
+        "recommended": "poll",
+        "state": "open",
+        "owner": "owner",
+        "answer_option": None,
+        "asked_at": AT,
+        "wake_at": None,
+        "wake_on": None,
+        "waiting_on": None,
+    } | fields
+
+
+def waiting_on_run(run_id: int | None, state: str = "running") -> dict:
+    run = None if run_id is None else {"id": run_id, "kind": "chat", "state": state}
+    return {"kind": "agent_answer", "agent_answer": {"handle": "ea-reviewer", "run": run, "question": "see run #7"}}
+
+
+def a_wait(number: int, **fields) -> dict:
+    return (
+        a_decision(
+            number,
+            category="wait",
+            question="Waiting for @ea-reviewer, run #7: the hub answers when it ends",
+            waiting_on=waiting_on_run(21),
+            wake_at="2026-10-05T10:00:00+00:00",
+        )
+        | fields
+    )
+
+
+def decisions_shown(monkeypatch, capsys, tmp_path, listed: dict | None, one: dict | None = None, *extra: str) -> str:
+    from evo_agents.hub.cli import base
+
+    class Answers:
+        def call(self, method, path, body=None):
+            return one if "?" not in path and path.rsplit("/", 1)[-1].isdigit() else listed
+
+    monkeypatch.setattr(base, "signed_in", lambda: (Answers(), None))
+    args = ("hub", "decision", "show", str(one["id"])) if one else ("hub", "decision", "list")
+    return ok(cli(monkeypatch, capsys, tmp_path / "home", *args, "--project", "demo", *extra)).out
+
+
+def a_page(*decisions: dict, total: int | None = None, offset: int = 0) -> dict:
+    return {"decisions": list(decisions), "total": total or len(decisions), "limit": 50, "offset": offset}
+
+
+def test_decision_list_names_the_child_run_of_a_wait_and_keeps_the_answer_hint_for_a_question(
+    monkeypatch, capsys, tmp_path
+):
+    page = a_page(a_wait(1), a_decision(2))
+    out = decisions_shown(monkeypatch, capsys, tmp_path, page)
+    assert out.count("#1 waits on run #21 (running), wakes at ") == 1
+    assert "run #7" not in out.replace("Waiting for @ea-reviewer, run #7", "")
+    assert "answer it with `evo-agents hub decision answer ID --option KEY --project demo`" in out
+    assert "Every open decision waits" not in out
+
+
+def test_decision_list_of_only_waits_does_not_urge_an_answer(monkeypatch, capsys, tmp_path):
+    out = decisions_shown(
+        monkeypatch, capsys, tmp_path, a_page(a_wait(1), a_wait(2, waiting_on=waiting_on_run(22, "queued")))
+    )
+    assert "#1 waits on run #21 (running)" in out and "#2 waits on run #22 (queued)" in out
+    assert "answer it with" not in out and "decision answer" not in out
+    assert "Every open decision waits on something" in out
+
+
+def test_decision_list_invents_no_state_for_a_missing_child_and_skips_a_closed_wait(monkeypatch, capsys, tmp_path):
+    missing = a_wait(1, waiting_on=waiting_on_run(None))
+    bare = a_wait(2, waiting_on=None, wake_at=None)
+    closed = a_wait(3, state="answered")
+    out = decisions_shown(monkeypatch, capsys, tmp_path, a_page(missing, bare, closed))
+    assert "#1 waits on agent answer, wakes at" in out
+    assert "#2 waits\n" in out
+    assert "#3 waits" not in out
+    assert "(None)" not in out
+
+
+def test_decision_list_keeps_pagination_and_json_unchanged(monkeypatch, capsys, tmp_path):
+    page = a_page(a_wait(1), total=3, offset=0)
+    out = decisions_shown(monkeypatch, capsys, tmp_path, page)
+    assert "More with --offset 1." in out
+    as_json_out = decisions_shown(monkeypatch, capsys, tmp_path, page, None, "--json")
+    assert json.loads(as_json_out) == page
+
+
+def test_decision_list_and_show_render_the_current_child_run_once(monkeypatch, capsys, tmp_path):
+    for run_id in (21, 34):
+        wait = a_wait(1, waiting_on=waiting_on_run(run_id))
+        listed = decisions_shown(monkeypatch, capsys, tmp_path, a_page(wait))
+        assert listed.count(f"run #{run_id}") == 1 and "run #7" not in listed.split("\n", 2)[2]
+        shown = decisions_shown(monkeypatch, capsys, tmp_path, None, wait)
+        assert next(line for line in shown.splitlines() if "waits on" in line).split(None, 2)[2] == (
+            f"run #{run_id}, running"
+        )
+        assert f"`evo-agents hub run show {run_id} --project demo`" in shown
+
+
+def test_decision_show_of_a_wait_offers_the_early_answer_only_as_a_choice(monkeypatch, capsys, tmp_path):
+    shown = decisions_shown(monkeypatch, capsys, tmp_path, None, a_wait(1))
+    assert "The hub answers it when what it waits on ends" in shown
+    assert "To end the wait early, `evo-agents hub decision answer 1 --option KEY --project demo`." in shown
+    assert "Answer it with" not in shown
+    question = decisions_shown(monkeypatch, capsys, tmp_path, None, a_decision(2))
+    assert "Answer it with `evo-agents hub decision answer 2 --option KEY --project demo`" in question
+    gone = decisions_shown(monkeypatch, capsys, tmp_path, None, a_wait(3, waiting_on=waiting_on_run(None)))
+    assert "run show" not in gone and "(None)" not in gone and "waits on  " not in gone
+    closed = decisions_shown(
+        monkeypatch,
+        capsys,
+        tmp_path,
+        None,
+        a_wait(
+            4,
+            state="answered",
+            answered_by="owner",
+            answered_via=None,
+            answer_text=None,
+            answered_at=AT,
+            answer_run_id=None,
+            delivered_at=None,
+        ),
+    )
+    assert "The hub answers it" not in closed and "waits on" not in closed and "run #21" not in closed
+    opened = decisions_shown(monkeypatch, capsys, tmp_path, None, a_wait(5))
+    assert "ea-reviewer" not in opened.split("Question:")[0]

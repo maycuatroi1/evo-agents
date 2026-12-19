@@ -14,7 +14,7 @@ from evo_agents.hub import approval_heads
 from evo_agents.hub.cli.base import PROJECT, HubCommand, HubContext, ProjectResource, call_object, when
 from evo_agents.hub.credentials import requests as credential_requests
 from evo_agents.hub.plans.writes import checked_plan_id
-from evo_agents.hub.runs.core import DECISION_STATES
+from evo_agents.hub.runs.core import DECISION_STATES, WAIT_DECISION_CATEGORY
 
 QUESTION_CHARS = 60
 MAX_LIST = 200
@@ -179,11 +179,18 @@ class DecisionList(HubCommand):
         lines = [f"{shown} of {listed['total']} decision(s) of project {ctx.project}"]
         if listed["offset"] + shown < listed["total"]:
             lines.append(f"More with --offset {listed['offset'] + shown}.")
-        if any(decision["state"] == "open" for decision in listed["decisions"]):
-            where = ctx.with_project()
+        open_items = [decision for decision in listed["decisions"] if decision["state"] == "open"]
+        waits = [decision for decision in open_items if is_wait(decision)]
+        lines += [f"#{decision['id']} {wait_summary(decision)}" for decision in waits]
+        where = ctx.with_project()
+        if len(waits) < len(open_items):
             lines.append(
                 f"Read one with `evo-agents hub decision show ID{where}`, and answer it with "
                 f"`evo-agents hub decision answer ID --option KEY{where}`."
+            )
+        elif waits:
+            lines.append(
+                f"Every open decision waits on something: read one with `evo-agents hub decision show ID{where}`."
             )
         return Result(listed, Views(Table(self.columns, rows), Text(*lines)))
 
@@ -200,6 +207,32 @@ class DecisionList(HubCommand):
             one_line(decision["question"], QUESTION_CHARS),
             when(decision["asked_at"]),
         )
+
+
+def is_wait(decision: dict) -> bool:
+    return decision["category"] == WAIT_DECISION_CATEGORY
+
+
+def child_run(decision: dict) -> dict | None:
+    waiting = decision.get("waiting_on") or {}
+    if waiting.get("kind") != "agent_answer":
+        return None
+    asked = waiting.get("agent_answer") or {}
+    run = asked.get("run")
+    return None if not run else {"id": run["id"], "state": run.get("state"), "handle": asked.get("handle")}
+
+
+def wait_summary(decision: dict) -> str:
+    child = child_run(decision)
+    if child is None:
+        kind = (decision.get("waiting_on") or {}).get("kind")
+        text = f"waits on {kind.replace('_', ' ')}" if kind else "waits"
+    else:
+        state = f" ({child['state']})" if child["state"] else ""
+        text = f"waits on run #{child['id']}{state}"
+    if decision.get("wake_at"):
+        text += f", wakes at {when(decision['wake_at'])} UTC at the latest"
+    return text
 
 
 def state_text(decision: dict) -> str:
@@ -254,6 +287,10 @@ def answer_lines(decision: dict) -> list[tuple[str, str]]:
 
 def wait_lines(decision: dict) -> list[tuple[str, str]]:
     lines = []
+    child = child_run(decision) if decision["state"] == "open" and is_wait(decision) else None
+    if child is not None:
+        state = f", {child['state']}" if child["state"] else ""
+        lines.append(("waits on", f"run #{child['id']}{state}"))
     if decision.get("wake_on"):
         on = decision["wake_on"]
         contains = (
@@ -411,7 +448,14 @@ class DecisionShow(HubCommand):
                 f"The hub answered it in your place: choose otherwise with `evo-agents hub decision reverse "
                 f"{decision['id']} --option KEY{where}`."
             )
-        if decision["state"] == "open":
+        if decision["state"] == "open" and is_wait(decision):
+            child = child_run(decision)
+            read = f": read it with `evo-agents hub run show {child['id']}{where}`" if child else ""
+            lines.append(f"The hub answers it when what it waits on ends{read}.")
+            lines.append(
+                f"To end the wait early, `evo-agents hub decision answer {decision['id']} --option KEY{where}`."
+            )
+        elif decision["state"] == "open":
             asks_value = (decision.get("credential_request") or {}).get("env_var")
             secret = " (--secret pastes the value it asks for)" if asks_value else ""
             lines.append(
