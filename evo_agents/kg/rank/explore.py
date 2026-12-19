@@ -20,12 +20,12 @@ class Explorer:
     rate: float | None = None
     rng: random.Random = field(default_factory=random.Random)
 
-    def pick(self, results: list, candidates: list) -> tuple[int, int, float] | None:
+    def pick(self, results: list, candidates: list, limit: int) -> tuple[int, int, float] | None:
         rate = RATE if self.rate is None else self.rate
         if rate <= 0 or self.rng.random() >= rate:
             return None
         pool = candidates[:POOL]
-        ranks = [r for r in RANKS if r - 1 <= len(results)]
+        ranks = [r for r in RANKS if r <= limit and r - 1 <= len(results)]
         if not pool or not ranks:
             return None
         rank = self.rng.choice(ranks)

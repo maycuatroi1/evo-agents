@@ -159,11 +159,12 @@ class KgSearch(Tool):
         )
         kept = {n["id"] for n in results}
         via = {nid: reached for nid, reached in via.items() if nid in kept}
-        code = {nid: found_lines for nid, found_lines in code.items() if nid in kept}
-        explored = self._explore(store, results, hits, via)
+        explored = self._explore(store, results, hits, via, limit)
+        listed = {n["id"] for n in results}
+        matched = {nid: found for nid, found in matched.items() if nid in listed}
+        code = {nid: found_lines for nid, found_lines in code.items() if nid in listed}
         for reached in via.values():
             self.session.saw(reached["label"])
-        listed = {n["id"] for n in results}
         stood = {nid: why for nid, why in stood.items() if nid in listed}
         uncovered = self._uncovered(store, query, results, code)
         lines = self._search_lines(
@@ -389,20 +390,21 @@ class KgSearch(Tool):
         held = set(found)
         return merged, {n["id"]: store.code_lines(n["id"], words) for n in merged if n["id"] in held}
 
-    def _explore(self, store: SnapshotView, results: list, hits: list, via: dict) -> tuple[int, float] | None:
+    def _explore(
+        self, store: SnapshotView, results: list, hits: list, via: dict, limit: int
+    ) -> tuple[int, float] | None:
         if self.session.explorer is None:
             return None
         shown = {n["id"] for n in results}
         past = [n for n in hits if n["id"] not in shown and n["id"] not in via][: 2 * POOL]
         read = store.asked_nodes(n["id"] for n in past)
         candidates = [n for n in past if n["id"] not in read]
-        picked = self.session.explorer.pick(results, candidates)
+        picked = self.session.explorer.pick(results, candidates, limit)
         if picked is None:
             return None
         index, rank, chance = picked
-        count = len(results)
         results.insert(rank - 1, candidates[index])
-        del results[max(count, rank) :]
+        del results[limit:]
         kept = {n["id"] for n in results}
         for nid in [nid for nid in via if nid not in kept]:
             del via[nid]

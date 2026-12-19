@@ -936,14 +936,52 @@ def test_a_search_explores_only_with_an_explorer_and_says_where_and_with_what_ch
 
 def test_an_explorer_draws_at_its_rate_and_needs_results_to_put_a_candidate_after():
     pick = Explorer(rate=1.0, rng=random.Random(3)).pick
-    assert pick([1, 2], ["c"]) is None
-    index, rank, chance = pick([1, 2, 3], ["c", "d"])
+    assert pick([1, 2], ["c"], 5) is None
+    index, rank, chance = pick([1, 2, 3], ["c", "d"], 5)
     assert rank == 4 and index in (0, 1) and chance == pytest.approx(1.0 / 1 / 2)
-    assert pick([1, 2, 3, 4, 5], []) is None
-    assert Explorer(rng=Always()).pick([1, 2, 3, 4, 5], ["c"]) is None
+    assert pick([1, 2, 3, 4, 5], [], 5) is None
+    assert Explorer(rng=Always()).pick([1, 2, 3, 4, 5], ["c"], 5) is None
     drawn = Explorer(rate=0.05, rng=random.Random(1))
-    explored = sum(drawn.pick([1, 2, 3, 4, 5], ["c"]) is not None for _ in range(4000))
+    explored = sum(drawn.pick([1, 2, 3, 4, 5], ["c"], 5) is not None for _ in range(4000))
     assert 120 < explored < 280
+
+
+def test_an_explorer_draws_only_the_ranks_the_limit_leaves_room_for():
+    pick = Explorer(rate=1.0, rng=random.Random(3)).pick
+    assert pick([1, 2, 3], ["c", "d"], 3) is None
+    index, rank, chance = pick([1, 2, 3], ["c", "d"], 4)
+    assert rank == 4 and index in (0, 1) and chance == pytest.approx(1.0 / 1 / 2)
+    _, rank, chance = pick([1, 2, 3, 4], ["c", "d"], 4)
+    assert rank == 4 and chance == pytest.approx(1.0 / 1 / 2)
+    _, rank, chance = Explorer(rate=1.0, rng=Always()).pick([1, 2, 3, 4, 5], ["c", "d"], 5)
+    assert rank == 5 and chance == pytest.approx(1.0 / 2 / 2)
+
+
+@pytest.mark.parametrize("limit", [1, 2, 3, 4, 5, 10])
+def test_an_explored_search_never_returns_more_than_its_limit_nor_keys_of_results_it_dropped(tmp_path, kg_env, limit):
+    project = built(tmp_path, kg_env)
+    for rng in (Always(), random.Random(7)):
+        exploring = hub_session(project, "agent")
+        exploring.explorer = Explorer(rate=1.0, rng=rng)
+        content = exploring.call("kg_search", {"query": "search", "limit": limit})["structuredContent"]
+        ids = {r["id"] for r in content["results"]}
+        assert len(content["results"]) <= limit
+        assert set(content["matched"]) <= ids
+        assert set(content["code"]) <= ids
+        assert set(content["mentioned_by"]) <= ids
+
+
+def test_an_explorer_puts_a_candidate_at_rank_4_only_where_the_limit_leaves_room(tmp_path, kg_env):
+    project = built(tmp_path, kg_env)
+
+    def answer(limit):
+        session = hub_session(project, "agent")
+        session.explorer = Explorer(rate=1.0, rng=Always())
+        return session.call("kg_search", {"query": "search", "limit": limit})["content"][0]["text"]
+
+    assert explore.marked(answer(3)) is None
+    assert explore.marked(answer(4))[0] == 4
+    assert answer(3) != answer(4)
 
 
 def built_with_code_text(tmp_path, home):
