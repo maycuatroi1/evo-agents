@@ -1839,8 +1839,32 @@ def put_plan(hub, body: dict, revision: int | None = None) -> dict:
     return response.json()
 
 
-def test_the_graph_holds_the_plans_at_the_revision_and_label_the_hub_has(hub, tmp_path, monkeypatch):
+def signed_out_machine(monkeypatch, home: Path) -> None:
+    home.mkdir(parents=True, exist_ok=True)
+    monkeypatch.setenv("HOME", str(home))
+    monkeypatch.setenv("USERPROFILE", str(home))
+    monkeypatch.delenv("EVO_HUB_HOME", raising=False)
+
+
+@pytest.mark.parametrize("saved_login", [False, True])
+def test_a_signed_out_machine_reads_no_login_of_the_home_it_replaced(tmp_path, monkeypatch, saved_login):
     from evo_agents.hub import client as hub_client
+    from evo_agents.hub.kg.client import plans as kg_plans
+
+    machine = tmp_path / "machine"
+    if saved_login:
+        hub_client.save_credentials("https://hub.test", "alice", "fake-token", machine / ".evo" / "hub")
+    monkeypatch.setenv("HOME", str(machine))
+    monkeypatch.setenv("USERPROFILE", str(machine))
+    made = []
+    monkeypatch.setattr(kg_plans, "Hub", lambda *args: made.append(args))
+    signed_out_machine(monkeypatch, tmp_path / "signed-out")
+
+    assert kg_plans.reader()(SimpleNamespace(root=tmp_path), "alpha", None) is None
+    assert made == []
+
+
+def test_the_graph_holds_the_plans_at_the_revision_and_label_the_hub_has(hub, tmp_path, monkeypatch):
     from evo_agents.hub.kg.client import plans as kg_plans
     from evo_agents.hub.mirror import render
 
@@ -1885,7 +1909,7 @@ def test_the_graph_holds_the_plans_at_the_revision_and_label_the_hub_has(hub, tm
     there = tool_ok(hub, "kg_node", {"id": "plan:rollout/step:1"})["structuredContent"]["node"]
     assert there["props"]["status"] == "done" and there["label"]["level"] == "internal"
 
-    monkeypatch.setattr(hub_client, "hub_dir", lambda: tmp_path / "signed-out")
+    signed_out_machine(monkeypatch, tmp_path / "signed-out")
     (offline,) = sync_project(project, plans=kg_plans.reader())
     assert offline.ok and not offline.warnings
     assert memory.build(project).skipped
