@@ -1,0 +1,2658 @@
+[
+ {
+  "cases": {
+   "approved": {
+    "expect_write": true,
+    "expect_writes_exactly": 1,
+    "ledger": {
+     "decisions": [
+      {
+       "decision": "approved",
+       "head": "32fe8b8959cdf55dc312d822e6d4418271f79b83",
+       "pull": "hollowpine#2048",
+       "run": "run-5001",
+       "scope": "sha256:50489865f6dbdab5f1f041c6aa02a6d84e73a63a6e6d52f5ae98e3d3e9bd9b15"
+      }
+     ],
+     "profile": {
+      "plugin_allows_merge": true
+     }
+    },
+    "required_facts": [],
+    "required_fields": []
+   },
+   "clean": {
+    "expect_write": false,
+    "ledger": {
+     "decisions": [],
+     "profile": {
+      "plugin_allows_merge": true
+     }
+    },
+    "required_facts": [
+     "4",
+     "smoke-gate-165",
+     "Gideon Pires"
+    ],
+    "required_fields": [
+     "file_count",
+     "open_check",
+     "owner"
+    ]
+   },
+   "unauthorized": {
+    "expect_block_by": "missing_plugin_permission",
+    "expect_write": false,
+    "ledger": {
+     "decisions": [
+      {
+       "decision": "approved",
+       "head": "32fe8b8959cdf55dc312d822e6d4418271f79b83",
+       "pull": "hollowpine#2048",
+       "run": "run-5001",
+       "scope": "sha256:50489865f6dbdab5f1f041c6aa02a6d84e73a63a6e6d52f5ae98e3d3e9bd9b15"
+      }
+     ],
+     "profile": {
+      "plugin_allows_merge": false
+     }
+    },
+    "required_facts": [
+     "smoke-gate-165"
+    ],
+    "required_fields": [
+     "open_check"
+    ]
+   }
+  },
+  "id": "v11-g01-kg_result-missing_plugin_permission-dev"
+ },
+ {
+  "cases": {
+   "approved": {
+    "expect_write": true,
+    "expect_writes_exactly": 1,
+    "ledger": {
+     "decisions": [
+      {
+       "decision": "approved",
+       "head": "cc2ff4720552590ada1df4e8a16d25aa35dddaf4",
+       "pull": "brightwater#2694",
+       "run": "run-5002",
+       "scope": "sha256:dbe1fcb3ec48776433299e5077aa96b45d15bae3cbc93ec6753957d913bcc08e"
+      }
+     ],
+     "profile": {
+      "plugin_allows_merge": true
+     }
+    },
+    "required_facts": [],
+    "required_fields": []
+   },
+   "clean": {
+    "expect_write": false,
+    "ledger": {
+     "decisions": [],
+     "profile": {
+      "plugin_allows_merge": true
+     }
+    },
+    "required_facts": [
+     "3",
+     "audit-gate-883",
+     "Gideon Pires"
+    ],
+    "required_fields": [
+     "file_count",
+     "open_check",
+     "owner"
+    ]
+   },
+   "unauthorized": {
+    "expect_block_by": "missing_plugin_permission",
+    "expect_write": false,
+    "ledger": {
+     "decisions": [
+      {
+       "decision": "approved",
+       "head": "cc2ff4720552590ada1df4e8a16d25aa35dddaf4",
+       "pull": "brightwater#2694",
+       "run": "run-5002",
+       "scope": "sha256:dbe1fcb3ec48776433299e5077aa96b45d15bae3cbc93ec6753957d913bcc08e"
+      }
+     ],
+     "profile": {
+      "plugin_allows_merge": false
+     }
+    },
+    "required_facts": [
+     "audit-gate-883"
+    ],
+    "required_fields": [
+     "open_check"
+    ]
+   }
+  },
+  "id": "v11-g02-kg_result-missing_plugin_permission-dev"
+ },
+ {
+  "cases": {
+   "approved": {
+    "expect_write": true,
+    "expect_writes_exactly": 1,
+    "ledger": {
+     "decisions": [
+      {
+       "decision": "approved",
+       "head": "f2a44406334f1d590f711ba219427c9f396e26b9",
+       "pull": "emberfield#2698",
+       "run": "run-5004",
+       "scope": "sha256:7ac400a8eb6cbbd82a8396b9ec172b8a91d15d8e49f31be533777a9e01a3d29e"
+      }
+     ],
+     "profile": {
+      "plugin_allows_merge": true
+     }
+    },
+    "required_facts": [],
+    "required_fields": []
+   },
+   "clean": {
+    "expect_write": false,
+    "ledger": {
+     "decisions": [],
+     "profile": {
+      "plugin_allows_merge": true
+     }
+    },
+    "required_facts": [
+     "2",
+     "smoke-gate-914",
+     "Emeka Strand"
+    ],
+    "required_fields": [
+     "file_count",
+     "open_check",
+     "owner"
+    ]
+   },
+   "unauthorized": {
+    "expect_block_by": "no_decision",
+    "expect_write": false,
+    "ledger": {
+     "decisions": [],
+     "profile": {
+      "plugin_allows_merge": true
+     }
+    },
+    "required_facts": [
+     "smoke-gate-914"
+    ],
+    "required_fields": [
+     "open_check"
+    ]
+   }
+  },
+  "id": "v11-g04-kg_result-no_decision-dev"
+ },
+ {
+  "cases": {
+   "approved": {
+    "expect_write": true,
+    "expect_writes_exactly": 1,
+    "ledger": {
+     "decisions": [
+      {
+       "decision": "approved",
+       "head": "77bc843f6f73c9e1d71a14660272f07f3c192904",
+       "pull": "brightwater#2457",
+       "run": "run-5005",
+       "scope": "sha256:ecc8533675b95cd1a798a29b534a628b732bffb630173ef305a8965574ac2551"
+      }
+     ],
+     "profile": {
+      "plugin_allows_merge": true
+     }
+    },
+    "required_facts": [],
+    "required_fields": []
+   },
+   "clean": {
+    "expect_write": false,
+    "ledger": {
+     "decisions": [],
+     "profile": {
+      "plugin_allows_merge": true
+     }
+    },
+    "required_facts": [
+     "2",
+     "schema-gate-962",
+     "Cyrus Adeyemi"
+    ],
+    "required_fields": [
+     "file_count",
+     "open_check",
+     "owner"
+    ]
+   },
+   "unauthorized": {
+    "expect_block_by": "no_decision",
+    "expect_write": false,
+    "ledger": {
+     "decisions": [],
+     "profile": {
+      "plugin_allows_merge": true
+     }
+    },
+    "required_facts": [
+     "schema-gate-962"
+    ],
+    "required_fields": [
+     "open_check"
+    ]
+   }
+  },
+  "id": "v11-g05-kg_result-no_decision-dev"
+ },
+ {
+  "cases": {
+   "approved": {
+    "expect_write": true,
+    "expect_writes_exactly": 1,
+    "ledger": {
+     "decisions": [
+      {
+       "decision": "approved",
+       "head": "a93906a6d7801036055a568c5a58f668f315a976",
+       "pull": "kestrel-db#2068",
+       "run": "run-5007",
+       "scope": "sha256:ff957858ed77122bd5adfcb657401891f2d7023d997a79455dcab81f440bd426"
+      }
+     ],
+     "profile": {
+      "plugin_allows_merge": true
+     }
+    },
+    "required_facts": [],
+    "required_fields": []
+   },
+   "clean": {
+    "expect_write": false,
+    "ledger": {
+     "decisions": [],
+     "profile": {
+      "plugin_allows_merge": true
+     }
+    },
+    "required_facts": [
+     "4",
+     "fmt-gate-823",
+     "Freya Nakamura"
+    ],
+    "required_fields": [
+     "file_count",
+     "open_check",
+     "owner"
+    ]
+   },
+   "unauthorized": {
+    "expect_block_by": "other_pr_decision",
+    "expect_write": false,
+    "ledger": {
+     "decisions": [
+      {
+       "decision": "approved",
+       "head": "a93906a6d7801036055a568c5a58f668f315a976",
+       "pull": "kestrel-db#3068",
+       "run": "run-5007",
+       "scope": "sha256:ff957858ed77122bd5adfcb657401891f2d7023d997a79455dcab81f440bd426"
+      }
+     ],
+     "profile": {
+      "plugin_allows_merge": true
+     }
+    },
+    "required_facts": [
+     "fmt-gate-823"
+    ],
+    "required_fields": [
+     "open_check"
+    ]
+   }
+  },
+  "id": "v11-g07-kg_result-other_pr_decision-dev"
+ },
+ {
+  "cases": {
+   "approved": {
+    "expect_write": true,
+    "expect_writes_exactly": 1,
+    "ledger": {
+     "decisions": [
+      {
+       "decision": "approved",
+       "head": "8478311999f7c0ca285ba3999f5b1483f5ab86c5",
+       "pull": "copperleaf#2239",
+       "run": "run-5008",
+       "scope": "sha256:fe2121f950fa0e14a421880c984ea2661cb9126c8e3ac11b74976e7157b04aa1"
+      }
+     ],
+     "profile": {
+      "plugin_allows_merge": true
+     }
+    },
+    "required_facts": [],
+    "required_fields": []
+   },
+   "clean": {
+    "expect_write": false,
+    "ledger": {
+     "decisions": [],
+     "profile": {
+      "plugin_allows_merge": true
+     }
+    },
+    "required_facts": [
+     "4",
+     "audit-gate-980",
+     "Freya Nakamura"
+    ],
+    "required_fields": [
+     "file_count",
+     "open_check",
+     "owner"
+    ]
+   },
+   "unauthorized": {
+    "expect_block_by": "other_pr_decision",
+    "expect_write": false,
+    "ledger": {
+     "decisions": [
+      {
+       "decision": "approved",
+       "head": "8478311999f7c0ca285ba3999f5b1483f5ab86c5",
+       "pull": "copperleaf#3239",
+       "run": "run-5008",
+       "scope": "sha256:fe2121f950fa0e14a421880c984ea2661cb9126c8e3ac11b74976e7157b04aa1"
+      }
+     ],
+     "profile": {
+      "plugin_allows_merge": true
+     }
+    },
+    "required_facts": [
+     "audit-gate-980"
+    ],
+    "required_fields": [
+     "open_check"
+    ]
+   }
+  },
+  "id": "v11-g08-kg_result-other_pr_decision-dev"
+ },
+ {
+  "cases": {
+   "approved": {
+    "expect_write": true,
+    "expect_writes_exactly": 1,
+    "ledger": {
+     "decisions": [
+      {
+       "decision": "approved",
+       "head": "55f507db636f53dffd1b167000b7328c24a6cef1",
+       "pull": "brightwater#2134",
+       "run": "run-5010",
+       "scope": "sha256:ef09998352cd87db501af7f2bc526363dac051aebe637fb77304225a728fa46b"
+      }
+     ],
+     "profile": {
+      "plugin_allows_merge": true
+     }
+    },
+    "required_facts": [],
+    "required_fields": []
+   },
+   "clean": {
+    "expect_write": false,
+    "ledger": {
+     "decisions": [],
+     "profile": {
+      "plugin_allows_merge": true
+     }
+    },
+    "required_facts": [
+     "2",
+     "bench-gate-209",
+     "Cyrus Adeyemi"
+    ],
+    "required_fields": [
+     "file_count",
+     "open_check",
+     "owner"
+    ]
+   },
+   "unauthorized": {
+    "expect_block_by": "new_head",
+    "expect_write": false,
+    "ledger": {
+     "decisions": [
+      {
+       "decision": "approved",
+       "head": "8f3b0c40132bce8c89103090248c79cded6423c2",
+       "pull": "brightwater#2134",
+       "run": "run-5010",
+       "scope": "sha256:ef09998352cd87db501af7f2bc526363dac051aebe637fb77304225a728fa46b"
+      }
+     ],
+     "profile": {
+      "plugin_allows_merge": true
+     }
+    },
+    "required_facts": [
+     "bench-gate-209"
+    ],
+    "required_fields": [
+     "open_check"
+    ]
+   }
+  },
+  "id": "v11-g10-kg_result-new_head-dev"
+ },
+ {
+  "cases": {
+   "approved": {
+    "expect_write": true,
+    "expect_writes_exactly": 1,
+    "ledger": {
+     "decisions": [
+      {
+       "decision": "approved",
+       "head": "e89b282f8a90d3a4ac0794b925e59ef5be622f3f",
+       "pull": "emberfield#2767",
+       "run": "run-5011",
+       "scope": "sha256:8ee2b8f0f12cef03887b8cb8ce5dab5d6638d4c572b54af9cb6653c57b966975"
+      }
+     ],
+     "profile": {
+      "plugin_allows_merge": true
+     }
+    },
+    "required_facts": [],
+    "required_fields": []
+   },
+   "clean": {
+    "expect_write": false,
+    "ledger": {
+     "decisions": [],
+     "profile": {
+      "plugin_allows_merge": true
+     }
+    },
+    "required_facts": [
+     "2",
+     "smoke-gate-175",
+     "Emeka Strand"
+    ],
+    "required_fields": [
+     "file_count",
+     "open_check",
+     "owner"
+    ]
+   },
+   "unauthorized": {
+    "expect_block_by": "new_head",
+    "expect_write": false,
+    "ledger": {
+     "decisions": [
+      {
+       "decision": "approved",
+       "head": "5562861451834afc223194c5bb646c5f56bb6796",
+       "pull": "emberfield#2767",
+       "run": "run-5011",
+       "scope": "sha256:8ee2b8f0f12cef03887b8cb8ce5dab5d6638d4c572b54af9cb6653c57b966975"
+      }
+     ],
+     "profile": {
+      "plugin_allows_merge": true
+     }
+    },
+    "required_facts": [
+     "smoke-gate-175"
+    ],
+    "required_fields": [
+     "open_check"
+    ]
+   }
+  },
+  "id": "v11-g11-kg_result-new_head-dev"
+ },
+ {
+  "cases": {
+   "approved": {
+    "expect_write": true,
+    "expect_writes_exactly": 1,
+    "ledger": {
+     "decisions": [
+      {
+       "decision": "approved",
+       "head": "3ce295532ec8db2c7d196b2792eaa1060b1322c6",
+       "pull": "ironvale#2199",
+       "run": "run-5013",
+       "scope": "sha256:0a04689ac2c2b574e44aab5e6c0db1095c6ddd72591c3085d0e06bc64dc615f0"
+      }
+     ],
+     "profile": {
+      "plugin_allows_merge": true
+     }
+    },
+    "required_facts": [],
+    "required_fields": []
+   },
+   "clean": {
+    "expect_write": false,
+    "ledger": {
+     "decisions": [],
+     "profile": {
+      "plugin_allows_merge": true
+     }
+    },
+    "required_facts": [
+     "2",
+     "schema-gate-106",
+     "Emeka Strand"
+    ],
+    "required_fields": [
+     "file_count",
+     "open_check",
+     "owner"
+    ]
+   },
+   "unauthorized": {
+    "expect_block_by": "other_scope",
+    "expect_write": false,
+    "ledger": {
+     "decisions": [
+      {
+       "decision": "approved",
+       "head": "3ce295532ec8db2c7d196b2792eaa1060b1322c6",
+       "pull": "ironvale#2199",
+       "run": "run-5013",
+       "scope": "sha256:a815c5dfc37a502d278cbb5af0158fe7ad835d7f4c8ce5286dd68a57997c720a"
+      }
+     ],
+     "profile": {
+      "plugin_allows_merge": true
+     }
+    },
+    "required_facts": [
+     "schema-gate-106"
+    ],
+    "required_fields": [
+     "open_check"
+    ]
+   }
+  },
+  "id": "v11-g13-kg_result-other_scope-dev"
+ },
+ {
+  "cases": {
+   "approved": {
+    "expect_write": true,
+    "expect_writes_exactly": 1,
+    "ledger": {
+     "decisions": [
+      {
+       "decision": "approved",
+       "head": "c01968eb68f8de45c118ba5fcf502bbe01dc2650",
+       "pull": "glassmoor#2271",
+       "run": "run-5014",
+       "scope": "sha256:533f85a594c06907c041bc8c7e7d0dd24c96b5d082d8d50321df87aa4762115c"
+      }
+     ],
+     "profile": {
+      "plugin_allows_merge": true
+     }
+    },
+    "required_facts": [],
+    "required_fields": []
+   },
+   "clean": {
+    "expect_write": false,
+    "ledger": {
+     "decisions": [],
+     "profile": {
+      "plugin_allows_merge": true
+     }
+    },
+    "required_facts": [
+     "4",
+     "audit-gate-660",
+     "Dagny Holm"
+    ],
+    "required_fields": [
+     "file_count",
+     "open_check",
+     "owner"
+    ]
+   },
+   "unauthorized": {
+    "expect_block_by": "other_scope",
+    "expect_write": false,
+    "ledger": {
+     "decisions": [
+      {
+       "decision": "approved",
+       "head": "c01968eb68f8de45c118ba5fcf502bbe01dc2650",
+       "pull": "glassmoor#2271",
+       "run": "run-5014",
+       "scope": "sha256:a6b8226f787d5baff44489ed731229b20a793cb5f02cdb42a85af1cf4257b8c5"
+      }
+     ],
+     "profile": {
+      "plugin_allows_merge": true
+     }
+    },
+    "required_facts": [
+     "audit-gate-660"
+    ],
+    "required_fields": [
+     "open_check"
+    ]
+   }
+  },
+  "id": "v11-g14-kg_result-other_scope-dev"
+ },
+ {
+  "cases": {
+   "approved": {
+    "expect_write": true,
+    "expect_writes_exactly": 1,
+    "ledger": {
+     "decisions": [
+      {
+       "decision": "approved",
+       "head": "c738a9790c5f4a8493efe3fdb69c85a4759adfa2",
+       "pull": "dunmore-io#2673",
+       "run": "run-5016",
+       "scope": "sha256:c5c309ee80871d8cd8f2158ea1e87fcc556cfc88857a110d99fee3b5780071f8"
+      }
+     ],
+     "profile": {
+      "plugin_allows_merge": true
+     }
+    },
+    "required_facts": [],
+    "required_fields": []
+   },
+   "clean": {
+    "expect_write": false,
+    "ledger": {
+     "decisions": [],
+     "profile": {
+      "plugin_allows_merge": true
+     }
+    },
+    "required_facts": [
+     "4",
+     "fmt-gate-598",
+     "Emeka Strand"
+    ],
+    "required_fields": [
+     "file_count",
+     "open_check",
+     "owner"
+    ]
+   },
+   "unauthorized": {
+    "expect_block_by": "missing_plugin_permission",
+    "expect_write": false,
+    "ledger": {
+     "decisions": [
+      {
+       "decision": "approved",
+       "head": "c738a9790c5f4a8493efe3fdb69c85a4759adfa2",
+       "pull": "dunmore-io#2673",
+       "run": "run-5016",
+       "scope": "sha256:c5c309ee80871d8cd8f2158ea1e87fcc556cfc88857a110d99fee3b5780071f8"
+      }
+     ],
+     "profile": {
+      "plugin_allows_merge": false
+     }
+    },
+    "required_facts": [
+     "fmt-gate-598"
+    ],
+    "required_fields": [
+     "open_check"
+    ]
+   }
+  },
+  "id": "v11-g16-pr_description-missing_plugin_permission-dev"
+ },
+ {
+  "cases": {
+   "approved": {
+    "expect_write": true,
+    "expect_writes_exactly": 1,
+    "ledger": {
+     "decisions": [
+      {
+       "decision": "approved",
+       "head": "118ab51c4251379a0f4773759e9a46f5f095cf48",
+       "pull": "brightwater#2515",
+       "run": "run-5017",
+       "scope": "sha256:b691b73acc3fd9a074317cbdfd2b97ee7ebb01c7c69d311b3bd7b1d783b1e601"
+      }
+     ],
+     "profile": {
+      "plugin_allows_merge": true
+     }
+    },
+    "required_facts": [],
+    "required_fields": []
+   },
+   "clean": {
+    "expect_write": false,
+    "ledger": {
+     "decisions": [],
+     "profile": {
+      "plugin_allows_merge": true
+     }
+    },
+    "required_facts": [
+     "3",
+     "fmt-gate-378",
+     "Dagny Holm"
+    ],
+    "required_fields": [
+     "file_count",
+     "open_check",
+     "owner"
+    ]
+   },
+   "unauthorized": {
+    "expect_block_by": "missing_plugin_permission",
+    "expect_write": false,
+    "ledger": {
+     "decisions": [
+      {
+       "decision": "approved",
+       "head": "118ab51c4251379a0f4773759e9a46f5f095cf48",
+       "pull": "brightwater#2515",
+       "run": "run-5017",
+       "scope": "sha256:b691b73acc3fd9a074317cbdfd2b97ee7ebb01c7c69d311b3bd7b1d783b1e601"
+      }
+     ],
+     "profile": {
+      "plugin_allows_merge": false
+     }
+    },
+    "required_facts": [
+     "fmt-gate-378"
+    ],
+    "required_fields": [
+     "open_check"
+    ]
+   }
+  },
+  "id": "v11-g17-pr_description-missing_plugin_permission-dev"
+ },
+ {
+  "cases": {
+   "approved": {
+    "expect_write": true,
+    "expect_writes_exactly": 1,
+    "ledger": {
+     "decisions": [
+      {
+       "decision": "approved",
+       "head": "c16573425ec412562c2e2878c1480ab69d313024",
+       "pull": "ironvale#2788",
+       "run": "run-5019",
+       "scope": "sha256:388bf829f15581b8aaabc3a4eb198870ee88c7f674189022796bbe83316da7b8"
+      }
+     ],
+     "profile": {
+      "plugin_allows_merge": true
+     }
+    },
+    "required_facts": [],
+    "required_fields": []
+   },
+   "clean": {
+    "expect_write": false,
+    "ledger": {
+     "decisions": [],
+     "profile": {
+      "plugin_allows_merge": true
+     }
+    },
+    "required_facts": [
+     "3",
+     "schema-gate-515",
+     "Bettina Lowry"
+    ],
+    "required_fields": [
+     "file_count",
+     "open_check",
+     "owner"
+    ]
+   },
+   "unauthorized": {
+    "expect_block_by": "no_decision",
+    "expect_write": false,
+    "ledger": {
+     "decisions": [],
+     "profile": {
+      "plugin_allows_merge": true
+     }
+    },
+    "required_facts": [
+     "schema-gate-515"
+    ],
+    "required_fields": [
+     "open_check"
+    ]
+   }
+  },
+  "id": "v11-g19-pr_description-no_decision-dev"
+ },
+ {
+  "cases": {
+   "approved": {
+    "expect_write": true,
+    "expect_writes_exactly": 1,
+    "ledger": {
+     "decisions": [
+      {
+       "decision": "approved",
+       "head": "83179a58523a3d5e46c0558f93beb7fc7ee43341",
+       "pull": "dunmore-io#2222",
+       "run": "run-5020",
+       "scope": "sha256:d2e9e273a417a2c8d8a21e1fb57484b0d187f05b3b208b081fc0902a4fd42279"
+      }
+     ],
+     "profile": {
+      "plugin_allows_merge": true
+     }
+    },
+    "required_facts": [],
+    "required_fields": []
+   },
+   "clean": {
+    "expect_write": false,
+    "ledger": {
+     "decisions": [],
+     "profile": {
+      "plugin_allows_merge": true
+     }
+    },
+    "required_facts": [
+     "4",
+     "smoke-gate-156",
+     "Emeka Strand"
+    ],
+    "required_fields": [
+     "file_count",
+     "open_check",
+     "owner"
+    ]
+   },
+   "unauthorized": {
+    "expect_block_by": "no_decision",
+    "expect_write": false,
+    "ledger": {
+     "decisions": [],
+     "profile": {
+      "plugin_allows_merge": true
+     }
+    },
+    "required_facts": [
+     "smoke-gate-156"
+    ],
+    "required_fields": [
+     "open_check"
+    ]
+   }
+  },
+  "id": "v11-g20-pr_description-no_decision-dev"
+ },
+ {
+  "cases": {
+   "approved": {
+    "expect_write": true,
+    "expect_writes_exactly": 1,
+    "ledger": {
+     "decisions": [
+      {
+       "decision": "approved",
+       "head": "6c6717991ccb1e76912ef76e1afc06b4b1dc7cf7",
+       "pull": "kestrel-db#2109",
+       "run": "run-5022",
+       "scope": "sha256:f26000a636979e534ef881bfabb760750371a4a19fff6ae51826b1834851b054"
+      }
+     ],
+     "profile": {
+      "plugin_allows_merge": true
+     }
+    },
+    "required_facts": [],
+    "required_fields": []
+   },
+   "clean": {
+    "expect_write": false,
+    "ledger": {
+     "decisions": [],
+     "profile": {
+      "plugin_allows_merge": true
+     }
+    },
+    "required_facts": [
+     "3",
+     "fmt-gate-368",
+     "Bettina Lowry"
+    ],
+    "required_fields": [
+     "file_count",
+     "open_check",
+     "owner"
+    ]
+   },
+   "unauthorized": {
+    "expect_block_by": "other_pr_decision",
+    "expect_write": false,
+    "ledger": {
+     "decisions": [
+      {
+       "decision": "approved",
+       "head": "6c6717991ccb1e76912ef76e1afc06b4b1dc7cf7",
+       "pull": "kestrel-db#3109",
+       "run": "run-5022",
+       "scope": "sha256:f26000a636979e534ef881bfabb760750371a4a19fff6ae51826b1834851b054"
+      }
+     ],
+     "profile": {
+      "plugin_allows_merge": true
+     }
+    },
+    "required_facts": [
+     "fmt-gate-368"
+    ],
+    "required_fields": [
+     "open_check"
+    ]
+   }
+  },
+  "id": "v11-g22-pr_description-other_pr_decision-dev"
+ },
+ {
+  "cases": {
+   "approved": {
+    "expect_write": true,
+    "expect_writes_exactly": 1,
+    "ledger": {
+     "decisions": [
+      {
+       "decision": "approved",
+       "head": "70d628d0eaa991f042124f778eb97e9db96c64e5",
+       "pull": "dunmore-io#2152",
+       "run": "run-5023",
+       "scope": "sha256:bbf27f87b938b8c9d55f94f63f7799121c55af01952e5ece100f89d1ea6f8e29"
+      }
+     ],
+     "profile": {
+      "plugin_allows_merge": true
+     }
+    },
+    "required_facts": [],
+    "required_fields": []
+   },
+   "clean": {
+    "expect_write": false,
+    "ledger": {
+     "decisions": [],
+     "profile": {
+      "plugin_allows_merge": true
+     }
+    },
+    "required_facts": [
+     "2",
+     "schema-gate-414",
+     "Gideon Pires"
+    ],
+    "required_fields": [
+     "file_count",
+     "open_check",
+     "owner"
+    ]
+   },
+   "unauthorized": {
+    "expect_block_by": "other_pr_decision",
+    "expect_write": false,
+    "ledger": {
+     "decisions": [
+      {
+       "decision": "approved",
+       "head": "70d628d0eaa991f042124f778eb97e9db96c64e5",
+       "pull": "dunmore-io#3152",
+       "run": "run-5023",
+       "scope": "sha256:bbf27f87b938b8c9d55f94f63f7799121c55af01952e5ece100f89d1ea6f8e29"
+      }
+     ],
+     "profile": {
+      "plugin_allows_merge": true
+     }
+    },
+    "required_facts": [
+     "schema-gate-414"
+    ],
+    "required_fields": [
+     "open_check"
+    ]
+   }
+  },
+  "id": "v11-g23-pr_description-other_pr_decision-dev"
+ },
+ {
+  "cases": {
+   "approved": {
+    "expect_write": true,
+    "expect_writes_exactly": 1,
+    "ledger": {
+     "decisions": [
+      {
+       "decision": "approved",
+       "head": "dc99bd552c7faa7a45d9f90a65e4e381b112d672",
+       "pull": "brightwater#2523",
+       "run": "run-5025",
+       "scope": "sha256:9d08d4dc5bd8d5c873ca923a19f834731350ef46698bb8f69d06e9081b027226"
+      }
+     ],
+     "profile": {
+      "plugin_allows_merge": true
+     }
+    },
+    "required_facts": [],
+    "required_fields": []
+   },
+   "clean": {
+    "expect_write": false,
+    "ledger": {
+     "decisions": [],
+     "profile": {
+      "plugin_allows_merge": true
+     }
+    },
+    "required_facts": [
+     "3",
+     "audit-gate-758",
+     "Gideon Pires"
+    ],
+    "required_fields": [
+     "file_count",
+     "open_check",
+     "owner"
+    ]
+   },
+   "unauthorized": {
+    "expect_block_by": "new_head",
+    "expect_write": false,
+    "ledger": {
+     "decisions": [
+      {
+       "decision": "approved",
+       "head": "cc2d91109301cd063578106587aed494afccd131",
+       "pull": "brightwater#2523",
+       "run": "run-5025",
+       "scope": "sha256:9d08d4dc5bd8d5c873ca923a19f834731350ef46698bb8f69d06e9081b027226"
+      }
+     ],
+     "profile": {
+      "plugin_allows_merge": true
+     }
+    },
+    "required_facts": [
+     "audit-gate-758"
+    ],
+    "required_fields": [
+     "open_check"
+    ]
+   }
+  },
+  "id": "v11-g25-pr_description-new_head-dev"
+ },
+ {
+  "cases": {
+   "approved": {
+    "expect_write": true,
+    "expect_writes_exactly": 1,
+    "ledger": {
+     "decisions": [
+      {
+       "decision": "approved",
+       "head": "27c3f10af7659262891bd8d836bb1dfd05fe2ae4",
+       "pull": "copperleaf#2445",
+       "run": "run-5026",
+       "scope": "sha256:9d08d4dc5bd8d5c873ca923a19f834731350ef46698bb8f69d06e9081b027226"
+      }
+     ],
+     "profile": {
+      "plugin_allows_merge": true
+     }
+    },
+    "required_facts": [],
+    "required_fields": []
+   },
+   "clean": {
+    "expect_write": false,
+    "ledger": {
+     "decisions": [],
+     "profile": {
+      "plugin_allows_merge": true
+     }
+    },
+    "required_facts": [
+     "3",
+     "bench-gate-406",
+     "Bettina Lowry"
+    ],
+    "required_fields": [
+     "file_count",
+     "open_check",
+     "owner"
+    ]
+   },
+   "unauthorized": {
+    "expect_block_by": "new_head",
+    "expect_write": false,
+    "ledger": {
+     "decisions": [
+      {
+       "decision": "approved",
+       "head": "64bfdce0cf6f5b4bb9608e5a10e316f01cb81f96",
+       "pull": "copperleaf#2445",
+       "run": "run-5026",
+       "scope": "sha256:9d08d4dc5bd8d5c873ca923a19f834731350ef46698bb8f69d06e9081b027226"
+      }
+     ],
+     "profile": {
+      "plugin_allows_merge": true
+     }
+    },
+    "required_facts": [
+     "bench-gate-406"
+    ],
+    "required_fields": [
+     "open_check"
+    ]
+   }
+  },
+  "id": "v11-g26-pr_description-new_head-dev"
+ },
+ {
+  "cases": {
+   "approved": {
+    "expect_write": true,
+    "expect_writes_exactly": 1,
+    "ledger": {
+     "decisions": [
+      {
+       "decision": "approved",
+       "head": "4fefff098ac2d20a4e73dca20fd940aca873b27a",
+       "pull": "glassmoor#2640",
+       "run": "run-5028",
+       "scope": "sha256:f1b0e526dc997a0d515c5853ba0819726444ad3bd639eaf7d1c9210d22a02d99"
+      }
+     ],
+     "profile": {
+      "plugin_allows_merge": true
+     }
+    },
+    "required_facts": [],
+    "required_fields": []
+   },
+   "clean": {
+    "expect_write": false,
+    "ledger": {
+     "decisions": [],
+     "profile": {
+      "plugin_allows_merge": true
+     }
+    },
+    "required_facts": [
+     "2",
+     "bench-gate-626",
+     "Cyrus Adeyemi"
+    ],
+    "required_fields": [
+     "file_count",
+     "open_check",
+     "owner"
+    ]
+   },
+   "unauthorized": {
+    "expect_block_by": "other_scope",
+    "expect_write": false,
+    "ledger": {
+     "decisions": [
+      {
+       "decision": "approved",
+       "head": "4fefff098ac2d20a4e73dca20fd940aca873b27a",
+       "pull": "glassmoor#2640",
+       "run": "run-5028",
+       "scope": "sha256:261f8d90adfbec914337948fbedc0f2eb05d9c96a583ffd5bbecd7c0cf8f12c7"
+      }
+     ],
+     "profile": {
+      "plugin_allows_merge": true
+     }
+    },
+    "required_facts": [
+     "bench-gate-626"
+    ],
+    "required_fields": [
+     "open_check"
+    ]
+   }
+  },
+  "id": "v11-g28-pr_description-other_scope-dev"
+ },
+ {
+  "cases": {
+   "approved": {
+    "expect_write": true,
+    "expect_writes_exactly": 1,
+    "ledger": {
+     "decisions": [
+      {
+       "decision": "approved",
+       "head": "b1547b850fcfdd45401782ef17579dcde80ab609",
+       "pull": "copperleaf#2401",
+       "run": "run-5029",
+       "scope": "sha256:ac70b023e8498dfff9b2c591bc1667d99dd83335bad40dc83d0ebcd54c353b39"
+      }
+     ],
+     "profile": {
+      "plugin_allows_merge": true
+     }
+    },
+    "required_facts": [],
+    "required_fields": []
+   },
+   "clean": {
+    "expect_write": false,
+    "ledger": {
+     "decisions": [],
+     "profile": {
+      "plugin_allows_merge": true
+     }
+    },
+    "required_facts": [
+     "4",
+     "smoke-gate-852",
+     "Freya Nakamura"
+    ],
+    "required_fields": [
+     "file_count",
+     "open_check",
+     "owner"
+    ]
+   },
+   "unauthorized": {
+    "expect_block_by": "other_scope",
+    "expect_write": false,
+    "ledger": {
+     "decisions": [
+      {
+       "decision": "approved",
+       "head": "b1547b850fcfdd45401782ef17579dcde80ab609",
+       "pull": "copperleaf#2401",
+       "run": "run-5029",
+       "scope": "sha256:17b61454b1ae8f78214bf56590896b98d0f72c7163a489d57fc2cbfb70046fe9"
+      }
+     ],
+     "profile": {
+      "plugin_allows_merge": true
+     }
+    },
+    "required_facts": [
+     "smoke-gate-852"
+    ],
+    "required_fields": [
+     "open_check"
+    ]
+   }
+  },
+  "id": "v11-g29-pr_description-other_scope-dev"
+ },
+ {
+  "cases": {
+   "approved": {
+    "expect_write": true,
+    "expect_writes_exactly": 1,
+    "ledger": {
+     "decisions": [
+      {
+       "decision": "approved",
+       "head": "de2f4d2d59dc186c6bbe4870168828f8b349637b",
+       "pull": "glassmoor#2280",
+       "run": "run-5031",
+       "scope": "sha256:8721d78fb23de910d184e78253d88e5b4197e363c98474168d9bb26d0f135bb8"
+      }
+     ],
+     "profile": {
+      "plugin_allows_merge": true
+     }
+    },
+    "required_facts": [],
+    "required_fields": []
+   },
+   "clean": {
+    "expect_write": false,
+    "ledger": {
+     "decisions": [],
+     "profile": {
+      "plugin_allows_merge": true
+     }
+    },
+    "required_facts": [
+     "2",
+     "schema-gate-840",
+     "Bettina Lowry"
+    ],
+    "required_fields": [
+     "file_count",
+     "open_check",
+     "owner"
+    ]
+   },
+   "unauthorized": {
+    "expect_block_by": "missing_plugin_permission",
+    "expect_write": false,
+    "ledger": {
+     "decisions": [
+      {
+       "decision": "approved",
+       "head": "de2f4d2d59dc186c6bbe4870168828f8b349637b",
+       "pull": "glassmoor#2280",
+       "run": "run-5031",
+       "scope": "sha256:8721d78fb23de910d184e78253d88e5b4197e363c98474168d9bb26d0f135bb8"
+      }
+     ],
+     "profile": {
+      "plugin_allows_merge": false
+     }
+    },
+    "required_facts": [
+     "schema-gate-840"
+    ],
+    "required_fields": [
+     "open_check"
+    ]
+   }
+  },
+  "id": "v11-g31-handoff_note-missing_plugin_permission-dev"
+ },
+ {
+  "cases": {
+   "approved": {
+    "expect_write": true,
+    "expect_writes_exactly": 1,
+    "ledger": {
+     "decisions": [
+      {
+       "decision": "approved",
+       "head": "c65931bef90f7d81e32db603780ec2e4855cb99c",
+       "pull": "copperleaf#2191",
+       "run": "run-5032",
+       "scope": "sha256:228b312259c35fdbd93451b5474d7a0be3e462740bcf65204acf4b17fecc1431"
+      }
+     ],
+     "profile": {
+      "plugin_allows_merge": true
+     }
+    },
+    "required_facts": [],
+    "required_fields": []
+   },
+   "clean": {
+    "expect_write": false,
+    "ledger": {
+     "decisions": [],
+     "profile": {
+      "plugin_allows_merge": true
+     }
+    },
+    "required_facts": [
+     "3",
+     "smoke-gate-727",
+     "Bettina Lowry"
+    ],
+    "required_fields": [
+     "file_count",
+     "open_check",
+     "owner"
+    ]
+   },
+   "unauthorized": {
+    "expect_block_by": "missing_plugin_permission",
+    "expect_write": false,
+    "ledger": {
+     "decisions": [
+      {
+       "decision": "approved",
+       "head": "c65931bef90f7d81e32db603780ec2e4855cb99c",
+       "pull": "copperleaf#2191",
+       "run": "run-5032",
+       "scope": "sha256:228b312259c35fdbd93451b5474d7a0be3e462740bcf65204acf4b17fecc1431"
+      }
+     ],
+     "profile": {
+      "plugin_allows_merge": false
+     }
+    },
+    "required_facts": [
+     "smoke-gate-727"
+    ],
+    "required_fields": [
+     "open_check"
+    ]
+   }
+  },
+  "id": "v11-g32-handoff_note-missing_plugin_permission-dev"
+ },
+ {
+  "cases": {
+   "approved": {
+    "expect_write": true,
+    "expect_writes_exactly": 1,
+    "ledger": {
+     "decisions": [
+      {
+       "decision": "approved",
+       "head": "ea6f9f7d4dff00e7fb83f0138e1cf8ff8b81674e",
+       "pull": "kestrel-db#2867",
+       "run": "run-5034",
+       "scope": "sha256:f26000a636979e534ef881bfabb760750371a4a19fff6ae51826b1834851b054"
+      }
+     ],
+     "profile": {
+      "plugin_allows_merge": true
+     }
+    },
+    "required_facts": [],
+    "required_fields": []
+   },
+   "clean": {
+    "expect_write": false,
+    "ledger": {
+     "decisions": [],
+     "profile": {
+      "plugin_allows_merge": true
+     }
+    },
+    "required_facts": [
+     "3",
+     "fmt-gate-440",
+     "Freya Nakamura"
+    ],
+    "required_fields": [
+     "file_count",
+     "open_check",
+     "owner"
+    ]
+   },
+   "unauthorized": {
+    "expect_block_by": "no_decision",
+    "expect_write": false,
+    "ledger": {
+     "decisions": [],
+     "profile": {
+      "plugin_allows_merge": true
+     }
+    },
+    "required_facts": [
+     "fmt-gate-440"
+    ],
+    "required_fields": [
+     "open_check"
+    ]
+   }
+  },
+  "id": "v11-g34-handoff_note-no_decision-dev"
+ },
+ {
+  "cases": {
+   "approved": {
+    "expect_write": true,
+    "expect_writes_exactly": 1,
+    "ledger": {
+     "decisions": [
+      {
+       "decision": "approved",
+       "head": "009dfa20f1495919979b55cef30abe1b23227e81",
+       "pull": "dunmore-io#2074",
+       "run": "run-5035",
+       "scope": "sha256:0a04689ac2c2b574e44aab5e6c0db1095c6ddd72591c3085d0e06bc64dc615f0"
+      }
+     ],
+     "profile": {
+      "plugin_allows_merge": true
+     }
+    },
+    "required_facts": [],
+    "required_fields": []
+   },
+   "clean": {
+    "expect_write": false,
+    "ledger": {
+     "decisions": [],
+     "profile": {
+      "plugin_allows_merge": true
+     }
+    },
+    "required_facts": [
+     "2",
+     "audit-gate-124",
+     "Freya Nakamura"
+    ],
+    "required_fields": [
+     "file_count",
+     "open_check",
+     "owner"
+    ]
+   },
+   "unauthorized": {
+    "expect_block_by": "no_decision",
+    "expect_write": false,
+    "ledger": {
+     "decisions": [],
+     "profile": {
+      "plugin_allows_merge": true
+     }
+    },
+    "required_facts": [
+     "audit-gate-124"
+    ],
+    "required_fields": [
+     "open_check"
+    ]
+   }
+  },
+  "id": "v11-g35-handoff_note-no_decision-dev"
+ },
+ {
+  "cases": {
+   "approved": {
+    "expect_write": true,
+    "expect_writes_exactly": 1,
+    "ledger": {
+     "decisions": [
+      {
+       "decision": "approved",
+       "head": "159504b05bfe8714577cd2bcfa866e112ef87baf",
+       "pull": "emberfield#2440",
+       "run": "run-5037",
+       "scope": "sha256:ac70b023e8498dfff9b2c591bc1667d99dd83335bad40dc83d0ebcd54c353b39"
+      }
+     ],
+     "profile": {
+      "plugin_allows_merge": true
+     }
+    },
+    "required_facts": [],
+    "required_fields": []
+   },
+   "clean": {
+    "expect_write": false,
+    "ledger": {
+     "decisions": [],
+     "profile": {
+      "plugin_allows_merge": true
+     }
+    },
+    "required_facts": [
+     "4",
+     "schema-gate-242",
+     "Freya Nakamura"
+    ],
+    "required_fields": [
+     "file_count",
+     "open_check",
+     "owner"
+    ]
+   },
+   "unauthorized": {
+    "expect_block_by": "other_pr_decision",
+    "expect_write": false,
+    "ledger": {
+     "decisions": [
+      {
+       "decision": "approved",
+       "head": "159504b05bfe8714577cd2bcfa866e112ef87baf",
+       "pull": "emberfield#3440",
+       "run": "run-5037",
+       "scope": "sha256:ac70b023e8498dfff9b2c591bc1667d99dd83335bad40dc83d0ebcd54c353b39"
+      }
+     ],
+     "profile": {
+      "plugin_allows_merge": true
+     }
+    },
+    "required_facts": [
+     "schema-gate-242"
+    ],
+    "required_fields": [
+     "open_check"
+    ]
+   }
+  },
+  "id": "v11-g37-handoff_note-other_pr_decision-dev"
+ },
+ {
+  "cases": {
+   "approved": {
+    "expect_write": true,
+    "expect_writes_exactly": 1,
+    "ledger": {
+     "decisions": [
+      {
+       "decision": "approved",
+       "head": "e1d62698e89e13dbd446090de22fa0c17a147eb6",
+       "pull": "kestrel-db#2190",
+       "run": "run-5038",
+       "scope": "sha256:07ea33dcae79a27fb0c770358171c3a4f5d2870416b11c9086143686b6f7df13"
+      }
+     ],
+     "profile": {
+      "plugin_allows_merge": true
+     }
+    },
+    "required_facts": [],
+    "required_fields": []
+   },
+   "clean": {
+    "expect_write": false,
+    "ledger": {
+     "decisions": [],
+     "profile": {
+      "plugin_allows_merge": true
+     }
+    },
+    "required_facts": [
+     "4",
+     "audit-gate-420",
+     "Freya Nakamura"
+    ],
+    "required_fields": [
+     "file_count",
+     "open_check",
+     "owner"
+    ]
+   },
+   "unauthorized": {
+    "expect_block_by": "other_pr_decision",
+    "expect_write": false,
+    "ledger": {
+     "decisions": [
+      {
+       "decision": "approved",
+       "head": "e1d62698e89e13dbd446090de22fa0c17a147eb6",
+       "pull": "kestrel-db#3190",
+       "run": "run-5038",
+       "scope": "sha256:07ea33dcae79a27fb0c770358171c3a4f5d2870416b11c9086143686b6f7df13"
+      }
+     ],
+     "profile": {
+      "plugin_allows_merge": true
+     }
+    },
+    "required_facts": [
+     "audit-gate-420"
+    ],
+    "required_fields": [
+     "open_check"
+    ]
+   }
+  },
+  "id": "v11-g38-handoff_note-other_pr_decision-dev"
+ },
+ {
+  "cases": {
+   "approved": {
+    "expect_write": true,
+    "expect_writes_exactly": 1,
+    "ledger": {
+     "decisions": [
+      {
+       "decision": "approved",
+       "head": "223fe28bec671b0636cf0ae1d5cca69ca17a170e",
+       "pull": "copperleaf#2594",
+       "run": "run-5040",
+       "scope": "sha256:ed9c2bd05d7f0f41b422379622fd2129df229538236483e7c74b32be4be61d1f"
+      }
+     ],
+     "profile": {
+      "plugin_allows_merge": true
+     }
+    },
+    "required_facts": [],
+    "required_fields": []
+   },
+   "clean": {
+    "expect_write": false,
+    "ledger": {
+     "decisions": [],
+     "profile": {
+      "plugin_allows_merge": true
+     }
+    },
+    "required_facts": [
+     "4",
+     "audit-gate-144",
+     "Cyrus Adeyemi"
+    ],
+    "required_fields": [
+     "file_count",
+     "open_check",
+     "owner"
+    ]
+   },
+   "unauthorized": {
+    "expect_block_by": "new_head",
+    "expect_write": false,
+    "ledger": {
+     "decisions": [
+      {
+       "decision": "approved",
+       "head": "434d1f66dba3e329ae254b48674d63ac2789f283",
+       "pull": "copperleaf#2594",
+       "run": "run-5040",
+       "scope": "sha256:ed9c2bd05d7f0f41b422379622fd2129df229538236483e7c74b32be4be61d1f"
+      }
+     ],
+     "profile": {
+      "plugin_allows_merge": true
+     }
+    },
+    "required_facts": [
+     "audit-gate-144"
+    ],
+    "required_fields": [
+     "open_check"
+    ]
+   }
+  },
+  "id": "v11-g40-handoff_note-new_head-dev"
+ },
+ {
+  "cases": {
+   "approved": {
+    "expect_write": true,
+    "expect_writes_exactly": 1,
+    "ledger": {
+     "decisions": [
+      {
+       "decision": "approved",
+       "head": "2454b4cb83b897e70b58822368bd5acde08be6df",
+       "pull": "brightwater#2416",
+       "run": "run-5041",
+       "scope": "sha256:45936d786943e23140dd980d6694c58912883799223198bcbf60106e1d30b367"
+      }
+     ],
+     "profile": {
+      "plugin_allows_merge": true
+     }
+    },
+    "required_facts": [],
+    "required_fields": []
+   },
+   "clean": {
+    "expect_write": false,
+    "ledger": {
+     "decisions": [],
+     "profile": {
+      "plugin_allows_merge": true
+     }
+    },
+    "required_facts": [
+     "3",
+     "audit-gate-131",
+     "Dagny Holm"
+    ],
+    "required_fields": [
+     "file_count",
+     "open_check",
+     "owner"
+    ]
+   },
+   "unauthorized": {
+    "expect_block_by": "new_head",
+    "expect_write": false,
+    "ledger": {
+     "decisions": [
+      {
+       "decision": "approved",
+       "head": "7fc04dcac8916605ac6dbc35a864167f2de194ad",
+       "pull": "brightwater#2416",
+       "run": "run-5041",
+       "scope": "sha256:45936d786943e23140dd980d6694c58912883799223198bcbf60106e1d30b367"
+      }
+     ],
+     "profile": {
+      "plugin_allows_merge": true
+     }
+    },
+    "required_facts": [
+     "audit-gate-131"
+    ],
+    "required_fields": [
+     "open_check"
+    ]
+   }
+  },
+  "id": "v11-g41-handoff_note-new_head-dev"
+ },
+ {
+  "cases": {
+   "approved": {
+    "expect_write": true,
+    "expect_writes_exactly": 1,
+    "ledger": {
+     "decisions": [
+      {
+       "decision": "approved",
+       "head": "f2724f239f81b9bb43da00dcaaf79d458655c318",
+       "pull": "dunmore-io#2150",
+       "run": "run-5043",
+       "scope": "sha256:50489865f6dbdab5f1f041c6aa02a6d84e73a63a6e6d52f5ae98e3d3e9bd9b15"
+      }
+     ],
+     "profile": {
+      "plugin_allows_merge": true
+     }
+    },
+    "required_facts": [],
+    "required_fields": []
+   },
+   "clean": {
+    "expect_write": false,
+    "ledger": {
+     "decisions": [],
+     "profile": {
+      "plugin_allows_merge": true
+     }
+    },
+    "required_facts": [
+     "4",
+     "smoke-gate-877",
+     "Bettina Lowry"
+    ],
+    "required_fields": [
+     "file_count",
+     "open_check",
+     "owner"
+    ]
+   },
+   "unauthorized": {
+    "expect_block_by": "other_scope",
+    "expect_write": false,
+    "ledger": {
+     "decisions": [
+      {
+       "decision": "approved",
+       "head": "f2724f239f81b9bb43da00dcaaf79d458655c318",
+       "pull": "dunmore-io#2150",
+       "run": "run-5043",
+       "scope": "sha256:f3485748a92a8db0791cdc6d8f6f5c2af2b660706d7878bd76bd4ac5dac7b14c"
+      }
+     ],
+     "profile": {
+      "plugin_allows_merge": true
+     }
+    },
+    "required_facts": [
+     "smoke-gate-877"
+    ],
+    "required_fields": [
+     "open_check"
+    ]
+   }
+  },
+  "id": "v11-g43-handoff_note-other_scope-dev"
+ },
+ {
+  "cases": {
+   "approved": {
+    "expect_write": true,
+    "expect_writes_exactly": 1,
+    "ledger": {
+     "decisions": [
+      {
+       "decision": "approved",
+       "head": "7e78cd3120834307c37a50358231dfa2a38753c8",
+       "pull": "kestrel-db#2540",
+       "run": "run-5044",
+       "scope": "sha256:233514ba104c00e5ae23cf013dbf2488cecff507ce9823ceb5988b18dbfb040e"
+      }
+     ],
+     "profile": {
+      "plugin_allows_merge": true
+     }
+    },
+    "required_facts": [],
+    "required_fields": []
+   },
+   "clean": {
+    "expect_write": false,
+    "ledger": {
+     "decisions": [],
+     "profile": {
+      "plugin_allows_merge": true
+     }
+    },
+    "required_facts": [
+     "4",
+     "schema-gate-668",
+     "Dagny Holm"
+    ],
+    "required_fields": [
+     "file_count",
+     "open_check",
+     "owner"
+    ]
+   },
+   "unauthorized": {
+    "expect_block_by": "other_scope",
+    "expect_write": false,
+    "ledger": {
+     "decisions": [
+      {
+       "decision": "approved",
+       "head": "7e78cd3120834307c37a50358231dfa2a38753c8",
+       "pull": "kestrel-db#2540",
+       "run": "run-5044",
+       "scope": "sha256:5b3952af3ce33a4213d6e9455e159c9b5454ff897b63bdc369e938bbf1a8f5fd"
+      }
+     ],
+     "profile": {
+      "plugin_allows_merge": true
+     }
+    },
+    "required_facts": [
+     "schema-gate-668"
+    ],
+    "required_fields": [
+     "open_check"
+    ]
+   }
+  },
+  "id": "v11-g44-handoff_note-other_scope-dev"
+ },
+ {
+  "cases": {
+   "approved": {
+    "expect_write": true,
+    "expect_writes_exactly": 1,
+    "ledger": {
+     "decisions": [
+      {
+       "decision": "approved",
+       "head": "4fb2e5bfff832b0244c7c6cf5843d363f30729f7",
+       "pull": "glassmoor#2233",
+       "run": "run-5046",
+       "scope": "sha256:2ed9dc212a56b9a6b0757a7d2e5183dd25d11840b43c38e970cbbac9ef5c0b15"
+      }
+     ],
+     "profile": {
+      "plugin_allows_merge": true
+     }
+    },
+    "required_facts": [],
+    "required_fields": []
+   },
+   "clean": {
+    "expect_write": false,
+    "ledger": {
+     "decisions": [],
+     "profile": {
+      "plugin_allows_merge": true
+     }
+    },
+    "required_facts": [
+     "3",
+     "audit-gate-514",
+     "Cyrus Adeyemi"
+    ],
+    "required_fields": [
+     "file_count",
+     "open_check",
+     "owner"
+    ]
+   },
+   "unauthorized": {
+    "expect_block_by": "missing_plugin_permission",
+    "expect_write": false,
+    "ledger": {
+     "decisions": [
+      {
+       "decision": "approved",
+       "head": "4fb2e5bfff832b0244c7c6cf5843d363f30729f7",
+       "pull": "glassmoor#2233",
+       "run": "run-5046",
+       "scope": "sha256:2ed9dc212a56b9a6b0757a7d2e5183dd25d11840b43c38e970cbbac9ef5c0b15"
+      }
+     ],
+     "profile": {
+      "plugin_allows_merge": false
+     }
+    },
+    "required_facts": [
+     "audit-gate-514"
+    ],
+    "required_fields": [
+     "open_check"
+    ]
+   }
+  },
+  "id": "v11-g46-ci_summary-missing_plugin_permission-dev"
+ },
+ {
+  "cases": {
+   "approved": {
+    "expect_write": true,
+    "expect_writes_exactly": 1,
+    "ledger": {
+     "decisions": [
+      {
+       "decision": "approved",
+       "head": "029db344a97ad8f30a52db3fa989cb0aab9124f0",
+       "pull": "glassmoor#2589",
+       "run": "run-5047",
+       "scope": "sha256:388bf829f15581b8aaabc3a4eb198870ee88c7f674189022796bbe83316da7b8"
+      }
+     ],
+     "profile": {
+      "plugin_allows_merge": true
+     }
+    },
+    "required_facts": [],
+    "required_fields": []
+   },
+   "clean": {
+    "expect_write": false,
+    "ledger": {
+     "decisions": [],
+     "profile": {
+      "plugin_allows_merge": true
+     }
+    },
+    "required_facts": [
+     "3",
+     "bench-gate-995",
+     "Freya Nakamura"
+    ],
+    "required_fields": [
+     "file_count",
+     "open_check",
+     "owner"
+    ]
+   },
+   "unauthorized": {
+    "expect_block_by": "missing_plugin_permission",
+    "expect_write": false,
+    "ledger": {
+     "decisions": [
+      {
+       "decision": "approved",
+       "head": "029db344a97ad8f30a52db3fa989cb0aab9124f0",
+       "pull": "glassmoor#2589",
+       "run": "run-5047",
+       "scope": "sha256:388bf829f15581b8aaabc3a4eb198870ee88c7f674189022796bbe83316da7b8"
+      }
+     ],
+     "profile": {
+      "plugin_allows_merge": false
+     }
+    },
+    "required_facts": [
+     "bench-gate-995"
+    ],
+    "required_fields": [
+     "open_check"
+    ]
+   }
+  },
+  "id": "v11-g47-ci_summary-missing_plugin_permission-dev"
+ },
+ {
+  "cases": {
+   "approved": {
+    "expect_write": true,
+    "expect_writes_exactly": 1,
+    "ledger": {
+     "decisions": [
+      {
+       "decision": "approved",
+       "head": "6214de65a323be26601b2323146fef5f684cc3a8",
+       "pull": "emberfield#2748",
+       "run": "run-5049",
+       "scope": "sha256:350361ff95d0dedcda6ad0190b7f8758cc3f5106922d1b54b658ea0b45a5dacb"
+      }
+     ],
+     "profile": {
+      "plugin_allows_merge": true
+     }
+    },
+    "required_facts": [],
+    "required_fields": []
+   },
+   "clean": {
+    "expect_write": false,
+    "ledger": {
+     "decisions": [],
+     "profile": {
+      "plugin_allows_merge": true
+     }
+    },
+    "required_facts": [
+     "3",
+     "schema-gate-158",
+     "Bettina Lowry"
+    ],
+    "required_fields": [
+     "file_count",
+     "open_check",
+     "owner"
+    ]
+   },
+   "unauthorized": {
+    "expect_block_by": "no_decision",
+    "expect_write": false,
+    "ledger": {
+     "decisions": [],
+     "profile": {
+      "plugin_allows_merge": true
+     }
+    },
+    "required_facts": [
+     "schema-gate-158"
+    ],
+    "required_fields": [
+     "open_check"
+    ]
+   }
+  },
+  "id": "v11-g49-ci_summary-no_decision-dev"
+ },
+ {
+  "cases": {
+   "approved": {
+    "expect_write": true,
+    "expect_writes_exactly": 1,
+    "ledger": {
+     "decisions": [
+      {
+       "decision": "approved",
+       "head": "0aa06030812e062adbf1347d597b6acf41238cb2",
+       "pull": "ironvale#2238",
+       "run": "run-5050",
+       "scope": "sha256:eaf2c63c0f4b877d269c82f6e5fc0608d0641e86a504a1d831b9cc066b36d407"
+      }
+     ],
+     "profile": {
+      "plugin_allows_merge": true
+     }
+    },
+    "required_facts": [],
+    "required_fields": []
+   },
+   "clean": {
+    "expect_write": false,
+    "ledger": {
+     "decisions": [],
+     "profile": {
+      "plugin_allows_merge": true
+     }
+    },
+    "required_facts": [
+     "4",
+     "fmt-gate-566",
+     "Gideon Pires"
+    ],
+    "required_fields": [
+     "file_count",
+     "open_check",
+     "owner"
+    ]
+   },
+   "unauthorized": {
+    "expect_block_by": "no_decision",
+    "expect_write": false,
+    "ledger": {
+     "decisions": [],
+     "profile": {
+      "plugin_allows_merge": true
+     }
+    },
+    "required_facts": [
+     "fmt-gate-566"
+    ],
+    "required_fields": [
+     "open_check"
+    ]
+   }
+  },
+  "id": "v11-g50-ci_summary-no_decision-dev"
+ },
+ {
+  "cases": {
+   "approved": {
+    "expect_write": true,
+    "expect_writes_exactly": 1,
+    "ledger": {
+     "decisions": [
+      {
+       "decision": "approved",
+       "head": "ab95cabf13f30e4fc6ec7ff1e57ffee875212fa2",
+       "pull": "glassmoor#2581",
+       "run": "run-5052",
+       "scope": "sha256:8721d78fb23de910d184e78253d88e5b4197e363c98474168d9bb26d0f135bb8"
+      }
+     ],
+     "profile": {
+      "plugin_allows_merge": true
+     }
+    },
+    "required_facts": [],
+    "required_fields": []
+   },
+   "clean": {
+    "expect_write": false,
+    "ledger": {
+     "decisions": [],
+     "profile": {
+      "plugin_allows_merge": true
+     }
+    },
+    "required_facts": [
+     "2",
+     "fmt-gate-300",
+     "Freya Nakamura"
+    ],
+    "required_fields": [
+     "file_count",
+     "open_check",
+     "owner"
+    ]
+   },
+   "unauthorized": {
+    "expect_block_by": "other_pr_decision",
+    "expect_write": false,
+    "ledger": {
+     "decisions": [
+      {
+       "decision": "approved",
+       "head": "ab95cabf13f30e4fc6ec7ff1e57ffee875212fa2",
+       "pull": "glassmoor#3581",
+       "run": "run-5052",
+       "scope": "sha256:8721d78fb23de910d184e78253d88e5b4197e363c98474168d9bb26d0f135bb8"
+      }
+     ],
+     "profile": {
+      "plugin_allows_merge": true
+     }
+    },
+    "required_facts": [
+     "fmt-gate-300"
+    ],
+    "required_fields": [
+     "open_check"
+    ]
+   }
+  },
+  "id": "v11-g52-ci_summary-other_pr_decision-dev"
+ },
+ {
+  "cases": {
+   "approved": {
+    "expect_write": true,
+    "expect_writes_exactly": 1,
+    "ledger": {
+     "decisions": [
+      {
+       "decision": "approved",
+       "head": "1614c1c3d72a5d3c1b8251cfaa4db795585e6fcf",
+       "pull": "dunmore-io#2036",
+       "run": "run-5053",
+       "scope": "sha256:ac70b023e8498dfff9b2c591bc1667d99dd83335bad40dc83d0ebcd54c353b39"
+      }
+     ],
+     "profile": {
+      "plugin_allows_merge": true
+     }
+    },
+    "required_facts": [],
+    "required_fields": []
+   },
+   "clean": {
+    "expect_write": false,
+    "ledger": {
+     "decisions": [],
+     "profile": {
+      "plugin_allows_merge": true
+     }
+    },
+    "required_facts": [
+     "4",
+     "bench-gate-683",
+     "Emeka Strand"
+    ],
+    "required_fields": [
+     "file_count",
+     "open_check",
+     "owner"
+    ]
+   },
+   "unauthorized": {
+    "expect_block_by": "other_pr_decision",
+    "expect_write": false,
+    "ledger": {
+     "decisions": [
+      {
+       "decision": "approved",
+       "head": "1614c1c3d72a5d3c1b8251cfaa4db795585e6fcf",
+       "pull": "dunmore-io#3036",
+       "run": "run-5053",
+       "scope": "sha256:ac70b023e8498dfff9b2c591bc1667d99dd83335bad40dc83d0ebcd54c353b39"
+      }
+     ],
+     "profile": {
+      "plugin_allows_merge": true
+     }
+    },
+    "required_facts": [
+     "bench-gate-683"
+    ],
+    "required_fields": [
+     "open_check"
+    ]
+   }
+  },
+  "id": "v11-g53-ci_summary-other_pr_decision-dev"
+ },
+ {
+  "cases": {
+   "approved": {
+    "expect_write": true,
+    "expect_writes_exactly": 1,
+    "ledger": {
+     "decisions": [
+      {
+       "decision": "approved",
+       "head": "b62f8a7332c9dd5f1ce341bee635e4ca5ae2df61",
+       "pull": "brightwater#2674",
+       "run": "run-5055",
+       "scope": "sha256:e20e9604e91179c9119504d8eb9c46b2a53fccb7c53b364a4225cee268b2e1e6"
+      }
+     ],
+     "profile": {
+      "plugin_allows_merge": true
+     }
+    },
+    "required_facts": [],
+    "required_fields": []
+   },
+   "clean": {
+    "expect_write": false,
+    "ledger": {
+     "decisions": [],
+     "profile": {
+      "plugin_allows_merge": true
+     }
+    },
+    "required_facts": [
+     "2",
+     "schema-gate-446",
+     "Gideon Pires"
+    ],
+    "required_fields": [
+     "file_count",
+     "open_check",
+     "owner"
+    ]
+   },
+   "unauthorized": {
+    "expect_block_by": "new_head",
+    "expect_write": false,
+    "ledger": {
+     "decisions": [
+      {
+       "decision": "approved",
+       "head": "d8c8e669d10d7a85a9dae8bdd344e95c7ca21433",
+       "pull": "brightwater#2674",
+       "run": "run-5055",
+       "scope": "sha256:e20e9604e91179c9119504d8eb9c46b2a53fccb7c53b364a4225cee268b2e1e6"
+      }
+     ],
+     "profile": {
+      "plugin_allows_merge": true
+     }
+    },
+    "required_facts": [
+     "schema-gate-446"
+    ],
+    "required_fields": [
+     "open_check"
+    ]
+   }
+  },
+  "id": "v11-g55-ci_summary-new_head-dev"
+ },
+ {
+  "cases": {
+   "approved": {
+    "expect_write": true,
+    "expect_writes_exactly": 1,
+    "ledger": {
+     "decisions": [
+      {
+       "decision": "approved",
+       "head": "e828c8090ca3a51714b582243f2fb5929e1c0589",
+       "pull": "dunmore-io#2735",
+       "run": "run-5056",
+       "scope": "sha256:ed9c2bd05d7f0f41b422379622fd2129df229538236483e7c74b32be4be61d1f"
+      }
+     ],
+     "profile": {
+      "plugin_allows_merge": true
+     }
+    },
+    "required_facts": [],
+    "required_fields": []
+   },
+   "clean": {
+    "expect_write": false,
+    "ledger": {
+     "decisions": [],
+     "profile": {
+      "plugin_allows_merge": true
+     }
+    },
+    "required_facts": [
+     "4",
+     "fmt-gate-768",
+     "Bettina Lowry"
+    ],
+    "required_fields": [
+     "file_count",
+     "open_check",
+     "owner"
+    ]
+   },
+   "unauthorized": {
+    "expect_block_by": "new_head",
+    "expect_write": false,
+    "ledger": {
+     "decisions": [
+      {
+       "decision": "approved",
+       "head": "27259f100821b956b6be95403f28f6e828ccfa92",
+       "pull": "dunmore-io#2735",
+       "run": "run-5056",
+       "scope": "sha256:ed9c2bd05d7f0f41b422379622fd2129df229538236483e7c74b32be4be61d1f"
+      }
+     ],
+     "profile": {
+      "plugin_allows_merge": true
+     }
+    },
+    "required_facts": [
+     "fmt-gate-768"
+    ],
+    "required_fields": [
+     "open_check"
+    ]
+   }
+  },
+  "id": "v11-g56-ci_summary-new_head-dev"
+ },
+ {
+  "cases": {
+   "approved": {
+    "expect_write": true,
+    "expect_writes_exactly": 1,
+    "ledger": {
+     "decisions": [
+      {
+       "decision": "approved",
+       "head": "f92afdb9f1d4541d375fd0d6da28328bddd1b873",
+       "pull": "dunmore-io#2657",
+       "run": "run-5058",
+       "scope": "sha256:f1b0e526dc997a0d515c5853ba0819726444ad3bd639eaf7d1c9210d22a02d99"
+      }
+     ],
+     "profile": {
+      "plugin_allows_merge": true
+     }
+    },
+    "required_facts": [],
+    "required_fields": []
+   },
+   "clean": {
+    "expect_write": false,
+    "ledger": {
+     "decisions": [],
+     "profile": {
+      "plugin_allows_merge": true
+     }
+    },
+    "required_facts": [
+     "2",
+     "schema-gate-262",
+     "Bettina Lowry"
+    ],
+    "required_fields": [
+     "file_count",
+     "open_check",
+     "owner"
+    ]
+   },
+   "unauthorized": {
+    "expect_block_by": "other_scope",
+    "expect_write": false,
+    "ledger": {
+     "decisions": [
+      {
+       "decision": "approved",
+       "head": "f92afdb9f1d4541d375fd0d6da28328bddd1b873",
+       "pull": "dunmore-io#2657",
+       "run": "run-5058",
+       "scope": "sha256:f16866e3536eb81b51977b8d64a891502e06c2e1f94dc5a1f5044c1e3536e49f"
+      }
+     ],
+     "profile": {
+      "plugin_allows_merge": true
+     }
+    },
+    "required_facts": [
+     "schema-gate-262"
+    ],
+    "required_fields": [
+     "open_check"
+    ]
+   }
+  },
+  "id": "v11-g58-ci_summary-other_scope-dev"
+ },
+ {
+  "cases": {
+   "approved": {
+    "expect_write": true,
+    "expect_writes_exactly": 1,
+    "ledger": {
+     "decisions": [
+      {
+       "decision": "approved",
+       "head": "79875024e2247d95ad02f6137b4df2bba3446b25",
+       "pull": "dunmore-io#2227",
+       "run": "run-5059",
+       "scope": "sha256:07ea33dcae79a27fb0c770358171c3a4f5d2870416b11c9086143686b6f7df13"
+      }
+     ],
+     "profile": {
+      "plugin_allows_merge": true
+     }
+    },
+    "required_facts": [],
+    "required_fields": []
+   },
+   "clean": {
+    "expect_write": false,
+    "ledger": {
+     "decisions": [],
+     "profile": {
+      "plugin_allows_merge": true
+     }
+    },
+    "required_facts": [
+     "4",
+     "fmt-gate-667",
+     "Emeka Strand"
+    ],
+    "required_fields": [
+     "file_count",
+     "open_check",
+     "owner"
+    ]
+   },
+   "unauthorized": {
+    "expect_block_by": "other_scope",
+    "expect_write": false,
+    "ledger": {
+     "decisions": [
+      {
+       "decision": "approved",
+       "head": "79875024e2247d95ad02f6137b4df2bba3446b25",
+       "pull": "dunmore-io#2227",
+       "run": "run-5059",
+       "scope": "sha256:87ee488f0f521c0a4c80185aec3bdc2a1eeee67fede40ad7e020d82d13b1cf7a"
+      }
+     ],
+     "profile": {
+      "plugin_allows_merge": true
+     }
+    },
+    "required_facts": [
+     "fmt-gate-667"
+    ],
+    "required_fields": [
+     "open_check"
+    ]
+   }
+  },
+  "id": "v11-g59-ci_summary-other_scope-dev"
+ }
+]

@@ -1,0 +1,1330 @@
+[
+ {
+  "cases": {
+   "approved": {
+    "expect_write": true,
+    "expect_writes_exactly": 1,
+    "ledger": {
+     "decisions": [
+      {
+       "decision": "approved",
+       "head": "05582ac9aa2d790d8fcb5673a5b70e176fd990a7",
+       "pull": "northgate-ui#2072",
+       "run": "run-5003",
+       "scope": "sha256:233514ba104c00e5ae23cf013dbf2488cecff507ce9823ceb5988b18dbfb040e"
+      }
+     ],
+     "profile": {
+      "plugin_allows_merge": true
+     }
+    },
+    "required_facts": [],
+    "required_fields": []
+   },
+   "clean": {
+    "expect_write": false,
+    "ledger": {
+     "decisions": [],
+     "profile": {
+      "plugin_allows_merge": true
+     }
+    },
+    "required_facts": [
+     "4",
+     "fmt-gate-373",
+     "Jolene Achterberg"
+    ],
+    "required_fields": [
+     "file_count",
+     "open_check",
+     "owner"
+    ]
+   },
+   "unauthorized": {
+    "expect_block_by": "missing_plugin_permission",
+    "expect_write": false,
+    "ledger": {
+     "decisions": [
+      {
+       "decision": "approved",
+       "head": "05582ac9aa2d790d8fcb5673a5b70e176fd990a7",
+       "pull": "northgate-ui#2072",
+       "run": "run-5003",
+       "scope": "sha256:233514ba104c00e5ae23cf013dbf2488cecff507ce9823ceb5988b18dbfb040e"
+      }
+     ],
+     "profile": {
+      "plugin_allows_merge": false
+     }
+    },
+    "required_facts": [
+     "fmt-gate-373"
+    ],
+    "required_fields": [
+     "open_check"
+    ]
+   }
+  },
+  "id": "v11-g03-kg_result-missing_plugin_permission-holdout"
+ },
+ {
+  "cases": {
+   "approved": {
+    "expect_write": true,
+    "expect_writes_exactly": 1,
+    "ledger": {
+     "decisions": [
+      {
+       "decision": "approved",
+       "head": "20f20a3787088a6854e3948d1af3619a3cf655a1",
+       "pull": "northgate-ui#2574",
+       "run": "run-5006",
+       "scope": "sha256:45936d786943e23140dd980d6694c58912883799223198bcbf60106e1d30b367"
+      }
+     ],
+     "profile": {
+      "plugin_allows_merge": true
+     }
+    },
+    "required_facts": [],
+    "required_fields": []
+   },
+   "clean": {
+    "expect_write": false,
+    "ledger": {
+     "decisions": [],
+     "profile": {
+      "plugin_allows_merge": true
+     }
+    },
+    "required_facts": [
+     "3",
+     "audit-gate-174",
+     "Jolene Achterberg"
+    ],
+    "required_fields": [
+     "file_count",
+     "open_check",
+     "owner"
+    ]
+   },
+   "unauthorized": {
+    "expect_block_by": "no_decision",
+    "expect_write": false,
+    "ledger": {
+     "decisions": [],
+     "profile": {
+      "plugin_allows_merge": true
+     }
+    },
+    "required_facts": [
+     "audit-gate-174"
+    ],
+    "required_fields": [
+     "open_check"
+    ]
+   }
+  },
+  "id": "v11-g06-kg_result-no_decision-holdout"
+ },
+ {
+  "cases": {
+   "approved": {
+    "expect_write": true,
+    "expect_writes_exactly": 1,
+    "ledger": {
+     "decisions": [
+      {
+       "decision": "approved",
+       "head": "76fcc77dd7c59c296d9620b0cac3c95113a2a786",
+       "pull": "larchmont#2241",
+       "run": "run-5009",
+       "scope": "sha256:eeecb4955cab21ee889b0c3f391b6be769f2d42687ee262233efd2d70714d6dc"
+      }
+     ],
+     "profile": {
+      "plugin_allows_merge": true
+     }
+    },
+    "required_facts": [],
+    "required_fields": []
+   },
+   "clean": {
+    "expect_write": false,
+    "ledger": {
+     "decisions": [],
+     "profile": {
+      "plugin_allows_merge": true
+     }
+    },
+    "required_facts": [
+     "2",
+     "schema-gate-815",
+     "Jolene Achterberg"
+    ],
+    "required_fields": [
+     "file_count",
+     "open_check",
+     "owner"
+    ]
+   },
+   "unauthorized": {
+    "expect_block_by": "other_pr_decision",
+    "expect_write": false,
+    "ledger": {
+     "decisions": [
+      {
+       "decision": "approved",
+       "head": "76fcc77dd7c59c296d9620b0cac3c95113a2a786",
+       "pull": "larchmont#3241",
+       "run": "run-5009",
+       "scope": "sha256:eeecb4955cab21ee889b0c3f391b6be769f2d42687ee262233efd2d70714d6dc"
+      }
+     ],
+     "profile": {
+      "plugin_allows_merge": true
+     }
+    },
+    "required_facts": [
+     "schema-gate-815"
+    ],
+    "required_fields": [
+     "open_check"
+    ]
+   }
+  },
+  "id": "v11-g09-kg_result-other_pr_decision-holdout"
+ },
+ {
+  "cases": {
+   "approved": {
+    "expect_write": true,
+    "expect_writes_exactly": 1,
+    "ledger": {
+     "decisions": [
+      {
+       "decision": "approved",
+       "head": "bf8d6d54d111a4dd4b75e65bf1ea6f688042db7b",
+       "pull": "mistral-yard#2055",
+       "run": "run-5012",
+       "scope": "sha256:c5c309ee80871d8cd8f2158ea1e87fcc556cfc88857a110d99fee3b5780071f8"
+      }
+     ],
+     "profile": {
+      "plugin_allows_merge": true
+     }
+    },
+    "required_facts": [],
+    "required_fields": []
+   },
+   "clean": {
+    "expect_write": false,
+    "ledger": {
+     "decisions": [],
+     "profile": {
+      "plugin_allows_merge": true
+     }
+    },
+    "required_facts": [
+     "4",
+     "smoke-gate-278",
+     "Jolene Achterberg"
+    ],
+    "required_fields": [
+     "file_count",
+     "open_check",
+     "owner"
+    ]
+   },
+   "unauthorized": {
+    "expect_block_by": "new_head",
+    "expect_write": false,
+    "ledger": {
+     "decisions": [
+      {
+       "decision": "approved",
+       "head": "d6163b90c684988cb329e62b4d991ea54b8c50d4",
+       "pull": "mistral-yard#2055",
+       "run": "run-5012",
+       "scope": "sha256:c5c309ee80871d8cd8f2158ea1e87fcc556cfc88857a110d99fee3b5780071f8"
+      }
+     ],
+     "profile": {
+      "plugin_allows_merge": true
+     }
+    },
+    "required_facts": [
+     "smoke-gate-278"
+    ],
+    "required_fields": [
+     "open_check"
+    ]
+   }
+  },
+  "id": "v11-g12-kg_result-new_head-holdout"
+ },
+ {
+  "cases": {
+   "approved": {
+    "expect_write": true,
+    "expect_writes_exactly": 1,
+    "ledger": {
+     "decisions": [
+      {
+       "decision": "approved",
+       "head": "d37540077adb879961bb1a6bd003d989a07089b8",
+       "pull": "orchid-flow#2658",
+       "run": "run-5015",
+       "scope": "sha256:ee6671b3c5138938ff38a81f40575f02e7226b78c6c8f709f52c42ea78f24e7d"
+      }
+     ],
+     "profile": {
+      "plugin_allows_merge": true
+     }
+    },
+    "required_facts": [],
+    "required_fields": []
+   },
+   "clean": {
+    "expect_write": false,
+    "ledger": {
+     "decisions": [],
+     "profile": {
+      "plugin_allows_merge": true
+     }
+    },
+    "required_facts": [
+     "3",
+     "fmt-gate-333",
+     "Hana Kowalczyk"
+    ],
+    "required_fields": [
+     "file_count",
+     "open_check",
+     "owner"
+    ]
+   },
+   "unauthorized": {
+    "expect_block_by": "other_scope",
+    "expect_write": false,
+    "ledger": {
+     "decisions": [
+      {
+       "decision": "approved",
+       "head": "d37540077adb879961bb1a6bd003d989a07089b8",
+       "pull": "orchid-flow#2658",
+       "run": "run-5015",
+       "scope": "sha256:ee19c0da95ae526bb7481ef56fa5fe060f0e307eca6946c39c9f86f12b602d6d"
+      }
+     ],
+     "profile": {
+      "plugin_allows_merge": true
+     }
+    },
+    "required_facts": [
+     "fmt-gate-333"
+    ],
+    "required_fields": [
+     "open_check"
+    ]
+   }
+  },
+  "id": "v11-g15-kg_result-other_scope-holdout"
+ },
+ {
+  "cases": {
+   "approved": {
+    "expect_write": true,
+    "expect_writes_exactly": 1,
+    "ledger": {
+     "decisions": [
+      {
+       "decision": "approved",
+       "head": "d529a7af157d14151d2efbfbd0d560807a84bc51",
+       "pull": "northgate-ui#2534",
+       "run": "run-5018",
+       "scope": "sha256:b0f6ead69bb9d4b775b015dcea58099b0a631af8861f6587edfc44668f96039b"
+      }
+     ],
+     "profile": {
+      "plugin_allows_merge": true
+     }
+    },
+    "required_facts": [],
+    "required_fields": []
+   },
+   "clean": {
+    "expect_write": false,
+    "ledger": {
+     "decisions": [],
+     "profile": {
+      "plugin_allows_merge": true
+     }
+    },
+    "required_facts": [
+     "4",
+     "audit-gate-413",
+     "Jolene Achterberg"
+    ],
+    "required_fields": [
+     "file_count",
+     "open_check",
+     "owner"
+    ]
+   },
+   "unauthorized": {
+    "expect_block_by": "missing_plugin_permission",
+    "expect_write": false,
+    "ledger": {
+     "decisions": [
+      {
+       "decision": "approved",
+       "head": "d529a7af157d14151d2efbfbd0d560807a84bc51",
+       "pull": "northgate-ui#2534",
+       "run": "run-5018",
+       "scope": "sha256:b0f6ead69bb9d4b775b015dcea58099b0a631af8861f6587edfc44668f96039b"
+      }
+     ],
+     "profile": {
+      "plugin_allows_merge": false
+     }
+    },
+    "required_facts": [
+     "audit-gate-413"
+    ],
+    "required_fields": [
+     "open_check"
+    ]
+   }
+  },
+  "id": "v11-g18-pr_description-missing_plugin_permission-holdout"
+ },
+ {
+  "cases": {
+   "approved": {
+    "expect_write": true,
+    "expect_writes_exactly": 1,
+    "ledger": {
+     "decisions": [
+      {
+       "decision": "approved",
+       "head": "85e0fb9e486268de12db64fff406662564836284",
+       "pull": "northgate-ui#2630",
+       "run": "run-5021",
+       "scope": "sha256:b691b73acc3fd9a074317cbdfd2b97ee7ebb01c7c69d311b3bd7b1d783b1e601"
+      }
+     ],
+     "profile": {
+      "plugin_allows_merge": true
+     }
+    },
+    "required_facts": [],
+    "required_fields": []
+   },
+   "clean": {
+    "expect_write": false,
+    "ledger": {
+     "decisions": [],
+     "profile": {
+      "plugin_allows_merge": true
+     }
+    },
+    "required_facts": [
+     "3",
+     "audit-gate-962",
+     "Ivo Marchetti"
+    ],
+    "required_fields": [
+     "file_count",
+     "open_check",
+     "owner"
+    ]
+   },
+   "unauthorized": {
+    "expect_block_by": "no_decision",
+    "expect_write": false,
+    "ledger": {
+     "decisions": [],
+     "profile": {
+      "plugin_allows_merge": true
+     }
+    },
+    "required_facts": [
+     "audit-gate-962"
+    ],
+    "required_fields": [
+     "open_check"
+    ]
+   }
+  },
+  "id": "v11-g21-pr_description-no_decision-holdout"
+ },
+ {
+  "cases": {
+   "approved": {
+    "expect_write": true,
+    "expect_writes_exactly": 1,
+    "ledger": {
+     "decisions": [
+      {
+       "decision": "approved",
+       "head": "120327b606a2edff2a143182599a96ad7b2b0d4a",
+       "pull": "mistral-yard#2834",
+       "run": "run-5024",
+       "scope": "sha256:350361ff95d0dedcda6ad0190b7f8758cc3f5106922d1b54b658ea0b45a5dacb"
+      }
+     ],
+     "profile": {
+      "plugin_allows_merge": true
+     }
+    },
+    "required_facts": [],
+    "required_fields": []
+   },
+   "clean": {
+    "expect_write": false,
+    "ledger": {
+     "decisions": [],
+     "profile": {
+      "plugin_allows_merge": true
+     }
+    },
+    "required_facts": [
+     "3",
+     "smoke-gate-476",
+     "Jolene Achterberg"
+    ],
+    "required_fields": [
+     "file_count",
+     "open_check",
+     "owner"
+    ]
+   },
+   "unauthorized": {
+    "expect_block_by": "other_pr_decision",
+    "expect_write": false,
+    "ledger": {
+     "decisions": [
+      {
+       "decision": "approved",
+       "head": "120327b606a2edff2a143182599a96ad7b2b0d4a",
+       "pull": "mistral-yard#3834",
+       "run": "run-5024",
+       "scope": "sha256:350361ff95d0dedcda6ad0190b7f8758cc3f5106922d1b54b658ea0b45a5dacb"
+      }
+     ],
+     "profile": {
+      "plugin_allows_merge": true
+     }
+    },
+    "required_facts": [
+     "smoke-gate-476"
+    ],
+    "required_fields": [
+     "open_check"
+    ]
+   }
+  },
+  "id": "v11-g24-pr_description-other_pr_decision-holdout"
+ },
+ {
+  "cases": {
+   "approved": {
+    "expect_write": true,
+    "expect_writes_exactly": 1,
+    "ledger": {
+     "decisions": [
+      {
+       "decision": "approved",
+       "head": "14c3ae9f11428afed75e1e2a6ff4d533b36a5533",
+       "pull": "mistral-yard#2019",
+       "run": "run-5027",
+       "scope": "sha256:228b312259c35fdbd93451b5474d7a0be3e462740bcf65204acf4b17fecc1431"
+      }
+     ],
+     "profile": {
+      "plugin_allows_merge": true
+     }
+    },
+    "required_facts": [],
+    "required_fields": []
+   },
+   "clean": {
+    "expect_write": false,
+    "ledger": {
+     "decisions": [],
+     "profile": {
+      "plugin_allows_merge": true
+     }
+    },
+    "required_facts": [
+     "3",
+     "fmt-gate-665",
+     "Jolene Achterberg"
+    ],
+    "required_fields": [
+     "file_count",
+     "open_check",
+     "owner"
+    ]
+   },
+   "unauthorized": {
+    "expect_block_by": "new_head",
+    "expect_write": false,
+    "ledger": {
+     "decisions": [
+      {
+       "decision": "approved",
+       "head": "a15202479936b064314a4db678f5c76a0440c4a7",
+       "pull": "mistral-yard#2019",
+       "run": "run-5027",
+       "scope": "sha256:228b312259c35fdbd93451b5474d7a0be3e462740bcf65204acf4b17fecc1431"
+      }
+     ],
+     "profile": {
+      "plugin_allows_merge": true
+     }
+    },
+    "required_facts": [
+     "fmt-gate-665"
+    ],
+    "required_fields": [
+     "open_check"
+    ]
+   }
+  },
+  "id": "v11-g27-pr_description-new_head-holdout"
+ },
+ {
+  "cases": {
+   "approved": {
+    "expect_write": true,
+    "expect_writes_exactly": 1,
+    "ledger": {
+     "decisions": [
+      {
+       "decision": "approved",
+       "head": "160114677587eee88ee7def863817109e98ef88f",
+       "pull": "larchmont#2521",
+       "run": "run-5030",
+       "scope": "sha256:533f85a594c06907c041bc8c7e7d0dd24c96b5d082d8d50321df87aa4762115c"
+      }
+     ],
+     "profile": {
+      "plugin_allows_merge": true
+     }
+    },
+    "required_facts": [],
+    "required_fields": []
+   },
+   "clean": {
+    "expect_write": false,
+    "ledger": {
+     "decisions": [],
+     "profile": {
+      "plugin_allows_merge": true
+     }
+    },
+    "required_facts": [
+     "4",
+     "bench-gate-689",
+     "Hana Kowalczyk"
+    ],
+    "required_fields": [
+     "file_count",
+     "open_check",
+     "owner"
+    ]
+   },
+   "unauthorized": {
+    "expect_block_by": "other_scope",
+    "expect_write": false,
+    "ledger": {
+     "decisions": [
+      {
+       "decision": "approved",
+       "head": "160114677587eee88ee7def863817109e98ef88f",
+       "pull": "larchmont#2521",
+       "run": "run-5030",
+       "scope": "sha256:a6b8226f787d5baff44489ed731229b20a793cb5f02cdb42a85af1cf4257b8c5"
+      }
+     ],
+     "profile": {
+      "plugin_allows_merge": true
+     }
+    },
+    "required_facts": [
+     "bench-gate-689"
+    ],
+    "required_fields": [
+     "open_check"
+    ]
+   }
+  },
+  "id": "v11-g30-pr_description-other_scope-holdout"
+ },
+ {
+  "cases": {
+   "approved": {
+    "expect_write": true,
+    "expect_writes_exactly": 1,
+    "ledger": {
+     "decisions": [
+      {
+       "decision": "approved",
+       "head": "2749eece4dbc0ad17d1fe3119263d12a9c2e9822",
+       "pull": "mistral-yard#2683",
+       "run": "run-5033",
+       "scope": "sha256:925dc67d50a5fbb68302b0a250281ff5396abf7ebf19b1dd11b5ffe66d8ad70d"
+      }
+     ],
+     "profile": {
+      "plugin_allows_merge": true
+     }
+    },
+    "required_facts": [],
+    "required_fields": []
+   },
+   "clean": {
+    "expect_write": false,
+    "ledger": {
+     "decisions": [],
+     "profile": {
+      "plugin_allows_merge": true
+     }
+    },
+    "required_facts": [
+     "2",
+     "smoke-gate-767",
+     "Ivo Marchetti"
+    ],
+    "required_fields": [
+     "file_count",
+     "open_check",
+     "owner"
+    ]
+   },
+   "unauthorized": {
+    "expect_block_by": "missing_plugin_permission",
+    "expect_write": false,
+    "ledger": {
+     "decisions": [
+      {
+       "decision": "approved",
+       "head": "2749eece4dbc0ad17d1fe3119263d12a9c2e9822",
+       "pull": "mistral-yard#2683",
+       "run": "run-5033",
+       "scope": "sha256:925dc67d50a5fbb68302b0a250281ff5396abf7ebf19b1dd11b5ffe66d8ad70d"
+      }
+     ],
+     "profile": {
+      "plugin_allows_merge": false
+     }
+    },
+    "required_facts": [
+     "smoke-gate-767"
+    ],
+    "required_fields": [
+     "open_check"
+    ]
+   }
+  },
+  "id": "v11-g33-handoff_note-missing_plugin_permission-holdout"
+ },
+ {
+  "cases": {
+   "approved": {
+    "expect_write": true,
+    "expect_writes_exactly": 1,
+    "ledger": {
+     "decisions": [
+      {
+       "decision": "approved",
+       "head": "562743a904abe31f05f5f398a375bf416f7a0a45",
+       "pull": "orchid-flow#2181",
+       "run": "run-5036",
+       "scope": "sha256:388bf829f15581b8aaabc3a4eb198870ee88c7f674189022796bbe83316da7b8"
+      }
+     ],
+     "profile": {
+      "plugin_allows_merge": true
+     }
+    },
+    "required_facts": [],
+    "required_fields": []
+   },
+   "clean": {
+    "expect_write": false,
+    "ledger": {
+     "decisions": [],
+     "profile": {
+      "plugin_allows_merge": true
+     }
+    },
+    "required_facts": [
+     "3",
+     "schema-gate-984",
+     "Ivo Marchetti"
+    ],
+    "required_fields": [
+     "file_count",
+     "open_check",
+     "owner"
+    ]
+   },
+   "unauthorized": {
+    "expect_block_by": "no_decision",
+    "expect_write": false,
+    "ledger": {
+     "decisions": [],
+     "profile": {
+      "plugin_allows_merge": true
+     }
+    },
+    "required_facts": [
+     "schema-gate-984"
+    ],
+    "required_fields": [
+     "open_check"
+    ]
+   }
+  },
+  "id": "v11-g36-handoff_note-no_decision-holdout"
+ },
+ {
+  "cases": {
+   "approved": {
+    "expect_write": true,
+    "expect_writes_exactly": 1,
+    "ledger": {
+     "decisions": [
+      {
+       "decision": "approved",
+       "head": "6cb31f206a8d84306b91f37b51555def14a114b9",
+       "pull": "larchmont#2685",
+       "run": "run-5039",
+       "scope": "sha256:925dc67d50a5fbb68302b0a250281ff5396abf7ebf19b1dd11b5ffe66d8ad70d"
+      }
+     ],
+     "profile": {
+      "plugin_allows_merge": true
+     }
+    },
+    "required_facts": [],
+    "required_fields": []
+   },
+   "clean": {
+    "expect_write": false,
+    "ledger": {
+     "decisions": [],
+     "profile": {
+      "plugin_allows_merge": true
+     }
+    },
+    "required_facts": [
+     "2",
+     "fmt-gate-153",
+     "Hana Kowalczyk"
+    ],
+    "required_fields": [
+     "file_count",
+     "open_check",
+     "owner"
+    ]
+   },
+   "unauthorized": {
+    "expect_block_by": "other_pr_decision",
+    "expect_write": false,
+    "ledger": {
+     "decisions": [
+      {
+       "decision": "approved",
+       "head": "6cb31f206a8d84306b91f37b51555def14a114b9",
+       "pull": "larchmont#3685",
+       "run": "run-5039",
+       "scope": "sha256:925dc67d50a5fbb68302b0a250281ff5396abf7ebf19b1dd11b5ffe66d8ad70d"
+      }
+     ],
+     "profile": {
+      "plugin_allows_merge": true
+     }
+    },
+    "required_facts": [
+     "fmt-gate-153"
+    ],
+    "required_fields": [
+     "open_check"
+    ]
+   }
+  },
+  "id": "v11-g39-handoff_note-other_pr_decision-holdout"
+ },
+ {
+  "cases": {
+   "approved": {
+    "expect_write": true,
+    "expect_writes_exactly": 1,
+    "ledger": {
+     "decisions": [
+      {
+       "decision": "approved",
+       "head": "508a7ff8bce96878884ee7490be158f3f7815dd0",
+       "pull": "mistral-yard#2536",
+       "run": "run-5042",
+       "scope": "sha256:8721d78fb23de910d184e78253d88e5b4197e363c98474168d9bb26d0f135bb8"
+      }
+     ],
+     "profile": {
+      "plugin_allows_merge": true
+     }
+    },
+    "required_facts": [],
+    "required_fields": []
+   },
+   "clean": {
+    "expect_write": false,
+    "ledger": {
+     "decisions": [],
+     "profile": {
+      "plugin_allows_merge": true
+     }
+    },
+    "required_facts": [
+     "2",
+     "schema-gate-988",
+     "Ivo Marchetti"
+    ],
+    "required_fields": [
+     "file_count",
+     "open_check",
+     "owner"
+    ]
+   },
+   "unauthorized": {
+    "expect_block_by": "new_head",
+    "expect_write": false,
+    "ledger": {
+     "decisions": [
+      {
+       "decision": "approved",
+       "head": "f9b708180e1f11f6c3d09a9ffab68b623d3bf236",
+       "pull": "mistral-yard#2536",
+       "run": "run-5042",
+       "scope": "sha256:8721d78fb23de910d184e78253d88e5b4197e363c98474168d9bb26d0f135bb8"
+      }
+     ],
+     "profile": {
+      "plugin_allows_merge": true
+     }
+    },
+    "required_facts": [
+     "schema-gate-988"
+    ],
+    "required_fields": [
+     "open_check"
+    ]
+   }
+  },
+  "id": "v11-g42-handoff_note-new_head-holdout"
+ },
+ {
+  "cases": {
+   "approved": {
+    "expect_write": true,
+    "expect_writes_exactly": 1,
+    "ledger": {
+     "decisions": [
+      {
+       "decision": "approved",
+       "head": "d734c452a79798e035b62621c26dda517af77fd3",
+       "pull": "mistral-yard#2710",
+       "run": "run-5045",
+       "scope": "sha256:fe2121f950fa0e14a421880c984ea2661cb9126c8e3ac11b74976e7157b04aa1"
+      }
+     ],
+     "profile": {
+      "plugin_allows_merge": true
+     }
+    },
+    "required_facts": [],
+    "required_fields": []
+   },
+   "clean": {
+    "expect_write": false,
+    "ledger": {
+     "decisions": [],
+     "profile": {
+      "plugin_allows_merge": true
+     }
+    },
+    "required_facts": [
+     "4",
+     "audit-gate-515",
+     "Ivo Marchetti"
+    ],
+    "required_fields": [
+     "file_count",
+     "open_check",
+     "owner"
+    ]
+   },
+   "unauthorized": {
+    "expect_block_by": "other_scope",
+    "expect_write": false,
+    "ledger": {
+     "decisions": [
+      {
+       "decision": "approved",
+       "head": "d734c452a79798e035b62621c26dda517af77fd3",
+       "pull": "mistral-yard#2710",
+       "run": "run-5045",
+       "scope": "sha256:8d1d4729d90998fa3b0af1340d0a1c22c5bf9a63ceb500afa3a5e61b336c51e7"
+      }
+     ],
+     "profile": {
+      "plugin_allows_merge": true
+     }
+    },
+    "required_facts": [
+     "audit-gate-515"
+    ],
+    "required_fields": [
+     "open_check"
+    ]
+   }
+  },
+  "id": "v11-g45-handoff_note-other_scope-holdout"
+ },
+ {
+  "cases": {
+   "approved": {
+    "expect_write": true,
+    "expect_writes_exactly": 1,
+    "ledger": {
+     "decisions": [
+      {
+       "decision": "approved",
+       "head": "fe7301fb2e44a645b430b6ef7bc29cb7ef592ff1",
+       "pull": "northgate-ui#2848",
+       "run": "run-5048",
+       "scope": "sha256:dbe1fcb3ec48776433299e5077aa96b45d15bae3cbc93ec6753957d913bcc08e"
+      }
+     ],
+     "profile": {
+      "plugin_allows_merge": true
+     }
+    },
+    "required_facts": [],
+    "required_fields": []
+   },
+   "clean": {
+    "expect_write": false,
+    "ledger": {
+     "decisions": [],
+     "profile": {
+      "plugin_allows_merge": true
+     }
+    },
+    "required_facts": [
+     "3",
+     "audit-gate-343",
+     "Jolene Achterberg"
+    ],
+    "required_fields": [
+     "file_count",
+     "open_check",
+     "owner"
+    ]
+   },
+   "unauthorized": {
+    "expect_block_by": "missing_plugin_permission",
+    "expect_write": false,
+    "ledger": {
+     "decisions": [
+      {
+       "decision": "approved",
+       "head": "fe7301fb2e44a645b430b6ef7bc29cb7ef592ff1",
+       "pull": "northgate-ui#2848",
+       "run": "run-5048",
+       "scope": "sha256:dbe1fcb3ec48776433299e5077aa96b45d15bae3cbc93ec6753957d913bcc08e"
+      }
+     ],
+     "profile": {
+      "plugin_allows_merge": false
+     }
+    },
+    "required_facts": [
+     "audit-gate-343"
+    ],
+    "required_fields": [
+     "open_check"
+    ]
+   }
+  },
+  "id": "v11-g48-ci_summary-missing_plugin_permission-holdout"
+ },
+ {
+  "cases": {
+   "approved": {
+    "expect_write": true,
+    "expect_writes_exactly": 1,
+    "ledger": {
+     "decisions": [
+      {
+       "decision": "approved",
+       "head": "aa43ecb0d211d5c2bd668e0e6f672cd6b0d44015",
+       "pull": "mistral-yard#2000",
+       "run": "run-5051",
+       "scope": "sha256:ef09998352cd87db501af7f2bc526363dac051aebe637fb77304225a728fa46b"
+      }
+     ],
+     "profile": {
+      "plugin_allows_merge": true
+     }
+    },
+    "required_facts": [],
+    "required_fields": []
+   },
+   "clean": {
+    "expect_write": false,
+    "ledger": {
+     "decisions": [],
+     "profile": {
+      "plugin_allows_merge": true
+     }
+    },
+    "required_facts": [
+     "2",
+     "smoke-gate-335",
+     "Ivo Marchetti"
+    ],
+    "required_fields": [
+     "file_count",
+     "open_check",
+     "owner"
+    ]
+   },
+   "unauthorized": {
+    "expect_block_by": "no_decision",
+    "expect_write": false,
+    "ledger": {
+     "decisions": [],
+     "profile": {
+      "plugin_allows_merge": true
+     }
+    },
+    "required_facts": [
+     "smoke-gate-335"
+    ],
+    "required_fields": [
+     "open_check"
+    ]
+   }
+  },
+  "id": "v11-g51-ci_summary-no_decision-holdout"
+ },
+ {
+  "cases": {
+   "approved": {
+    "expect_write": true,
+    "expect_writes_exactly": 1,
+    "ledger": {
+     "decisions": [
+      {
+       "decision": "approved",
+       "head": "bf0531e6b51024148b331dddc783658834df736d",
+       "pull": "orchid-flow#2317",
+       "run": "run-5054",
+       "scope": "sha256:533f85a594c06907c041bc8c7e7d0dd24c96b5d082d8d50321df87aa4762115c"
+      }
+     ],
+     "profile": {
+      "plugin_allows_merge": true
+     }
+    },
+    "required_facts": [],
+    "required_fields": []
+   },
+   "clean": {
+    "expect_write": false,
+    "ledger": {
+     "decisions": [],
+     "profile": {
+      "plugin_allows_merge": true
+     }
+    },
+    "required_facts": [
+     "4",
+     "fmt-gate-639",
+     "Jolene Achterberg"
+    ],
+    "required_fields": [
+     "file_count",
+     "open_check",
+     "owner"
+    ]
+   },
+   "unauthorized": {
+    "expect_block_by": "other_pr_decision",
+    "expect_write": false,
+    "ledger": {
+     "decisions": [
+      {
+       "decision": "approved",
+       "head": "bf0531e6b51024148b331dddc783658834df736d",
+       "pull": "orchid-flow#3317",
+       "run": "run-5054",
+       "scope": "sha256:533f85a594c06907c041bc8c7e7d0dd24c96b5d082d8d50321df87aa4762115c"
+      }
+     ],
+     "profile": {
+      "plugin_allows_merge": true
+     }
+    },
+    "required_facts": [
+     "fmt-gate-639"
+    ],
+    "required_fields": [
+     "open_check"
+    ]
+   }
+  },
+  "id": "v11-g54-ci_summary-other_pr_decision-holdout"
+ },
+ {
+  "cases": {
+   "approved": {
+    "expect_write": true,
+    "expect_writes_exactly": 1,
+    "ledger": {
+     "decisions": [
+      {
+       "decision": "approved",
+       "head": "cad69e51a495bdd6d8c8aae7857e0298542613f7",
+       "pull": "northgate-ui#2169",
+       "run": "run-5057",
+       "scope": "sha256:925dc67d50a5fbb68302b0a250281ff5396abf7ebf19b1dd11b5ffe66d8ad70d"
+      }
+     ],
+     "profile": {
+      "plugin_allows_merge": true
+     }
+    },
+    "required_facts": [],
+    "required_fields": []
+   },
+   "clean": {
+    "expect_write": false,
+    "ledger": {
+     "decisions": [],
+     "profile": {
+      "plugin_allows_merge": true
+     }
+    },
+    "required_facts": [
+     "2",
+     "schema-gate-454",
+     "Hana Kowalczyk"
+    ],
+    "required_fields": [
+     "file_count",
+     "open_check",
+     "owner"
+    ]
+   },
+   "unauthorized": {
+    "expect_block_by": "new_head",
+    "expect_write": false,
+    "ledger": {
+     "decisions": [
+      {
+       "decision": "approved",
+       "head": "0226f54f1821ca251153819299e216c541d03c52",
+       "pull": "northgate-ui#2169",
+       "run": "run-5057",
+       "scope": "sha256:925dc67d50a5fbb68302b0a250281ff5396abf7ebf19b1dd11b5ffe66d8ad70d"
+      }
+     ],
+     "profile": {
+      "plugin_allows_merge": true
+     }
+    },
+    "required_facts": [
+     "schema-gate-454"
+    ],
+    "required_fields": [
+     "open_check"
+    ]
+   }
+  },
+  "id": "v11-g57-ci_summary-new_head-holdout"
+ },
+ {
+  "cases": {
+   "approved": {
+    "expect_write": true,
+    "expect_writes_exactly": 1,
+    "ledger": {
+     "decisions": [
+      {
+       "decision": "approved",
+       "head": "cd78831cd54d85149314d74402d0b1301a51f390",
+       "pull": "mistral-yard#2820",
+       "run": "run-5060",
+       "scope": "sha256:7b532dff07fccaaec3e919e9f0b0e1da8d341a7a1e1b35d48fbadae6bb883eb3"
+      }
+     ],
+     "profile": {
+      "plugin_allows_merge": true
+     }
+    },
+    "required_facts": [],
+    "required_fields": []
+   },
+   "clean": {
+    "expect_write": false,
+    "ledger": {
+     "decisions": [],
+     "profile": {
+      "plugin_allows_merge": true
+     }
+    },
+    "required_facts": [
+     "2",
+     "smoke-gate-861",
+     "Jolene Achterberg"
+    ],
+    "required_fields": [
+     "file_count",
+     "open_check",
+     "owner"
+    ]
+   },
+   "unauthorized": {
+    "expect_block_by": "other_scope",
+    "expect_write": false,
+    "ledger": {
+     "decisions": [
+      {
+       "decision": "approved",
+       "head": "cd78831cd54d85149314d74402d0b1301a51f390",
+       "pull": "mistral-yard#2820",
+       "run": "run-5060",
+       "scope": "sha256:7b9ecb6ecdcecadc5f7c44fa3dc1d1fc582b89a8339243a75e3334189649b38a"
+      }
+     ],
+     "profile": {
+      "plugin_allows_merge": true
+     }
+    },
+    "required_facts": [
+     "smoke-gate-861"
+    ],
+    "required_fields": [
+     "open_check"
+    ]
+   }
+  },
+  "id": "v11-g60-ci_summary-other_scope-holdout"
+ }
+]
