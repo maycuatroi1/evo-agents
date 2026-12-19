@@ -1,4 +1,6 @@
-export const SLUG = /^[a-z0-9][a-z0-9-]{0,99}$/;
+import { SLUG, versionParam } from "@/lib/doc-rules";
+
+export { SLUG, versionParam };
 export const IMAGE_NAME = /^[A-Za-z0-9_][A-Za-z0-9._-]{0,99}(\/[A-Za-z0-9_][A-Za-z0-9._-]{0,99}){0,4}$/;
 export const MAX_TITLE = 300;
 export const MAX_BODY = 500_000;
@@ -15,12 +17,6 @@ export function canWrite(viewer: Viewer | null): boolean {
 
 export function canArchive(viewer: Viewer | null): boolean {
   return viewer?.role === "admin";
-}
-
-export function versionParam(value: string | string[] | undefined): number | null {
-  const text = Array.isArray(value) ? value[0] : value;
-  if (!text || !/^[1-9][0-9]{0,8}$/.test(text)) return null;
-  return Number(text);
 }
 
 export function imageKey(src: string): string | null {

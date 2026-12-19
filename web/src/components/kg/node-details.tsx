@@ -8,6 +8,7 @@ import { Fragment, type ReactNode, useMemo, useState } from "react";
 
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { SLUG, versionParam } from "@/lib/doc-rules";
 import { isWebLink } from "@/lib/kg/format";
 import { groupRelations } from "@/lib/kg/graph";
 import { nodeHref } from "@/lib/kg/routes";
@@ -48,8 +49,8 @@ function indexedDocument(project: string, node: KgNode, source: string | null): 
   const slug = node.props.document;
   const version = node.props.version;
   if (node.kind !== "Document" || source !== DOCS_SOURCE) return null;
-  if (typeof slug !== "string" || slug === "") return null;
-  if (typeof version !== "number" || !Number.isSafeInteger(version) || version < 1) return null;
+  if (typeof slug !== "string" || !SLUG.test(slug)) return null;
+  if (typeof version !== "number" || versionParam(String(version)) !== version) return null;
   const href = `${pluginPageHref(project, DOCS_PLUGIN, "documents")}/${encodeURIComponent(slug)}?v=${version}` as Route;
   return { href, version };
 }

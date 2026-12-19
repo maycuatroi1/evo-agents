@@ -496,6 +496,14 @@ describe("document node details", () => {
     expect(indexedLink(docNode({ version: 1 }))).toHaveAttribute("href", expect.stringMatching(/\/documents\/acme\?v=1$/));
   });
 
+  it.each([1, 999999999])("links version %s, inside the range the Docs page reads", (version) => {
+    expect(indexedLink(docNode({ version }))).toHaveAttribute("href", expect.stringMatching(new RegExp(`\\?v=${version}$`)));
+  });
+
+  it.each(["a", "guide-2", "a".repeat(100)])("links the slug %s the Docs page accepts", (document) => {
+    expect(indexedLink(docNode({ document }))).toHaveAttribute("href", expect.stringContaining(`/documents/${document}?v=3`));
+  });
+
   it("falls back to the source of the evidence when the node has no source prop", () => {
     const node = { ...docNode({}), props: { document: "acme", version: 3 } };
     withQueries(<NodeFacts project="demo" node={node} evidence={[{ item: node.id, anchor: null, source: "plugin.docs", rev: null, span: null, uri: null }]} />);
@@ -510,6 +518,12 @@ describe("document node details", () => {
     ["a negative version", docNode({ version: -2 })],
     ["a fractional version", docNode({ version: 1.5 })],
     ["a version as text", docNode({ version: "3" })],
+    ["version 1000000000", docNode({ version: 1000000000 })],
+    ["the largest safe integer", docNode({ version: Number.MAX_SAFE_INTEGER })],
+    ["a slug of 101 characters", docNode({ document: "a".repeat(101) })],
+    ["an uppercase slug", docNode({ document: "Guide" })],
+    ["a slug with a leading hyphen", docNode({ document: "-a" })],
+    ["a slug with spaces", docNode({ document: "with spaces" })],
     ["a missing slug", docNode({ document: undefined })],
     ["an empty slug", docNode({ document: "" })],
   ])("gives no indexed link for %s", (_, node) => {
