@@ -150,3 +150,49 @@ def test_one_health_request_per_tick_with_the_flag(probe, capsys, hub):
     answers.append((200, health(NEW)))
     report = run(probe, capsys, url, "--version", "0.87.0", "--commit", NEW)
     assert served.count("/v1/health") == report["commit"]["answers"]
+
+
+def test_last_other_commit_is_null_when_only_the_wanted_commit_answers(probe, capsys, hub):
+    url, answers, _ = hub
+    answers.append((200, health(NEW)))
+    report = run(probe, capsys, url, "--commit", NEW)
+    assert report["commit"]["last_other_commit"] is None
+
+
+def test_last_other_commit_is_the_last_differing_sha(probe, capsys, hub):
+    url, answers, _ = hub
+    older, newer = "c" * 40, "d" * 40
+    answers.extend([(200, health(older)), (200, health(newer)), (200, health(NEW))])
+    report = run(probe, capsys, url, "--commit", NEW)
+    assert report["commit"]["last_other_commit"] == newer
+
+
+def test_last_other_commit_is_lowercased(probe, capsys, hub):
+    url, answers, _ = hub
+    answers.extend([(200, health(OLD.upper())), (200, health(NEW))])
+    report = run(probe, capsys, url, "--commit", NEW)
+    assert report["commit"]["last_other_commit"] == OLD
+
+
+def test_last_other_commit_ignores_unusable_and_wanted_answers(probe, capsys, hub):
+    url, answers, _ = hub
+    answers.extend(
+        [
+            (200, health(OLD)),
+            (503, health("c" * 40)),
+            (200, health("c" * 40, status="unavailable")),
+            (200, health("c" * 7)),
+            (200, health("c" * 39 + "x")),
+            (200, b"not json"),
+            (200, health(NEW.upper())),
+        ]
+    )
+    report = run(probe, capsys, url, "--commit", NEW)
+    assert report["commit"]["last_other_commit"] == OLD
+
+
+def test_last_other_commit_ignores_a_wanted_sha_with_another_version(probe, capsys, hub):
+    url, answers, _ = hub
+    answers.extend([(200, health(OLD)), (200, health(NEW, version="0.86.0")), (200, health(NEW))])
+    report = run(probe, capsys, url, "--version", "0.87.0", "--commit", NEW)
+    assert report["commit"]["last_other_commit"] == OLD
