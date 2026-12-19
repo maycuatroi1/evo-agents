@@ -262,3 +262,40 @@ def test_core_plugins_flag_cannot_be_combined_with_fix(repo, monkeypatch, capsys
     assert stop.value.code == 2
     assert "cannot be combined" in capsys.readouterr().err
     assert repo.read_bytes() == OLD
+
+
+SCOPE_THEN_PYTEST = """
+import os
+import sys
+
+import drift_check
+
+drift_check.selection = lambda base: ([], [])
+drift_check.import_problems = lambda: []
+
+
+class Pytest:
+    def __init__(self, command, cwd, env):
+        os.write(1, b"pytest output\\n")
+
+    def wait(self):
+        return 0
+
+
+drift_check.subprocess.Popen = Pytest
+sys.exit(drift_check.main([]))
+"""
+
+
+def test_scope_line_reaches_a_pipe_before_pytest_output():
+    done = subprocess.run(
+        [sys.executable, "-c", SCOPE_THEN_PYTEST],
+        cwd=ROOT,
+        env={**os.environ, "PYTHONPATH": str(ROOT / "scripts")},
+        stdout=subprocess.PIPE,
+        text=True,
+        check=False,
+    )
+    lines = done.stdout.splitlines()
+    scope = next(i for i, line in enumerate(lines) if line.startswith("drift_check: "))
+    assert scope < lines.index("pytest output")
