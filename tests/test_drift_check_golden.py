@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import errno
+import shlex
 import subprocess
 import sys
 from pathlib import Path
@@ -70,6 +71,42 @@ def test_missing_distribution_refuses_and_leaves_the_golden_as_it_was(repo, monk
     assert "lumen-relay 1.0.0 is not installed" in err
     assert "uv pip install --python" in err
     assert repo.read_bytes() == OLD
+
+
+@pytest.mark.parametrize(
+    "executable",
+    [
+        "/opt/venv/bin/python",
+        "/opt/venv m\u00fcnchen/bin/python",
+        "/opt/my venv/bin/python",
+        "/opt/it's/bin/python",
+        '/opt/say "hi"/bin/python',
+        "/opt/a$HOME/bin/python",
+        "/opt/a`id`/bin/python",
+        "/opt/a;b&c|d/bin/python",
+        "/opt/a\\b*?[x]/bin/python",
+        "/opt/a\nb/bin/python",
+        "/opt/a\tb/bin/python",
+    ],
+)
+def test_install_hint_splits_back_into_the_exact_argv(repo, monkeypatch, capsys, executable):
+    monkeypatch.setattr(core_install, "installed_versions", lambda: {})
+    monkeypatch.setattr(core, "entry_points", lambda group: [])
+    monkeypatch.setattr(sys, "executable", executable)
+    no_run(monkeypatch)
+    assert drift_check.main(["--fix"]) == 1
+    err = capsys.readouterr().err
+    hint = err.split("run drift_check again: ", 1)[1].removesuffix("\n")
+    assert shlex.split(hint) == [
+        "uv",
+        "pip",
+        "install",
+        "--python",
+        executable,
+        "--require-hashes",
+        "-r",
+        drift_check.PINNED,
+    ]
 
 
 def test_wrong_version_refuses_and_leaves_the_golden_as_it_was(repo, monkeypatch, capsys):

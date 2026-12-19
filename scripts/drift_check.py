@@ -10,6 +10,7 @@ import importlib
 import importlib.util
 import logging
 import os
+import shlex
 import subprocess
 import sys
 import tempfile
@@ -190,11 +191,11 @@ def regenerate() -> None:
     except core_install.InstallError as error:
         raise RuntimeError(f"the golden cannot be regenerated: {error}") from None
     if problems:
+        install = shlex.join(["uv", "pip", "install", "--python", sys.executable, "--require-hashes", "-r", PINNED])
         listed = "".join(f"\n  {problem}" for problem in problems)
         raise RuntimeError(
             f"the golden cannot be regenerated: the pinned core plugins do not all load in {sys.executable}{listed}\n"
-            f"install {PINNED} into this venv, then run drift_check again: "
-            f"uv pip install --python {sys.executable} --require-hashes -r {PINNED}"
+            f"install {PINNED} into this venv, then run drift_check again: {install}"
         )
     done = subprocess.run(
         [sys.executable, "-m", "evo_agents", "hub", "contract", "print"], cwd=ROOT, capture_output=True, text=True
