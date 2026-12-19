@@ -91,7 +91,7 @@ def upstream(edges: list[Edge], start: int) -> set[int]:
     return seen
 
 
-async def _resumed(conn: AsyncConnection, ids: set[int]) -> dict[int, int]:
+async def continuations(conn: AsyncConnection, ids: set[int]) -> dict[int, int]:
     r = tables.runs
     resumed: dict[int, int] = {}
     todo = set(ids)
@@ -120,7 +120,7 @@ async def graph(conn: AsyncConnection, also: Iterable[int] = ()) -> tuple[list[E
     )
     waits = [tuple(row) for row in (await conn.execute(query.order_by(d.c.id))).all()]
     extra = set(also)
-    resumed = await _resumed(conn, {row[2] for row in waits} | extra)
+    resumed = await continuations(conn, {row[2] for row in waits} | extra)
     return edges_of(waits, resumed), last_runs(resumed, extra)
 
 

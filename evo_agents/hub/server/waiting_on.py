@@ -14,6 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 from evo_agents.hub import hub_events
 from evo_agents.hub.plans.core import step_key
 from evo_agents.hub.runs import core as runs
+from evo_agents.hub.server import wait_cycles
 from evo_agents.hub.tables import core as tables
 
 QUESTION_BYTES = 1000
@@ -201,11 +202,16 @@ async def _merge_checks(conn: AsyncConnection, ids: list[int]) -> dict[int, Merg
     }
 
 
-async def _agent_answers(conn: AsyncConnection, waits: dict[int, tuple]) -> dict[int, AgentAnswerWait]:
+async def _agent_answers(
+    conn: AsyncConnection, waits: dict[int, tuple], open_waits: Collection[int]
+) -> dict[int, AgentAnswerWait]:
     r, p, m = tables.runs, tables.agent_profiles, tables.chat_messages
     asked = {awaits for _, awaits, _ in waits.values() if awaits is not None}
     if not asked:
         return {}
+    open_asked = {awaits for i, (_, awaits, _) in waits.items() if i in open_waits and awaits is not None}
+    later = await wait_cycles.continuations(conn, open_asked)
+    current = wait_cycles.last_runs(later, open_asked)
     query = (
         select(
             r.c.id,
@@ -213,6 +219,7 @@ async def _agent_answers(conn: AsyncConnection, waits: dict[int, tuple]) -> dict
             r.c.state,
             r.c.chat_id,
             r.c.chat_message_id,
+            r.c.profile_id,
             p.c.handle,
             tables.projects.c.name,
             r.c.last_event_at.label("last"),
@@ -220,7 +227,7 @@ async def _agent_answers(conn: AsyncConnection, waits: dict[int, tuple]) -> dict
         .select_from(
             r.outerjoin(p, p.c.id == r.c.profile_id).outerjoin(tables.projects, tables.projects.c.id == p.c.project_id)
         )
-        .where(r.c.id.in_(asked))
+        .where(r.c.id.in_(asked | set(current.values())))
     )
     children = {row.id: row for row in await conn.execute(query)}
     found = {}
@@ -228,6 +235,9 @@ async def _agent_answers(conn: AsyncConnection, waits: dict[int, tuple]) -> dict
         child = children.get(awaits)
         if child is None:
             continue
+        turn = children.get(current[awaits]) if decision_id in open_waits else child
+        if turn is None or turn.profile_id != child.profile_id:
+            turn = child
         question = thread = None
         if child.chat_id is not None:
             said = select(m.c.body, func.coalesce(m.c.thread_root_id, m.c.id)).order_by(m.c.id.desc()).limit(1)
@@ -240,11 +250,11 @@ async def _agent_answers(conn: AsyncConnection, waits: dict[int, tuple]) -> dict
         found[decision_id] = AgentAnswerWait(
             handle=child.handle,
             project=child.name,
-            run=RunRef(id=child.id, kind=child.kind, state=child.state),
+            run=RunRef(id=turn.id, kind=turn.kind, state=turn.state),
             question=question,
             chat_id=child.chat_id,
             thread_id=thread,
-            last_activity_at=child.last,
+            last_activity_at=turn.last,
         )
     return found
 
@@ -320,13 +330,15 @@ async def fill(conn: AsyncConnection, decisions: list, plans: Collection[str] | 
         return
     d = tables.decisions
     ids = [decision.id for decision in waits]
-    query = select(d.c.id, d.c.project_id, d.c.run_id, d.c.awaits_run_id, d.c.asked_at, d.c.wake_on).where(
+    query = select(d.c.id, d.c.project_id, d.c.run_id, d.c.awaits_run_id, d.c.asked_at, d.c.wake_on, d.c.state).where(
         d.c.id.in_(ids)
     )
     rows = {row.id: row for row in await conn.execute(query)}
     checks = await _merge_checks(conn, ids)
     asked = await _agent_answers(
-        conn, {i: (row.run_id, row.awaits_run_id, row.asked_at) for i, row in rows.items() if row.awaits_run_id}
+        conn,
+        {i: (row.run_id, row.awaits_run_id, row.asked_at) for i, row in rows.items() if row.awaits_run_id},
+        {i for i, row in rows.items() if row.state == "open"},
     )
     on = {i: (row.project_id, row.wake_on["kind"], _contains(row.wake_on)) for i, row in rows.items() if row.wake_on}
     elsewhere = {i for i, row in rows.items() if row.wake_on and row.wake_on.get("project") is not None}
