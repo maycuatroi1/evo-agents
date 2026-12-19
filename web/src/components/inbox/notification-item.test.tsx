@@ -1,8 +1,11 @@
 // @vitest-environment jsdom
-import { screen } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
+import { NextIntlClientProvider } from "next-intl";
 import { describe, expect, it, vi } from "vitest";
 
 import { renderVi } from "@/test/render";
+
+import english from "../../../messages/en.json";
 
 import { NotificationItem } from "./notification-item";
 import type { Notification } from "./queries";
@@ -57,9 +60,47 @@ describe("a machine_stopped notice", () => {
     const facts = screen.getByTestId("notice-machine-facts");
     expect(facts).toHaveAttribute("data-state", "no_runs_disk");
     expect(facts).toHaveTextContent("lumen-build-1 và 2 worker của nó không nhận run.");
-    expect(facts).toHaveTextContent("Đĩa trống còn 2,5 GB, dưới mức dự trữ 10 GB.");
+    expect(facts).toHaveTextContent("còn 2,5 GB trống, dưới mức dự trữ 10 GB.");
     expect(screen.queryByText(/its free disk is under the reserve/)).toBeNull();
     expect(screen.getByTestId("notification-link")).toHaveAttribute("href", "/workers/machines/lumen-build-1");
+  });
+
+  it("names one blocked worker, never all of them, and no 0 for a missing figure", () => {
+    show(stopped({ machine: "lumen-build-1", hostname: "lumen-build-1", state: "no_runs_disk", worker_ids: [4, 7], free_gb: 18, reserve_gb: 20, blocked_worker_id: 4, blocked_workers: 1 }));
+    const facts = screen.getByTestId("notice-machine-facts");
+    expect(facts).toHaveTextContent("lumen-build-1 có 1 worker không nhận run.");
+    expect(facts).toHaveTextContent("còn 18 GB trống, dưới mức dự trữ 20 GB.");
+    expect(facts).not.toHaveTextContent("2 worker");
+  });
+
+  it("writes no figure when the disk figures are missing", () => {
+    show(stopped({ machine: "lumen-build-1", hostname: "lumen-build-1", state: "no_runs_disk", worker_ids: [4], blocked_workers: 1 }));
+    expect(screen.getByTestId("notice-machine-facts")).not.toHaveTextContent("0 GB");
+  });
+
+  it("says the hub closed the stop and claims no run was taken", () => {
+    show(stopped({ machine: "lumen-build-1", hostname: "lumen-build-1", state: "recovered", worker_ids: [4] }));
+    const facts = screen.getByTestId("notice-machine-facts");
+    expect(facts).toHaveAttribute("data-state", "recovered");
+    expect(facts).toHaveTextContent("Hub đã đóng đợt dừng của lumen-build-1 sau 60 phút không có trạng thái nào chặn run.");
+  });
+
+  it("writes the same facts in English", () => {
+    render(
+      <NextIntlClientProvider locale="en" messages={english} timeZone="UTC">
+        <NotificationItem
+          notification={stopped({ machine: "lumen-build-1", hostname: "lumen-build-1", state: "no_runs_disk", worker_ids: [4, 7], free_gb: 18, reserve_gb: 20, blocked_worker_id: 4, blocked_workers: 1 })}
+          href={"/inbox" as never}
+          selected={false}
+          onOpenDecision={vi.fn()}
+          onRead={vi.fn()}
+          reading={false}
+        />
+      </NextIntlClientProvider>,
+    );
+    const facts = screen.getByTestId("notice-machine-facts");
+    expect(facts).toHaveTextContent("lumen-build-1 has 1 worker that takes no run.");
+    expect(facts).toHaveTextContent("One of them has 18 GB free, under its reserve of 20 GB.");
   });
 
   it("keeps the hub's body when its details are not a stop it knows", () => {

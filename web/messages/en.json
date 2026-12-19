@@ -8656,7 +8656,9 @@
       "openPlan": "Open the plan",
       "machine": {
         "stopped": "{workers, plural, =0 {{host} takes no run.} one {{host} and its worker take no run.} other {{host} and its # workers take no run.}}",
-        "no_runs_disk": "Its free disk, {free, number} GB, is under the reserve of {reserve, number} GB.",
+        "stoppedDisk": "{blocked, plural, one {{host} has # worker that takes no run.} other {{host} has # workers that take no run.}}",
+        "no_runs_disk": "One of them has {free, number} GB free, under its reserve of {reserve, number} GB.",
+        "recovered": "The hub closed the stop of {host} after {minutes} minutes with no state that blocks runs.",
         "offline": "No worker on it has sent a heartbeat since {since}.",
         "offlineNever": "No worker on it has sent a heartbeat for 15 minutes.",
         "held_memory": "Its daemon has held runs back for want of memory for 10 minutes; {room, number} MB is free for a run.",

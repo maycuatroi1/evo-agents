@@ -39,6 +39,16 @@ def _least(group: list[Worker], part: str, figure: str) -> float | None:
     return min(found) if found else None
 
 
+def _blocked(group: list[Worker]) -> list[tuple[float, int, float, float]]:
+    found = []
+    for w in group:
+        if w.status == "offline" or machines.disk_band(w.health) != "low":
+            continue
+        free, reserve = w.health["disk"]["free_gb"], machines.disk_reserve(w.health)
+        found.append((free - reserve, w.id, float(free), reserve))
+    return sorted(found)
+
+
 def details(key: str, group: list[Worker], state: str) -> dict:
     beats = [w.last_heartbeat_at for w in group if w.last_heartbeat_at is not None]
     found = {
@@ -49,7 +59,15 @@ def details(key: str, group: list[Worker], state: str) -> dict:
         "last_heartbeat_at": max(beats).isoformat() if beats else None,
     }
     if state == "no_runs_disk":
-        found |= {"free_gb": _least(group, "disk", "free_gb"), "reserve_gb": _least(group, "disk", "reserve_gb")}
+        blocked = _blocked(group)
+        if blocked:
+            _, worker_id, free, reserve = blocked[0]
+            found |= {
+                "free_gb": free,
+                "reserve_gb": reserve,
+                "blocked_worker_id": worker_id,
+                "blocked_workers": len(blocked),
+            }
     if state == "held_memory":
         found |= {"room_mb": _least(group, "memory", "room_mb")}
     if state == "quarantined":
@@ -83,8 +101,11 @@ async def _notify_recovered(conn, owner_id: int, key: str, group: list[Worker]) 
         user_id=owner_id,
         kind="notice",
         notice_kind=runs.MACHINE_STOPPED_NOTICE,
-        title=f"Machine {host} takes runs again",
-        body=f"Machine {host} has taken runs steadily for {STABLE_FOR // timedelta(minutes=1)} minutes.",
+        title=f"Machine {host} stop closed",
+        body=(
+            f"The hub closed the stop of machine {host} after {STABLE_FOR // timedelta(minutes=1)} minutes "
+            "with no state that blocks runs."
+        ),
         details={"machine": key, "hostname": host, "state": "recovered", "worker_ids": sorted(w.id for w in group)},
         link=link(key),
     )

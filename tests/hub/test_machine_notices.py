@@ -14,6 +14,7 @@ from sqlalchemy import func, insert, select, update  # noqa: E402
 from sqlalchemy.dialects.postgresql import insert as pg_insert  # noqa: E402
 
 from evo_agents.hub import jobs
+from evo_agents.hub.server.workers.service import machine_notices
 from evo_agents.hub.tables import core as tables
 from evo_agents.hub.worker import queue  # noqa: E402
 from tests.hub.live import sql  # noqa: E402
@@ -108,7 +109,7 @@ def test_recovery_sends_one_notice(client, hub, hub_db):  # noqa: F811
     assert sweep(client)["sent"] == 0
     first, second = notices(hub_db)
     assert second[2]["state"] == "recovered" and second[2]["machine"] == FIRST
-    assert "takes runs again" in second[1] and first[1] != second[1]
+    assert "stop closed" in second[1] and first[1] != second[1]
 
     beat(client, worker, health=LOW)
     assert sweep(client)["sent"] == 1 and len(notices(hub_db)) == 3, "a new incident is told again"
@@ -162,3 +163,102 @@ def test_low_soon_and_cpu_send_none(client, hub, hub_db):  # noqa: F811
     beat(client, worker, health={**soon, "memory": memory})
     assert sweep(client)["sent"] == 1, "held back for want of memory for 10 minutes stops the machine"
     assert notices(hub_db)[0][2]["state"] == "held_memory"
+
+
+def disk(free, reserve=20.0, **more) -> dict:
+    return {"disk": {"free_gb": free, "free_pct": 10.0, "reserve_gb": reserve, **more}}
+
+
+def two_workers(client, hub, a_first: bool):
+    names = ("a", "b") if a_first else ("b", "a")
+    made = {name: add_worker(client, hub["owner"], name) for name in names}
+    return made["a"], made["b"]
+
+
+@pytest.mark.parametrize(("a_first", "key"), [(True, FIRST), (False, SECOND)])
+def test_notice_names_the_figures_of_one_blocked_worker_in_either_order(client, hub, hub_db, a_first, key):  # noqa: F811
+    a, b = two_workers(client, hub, a_first)
+    beat(client, a, machine=key, health=disk(18.0, 20.0))
+    beat(client, b, machine=key, health=disk(75.0, 10.0))
+    assert sweep(client)["sent"] == 1
+    ((_, _, details, _),) = notices(hub_db)
+    assert (details["free_gb"], details["reserve_gb"]) == (18.0, 20.0)
+    assert (details["blocked_worker_id"], details["blocked_workers"]) == (a["id"], 1)
+    assert details["worker_ids"] == sorted([a["id"], b["id"]])
+
+
+def test_least_headroom_then_lowest_id_among_blocked_workers(client, hub, hub_db):  # noqa: F811
+    a, b, c = (add_worker(client, hub["owner"], name) for name in "abc")
+    beat(client, a, machine=FIRST, health=disk(15.0, 20.0))
+    beat(client, b, machine=FIRST, health=disk(2.0, 10.0))
+    beat(client, c, machine=FIRST, health=disk(12.0, 20.0, headroom_gb=0))
+    assert sweep(client)["sent"] == 1
+    ((_, _, details, _),) = notices(hub_db)
+    assert (details["free_gb"], details["reserve_gb"], details["blocked_worker_id"]) == (2.0, 10.0, b["id"])
+    assert details["blocked_workers"] == 3
+
+    group = [
+        SimpleNamespace(id=i, status="idle", health=disk(10.0, 20.0), last_heartbeat_at=None, hostname="h")
+        for i in (9, 4)
+    ]
+    assert machine_notices.details(FIRST, group, "no_runs_disk")["blocked_worker_id"] == 4
+
+
+def test_offline_worker_is_not_named(client, hub, hub_db):  # noqa: F811
+    gone = add_worker(client, hub["owner"], "gone")
+    live = add_worker(client, hub["owner"], "live")
+    beat(client, gone, machine=FIRST, health=disk(1.0, 20.0))
+    beat(client, live, machine=FIRST, health=disk(15.0, 20.0))
+    silent_for(hub_db, gone, timedelta(minutes=20))
+    assert sweep(client)["sent"] == 1
+    ((_, _, details, _),) = notices(hub_db)
+    assert (details["free_gb"], details["blocked_worker_id"], details["blocked_workers"]) == (15.0, live["id"], 1)
+
+
+def test_missing_reserve_uses_the_default_and_never_zero(client, hub, hub_db):  # noqa: F811
+    worker = add_worker(client, hub["owner"], "bare")
+    beat(client, worker, machine=FIRST, health={"disk": {"free_gb": 0.0, "free_pct": 0.0}})
+    assert sweep(client)["sent"] == 1
+    ((_, _, details, _),) = notices(hub_db)
+    assert (details["free_gb"], details["reserve_gb"]) == (0.0, 20.0)
+
+
+def test_worker_without_a_free_figure_is_not_blocked(client, hub, hub_db):  # noqa: F811
+    group = [
+        SimpleNamespace(
+            id=1, status="idle", health={"disk": {"reserve_gb": 10.0}}, last_heartbeat_at=None, hostname="h"
+        )
+    ]
+    found = machine_notices.details(FIRST, group, "no_runs_disk")
+    assert "free_gb" not in found and "reserve_gb" not in found
+
+
+def test_two_owners_on_one_machine_get_their_own_figures(client, hub, hub_db):  # noqa: F811
+    mine = add_worker(client, hub["owner"], "mine")
+    theirs = add_worker(client, hub["other"], "theirs")
+    beat(client, mine, machine=FIRST, health=disk(18.0, 20.0))
+    beat(client, theirs, machine=FIRST, health=disk(3.0, 20.0))
+    assert sweep(client)["sent"] == 2
+    by_owner = {owner: details for owner, _, details, _ in notices(hub_db)}
+    assert by_owner[user_id(hub_db, OWNER)]["free_gb"] == 18.0
+    assert by_owner[user_id(hub_db, "someone-else")]["free_gb"] == 3.0
+    assert by_owner[user_id(hub_db, OWNER)]["worker_ids"] == [mine["id"]]
+
+
+def test_recovered_notice_claims_no_runs_were_taken(client, hub, hub_db):  # noqa: F811
+    worker = add_worker(client, hub["owner"], "mends")
+    beat(client, worker, machine=FIRST, health=LOW)
+    sweep(client)
+    beat(client, worker, health=FINE)
+    sweep(client)
+    stable(hub_db)
+    sweep(client)
+    n = tables.notifications
+    (body,) = [
+        r[0]
+        for r in sql(
+            hub_db, select(n.c.body).where(n.c.notice_kind == "machine_stopped").order_by(n.c.id.desc()).limit(1)
+        )
+    ]
+    assert "closed the stop" in body and "60 minutes" in body and "no state that blocks runs" in body
+    assert "taken" not in body and "takes runs" not in body

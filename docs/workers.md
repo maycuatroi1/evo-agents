@@ -504,14 +504,22 @@ since an offline machine sends none.
 
 One notice a stop: the pass opens a row of `machine_stops` (schema 0279) for the machine and owner, and sends nothing
 while the row stays, however many workers of theirs the machine runs and whichever stopped state follows another
-(`offline` going on to `offline_long` included). The stop ends with no notice when the machine is in none of those
-states and not `offline_long`: the row is deleted, and the machine's next stop is told again. `disk_low_soon`,
-`cpu_saturated` and every other state send nothing.
+(`offline` going on to `offline_long` included). The stop ends when the machine has been in none of those
+states and not `offline_long` for 60 minutes: the row is deleted, the owner gets one end notice (`state` `recovered`)
+saying the hub closed the stop after 60 minutes with no state that blocks runs, and the machine's next stop is told
+again. The end notice counts no claim: it does not say the machine took runs, is ready or was checked all along (a
+machine that is `draining`, `not_ready` or `disk_low_soon`, or has no disk figure, closes its stop too). A member who muted the kind
+gets no end notice. `disk_low_soon`, `cpu_saturated` and every other state send nothing.
 
 The notice carries ids and figures in `details`, and the web writes its words from them: `machine` (the key),
-`hostname`, `state`, `worker_ids`, `last_heartbeat_at`, and `free_gb` and `reserve_gb` (the lowest of its workers) for
-`no_runs_disk`, `room_mb` for `held_memory`, or `quarantined_until` (the latest end) and `lost_runs` for `quarantined`.
-Its title and body are the English the hub's channels and push show,
+`hostname`, `state`, `worker_ids`, `last_heartbeat_at`, and for `no_runs_disk` the figures of one worker, never a mix:
+`free_gb` and `reserve_gb` (its effective reserve) of the worker of the machine and owner that is not offline and
+whose free disk is under its own reserve, the one with the least headroom (free minus reserve), then the lowest id,
+`blocked_worker_id` and `blocked_workers` (how many workers of the machine are so blocked; the others may take runs).
+A worker with no free figure is not blocked and never counts as 0. A notice stored before these fields lacks
+`blocked_worker_id` and `blocked_workers`, and the web still writes it from `free_gb` and `reserve_gb`. For
+`recovered` carries `machine`, `hostname` and `worker_ids` only. Then `room_mb` for `held_memory`, or
+`quarantined_until` (the latest end) and `lost_runs` for `quarantined`. Its title and body are the English the hub's channels and push show,
 and its link is the machine's page, `/workers/machines/{key}`. A member turns the kind off in the Inbox's settings
 (`runs.MUTABLE_NOTICE_KINDS`, `docs/notifications.md`): the stop still opens for them, with no notice, so turning it on
 again mid-stop sends nothing. The table starts empty: the first pass after the deploy tells the owners of the machines
