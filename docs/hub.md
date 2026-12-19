@@ -1740,7 +1740,9 @@ minute), `refused`, or `quiet` (its run ended with NO_REPLY and posted nothing, 
 started. The outcome stays empty until the hub handles the fire.
 "Run now" records a fire whose scheduled time is the moment of the press, marked `manual` with who pressed it. A run
 that a fire queued carries `runs.cron_job_id`. The hub uses that link to count a job as busy and to sum, in the list,
-what its runs cost in the last 24 hours.
+what its runs cost in the last 24 hours: for each run queued in that window, the sum of `reported_usd` and `estimated_usd`
+over its `run_spend` rows (a real 0 stays 0), or, when none of its rows is priced, its `usage` cost once. The figure counts
+only runs that carry the job's id: not their continuations or the runs they delegated.
 
 In the web app, a project's Cron jobs page (`/p/{project}/cron-jobs`, in the Development cycle of the menu) lists the
 jobs with their schedule in words, next fire, last fire and its run, and cost over 24 hours. A writer makes a job there;

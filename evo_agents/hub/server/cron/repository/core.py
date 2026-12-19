@@ -6,7 +6,7 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from sqlalchemy import and_, func, insert, select, update
+from sqlalchemy import and_, case, func, insert, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncConnection
 from sqlalchemy.orm import aliased
 
@@ -18,10 +18,23 @@ CONTINUED_ROOTS = 20
 
 
 async def costs(conn: AsyncConnection, job_ids: list[int], since: datetime) -> dict[int, float]:
-    r = tables.runs
+    r, s = tables.runs, tables.run_spend
+    of_jobs = and_(r.c.cron_job_id.in_(job_ids), r.c.queued_at >= since)
+    spent = (
+        select(
+            s.c.run_id,
+            func.sum(func.coalesce(s.c.reported_usd, 0) + func.coalesce(s.c.estimated_usd, 0)).label("spent"),
+            func.count().filter(or_(s.c.reported_usd.is_not(None), s.c.estimated_usd.is_not(None))).label("priced"),
+        )
+        .where(s.c.run_id.in_(select(r.c.id).where(of_jobs)))
+        .group_by(s.c.run_id)
+        .subquery()
+    )
+    per_run = case((spent.c.priced > 0, spent.c.spent), else_=usage_cost(r.c.usage))
     query = (
-        select(r.c.cron_job_id, func.coalesce(func.sum(usage_cost(r.c.usage)), 0).label("cost"))
-        .where(and_(r.c.cron_job_id.in_(job_ids), r.c.queued_at >= since))
+        select(r.c.cron_job_id, func.coalesce(func.sum(per_run), 0).label("cost"))
+        .select_from(r.outerjoin(spent, spent.c.run_id == r.c.id))
+        .where(of_jobs)
         .group_by(r.c.cron_job_id)
     )
     return {row.cron_job_id: float(row.cost or 0) for row in await conn.execute(query)}
