@@ -4682,6 +4682,18 @@ of `kg_status` and of the graph pages within their own audience, and for a proje
 answer that names a build gives its nodes and edges as null (`GET /v1/kg/{project}/builds`, `.../builds/{id}`), since
 those totals count messages most members may not read.
 
+**Where a build spends its time.** Each build the worker ran keeps `stages` in its coverage
+(`kg_builds.coverage.stages`), and `GET /v1/kg/{project}/builds` answers it for each build: `seconds`, the seconds
+spent in each stage, and `ended_in`, the stage the build was in when it failed or its worker stopped it, null once it
+succeeded. The stages are `inputs` (the hub's tables read), `sources` and `corpus` (the run logs and blobs brought into
+the worker's cache), `graph` (the pipeline, with `graph/map`, `graph/link`, `graph/entities`, `graph/entity_map`,
+`graph/assemble`, `graph/clusters`, `graph/review` and `graph/rows` inside it, each counted in `graph` too), `passes`
+(the hub's passes over the rows, such as the vectors) and `record` (the graph written to the tables). A stage left out
+did not run; one still running when the build ended counts until then. `evo-agents hub kg builds` starts the OUTCOME
+of a failed build with `in <stage>:`, and its `--json` holds the seconds. A build whose worker was killed without
+being stopped (its stall found later) records none. The worker-kg log says the same in the `stages` of its lines
+`kg build succeeded`, `kg build failed` and `kg build stopped with the worker`.
+
 **The state of a source.** At ingest the hub reads from each run's log what a sync needs of it and keeps it in
 `kg_ingests` (schema 0252): the run's status (`ok` or `failed`, from its `run_end`), lineage and epoch, start and end
 times, and the cursor of its last state message. A run whose `run_end` does not say when it ended (`finished_at`, which

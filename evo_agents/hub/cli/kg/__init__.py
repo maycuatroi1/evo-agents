@@ -110,10 +110,16 @@ def _problem_lines(build_id, problems: list[str]) -> View:
     return Stderr(Text(f"build {build_id} left out of the graph:", *(f"  {problem}" for problem in problems)))
 
 
+def _ended_in(build: dict) -> str:
+    stage = (build.get("stages") or {}).get("ended_in")
+    return f"in {stage}: " if stage else ""
+
+
 def _build_row(build: dict) -> tuple:
     succeeded = build["status"] == "succeeded"
     note = f"{_artifact_note(build)}{_problems_note(build)}"
-    outcome = build.get("error") or (f"{_counts(build)}{note}" if succeeded else "")
+    error = build.get("error")
+    outcome = f"{_ended_in(build)}{error}" if error else (f"{_counts(build)}{note}" if succeeded else "")
     return (
         build["id"],
         build["status"],

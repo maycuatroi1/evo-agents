@@ -158,6 +158,7 @@ async def find_builds(
             b.c.edges,
             b.c.error,
             b.c.coverage["problems"].label("problems"),
+            b.c.coverage["stages"].label("stages"),
             b.c.queued_at,
             b.c.started_at,
             b.c.finished_at,

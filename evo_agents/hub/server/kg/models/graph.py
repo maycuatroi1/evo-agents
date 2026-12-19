@@ -55,6 +55,17 @@ class RunState(BaseModel):
     missing: list[str] = Field(description="of those, the ones the project does not hold yet: upload them, then commit")
 
 
+class BuildStages(BaseModel):
+    seconds: dict[str, float] = Field(
+        description="seconds spent in each stage, by its path: a stage inside another one is named outer/inner and "
+        "its time counts in both; a stage left open when the build ended counts until then"
+    )
+    ended_in: str | None = Field(
+        description="the stage the build was in when it stopped or failed, as outer/inner; null for a build that "
+        "succeeded",
+    )
+
+
 class Build(BaseModel):
     id: int
     status: Literal["queued", "running", "succeeded", "failed"]
@@ -85,6 +96,11 @@ class Build(BaseModel):
         default_factory=list,
         description="what a succeeded build left out of the graph and how to fix it, such as a type a document "
         "declares that the project's ontology does not add (kg_builds.coverage.problems)",
+    )
+    stages: BuildStages | None = Field(
+        default=None,
+        description="where the build spent its time (kg_builds.coverage.stages); null for a build that recorded none, "
+        "such as one whose worker was killed without being stopped",
     )
     queued_at: datetime
     started_at: datetime | None

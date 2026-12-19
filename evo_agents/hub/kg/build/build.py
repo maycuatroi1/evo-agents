@@ -17,6 +17,7 @@ from typing import TYPE_CHECKING
 
 import yaml
 from sqlalchemy import BigInteger, Text, cast, delete, func, insert, literal, select, update
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
@@ -48,6 +49,7 @@ from evo_agents.kg.corpus import Corpus
 from evo_agents.kg.graph import rows as graph_rows
 from evo_agents.kg.project import Project, load_project_at
 from evo_agents.kg.snapshot.core import StoreRows
+from evo_agents.kg.stage_clock import CLOCK, StageClock, stage
 
 if TYPE_CHECKING:
     from evo_agents.kg.build import BuildReport
@@ -313,12 +315,14 @@ class HubBuild:
         give_back()
         store, data_dir, name, inputs = self.store, self.data_dir, self.project, self.inputs
         config, ingests, uploads, tuning = inputs.config, inputs.ingests, inputs.uploads, inputs.tuning
-        sources = inputs.sources + kg_upload_sources.load_all(store, data_dir, uploads, config["knowledge"], name)
-        write_config(data_dir, name, *knowledge_and_ontology(config, sources, tuning))
-        project = worker_project(data_dir, name)
-        drop_forgotten(project, ingests)
-        kg_sources.keep_sources(project, sources)
-        merged = prepare_corpus(store, project, ingests)
+        with stage("sources"):
+            sources = inputs.sources + kg_upload_sources.load_all(store, data_dir, uploads, config["knowledge"], name)
+            write_config(data_dir, name, *knowledge_and_ontology(config, sources, tuning))
+            project = worker_project(data_dir, name)
+        with stage("corpus"):
+            drop_forgotten(project, ingests)
+            kg_sources.keep_sources(project, sources)
+            merged = prepare_corpus(store, project, ingests)
         if tuning is not None:
             put_tuning(project.root, tuning)
         semantic = inputs.semantic
@@ -328,20 +332,22 @@ class HubBuild:
         inbox = kg_entity_relay.read_answers(store, inputs.answers) if inputs.answers else {}
         outbox: list[dict] = []
         previous = inputs.previous
-        rows, report = build_graph(
-            project,
-            previous=previous,
-            entity_inbox=inbox,
-            entity_outbox=outbox,
-            entity_keys=inputs.keys,
-            whole=inputs.whole,
-        )
+        with stage("graph"):
+            rows, report = build_graph(
+                project,
+                previous=previous,
+                entity_inbox=inbox,
+                entity_outbox=outbox,
+                entity_keys=inputs.keys,
+                whole=inputs.whole,
+            )
         give_back()
         requests = kg_entity_relay.write_requests(project.root, outbox) if not report.skipped else None
         passed = Passed(rows, str(rows.summary["content_hash"]))
         del rows
-        for step in ROW_PASSES:
-            passed = step.apply(passed, inputs)
+        with stage("passes"):
+            for step in ROW_PASSES:
+                passed = step.apply(passed, inputs)
         give_back()
         coverage = graph_health.build_coverage(
             report.coverage, graph_rows.call_reach(passed.rows), skipped=report.skipped
@@ -461,13 +467,34 @@ def _start_unqueued(project_id: int, job_id: int | None):
     )
 
 
-def _failed_build(build_id: int, digest: str | None, runs: int, error: str):
+def _failed_build(build_id: int, digest: str | None, runs: int, error: str, stages: dict):
     builds = tables.kg_builds
     return (
         update(builds)
-        .values(status="failed", config_digest=digest, runs=runs, error=error, finished_at=func.now())
+        .values(
+            status="failed",
+            config_digest=digest,
+            runs=runs,
+            error=error,
+            finished_at=func.now(),
+            coverage=_with_stages(stages),
+        )
         .where(builds.c.id == build_id)
     )
+
+
+def _with_stages(stages: dict):
+    coverage = tables.kg_builds.c.coverage
+    return func.coalesce(coverage, literal({}, JSONB)).op("||")(literal({"stages": stages}, JSONB))
+
+
+async def _keep_stages(engine, build_id: int, stages: dict) -> None:
+    builds = tables.kg_builds
+    try:
+        async with engine.begin() as conn:
+            await conn.execute(update(builds).values(coverage=_with_stages(stages)).where(builds.c.id == build_id))
+    except Exception as exc:
+        log.warning("kg build stage times not kept", extra={"build_id": build_id, "error": describe_failure(exc)})
 
 
 async def keep_graph(conn: AsyncConnection, project_id: int, build_id: int, built: Built) -> None:
@@ -544,16 +571,17 @@ async def keep_source_files(conn: AsyncConnection, project_id: int, build_id: in
         )
 
 
-async def _failed(engine, digest: str | None, runs: int, error: str, build_id: int) -> None:
+async def _failed(engine, digest: str | None, runs: int, error: str, build_id: int, stages: dict) -> None:
     async with engine.begin() as conn:
-        await conn.execute(_failed_build(build_id, digest, runs, error))
+        await conn.execute(_failed_build(build_id, digest, runs, error, stages))
 
 
 async def _stopped(
-    engine, digest: str | None, runs: int, build_id: int, project_id: int, project: str, manager
+    engine, digest: str | None, runs: int, build_id: int, project_id: int, project: str, manager, stages: dict
 ) -> None:
+    error = STOPPED if manager else STOPPED.split(";")[0]
     async with engine.begin() as conn:
-        await conn.execute(_failed_build(build_id, digest, runs, STOPPED if manager else STOPPED.split(";")[0]))
+        await conn.execute(_failed_build(build_id, digest, runs, error, stages))
         if manager is not None:
             await queue_build(JobQueue(manager), conn, project_id, project, None)
 
@@ -603,6 +631,17 @@ async def _ingests(conn: AsyncConnection, project_id: int) -> list[Ingest]:
 
 
 async def run_build(context, project: str, build_id: int | None, job_id: int | None, manager=None) -> dict:
+    clock = StageClock()
+    token = CLOCK.set(clock)
+    try:
+        return await _run_build(context, clock, project, build_id, job_id, manager)
+    finally:
+        CLOCK.reset(token)
+
+
+async def _run_build(
+    context, clock: StageClock, project: str, build_id: int | None, job_id: int | None, manager
+) -> dict:
     engine = context.engine
     configs = tables.kg_configs
     async with engine.begin() as conn:
@@ -628,23 +667,37 @@ async def run_build(context, project: str, build_id: int | None, job_id: int | N
                 f"project {project} has no knowledge config on the hub yet: run `evo-agents hub kg push`"
             )
         config = {"knowledge": found[1], "ontology": found[2]}
-        inputs = await BuildInputs.read(context, project_id, project, config, ingests)
+        with stage("inputs"):
+            inputs = await BuildInputs.read(context, project_id, project, config, ingests)
         build = HubBuild(context.blobs, context.data_dir, project, inputs)
         built = await asyncio.to_thread(build.in_cache)
-        await build.record(engine, build_id, digest, built)
+        with stage("record"):
+            await build.record(engine, build_id, digest, built)
         await _go_on(engine, manager, project_id, project, built.coverage)
     except asyncio.CancelledError:
-        await asyncio.shield(_stopped(engine, digest, len(ingests), build_id, project_id, project, manager))
-        log.warning("kg build stopped with the worker", extra={"project": project, "build_id": build_id})
+        stages = clock.read()
+        stopped = _stopped(engine, digest, len(ingests), build_id, project_id, project, manager, stages)
+        await asyncio.shield(stopped)
+        log.warning(
+            "kg build stopped with the worker", extra={"project": project, "build_id": build_id, "stages": stages}
+        )
         raise
     except Exception as exc:
-        error = describe_failure(exc)
-        await _failed(engine, digest, len(ingests), error, build_id)
+        error, stages = describe_failure(exc), clock.read()
+        await _failed(engine, digest, len(ingests), error, build_id, stages)
         log.error(
             "kg build failed",
-            extra={"project": project, "build_id": build_id, "job_id": job_id, "error": error[:300]},
+            extra={
+                "project": project,
+                "build_id": build_id,
+                "job_id": job_id,
+                "error": error[:300],
+                "stages": stages,
+            },
         )
         return {"status": "failed", "build_id": build_id}
+    stages = {**clock.read(), "ended_in": None}
+    await _keep_stages(engine, build_id, stages)
     log.info(
         "kg build succeeded",
         extra={
@@ -657,6 +710,7 @@ async def run_build(context, project: str, build_id: int | None, job_id: int | N
             "nodes": built.nodes,
             "edges": built.edges,
             "content_hash": built.content_hash,
+            "stages": stages,
         },
     )
     return {

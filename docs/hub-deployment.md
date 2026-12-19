@@ -596,7 +596,9 @@ from the moment the old one stops until the new one listens. Four things keep th
    until the new api takes them.
 4. **Builds within the grace finish.** worker-kg gives a running build `KG_SHUTDOWN_GRACE` (25 s) after SIGTERM
    (`stop_grace_period` 40 s); a build past it is recorded stopped and queued again, never lost, and keeping it short
-   keeps the api's gap short, since the api starts only once worker-kg stopped.
+   keeps the api's gap short, since the api starts only once worker-kg stopped. The stopped build keeps the seconds of
+   each stage it ran and the stage it was in (`stages` of `evo-agents hub kg builds --json`, docs/hub.md, section
+   Memories, skills and knowledge graphs), which says how much work a deploy cost it.
 
 The route of item 1 names the api by DNS and reads no healthcheck. During a rollout by the deployer the alias names
 both apis, so the route may send a request to the new api before it is ready, which serves it (a KG call waits for
