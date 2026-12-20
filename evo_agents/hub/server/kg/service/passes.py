@@ -55,11 +55,13 @@ def _starter(project: str, access, sink: str, graphs, found_set, audience, loade
     questions = [q for q in (question_set.part(TUNE) if question_set else []) if q.project in (None, project)]
     if not questions:
         return {"why": "the project's eval set has no tune question"}
-    questions = questions[:MAX_TUNE]
     ceiling = access.rules.ceiling(access.max_level, sink, audience)
     with reading(project, snapshot_of(loaded, graphs, ceiling)) as (store, graph):
         if store.latest_ready() is None:
             return {"why": f"build {graph.build_id} holds no ready graph"}
+        questions = kg_health_eval.drop_stale(questions, kg_health_eval.GraphCommits(store), project)[0][:MAX_TUNE]
+        if not questions:
+            return {"why": "every tune question names only files absent from the graph"}
         session = HubSession(project, access.rules.policy, ceiling, sink, store, graph, graphs[0])
 
         def asked(*, meaning: bool):
