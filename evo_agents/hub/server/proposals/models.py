@@ -13,6 +13,7 @@ from pydantic import BaseModel, Field, model_validator
 from evo_agents.hub import tiers
 from evo_agents.hub.curator import review
 from evo_agents.hub.server.runs.models import LINE, MAX_ID, OBJECT_NAME
+from evo_agents.hub.server.runs.models.earlier import FixedBy
 
 Title = Annotated[str, Field(min_length=1, max_length=review.MAX_TITLE_CHARS, pattern=LINE)]
 RepoName = Annotated[str, Field(pattern=review.REPO_NAME)]
@@ -92,6 +93,9 @@ class Finding(BaseModel):
     evidence: list[dict] = Field(description="each piece as the hub resolved it, with how (resolved)")
     created_at: datetime
     fix_of: int | None = Field(None, description="the change it says why this run proposed no fix of")
+    fixed_by: list[FixedBy] = Field(
+        default=[], description="the merged pull requests into a default branch that name it as fixed, oldest first"
+    )
 
 
 class FindingList(BaseModel):

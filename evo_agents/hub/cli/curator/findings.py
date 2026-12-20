@@ -21,7 +21,7 @@ class CuratorFindings(HubCommand):
         Arg("--offset", type=int, default=0, metavar="N", help="the findings to pass over"),
     )
     output = returns_object("findings", "total", "limit", "offset", schema="FindingList")
-    columns = ("ID", "SEVERITY", "LENS", "RUN", "EVIDENCE", "TITLE")
+    columns = ("ID", "SEVERITY", "LENS", "RUN", "EVIDENCE", "FIXED BY", "TITLE")
 
     def run(self, ctx: HubContext) -> Result:
         args = ctx.args
@@ -32,7 +32,8 @@ class CuratorFindings(HubCommand):
 
     @staticmethod
     def row(f: dict) -> tuple:
-        return (f"#{f['id']}", f["severity"], f["lens"], f"#{f['run_id']}", len(f["evidence"]), f["title"])
+        fixed = ", ".join(f"{fix['repo']}#{fix['number']}" for fix in f.get("fixed_by") or []) or "-"
+        return (f"#{f['id']}", f["severity"], f["lens"], f"#{f['run_id']}", len(f["evidence"]), fixed, f["title"])
 
 
 class CuratorFigures(HubCommand):

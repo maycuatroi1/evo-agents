@@ -14,7 +14,19 @@ from evo_agents.hub.client import Hub, HubError
 from evo_agents.hub.curator.review import LENSES, MAX_BODY_BYTES, SEVERITIES
 from evo_agents.hub.tiers import CHANGE_KINDS, split_target
 
-FINDING_KEYS = ("id", "project", "run_id", "lens", "severity", "title", "body", "evidence", "created_at", "fix_of")
+FINDING_KEYS = (
+    "id",
+    "project",
+    "run_id",
+    "lens",
+    "severity",
+    "title",
+    "body",
+    "evidence",
+    "created_at",
+    "fix_of",
+    "fixed_by",
+)
 SESSION_OPTIONS = (
     Arg("--session", metavar="ID", help="the Claude Code session (default: CLAUDE_CODE_SESSION_ID)"),
     Arg("--run", type=int, metavar="ID", help="the session's local run, in place of finding it"),

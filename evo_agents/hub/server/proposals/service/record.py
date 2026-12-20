@@ -179,9 +179,9 @@ async def resolve(
     return found
 
 
-def finding_view(project: str, row) -> Finding:
+def finding_view(project: str, row, fixed_by: list | None = None) -> Finding:
     data = {key: value for key, value in row._mapping.items() if key != "label"}
-    return Finding(project=project, **data)
+    return Finding(project=project, fixed_by=fixed_by or [], **data)
 
 
 async def record_finding(request: Request, body: FindingIn, held) -> Finding:

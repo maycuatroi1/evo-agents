@@ -8,7 +8,7 @@ from fastapi import HTTPException
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
 from evo_agents.hub.curator import review
-from evo_agents.hub.server import audit
+from evo_agents.hub.server import audit, finding_fixes
 from evo_agents.hub.server.changes.models.views import Change
 from evo_agents.hub.server.changes.repository.views import change_view
 from evo_agents.hub.server.curator.service import ledger as ledger_lines
@@ -54,9 +54,12 @@ async def list_findings(
         access = await project_access(conn, user, project)
         require_reader(access)
         rows = await store.project_findings(conn, access.project_id, run_id, lens, MAX_OFFSET)
-    through = plan_service.read_sink(access, sink)
-    visible = [finding_view(access.name, row) for row in rows if through and access.visible(row.label, through)]
-    return FindingList(findings=visible[offset : offset + limit], total=len(visible), limit=limit, offset=offset)
+        through = plan_service.read_sink(access, sink)
+        visible = [row for row in rows if through and access.visible(row.label, through)]
+        shown = visible[offset : offset + limit]
+        fixes = await finding_fixes.fixes_of(conn, access.project_id, [row.id for row in shown])
+    found = [finding_view(access.name, row, fixes.get(row.id, [])) for row in shown]
+    return FindingList(findings=found, total=len(visible), limit=limit, offset=offset)
 
 
 async def show_finding(
@@ -66,10 +69,11 @@ async def show_finding(
         access = await project_access(conn, user, project)
         require_reader(access)
         row = await store.project_finding(conn, access.project_id, finding_id)
+        fixes = await finding_fixes.fixes_of(conn, access.project_id, [finding_id])
     through = plan_service.read_sink(access, sink)
     if row is None or through is None or not access.visible(row.label, through):
         raise HTTPException(404, f"project {project} has no finding {finding_id}")
-    return finding_view(access.name, row)
+    return finding_view(access.name, row, fixes.get(finding_id, []))
 
 
 async def list_proposals(

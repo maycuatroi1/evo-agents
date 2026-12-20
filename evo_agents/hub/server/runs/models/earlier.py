@@ -10,8 +10,9 @@ from pydantic import BaseModel, Field
 
 from evo_agents.hub import tiers
 
-STATUSES = ("open", "proposed", "rejected", "merged", "kept", "reverted")
-CLOSED = ("rejected", "merged", "kept")
+STATUSES = ("open", "proposed", "rejected", "merged", "kept", "reverted", "fixed")
+CLOSED = ("rejected", "merged", "kept", "fixed")
+FIXABLE = ("open", "proposed")
 PRECEDENCE = ("kept", "merged", "proposed", "reverted", "rejected")
 PER_LENS = 5
 REJECTED_SHOWN = 10
@@ -22,6 +23,13 @@ REPEATED = (
     "finding #{id} ({lens}, {status}) of an earlier night found this and is closed, and it cited every piece of "
     "evidence of this one: cite evidence it did not, or leave it; nothing was recorded"
 )
+
+
+class FixedBy(BaseModel):
+    repo: str = Field(description="owner/name on GitHub")
+    number: int
+    url: str | None
+    merged_at: datetime
 
 
 class EarlierProposal(BaseModel):
@@ -43,8 +51,11 @@ class EarlierFinding(BaseModel):
     severity: str
     title: str
     status: Literal[STATUSES]  # pyright: ignore[reportInvalidTypeForm]
-    closed: bool = Field(description="kept, merged or rejected: not recorded again without new evidence")
+    closed: bool = Field(description="kept, merged, rejected or fixed: not recorded again without new evidence")
     proposals: list[EarlierProposal]
+    fixed_by: list[FixedBy] = Field(
+        default=[], description="the merged pull requests into a default branch that name it as fixed, oldest first"
+    )
     evidence: list[str] = Field(description="its evidence, as the command line writes it")
 
 

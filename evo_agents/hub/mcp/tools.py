@@ -860,9 +860,10 @@ HISTORY_READ_TOOLS = [
         "name": "curator_findings",
         "description": (
             "What earlier review nights found, newest first, each with what became of it: open, proposed, rejected, "
-            "merged, kept or reverted, its proposals and their states and the ledger's outcome; and the proposals "
-            "the owner rejected lately, with the note. A closed finding (merged, kept, rejected) is not recorded again "
-            "without evidence it did not cite."
+            "merged, kept, reverted, or fixed by a merged pull request that names it, its proposals and their states, "
+            "the ledger's outcome and the pull requests that fixed it; and the proposals the owner rejected lately, "
+            "with the note. A closed finding (merged, kept, rejected, fixed) is not recorded again without evidence it "
+            "did not cite."
         ),
         "inputSchema": {
             "type": "object",
@@ -870,7 +871,7 @@ HISTORY_READ_TOOLS = [
                 "lens": _LENS,
                 "status": {
                     "type": "string",
-                    "enum": ["open", "proposed", "rejected", "merged", "kept", "reverted"],
+                    "enum": ["open", "proposed", "rejected", "merged", "kept", "reverted", "fixed"],
                 },
                 "limit": {"type": "integer", "minimum": 1, "maximum": 100, "default": 20},
                 "project": _PROJECT,

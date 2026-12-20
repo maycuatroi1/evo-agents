@@ -26554,14 +26554,20 @@ export interface components {
              * Status
              * @enum {string}
              */
-            status: "open" | "proposed" | "rejected" | "merged" | "kept" | "reverted";
+            status: "open" | "proposed" | "rejected" | "merged" | "kept" | "reverted" | "fixed";
             /**
              * Closed
-             * @description kept, merged or rejected: not recorded again without new evidence
+             * @description kept, merged, rejected or fixed: not recorded again without new evidence
              */
             closed: boolean;
             /** Proposals */
             proposals: components["schemas"]["EarlierProposal"][];
+            /**
+             * Fixed By
+             * @description the merged pull requests into a default branch that name it as fixed, oldest first
+             * @default []
+             */
+            fixed_by: components["schemas"]["FixedBy"][];
             /**
              * Evidence
              * @description its evidence, as the command line writes it
@@ -26596,7 +26602,7 @@ export interface components {
              * @description what it says of the findings it names
              * @enum {string}
              */
-            status: "open" | "proposed" | "rejected" | "merged" | "kept" | "reverted";
+            status: "open" | "proposed" | "rejected" | "merged" | "kept" | "reverted" | "fixed";
             /**
              * Note
              * @description the owner's note with the answer
@@ -28521,6 +28527,12 @@ export interface components {
              * @description the change it says why this run proposed no fix of
              */
             fix_of?: number | null;
+            /**
+             * Fixed By
+             * @description the merged pull requests into a default branch that name it as fixed, oldest first
+             * @default []
+             */
+            fixed_by: components["schemas"]["FixedBy"][];
         };
         /** FindingIn */
         FindingIn: {
@@ -28584,6 +28596,23 @@ export interface components {
              * @default
              */
             reason: string;
+        };
+        /** FixedBy */
+        FixedBy: {
+            /**
+             * Repo
+             * @description owner/name on GitHub
+             */
+            repo: string;
+            /** Number */
+            number: number;
+            /** Url */
+            url: string | null;
+            /**
+             * Merged At
+             * Format: date-time
+             */
+            merged_at: string;
         };
         /** FollowUp */
         FollowUp: {
@@ -82000,7 +82029,7 @@ export interface operations {
         parameters: {
             query?: {
                 lens?: ("tool_errors" | "environment" | "corrections" | "failed_runs" | "runtime" | "tech_debt" | "code_health" | "docs_drift" | "harness" | "skills_memory" | "cost" | "security" | "product_goals" | "product" | "agent_system" | "kg_health" | "kg_init" | "kg_questions" | "kg_entity_map") | null;
-                status?: ("open" | "proposed" | "rejected" | "merged" | "kept" | "reverted") | null;
+                status?: ("open" | "proposed" | "rejected" | "merged" | "kept" | "reverted" | "fixed") | null;
                 limit?: number;
             };
             header?: {

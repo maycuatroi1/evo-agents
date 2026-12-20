@@ -8,7 +8,11 @@ from evo_agents.hub.curator.review import LENSES
 
 PLAYBOOK_KEYS = ("project", "entries", "live", "retired")
 EARLIER_KEYS = ("project", "findings", "rejected")
-STATUSES = ("open", "proposed", "rejected", "merged", "kept", "reverted")  # server.earlier.STATUSES
+STATUSES = ("open", "proposed", "rejected", "merged", "kept", "reverted", "fixed")  # server.earlier.STATUSES
+
+
+def fixed_by(fixes: list[dict] | None) -> str:
+    return "".join(f" by {fix['repo']}#{fix['number']}" for fix in fixes or [])
 
 
 class Memory(ProjectResource):
@@ -80,7 +84,7 @@ class Earlier(HubCommand):
             f"#{item['id']}",
             item["lens"],
             item["night"] or "-",
-            item["status"] + (" (closed)" if item["closed"] else ""),
+            item["status"] + (" (closed)" if item["closed"] else "") + fixed_by(item.get("fixed_by")),
             ", ".join(f"#{p['id']} {p['status']}" for p in item["proposals"]) or "-",
             item["title"],
         )

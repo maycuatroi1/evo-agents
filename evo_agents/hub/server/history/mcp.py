@@ -183,6 +183,7 @@ def finding_line(item) -> str:
     return (
         f"#{item.id} {item.lens} ({item.night}, {item.severity}, {item.status}"
         + (", closed" if item.closed else "")
+        + "".join(f", fixed by {fix.repo}#{fix.number}" for fix in item.fixed_by)
         + f"; proposals {proposals}): {item.title}"
     )
 

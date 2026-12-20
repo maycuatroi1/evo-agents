@@ -33,6 +33,7 @@ JOBS: tuple[Job, ...] = (
     curator.MergeQueue(),
     kg.ExtractUploads(),
     curator.CuratorOutcomes(),
+    curator.FindingFixes(),
     plugins.PluginJobs(),
     plugins.PluginJob(),
     plugins.ValueCheck(),

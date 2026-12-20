@@ -6954,7 +6954,8 @@
             "rejected",
             "merged",
             "kept",
-            "reverted"
+            "reverted",
+            "fixed"
           ]
         },
         {
@@ -7344,7 +7345,8 @@
           "body",
           "evidence",
           "created_at",
-          "fix_of"
+          "fix_of",
+          "fixed_by"
         ],
         "schema": "Finding"
       }
@@ -69392,7 +69394,8 @@
                       "rejected",
                       "merged",
                       "kept",
-                      "reverted"
+                      "reverted",
+                      "fixed"
                     ],
                     "type": "string"
                   },
@@ -150847,14 +150850,15 @@
                 "rejected",
                 "merged",
                 "kept",
-                "reverted"
+                "reverted",
+                "fixed"
               ],
               "title": "Status"
             },
             "closed": {
               "type": "boolean",
               "title": "Closed",
-              "description": "kept, merged or rejected: not recorded again without new evidence"
+              "description": "kept, merged, rejected or fixed: not recorded again without new evidence"
             },
             "proposals": {
               "items": {
@@ -150862,6 +150866,15 @@
               },
               "type": "array",
               "title": "Proposals"
+            },
+            "fixed_by": {
+              "items": {
+                "$ref": "#/components/schemas/FixedBy"
+              },
+              "type": "array",
+              "title": "Fixed By",
+              "description": "the merged pull requests into a default branch that name it as fixed, oldest first",
+              "default": []
             },
             "evidence": {
               "items": {
@@ -150938,7 +150951,8 @@
                 "rejected",
                 "merged",
                 "kept",
-                "reverted"
+                "reverted",
+                "fixed"
               ],
               "title": "Status",
               "description": "what it says of the findings it names"
@@ -155519,6 +155533,15 @@
               ],
               "title": "Fix Of",
               "description": "the change it says why this run proposed no fix of"
+            },
+            "fixed_by": {
+              "items": {
+                "$ref": "#/components/schemas/FixedBy"
+              },
+              "type": "array",
+              "title": "Fixed By",
+              "description": "the merged pull requests into a default branch that name it as fixed, oldest first",
+              "default": []
             }
           },
           "type": "object",
@@ -155694,6 +155717,43 @@
           ],
           "title": "FindingMark",
           "description": "What the Judge says of a finding of an earlier round."
+        },
+        "FixedBy": {
+          "properties": {
+            "repo": {
+              "type": "string",
+              "title": "Repo",
+              "description": "owner/name on GitHub"
+            },
+            "number": {
+              "type": "integer",
+              "title": "Number"
+            },
+            "url": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Url"
+            },
+            "merged_at": {
+              "type": "string",
+              "format": "date-time",
+              "title": "Merged At"
+            }
+          },
+          "type": "object",
+          "required": [
+            "repo",
+            "number",
+            "url",
+            "merged_at"
+          ],
+          "title": "FixedBy"
         },
         "FollowUp": {
           "properties": {

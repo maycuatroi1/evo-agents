@@ -202,6 +202,7 @@ TABLES |= {"decision_rules"}
 TABLES |= {"rules", "rule_revisions", "rule_recurrences"}
 TABLES |= {"rule_loads"}
 TABLES |= {"project_notification_defaults"}
+TABLES |= {"finding_fixes", "finding_fix_reads"}
 ALL = revisions()
 HEAD = ALL[-1]
 INFO_TABLES = table("tables", column("table_schema", Text), column("table_name", Text), schema="information_schema")
@@ -282,8 +283,8 @@ def plugin_tables(db, *names: str) -> SimpleNamespace:
     return SimpleNamespace(**metadata.tables)
 
 
-def test_a_fresh_database_gets_the_two_hundred_and_eighty_four_tables(hub_db):
-    assert len(TABLES) == 284
+def test_a_fresh_database_gets_the_two_hundred_and_eighty_six_tables(hub_db):
+    assert len(TABLES) == 286
     result = migrate(hub_db.dsn)
     assert result.before == ()
     assert result.applied == ALL and result.after == (head_revision(),) == (HEAD,)
@@ -7487,6 +7488,19 @@ def test_0313_names_each_default_pool_by_its_owners_login_and_keys_only_admin_po
     assert "WHERE" not in _index_named(hub_db, "account_pools_name_key")[0]
     assert sorted(query(hub_db, names)) == [("default:bob",), ("default:bobby",)]
     assert pg.migrate_in_steps(hub_db) == ALL[ALL.index("0313") :]
+
+
+def test_0314_keeps_the_pull_requests_that_fix_a_finding_and_going_back_drops_them(hub_db):
+    move_to(hub_db, "0313")
+    assert not {"finding_fixes", "finding_fix_reads"} & tables(hub_db)
+    move_to(hub_db, "0314")
+    assert {"id", "project_id", "finding_id", "repo", "number", "url", "merge_sha", "merged_at", "created_at"} == columns(
+        hub_db, "finding_fixes"
+    )
+    assert {"project_id", "repo", "read_until", "read_at"} == columns(hub_db, "finding_fix_reads")
+    move_to(hub_db, "0313", down=True)
+    assert not {"finding_fixes", "finding_fix_reads"} & tables(hub_db)
+    assert pg.migrate_in_steps(hub_db) == ALL[ALL.index("0314") :]
 
 
 VERSIONS = Path(hub_migrate.__file__).parent / "migrations" / "versions"
