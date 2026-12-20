@@ -198,8 +198,9 @@ Docker socket and the checkout mounted, and lives only while the deploy runs:
    a healthy container, so the new one takes traffic once its `GET /v1/health/ready` answers 200. Then drain the old
    one (its healthcheck fails and the proxy drops it), wait the settle time (5 s), and stop it within its
    `stop_grace_period`, so the requests under way end.
-3. `up -d --no-deps --remove-orphans` for the other services: worker, worker-kg, deliver and the rest are recreated
-   as before.
+3. worker-kg is rolled the same way, except for the old one: it is sent `USR1`, which makes it stop taking
+   jobs and end its running builds, and the script neither waits for it nor stops it (the table below).
+4. `up -d --no-deps --remove-orphans` for the other services: worker, deliver and the rest are recreated as before.
 
 A new container that is not healthy within its `start_period` plus 60 s is removed, the old one keeps serving, and
 the deploy exits 1 with the new container's last log lines. Nothing past that service runs.
@@ -210,6 +211,7 @@ What each service asks for is written as labels in the compose file, and the scr
 |---|---|---|
 | `evo-agents.rollout.drain=signal:USR1` | api | drain by the signal: `/v1/health/ready` then answers 503 while the process keeps serving |
 | `evo-agents.rollout.drain=exec:touch /tmp/drain` | web | drain by a file its healthcheck reads; its healthcheck runs every 10 s, so the old web leaves the proxy within about 30 s |
+| `evo-agents.rollout.retire=detach` | worker-kg | after the drain signal the old container is not stopped: its restart policy is set to `no`, it is renamed with the suffix `-ending`, and it ends itself once its builds end. The next roll removes it. While one `-ending` container still runs, or when the host's available memory less 1 GiB is below what the old containers hold, the old ones are stopped as a service without the label (a build past the 25 s grace is recorded stopped and queued again) |
 | `evo-agents.rollout.memory-env=<NAME>` | none | before the second copy starts, compare the host's `MemAvailable` less 1 GiB with the old copy's resident memory; when short, the new copy starts with `<NAME>` set to what fits, and the deploy logs it. The api carries none: it maps the graph files the old api maps and holds no copy of a graph |
 | `evo-agents.rollout.migrations=evo_agents/hub/migrations/versions` | api | a revision of this commit that the running api lacks and that sets `EXPAND_ONLY_EXCEPTION` (AGENTS.md, section Migrations): the old code cannot run on that schema, so the api takes the recreate path, stop then start |
 
@@ -594,7 +596,14 @@ from the moment the old one stops until the new one listens. Four things keep th
    (`stop_grace_period` 15 s), and the claims of workers waiting in it end at once without a run
    (`RunWakeups.drain`): no run is leased by a process that stops, and the workers claim again, held by the proxy
    until the new api takes them.
-4. **Builds within the grace finish.** worker-kg gives a running build `KG_SHUTDOWN_GRACE` (25 s) after SIGTERM
+4. **Builds finish.** A deploy through the deployer sends the old worker-kg `USR1` (`DRAIN_SIGNAL`): it takes no new
+   job and gives each running build up to `KG_DRAIN_GRACE` (45 min, past the longest build, about 35 min) while the
+   new worker-kg, started beside it, takes the queue. The old one ends itself and exits 0, and the container is not
+   started again. A project's builds hold its lock, so the new worker-kg builds that project only once the old
+   build ended. A SIGTERM during the drain gives the builds the 25 s below.
+
+   Without the deployer (a plain `up -d`), and when a drain is still running at the next deploy, the old worker-kg
+   gets the stop below: worker-kg gives a running build `KG_SHUTDOWN_GRACE` (25 s) after SIGTERM
    (`stop_grace_period` 40 s); a build past it is recorded stopped and queued again, never lost, and keeping it short
    keeps the api's gap short, since the api starts only once worker-kg stopped. The stopped build keeps the seconds of
    each stage it ran and the stage it was in (`stages` of `evo-agents hub kg builds --json`, docs/hub.md, section

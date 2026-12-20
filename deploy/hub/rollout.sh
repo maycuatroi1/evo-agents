@@ -17,6 +17,12 @@
 #                                          <NAME>=<bytes>, the resident memory past which it warms nothing more
 #   evo-agents.rollout.migrations=<dir>    a revision in <dir> (repo-relative) that the running container lacks and
 #                                          that sets EXPAND_ONLY_EXCEPTION: recreate (stop, then start), no rollout
+#   evo-agents.rollout.retire=detach       after the drain signal, do not stop the old container: it ends itself once the
+#                                          work it runs ends (worker-kg and its builds), and the script does not wait. Its
+#                                          restart policy is set to "no" first, so it is not started again, and it is renamed
+#                                          with the suffix -ending; the next roll
+#                                          removes it once exited. While one still runs, the next roll stops the old
+#                                          container as without the label, and so does a host short of memory
 # A service without a drain label is stopped after the settle time once the new one is healthy.
 #
 # POSIX sh: the deployer image (docker:cli) has busybox and no bash. Paths must not hold spaces.
@@ -24,7 +30,7 @@ set -eu
 
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 LABEL=evo-agents.rollout
-DEFAULT_SERVICES="api plugins web"  # the order: the api before what calls it, the web last
+DEFAULT_SERVICES="api plugins web worker-kg"  # the order: the api before what calls it, the web before the worker
 DEPLOYER=deployer
 
 project="" files="" env_file="" project_dir="" services="" recreate="" build=1 others=1
@@ -36,7 +42,7 @@ usage: rollout.sh [-p PROJECT] [-f FILE]... [--env-file FILE] [--project-directo
                   [--service NAME]... [--recreate NAME]... [--no-build] [--only]
                   [--ready-timeout SECONDS] [--settle SECONDS] [--memory-reserve MB] [--host-memory-kb KB]
 
-  --service NAME       roll this service out (repeatable); default: api plugins web, those the
+  --service NAME       roll this service out (repeatable); default: api plugins web worker-kg, those the
                        compose project has
   --recreate NAME      take the recreate path for this service: stop the old container, then start the new
   --no-build           do not run `docker compose build` first
@@ -112,9 +118,17 @@ for name in $services; do has "$name" || die "$name is not a service of $project
 log "project $project: rolling out$services"
 
 # The running containers of a service (not the one-off ones of `run`), and those of it that are not running.
-running() {
+listed() {
 	docker ps -q --no-trunc --filter "label=com.docker.compose.project=$project" \
 		--filter "label=com.docker.compose.service=$1" --filter label=com.docker.compose.oneoff=False
+}
+# A container that ends itself after a detached drain is renamed with the suffix -ending.
+is_detached() { case "$(name_of "$1")" in *-ending) return 0 ;; *) return 1 ;; esac; }
+running() {
+	for each in $(listed "$1"); do is_detached "$each" || echo "$each"; done
+}
+detached() {
+	for each in $(listed "$1"); do ! is_detached "$each" || echo "$each"; done
 }
 stale() {
 	docker ps -aq --no-trunc --filter "label=com.docker.compose.project=$project" \
@@ -158,6 +172,17 @@ wait_ready() {
 retire() {
 	how=$(label_of "$1" drain)
 	name=$(name_of "$1")
+	if [ "$(label_of "$1" retire)" = detach ] && [ -n "$how" ] && [ "$detach" = 1 ]; then
+		docker update --restart=no "$1" >/dev/null
+		docker rename "$1" "$name-ending"
+		case "$how" in
+		signal:*) docker kill --signal "${how#signal:}" "$1" >/dev/null ;;
+		# shellcheck disable=SC2086 # the command's words
+		exec:*) docker exec "$1" ${how#exec:} ;;
+		esac
+		log "$name draining: it ends itself once its work ends, and is not stopped"
+		return 0
+	fi
 	case "$how" in
 	signal:*) docker kill --signal "${how#signal:}" "$1" >/dev/null ;;
 	# shellcheck disable=SC2086 # the command's words
@@ -210,6 +235,22 @@ memory_env() {
 	printf '%s=%s' "$var" "$room"
 }
 
+# Whether the host has the memory to keep the old containers running beside the new ones while they end their work;
+# true when the label asks nothing, or the memory is not readable (the rollout then waits for nothing it could not do).
+fits_beside() {
+	[ "$(label_of "$(printf '%s\n' "$1" | head -1)" retire)" = detach ] || return 0
+	held=0
+	for each in $1; do
+		bytes=$(used_by "$each")
+		held=$((held + ${bytes:-0}))
+	done
+	available=${host_memory_kb:-$(awk '$1 == "MemAvailable:" { print $2 }' /proc/meminfo)}
+	[ -n "$available" ] && [ "$held" -gt 0 ] || return 0
+	if [ $((available * 1024 - reserve_mb * 1048576)) -ge "$held" ]; then return 0; fi
+	log "memory: the host has $((available / 1024)) MiB available and the old containers hold $((held / 1048576)) MiB: they are stopped, not left to end their work"
+	return 1
+}
+
 # Whether this deploy brings a revision of the label's directory that the running container lacks and that marks an
 # exception to expand only (AGENTS.md, section Migrations): the old code cannot run on that schema.
 breaks_schema() {
@@ -236,6 +277,17 @@ roll() {
 	old=$(running "$service")
 	count=$(printf '%s\n' "$old" | grep -c . || true)
 	first=$(printf '%s\n' "$old" | head -1)
+	ending=$(detached "$service")
+	kept=$(printf '%s\n' "$ending" | grep -c . || true)
+	detach=1
+	if [ "$kept" -gt 0 ]; then
+		detach=0
+		log "$service: $kept of an earlier deploy still end their work; the old ones are stopped, not detached"
+		if [ "$count" -eq 0 ]; then
+			for each in $ending; do docker stop "$each" >/dev/null && docker rm "$each" >/dev/null; done
+			kept=0
+		fi
+	fi
 	path=rollout
 	if [ "$count" -eq 0 ]; then
 		path=start
@@ -244,14 +296,16 @@ roll() {
 	fi
 	log "$service: $path ($count running)"
 	if [ "$path" != rollout ]; then
+		for each in $ending; do docker stop "$each" >/dev/null && docker rm "$each" >/dev/null; done
 		[ "$path" = start ] || dc up -d --no-deps --force-recreate "$service"
 		[ "$path" = recreate ] || dc up -d --no-deps "$service"
 		for new in $(running "$service"); do wait_ready "$new" || die "$service is not healthy"; done
 		return 0
 	fi
+	[ "$detach" -eq 0 ] || fits_beside "$old" || detach=0
 	extra=$(memory_env "$first")
 	# shellcheck disable=SC2086 # empty, or one NAME=value word
-	env $extra docker compose $args up -d --no-deps --no-recreate --scale "$service=$((count * 2))" "$service"
+	env $extra docker compose $args up -d --no-deps --no-recreate --scale "$service=$((count * 2 + kept))" "$service"
 	new=$(running "$service" | grep -vxF "$old" || true)
 	[ -n "$new" ] || die "$service: no new container started"
 	for container in $new; do

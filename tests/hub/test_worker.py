@@ -1,5 +1,6 @@
 import asyncio
 import logging
+import os
 import re
 import signal
 import subprocess
@@ -678,3 +679,73 @@ def test_the_core_cli_loads_neither_boto3_nor_procrastinate():
     result = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=60)
     assert result.returncode == 0, result.stderr
     assert result.stdout.strip() == ""
+
+
+def work_on_kg(hub_db, tmp_path, signals, *, grace: float = 1.0):
+    async def run():
+        with queue.replace_connector(hub_worker.connector(make_config(hub_db, tmp_path), 1)):
+            await queue.open_async()
+            try:
+                running = asyncio.ensure_future(
+                    hub_worker.work(
+                        queues=[jobs.KG_QUEUE],
+                        concurrency=1,
+                        shutdown_graceful_timeout=grace,
+                        update_heartbeat_interval=0.2,
+                        fetch_job_polling_interval=0.2,
+                        listen_notify=False,
+                        additional_context={"hub": None},
+                    )
+                )
+                await signals(running)
+                return await asyncio.wait_for(running, 30)
+            finally:
+                await queue.close_async()
+
+    return asyncio.run(run())
+
+
+def kg_job_states(hub_db) -> dict[int, tuple[str, int]]:
+    j = procrastinate_jobs.c
+    return {row[0]: (row[1], row[2]) for row in query(hub_db, select(j.id, cast(j.status, Text), column("attempts")))}
+
+
+def test_a_drained_kg_worker_ends_the_running_job_and_claims_no_other(hub_db, tmp_path):
+    migrate(hub_db.dsn)
+    first, second = asyncio.run(
+        with_queue(
+            hub_db,
+            lambda job_queue, pool: asyncio.gather(
+                job_queue.defer_kg(jobs.PING, "alpha", seconds=3), job_queue.defer_kg(jobs.PING, "beta", seconds=1)
+            ),
+        )
+    )
+
+    async def signals(running):
+        while kg_job_states(hub_db)[first][0] != "doing":
+            await asyncio.sleep(0.1)
+        os.kill(os.getpid(), signal.SIGUSR1)
+        await asyncio.sleep(0.5)
+
+    assert work_on_kg(hub_db, tmp_path, signals, grace=0.1) is True
+    states = kg_job_states(hub_db)
+    assert states[first] == ("succeeded", 1)
+    assert states[second][0] == "todo"
+    assert query(hub_db, select(func.count()).select_from(procrastinate_workers)) == [(0,)]
+
+
+def test_a_stop_during_a_drain_ends_the_running_job_within_the_stop_grace_and_retries_it_once(hub_db, tmp_path):
+    migrate(hub_db.dsn)
+    job_id = asyncio.run(with_queue(hub_db, lambda job_queue, pool: job_queue.defer_kg(jobs.PING, "alpha", seconds=60)))
+
+    async def signals(running):
+        while kg_job_states(hub_db).get(job_id, ("",))[0] != "doing":
+            await asyncio.sleep(0.1)
+        os.kill(os.getpid(), signal.SIGUSR1)
+        await asyncio.sleep(0.5)
+        assert not running.done()
+        os.kill(os.getpid(), signal.SIGTERM)
+
+    assert work_on_kg(hub_db, tmp_path, signals, grace=1.0) is True
+    assert kg_job_states(hub_db)[job_id] == ("todo", 1)
+    assert query(hub_db, select(func.count()).select_from(procrastinate_workers)) == [(0,)]

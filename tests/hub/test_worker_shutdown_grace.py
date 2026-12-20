@@ -14,10 +14,10 @@ COMPOSE = Path(__file__).resolve().parents[2] / "deploy" / "hub" / "docker-compo
 def graces_passed(monkeypatch, queues):
     seen = []
 
-    async def run_worker_async(**options):
-        seen.append((options.get("queues"), options["shutdown_graceful_timeout"]))
+    async def run(self):
+        seen.append((self.queues, self.shutdown_graceful_timeout))
 
-    monkeypatch.setattr(worker.queue, "run_worker_async", run_worker_async)
+    monkeypatch.setattr(worker.Worker, "run", run)
     asyncio.run(worker.workers(queues=queues, shutdown_graceful_timeout=worker.shutdown_grace(queues)))
     return seen
 
