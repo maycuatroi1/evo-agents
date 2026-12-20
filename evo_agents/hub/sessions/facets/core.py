@@ -54,7 +54,9 @@ SKILL_BODIES = "skill_bodies"
 FACET_SOURCES = (*CONTEXT_SOURCES, SKILLS_AGAIN, SKILL_BODIES)
 VERSION_NUMBER = re.compile(r"(?<=[=@v])\d+(?:\.\d+)+")
 HOME = re.compile(r"(?:/Users|/home)/[^/\s]+/")
-OUTSIDE_GRAPH = re.compile(r"(?:^|/)(?:\.claude|\.codex|\.evo-run)/|^/(?:private/)?(?:tmp|var/folders)/")
+NOTES = re.compile(r"(?:^|/)\.evo-run/|/\.(?:claude|codex)/(?:projects|memories|sessions)/")
+SCRATCH = re.compile(r"(?:^|/)\.(?:claude|codex)/|^/(?:private/)?(?:tmp|var/folders)/")
+TEMP_DIRS = {"/tmp", "/private/tmp", "/var/folders"}
 NODE_FILE = re.compile(r"^[^:\s]+:file:([^#]+)")
 NODE_SYMBOL = re.compile(r"^symbol:[^:\s]+:(.+?)::")
 REF = re.compile(r"\[([^\[\]\s:]+:[^\[\]\s]+)\]")
@@ -308,6 +310,8 @@ class KgTrail:
         self.searches = 0
         self.fallbacks = 0
         self.edited: dict[str, int | None] = {}
+        self.roots: set[str] = set()
+        self.scratch: list[str] = []
         self._missed = False
         self.lookups = 0
         self.tokens = 0
@@ -419,11 +423,30 @@ class KgTrail:
             self.fallbacks += 1
             self._missed = False
 
+    def root(self, cwd) -> None:
+        if isinstance(cwd, str) and cwd.startswith("/"):
+            cwd = cwd.rstrip("/")
+            if cwd.count("/") >= 2 and cwd not in TEMP_DIRS and not NOTES.search(cwd + "/"):
+                self.roots.add(cwd)
+
+    def _in_root(self, path: str) -> bool:
+        return any(path.startswith(root + "/") for root in self.roots)
+
     def edit(self, path: str) -> None:
-        if not self.used or path in self.edited or len(self.edited) >= MAX_FILES or OUTSIDE_GRAPH.search(path):
+        if not self.used or path in self.edited or path in self.scratch or NOTES.search(path):
             return
-        ranks = [rank for known, rank in self.ranks.items() if _same_file(path, known)]
-        self.edited[path] = min(ranks) if ranks else None
+        if len(self.edited) + len(self.scratch) >= MAX_FILES:
+            return
+        found = {known: rank for known, rank in self.ranks.items() if _same_file(path, known)}
+        if found:
+            self.edited[path] = min(found.values())
+            known = next(iter(found)).lstrip("/")
+            if path != known:
+                self.root(path[: -len(known)])
+        elif SCRATCH.search(path):
+            self.scratch.append(path)
+        else:
+            self.edited[path] = None
 
     def new_thread(self) -> None:
         for label in self.labels:
@@ -431,7 +454,7 @@ class KgTrail:
         self._chain = None
 
     def body(self) -> dict:
-        ranks = list(self.edited.values())
+        ranks = list(self.edited.values()) + [None for path in self.scratch if self._in_root(path)]
         answered = [label for label in self.labels if label.results]
         clicked = [label for label in answered if label.clicks]
         click_ranks = Counter(min(c["rank"] for c in label.clicks) for label in clicked)

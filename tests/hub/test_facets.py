@@ -478,3 +478,50 @@ def test_an_edit_outside_every_repo_is_not_a_miss_of_the_graph():
     lines = kg_session(*[tool_use(key, "Write", file_path=path, content="x") for key, path in edits.items()])
     kg = session_facet([("main", numbered(lines))])["kg"]
     assert (kg["edited"], kg["in_results"], kg["in_top"]) == (2, 1, 1)
+
+
+WORKTREES = {
+    "home": "/Users/alice/github/demo/app/queue.py",
+    "codex": "/Users/alice/.codex/worktrees/123/demo/app/queue.py",
+    "claude": "/Users/alice/.claude/worktrees/demo/app/queue.py",
+    "tmp": "/tmp/worktree/app/queue.py",
+}
+NO_REPO_FILE = {
+    "memory": "/Users/alice/.claude/projects/-Users-alice-github-demo/memory/MEMORY.md",
+    "scratch": "/private/tmp/claude-501/s/1/scratchpad/build.py",
+    "run": "/tmp/worktree/.evo-run/result.json",
+}
+
+
+def worktree_kg(path: str, text: str, cwd: str | None = None) -> dict:
+    lines = kg_session(tool_use("w", "Write", file_path=path, content="x"), text=text)
+    if cwd:
+        lines[0] = {**lines[0], "cwd": cwd}
+    return session_facet([("main", numbered(lines))])["kg"]
+
+
+def test_an_edit_in_a_worktree_of_a_repo_file_is_a_hit_when_the_graph_ranks_it():
+    for path in WORKTREES.values():
+        kg = worktree_kg(path, SEARCH_TEXT)
+        assert (kg["edited"], kg["in_results"], kg["in_top"]) == (1, 1, 1), path
+
+
+def test_an_edit_in_a_worktree_of_the_session_is_a_miss_when_the_graph_lacks_the_file():
+    absent = SEARCH_TEXT.replace("[app:app/queue.py::Queue.claim]", "[app:app/other.py::Queue.claim]")
+    roots = {
+        "home": "/Users/alice/github/demo",
+        "codex": "/Users/alice/.codex/worktrees/123/demo",
+        "claude": "/Users/alice/.claude/worktrees/demo",
+        "tmp": "/tmp/worktree",
+    }
+    for key, path in WORKTREES.items():
+        kg = worktree_kg(path, absent, roots[key])
+        assert (kg["edited"], kg["in_results"], kg["in_top"]) == (1, 0, 0), path
+        elsewhere = worktree_kg(path, absent, "/Users/alice/github/other")
+        assert elsewhere["edited"] == (1 if key == "home" else 0), path
+
+
+def test_a_memory_note_and_a_scratch_file_matching_no_repo_file_stay_out_even_inside_the_root():
+    for path in NO_REPO_FILE.values():
+        kg = worktree_kg(path, SEARCH_TEXT, "/tmp/worktree")
+        assert (kg["edited"], kg["in_results"]) == (0, 0), path
