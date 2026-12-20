@@ -126,7 +126,8 @@ def selection(base: str, origin: str | None = None) -> tuple[list[str], list[str
             print(f"drift_check: {module} is wide ({len(tests)} test files import it); the release tag runs them")
         else:
             chosen += tests
-    return list(dict.fromkeys(chosen)), files
+    # pytest drops a directory's conftest fixtures when its files come back after another directory's
+    return sorted(set(chosen)), files
 
 
 def workers() -> str:
