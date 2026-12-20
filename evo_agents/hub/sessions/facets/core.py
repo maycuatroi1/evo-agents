@@ -56,6 +56,7 @@ VERSION_NUMBER = re.compile(r"(?<=[=@v])\d+(?:\.\d+)+")
 HOME = re.compile(r"(?:/Users|/home)/[^/\s]+/")
 NOTES = re.compile(r"(?:^|/)\.evo-run/|/\.(?:claude|codex)/(?:projects|memories|sessions)/")
 SCRATCH = re.compile(r"(?:^|/)\.(?:claude|codex)/|^/(?:private/)?(?:tmp|var/folders)/")
+HOME_DIR = re.compile(r"/(?:Users|home)/[^/]+")
 TEMP_DIRS = {"/tmp", "/private/tmp", "/var/folders"}
 NODE_FILE = re.compile(r"^[^:\s]+:file:([^#]+)")
 NODE_SYMBOL = re.compile(r"^symbol:[^:\s]+:(.+?)::")
@@ -426,7 +427,12 @@ class KgTrail:
     def root(self, cwd) -> None:
         if isinstance(cwd, str) and cwd.startswith("/"):
             cwd = cwd.rstrip("/")
-            if cwd.count("/") >= 2 and cwd not in TEMP_DIRS and not NOTES.search(cwd + "/"):
+            if (
+                cwd.count("/") >= 2
+                and cwd not in TEMP_DIRS
+                and not HOME_DIR.fullmatch(cwd)
+                and not NOTES.search(cwd + "/")
+            ):
                 self.roots.add(cwd)
 
     def _in_root(self, path: str) -> bool:

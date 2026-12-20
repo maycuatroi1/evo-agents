@@ -525,3 +525,9 @@ def test_a_memory_note_and_a_scratch_file_matching_no_repo_file_stay_out_even_in
     for path in NO_REPO_FILE.values():
         kg = worktree_kg(path, SEARCH_TEXT, "/tmp/worktree")
         assert (kg["edited"], kg["in_results"]) == (0, 0), path
+
+
+def test_a_home_directory_is_no_root_so_a_plan_under_dot_claude_stays_out():
+    plan = "/Users/alice/.claude/plans/x.md"
+    assert worktree_kg(plan, SEARCH_TEXT, "/Users/alice")["edited"] == 0
+    assert worktree_kg(plan, SEARCH_TEXT, "/home/alice/")["edited"] == 0
