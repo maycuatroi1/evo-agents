@@ -80,3 +80,41 @@ def describe(counts: dict[str, int]) -> str:
         f"drift_check: skipped {counts['modules']} modules at collection ({counts['modules_db']} for missing Postgres),"
         f" {counts['cases_db']} cases for missing Postgres, {counts['unclear']} unclear"
     )
+
+
+def summarize_changed(path: str, changed: set[str] | None) -> dict[str, int] | None:
+    if changed is None:
+        return None
+    try:
+        lines = open(path, encoding="utf-8").read().splitlines()
+    except OSError:
+        return None
+    seen: dict[tuple[str, str], str] = {}
+    for text in lines:
+        try:
+            entry = json.loads(text)
+            seen[(entry["kind"], entry["id"])] = entry["class"]
+        except (ValueError, KeyError):
+            return None
+    counts = {"files": len(changed), "modules": 0, "modules_db": 0, "cases_db": 0, "unclear": 0}
+    for (kind, nodeid), verdict in seen.items():
+        if not isinstance(nodeid, str) or nodeid.split("::", 1)[0] not in changed:
+            continue
+        if verdict == UNCLEAR:
+            counts["unclear"] += 1
+        elif kind == "module":
+            counts["modules"] += 1
+            counts["modules_db"] += verdict == DB
+        elif verdict == DB:
+            counts["cases_db"] += 1
+    return counts
+
+
+def describe_changed(counts: dict[str, int] | None) -> str:
+    if counts is None:
+        return "drift_check: skips in the changed test files: data is missing (change list or report not usable)"
+    return (
+        f"drift_check: skips in the {counts['files']} changed test files: {counts['modules']} modules skipped at collection"
+        f" ({counts['modules_db']} for missing Postgres); {counts['cases_db']} cases skipped for missing Postgres;"
+        f" {counts['unclear']} unclear"
+    )

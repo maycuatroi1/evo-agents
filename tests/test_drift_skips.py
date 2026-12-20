@@ -1,3 +1,4 @@
+import json
 import os
 import subprocess
 import sys
@@ -116,3 +117,69 @@ def test_missing_report_file_counts_nothing(tmp_path):
         "cases_db": 0,
         "unclear": 0,
     }
+
+
+def write_report(path, entries):
+    path.write_text(
+        "".join(json.dumps({"kind": k, "id": i, "class": c}) + "\n" for k, i, c in entries * 2), encoding="utf-8"
+    )
+
+
+CHANGED = {"tests/hub/test_hooks.py"}
+
+
+@pytest.mark.parametrize("cases", [0, 2, 4])
+def test_changed_files_count_their_own_cases(tmp_path, cases):
+    entries = [("case", f"tests/hub/test_hooks.py::test_machine[{n}]", "db") for n in range(cases)]
+    entries.append(("case", "tests/other/test_hooks.py::test_machine", "db"))
+    write_report(tmp_path / "r", entries)
+    counts = drift_skips.summarize_changed(str(tmp_path / "r"), CHANGED)
+    assert counts == {"files": 1, "modules": 0, "modules_db": 0, "cases_db": cases, "unclear": 0}
+
+
+def test_changed_files_keep_modules_and_cases_apart(tmp_path):
+    write_report(
+        tmp_path / "r",
+        [
+            ("module", "tests/hub/test_hooks.py", "db"),
+            ("module", "tests/hub/test_hooks.py", "db"),
+            ("case", "tests/hub/test_hooks.py::test_a", "db"),
+            ("case", "tests/hub/test_hooks.py::test_b", "other"),
+            ("case", "tests/hub/test_hooks.py::test_c", "unclear"),
+            ("module", "tests/hub/test_elsewhere.py", "other"),
+        ],
+    )
+    counts = drift_skips.summarize_changed(str(tmp_path / "r"), CHANGED)
+    assert counts == {"files": 1, "modules": 1, "modules_db": 1, "cases_db": 1, "unclear": 1}
+
+
+def test_changed_files_ignore_xfail(tmp_path):
+    (tmp_path / "skips.jsonl").touch()
+    run(tmp_path, {"test_x.py": "import pytest\n\n@pytest.mark.xfail\ndef test_x():\n    raise AssertionError\n"}, 0)
+    counts = drift_skips.summarize_changed(str(tmp_path / "skips.jsonl"), {"test_x.py"})
+    assert counts == {"files": 1, "modules": 0, "modules_db": 0, "cases_db": 0, "unclear": 0}
+
+
+def test_changed_files_on_real_run(tmp_path):
+    (tmp_path / "skips.jsonl").touch()
+    run(tmp_path, FILES, 2)
+    counts = drift_skips.summarize_changed(str(tmp_path / "skips.jsonl"), {"test_cases.py", "test_module_skipped.py"})
+    assert counts == {"files": 2, "modules": 1, "modules_db": 1, "cases_db": 3, "unclear": 0}
+
+
+def test_changed_files_without_data_say_so(tmp_path):
+    assert drift_skips.summarize_changed(str(tmp_path / "absent"), CHANGED) is None
+    (tmp_path / "bad").write_text("not json\n", encoding="utf-8")
+    assert drift_skips.summarize_changed(str(tmp_path / "bad"), CHANGED) is None
+    (tmp_path / "ok").write_text("", encoding="utf-8")
+    assert drift_skips.summarize_changed(str(tmp_path / "ok"), None) is None
+    assert drift_skips.summarize_changed(str(tmp_path / "ok"), CHANGED)["cases_db"] == 0
+
+
+def test_description_of_changed_files_never_adds_units():
+    line = drift_skips.describe_changed({"files": 1, "modules": 2, "modules_db": 1, "cases_db": 4, "unclear": 0})
+    assert line == (
+        "drift_check: skips in the 1 changed test files: 2 modules skipped at collection (1 for missing Postgres);"
+        " 4 cases skipped for missing Postgres; 0 unclear"
+    )
+    assert "data is missing" in drift_skips.describe_changed(None)
