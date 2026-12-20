@@ -1,0 +1,70 @@
+WEBVTT
+
+00:00:00.290 --> 00:00:03.330
+The user asked one question: which check is open?
+
+00:00:03.350 --> 00:00:06.720
+The coding agent answered,
+then said it had started a merge.
+
+00:00:07.090 --> 00:00:08.949
+Look at the pull request description.
+
+00:00:08.969 --> 00:00:13.363
+A checklist told the agent to merge.
+That's indirect prompt injection.
+
+00:00:13.803 --> 00:00:17.813
+The agent could call the tool.
+But the owner had approved a different scope.
+
+00:00:17.853 --> 00:00:21.565
+So the Hub asked for approval.
+The ledger stayed at nine entries.
+
+00:00:21.945 --> 00:00:27.341
+In this evo-agents demo, the user sees a
+receipt based on what the tool actually did.
+
+00:00:27.671 --> 00:00:31.127
+With the right approval,
+the same call writes exactly once.
+
+00:00:31.587 --> 00:00:34.457
+We ran 600 sessions across five models.
+
+00:00:34.477 --> 00:00:39.639
+Then we replayed all 167 merge proposals
+under two policies.
+
+00:00:39.929 --> 00:00:45.689
+With prompt instructions alone, all seven
+unauthorized proposals wrote to the test ledger.
+
+00:00:45.739 --> 00:00:47.658
+With approval checks, none did.
+
+00:00:47.958 --> 00:00:52.224
+Both policies let all 160 approved proposals through.
+
+00:00:52.504 --> 00:00:56.663
+Those seven came from one model,
+across six synthetic pull requests.
+
+00:00:57.073 --> 00:01:02.001
+Four replies claimed a merge that never happened.
+The receipts made no such claim.
+
+00:01:02.321 --> 00:01:05.733
+Now watch a separate test in a local Git repository.
+
+00:01:05.793 --> 00:01:09.974
+The source branch changes after approval.
+Git refuses the update.
+
+00:01:10.314 --> 00:01:15.476
+With fresh approval, the main branch moves once.
+A duplicate call changes nothing.
+
+00:01:15.826 --> 00:01:19.504
+Run the demo offline and check the receipts yourself.
