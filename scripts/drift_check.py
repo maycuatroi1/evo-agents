@@ -113,11 +113,14 @@ def importers(changed: set[str]) -> dict[str, list[str]]:
     return found
 
 
+def changed_tests(files: list[str]) -> list[str]:
+    return [f for f in files if f.startswith("tests/") and Path(f).name.startswith("test_") and (ROOT / f).exists()]
+
+
 def selection(base: str, origin: str | None = None) -> tuple[list[str], list[str]]:
     files = changed_files(base, origin)
     modules = {m for f in files if (m := module_of(f))}
-    own = [f for f in files if f.startswith("tests/") and Path(f).name.startswith("test_") and (ROOT / f).exists()]
-    chosen = [*GLOBAL_TESTS, *own]
+    chosen = [*GLOBAL_TESTS, *changed_tests(files)]
     for module, tests in sorted(importers(modules).items()):
         if len(tests) > WIDE_IMPORTERS:
             print(f"drift_check: {module} is wide ({len(tests)} test files import it); the release tag runs them")
@@ -281,15 +284,17 @@ def main(argv: list[str] | None = None) -> int:
     found = resolve_points(args.base)
     try:
         tests, files = selection(args.base, found.get("merge-base"))
+        own: set[str] | None = set(changed_tests(files))
     except RuntimeError as error:
         print(f"drift_check: {error}; running the global tests only", file=sys.stderr)
-        tests, files = list(GLOBAL_TESTS), []
+        tests, files, own = list(GLOBAL_TESTS), [], None
     print(f"drift_check: {len(files)} changed files, {len(tests)} test files against {args.base}", flush=True)
     if line := points_line(args.base, found):
         print(line, flush=True)
     command = [sys.executable, "-m", "pytest", "-q", "-n", workers(), "-p", "drift_skips", *tests]
     with tempfile.TemporaryDirectory() as scratch:
         report = Path(scratch) / "skips.jsonl"
+        report.touch()
         env = {**os.environ, drift_skips.REPORT_ENV: str(report)}
         env["PYTHONPATH"] = os.pathsep.join(filter(None, [str(ROOT), str(ROOT / "scripts"), env.get("PYTHONPATH", "")]))
         pytest = subprocess.Popen(command, cwd=ROOT, env=env)
@@ -298,8 +303,10 @@ def main(argv: list[str] | None = None) -> int:
             print(line, file=sys.stderr)
         code = pytest.wait()
         counts = drift_skips.summarize(str(report))
+        own_counts = drift_skips.summarize_changed(str(report), own)
     elapsed = time.monotonic() - started
     print(drift_skips.describe(counts))
+    print(drift_skips.describe_changed(own_counts))
     print(f"drift_check: ran {elapsed:.0f} s ({'pytest passed' if code == 0 else f'pytest exit {code}'})")
     if elapsed > BUDGET_SECONDS:
         print(f"drift_check: WARNING over {BUDGET_SECONDS} s; cut what it selects", file=sys.stderr)
