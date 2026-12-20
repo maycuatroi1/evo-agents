@@ -169,8 +169,8 @@ with `Decision:`, in the evidence of the step (in a chat run, in its reply). The
   `scope` or `triage`, which belong to no class, nor for a run without a card;
 - a question of `scope`, `architecture` or `triage` also carries `recommended` with `recommended_reason` (but for the
   reasons `owner_voice` and `physical`, which the agent cannot recommend for) and `reversible`, true with `undo` or
-  false; otherwise 422. So the autopilot of a project can answer the ones that can be undone
-  (`docs/autonomy.md`, Decisions that do not wait on the owner).
+  false; otherwise 422. So the autopilot of a project can answer the ones that can be undone, of the reason
+  `product_scope` alone (`docs/autonomy.md`, Decisions that do not wait on the owner).
 
 A credential request and a wait carry no reason, and a task run asks as before. `evo-agents worker ask` and
 `evo-agents worker triage ask-owner` take `--owner-only REASON`; the Orchestrator's `ask-owner` (a triage or ops

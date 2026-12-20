@@ -439,6 +439,7 @@ async def autopilot_due(
     categories: list[str],
     after_minutes: int,
     never: tuple[str, ...],
+    owner_only: tuple[str, ...],
     batch: int,
 ) -> list:
     d, r = tables.decisions, tables.runs
@@ -454,6 +455,7 @@ async def autopilot_due(
             func.length(func.btrim(func.coalesce(d.c.undo, ""))) > 0,
             d.c.credential_request.is_(None),
             d.c.approval.is_(None),
+            or_(d.c.owner_only.is_(None), d.c.owner_only.in_(owner_only)),
             d.c.options.contains([{"recommended": True}]),
             r.c.kind != "local",
         )
