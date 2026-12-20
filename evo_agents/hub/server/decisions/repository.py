@@ -648,6 +648,11 @@ async def recommended_reason(conn: AsyncConnection, decision_id: int) -> str | N
     return (await conn.execute(select(d.c.recommended_reason).where(d.c.id == decision_id))).scalar_one()
 
 
+async def has_outputs(conn: AsyncConnection, decision_id: int) -> bool:
+    k = tables.run_output_links
+    return bool((await conn.execute(select(exists().where(k.c.decision_id == decision_id)))).scalar_one())
+
+
 async def reversal_row(conn: AsyncConnection, project_id: int, decision_id: int):
     d, p = tables.decisions, tables.projects
     query = select(d.c.plan_id, d.c.step_key, p.c.name).join_from(d, p, p.c.id == d.c.project_id)

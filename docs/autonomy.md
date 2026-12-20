@@ -302,7 +302,9 @@ decisions:
   `answered_by: null`, the person asked gets a notice that names `evo-agents hub decision reverse`, and the audit row
   `decision.answer` ends `by=autopilot` with why. The hub never answers merge, deploy, credential, access,
   `delete_data`, `live_migration`, `external_send` or `spend_money` (the classes of autonomy), a wait, a decision of
-  its own (`release`, `loop`, `autonomy`), an option that waits, nor a decision of a local session. Of the
+  its own (`release`, `loop`, `autonomy`), an option that waits, nor a decision of a local session. A recommended
+  option that names figures or an attachment (its key, label or description says `figure` or `attach`) is not
+  answered unless an output of the run is attached to the decision. Of the
   questions only the owner can answer (`owner_only`, `docs/notifications.md`) it answers only `product_scope`, a choice
   among options it can undo: `reach` and `physical` wait on an act of a person, `owner_voice` on what only the owner
   has, and `people`, `money`, `irreversible`, `legal_privacy` and `card` on the owner's own call.

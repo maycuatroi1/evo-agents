@@ -7,9 +7,9 @@ from tests.hub import pg
 if not pg.DSN:
     pytest.skip(pg.SKIP_REASON, allow_module_level=True)
 
-from sqlalchemy import func, select, update
+from sqlalchemy import func, insert, select, update
 
-from evo_agents.hub import decision_asks
+from evo_agents.hub import decision_asks, outputs
 from evo_agents.hub.runs import core as runs
 from evo_agents.hub.server.decisions.service.autopilot import AUTOPILOT_OWNER_ONLY
 from evo_agents.hub.tables import core as tables
@@ -299,3 +299,39 @@ def test_unanswered_decision_reminds_and_asks_the_backups(client, hub, hub_db): 
     recover(client)
     found = decision(client, hub["owner"], second["id"])
     assert found["state"] == "expired" and found["reminded_at"] is not None
+
+
+def test_recommended_figures_option_is_answered_only_with_figures_attached(client, hub, hub_db):  # noqa: F811
+    policy(client, hub, {"autopilot": {"after_minutes": 30}})
+    worker, run_id = running(client, hub)
+    options = [
+        {"key": "figures", "label": "Answer with the figures attached"},
+        {"key": "words", "label": "Answer in words"},
+    ]
+    bare = ask(client, worker, run_id, options=options, recommended="figures")
+    project = sql(hub_db, select(tables.projects.c.id).where(tables.projects.c.name == PROJECT))[0][0]
+    o = tables.run_outputs
+    (output,) = sql(
+        hub_db,
+        insert(o)
+        .values(
+            run_id=run_id,
+            project_id=project,
+            source=outputs.TOOL,
+            name="figures.png",
+            media_type="image/png",
+            size=1,
+            sha256="0" * 64,
+        )
+        .returning(o.c.id),
+    )[0]
+    attached = ask(client, worker, run_id, options=options, recommended="figures", output_ids=[output])
+    moved(client, worker, run_id, "waiting")
+    for asked in (bare, attached):
+        asked_ago(hub_db, asked["id"], timedelta(minutes=31))
+    recover(client)
+    found = decision(client, hub["owner"], bare["id"])
+    assert (found["state"], found["answered_via"]) == ("open", None)
+    found = decision(client, hub["owner"], attached["id"])
+    assert (found["state"], found["answer_option"], found["answered_via"]) == ("answered", "figures", "autopilot")
+    assert [target for target in audits(hub_db, "decision.answer") if f"decision:{attached['id']}" in target]
