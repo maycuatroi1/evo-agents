@@ -3,10 +3,17 @@ out of its file: read per element from the rows of a build (``RowsProvenance``) 
 
 from __future__ import annotations
 
-from collections.abc import Iterable
+from collections.abc import Iterable, Iterator
 
+PROVENANCE_BATCH = 256
 Wheres = tuple[tuple[str, str | None], ...]
 Derivations = tuple[tuple[str, str], ...]
+
+
+def batches(elem_ids: Iterable[str]) -> Iterator[list[str]]:
+    wanted = list(dict.fromkeys(elem_ids))
+    for at in range(0, len(wanted), PROVENANCE_BATCH):
+        yield wanted[at : at + PROVENANCE_BATCH]
 
 
 def where_order(row: tuple) -> tuple:
@@ -17,8 +24,14 @@ class Provenance:
     def of(self, elem_id: str) -> tuple[Wheres, Derivations]:
         return (), ()
 
+    def of_many(self, elem_ids: Iterable[str]) -> dict[str, tuple[Wheres, Derivations]]:
+        return {i: self.of(i) for i in dict.fromkeys(elem_ids)}
+
     async def read(self, elem_id: str) -> tuple[Wheres, Derivations]:
         return self.of(elem_id)
+
+    async def read_many(self, elem_ids: Iterable[str]) -> dict[str, tuple[Wheres, Derivations]]:
+        return {i: await self.read(i) for i in dict.fromkeys(elem_ids)}
 
 
 class RowsProvenance(Provenance):

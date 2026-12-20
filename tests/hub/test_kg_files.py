@@ -214,6 +214,71 @@ def test_a_file_opened_on_the_hub_reads_its_provenance_and_units_from_postgres(h
     assert expected["where"][fid] and expected["derivations"][fid] and expected["spans"]
 
 
+def test_a_file_opened_on_the_hub_warms_its_provenance_in_one_read(hub_db, tmp_path):
+    project = add_project(hub_db, "provenance-batch")
+    rows = graph(files=12, per_file=2, calls=20)
+    fid = rows.wheres[0][0]
+    rows = dataclasses.replace(
+        rows,
+        wheres=(*rows.wheres, (fid, "u:3", "lines 2-4")),
+        derivations=((fid, '["u:1", "u:2"]', '["x"]'), (fid, '["u:4"]', "[]")),
+    )
+    keep(hub_db, project, rows)
+    files = kg_files.GraphFiles(tmp_path / "kg-files")
+    pack(hub_db, files, project)
+    stored = read_back(hub_db, project)
+    expected = provenance_reads(Snapshot.from_stored(stored).view(frozenset({"chat:41"})), stored)
+    elems = sorted({w[0] for w in stored.wheres} | {d[0] for d in stored.derivations})
+
+    def warmed(view):
+        view.warm([*elems, "no:such:element"])
+        reads = []
+        remote = view.file.provenance
+        remote.of = lambda elem_id: reads.append(elem_id) or ()
+        return provenance_reads(view, stored), reads
+
+    found, reads = opened_reads(hub_db, files, project, warmed)
+    assert found == expected and reads == []
+
+
+def test_a_wide_scoped_walk_over_a_file_opened_on_the_hub_reads_provenance_in_bounded_batches(hub_db, tmp_path):
+    from evo_agents.kg.buildfile.view import PROVENANCE_HELD
+    from tests.kg.test_walk import frontier_rows, frontier_walk, walk_frontier
+
+    seeds, per_seed = 140, 500
+    rows = frontier_rows(seeds, per_seed)
+    _, expected, expected_adj = frontier_walk(tmp_path / "direct", rows, False, seeds, per_seed)
+    project = add_project(hub_db, "wide-frontier")
+    keep(hub_db, project, rows)
+    files = kg_files.GraphFiles(tmp_path / "kg-files")
+    pack(hub_db, files, project)
+    elems = sorted({w[0] for w in rows.wheres})
+    assert len(elems) > 65_535 / 3
+
+    async def read_all():
+        engine = make_engine(hub_db)
+        try:
+            async with engine.connect() as conn:
+                every = [f"other:file:s{s:03d}t{t:04d}" for s in range(seeds) for t in range(per_seed)]
+                assert len(every) == 70_000
+                return await GraphStore(conn, project).provenance_of_many(every)
+        finally:
+            await engine.dispose()
+
+    held = asyncio.run(read_all())
+    assert (
+        len(held) == 70_000 and held[elems[0]][0] == (("lumen:u", None),) and held["other:file:s000t0001"] == ((), ())
+    )
+
+    def walked(view):
+        found, adj = walk_frontier(view, seeds, per_seed)
+        return found, adj, len(view._provenance)
+
+    found, adj, cached = opened_reads(hub_db, files, project, walked)
+    assert found == expected and adj == expected_adj
+    assert cached <= PROVENANCE_HELD
+
+
 def test_a_draft_branch_s_file_is_main_with_its_operations_applied(hub_db, tmp_path):
     project = add_project(hub_db, "drafts")
     keep(hub_db, project, graph(files=10, per_file=2, calls=20))

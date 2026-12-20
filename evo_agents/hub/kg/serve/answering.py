@@ -17,7 +17,7 @@ from dataclasses import dataclass, replace
 from evo_agents.hub.kg.serve.graph import BuiltGraph, Lent, ReadScope
 from evo_agents.kg import call_timing, pacing
 from evo_agents.kg import settings as kg_settings
-from evo_agents.kg.buildfile.provenance import Derivations, Provenance, Wheres
+from evo_agents.kg.buildfile.provenance import Derivations, Provenance, Wheres, batches
 from evo_agents.kg.buildfile.view import BuildFile
 
 FRAME = struct.Struct("!Q")
@@ -88,6 +88,12 @@ class Asking(Provenance):
     def of(self, elem_id: str) -> tuple[Wheres, Derivations]:
         return self.answering.ask(self.ref, elem_id)
 
+    def of_many(self, elem_ids) -> dict[str, tuple[Wheres, Derivations]]:
+        found: dict[str, tuple[Wheres, Derivations]] = {}
+        for batch in batches(elem_ids):
+            found.update(self.answering.ask(self.ref, tuple(batch)))
+        return found
+
 
 class Answering:
     def __init__(self, sock: socket.socket, workers: int):
@@ -144,7 +150,7 @@ class Answering:
     def heap(self, ref: int, received: float) -> int:
         return self.files[ref].heap()
 
-    def ask(self, ref: int, elem_id: str) -> tuple[Wheres, Derivations]:
+    def ask(self, ref: int, elem_id: str | tuple[str, ...]):
         number, waiting = next(self._asks), Future()
         with self._lock:
             self._asked[number] = waiting

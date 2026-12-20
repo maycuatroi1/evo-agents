@@ -303,13 +303,16 @@ class KgProcess:
             if self._up is not None and not self._up.done():
                 self._up.set_result(None)
 
-    async def _tell(self, number: int, ref: int, elem_id: str) -> None:
+    async def _tell(self, number: int, ref: int, elem_id: str | tuple[str, ...]) -> None:
         held = self._files.get(ref)
         built = None if held is None else held()
         try:
             if built is None:
                 raise LookupError(f"the api holds no file {ref}")
-            told = (True, await built.provenance.read(elem_id))
+            if isinstance(elem_id, tuple):
+                told = (True, await built.provenance.read_many(elem_id))
+            else:
+                told = (True, await built.provenance.read(elem_id))
         except Exception as exc:  # the read in the process fails, then the api answers it
             told = (False, f"{type(exc).__name__}: {exc}")
         await self._send((TOLD, number, told))

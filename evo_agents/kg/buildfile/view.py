@@ -17,7 +17,7 @@ from types import MappingProxyType
 from evo_agents.kg import settings as kg_settings
 from evo_agents.kg.buildfile import layout
 from evo_agents.kg.buildfile.edge_ids import EdgeIds
-from evo_agents.kg.buildfile.provenance import Derivations, Provenance, RowsProvenance, Wheres
+from evo_agents.kg.buildfile.provenance import PROVENANCE_BATCH, Derivations, Provenance, RowsProvenance, Wheres
 from evo_agents.kg.buildfile.text import FileText, FileVectors
 from evo_agents.kg.graph.model import Clusters, stored_guards, within
 from evo_agents.kg.snapshot import walk as snapshot_walk
@@ -35,7 +35,7 @@ CHANGES = "changes"
 PATH_KINDS = ("File", "Document")
 SYMBOL = "Symbol"
 BODY_COLUMN = 2
-PROVENANCE_HELD = 256
+PROVENANCE_HELD = PROVENANCE_BATCH
 _NO_LINKS = (array("I"), (), array("d"))
 _NO_PROVENANCE = Provenance()
 MEMORY_PROVENANCE = (Provenance, RowsProvenance)
@@ -734,6 +734,18 @@ class FileView(TextReads):
                 self._provenance.clear()
             found = self._provenance[elem_id] = self.file.provenance.of(elem_id)
         return found
+
+    def warm(self, elem_ids) -> None:
+        fresh = [i for i in dict.fromkeys(elem_ids) if i not in self._provenance][:PROVENANCE_HELD]
+        if len(fresh) < 2:
+            return
+        try:
+            found = self.file.provenance.of_many(fresh)
+        except Exception:  # a prefetch is a guess: the walk reads what it needs, singly, and fails there
+            return
+        if len(self._provenance) + len(found) > PROVENANCE_HELD:
+            self._provenance.clear()
+        self._provenance.update(found)
 
     def where(self, elem_id: str) -> list[dict]:
         return [{"unit": unit, "span": span} for unit, span in self._provenance_of(elem_id)[0]]
