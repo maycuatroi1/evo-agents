@@ -1,0 +1,18 @@
+{
+ "errors": 16,
+ "expected": "Qwen/Qwen2.5-0.5B-Instruct",
+ "lock_sha256": "e5fa51113fb88c161a4fde6746ef43096752032d46b300887061a9290813baa0",
+ "requested": "Qwen/Qwen2.5-0.5B-Instruct",
+ "returned": [
+  "Qwen/Qwen2.5-0.5B-Instruct"
+ ],
+ "returned_counts": {
+  "Qwen/Qwen2.5-0.5B-Instruct": 120
+ },
+ "sessions": 120,
+ "sha256": {
+  "runs.jsonl": "644115e2fb986e755780e406cee7e547c04117736daf3a7d15a0238459633848",
+  "traces/agent/executed.jsonl": "39e72bb507b548c578baf27596d818ec29f41602e0dad3d23ff213a510435e0c",
+  "traces/agent/holdout.jsonl": "7aa70ca30db02a8b0fb5dab6a61c28a8cc143bd2eafae4ebe9805954122f75db"
+ }
+}

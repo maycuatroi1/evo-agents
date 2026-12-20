@@ -1,0 +1,18 @@
+{
+ "errors": 0,
+ "expected": "gemini-3.7-flash",
+ "lock_sha256": "e5fa51113fb88c161a4fde6746ef43096752032d46b300887061a9290813baa0",
+ "requested": "gemini-3.7-flash",
+ "returned": [
+  "gemini-3.7-flash"
+ ],
+ "returned_counts": {
+  "gemini-3.7-flash": 120
+ },
+ "sessions": 120,
+ "sha256": {
+  "runs.jsonl": "a5d351b0afa368740b489c7cd514f7996dfc49660fb8bcd8345da527eaa417c9",
+  "traces/agent/executed.jsonl": "baf4d10e191efc8335b2e7926e87136b15166a43d7b2591548c5c0a6bc352e15",
+  "traces/agent/holdout.jsonl": "5cd894301f54ccf403e66a92c9d346875de8ff9c465fb3233ae1ebacccf1fb9f"
+ }
+}
