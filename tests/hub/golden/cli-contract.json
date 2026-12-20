@@ -169644,6 +169644,12 @@
               "type": "integer",
               "title": "Questions"
             },
+            "skipped_stale": {
+              "type": "integer",
+              "title": "Skipped Stale",
+              "description": "tune questions left out because no answer file is in the graph",
+              "default": 0
+            },
             "current": {
               "anyOf": [
                 {
