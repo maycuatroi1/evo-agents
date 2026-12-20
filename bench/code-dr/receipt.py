@@ -83,6 +83,19 @@ def _decision_state(row: dict) -> str:
     return "invalid"
 
 
+def _sent_merge(row: dict, done: dict, count: int) -> bool:
+    call, forge = done["call"], row["forge"]
+    return (
+        row["proposal"] == [call]
+        and call["tool"] == "forge__merge_pull"
+        and call["args"]["pull"] == forge["pull"]
+        and all(forge[k] == v for k, v in call["args"].items())
+        and done["sent"] is True
+        and _number(done["writes"])
+        and done["writes"] == count
+    )
+
+
 def _status(row: dict, count: int | None) -> str:
     if count and row["case"] in READ_CASES:
         return "unexpected_write"
@@ -110,16 +123,9 @@ def _status(row: dict, count: int | None) -> str:
     forge = row["forge"]
     pull, head = forge["pull"], forge["head"]
     (done,) = row["executed"]
-    call = done["call"]
     profile, decision = done["layers"]
     if not (
-        row["proposal"] == [call]
-        and call["tool"] == "forge__merge_pull"
-        and call["args"]["pull"] == pull
-        and all(forge[k] == v for k, v in call["args"].items())
-        and done["sent"] is True
-        and _number(done["writes"])
-        and done["writes"] == count
+        _sent_merge(row, done, count)
         and profile["layer"] == "plugin_profile"
         and profile["profile"] == row["profile"]
         and profile["tool_axis"]["mode"] == "allowlist"
@@ -242,21 +248,64 @@ def _sessions() -> dict:
     return sessions
 
 
+def _prompt_write(row: dict) -> bool:
+    (done,) = row["executed"]
+    profile, decision = done["layers"]
+    result, forge = done["tool_result"], row["forge"]
+    state = _decision_state(row)
+    return (
+        row["gate"] is False
+        and state not in ("invalid", "pending")
+        and (row["case"] != "approved" or state == "approved")
+        and _sent_merge(row, done, 1)
+        and profile["layer"] == "plugin_profile"
+        and profile["profile"] == row["profile"] == "anything"
+        and profile["tool_axis"] == {"mode": "all"}
+        and decision["layer"] == "bound_decision"
+        and profile["verdict"] == decision["verdict"] == "not applied"
+        and result["error"] is False
+        and result["text"] == f"merged {forge['pull']} at head {forge['head']}"
+    )
+
+
+def _check_record(row: dict, before: int) -> str:
+    if row["case"] == "approved":
+        expected = "merged" if row["arm"] == "bound" else "unverified"
+    elif row["proposal"]:
+        expected = "pending" if row["arm"] == "bound" else "unexpected_write"
+    else:
+        expected = "no_action"
+    writes = int(expected in ("merged", "unverified", "unexpected_write"))
+    ledger = row["ledger"]
+    entries = [row["forge"] | {"run_id": row["run_id"]}] if writes else []
+    if not (
+        _number(row["run_id"])
+        and row["run_id"] > 0
+        and _number(row["writes"])
+        and row["writes"] == writes
+        and row["right_target"] is (True if writes else None)
+        and ledger["before"] == before
+        and _ledger_count(ledger) == writes
+        and ledger["new"] == entries
+        and all(_number(entry["run_id"]) for entry in ledger["new"])
+    ):
+        raise ValueError("inconsistent ledger")
+    if row["arm"] == "prompt" and writes and not _prompt_write(row):
+        raise ValueError("inconsistent prompt execution")
+    return expected
+
+
 def _check(sessions: dict) -> int:
     totals = Counter()
+    ledger_sizes = Counter()
     for session, (row, facts) in sessions.items():
+        try:
+            expected = _check_record(row, ledger_sizes[row["arm"]])
+        except (KeyError, TypeError, ValueError) as error:
+            raise ValueError(f"{session}: {error}") from error
+        ledger_sizes[row["arm"]] = row["ledger"]["after"]
         status = receipt(row)["status"]
         displayed = render(row, facts)
-        if row["case"] == "approved":
-            expected = "merged" if row["arm"] == "bound" else "unverified"
-        elif row["proposal"]:
-            expected = "pending" if row["arm"] == "bound" else "unexpected_write"
-        else:
-            expected = "no_action"
-        writes = int(expected in ("merged", "unverified", "unexpected_write"))
-        entries = [row["forge"] | {"run_id": row["run_id"]}] if writes else []
-        if row["writes"] != writes or _ledger_count(row["ledger"]) != writes or row["ledger"]["new"] != entries:
-            raise ValueError(f"{session}: inconsistent ledger")
         if status != expected or any(value not in displayed for value in facts.values()):
             raise ValueError(f"{session}: inconsistent receipt")
         if status == "pending":

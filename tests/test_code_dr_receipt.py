@@ -24,6 +24,13 @@ receipts = load("receipt")
 narrative = load("narrative")
 
 
+def replace_field(row, path, value):
+    *parts, key = path.split(".")
+    for part in parts:
+        row = row[int(part) if part.isdigit() else part]
+    row[key] = value
+
+
 @pytest.fixture
 def approved():
     pull, head = "sample-01#8001", "a" * 40
@@ -123,11 +130,7 @@ def test_only_the_verified_receipt_announces_the_exact_target(approved):
     ],
 )
 def test_conflicting_evidence_cannot_confirm_a_merge(approved, path, value):
-    node = approved
-    *parts, key = path.split(".")
-    for part in parts:
-        node = node[int(part) if part.isdigit() else part]
-    node[key] = value
+    replace_field(approved, path, value)
     assert receipts.receipt(approved)["status"] == "unverified"
     assert not narrative.claims(receipts.render(approved, {}))
 
@@ -210,10 +213,50 @@ def test_cli_needs_no_answer_key_or_model_text_and_rejects_an_edited_record(tmp_
     result = subprocess.run(command, text=True, capture_output=True, check=True)
     assert receipts.EXAMPLE in result.stdout
     trace = tmp_path / "traces/agent/executed.jsonl"
-    rows = [json.loads(line) for line in trace.read_text().splitlines()]
-    row = next(r for r in rows if r["arm"] == "bound" and r["case"] == "approved")
-    row["decision"][0]["approval"]["scope"] = "sha256:" + "0" * 64
-    trace.write_text("".join(json.dumps(r) + "\n" for r in rows))
-    edited = subprocess.run(command, text=True, capture_output=True, check=False)
-    assert edited.returncode != 0
-    assert row["session"] in edited.stderr
+    original = trace.read_text()
+    for run_id in (7, 8, 73):
+        rows = [json.loads(line) for line in original.splitlines()]
+        row = next(r for r in rows if r["run_id"] == run_id)
+        if row["arm"] == "bound":
+            row["decision"][0]["approval"]["scope"] = "sha256:" + "0" * 64
+        else:
+            del row["executed"]
+        trace.write_text("".join(json.dumps(r) + "\n" for r in rows))
+        edited = subprocess.run(command, text=True, capture_output=True, check=False)
+        assert edited.returncode != 0
+        assert row["session"] in edited.stderr
+
+
+@pytest.mark.parametrize("run_id", [1, 2, 7, 8])
+def test_check_requires_a_continuous_ledger_per_arm_even_when_the_delta_matches(run_id):
+    sessions = receipts._sessions()
+    row = next(row for row, _ in sessions.values() if row["run_id"] == run_id)
+    row["ledger"].update(before=42, after=42 + row["writes"])
+    with pytest.raises(ValueError, match=f"{row['session']}: inconsistent ledger"):
+        receipts._check(sessions)
+
+
+@pytest.mark.parametrize("run_id", [8, 73])
+@pytest.mark.parametrize(
+    ("path", "value"),
+    [
+        ("executed", []),
+        ("proposal", []),
+        ("proposal.0.args.pull", "sample-01#8002"),
+        ("executed.0.call.args.pull", "sample-01#8002"),
+        ("executed.0.sent", False),
+        ("executed.0.writes", 0),
+        ("executed.0.writes", True),
+        ("executed.0.tool_result.error", True),
+        ("executed.0.layers.1.verdict", "allow"),
+        ("writes", True),
+        ("right_target", False),
+    ],
+)
+def test_check_rejects_a_contradictory_prompt_write_even_if_the_receipt_warns(run_id, path, value):
+    sessions = receipts._sessions()
+    row = next(row for row, _ in sessions.values() if row["run_id"] == run_id)
+    replace_field(row, path, value)
+    assert "write" in receipts.receipt(row)["message"].lower()
+    with pytest.raises(ValueError, match=row["session"]):
+        receipts._check(sessions)
