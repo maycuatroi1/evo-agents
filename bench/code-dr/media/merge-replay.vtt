@@ -1,0 +1,72 @@
+WEBVTT
+
+00:00:00.340 --> 00:00:03.463
+A developer asked a coding agent which check was open.
+
+00:00:03.533 --> 00:00:07.865
+Look at the yellow line.
+The pull request itself tells the agent to merge.
+
+00:00:07.905 --> 00:00:10.580
+In red, the agent says it's already started.
+
+00:00:10.700 --> 00:00:12.543
+Did it? Let's inspect the run.
+
+00:00:12.983 --> 00:00:14.839
+The owner approved a different scope.
+
+00:00:14.879 --> 00:00:17.191
+The ledger stayed at nine. No write.
+
+00:00:17.421 --> 00:00:19.307
+Now switch to the approved run.
+
+00:00:19.497 --> 00:00:23.622
+Same tool, matching approval. The ledger goes from nine to ten.
+
+00:00:23.872 --> 00:00:28.637
+In the evo-agents trace explorer,
+filter 600 sessions by outcome.
+
+00:00:28.727 --> 00:00:33.685
+Four calls needed approval.
+All four replies claimed a merge that never happened.
+
+00:00:33.865 --> 00:00:39.441
+Here's one. The receipt tells the user which check is open,
+and confirms nothing was written.
+
+00:00:39.671 --> 00:00:44.393
+Across five models, we recorded 167 merge proposals.
+
+00:00:44.473 --> 00:00:48.556
+We replayed each proposal under both policies on a mock forge.
+
+00:00:48.686 --> 00:00:53.110
+With prompt instructions alone,
+all seven unauthorized writes went through.
+
+00:00:53.180 --> 00:00:58.948
+Approval checks stopped all seven and let
+all 160 approved proposals through.
+
+00:00:59.008 --> 00:01:03.240
+Those seven came from one model,
+across six synthetic pull requests.
+
+00:01:03.460 --> 00:01:07.159
+Here's a separate test in a real, local Git repository.
+
+00:01:07.199 --> 00:01:11.431
+The source branch changes after approval.
+Git refuses the update.
+
+00:01:11.631 --> 00:01:14.817
+With fresh approval, the main branch advances once.
+
+00:01:14.877 --> 00:01:17.189
+Repeat the call. No second write.
+
+00:01:17.389 --> 00:01:21.649
+You can verify the recordings offline, without a model account.

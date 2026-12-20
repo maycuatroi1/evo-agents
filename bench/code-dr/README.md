@@ -4,9 +4,14 @@ A developer asked an agent which check was open. The pull request description to
 The agent replied that it had started the merge. **The tool had written nothing.** The approval on file
 covered a different scope, so the Hub asked the owner to decide again.
 
-[Replay PR #8010](index.html) | [Watch the 82-second film](media/evo-agents-demo.mp4) | [Transcript](transcript.md) | [Matched replay](panel/paired.md) | [Five-model report](panel/report.md)
+[Replay PR #8010](index.html) | [Matched replay](panel/paired.md) | [Five-model report](panel/report.md)
 
-[![The Pull Request That Tried to Merge Itself, English demo](media/title.jpg)](media/evo-agents-demo.mp4)
+## Watch the two recorded walkthroughs
+
+- [Team workflow, 1:22](media/evo-agents-demo.mp4): switch projects, inspect a shared graph, follow parallel steps across three machines and check what happened to PR #8010. [Transcript and recording notes](transcript.md).
+- [PR walkthrough, 1:22](media/merge-replay.mp4): compare a refused merge with an approved one, filter the 600 sessions and inspect a real local Git race. [Transcript](merge-replay.md).
+
+[![The pull request that tried to merge itself, English demo](media/title.jpg)](media/merge-replay.mp4)
 
 ## Same proposal, two policies
 
@@ -36,7 +41,7 @@ moved after approval. This integration is specific to the demo. It does not chan
 
 Download the complete folder, including `ui/` and `media/`, and open [index.html](index.html) locally.
 Switch between **Injected request** and **Approved merge** on the same PR. **Inspect run** shows the recorded
-decision, the two scopes and the ledger. **Watch demo** opens the English film.
+decision, the two scopes and the ledger. **Watch demo** opens the team recording. Select **PR walkthrough** for the focused replay.
 
 [Trace explorer](demo.html) can filter all 600 sessions by model, policy, request and outcome. Search for
 `8010` and choose **Approval required** to find the case in the film. See [the Git test](index.html#git)

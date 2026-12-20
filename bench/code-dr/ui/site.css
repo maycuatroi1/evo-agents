@@ -1114,7 +1114,7 @@ body:has(dialog[open]) {
   font-weight: 600;
 }
 .filmplayer {
-  width: min(92vw, 1280px, calc((94dvh - 125px) * 1.77778));
+  width: min(92vw, 1280px, max(550px, calc((94dvh - 218px) * 1.77778)));
 }
 .filmplayer video {
   width: 100%;
@@ -2062,5 +2062,38 @@ input {
   table,
   .gitlab {
     break-inside: avoid;
+  }
+}
+.filmTabs {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 18px;
+  color: var(--fg-muted);
+  font: 14px var(--sans);
+}
+.filmfoot span {
+  flex: 1;
+}
+@media (max-width: 760px) {
+  .filmTabs {
+    padding: 8px 12px;
+  }
+  .filmTabs > span {
+    display: none;
+  }
+  .filmTabs .switch {
+    width: 100%;
+    flex-wrap: nowrap;
+  }
+  .filmTabs .option {
+    white-space: normal;
+    line-height: 17px;
+    text-align: center;
+    padding: 4px;
+  }
+  .filmfoot span {
+    flex-basis: 100%;
   }
 }

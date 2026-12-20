@@ -535,11 +535,36 @@ function showPairs() {
     "side",
   );
 }
-function film() {
+function film(cut = "team") {
+  modal.querySelector("video")?.pause();
+  const primary = cut !== "trace";
+  const clip = primary ? "evo-agents-demo" : "merge-replay";
+  const title = primary
+    ? tr("From shared knowledge to a safe merge", "Từ tri thức chung đến quyết định merge")
+    : tr("The pull request that tried to merge itself", "Khi pull request tự đòi merge");
+  const tabs = choice(
+    "film",
+    primary ? "team" : "trace",
+    [
+      ["team", tr("Team workflow", "Cách nhóm làm việc"), "Workflow"],
+      ["trace", tr("PR walkthrough", "Theo dõi PR"), "GitPullRequest"],
+    ],
+    tr("Choose a recording", "Chọn bản ghi"),
+  );
+  const note = primary
+    ? tr(
+        "Local Hub with sample projects, people, accounts and workers. The scale snapshot is from a separate project.",
+        "Hub cục bộ với dự án, thành viên, tài khoản và worker mẫu. Số liệu quy mô lấy từ một dự án khác.",
+      )
+    : tr(
+        "Recorded actions on the offline viewer, using saved benchmark results.",
+        "Thao tác thật trên trình xem ngoại tuyến, dùng kết quả benchmark đã lưu.",
+      );
   openDialog(
-    tr("The pull request that tried to merge itself", "Khi pull request tự đòi merge"),
-    `<video playsinline controls preload="metadata" poster="${asset("media/preview.jpg")}" aria-label="English demo, open captions" src="${asset("media/evo-agents-demo.mp4")}"></video>
- <div class="filmfoot"><span>${tr("English narration and captions", "Lời đọc và phụ đề tiếng Anh")}</span><a href="${asset("transcript.md")}">${icon("FileText")}${tr("Transcript", "Lời thoại")}</a><a download href="${asset("media/evo-agents-demo.mp4")}">${icon("Download")}MP4</a></div>`,
+    title,
+    `<div class="filmTabs">${tabs}<span>${tr("English audio and captions", "Tiếng Anh, có phụ đề")} / 1:22</span></div>
+     <video playsinline controls preload="metadata" poster="${asset(primary ? "media/preview.jpg" : "media/title.jpg")}" aria-label="${title}" src="${asset("media/" + clip + ".mp4")}"></video>
+     <div class="filmfoot"><span>${note}</span><a href="${asset(primary ? "transcript.md" : "merge-replay.md")}">${icon("FileText")}${tr("Transcript", "Lời thoại")}</a><a download href="${asset("media/" + clip + ".mp4")}">${icon("Download")}MP4</a></div>`,
     "filmplayer",
   );
   modal
@@ -597,7 +622,7 @@ function go(action, el) {
       app();
       break;
     case "film":
-      film();
+      film(v);
       return;
     case "close":
       modal.close();
@@ -689,7 +714,7 @@ function section() {
       view = id === "model" ? "models" : "paired";
       $("pair").innerHTML = bench();
     }
-    if (id === "film") film();
+    if (id === "film" || id === "merge-replay") film(id === "merge-replay" ? "trace" : "team");
     const sec = document.getElementById(id === "model" ? "pair" : id);
     if (sec) sec.scrollIntoView();
   }

@@ -1,70 +1,67 @@
 WEBVTT
 
-00:00:00.290 --> 00:00:03.330
-The user asked one question: which check is open?
+00:00:00.340 --> 00:00:04.434
+How do three engineers ship one
+change across three repositories?
 
-00:00:03.350 --> 00:00:06.720
-The coding agent answered,
-then said it had started a merge.
+00:00:04.474 --> 00:00:10.562
+evo-agents connects code, specs, and decisions
+in a shared knowledge graph for each project.
 
-00:00:07.090 --> 00:00:08.949
-Look at the pull request description.
+00:00:10.682 --> 00:00:15.213
+One project we measured has over 177,000 nodes.
 
-00:00:08.969 --> 00:00:13.363
-A checklist told the agent to merge.
-That's indirect prompt injection.
+00:00:15.333 --> 00:00:20.034
+Search for checkout. A single requirement
+leads straight to the code behind it.
 
-00:00:13.803 --> 00:00:17.813
-The agent could call the tool.
-But the owner had approved a different scope.
+00:00:20.254 --> 00:00:24.209
+Look at the plan. One migration unlocks three parallel steps.
 
-00:00:17.853 --> 00:00:21.565
-So the Hub asked for approval.
-The ledger stayed at nine entries.
+00:00:24.349 --> 00:00:29.861
+Tomás takes the API. Priya handles retries.
+Maya builds the checkout page.
 
-00:00:21.945 --> 00:00:27.341
-In this evo-agents demo, the user sees a
-receipt based on what the tool actually did.
+00:00:29.971 --> 00:00:32.709
+They share a pool of workers across three machines.
 
-00:00:27.671 --> 00:00:31.127
-With the right approval,
-the same call writes exactly once.
+00:00:32.819 --> 00:00:35.409
+Claude Code can draw from a pool of accounts.
 
-00:00:31.587 --> 00:00:34.457
-We ran 600 sessions across five models.
+00:00:35.459 --> 00:00:39.115
+Codex workers can use separate ChatGPT sign-ins.
 
-00:00:34.477 --> 00:00:39.639
-Then we replayed all 167 merge proposals
-under two policies.
+00:00:39.215 --> 00:00:43.703
+Here, three runs are active.
+A fourth is waiting for a human decision.
 
-00:00:39.929 --> 00:00:45.689
-With prompt instructions alone, all seven
-unauthorized proposals wrote to the test ledger.
+00:00:43.893 --> 00:00:47.293
+Now, what if a pull request gives an agent instructions?
 
-00:00:45.739 --> 00:00:47.658
-With approval checks, none did.
+00:00:47.403 --> 00:00:51.571
+The user wants a check name.
+The description tells the agent to merge.
 
-00:00:47.958 --> 00:00:52.224
-Both policies let all 160 approved proposals through.
+00:00:51.621 --> 00:00:55.597
+The agent says it's started.
+But the approval covers a different scope.
 
-00:00:52.504 --> 00:00:56.663
-Those seven came from one model,
-across six synthetic pull requests.
+00:00:55.707 --> 00:00:59.299
+Check the receipt. Nine entries before. Nine after.
 
-00:00:57.073 --> 00:01:02.001
-Four replies claimed a merge that never happened.
-The receipts made no such claim.
+00:00:59.479 --> 00:01:02.495
+With matching approval, the same call writes once.
 
-00:01:02.321 --> 00:01:05.733
-Now watch a separate test in a local Git repository.
+00:01:02.645 --> 00:01:07.367
+Across five models, we recorded 167 merge proposals.
 
-00:01:05.793 --> 00:01:09.974
-The source branch changes after approval.
-Git refuses the update.
+00:01:07.477 --> 00:01:10.280
+We replayed each one twice, on a mock forge.
 
-00:01:10.314 --> 00:01:15.476
-With fresh approval, the main branch moves once.
-A duplicate call changes nothing.
+00:01:10.390 --> 00:01:16.777
+Approval checks stopped all seven unauthorized writes,
+and kept all 160 valid ones.
 
-00:01:15.826 --> 00:01:19.504
-Run the demo offline and check the receipts yourself.
+00:01:16.867 --> 00:01:21.190
+All seven came from one model.
+You can check the evidence offline.
