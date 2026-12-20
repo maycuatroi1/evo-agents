@@ -51,7 +51,9 @@ async def _branch_of(conn, row, repo: str) -> tuple[str, tuple[str, str], str | 
 
 async def _open(app, target, branch: str, default: str | None, title: str, text: str):
     try:
-        return await draft_pulls.open_for(app, target, branch, branch, title, text, defaults=(default,), draft=False)
+        return await draft_pulls.open_for(
+            app, target, branch, branch, title, text, base=default, draft=False, default_only=True
+        )
     except GitHubRefused as exc:
         raise HTTPException(409, f"GitHub refused to open the pull request of {branch}: {exc}") from None
     except GitHubUnavailable as exc:

@@ -12,6 +12,7 @@ from sqlalchemy import select
 from evo_agents.hub import hub_events
 from evo_agents.hub.runs import core as runs
 from evo_agents.hub.tables import core as tables
+from tests.hub.fake_github import FakePull
 from tests.hub.live import sql
 from tests.hub.test_credentials_api import (  # noqa: F401 (app_key, client, config, hub: fixtures)
     MINE,
@@ -33,6 +34,7 @@ from tests.hub.test_workflow_waits import READ_PULLS
 
 BRANCH = "curator/9-measure-after"
 HEAD = "c" * 40
+STABLE = "stable"
 
 
 def own_branch_plan(client, hub) -> None:
@@ -44,6 +46,13 @@ def own_branch_plan(client, hub) -> None:
         f"/v1/projects/{PROJECT}/plans/{PLAN}", json={"body": body, "if_revision": 1}, headers=hub["owner"]
     )
     assert response.status_code == 200, response.text
+
+
+def pull_into(github, number: int, base: str) -> FakePull:
+    repo = github.repos[(MINE, "evo-agents")]
+    pull = FakePull(number, MINE, "evo-agents", BRANCH, repo.heads[BRANCH], base, title=f"into {base}")
+    github.pulls[(MINE, "evo-agents", number)] = pull
+    return pull
 
 
 def running_plan_run(client, hub) -> tuple[dict, int]:
@@ -150,3 +159,68 @@ def test_a_plan_on_the_default_branch_or_a_repo_off_github_gets_no_pull_request_
     assert off_github.status_code == 409 and "not on github.com" in off_github.text
     assert github.pull_of(MINE, "evo-agents", "main") is None
     assert decisions_of(hub_db, [run_id]) == []
+
+
+def test_a_pull_request_into_another_base_is_never_waited_on_or_edited(client, hub, github):
+    install(github, "evo-agents", permissions=READ_PULLS)
+    github.add_repo(MINE, "evo-agents")
+    github.push(MINE, "evo-agents", BRANCH, HEAD)
+    stable = pull_into(github, 1, STABLE)
+    own_branch_plan(client, hub)
+    worker, run_id = running_plan_run(client, hub)
+
+    response = ask_pull(client, worker, run_id)
+    assert response.status_code == 200, response.text
+    found = response.json()
+    assert found["base"] == "main" and found["opened"] is True and found["number"] == 2
+    assert found["wait"]["wake_on"]["contains"]["number"] == 2
+    assert (stable.state, stable.base, stable.title) == ("open", STABLE, "into stable")
+
+
+def test_a_branch_equal_to_the_default_branch_closes_no_pull_request_into_another_base(client, hub, github, hub_db):
+    install(github, "evo-agents", permissions=READ_PULLS)
+    repo = github.add_repo(MINE, "evo-agents")
+    github.push(MINE, "evo-agents", BRANCH, HEAD)
+    stable = pull_into(github, 1, STABLE)
+    repo.heads[BRANCH] = repo.heads["main"]
+    own_branch_plan(client, hub)
+    worker, run_id = running_plan_run(client, hub)
+
+    response = ask_pull(client, worker, run_id)
+    assert response.status_code == 200, response.text
+    assert response.json()["number"] is None and response.json()["wait"] is None
+    assert "has no commit that main lacks" in response.json()["nothing"]
+    assert stable.state == "open" and stable.base == STABLE
+    assert decisions_of(hub_db, [run_id]) == []
+
+
+def test_a_branch_that_changes_no_file_closes_no_pull_request_into_another_base(client, hub, github):
+    install(github, "evo-agents", permissions=READ_PULLS)
+    github.add_repo(MINE, "evo-agents")
+    github.push(MINE, "evo-agents", BRANCH, HEAD, files=[])
+    stable = pull_into(github, 1, STABLE)
+    own_branch_plan(client, hub)
+    worker, run_id = running_plan_run(client, hub)
+
+    response = ask_pull(client, worker, run_id)
+    assert response.status_code == 200, response.text
+    assert response.json()["number"] is None and response.json()["wait"] is None
+    assert "changes no file against main" in response.json()["nothing"]
+    assert stable.state == "open" and stable.base == STABLE
+
+
+def test_the_pull_request_into_the_default_branch_is_found_beside_one_into_another_base(client, hub, github):
+    install(github, "evo-agents", permissions=READ_PULLS)
+    github.add_repo(MINE, "evo-agents")
+    github.push(MINE, "evo-agents", BRANCH, HEAD)
+    main = pull_into(github, 1, "main")
+    stable = pull_into(github, 2, STABLE)
+    own_branch_plan(client, hub)
+    worker, run_id = running_plan_run(client, hub)
+
+    response = ask_pull(client, worker, run_id)
+    assert response.status_code == 200, response.text
+    found = response.json()
+    assert found["number"] == 1 and found["base"] == "main" and found["opened"] is False
+    assert found["wait"]["wake_on"]["contains"]["number"] == 1
+    assert main.state == "open" and stable.state == "open" and stable.base == STABLE

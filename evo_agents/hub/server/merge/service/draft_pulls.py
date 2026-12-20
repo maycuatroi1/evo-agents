@@ -84,6 +84,15 @@ async def close_pull(app, token: str, owner: str, name: str, number: int, commen
     await pulls.update_pull(app, token, owner, name, number, state="closed")
 
 
+async def _default_only(app, token: str, owner: str, name: str, base: str | None) -> str:
+    real = (await pulls.repository(app, token, owner, name)).get("default_branch")
+    if not isinstance(real, str) or not real:
+        raise GitHubRefused(f"GitHub names no default branch of {owner}/{name}")
+    if base not in (None, real):
+        raise GitHubRefused(f"{base} is not the default branch of {owner}/{name}, which is {real}")
+    return real
+
+
 async def open_for(
     app,
     target: tuple[str, str],
@@ -95,12 +104,16 @@ async def open_for(
     base: str | None = None,
     defaults: tuple[str | None, ...] = (),
     draft: bool = True,
+    default_only: bool = False,
 ) -> Made:
     owner, name = target
 
     async def made(token: str) -> Made:
-        into = base or await pick_base(app, token, owner, name, head, defaults)
-        found = await pulls.find_pull(app, token, owner, name, branch)
+        if default_only:
+            into = await _default_only(app, token, owner, name, base)
+        else:
+            into = base or await pick_base(app, token, owner, name, head, defaults)
+        found = await pulls.find_pull(app, token, owner, name, branch, base=into if default_only else None)
         why = nothing_to_open(await compared(app, token, owner, name, into, head), branch, into)
         if why is not None:
             if found is not None:
