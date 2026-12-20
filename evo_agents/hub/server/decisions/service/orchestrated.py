@@ -7,16 +7,21 @@ import logging
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from evo_agents.hub import decision_asks
+from evo_agents.hub.credentials import requests as credential_requests
 from evo_agents.hub.runs import core as runs
 from evo_agents.hub.server import audit
 from evo_agents.hub.server.base.auditor import Auditor
-from evo_agents.hub.server.base.errors import Conflict, Unprocessable
+from evo_agents.hub.server.base.errors import Conflict, Forbidden, Unprocessable
+from evo_agents.hub.server.credentials.models.answers import Asked
+from evo_agents.hub.server.credentials.service import answers as credential_answers
 from evo_agents.hub.server.decisions import repository
 from evo_agents.hub.server.decisions.service import resume, twins
 from evo_agents.hub.server.decisions.service.answers import answer_message, answer_target, card_moved, chosen_option
 from evo_agents.hub.server.notifications.service.deliveries import decision_settled
 from evo_agents.hub.server.notifications.service.notifier import NOTIFIER
+from evo_agents.hub.server.project_registry.service.access import project_access
 from evo_agents.hub.server.runs.service.run_events import write_user_message
+from evo_agents.hub.server.security import Principal
 
 log = logging.getLogger("evo_agents.hub.server.decisions")
 
@@ -32,6 +37,19 @@ def words_of(handle: str, reason: str, text: str | None) -> str:
     return said + "\n\nThe owner may reverse this answer; if they do, you get their answer and how to undo this one."
 
 
+async def _lend_account(
+    conn: AsyncConnection, owner: Principal, hub, decision_id: int, run_id: int, request: dict, option: str
+) -> str:
+    if owner.user_id != hub.dispatched_by:
+        raise Forbidden(
+            f"run {run_id} of decision {decision_id} was dispatched by another member than {owner.login}: only the "
+            "member who dispatched it lends it their hub account; ask the owner"
+        )
+    access = await project_access(conn, owner, hub.name)
+    asked = Asked(option, None)
+    return await credential_answers.give(conn, owner, None, access, hub.name, decision_id, run_id, request, asked)
+
+
 async def answer_by_orchestrator(
     conn: AsyncConnection,
     decision_id: int,
@@ -40,6 +58,7 @@ async def answer_by_orchestrator(
     *,
     handle: str,
     orchestrator_run: int,
+    owner: Principal,
     option: str | None,
     text: str | None,
     reason: str,
@@ -63,6 +82,9 @@ async def answer_by_orchestrator(
         )
     hub = await repository.hub_row(conn, decision_id)
     words = words_of(handle, reason, text)
+    if row.credential_request is not None and option is not None and credential_requests.grants_account(option):
+        given = await _lend_account(conn, owner, hub, decision_id, run_id, row.credential_request, option)
+        words = credential_answers.with_sentence(words, given)
     await repository.answered(conn, decision_id, option=option, words=words, by=None, via=VIA)
     await repository.read_notification(conn, decision_id, hub.asked)
     await decision_settled(conn)

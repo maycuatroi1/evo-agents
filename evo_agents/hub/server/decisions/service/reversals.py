@@ -6,6 +6,7 @@ import logging
 
 from sqlalchemy.ext.asyncio import AsyncConnection
 
+from evo_agents.hub.credentials import requests as credential_requests
 from evo_agents.hub.runs import core as runs
 from evo_agents.hub.server import audit
 from evo_agents.hub.server.base.auditor import Auditor
@@ -18,6 +19,7 @@ from evo_agents.hub.server.decisions.service.reads import decision_view, visible
 from evo_agents.hub.server.notifications.service.notifier import NOTIFIER
 from evo_agents.hub.server.runs.models.run_events import FollowUpRefused
 from evo_agents.hub.server.runs.service import admin_acts, follow_ups
+from evo_agents.hub.server.runs.service.controls import stop_run_as_owner
 from evo_agents.hub.server.runs.service.dispatch import check_dispatcher
 
 log = logging.getLogger("evo_agents.hub.server.decisions")
@@ -37,6 +39,11 @@ def reversal_message(decision_id: int, row, chosen: dict | None, text: str | Non
     if text is not None:
         lines.append(text.strip() if chosen is not None else f"Their answer:\n{text.strip()}")
     return runs.clip("\n".join(lines), runs.MAX_MESSAGE_BYTES)
+
+
+def _takes_account_back(row, option: str | None) -> bool:
+    lent = row.answer_option is not None and credential_requests.grants_account(row.answer_option)
+    return row.credential_request is not None and lent and not (option and credential_requests.grants_account(option))
 
 
 def _checked(decision_id: int, row, body: ReverseIn) -> dict | None:
@@ -100,6 +107,8 @@ async def reverse(scope: Scope, decision_id: int, body: ReverseIn) -> Decision:
     text = reversal_message(decision_id, row, chosen, body.text, user.login)
     inbox_run, sent = await _deliver(conn, scope, decision_id, text, chosen)
     option = None if chosen is None else chosen["key"]
+    if _takes_account_back(row, option):
+        await stop_run_as_owner(conn, user, access, access.name, run_id, f"by=reversal:{decision_id}")
     await repository.answered(conn, decision_id, option=option, words=body.text, by=user.user_id)
     await repository.reversed_now(conn, decision_id)
     await repository.read_notification(conn, decision_id, user.user_id)

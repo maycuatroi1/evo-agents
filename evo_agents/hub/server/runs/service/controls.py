@@ -366,7 +366,6 @@ async def change_access(engine, user: Principal, project: str, run_id: int, body
     run_access.refuse_onward(user, True)
     async with engine.begin() as conn:
         access, row = await owned_run(conn, user, project, run_id, "change the access of")
-        plan_id, key = row[3], row[4]
         r = tables.runs
         now = bool((await conn.execute(select(r.c.as_owner).where(r.c.id == run_id))).scalar_one())
         if body.as_me == now:
@@ -374,20 +373,32 @@ async def change_access(engine, user: Principal, project: str, run_id: int, body
         if body.as_me:
             await let_run_as_owner(conn, user, access, project, run_id, "by=access")
         else:
-            await conn.execute(update(r).values(as_owner=False, as_owner_since=None).where(r.c.id == run_id))
-            ended = await run_access.end_access(conn, run_id)
-            done = run_target(project, plan_id, key, run_id) + f" by=access tokens={ended}"
-            await run_access.record(conn, user, access.project_id, done, granted=False)
-            for other in await _chain_to_let(conn, run_id, user.user_id, as_owner=True):
-                await conn.execute(update(r).values(as_owner=False, as_owner_since=None).where(r.c.id == other.id))
-                ended = await run_access.end_access(conn, other.id)
-                done = run_target(project, other.plan_id, other.step_key, other.id)
-                await run_access.record(
-                    conn, user, access.project_id, f"{done} by=access chain={run_id} tokens={ended}", granted=False
-                )
+            await stop_run_as_owner(conn, user, access, project, run_id, "by=access", lender=user.user_id)
         view = await run_view(conn, run_id)
     log.info("run access changed", extra={"run_id": run_id, "as_owner": body.as_me, "login": user.login})
     return view
+
+
+async def stop_run_as_owner(
+    conn: AsyncConnection, user: Principal, access, project: str, run_id: int, how: str, *, lender: int | None = None
+) -> bool:
+    r = tables.runs
+    found = select(r.c.as_owner, r.c.plan_id, r.c.step_key, r.c.dispatched_by).where(r.c.id == run_id)
+    row = (await conn.execute(found)).one()
+    others = await _chain_to_let(conn, run_id, row.dispatched_by if lender is None else lender, as_owner=True)
+    if row.as_owner:
+        await conn.execute(update(r).values(as_owner=False, as_owner_since=None).where(r.c.id == run_id))
+        ended = await run_access.end_access(conn, run_id)
+        done = run_target(project, row.plan_id, row.step_key, run_id) + f" {how} tokens={ended}"
+        await run_access.record(conn, user, access.project_id, done, granted=False)
+    for other in others:
+        await conn.execute(update(r).values(as_owner=False, as_owner_since=None).where(r.c.id == other.id))
+        ended = await run_access.end_access(conn, other.id)
+        done = run_target(project, other.plan_id, other.step_key, other.id)
+        await run_access.record(
+            conn, user, access.project_id, f"{done} {how} chain={run_id} tokens={ended}", granted=False
+        )
+    return row.as_owner or bool(others)
 
 
 async def let_run_as_owner(conn: AsyncConnection, user: Principal, access, project: str, run_id: int, how: str) -> bool:
