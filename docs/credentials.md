@@ -430,8 +430,11 @@ cooldown, rotation and the last usage a run reported (`last_usage`, `last_usage_
 (0 to 20, default 3) and the quota-pacing thresholds. A run of an agent in pool mode takes the policy of the agent's
 pool; a member's own accounts take the policy of the member's **Default pool** for the project, the row named
 `default:<login>` with `is_default` set, whose members are the owner's env secrets bound to the project; a member
-without one, and an agent's own accounts, take `DEFAULT_POLICY`. `account_policies` is still written alongside the
-Default pool so that the release before can read it; the hub no longer reads it.
+without one, and an agent's own accounts, take `DEFAULT_POLICY`. A Default pool is keyed by its owner, not by its name:
+the name follows the owner's current login (rewritten on each write of the policy and shown from the login), and
+`account_pools_name_key` holds admin pools alone, so a login that changed hands after a GitHub rename or a takeover
+never collides with its old holder's Default pool. `account_policies` is still written alongside the Default pool so
+that the release before can read it; the hub no longer reads it.
 
 The routes are the member's own, a hub admin included, and never carry a value:
 
@@ -799,11 +802,11 @@ by id, never by name or value.
 - API: `GET|POST /v1/projects/{p}/account-pools`, `GET|DELETE .../account-pools/{pool}`,
   `PUT .../account-pools/{pool}/accounts` (body `name`, optional `agent`), `DELETE .../accounts/{secret_id}` and
   `PUT /v1/projects/{p}/agents/{handle}/account-pool` (body `account_pool`, null to detach). Reading and changing need the
-  admin role on the project or on the hub, except for the caller's own Default pool (`default:<login>`, see the section
-  Accounts): `GET .../account-pools` lists it for any member, flagged `is_default` with `owner`, and its members are the
-  caller's accounts bound to the project. For an admin the list also holds one read-only pool per agent that has
-  accounts of its own, named `@HANDLE`, with a negative id, `agent` set and `DEFAULT_POLICY`. A `default:` name cannot
-  be created, deleted, attached or given members by hand (409).
+  admin role on the project or on the hub, except for the caller's own Default pool (`default:<login>` for a login of
+  up to 100 characters, see the section Accounts): `GET .../account-pools` lists it for any member, flagged `is_default`
+  with `owner`, and its members are the caller's accounts bound to the project. For an admin the list also holds one
+  read-only pool per agent that has accounts of its own, named `@HANDLE`, with a negative id, `agent` set and
+  `DEFAULT_POLICY`. A `default:` name cannot be created, deleted, attached or given members by hand (409).
 - CLI: `evo-agents hub account-pool list|show|create|delete|add|remove|policy` and `evo-agents hub agent account-pool HANDLE POOL`
   (`--none` detaches).
 - Policy: a pool has its own `strategy` (round-robin by default), `cooldown_seconds`, `failover`, `max_failovers` and

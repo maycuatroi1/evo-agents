@@ -100523,7 +100523,7 @@
               "required": true,
               "schema": {
                 "type": "string",
-                "pattern": "^(default:)?[A-Za-z0-9][A-Za-z0-9._-]{0,39}$",
+                "pattern": "^([A-Za-z0-9][A-Za-z0-9._-]{0,39}|default:[A-Za-z0-9][A-Za-z0-9_-]{0,99})$",
                 "description": "the pool's name, 1 to 40 characters; default:LOGIN names the caller's Default pool",
                 "title": "Pool"
               },
@@ -100617,7 +100617,7 @@
               "required": true,
               "schema": {
                 "type": "string",
-                "pattern": "^(default:)?[A-Za-z0-9][A-Za-z0-9._-]{0,39}$",
+                "pattern": "^([A-Za-z0-9][A-Za-z0-9._-]{0,39}|default:[A-Za-z0-9][A-Za-z0-9_-]{0,99})$",
                 "description": "the pool's name, 1 to 40 characters; default:LOGIN names the caller's Default pool",
                 "title": "Pool"
               },
@@ -100721,7 +100721,7 @@
               "required": true,
               "schema": {
                 "type": "string",
-                "pattern": "^(default:)?[A-Za-z0-9][A-Za-z0-9._-]{0,39}$",
+                "pattern": "^([A-Za-z0-9][A-Za-z0-9._-]{0,39}|default:[A-Za-z0-9][A-Za-z0-9_-]{0,99})$",
                 "description": "the pool's name, 1 to 40 characters; default:LOGIN names the caller's Default pool",
                 "title": "Pool"
               },
@@ -100810,7 +100810,7 @@
               "required": true,
               "schema": {
                 "type": "string",
-                "pattern": "^(default:)?[A-Za-z0-9][A-Za-z0-9._-]{0,39}$",
+                "pattern": "^([A-Za-z0-9][A-Za-z0-9._-]{0,39}|default:[A-Za-z0-9][A-Za-z0-9_-]{0,99})$",
                 "description": "the pool's name, 1 to 40 characters; default:LOGIN names the caller's Default pool",
                 "title": "Pool"
               },
@@ -100916,7 +100916,7 @@
               "required": true,
               "schema": {
                 "type": "string",
-                "pattern": "^(default:)?[A-Za-z0-9][A-Za-z0-9._-]{0,39}$",
+                "pattern": "^([A-Za-z0-9][A-Za-z0-9._-]{0,39}|default:[A-Za-z0-9][A-Za-z0-9_-]{0,99})$",
                 "description": "the pool's name, 1 to 40 characters; default:LOGIN names the caller's Default pool",
                 "title": "Pool"
               },
