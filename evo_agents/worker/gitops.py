@@ -591,7 +591,22 @@ def conflict_notice(run_id: int, repo: str, conflict: PushConflict) -> dict:
 
 
 async def changed_paths(cwd: Path, base: str) -> list[str]:
-    _, committed, _ = await RunGit(cwd).arun("diff", "--name-only", "--no-renames", "-z", base, "HEAD", check=False)
+    _, merges, _ = await RunGit(cwd).arun("log", "--merges", "--format=%P", f"{base}..HEAD", check=False)
+    merged_in = [f"^{parent}" for line in merges.splitlines() for parent in line.split()[1:]]
+    if merged_in:
+        _, committed, _ = await RunGit(cwd).arun(
+            "log",
+            "--no-merges",
+            "--format=",
+            "--name-only",
+            "--no-renames",
+            "-z",
+            f"{base}..HEAD",
+            *merged_in,
+            check=False,
+        )
+    else:
+        _, committed, _ = await RunGit(cwd).arun("diff", "--name-only", "--no-renames", "-z", base, "HEAD", check=False)
     _, status, _ = await RunGit(cwd).arun("status", "--porcelain=v1", "-z", "--untracked-files=all", "--no-renames")
     found = {path for path in committed.split("\0") if path}
     for entry in status.split("\0"):

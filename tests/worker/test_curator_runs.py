@@ -472,6 +472,27 @@ def test_curator_watch_reads_every_change_of_a_worktree(machine):  # noqa: F811
     assert ".evo-run" in done.stdout
 
 
+def test_curator_watch_leaves_out_commits_merged_in_from_main(machine):  # noqa: F811
+    path = machine.checkouts["alpha"]
+    base = machine.seeds["alpha"]
+    branch = git("branch", "--show-current", cwd=path)
+    git("checkout", "--quiet", "-b", "side", base, cwd=path)
+    (path / "from-main.txt").write_text("m\n", encoding="utf-8")
+    (path / ".github").mkdir()
+    (path / ".github" / "ci.yml").write_text("on: push\n", encoding="utf-8")
+    git("add", "-A", cwd=path)
+    git("commit", "--quiet", "-m", "main moves on", cwd=path)
+    git("checkout", "--quiet", branch, cwd=path)
+    (path / "own.txt").write_text("o\n", encoding="utf-8")
+    git("add", "own.txt", cwd=path)
+    git("commit", "--quiet", "-m", "the run's own commit", cwd=path)
+    git("merge", "--quiet", "--no-ff", "-m", "merge main", "side", cwd=path)
+    assert asyncio.run(gitops.changed_paths(path, base)) == ["own.txt"]
+    (path / ".github" / "ci.yml").write_text("on: pull_request\n", encoding="utf-8")
+    git("commit", "--quiet", "-am", "the run edits the merged file", cwd=path)
+    assert asyncio.run(gitops.changed_paths(path, base)) == [".github/ci.yml", "own.txt"]
+
+
 HOOK_FILES = (
     ".claude/cli-suggestions/_pending/test-db-setup.md",
     ".claude/skills/.learned/_pending/postgres-test-container-setup/SKILL.md",
