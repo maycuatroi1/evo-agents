@@ -12,13 +12,12 @@ from evo_agents.hub.worker import queue
 from tests.hub import pg
 
 
-def test_a_pull_request_fixes_the_curator_findings_it_says_it_fixes():
+def test_a_standalone_resolution_line_fixes_the_curator_findings_it_names():
     texts = [
-        "[Digital Worker] Fixes Curator findings #587/#588: an owner-ended run",
-        "Fixes Curator findings #527, #546, and #564.",
-        "Ops queue: one batch, closes Curator finding #563",
-        "resolved: curator finding #12 & #13",
-        "This is not a hack. Fixed Curator finding #20",
+        "Fixes Curator findings #587/#588",
+        "The run ended early.\n\nFixes Curator findings #527, #546, and #564.\nCloses: curator finding #563\n",
+        "resolved curator finding #12 & #13",
+        "This is not a hack.\r\n  Fixed Curator finding #20\r\n",
     ]
     assert finding_fixes.named(texts) == {12, 13, 20, 527, 546, 563, 564, 587, 588}
 
@@ -36,14 +35,25 @@ def test_a_pull_request_fixes_the_curator_findings_it_says_it_fixes():
         "Fixes Curator finding #7, still open",
         "Fixes Curator finding #7 in part",
         "Curator finding #7: shorter docs",
+        "[Digital Worker] Fixes Curator finding #7: shorter docs",
         "Ops queue: one batch (Curator finding #7)",
         "Unfixed Curator finding #7",
+        "How do I fix Curator finding #7?",
+        "> Fixes Curator finding #7",
+        "Example: `Fixes Curator finding #7`",
+        "`Fixes Curator finding #7`",
+        "To fix Curator finding #7, a later PR is needed.",
+        "Example:\n```\nFixes Curator finding #7\n```",
+        "~~~text\nFixes Curator finding #7\n~~~",
+        "Example:\n\n    Fixes Curator finding #7",
+        "\tFixes Curator finding #7",
+        "- Fixes Curator finding #7",
         "Fixes SRS finding #7",
         "Fixes proposal #51, finding #7",
         "Judge finding F7",
     ],
 )
-def test_a_mention_that_does_not_say_it_fixes_the_finding_fixes_nothing(text):
+def test_a_mention_that_is_not_a_standalone_resolution_line_fixes_nothing(text):
     assert finding_fixes.named([text, None]) == set()
 
 
@@ -175,19 +185,24 @@ def test_a_merged_pull_request_naming_a_finding_moves_it_out_of_open_with_its_li
     unknown = elsewhere + 1000
     fake = FakeGitHub(
         [
-            pull(11, f"Fixes Curator finding #{left['id']}: shorter docs"),
-            pull(12, f"Fixes Curator finding #{left['id']} again", merged=False),
-            pull(13, f"Fixes Curator finding #{left['id']} on a branch", base="release"),
-            pull(14, f'Revert "Fixes Curator finding #{left["id"]}"'),
+            pull(11, "Shorter docs", body=f"Fixes Curator finding #{left['id']}"),
+            pull(12, "Again", body=f"Fixes Curator finding #{left['id']}", merged=False),
+            pull(13, "On a branch", body=f"Fixes Curator finding #{left['id']}", base="release"),
+            pull(14, 'Revert "Shorter docs"', body=f"Fixes Curator finding #{left['id']}"),
             pull(15, "Mixed", body=f"Fixes Curator findings #{elsewhere}, #{unknown}"),
             pull(16, "Prompt rules", body="no finding named"),
-            pull(17, f"Closes Curator finding #{closed['id']}: pull first"),
-            pull(18, f"Fixes Curator finding #{left['id']} open", merged=False, state="open"),
+            pull(17, "Pull first", body=f"Closes Curator finding #{closed['id']}"),
+            pull(18, "Open", body=f"Fixes Curator finding #{left['id']}", merged=False, state="open"),
             pull(19, f"Does not fix Curator finding #{left['id']}", body=f"Curator finding #{left['id']} remains open"),
             pull(20, "Docs", body=f"Follow-up for Curator finding #{left['id']}, still open"),
+            pull(
+                21,
+                f"Fixes Curator finding #{left['id']}: quoted",
+                body=f"> Fixes Curator finding #{left['id']}\n```\nFixes Curator finding #{left['id']}\n```",
+            ),
         ],
         {
-            16: [f"Keep the docs short, fixes Curator finding #{left['id']}"],
+            16: [f"Keep the docs short\n\nFixes Curator finding #{left['id']}"],
             20: [f"Partially fixes Curator finding #{left['id']}"],
         },
     )
