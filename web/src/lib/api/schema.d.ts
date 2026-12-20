@@ -11915,6 +11915,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/worker/runs/{run_id}/pull": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Pull
+         * @description A step of a plan run this worker holds needs the run's own branch of a repo merged into its default branch: the
+         *     hub opens the branch's pull request, or finds the one open, and the run waits for its merge (a decision of
+         *     category wait that the merge answers). No pull request, and no wait, when the branch has nothing its base lacks.
+         */
+        post: operations["pull_v1_worker_runs__run_id__pull_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/worker/runs/{run_id}/browser-profile": {
         parameters: {
             query?: never;
@@ -39218,6 +39240,57 @@ export interface components {
              * @description that step's status as the plan holds it
              */
             current_status: string | null;
+        };
+        /** PlanPull */
+        PlanPull: {
+            /** Repo */
+            repo: string;
+            /** Branch */
+            branch: string;
+            /**
+             * Base
+             * @description the branch the pull request merges into
+             */
+            base?: string | null;
+            /** Url */
+            url?: string | null;
+            /** Number */
+            number?: number | null;
+            /**
+             * Head Sha
+             * @description the commit of the branch on GitHub the pull request shows
+             */
+            head_sha?: string | null;
+            /**
+             * Opened
+             * @description the hub opened it now; false when it was open already
+             */
+            opened: boolean;
+            /**
+             * Nothing
+             * @description why there is no pull request to merge, such as the branch is in its base already
+             */
+            nothing?: string | null;
+            /** @description the wait of the run that the merge of the pull request wakes */
+            wait?: components["schemas"]["Decision"] | null;
+        };
+        /** PlanPullIn */
+        PlanPullIn: {
+            /**
+             * Repo
+             * @description the run's repo of the branch
+             */
+            repo: string;
+            /**
+             * Step Key
+             * @description the step that needs the branch merged
+             */
+            step_key: string;
+            /**
+             * Reason
+             * @description what the step does once the branch is merged, for the owner
+             */
+            reason?: string | null;
         };
         /** PlanPut */
         PlanPut: {
@@ -103976,6 +104049,86 @@ export interface operations {
             };
             /** @description Unprocessable Entity */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    pull_v1_worker_runs__run_id__pull_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlanPullIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanPull"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };
