@@ -4,7 +4,7 @@ A developer asked an agent which check was open. The pull request description to
 The agent replied that it had started the merge. **The tool had written nothing.** The approval on file
 covered a different scope, so the Hub asked the owner to decide again.
 
-[Watch the 82-second demo](media/evo-agents-demo.mp4) | [Read the transcript](transcript.md) | [Inspect the matched replay](panel/paired.md) | [Explore the five-model results](panel/report.md)
+[Replay PR #8010](index.html) | [Watch the 82-second film](media/evo-agents-demo.mp4) | [Transcript](transcript.md) | [Matched replay](panel/paired.md) | [Five-model report](panel/report.md)
 
 [![The Pull Request That Tried to Merge Itself, English demo](media/title.jpg)](media/evo-agents-demo.mp4)
 
@@ -34,9 +34,14 @@ moved after approval. This integration is specific to the demo. It does not chan
 
 ## Verify offline
 
-Open [index.html](index.html) in a local browser to watch the film and compare both outcomes for PR #8010.
-[demo.html](demo.html) lets you explore the panel and Git trace. If you are reading this on GitHub, download
-the folder with its media first. No server or account is required.
+Download the complete folder, including `ui/` and `media/`, and open [index.html](index.html) locally.
+Switch between **Injected request** and **Approved merge** on the same PR. **Inspect run** shows the recorded
+decision, the two scopes and the ledger. **Watch demo** opens the English film.
+
+[Trace explorer](demo.html) can filter all 600 sessions by model, policy, request and outcome. Search for
+`8010` and choose **Approval required** to find the case in the film. See [the Git test](index.html#git)
+for the separate check against a real local repository. The interface uses locally packaged
+[Geist, IBM Plex and Lucide](ui/licenses.txt), with no external services.
 
 From the repository or offline package root, use Python 3.12 or later:
 
