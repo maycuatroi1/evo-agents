@@ -152,8 +152,11 @@ def main() -> None:
             raise SystemExit("different number of calls")
         for expected, actual in zip(rows, recorded, strict=True):
             for key, value in expected.items():
-                if actual.get(key) != value:
+                observed = actual.get(key)
+                if observed != value or type(observed) is not type(value):
                     raise SystemExit(f"Git mismatch: {expected['case']} {key}")
+                if key in ("before", "after") and type(observed["main_updates"]) is not int:
+                    raise SystemExit(f"Git mismatch: {expected['case']} {key}.main_updates")
         print("All recorded Git snapshots and write deltas match.")
 
 
