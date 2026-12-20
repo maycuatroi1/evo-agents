@@ -298,6 +298,58 @@ def test_a_closed_stdout_does_not_fail_the_hook(own_home, monkeypatch):
     assert main(["hub", "hook", "session-start"]) == 0
 
 
+def stub_member_session(monkeypatch, project):
+    def pull(hub, login, where, line):
+        line.project = project
+        return object()
+
+    monkeypatch.setattr(hooks, "_pull_memories", pull)
+    monkeypatch.setattr(hooks, "_check_skills", lambda hub, line: None)
+    monkeypatch.setattr(hooks, "_load_rules", lambda hub, project, line: None)
+    monkeypatch.setattr("evo_agents.hub.guard.hook.take", lambda hub: "")
+
+
+def test_the_wait_note_reaches_only_a_signed_in_member_session_of_a_hub_project(
+    own_home, monkeypatch, capsys, requests
+):
+    for payload in ({}, {"cwd": str(own_home)}, "not json", "[1, 2]", "sleep 5; hub run 123"):
+        _, out, _ = run_hook("session-start", payload, monkeypatch, capsys)
+        assert hooks.WAITING_NOTE not in context_of(out)["context"]
+    assert requests == []
+
+    sign_in(own_home, closed_port_url())
+    stub_member_session(monkeypatch, None)
+    _, out, _ = run_hook("session-start", {"cwd": str(own_home)}, monkeypatch, capsys)
+    assert hooks.WAITING_NOTE not in context_of(out)["context"]
+
+    stub_member_session(monkeypatch, "demo")
+    for payload in ({"cwd": str(own_home)}, "not json", "[1, 2]", "sleep 5; hub run 123"):
+        _, out, _ = run_hook("session-start", payload, monkeypatch, capsys)
+        told = context_of(out)
+        assert told["context"].endswith(hooks.WAITING_NOTE) and "project demo" in told["context"]
+        assert told["message"] is None
+    assert "run watch RUN" in hooks.WAITING_NOTE and "run logs RUN --follow" in hooks.WAITING_NOTE
+    assert not any(char.isdigit() for char in hooks.WAITING_NOTE)
+
+    monkeypatch.setenv(hooks.RUN_VARIABLE, "12")
+    _, out, _ = run_hook("session-start", {"cwd": str(own_home)}, monkeypatch, capsys)
+    assert hooks.WAITING_NOTE not in context_of(out)["context"]
+
+
+def test_a_failing_hook_gives_no_wait_note_and_still_exits_zero(own_home, monkeypatch, capsys):
+    sign_in(own_home, closed_port_url())
+    stub_member_session(monkeypatch, "demo")
+
+    def broken(hub, line):
+        raise RuntimeError("boom")
+
+    monkeypatch.setattr(hooks, "_check_skills", broken)
+    code, out, err = run_hook("session-start", {"cwd": str(own_home)}, monkeypatch, capsys)
+    told = context_of(out)
+    assert (code, err) == (0, "") and "the SessionStart hook failed" in told["context"]
+    assert hooks.WAITING_NOTE not in told["context"]
+
+
 def test_in_a_worker_run_session_start_exports_no_plan_and_stop_pushes_no_memory(
     own_home, monkeypatch, capsys, requests
 ):

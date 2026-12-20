@@ -167,6 +167,7 @@ class Line:
     parts: list[str] = field(default_factory=list)
     trouble: bool = False
     rules: str = ""
+    waiting: str = ""
 
     def add(self, part: str, trouble: bool = False) -> None:
         self.parts.append(part)
@@ -179,7 +180,7 @@ class Line:
         return one_line(f"{head}: {'; '.join(self.parts)}." if self.parts else f"{head}.")
 
     def context(self) -> str:
-        return self.text() + (f"\n\n{self.rules}" if self.rules else "")
+        return "\n\n".join(part for part in (self.text(), self.rules, self.waiting) if part)
 
 
 def _ends_the_run(exc: BaseException) -> bool:
@@ -294,6 +295,13 @@ RULES_INTRO = (
 )
 
 
+WAITING_NOTE = (
+    "To wait on a hub run from this session, start `evo-agents hub run watch RUN` in the background "
+    "(run_in_background: true): it exits when the run, a decision of the project or a plan step changes. "
+    "`evo-agents hub run logs RUN --follow` shows its live log until it ends. Do not poll with sleep."
+)
+
+
 def _load_rules(hub: Hub, project: str | None, line: Line) -> None:
     from evo_agents.hub import rules
     from evo_agents.hub.api.routes import query_string
@@ -368,6 +376,8 @@ def session_start(payload: dict, line: Line) -> None:
         )
         return
     state.mark_up(hub.url)
+    if run_id is None and line.project:
+        line.waiting = WAITING_NOTE
     places = getattr(sync, "places", None)
     deadline = min(time.monotonic() + SWEEP_SECONDS, started + BUDGETS["session-start"] - SWEEP_MARGIN_SECONDS)
     if run_id is None and places is not None:
