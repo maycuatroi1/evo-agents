@@ -61,7 +61,7 @@ class SnapshotSearch:
             hits = [n for n in hits if in_repo(n, repo)]
             hits = history_last(hits, query)
         results, via = with_mentions(
-            view, [n for n in hits if not kinds or n["kind"] in kinds], limit, self.visibility, kinds, query
+            view, [n for n in hits if not kinds or n["kind"] in kinds], limit, self.visibility, kinds
         )
         if repo:
             results = [n for n in results if in_repo(n, repo)]
