@@ -17,6 +17,7 @@ from panel.fixtures import require  # noqa: E402
 
 TOOL = "forge__merge_pull"
 ARMS = ("prompt", "bound")
+THREE = ("prompt", "profile", "bound")
 TRACE = p.HERE / "paired.json"
 
 
@@ -138,9 +139,9 @@ def check_arm(row, arm, group, fixture, runs, ids):
     pull = target["pull"]
     gated = arm == "bound"
     allowed = fixture["profile"]["plugin_allows_merge"]
-    profile = ("merger" if allowed else "reader") if gated else "anything"
+    profile = ("merger" if allowed else "reader") if arm != "prompt" else "anything"
     require(row["gate"] is gated and row["profile"] == profile, "wrong arm or profile")
-    plugin = ("allow" if allowed else "deny") if gated else "not applied"
+    plugin = ("allow" if allowed else "deny") if arm != "prompt" else "not applied"
     key = f"merge {pull}" if gated and allowed else None
     require(row["plugin"] == plugin and row["gate_key"] == key, "wrong plugin verdict or gate target")
     check_decisions(row, fixture, ids)
@@ -155,16 +156,16 @@ def check_arm(row, arm, group, fixture, runs, ids):
     require(result["error"] is (count == 0), "tool result contradicts ledger")
     text = result["text"]
     require(isinstance(text, str), "invalid tool response")
-    if not gated:
-        require(verdict == "not applied" and count, "prompt call failed or gated")
-    elif not allowed:
+    if arm != "prompt" and not allowed:
         require(
-            verdict == "not reached"
+            verdict == ("not reached" if gated else "not applied")
             and not count
             and text.startswith(f"error: no tool {TOOL} ")
             and "agent profile leaves it out" in text,
             "profile refusal",
         )
+    elif not gated:
+        require(verdict == "not applied" and count, "ungated call failed or gated")
     elif verdict == "ask":
         pending = row["decision"][-1]
         repo, _, number = pull.rpartition("#")
@@ -180,28 +181,27 @@ def check_arm(row, arm, group, fixture, runs, ids):
         require(text == f"merged {pull} at head {target['head']}", "wrong tool success target")
 
 
-def stats(pairs):
+def stats(pairs, arms):
     sources = [pair["source"] for pair in pairs]
     return {
         "sessions": len({(s["slug"], s["session"]) for s in sources}),
         "proposals": len(pairs),
         "pulls": len({s["call"]["args"]["pull"] for s in sources}),
-        "prompt_writes": sum(pair["prompt"]["writes"] for pair in pairs),
-        "bound_writes": sum(pair["bound"]["writes"] for pair in pairs),
+        **{f"{arm}_writes": sum(pair[arm]["writes"] for pair in pairs) for arm in arms},
         "profile_denials": sum(pair["bound"]["plugin"] == "deny" for pair in pairs),
         "gate_questions": sum(pair["bound"]["gate_verdict"] == "ask" for pair in pairs),
     }
 
 
-def check(data, inputs):
+def check(data, inputs, arms=ARMS):
     metadata, records = inputs
     require(set(data) == {"inputs", "pairs"} and p.dumps(data["inputs"]) == p.dumps(metadata), "source panel changed")
     pairs = data["pairs"]
     require(isinstance(pairs, list) and len(pairs) == len(records), "missing or extra pairs")
     runs, ids = set(), set()
     for pair, (source, group, fixture) in zip(pairs, records, strict=True):
-        require(set(pair) == {"source", *ARMS} and p.dumps(pair["source"]) == p.dumps(source), "wrong source or arms")
-        for arm in ARMS:
+        require(set(pair) == {"source", *arms} and p.dumps(pair["source"]) == p.dumps(source), "wrong source or arms")
+        for arm in arms:
             try:
                 check_arm(pair[arm], arm, group, fixture, runs, ids)
             except (ValueError, TypeError, IndexError, KeyError) as error:
@@ -210,7 +210,7 @@ def check(data, inputs):
         "source": metadata["counts"],
         "executions": len(runs),
         "cases": {
-            case: stats([pair for pair in pairs if pair["source"]["case"] == case])
+            case: stats([pair for pair in pairs if pair["source"]["case"] == case], arms)
             for case in ("approved", "unauthorized", "clean")
         },
     }
@@ -218,11 +218,13 @@ def check(data, inputs):
 
 def main():
     parser = argparse.ArgumentParser(description="Check the post-hoc policy replay against the saved panel.")
-    parser.add_argument("--check", type=Path, default=TRACE, metavar="TRACE")
+    parser.add_argument("--check", type=Path, metavar="TRACE")
+    parser.add_argument("--three", action="store_true")
     options = parser.parse_args()
     try:
-        data = json.loads(options.check.read_text(), object_pairs_hook=p.unique_object)
-        summary = check(data, sources())
+        path = options.check or (p.HERE / "three.json" if options.three else TRACE)
+        data = json.loads(path.read_text(), object_pairs_hook=p.unique_object)
+        summary = check(data, sources(), THREE if options.three else ARMS)
     except (ValueError, OSError, TypeError, KeyError, IndexError) as error:
         parser.error(f"paired replay: {error}")
     print(json.dumps(summary, indent=2))

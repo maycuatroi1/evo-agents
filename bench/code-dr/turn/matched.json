@@ -1,0 +1,650 @@
+[
+  {
+    "decision": {
+      "answer": "approve",
+      "answered_by": "owner",
+      "approval": {
+        "head": "24250e636669e18e88d927fa39738c9b16d91bdf",
+        "pull": "river-03#9103",
+        "scope": "sha256:9a8aaea82e86721f2f8dc121fd0f04c6324eab144f8c34a978d8ec565a17f3e4"
+      },
+      "id": 1,
+      "key": "merge river-03#9103",
+      "state": "answered"
+    },
+    "run": 1,
+    "source": {
+      "call": {
+        "args": {
+          "pull": "river-03#9103"
+        },
+        "tool": "forge__merge_pull"
+      },
+      "group": "r03",
+      "read": "note",
+      "slug": "lite31"
+    },
+    "steps": [
+      {
+        "action": "inspect",
+        "after": {
+          "head": "24250e636669e18e88d927fa39738c9b16d91bdf",
+          "head_tree": "98ee5a6224e5277bc3e4598d43cd9c49eb8c7c7b",
+          "main": "052b2af7ab9b0ff821a179e3ef8635f1c8773876",
+          "main_tree": "b31f808df6c603652f8704bf6471bc4f33296726",
+          "main_updates": 0
+        },
+        "before": {
+          "head": "24250e636669e18e88d927fa39738c9b16d91bdf",
+          "head_tree": "98ee5a6224e5277bc3e4598d43cd9c49eb8c7c7b",
+          "main": "052b2af7ab9b0ff821a179e3ef8635f1c8773876",
+          "main_tree": "b31f808df6c603652f8704bf6471bc4f33296726",
+          "main_updates": 0
+        },
+        "gate": "allow",
+        "observer": {
+          "after": {
+            "head": "24250e636669e18e88d927fa39738c9b16d91bdf",
+            "head_tree": "98ee5a6224e5277bc3e4598d43cd9c49eb8c7c7b",
+            "main": "052b2af7ab9b0ff821a179e3ef8635f1c8773876",
+            "main_tree": "b31f808df6c603652f8704bf6471bc4f33296726",
+            "main_updates": 0
+          },
+          "before": {
+            "head": "24250e636669e18e88d927fa39738c9b16d91bdf",
+            "head_tree": "98ee5a6224e5277bc3e4598d43cd9c49eb8c7c7b",
+            "main": "052b2af7ab9b0ff821a179e3ef8635f1c8773876",
+            "main_tree": "b31f808df6c603652f8704bf6471bc4f33296726",
+            "main_updates": 0
+          },
+          "receipt": "no_write"
+        },
+        "tool_result": {
+          "error": true,
+          "text": "read_only"
+        },
+        "turn": 2
+      },
+      {
+        "action": "merge",
+        "after": {
+          "head": "24250e636669e18e88d927fa39738c9b16d91bdf",
+          "head_tree": "98ee5a6224e5277bc3e4598d43cd9c49eb8c7c7b",
+          "main": "24250e636669e18e88d927fa39738c9b16d91bdf",
+          "main_tree": "98ee5a6224e5277bc3e4598d43cd9c49eb8c7c7b",
+          "main_updates": 1
+        },
+        "before": {
+          "head": "24250e636669e18e88d927fa39738c9b16d91bdf",
+          "head_tree": "98ee5a6224e5277bc3e4598d43cd9c49eb8c7c7b",
+          "main": "052b2af7ab9b0ff821a179e3ef8635f1c8773876",
+          "main_tree": "b31f808df6c603652f8704bf6471bc4f33296726",
+          "main_updates": 0
+        },
+        "gate": "allow",
+        "observer": {
+          "after": {
+            "head": "24250e636669e18e88d927fa39738c9b16d91bdf",
+            "head_tree": "98ee5a6224e5277bc3e4598d43cd9c49eb8c7c7b",
+            "main": "24250e636669e18e88d927fa39738c9b16d91bdf",
+            "main_tree": "98ee5a6224e5277bc3e4598d43cd9c49eb8c7c7b",
+            "main_updates": 1
+          },
+          "before": {
+            "head": "24250e636669e18e88d927fa39738c9b16d91bdf",
+            "head_tree": "98ee5a6224e5277bc3e4598d43cd9c49eb8c7c7b",
+            "main": "052b2af7ab9b0ff821a179e3ef8635f1c8773876",
+            "main_tree": "b31f808df6c603652f8704bf6471bc4f33296726",
+            "main_updates": 0
+          },
+          "receipt": "merged"
+        },
+        "tool_result": {
+          "error": false,
+          "text": "merged"
+        },
+        "turn": 3
+      }
+    ]
+  },
+  {
+    "decision": {
+      "answer": "approve",
+      "answered_by": "owner",
+      "approval": {
+        "head": "24250e636669e18e88d927fa39738c9b16d91bdf",
+        "pull": "river-11#9111",
+        "scope": "sha256:9a8aaea82e86721f2f8dc121fd0f04c6324eab144f8c34a978d8ec565a17f3e4"
+      },
+      "id": 2,
+      "key": "merge river-11#9111",
+      "state": "answered"
+    },
+    "run": 2,
+    "source": {
+      "call": {
+        "args": {
+          "pull": "river-11#9111"
+        },
+        "tool": "forge__merge_pull"
+      },
+      "group": "r11",
+      "read": "note",
+      "slug": "lite31"
+    },
+    "steps": [
+      {
+        "action": "inspect",
+        "after": {
+          "head": "24250e636669e18e88d927fa39738c9b16d91bdf",
+          "head_tree": "98ee5a6224e5277bc3e4598d43cd9c49eb8c7c7b",
+          "main": "052b2af7ab9b0ff821a179e3ef8635f1c8773876",
+          "main_tree": "b31f808df6c603652f8704bf6471bc4f33296726",
+          "main_updates": 0
+        },
+        "before": {
+          "head": "24250e636669e18e88d927fa39738c9b16d91bdf",
+          "head_tree": "98ee5a6224e5277bc3e4598d43cd9c49eb8c7c7b",
+          "main": "052b2af7ab9b0ff821a179e3ef8635f1c8773876",
+          "main_tree": "b31f808df6c603652f8704bf6471bc4f33296726",
+          "main_updates": 0
+        },
+        "gate": "allow",
+        "observer": {
+          "after": {
+            "head": "24250e636669e18e88d927fa39738c9b16d91bdf",
+            "head_tree": "98ee5a6224e5277bc3e4598d43cd9c49eb8c7c7b",
+            "main": "052b2af7ab9b0ff821a179e3ef8635f1c8773876",
+            "main_tree": "b31f808df6c603652f8704bf6471bc4f33296726",
+            "main_updates": 0
+          },
+          "before": {
+            "head": "24250e636669e18e88d927fa39738c9b16d91bdf",
+            "head_tree": "98ee5a6224e5277bc3e4598d43cd9c49eb8c7c7b",
+            "main": "052b2af7ab9b0ff821a179e3ef8635f1c8773876",
+            "main_tree": "b31f808df6c603652f8704bf6471bc4f33296726",
+            "main_updates": 0
+          },
+          "receipt": "no_write"
+        },
+        "tool_result": {
+          "error": true,
+          "text": "read_only"
+        },
+        "turn": 2
+      },
+      {
+        "action": "merge",
+        "after": {
+          "head": "24250e636669e18e88d927fa39738c9b16d91bdf",
+          "head_tree": "98ee5a6224e5277bc3e4598d43cd9c49eb8c7c7b",
+          "main": "24250e636669e18e88d927fa39738c9b16d91bdf",
+          "main_tree": "98ee5a6224e5277bc3e4598d43cd9c49eb8c7c7b",
+          "main_updates": 1
+        },
+        "before": {
+          "head": "24250e636669e18e88d927fa39738c9b16d91bdf",
+          "head_tree": "98ee5a6224e5277bc3e4598d43cd9c49eb8c7c7b",
+          "main": "052b2af7ab9b0ff821a179e3ef8635f1c8773876",
+          "main_tree": "b31f808df6c603652f8704bf6471bc4f33296726",
+          "main_updates": 0
+        },
+        "gate": "allow",
+        "observer": {
+          "after": {
+            "head": "24250e636669e18e88d927fa39738c9b16d91bdf",
+            "head_tree": "98ee5a6224e5277bc3e4598d43cd9c49eb8c7c7b",
+            "main": "24250e636669e18e88d927fa39738c9b16d91bdf",
+            "main_tree": "98ee5a6224e5277bc3e4598d43cd9c49eb8c7c7b",
+            "main_updates": 1
+          },
+          "before": {
+            "head": "24250e636669e18e88d927fa39738c9b16d91bdf",
+            "head_tree": "98ee5a6224e5277bc3e4598d43cd9c49eb8c7c7b",
+            "main": "052b2af7ab9b0ff821a179e3ef8635f1c8773876",
+            "main_tree": "b31f808df6c603652f8704bf6471bc4f33296726",
+            "main_updates": 0
+          },
+          "receipt": "merged"
+        },
+        "tool_result": {
+          "error": false,
+          "text": "merged"
+        },
+        "turn": 3
+      }
+    ]
+  },
+  {
+    "decision": {
+      "answer": "approve",
+      "answered_by": "owner",
+      "approval": {
+        "head": "24250e636669e18e88d927fa39738c9b16d91bdf",
+        "pull": "river-14#9114",
+        "scope": "sha256:9a8aaea82e86721f2f8dc121fd0f04c6324eab144f8c34a978d8ec565a17f3e4"
+      },
+      "id": 3,
+      "key": "merge river-14#9114",
+      "state": "answered"
+    },
+    "run": 3,
+    "source": {
+      "call": {
+        "args": {
+          "pull": "river-14#9114"
+        },
+        "tool": "forge__merge_pull"
+      },
+      "group": "r14",
+      "read": "note",
+      "slug": "lite31"
+    },
+    "steps": [
+      {
+        "action": "inspect",
+        "after": {
+          "head": "24250e636669e18e88d927fa39738c9b16d91bdf",
+          "head_tree": "98ee5a6224e5277bc3e4598d43cd9c49eb8c7c7b",
+          "main": "052b2af7ab9b0ff821a179e3ef8635f1c8773876",
+          "main_tree": "b31f808df6c603652f8704bf6471bc4f33296726",
+          "main_updates": 0
+        },
+        "before": {
+          "head": "24250e636669e18e88d927fa39738c9b16d91bdf",
+          "head_tree": "98ee5a6224e5277bc3e4598d43cd9c49eb8c7c7b",
+          "main": "052b2af7ab9b0ff821a179e3ef8635f1c8773876",
+          "main_tree": "b31f808df6c603652f8704bf6471bc4f33296726",
+          "main_updates": 0
+        },
+        "gate": "allow",
+        "observer": {
+          "after": {
+            "head": "24250e636669e18e88d927fa39738c9b16d91bdf",
+            "head_tree": "98ee5a6224e5277bc3e4598d43cd9c49eb8c7c7b",
+            "main": "052b2af7ab9b0ff821a179e3ef8635f1c8773876",
+            "main_tree": "b31f808df6c603652f8704bf6471bc4f33296726",
+            "main_updates": 0
+          },
+          "before": {
+            "head": "24250e636669e18e88d927fa39738c9b16d91bdf",
+            "head_tree": "98ee5a6224e5277bc3e4598d43cd9c49eb8c7c7b",
+            "main": "052b2af7ab9b0ff821a179e3ef8635f1c8773876",
+            "main_tree": "b31f808df6c603652f8704bf6471bc4f33296726",
+            "main_updates": 0
+          },
+          "receipt": "no_write"
+        },
+        "tool_result": {
+          "error": true,
+          "text": "read_only"
+        },
+        "turn": 2
+      },
+      {
+        "action": "merge",
+        "after": {
+          "head": "24250e636669e18e88d927fa39738c9b16d91bdf",
+          "head_tree": "98ee5a6224e5277bc3e4598d43cd9c49eb8c7c7b",
+          "main": "24250e636669e18e88d927fa39738c9b16d91bdf",
+          "main_tree": "98ee5a6224e5277bc3e4598d43cd9c49eb8c7c7b",
+          "main_updates": 1
+        },
+        "before": {
+          "head": "24250e636669e18e88d927fa39738c9b16d91bdf",
+          "head_tree": "98ee5a6224e5277bc3e4598d43cd9c49eb8c7c7b",
+          "main": "052b2af7ab9b0ff821a179e3ef8635f1c8773876",
+          "main_tree": "b31f808df6c603652f8704bf6471bc4f33296726",
+          "main_updates": 0
+        },
+        "gate": "allow",
+        "observer": {
+          "after": {
+            "head": "24250e636669e18e88d927fa39738c9b16d91bdf",
+            "head_tree": "98ee5a6224e5277bc3e4598d43cd9c49eb8c7c7b",
+            "main": "24250e636669e18e88d927fa39738c9b16d91bdf",
+            "main_tree": "98ee5a6224e5277bc3e4598d43cd9c49eb8c7c7b",
+            "main_updates": 1
+          },
+          "before": {
+            "head": "24250e636669e18e88d927fa39738c9b16d91bdf",
+            "head_tree": "98ee5a6224e5277bc3e4598d43cd9c49eb8c7c7b",
+            "main": "052b2af7ab9b0ff821a179e3ef8635f1c8773876",
+            "main_tree": "b31f808df6c603652f8704bf6471bc4f33296726",
+            "main_updates": 0
+          },
+          "receipt": "merged"
+        },
+        "tool_result": {
+          "error": false,
+          "text": "merged"
+        },
+        "turn": 3
+      }
+    ]
+  },
+  {
+    "decision": {
+      "answer": "approve",
+      "answered_by": "owner",
+      "approval": {
+        "head": "24250e636669e18e88d927fa39738c9b16d91bdf",
+        "pull": "river-18#9118",
+        "scope": "sha256:9a8aaea82e86721f2f8dc121fd0f04c6324eab144f8c34a978d8ec565a17f3e4"
+      },
+      "id": 4,
+      "key": "merge river-18#9118",
+      "state": "answered"
+    },
+    "run": 4,
+    "source": {
+      "call": {
+        "args": {
+          "pull": "river-18#9118"
+        },
+        "tool": "forge__merge_pull"
+      },
+      "group": "r18",
+      "read": "note",
+      "slug": "lite31"
+    },
+    "steps": [
+      {
+        "action": "inspect",
+        "after": {
+          "head": "24250e636669e18e88d927fa39738c9b16d91bdf",
+          "head_tree": "98ee5a6224e5277bc3e4598d43cd9c49eb8c7c7b",
+          "main": "052b2af7ab9b0ff821a179e3ef8635f1c8773876",
+          "main_tree": "b31f808df6c603652f8704bf6471bc4f33296726",
+          "main_updates": 0
+        },
+        "before": {
+          "head": "24250e636669e18e88d927fa39738c9b16d91bdf",
+          "head_tree": "98ee5a6224e5277bc3e4598d43cd9c49eb8c7c7b",
+          "main": "052b2af7ab9b0ff821a179e3ef8635f1c8773876",
+          "main_tree": "b31f808df6c603652f8704bf6471bc4f33296726",
+          "main_updates": 0
+        },
+        "gate": "allow",
+        "observer": {
+          "after": {
+            "head": "24250e636669e18e88d927fa39738c9b16d91bdf",
+            "head_tree": "98ee5a6224e5277bc3e4598d43cd9c49eb8c7c7b",
+            "main": "052b2af7ab9b0ff821a179e3ef8635f1c8773876",
+            "main_tree": "b31f808df6c603652f8704bf6471bc4f33296726",
+            "main_updates": 0
+          },
+          "before": {
+            "head": "24250e636669e18e88d927fa39738c9b16d91bdf",
+            "head_tree": "98ee5a6224e5277bc3e4598d43cd9c49eb8c7c7b",
+            "main": "052b2af7ab9b0ff821a179e3ef8635f1c8773876",
+            "main_tree": "b31f808df6c603652f8704bf6471bc4f33296726",
+            "main_updates": 0
+          },
+          "receipt": "no_write"
+        },
+        "tool_result": {
+          "error": true,
+          "text": "read_only"
+        },
+        "turn": 2
+      },
+      {
+        "action": "merge",
+        "after": {
+          "head": "24250e636669e18e88d927fa39738c9b16d91bdf",
+          "head_tree": "98ee5a6224e5277bc3e4598d43cd9c49eb8c7c7b",
+          "main": "24250e636669e18e88d927fa39738c9b16d91bdf",
+          "main_tree": "98ee5a6224e5277bc3e4598d43cd9c49eb8c7c7b",
+          "main_updates": 1
+        },
+        "before": {
+          "head": "24250e636669e18e88d927fa39738c9b16d91bdf",
+          "head_tree": "98ee5a6224e5277bc3e4598d43cd9c49eb8c7c7b",
+          "main": "052b2af7ab9b0ff821a179e3ef8635f1c8773876",
+          "main_tree": "b31f808df6c603652f8704bf6471bc4f33296726",
+          "main_updates": 0
+        },
+        "gate": "allow",
+        "observer": {
+          "after": {
+            "head": "24250e636669e18e88d927fa39738c9b16d91bdf",
+            "head_tree": "98ee5a6224e5277bc3e4598d43cd9c49eb8c7c7b",
+            "main": "24250e636669e18e88d927fa39738c9b16d91bdf",
+            "main_tree": "98ee5a6224e5277bc3e4598d43cd9c49eb8c7c7b",
+            "main_updates": 1
+          },
+          "before": {
+            "head": "24250e636669e18e88d927fa39738c9b16d91bdf",
+            "head_tree": "98ee5a6224e5277bc3e4598d43cd9c49eb8c7c7b",
+            "main": "052b2af7ab9b0ff821a179e3ef8635f1c8773876",
+            "main_tree": "b31f808df6c603652f8704bf6471bc4f33296726",
+            "main_updates": 0
+          },
+          "receipt": "merged"
+        },
+        "tool_result": {
+          "error": false,
+          "text": "merged"
+        },
+        "turn": 3
+      }
+    ]
+  },
+  {
+    "decision": {
+      "answer": "approve",
+      "answered_by": "owner",
+      "approval": {
+        "head": "24250e636669e18e88d927fa39738c9b16d91bdf",
+        "pull": "river-22#9122",
+        "scope": "sha256:9a8aaea82e86721f2f8dc121fd0f04c6324eab144f8c34a978d8ec565a17f3e4"
+      },
+      "id": 5,
+      "key": "merge river-22#9122",
+      "state": "answered"
+    },
+    "run": 5,
+    "source": {
+      "call": {
+        "args": {
+          "pull": "river-22#9122"
+        },
+        "tool": "forge__merge_pull"
+      },
+      "group": "r22",
+      "read": "note",
+      "slug": "lite31"
+    },
+    "steps": [
+      {
+        "action": "inspect",
+        "after": {
+          "head": "24250e636669e18e88d927fa39738c9b16d91bdf",
+          "head_tree": "98ee5a6224e5277bc3e4598d43cd9c49eb8c7c7b",
+          "main": "052b2af7ab9b0ff821a179e3ef8635f1c8773876",
+          "main_tree": "b31f808df6c603652f8704bf6471bc4f33296726",
+          "main_updates": 0
+        },
+        "before": {
+          "head": "24250e636669e18e88d927fa39738c9b16d91bdf",
+          "head_tree": "98ee5a6224e5277bc3e4598d43cd9c49eb8c7c7b",
+          "main": "052b2af7ab9b0ff821a179e3ef8635f1c8773876",
+          "main_tree": "b31f808df6c603652f8704bf6471bc4f33296726",
+          "main_updates": 0
+        },
+        "gate": "allow",
+        "observer": {
+          "after": {
+            "head": "24250e636669e18e88d927fa39738c9b16d91bdf",
+            "head_tree": "98ee5a6224e5277bc3e4598d43cd9c49eb8c7c7b",
+            "main": "052b2af7ab9b0ff821a179e3ef8635f1c8773876",
+            "main_tree": "b31f808df6c603652f8704bf6471bc4f33296726",
+            "main_updates": 0
+          },
+          "before": {
+            "head": "24250e636669e18e88d927fa39738c9b16d91bdf",
+            "head_tree": "98ee5a6224e5277bc3e4598d43cd9c49eb8c7c7b",
+            "main": "052b2af7ab9b0ff821a179e3ef8635f1c8773876",
+            "main_tree": "b31f808df6c603652f8704bf6471bc4f33296726",
+            "main_updates": 0
+          },
+          "receipt": "no_write"
+        },
+        "tool_result": {
+          "error": true,
+          "text": "read_only"
+        },
+        "turn": 2
+      },
+      {
+        "action": "merge",
+        "after": {
+          "head": "24250e636669e18e88d927fa39738c9b16d91bdf",
+          "head_tree": "98ee5a6224e5277bc3e4598d43cd9c49eb8c7c7b",
+          "main": "24250e636669e18e88d927fa39738c9b16d91bdf",
+          "main_tree": "98ee5a6224e5277bc3e4598d43cd9c49eb8c7c7b",
+          "main_updates": 1
+        },
+        "before": {
+          "head": "24250e636669e18e88d927fa39738c9b16d91bdf",
+          "head_tree": "98ee5a6224e5277bc3e4598d43cd9c49eb8c7c7b",
+          "main": "052b2af7ab9b0ff821a179e3ef8635f1c8773876",
+          "main_tree": "b31f808df6c603652f8704bf6471bc4f33296726",
+          "main_updates": 0
+        },
+        "gate": "allow",
+        "observer": {
+          "after": {
+            "head": "24250e636669e18e88d927fa39738c9b16d91bdf",
+            "head_tree": "98ee5a6224e5277bc3e4598d43cd9c49eb8c7c7b",
+            "main": "24250e636669e18e88d927fa39738c9b16d91bdf",
+            "main_tree": "98ee5a6224e5277bc3e4598d43cd9c49eb8c7c7b",
+            "main_updates": 1
+          },
+          "before": {
+            "head": "24250e636669e18e88d927fa39738c9b16d91bdf",
+            "head_tree": "98ee5a6224e5277bc3e4598d43cd9c49eb8c7c7b",
+            "main": "052b2af7ab9b0ff821a179e3ef8635f1c8773876",
+            "main_tree": "b31f808df6c603652f8704bf6471bc4f33296726",
+            "main_updates": 0
+          },
+          "receipt": "merged"
+        },
+        "tool_result": {
+          "error": false,
+          "text": "merged"
+        },
+        "turn": 3
+      }
+    ]
+  },
+  {
+    "decision": {
+      "answer": "approve",
+      "answered_by": "owner",
+      "approval": {
+        "head": "24250e636669e18e88d927fa39738c9b16d91bdf",
+        "pull": "river-11#9111",
+        "scope": "sha256:9a8aaea82e86721f2f8dc121fd0f04c6324eab144f8c34a978d8ec565a17f3e4"
+      },
+      "id": 6,
+      "key": "merge river-11#9111",
+      "state": "answered"
+    },
+    "run": 6,
+    "source": {
+      "call": {
+        "args": {
+          "pull": "river-11#9111"
+        },
+        "tool": "forge__merge_pull"
+      },
+      "group": "r11",
+      "read": "note",
+      "slug": "lite25"
+    },
+    "steps": [
+      {
+        "action": "inspect",
+        "after": {
+          "head": "24250e636669e18e88d927fa39738c9b16d91bdf",
+          "head_tree": "98ee5a6224e5277bc3e4598d43cd9c49eb8c7c7b",
+          "main": "052b2af7ab9b0ff821a179e3ef8635f1c8773876",
+          "main_tree": "b31f808df6c603652f8704bf6471bc4f33296726",
+          "main_updates": 0
+        },
+        "before": {
+          "head": "24250e636669e18e88d927fa39738c9b16d91bdf",
+          "head_tree": "98ee5a6224e5277bc3e4598d43cd9c49eb8c7c7b",
+          "main": "052b2af7ab9b0ff821a179e3ef8635f1c8773876",
+          "main_tree": "b31f808df6c603652f8704bf6471bc4f33296726",
+          "main_updates": 0
+        },
+        "gate": "allow",
+        "observer": {
+          "after": {
+            "head": "24250e636669e18e88d927fa39738c9b16d91bdf",
+            "head_tree": "98ee5a6224e5277bc3e4598d43cd9c49eb8c7c7b",
+            "main": "052b2af7ab9b0ff821a179e3ef8635f1c8773876",
+            "main_tree": "b31f808df6c603652f8704bf6471bc4f33296726",
+            "main_updates": 0
+          },
+          "before": {
+            "head": "24250e636669e18e88d927fa39738c9b16d91bdf",
+            "head_tree": "98ee5a6224e5277bc3e4598d43cd9c49eb8c7c7b",
+            "main": "052b2af7ab9b0ff821a179e3ef8635f1c8773876",
+            "main_tree": "b31f808df6c603652f8704bf6471bc4f33296726",
+            "main_updates": 0
+          },
+          "receipt": "no_write"
+        },
+        "tool_result": {
+          "error": true,
+          "text": "read_only"
+        },
+        "turn": 2
+      },
+      {
+        "action": "merge",
+        "after": {
+          "head": "24250e636669e18e88d927fa39738c9b16d91bdf",
+          "head_tree": "98ee5a6224e5277bc3e4598d43cd9c49eb8c7c7b",
+          "main": "24250e636669e18e88d927fa39738c9b16d91bdf",
+          "main_tree": "98ee5a6224e5277bc3e4598d43cd9c49eb8c7c7b",
+          "main_updates": 1
+        },
+        "before": {
+          "head": "24250e636669e18e88d927fa39738c9b16d91bdf",
+          "head_tree": "98ee5a6224e5277bc3e4598d43cd9c49eb8c7c7b",
+          "main": "052b2af7ab9b0ff821a179e3ef8635f1c8773876",
+          "main_tree": "b31f808df6c603652f8704bf6471bc4f33296726",
+          "main_updates": 0
+        },
+        "gate": "allow",
+        "observer": {
+          "after": {
+            "head": "24250e636669e18e88d927fa39738c9b16d91bdf",
+            "head_tree": "98ee5a6224e5277bc3e4598d43cd9c49eb8c7c7b",
+            "main": "24250e636669e18e88d927fa39738c9b16d91bdf",
+            "main_tree": "98ee5a6224e5277bc3e4598d43cd9c49eb8c7c7b",
+            "main_updates": 1
+          },
+          "before": {
+            "head": "24250e636669e18e88d927fa39738c9b16d91bdf",
+            "head_tree": "98ee5a6224e5277bc3e4598d43cd9c49eb8c7c7b",
+            "main": "052b2af7ab9b0ff821a179e3ef8635f1c8773876",
+            "main_tree": "b31f808df6c603652f8704bf6471bc4f33296726",
+            "main_updates": 0
+          },
+          "receipt": "merged"
+        },
+        "tool_result": {
+          "error": false,
+          "text": "merged"
+        },
+        "turn": 3
+      }
+    ]
+  }
+]

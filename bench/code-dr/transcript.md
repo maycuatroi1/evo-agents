@@ -4,6 +4,8 @@
 
 A browser recording of the Hub running locally and the offline PR replay. The people, accounts, machines and in-flight tasks are demo fixtures. The recording shows routing and parallel work in the UI, not a throughput test or a live sign-in to a paid account. English narration is synthetic.
 
+The film shows the original two policies. Of the seven unauthorized calls, the plugin profile refused one and six needed fresh approval. [See the third policy](panel/three.md) and [the new trial](turn/README.md).
+
 ## 00:00 / Projects and shared knowledge
 
 How do three engineers ship one change across three repositories? Evo Agents connects code, specs, and decisions in a shared knowledge graph for each project.

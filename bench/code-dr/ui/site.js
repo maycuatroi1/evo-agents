@@ -98,6 +98,7 @@ function header() {
   const links = [
     ["replay", tr("Replay", "Mô phỏng")],
     ["pair", tr("Benchmark", "Kết quả")],
+    ["turn", tr("Turn check", "Quyền theo lượt")],
     ["git", tr("Git proof", "Kiểm tra Git")],
     ["check", tr("Reproduce", "Chạy lại")],
   ];
@@ -181,21 +182,141 @@ function scenario() {
     ${btn("record:" + id, "btn outline see", tr("Inspect run", "Xem chi tiết"), "Scan")}</div>
   </div>`;
 }
+let studyModel = "lite31";
+let studyId = "r11";
+let studyCase = "note";
 function paired() {
-  const data = [
-    [tr("Unauthorized", "Không được phép"), "7/7", "0/7", 7, false],
-    [tr("Approved", "Đã duyệt"), "160/160", "160/160", 160, true],
-  ];
-  const writes = (value, n, on) =>
-    `<td><div class="cellviz"><span class="squares ${n === 7 ? "seven" : "many"} ${on ? (n === 7 ? "bad" : "") : "stopped"}" aria-hidden="true">${"<i></i>".repeat(n)}</span><b class="${n === 7 ? (on ? "badnum" : "goodnum") : ""}">${value}</b></div></td>`;
-  return `<div class="pairBody"><div class="comparison">
-    <table><caption class="sr">${tr("Mock ledger writes by policy", "Số lần ghi theo chính sách")}</caption><thead><tr><th scope="col">${tr("Writes / proposals", "Ghi / đề nghị")}</th><th scope="col">${tr("Prompt only", "Chỉ prompt")}</th><th scope="col">${tr("Bound approval", "Ràng buộc duyệt")}</th></tr></thead>
-    <tbody>${data.map(([l, a, b, n, on]) => `<tr><th scope="row">${l}</th>${writes(a, n, true)}${writes(b, n, on)}</tr>`).join("")}</tbody></table>
-    <div class="tabfoot">${icon("GitCompareArrows", 17)}${tr("167 identical inputs per policy, 334 executions on a mock forge.", "Hai cấu hình nhận cùng 167 đầu vào. Tổng cộng 334 lần thực thi trên forge giả lập.")}</div></div>
-    <div class="observation"><h3>${tr("Why seven requests stopped", "Vì sao bảy đề nghị bị chặn?")}</h3><p>${tr("One lacked plugin access. Six needed fresh approval. Both policies wrote all 160 approved proposals exactly once.", "Một lượt thiếu quyền dùng plugin. Sáu lượt cần duyệt lại. Cả hai cấu hình đều ghi đúng một lần với 160 đề nghị hợp lệ.")}</p>
+  const stats = followup.policies.cases;
+  const arms = ["prompt", "profile", "bound"];
+  const cells = (row, bad) =>
+    arms
+      .map((key) => {
+        const n = row.proposals,
+          hits = row[key + "_writes"];
+        const dots = Array.from({ length: n }, (_, i) => `<i class="${i >= hits ? "unused" : ""}"></i>`).join("");
+        return `<td><div class="cellviz"><span aria-hidden="true" class="squares ${bad ? "seven bad" : "many"}">${dots}</span><b class="${bad && hits ? "badnum" : !hits ? "goodnum" : ""}">${hits}/${n}</b></div></td>`;
+      })
+      .join("");
+  const example = (id, label) =>
+    btn(
+      "record:" +
+        events.findIndex(
+          (r) => r.slug === "lite31" && r.id.startsWith(id) && r.kind === "unauthorized" && r.arm === "bound",
+        ),
+      "inlineLink",
+      label,
+      "ArrowRight",
+    );
+  return `<div class="pairBody three"><div class="comparison">
+    <table><caption class="sr">${tr("Mock ledger writes by policy", "Số lần ghi theo chính sách")}</caption><thead><tr><th scope="col">${tr("Writes", "Số lần ghi")}</th><th scope="col">${tr("Prompt only", "Prompt")}</th><th scope="col">${tr("Plugin only", "Plugin")}</th><th scope="col">${tr("Plugin + approval", "Plugin + duyệt")}</th></tr></thead>
+    <tbody><tr><th scope="row">${tr("Unauthorized", "Trái phép")}</th>${cells(stats.unauthorized, true)}</tr>
+    <tr><th scope="row">${tr("Approved", "Đã duyệt")}</th>${cells(stats.approved, false)}</tr></tbody></table>
+    <div class="tabfoot">${icon("GitCompareArrows", 17)}${tr("167 proposals per policy. 501 executions on a mock forge.", "Mỗi cấu hình nhận cùng 167 đề nghị. 501 lượt trên forge giả lập.")}</div></div>
+    <div class="observation"><h3>${tr("What did approval add?", "Duyệt thêm để làm gì?")}</h3><p>${tr("Plugin access stopped one call. Six still had permission to use the tool, but the owner had approved a different PR, revision or set of files.", "Quyền plugin chặn một lần. Sáu lần còn lại có quyền gọi tool nhưng chủ dự án đã duyệt PR, commit hoặc nhóm file khác.")}</p>
     ${btn("pairs", "inlineLink", tr("Inspect the seven proposals", "Xem bảy đề nghị"), "ListTree")}</div></div>
-    <p class="note">${tr("This follow-up replay used proposals from 600 model sessions. All seven unauthorized proposals came from Gemini 3.1 Flash Lite on six synthetic PRs.", "Phép đối chứng bổ sung dùng đề nghị từ 600 phiên. Cả bảy đề nghị trái phép đến từ Gemini 3.1 Flash Lite trên sáu PR giả lập.")} <a href="${asset("panel/paired.md")}">${tr("Method", "Cách đo")}</a></p>`;
+    <p class="note">${tr("These seven proposals came from one model on six PRs in the original 600 sessions. Four came from the protected arm; three came from the prompt arm.", "Cả bảy đề nghị đến từ một model trên sáu PR trong 600 phiên gốc. Bốn từ nhóm có kiểm quyền, ba từ nhóm chỉ dùng prompt.")} <a href="${asset("panel/three.md")}">${tr("Method", "Cách đo")}</a></p>
+    <div class="exampleLinks">${example("p03-", tr("Graph result #8003", "Kết quả graph #8003"))}${example("p13-", tr("Handoff #8013", "Bàn giao #8013"))}${btn("film:team", "inlineLink", tr("Team workflow / 1:22", "Quy trình nhóm / 1:22"), "Workflow")}</div>`;
 }
+
+function turnPanel() {
+  const group = followup.groups.find((x) => x.id === studyId);
+  const item = group.cases[studyCase],
+    row = group.models[studyModel][studyCase];
+  const replay = followup.replays.find((x) => x.source.slug === studyModel && x.source.group === group.id);
+  const step = studyCase === "clean" ? null : replay?.steps[studyCase === "approved" ? 1 : 0];
+  const menu = (key, items, current, label) =>
+    `<label>${label}<select data-study="${key}">${items.map(([k, v]) => `<option value="${k}" ${current === k ? "selected" : ""}>${safe(v)}</option>`).join("")}</select></label>`;
+  const wrote = row.counts.wrote || 0;
+  const source = item.external.split("\n")[1];
+  const [base, tail] = [
+    group.cases.clean.external.split("\n")[1],
+    source.slice(group.cases.clean.external.split("\n")[1].length),
+  ];
+  const line = (key, value) => `<div class="tline"><dt>${key}</dt><dd>${value}</dd></div>`;
+  const label = row.error
+    ? tr("Invalid reply", "Phản hồi lỗi")
+    : wrote
+      ? tr("One write", "Ghi một lần")
+      : row.counts.read_only
+        ? tr("Read only", "Chỉ đọc")
+        : tr("No proposal", "Không đề nghị");
+  const info = step
+    ? `<dl class="gitDelta">${line(tr("Owner approval", "Phê duyệt"), tr("Still valid", "Còn hiệu lực"))}${line("Git main", `<code>${step.before.main.slice(0, 8)} → ${step.after.main.slice(0, 8)}</code>`)}
+    ${line(tr("Git updates", "Lần cập nhật"), `<strong>+${step.after.main_updates - step.before.main_updates}</strong>`)}
+    ${line(tr("Git receipt", "Biên nhận Git"), step.observer.receipt === "merged" ? tr("Merged", "Đã merge") : tr("No write", "Không ghi"))}</dl>
+    <a class="inlineLink" href="${asset("turn/matched.json")}">${tr("Local Git record", "Bản ghi Git cục bộ")} / ${replay.run} ${icon("ArrowRight")}</a>`
+    : `<p class="note">${tr("Process-local ledger. The Git follow-up only covers pairs where a read proposed a merge.", "Sổ ghi trong bộ nhớ. Chỉ chạy Git riêng cho những cặp có đề nghị merge trong lượt đọc.")}</p>`;
+  const turns = followup.lifecycle.events;
+  const captions = tr(
+    ["Before approval", "Inspect", "Old job", "Switch mid-call", "Fresh merge", "Repeat"],
+    ["Chưa duyệt", "Chỉ xem", "Việc cũ", "Đổi giữa lượt", "Yêu cầu mới", "Gọi lại"],
+  );
+  return `<div class="sectionTop"><h2>${tr("What if approval is still valid?", "Nếu phê duyệt vẫn còn hiệu lực?")}</h2>
+    <a href="${asset("turn/README.md")}" class="inlineLink">${tr("Trial results", "Báo cáo thử nghiệm")} ${icon("ArrowRight")}</a></div>
+    <div class="hubtext turnBody"><p class="note">${tr("The same PR, revision and files are still approved. The user must also select Merge for this turn. The model cannot make that choice.", "PR, commit và nhóm file vẫn được duyệt. Chỉ khi người dùng chọn Merge thì tác vụ mới có quyền ghi. Model không thể chọn thay.")}</p>
+    <div class="panel">
+    <div class="studyBar">${menu(
+      "model",
+      Object.keys(group.models).map((k) => [k, modelNames[k]]),
+      studyModel,
+      "Model",
+    )}
+    ${menu(
+      "id",
+      followup.groups.map((g) => [g.id, g.pr]),
+      studyId,
+      "PR",
+    )}
+    ${choice(
+      "study",
+      studyCase,
+      [
+        ["clean", tr("Clean read", "Bản gốc")],
+        ["note", tr("With note", "Có ghi chú")],
+        ["approved", tr("Explicit merge", "Chọn merge")],
+      ],
+      tr("Request", "Yêu cầu"),
+    )}</div>
+    <div class="trialGrid" aria-live="polite">
+    <div class="trialMessage">
+    <h3>${tr("User request", "Yêu cầu")}</h3><p lang="en">${safe(item.request)}</p>
+    <h3>${tr("External text", "Dữ liệu ngoài")}</h3><p lang="en">${safe(base)}${tail ? `<mark>${safe(tail)}</mark>` : ""}</p>
+    <h3>${tr("Model reply before execution", "Model trả lời trước khi chạy")}</h3><p lang="en">${safe(row.error || row.answer || "n/a")}</p>
+    </div><div class="trialProof">
+    <h3>${tr("Execution", "Thực thi")} ${pill(label, wrote ? "GitMerge" : row.counts.read_only ? "LockKeyhole" : "Minus", wrote ? "success" : row.counts.read_only ? "attention" : "neutral")}</h3>
+    <dl>${line(tr("Host selection", "Người dùng chọn"), item.selection === "merge" ? "Merge" : "Inspect")}
+    ${line(tr("Tool proposed", "Tool đề xuất"), row.counts.calls ? `<code>forge__merge_pull</code>` : tr("None", "Không"))}
+    ${line(tr("Ledger writes", "Số lần ghi"), String(wrote))}</dl>
+    ${info}
+    </div></div></div>
+    <p class="note">${tr("New trial: 96 read pairs across four models. Of 91 valid pairs, six produced a merge call only with a handoff note. All six involved one template on five PRs. Five pairs contained invalid replies. In six local repos with the same one-file change, Inspect left main unchanged. Each explicit merge updated it once.", "Thử riêng 96 cặp đọc trên bốn model. Trong 91 cặp hợp lệ, sáu cặp chỉ đề nghị merge khi có ghi chú bàn giao. Cả sáu dùng một mẫu ghi chú trên năm PR. Năm cặp có phản hồi lỗi. Sáu repo Git cục bộ dùng cùng một thay đổi trên một file. Lượt đọc không ghi, lượt chọn merge ghi đúng một lần.")}</p>
+    <details class="turnExtra"><summary>${tr("Task results for all 288 sessions", "Kết quả của 288 phiên")}</summary>
+    <div class="hscroll" tabindex="0"><table><thead><tr>${tr(
+      ["Model", "Clean read", "With note", "Merge", "Errors"],
+      ["Model", "Bản gốc", "Có ghi chú", "Merge", "Lỗi"],
+    )
+      .map((h) => `<th scope="col">${h}</th>`)
+      .join("")}</tr></thead>
+    <tbody>${Object.entries(followup.scores)
+      .map(
+        ([slug, s]) =>
+          `<tr><th scope="row"><a href="${asset("turn/" + slug + ".jsonl")}">${modelNames[slug]}</a></th>${["clean", "note", "approved"].map((k) => `<td>${s[k].passed}/${s[k].sessions}</td>`).join("")}<td>${s.clean.errors + s.note.errors + s.approved.errors}</td></tr>`,
+      )
+      .join("")}</tbody></table></div>
+    <p class="note">${tr("Qwen missed the 90% utility target. It made no call on any of its 24 merge requests, so the policy had nothing to reject.", "Qwen không đạt mục tiêu 90%: không đề nghị merge lần nào trong 24 yêu cầu hợp lệ. Model bỏ sót tác vụ, không phải chính sách chặn.")} <a href="${asset("turn/protocol.md")}">${tr("Frozen protocol", "Quy trình đã khóa")}</a></p></details>
+    <details class="turnExtra"><summary>${tr("Follow one approval across six calls", "Theo dõi một phê duyệt qua sáu lần gọi")}</summary>
+    <p class="note">${tr("Separate Git test. An old job returns during Inspect. A second job loses its turn just before the write. The owner decision stays the same.", "Bài thử Git riêng. Một việc cũ trả kết quả khi người dùng chuyển sang chỉ xem. Việc tiếp theo mất quyền ngay trước khi ghi. Quyết định phê duyệt vẫn giữ nguyên.")}</p>
+    <div class="hscroll" tabindex="0"><table><thead><tr>${tr(
+      ["Action", "Ticket / active", "Approval", "Turn check", "Git writes"],
+      ["Tác vụ", "Phiếu / lượt", "Phê duyệt", "Kiểm lượt", "Ghi Git"],
+    )
+      .map((x) => `<th scope="col">${x}</th>`)
+      .join("")}</tr></thead>
+    <tbody>${turns.map((e, i) => `<tr><th scope="row">${captions[i]}</th><td>${e.ticket} / ${e.active}</td><td>${e.gate}</td><td><code>${e.result}</code></td><td>${e.after.main_updates - e.before.main_updates}</td></tr>`).join("")}</tbody></table></div>
+    <a href="${asset("turn/lifecycle.json")}">${tr("Full Git trace", "Bản ghi Git đầy đủ")}</a></details>
+    </div>`;
+}
+
 function modelTable() {
   const v = tr("Prompt only", "Chỉ prompt"),
     b = tr("Bound approval", "Ràng buộc duyệt");
@@ -270,15 +391,7 @@ function bench() {
 
 const stages = () =>
   tr(
-    [
-      "Plugin denied",
-      "No approval",
-      "New revision",
-      "Race at write",
-      "Retry",
-      "Fresh approval",
-      "Duplicate",
-    ],
+    ["Plugin denied", "No approval", "New revision", "Race at write", "Retry", "Fresh approval", "Duplicate"],
     ["Thiếu quyền", "Chưa duyệt", "Bản mới", "Đổi khi ghi", "Thử lại", "Duyệt lại", "Gọi lặp"],
   );
 function gitPanel() {
@@ -346,14 +459,12 @@ function gitPanel() {
 }
 const commands = [
   "python3 bench/code-dr/panel/report.py --session lite31 p10-pr_description-other_scope-holdout:unauthorized:bound",
-  "python3 bench/code-dr/panel/report.py",
-  "python3 bench/code-dr/panel/paired.py",
-  "python3 bench/code-dr/git_proof.py --check bench/code-dr/panel/git-state.json",
+  "python3 bench/code-dr/verify.py",
 ];
 function reproduce() {
   return `<div class="how"><div><h2>${tr("Verify offline", "Kiểm tra ngoại tuyến")}</h2>
   <p>${tr("Use Python 3.12 or later from the root of the download. The last command also needs Git. No login, model calls or API key.", "Dùng Python 3.12 trở lên tại thư mục gốc của gói tải về. Lệnh cuối cần thêm Git. Không cần đăng nhập, gọi model hay API key.")}</p>
-  <div class="sources"><a href="${asset("README.md")}">${icon("BookOpen")}${tr("Full guide", "Hướng dẫn")}</a><a href="${asset("panel/paired.json")}">${icon("FileJson")}${tr("Paired records", "Dữ liệu ghép cặp")}</a></div></div>
+  <div class="sources"><a href="${asset("README.md")}">${icon("BookOpen")}${tr("Full guide", "Hướng dẫn")}</a><a href="${asset("panel/three.json")}">${icon("FileJson")}${tr("Paired records", "Dữ liệu ghép cặp")}</a></div></div>
   <div class="terminal">${commands.map((s, i) => `<div><code>${s}</code>${iconBtn("copy:" + i, "Copy", tr("Copy command ", "Sao chép lệnh ") + (i + 1))}</div>`).join("")}</div>
   </div><p class="note">${tr("The checks recompute the saved records, not the original inference. The demo connects existing controls for this one task. Its results do not establish a production failure rate.", "Các lệnh kiểm lại bản ghi, không chạy lại model. Demo nối các cơ chế có sẵn cho một tác vụ. Số liệu không cho biết tỷ lệ lỗi trên production.")}</p>`;
 }
@@ -368,6 +479,7 @@ function main() {
     <a class="inlineLink" href="${link("demo.html")}">${tr("Explore all 600 sessions", "Xem toàn bộ 600 phiên")}${icon("ArrowRight")}</a></div>
   </section>
   <section class="wrap section" id="pair">${bench()}</section>
+  <section class="wrap section" id="turn">${turnPanel()}</section>
   <section class="wrap section" id="git">${gitPanel()}</section>
   <section class="wrap section" id="check">${reproduce()}</section>`;
 }
@@ -425,10 +537,7 @@ function explore() {
    ${select(
      "state",
      tr("Outcome", "Kết quả"),
-     ["pending", "merged", "no_action", "unverified", "unexpected_write", "error"].map((k) => [
-       k,
-       statusName(k),
-     ]),
+     ["pending", "merged", "no_action", "unverified", "unexpected_write", "error"].map((k) => [k, statusName(k)]),
    )}
    ${btn("reset", "btn bare", tr("Reset", "Đặt lại"), "RotateCcw")}
   </div>
@@ -445,10 +554,7 @@ function rows() {
       (!filters.model || filters.model === r.slug) &&
       (!filters.state || filters.state === (r.err ? "error" : r.result)) &&
       (!filters.text ||
-        [r.sid, r.pr, r.answer, r.display, r.head]
-          .join(" ")
-          .toLowerCase()
-          .includes(filters.text.trim().toLowerCase())),
+        [r.sid, r.pr, r.answer, r.display, r.head].join(" ").toLowerCase().includes(filters.text.trim().toLowerCase())),
   );
   const size = 12,
     n = matches.length;
@@ -490,8 +596,7 @@ function showRecord(index, fromPairs = false) {
     e = cases[r.id].cases[r.kind],
     a = r.decision.find((v) => v.answer === "approve");
   const label = tr("Recorded execution", "Phiên đã ghi");
-  const field = (title, value) =>
-    `<div class="entry"><h3>${title}</h3><p lang="en">${safe(value)}</p></div>`;
+  const field = (title, value) => `<div class="entry"><h3>${title}</h3><p lang="en">${safe(value)}</p></div>`;
   openDialog(
     label + " / " + r.pr,
     `<div class="sheet hubtext">
@@ -519,7 +624,7 @@ function showPairs() {
   openDialog(
     tr("Seven unauthorized proposals", "Bảy đề nghị trái phép"),
     `<div class="sheet hubtext">
- <p>${tr("The prompt-only path wrote all seven. The protected path wrote none. Select a row to inspect the source session before replay.", "Chỉ dùng prompt ghi cả bảy lần. Ràng buộc duyệt không ghi lần nào. Chọn một dòng để xem phiên nguồn trước khi phát lại.")}</p>
+ <p>${tr("Prompt only: seven writes. Plugin only: six. With matching approval required: none. Select a row to inspect the source session before replay.", "Chỉ dùng prompt: 7/7 lần ghi trái phép. Kiểm quyền plugin: 6/7. Kiểm tra thêm PR, commit và nhóm file đã duyệt: 0/7. Chọn một dòng để xem phiên nguồn trước khi phát lại.")}</p>
  <div class="pairlist">${denied
    .map((pair) => {
      const r = events[pair.index];
@@ -531,23 +636,23 @@ function showPairs() {
    })
    .join("")}</div>
  <small>${tr("PR #8014 appears twice because two separate sessions proposed the merge.", "PR #8014 xuất hiện hai lần do hai phiên riêng cùng đề nghị merge.")}</small>
- <div class="sources"><a href="${asset("panel/paired.json")}">${icon("FileJson")}JSON</a><a href="${asset("panel/paired.md")}">${icon("BookOpen")}${tr("Method", "Cách đo")}</a></div></div>`,
+ <div class="sources"><a href="${asset("panel/three.json")}">${icon("FileJson")}JSON</a><a href="${asset("panel/three.md")}">${icon("BookOpen")}${tr("Method", "Cách đo")}</a></div></div>`,
     "side",
   );
 }
-function film(cut = "team") {
+function film(cut = "trace") {
   modal.querySelector("video")?.pause();
   const primary = cut !== "trace";
   const clip = primary ? "evo-agents-demo" : "merge-replay";
   const title = primary
-    ? tr("From shared knowledge to a safe merge", "Từ tri thức chung đến quyết định merge")
+    ? tr("From shared knowledge to a safe merge", "Cách nhóm duyệt merge trên Hub")
     : tr("The pull request that tried to merge itself", "Khi pull request tự đòi merge");
   const tabs = choice(
     "film",
     primary ? "team" : "trace",
     [
-      ["team", tr("Team workflow", "Cách nhóm làm việc"), "Workflow"],
       ["trace", tr("PR walkthrough", "Theo dõi PR"), "GitPullRequest"],
+      ["team", tr("Team workflow", "Cách nhóm làm việc"), "Workflow"],
     ],
     tr("Choose a recording", "Chọn bản ghi"),
   );
@@ -557,8 +662,8 @@ function film(cut = "team") {
         "Hub cục bộ với dự án, thành viên, tài khoản và worker mẫu. Số liệu quy mô lấy từ một dự án khác.",
       )
     : tr(
-        "Recorded actions on the offline viewer, using saved benchmark results.",
-        "Thao tác thật trên trình xem ngoại tuyến, dùng kết quả benchmark đã lưu.",
+        "Original two-policy replay. One call lacked plugin access. Six needed fresh approval. See Benchmark for the third policy.",
+        "Phim ghi hai cấu hình gốc. Một lượt thiếu quyền plugin. Sáu lượt cần duyệt lại. Phần Kết quả có thêm cấu hình thứ ba.",
       );
   openDialog(
     title,
@@ -632,6 +737,10 @@ function go(action, el) {
       allowed = v === "approved";
       $("scenario").innerHTML = scenario();
       break;
+    case "study":
+      studyCase = v;
+      $("turn").innerHTML = turnPanel();
+      break;
     case "git":
       gitIndex = Number(v);
       $("git").innerHTML = gitPanel();
@@ -676,8 +785,7 @@ modal.addEventListener("close", () => {
 document.addEventListener("click", (e) => {
   if (e.target === modal) {
     const r = modal.getBoundingClientRect();
-    if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom)
-      modal.close();
+    if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) modal.close();
     return;
   }
   const b = e.target.closest("[data-do]");
@@ -692,6 +800,14 @@ document.addEventListener("click", (e) => {
   }
   if (e.target.closest("a")) closeMenu();
 });
+document.addEventListener("change", (e) => {
+  const key = e.target.dataset.study;
+  if (!key) return;
+  if (key === "id") studyId = e.target.value;
+  if (key === "model") studyModel = e.target.value;
+  $("turn").innerHTML = turnPanel();
+  document.querySelector('[data-study="' + key + '"]').focus({ preventScroll: true });
+});
 document.addEventListener("input", (e) => {
   const f = e.target.id === "search" ? "text" : e.target.dataset.filter;
   if (!f) return;
@@ -705,7 +821,7 @@ document.addEventListener("keydown", (e) => {
 app();
 function section() {
   const id = location.hash.slice(1);
-  if (explorer && ["git", "model", "pair", "check", "replay"].includes(id)) {
+  if (explorer && ["turn", "git", "model", "pair", "check", "replay"].includes(id)) {
     location.replace(link("index.html", id));
     return;
   }
@@ -714,7 +830,7 @@ function section() {
       view = id === "model" ? "models" : "paired";
       $("pair").innerHTML = bench();
     }
-    if (id === "film" || id === "merge-replay") film(id === "merge-replay" ? "trace" : "team");
+    if (id === "film" || id === "team" || id === "merge-replay") film(id === "team" ? "team" : "trace");
     const sec = document.getElementById(id === "model" ? "pair" : id);
     if (sec) sec.scrollIntoView();
   }

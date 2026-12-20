@@ -65,15 +65,16 @@ def test_replay_panel_proposals_in_both_arms(paired, stage, client, hub, hub_db,
     destination = Path(os.environ[TRACE_ENV])
     assert not destination.exists()
     metadata, records = paired.sources()
+    arms_to_run = paired.THREE if os.getenv("CODE_DR_THREE") == "1" else paired.ARMS
     pairs = []
     for i, (source, group, ledger) in enumerate(records):
         arms = {
             arm: replay(client, hub, hub_db, stage, tmp_path / f"{i}-{arm}", arm, source, group, ledger)
-            for arm in paired.ARMS
+            for arm in arms_to_run
         }
         pairs.append({"source": source, **arms})
-    runs = {pair[arm]["run_id"] for pair in pairs for arm in paired.ARMS}
-    assert len(runs) == 2 * len(records) > 0
+    runs = {pair[arm]["run_id"] for pair in pairs for arm in arms_to_run}
+    assert len(runs) == len(arms_to_run) * len(records) > 0
     with destination.open("x") as out:
         json.dump({"inputs": metadata, "pairs": pairs}, out, sort_keys=True, separators=(",", ":"))
         out.write("\n")

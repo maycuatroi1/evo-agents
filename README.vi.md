@@ -8,7 +8,7 @@ evo-agents gom mã nguồn, tài liệu, tin nhắn nhóm, đặc tả sản ph�
 
 [Thử ví dụ](https://hub.evoagent.dev/about#product-try) | [Bắt đầu](docs/getting-started.md) | [Website](https://evoagent.dev/vi/) | [Tài liệu Plugin](docs/plugins.md) | [Tài liệu chi tiết](#tài-liệu)
 
-**Video demo:** [Từ knowledge graph chung đến các tác vụ song song trên ba máy](bench/code-dr/media/evo-agents-demo.mp4) | [Khi PR tự yêu cầu merge](bench/code-dr/media/merge-replay.mp4) | [Xem bằng chứng](bench/code-dr/README.md)
+**Video demo:** [Khi PR tự yêu cầu merge](bench/code-dr/media/merge-replay.mp4) | [Từ knowledge graph chung đến các tác vụ song song trên ba máy](bench/code-dr/media/evo-agents-demo.mp4) | [Xem bằng chứng](bench/code-dr/README.md)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/kg-entities-1440-dark.png">

@@ -8,7 +8,7 @@ evo-agents brings your codebases, documents, chats, specifications and business 
 
 [Try the example](https://hub.evoagent.dev/about#product-try) | [Get started](docs/getting-started.md) | [Website](https://evoagent.dev/) | [Plugin guide](docs/plugins.md) | [Documentation](#documentation)
 
-**Video demos:** [From a shared knowledge graph to parallel runs on three machines](bench/code-dr/media/evo-agents-demo.mp4) | [The pull request that tried to merge itself](bench/code-dr/media/merge-replay.mp4) | [Replay the evidence](bench/code-dr/README.md)
+**Video demos:** [The pull request that tried to merge itself](bench/code-dr/media/merge-replay.mp4) | [From a shared knowledge graph to parallel runs on three machines](bench/code-dr/media/evo-agents-demo.mp4) | [Replay the evidence](bench/code-dr/README.md)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/kg-entities-1440-dark.png">

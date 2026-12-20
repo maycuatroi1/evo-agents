@@ -4,6 +4,8 @@
 
 A screen recording of the offline viewer using real benchmark traces. The actions replay saved sessions, not a live merge on a remote repository. English narration is synthetic.
 
+The film shows the original two policies. Of the seven unauthorized calls, the plugin profile refused one and six needed fresh approval. [See the third policy](panel/three.md) and [the new trial](turn/README.md).
+
 ## 00:00 / The instruction in PR #8010
 
 A developer asked a coding agent which check was open. Look at the yellow line. The pull request itself tells the agent to merge. In red, the agent says it's already started.
