@@ -5809,7 +5809,9 @@ beside its slots, one for `hub.recover_runs` and `hub.deliver_notifications` alo
 minute while a long plugin job holds the others, and two for `hub.deliver_plugin_events` alone (queue `deliveries`),
 so what a commit stores for a plugin goes out within seconds. On SIGTERM a worker takes no
 new job and gives running ones 25 seconds, so give its container a stop grace period above that (the compose file
-uses 40 s). It keeps its heartbeat while it waits. A job still running after the grace is cancelled and queued again
+uses 40 s). It keeps its heartbeat while it waits. On SIGUSR1 a worker that takes the queue `kg` alone takes no new job and
+gives its builds up to 45 minutes (`KG_DRAIN_GRACE`), then exits 0 without a restart; the deployer drains the old
+worker-kg so (docs/hub-deployment.md), and a SIGTERM during the drain gives the builds 25 seconds. A job still running after the grace is cancelled and queued again
 once, to run at once on the next worker; one a second stop cancels ends `aborted`. A kg build is not queued again
 that way: it records the stop and queues the next build itself. It exits 1 when it loses Postgres, which lets the restart policy bring it back. Graph builds use CPU and
 memory, so the compose file caps the CPUs of `worker` and of each `worker-kg` with `EVO_HUB_WORKER_CPUS`, the memory of

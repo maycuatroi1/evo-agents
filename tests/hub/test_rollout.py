@@ -73,6 +73,26 @@ server.serve_forever()
 server.server_close()
 """
 
+JOB = """\
+import os, signal, sys, time
+
+draining = False
+
+
+def drain(*_):
+    global draining
+    draining = True
+
+
+signal.signal(signal.SIGUSR1, drain)
+signal.signal(signal.SIGTERM, lambda *_: sys.exit(143))
+print("start " + os.environ["VERSION"], flush=True)
+while not draining:
+    time.sleep(0.1)
+time.sleep(float(os.environ["WORK_SECONDS"]))
+print("work done", flush=True)
+""".replace("\n\n\n", "\n")
+
 DOCKERFILE = f"""\
 FROM {BASE}
 ARG VERSION
@@ -120,6 +140,15 @@ def compose_file(name: str, image: str) -> dict:
                     "start_period": "30s",
                     "start_interval": "1s",
                 },
+                "stop_grace_period": "5s",
+            },
+            "job": {
+                "image": BASE,
+                "init": True,
+                "restart": "unless-stopped",
+                "command": ["python", "-u", "-c", JOB],
+                "environment": {"VERSION": "${VERSION:-v1}", "WORK_SECONDS": "${WORK_SECONDS:-6}"},
+                "labels": ["evo-agents.rollout.drain=signal:USR1", "evo-agents.rollout.retire=detach"],
                 "stop_grace_period": "5s",
             },
             "proxy": {
@@ -251,3 +280,70 @@ def test_rollout_replaces_the_container_without_a_failed_request_and_keeps_it_wh
     assert client.failures() == [], f"{len(client.failures())} of {len(client.got)} failed: {client.failures()[:3]}"
     assert set(client.got) == {"v2"}
     assert _running(project) == [second]
+
+
+def _job(project, state: str = "running") -> list[str]:
+    found = docker(
+        "ps",
+        "-aq",
+        "--no-trunc",
+        "--filter",
+        f"label=com.docker.compose.project={project['name']}",
+        "--filter",
+        "label=com.docker.compose.service=job",
+        "--filter",
+        f"status={state}",
+    )
+    return found.stdout.split()
+
+
+def _roll_job(project, version: str, work_seconds: int) -> subprocess.CompletedProcess:
+    (project["hub"] / ".env").write_text(f"VERSION={version}\nWORK_SECONDS={work_seconds}\n")
+    run = ["run", "--rm", "deployer", "--no-build", "--only", "--service", "job", "--settle", "1"]
+    return docker(*project["base"], *run, check=False)
+
+
+def _inspect(container: str, template: str) -> str:
+    return docker("inspect", "-f", template, container).stdout.strip()
+
+
+def test_rollout_lets_a_drained_container_end_its_work_and_does_not_start_it_again(project):
+    first = _roll_job(project, "v1", 6)
+    assert first.returncode == 0, first.stdout + first.stderr
+    (old,) = _job(project)
+
+    started = time.monotonic()
+    second = _roll_job(project, "v2", 6)
+    assert second.returncode == 0, second.stdout + second.stderr
+    assert time.monotonic() - started < 25, "the deploy did not wait for the old container"
+    (new,) = [each for each in _job(project) if each != old]
+    assert old in _job(project), "the old container is still running its work"
+    assert _inspect(old, "{{.HostConfig.RestartPolicy.Name}}") == "no"
+    assert _inspect(old, "{{.Name}}").endswith("-ending")
+    assert "draining: it ends itself" in second.stderr
+
+    deadline = time.monotonic() + 40
+    while old not in _job(project, "exited") and time.monotonic() < deadline:
+        time.sleep(0.5)
+    assert old in _job(project, "exited")
+    assert _inspect(old, "{{.State.ExitCode}}") == "0", "it ended with its work, not by a stop"
+    assert "work done" in docker("logs", old).stdout
+    time.sleep(3)
+    assert _job(project) == [new], "the old container was not started again"
+
+    third = _roll_job(project, "v3", 6)
+    assert third.returncode == 0, third.stdout + third.stderr
+    assert old not in _job(project, "exited"), "the next roll removed the container that had ended"
+
+
+def test_rollout_stops_the_old_container_when_one_of_an_earlier_deploy_still_ends_its_work(project):
+    assert _roll_job(project, "v1", 60).returncode == 0
+    assert _roll_job(project, "v2", 60).returncode == 0
+    (draining,) = [each for each in _job(project) if _inspect(each, "{{.Name}}").endswith("-ending")]
+    third = _roll_job(project, "v3", 60)
+    assert third.returncode == 0, third.stdout + third.stderr
+    assert "still end their work" in third.stderr
+    assert draining in _job(project), "the earlier one goes on"
+    current = [each for each in _job(project) if each != draining]
+    assert len(current) == 1
+    assert _inspect(current[0], "{{range .Config.Env}}{{println .}}{{end}}").split().count("VERSION=v3") == 1

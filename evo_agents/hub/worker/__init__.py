@@ -10,6 +10,7 @@ import signal
 import socket
 
 from procrastinate import App, PsycopgConnector
+from procrastinate.worker import Worker
 
 from evo_agents import __version__
 from evo_agents.hub import jobs
@@ -28,6 +29,8 @@ APPLICATION_NAME = "evo-agents-hub-worker"
 SHUTDOWN_GRACE = 25.0
 # Short: compose starts the new api only once the old worker-kg stopped (docs/hub-deployment.md).
 KG_SHUTDOWN_GRACE = 25.0
+KG_DRAIN_GRACE = 45 * 60.0
+DRAIN_SIGNAL = signal.SIGUSR1
 STOP_SIGNALS = (signal.SIGTERM, signal.SIGINT)
 SIDE_CONNECTIONS = 3
 LEASE_CONCURRENCY = 1
@@ -55,10 +58,14 @@ def shutdown_grace(queues: list[str] | None) -> float:
     return KG_SHUTDOWN_GRACE if queues and set(queues) == {jobs.KG_QUEUE} else SHUTDOWN_GRACE
 
 
-async def workers(**options) -> None:
+async def workers(held: list[Worker] | None = None, **options) -> None:
     queues = options.get("queues")
     if queues and jobs.DEFAULT_QUEUE not in queues:
-        await queue.run_worker_async(install_signal_handlers=False, **options)
+        queue.perform_import_paths()
+        only = Worker(app=queue, install_signal_handlers=False, **options)
+        if held is not None:
+            held.append(only)
+        await only.run()
         return
     lease = {
         **options,
@@ -92,21 +99,46 @@ async def workers(**options) -> None:
         each.result()
 
 
+async def cut_running_jobs(each: Worker) -> None:
+    await each._abort_running_jobs()  # noqa: SLF001 # what the worker does itself when its graceful timeout ends
+
+
 async def work(**options) -> bool:
     loop = asyncio.get_running_loop()
-    task = asyncio.ensure_future(workers(**options))
+    held: list[Worker] = []
+    task = asyncio.ensure_future(workers(held, **options))
     received: list[str] = []
+    draining: list[Worker] = []
+    cuts: list[asyncio.Future] = []
+    timers: list[asyncio.TimerHandle] = []
+
+    def drain() -> None:
+        if received or draining:
+            return
+        if not held:
+            log.info("drain ignored: only a worker of the queue kg drains")
+            return
+        draining.append(held[0])
+        held[0].shutdown_graceful_timeout = KG_DRAIN_GRACE
+        log.info("drain requested", extra={"grace_s": held[0].shutdown_graceful_timeout})
+        held[0].stop()
 
     def stop(signum: int) -> None:
         received.append(signal.Signals(signum).name)
         for each in STOP_SIGNALS:
             loop.remove_signal_handler(each)
         grace = options.get("shutdown_graceful_timeout", SHUTDOWN_GRACE)
-        log.info("stop requested", extra={"signal": received[0], "grace_s": grace})
+        log.info("stop requested", extra={"signal": received[0], "grace_s": grace, "draining": bool(draining)})
+        if draining:
+            timers.append(
+                loop.call_later(grace, lambda: cuts.append(asyncio.ensure_future(cut_running_jobs(draining[0]))))
+            )
+            return
         task.cancel()
 
     for each in STOP_SIGNALS:
         loop.add_signal_handler(each, stop, each)
+    loop.add_signal_handler(DRAIN_SIGNAL, drain)
     try:
         await task
     except asyncio.CancelledError:
@@ -115,7 +147,11 @@ async def work(**options) -> bool:
     finally:
         for each in STOP_SIGNALS:
             loop.remove_signal_handler(each)
-    return bool(received)
+        loop.remove_signal_handler(DRAIN_SIGNAL)
+        for each in timers:
+            each.cancel()
+        await asyncio.gather(*cuts, return_exceptions=True)
+    return bool(received or draining)
 
 
 async def run(
