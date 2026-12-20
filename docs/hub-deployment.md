@@ -600,9 +600,7 @@ from the moment the old one stops until the new one listens. Four things keep th
    job and gives each running build up to `KG_DRAIN_GRACE` (45 min, past the longest build, about 35 min) while the
    new worker-kg, started beside it, takes the queue. The old one ends itself and exits 0, and the container is not
    started again. A project's builds hold its lock, so the new worker-kg builds that project only once the old
-   build ended. A SIGTERM during the drain gives the builds the 25 s below. A build seen to be cut by a deploy in the
-   2026-12-19 to 12-20 window (28 of 52 failed builds, each queued again, each starting over at 20 to 33 minutes)
-   is what this removes; a build with no heartbeat for 120 s without a deploy is another cause.
+   build ended. A SIGTERM during the drain gives the builds the 25 s below.
 
    Without the deployer (a plain `up -d`), and when a drain is still running at the next deploy, the old worker-kg
    gets the stop below: worker-kg gives a running build `KG_SHUTDOWN_GRACE` (25 s) after SIGTERM
