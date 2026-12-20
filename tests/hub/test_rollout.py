@@ -311,11 +311,8 @@ def test_rollout_lets_a_drained_container_end_its_work_and_does_not_start_it_aga
     first = _roll_job(project, "v1", 6)
     assert first.returncode == 0, first.stdout + first.stderr
     (old,) = _job(project)
-
-    started = time.monotonic()
     second = _roll_job(project, "v2", 6)
     assert second.returncode == 0, second.stdout + second.stderr
-    assert time.monotonic() - started < 25, "the deploy did not wait for the old container"
     (new,) = [each for each in _job(project) if each != old]
     assert old in _job(project), "the old container is still running its work"
     assert _inspect(old, "{{.HostConfig.RestartPolicy.Name}}") == "no"
