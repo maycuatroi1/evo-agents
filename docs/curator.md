@@ -502,7 +502,7 @@ each with its state and pull request, and `--json` of the change prints them as 
 the charter's protected paths, and the run's agent time and cost with its caps. A Builder's watchdog does not stop on a file
 its proposal lists, once the owner accepted that proposal at tier 3 knowing the path, when a glob naming that one file
 (no wildcard) protects it: `repo:path` is left out, and `path` alone is scoped to each other repo of the project. A glob
-with a wildcard stays whole, and so does every glob of a proposal accepted below tier 3. The Judge and the merge gate still show the touch. A protected file changed, or a cap passed, stops the run, which fails, and its owner gets the notice `run_failed`. On Claude Code a run of the Curator uses
+with a wildcard stays whole, and so does every glob of a proposal accepted below tier 3. The Judge and the merge gate still show the touch. When a protected path changed only because the run merged main in, the watchdog reads the tip of main on the origin the worker recorded (not the worktree's own refs) and leaves the path out when its content at HEAD is exactly that of the newest main commit merged in; an edit made in a merge commit, a change merged from any other branch, or an unreadable origin still counts. A protected file changed, or a cap passed, stops the run, which fails, and its owner gets the notice `run_failed`. On Claude Code a run of the Curator uses
 the Claude subscription login alone, never an API key.
 
 ### The lens product

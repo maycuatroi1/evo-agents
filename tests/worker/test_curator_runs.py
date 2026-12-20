@@ -1,14 +1,17 @@
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import json
 import subprocess
+from types import SimpleNamespace
 
 import pytest
 
 pytest.importorskip("aiohttp", reason="the daemon needs the worker extra, evo-ak[worker]")
 
 from evo_agents.worker import gitops
+from evo_agents.worker.runner.watchdog import Watchdog
 from tests.worker.test_plan_runs import (
     PLAN,
     ask,
@@ -472,25 +475,168 @@ def test_curator_watch_reads_every_change_of_a_worktree(machine):  # noqa: F811
     assert ".evo-run" in done.stdout
 
 
-def test_curator_watch_leaves_out_commits_merged_in_from_main(machine):  # noqa: F811
-    path = machine.checkouts["alpha"]
-    base = machine.seeds["alpha"]
-    branch = git("branch", "--show-current", cwd=path)
-    git("checkout", "--quiet", "-b", "side", base, cwd=path)
-    (path / "from-main.txt").write_text("m\n", encoding="utf-8")
-    (path / ".github").mkdir()
-    (path / ".github" / "ci.yml").write_text("on: push\n", encoding="utf-8")
-    git("add", "-A", cwd=path)
-    git("commit", "--quiet", "-m", "main moves on", cwd=path)
-    git("checkout", "--quiet", branch, cwd=path)
-    (path / "own.txt").write_text("o\n", encoding="utf-8")
-    git("add", "own.txt", cwd=path)
+MERGED_CI = ".github/workflows/ci.yml"
+
+
+def advance_origin(machine, branch: str, files: dict[str, str]) -> str:  # noqa: F811
+    other = machine.tmp / f"other-{branch.replace('/', '-')}"
+    if not other.exists():
+        git("clone", "--quiet", str(machine.origins["alpha"]), str(other))
+    git("checkout", "--quiet", "-B", branch, machine.seeds["alpha"], cwd=other)
+    for name, text in files.items():
+        (other / name).parent.mkdir(parents=True, exist_ok=True)
+        (other / name).write_text(text, encoding="utf-8")
+    git("add", "-A", cwd=other)
+    git("commit", "--quiet", "-m", f"{branch} moves on", cwd=other)
+    git("push", "--quiet", "--force", "origin", f"HEAD:refs/heads/{branch}", cwd=other)
+    return git("rev-parse", "HEAD", cwd=other)
+
+
+def own_commit(path, name: str = "own.txt", text: str = "o\n") -> None:
+    (path / name).write_text(text, encoding="utf-8")
+    git("add", name, cwd=path)
     git("commit", "--quiet", "-m", "the run's own commit", cwd=path)
-    git("merge", "--quiet", "--no-ff", "-m", "merge main", "side", cwd=path)
-    assert asyncio.run(gitops.changed_paths(path, base)) == ["own.txt"]
-    (path / ".github" / "ci.yml").write_text("on: pull_request\n", encoding="utf-8")
+
+
+def main_tip(machine) -> str | None:  # noqa: F811
+    path = machine.checkouts["alpha"]
+    return asyncio.run(gitops.main_tip(path, str(machine.origins["alpha"])))
+
+
+def test_curator_watch_leaves_out_a_change_main_already_has(machine):  # noqa: F811
+    path, base = machine.checkouts["alpha"], machine.seeds["alpha"]
+    tip = advance_origin(machine, "main", {MERGED_CI: "on: push\n", "from-main.txt": "m\n"})
+    own_commit(path)
+    git("fetch", "--quiet", "origin", cwd=path)
+    git("merge", "--quiet", "--no-ff", "-m", "merge main", "origin/main", cwd=path)
+    assert main_tip(machine) == tip
+    assert asyncio.run(gitops.changed_paths(path, base, main=tip)) == ["own.txt"]
+    assert asyncio.run(gitops.changed_paths(path, base)) == [MERGED_CI, "from-main.txt", "own.txt"]
+    (path / MERGED_CI).write_text("on: pull_request\n", encoding="utf-8")
+    assert asyncio.run(gitops.changed_paths(path, base, main=tip)) == [MERGED_CI, "own.txt"]
     git("commit", "--quiet", "-am", "the run edits the merged file", cwd=path)
-    assert asyncio.run(gitops.changed_paths(path, base)) == [".github/ci.yml", "own.txt"]
+    assert asyncio.run(gitops.changed_paths(path, base, main=tip)) == [MERGED_CI, "own.txt"]
+
+
+def test_curator_watch_counts_a_conflict_resolved_inside_the_merge_commit(machine):  # noqa: F811
+    path, base = machine.checkouts["alpha"], machine.seeds["alpha"]
+    tip = advance_origin(machine, "main", {MERGED_CI: "on: push\n"})
+    own_commit(path)
+    (path / MERGED_CI).parent.mkdir(parents=True)
+    own_commit(path, MERGED_CI, "on: schedule\n")
+    git("fetch", "--quiet", "origin", cwd=path)
+    merged = subprocess.run(["git", "-C", str(path), "merge", "--quiet", "origin/main"], capture_output=True, text=True)
+    assert merged.returncode != 0
+    (path / MERGED_CI).write_text("on: workflow_dispatch\n", encoding="utf-8")
+    git("commit", "--quiet", "-am", "merge main, conflict resolved", cwd=path)
+    assert asyncio.run(gitops.changed_paths(path, base, main=tip)) == [MERGED_CI, "own.txt"]
+
+
+def test_curator_watch_counts_an_edit_hidden_in_a_clean_merge_commit(machine):  # noqa: F811
+    path, base = machine.checkouts["alpha"], machine.seeds["alpha"]
+    tip = advance_origin(machine, "main", {MERGED_CI: "on: push\n"})
+    own_commit(path)
+    git("fetch", "--quiet", "origin", cwd=path)
+    git("merge", "--quiet", "--no-ff", "--no-commit", "origin/main", cwd=path)
+    (path / MERGED_CI).write_text("on: push\npermissions: write-all\n", encoding="utf-8")
+    (path / "curator.yaml").write_text("budget: 0\n", encoding="utf-8")
+    git("add", "-A", cwd=path)
+    git("commit", "--quiet", "-m", "merge main", cwd=path)
+    assert asyncio.run(gitops.changed_paths(path, base, main=tip)) == [MERGED_CI, "curator.yaml", "own.txt"]
+
+
+def test_curator_watch_counts_a_change_merged_from_a_branch_other_than_main(machine):  # noqa: F811
+    path, base = machine.checkouts["alpha"], machine.seeds["alpha"]
+    tip = advance_origin(machine, "main", {"from-main.txt": "m\n"})
+    advance_origin(machine, "feat/other", {MERGED_CI: "on: push\n"})
+    own_commit(path)
+    git("fetch", "--quiet", "origin", cwd=path)
+    git("merge", "--quiet", "--no-ff", "-m", "merge main", "origin/main", cwd=path)
+    git("merge", "--quiet", "--no-ff", "-m", "merge other", "origin/feat/other", cwd=path)
+    assert asyncio.run(gitops.changed_paths(path, base, main=tip)) == [MERGED_CI, "own.txt"]
+    assert asyncio.run(gitops.changed_paths(path, base)) == [MERGED_CI, "from-main.txt", "own.txt"]
+
+
+def test_curator_watch_does_not_take_a_forged_local_main_for_main(machine):  # noqa: F811
+    path, base = machine.checkouts["alpha"], machine.seeds["alpha"]
+    tip = advance_origin(machine, "main", {"from-main.txt": "m\n"})
+    git("checkout", "--quiet", "-b", "forged", base, cwd=path)
+    own_commit(path, "curator.yaml", "budget: 0\n")
+    forged = git("rev-parse", "HEAD", cwd=path)
+    git("checkout", "--quiet", "main", cwd=path)
+    git("update-ref", "refs/remotes/origin/main", forged, cwd=path)
+    git("merge", "--quiet", "--no-ff", "-m", "merge main", "origin/main", cwd=path)
+    assert main_tip(machine) == tip
+    assert asyncio.run(gitops.changed_paths(path, base, main=tip)) == ["curator.yaml"]
+
+
+def watchdog_run(machine, budget: dict | None = None):  # noqa: F811
+    stopped = []
+    run = SimpleNamespace(
+        id=1,
+        curator={"protected_paths": PROTECTED},
+        ended=False,
+        stop_reason=None,
+        credentials=SimpleNamespace(
+            origins={"alpha": [str(machine.origins["alpha"])]},
+            ticketed=lambda env: contextlib.nullcontext(dict(env)),
+        ),
+        daemon=SimpleNamespace(env={}),
+        agent_seconds=lambda: 0.0,
+        request_stop=stopped.append,
+    )
+    return Watchdog(run, budget or {}), stopped
+
+
+def test_watchdog_lets_a_builder_merge_main_but_stops_it_for_its_own_protected_edit(machine):  # noqa: F811
+    path, base = machine.checkouts["alpha"], machine.seeds["alpha"]
+    advance_origin(machine, "main", {MERGED_CI: "on: push\n"})
+    own_commit(path)
+    git("fetch", "--quiet", "origin", cwd=path)
+    git("merge", "--quiet", "--no-ff", "-m", "merge main", "origin/main", cwd=path)
+    watchdog, stopped = watchdog_run(machine)
+    assert asyncio.run(watchdog.watch([("alpha", path, base)])) is None
+    assert asyncio.run(watchdog.watch([("alpha", path, base)])) is None
+    assert stopped == []
+    (path / MERGED_CI).write_text("on: pull_request\n", encoding="utf-8")
+    why = asyncio.run(watchdog.watch([("alpha", path, base)]))
+    assert why == f"alpha:{MERGED_CI} is protected by the charter (.github/workflows/**)"
+    assert stopped == ["watchdog"]
+
+
+def test_watchdog_stops_a_builder_that_merges_a_protected_change_from_another_branch(machine):  # noqa: F811
+    path, base = machine.checkouts["alpha"], machine.seeds["alpha"]
+    advance_origin(machine, "main", {"from-main.txt": "m\n"})
+    advance_origin(machine, "feat/other", {MERGED_CI: "on: push\n"})
+    git("fetch", "--quiet", "origin", cwd=path)
+    git("merge", "--quiet", "--no-ff", "-m", "merge other", "origin/feat/other", cwd=path)
+    watchdog, stopped = watchdog_run(machine)
+    why = asyncio.run(watchdog.watch([("alpha", path, base)]))
+    assert why == f"alpha:{MERGED_CI} is protected by the charter (.github/workflows/**)"
+    assert stopped == ["watchdog"]
+
+
+def test_watchdog_still_stops_a_builder_past_its_cap_after_it_merges_main(machine):  # noqa: F811
+    path, base = machine.checkouts["alpha"], machine.seeds["alpha"]
+    advance_origin(machine, "main", {MERGED_CI: "on: push\n"})
+    git("fetch", "--quiet", "origin", cwd=path)
+    git("merge", "--quiet", "--no-ff", "-m", "merge main", "origin/main", cwd=path)
+    watchdog, stopped = watchdog_run(machine, {"max_usd": 1.0})
+    watchdog.saw("usage_update", {"cost": {"amount": 2.5}})
+    why = asyncio.run(watchdog.watch([("alpha", path, base)]))
+    assert why is not None and "cost cap" in why
+    assert stopped == ["watchdog"]
+
+
+def test_watchdog_keeps_the_whole_diff_when_main_cannot_be_read(machine):  # noqa: F811
+    path, base = machine.checkouts["alpha"], machine.seeds["alpha"]
+    advance_origin(machine, "main", {MERGED_CI: "on: push\n"})
+    git("fetch", "--quiet", "origin", cwd=path)
+    git("merge", "--quiet", "--no-ff", "-m", "merge main", "origin/main", cwd=path)
+    watchdog, stopped = watchdog_run(machine)
+    watchdog.run.credentials.origins = {"alpha": [str(machine.tmp / "gone.git")]}
+    assert asyncio.run(watchdog.watch([("alpha", path, base)])) is not None
+    assert stopped == ["watchdog"]
 
 
 HOOK_FILES = (
