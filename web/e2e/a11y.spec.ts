@@ -765,7 +765,8 @@ const PAGES: Entry[] = [
       await page.goto("/secrets");
       await expect(page.locator("#main").getByTestId("secrets-table").locator("tbody tr")).toHaveCount(2);
       await expectNoSeriousViolations(page, "secrets list");
-      await page.locator("#main").getByTestId("secrets-add").click();
+      await page.locator("#main").getByTestId("accounts-add").click();
+      await page.getByTestId("accounts-add-secret").click();
       const dialog = page.getByTestId("secret-dialog");
       await dialog.getByTestId("secret-kind-git").click();
       await dialog.getByTestId("secret-save").click();
@@ -861,18 +862,17 @@ const PAGES: Entry[] = [
   {
     name: "accounts with no account yet",
     open: async ({ page }) => {
-      await page.goto("/accounts");
+      await page.goto("/accounts?tab=models");
       await expect(page.locator("#main").getByTestId("state-empty")).toBeVisible();
     },
   },
   {
-    name: "accounts' service credentials tab with a merged line open",
+    name: "accounts' secrets tab grouped by project, with its filters",
     open: async ({ page, me }) => {
       await seedAccounts(me);
-      await page.goto("/accounts?tab=services");
-      const services = page.locator("#main").getByTestId("accounts-group-service");
-      await services.getByTestId("service-group-toggle").click();
-      await expect(services.getByTestId("service-variables")).toBeVisible();
+      await page.goto("/accounts?tab=secrets");
+      await expect(page.locator("#main").getByTestId("secrets-filters")).toBeVisible();
+      await expect(page.locator("#main").getByTestId("secrets-group").first()).toBeVisible();
     },
   },
   {
@@ -880,20 +880,20 @@ const PAGES: Entry[] = [
     open: async ({ page, me }) => {
       await seedAccounts(me);
       await page.setViewportSize({ width: 375, height: 812 });
-      await page.goto("/accounts");
-      await expect(page.locator("#main").getByTestId("provider-card").first()).toBeVisible();
+      await page.goto("/accounts?tab=models");
+      await expect(page.locator("#main").getByTestId("access-claude")).toBeVisible();
     },
   },
   {
-    name: "accounts' provider cards with a provider account, and its Models tab",
+    name: "accounts' model access with a provider key, and its models drawer",
     open: async ({ page, me }) => {
       await seedAccounts(me);
       await putProviderByApi(me, "glm-a11y", { provider: "glm", value: providerKey(), projects: [me.projects[0]], models: ["fake-large"] });
-      await page.goto("/accounts");
-      await expect(page.locator("#main").locator('[data-provider-id="glm"]').getByTestId("provider-card-model")).toBeVisible();
+      await page.goto("/accounts?tab=models");
+      await expect(page.locator("#main").getByTestId("access-keys-table")).toBeVisible();
       await expectNoSeriousViolations(page, "accounts with a provider account");
-      await page.locator("#main").getByTestId("accounts-tab-models").click();
-      await expect(page.locator("#main").getByTestId("runnable-model").first()).toBeVisible();
+      await page.locator("#main").getByTestId("access-models-open").first().click();
+      await expect(page.getByTestId("access-model").first()).toBeVisible();
     },
   },
   {
@@ -901,6 +901,7 @@ const PAGES: Entry[] = [
     open: async ({ page }) => {
       await page.goto("/accounts");
       await page.locator("#main").getByTestId("accounts-add").click();
+      await page.getByTestId("accounts-add-model").click();
       const dialog = page.getByTestId("provider-dialog");
       await expect(dialog.getByTestId("provider-catalog-entry").first()).toBeVisible();
       await expectNoSeriousViolations(page, "the provider catalog");
@@ -1076,7 +1077,7 @@ const PAGES: Entry[] = [
     open: async ({ page, me }) => {
       await seedAccounts(me);
       await seedAgents(me);
-      await page.goto("/accounts");
+      await page.goto("/accounts?tab=models");
       await expect(page.locator("#main").getByTestId("accounts-group-agent").getByTestId("agent-account-agent")).toBeVisible();
     },
   },

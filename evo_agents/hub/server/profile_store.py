@@ -147,11 +147,17 @@ async def write_version(conn: AsyncConnection, profile_id: int, version: int, bo
     await conn.execute(insert(v).values(profile_id=profile_id, version=version, body=body, changed_by=changed_by))
 
 
+async def default_of(conn: AsyncConnection, project_id: int) -> Profile | None:
+    ap = tables.agent_profiles
+    found = (await conn.execute(profile_select().where(ap.c.project_id == project_id, ap.c.is_default))).one_or_none()
+    return None if found is None else profile_of(found)
+
+
 async def ensure_default(conn: AsyncConnection, project_id: int) -> Profile:
     ap, p = tables.agent_profiles, tables.projects
-    found = (await conn.execute(profile_select().where(ap.c.project_id == project_id, ap.c.is_default))).one_or_none()
+    found = await default_of(conn, project_id)
     if found is not None:
-        return profile_of(found)
+        return found
     project = (await conn.execute(select(p.c.name, p.c.created_by).where(p.c.id == project_id))).one()
     values = {
         "project_id": project_id,

@@ -275,7 +275,9 @@ def test_only_an_admin_can_grant(client, github, hub_db):
     changed = client.put(grant, json={"role": "writer", "max_level": "customer"}, headers=bearer(admin["token"]))
     assert changed.json()["created"] is False
     me = client.get("/v1/auth/whoami", headers=bearer(member["token"])).json()
-    assert me["grants"] == [{"project": "demo", "role": "writer", "max_level": "customer", "sandboxed": False, "archived": False}]
+    assert me["grants"] == [
+        {"project": "demo", "role": "writer", "max_level": "customer", "sandboxed": False, "archived": False}
+    ]
 
     assert client.delete(grant, headers=bearer(admin["token"])).status_code == 204
     assert client.delete(grant, headers=bearer(admin["token"])).status_code == 404

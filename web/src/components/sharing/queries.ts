@@ -24,3 +24,8 @@ export async function revokeShare(api: ApiClient, id: number): Promise<Credentia
   const headers = await csrfHeaders(api);
   return call(api.DELETE("/v1/shares/{share_id}", { params: { path: { share_id: id } }, headers }));
 }
+
+export async function extendShare(api: ApiClient, id: number, expiresAt: string | null): Promise<CredentialShare> {
+  const headers = await csrfHeaders(api);
+  return call(api.PATCH("/v1/shares/{share_id}", { params: { path: { share_id: id } }, body: { expires_at: expiresAt }, headers }));
+}

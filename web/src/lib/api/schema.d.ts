@@ -10251,6 +10251,50 @@ export interface paths {
         patch: operations["rebind_secret_v1_secrets__name__patch"];
         trace?: never;
     };
+    "/v1/admin/credentials": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Admin Credentials
+         * @description The credentials of every member and agent, by owner then name, without their values; each read is audited as
+         *     credential.admin_list. A hub admin reads, changes or deletes another member's secret through no route.
+         */
+        get: operations["admin_credentials_v1_admin_credentials_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/projects/{project}/access-check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Check Access
+         * @description The account a run dispatched now in the project would get for one variable, or why it would get none, with
+         *     each step of the resolver: hand pick, the agent's own account, its pool, your Default pool, a share and the
+         *     project's read secret. It needs what dispatching a run needs, the writer role and a seat, and it leases,
+         *     records, audits and rotates nothing.
+         */
+        post: operations["check_access_v1_projects__project__access_check_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/projects/{project}/secret-scrubs": {
         parameters: {
             query?: never;
@@ -10332,7 +10376,12 @@ export interface paths {
         delete: operations["revoke_share_v1_shares__share_id__delete"];
         options?: never;
         head?: never;
-        patch?: never;
+        /**
+         * Extend Share
+         * @description Move the end of the caller's share that is not revoked, ended or not: its grantee keeps its runs and its
+         *     limits.
+         */
+        patch: operations["extend_share_v1_shares__share_id__patch"];
         trace?: never;
     };
     "/v1/secret-transfers": {
@@ -10513,6 +10562,27 @@ export interface paths {
          *     (``account_views``); a hub admin's own too.
          */
         get: operations["list_accounts_v1_accounts_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/accounts/{name}/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Account Runs
+         * @description The runs that took the caller's account ``name``, newest first, each with its project, agent, worker, how it
+         *     took it and its cost (null for a service secret); with ``project`` and ``handle``, those of an agent's account.
+         */
+        get: operations["list_account_runs_v1_accounts__name__runs_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -16516,6 +16586,45 @@ export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
         /**
+         * AccessAccount
+         * @description An account a step weighed: its lease name and its state now, never its value.
+         */
+        AccessAccount: {
+            /**
+             * Name
+             * @description the name the run would be leased it under, such as @pool.main:claude-a
+             */
+            name: string;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "ready" | "paused" | "cooling" | "ended";
+            /**
+             * Cooling Until
+             * @description state cooling: when it is ready again
+             */
+            cooling_until: string | null;
+        };
+        /** AccessAsk */
+        AccessAsk: {
+            /**
+             * Env Var
+             * @description the variable a run would be given
+             */
+            env_var: string;
+            /**
+             * Agent
+             * @description the agent's handle; null for the project's default agent
+             */
+            agent?: string | null;
+            /**
+             * Worker
+             * @description the name of a worker of yours or shared in the project the run would be pinned to; null for any
+             */
+            worker?: string | null;
+        };
+        /**
          * AccessChange
          * @description What PUT /v1/projects/{p}/runs/{id}/access changes of a run of the caller's.
          */
@@ -16525,6 +16634,78 @@ export interface components {
              * @description true: the run's agent calls the hub's API as you, with your grants on every project and hub admin if you are one, but never your secrets, tokens or workers, through a token of the run's own that ends with the run (evo_agents.hub.server.runs.service.access); a run's own token may not ask it; false: it stops, and its token ends at once, as a run that never ran as you
              */
             as_me: boolean;
+        };
+        /**
+         * AccessCheck
+         * @description The account a run dispatched now would get for one variable, or why it would get none; nothing is leased,
+         *     recorded or rotated by the check.
+         */
+        AccessCheck: {
+            /** Project */
+            project: string;
+            /** Env Var */
+            env_var: string;
+            /**
+             * Agent
+             * @description the handle of the agent the run would be of
+             */
+            agent: string;
+            /**
+             * Worker
+             * @description the worker it was checked for; null for any
+             */
+            worker: string | null;
+            /**
+             * Account
+             * @description the lease name of the account the run would get; null for none
+             */
+            account: string | null;
+            /**
+             * How
+             * @description worker, pool, shared or cooling (every account cools and it takes the one ready first): how the resolver would take it; null for none
+             */
+            how: string | null;
+            /**
+             * Reason
+             * @description in one sentence, why this account or why none
+             */
+            reason: string;
+            /**
+             * Waits Until
+             * @description a pool-mode run whose accounts all cool down waits in the queue instead of falling back; when its first account is ready again
+             */
+            waits_until: string | null;
+            /**
+             * Steps
+             * @description every step of the resolver, in its order
+             */
+            steps: components["schemas"]["AccessStep"][];
+        };
+        /**
+         * AccessStep
+         * @description One step of the resolver, in its order: whether it gave the account, was passed over, or was never reached.
+         */
+        AccessStep: {
+            /**
+             * Step
+             * @enum {string}
+             */
+            step: "manual" | "agent_account" | "agent_pool" | "default_pool" | "share" | "read_secret";
+            /**
+             * Result
+             * @enum {string}
+             */
+            result: "used" | "skipped" | "not_reached";
+            /**
+             * Reason
+             * @description why the step gave this result
+             */
+            reason: string;
+            /**
+             * Accounts
+             * @description the accounts the step weighed for the variable
+             */
+            accounts: components["schemas"]["AccessAccount"][];
         };
         /**
          * Account
@@ -16839,6 +17020,40 @@ export interface components {
              * @default 90
              */
             five_hour_ceiling_pct: number;
+            /**
+             * Cooldown Seconds
+             * @description how long an account cools down after a usage limit that gave no reset time
+             * @default 3600
+             */
+            cooldown_seconds: number;
+            /**
+             * Failover
+             * @description whether a run that hits a usage limit goes on with another account
+             * @default true
+             */
+            failover: boolean;
+            /**
+             * Max Failovers
+             * @description at most how many times a run moves on
+             * @default 3
+             */
+            max_failovers: number;
+            /**
+             * Is Default
+             * @description the caller's Default pool: their own accounts bound to the project, by their policy
+             * @default false
+             */
+            is_default: boolean;
+            /**
+             * Owner
+             * @description the member whose Default pool it is; null for any other pool
+             */
+            owner?: string | null;
+            /**
+             * Agent
+             * @description the agent whose own accounts it shows, by the default policy; no row holds such a pool, so its id is the negative of the agent's id and its name @HANDLE
+             */
+            agent?: string | null;
             /** Created By */
             created_by: string;
             /**
@@ -16861,6 +17076,39 @@ export interface components {
              * @description the name of an account pool of the project to attach; null detaches the agent's
              */
             account_pool: string | null;
+        };
+        /** AccountRun */
+        AccountRun: {
+            /** Run Id */
+            run_id: number;
+            /** Project */
+            project: string;
+            /**
+             * Agent
+             * @description the handle of the agent the run was for, null for none
+             */
+            agent: string | null;
+            /**
+             * Worker
+             * @description the worker that ran it, null before one claimed it
+             */
+            worker: string | null;
+            /**
+             * How
+             * @description how the run came to take it; null for a lease through the gateway, which no choice made
+             */
+            how: ("manual" | "worker" | "charter" | "pool" | "cooling" | "shared") | null;
+            /**
+             * At
+             * Format: date-time
+             * @description when the run first took it
+             */
+            at: string;
+            /**
+             * Cost Usd
+             * @description what the run cost when this account served its model, 0 when another did; null for a service secret
+             */
+            cost_usd: number | null;
         };
         /**
          * AccountUsage
@@ -16901,6 +17149,93 @@ export interface components {
             state: "queued" | "leased" | "running" | "interactive" | "verifying" | "waiting" | "review" | "parked";
             /** Dispatched By */
             dispatched_by: string;
+        };
+        /**
+         * AdminCredential
+         * @description A credential of a member or of an agent as a hub admin sees it: its metadata, never its value or its seal.
+         */
+        AdminCredential: {
+            /**
+             * Id
+             * @description the secret's id, which its audit rows name as secret:<id>
+             */
+            id: number;
+            /**
+             * Owner
+             * @description the login of the member who owns it; null for an agent's own
+             */
+            owner: string | null;
+            /**
+             * Agent
+             * @description the handle of the agent that owns it; null for a member's
+             */
+            agent: string | null;
+            /**
+             * Agent Project
+             * @description the project of that agent
+             */
+            agent_project: string | null;
+            /** Name */
+            name: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "env" | "git" | "forge" | "provider";
+            /**
+             * Env Var
+             * @description kinds env and provider: the variable it sets
+             */
+            env_var: string | null;
+            /**
+             * Url Prefix
+             * @description kinds git and forge: the https prefix of the origins it answers for
+             */
+            url_prefix: string | null;
+            /**
+             * Projects
+             * @description the projects whose runs get it; empty for a personal secret
+             */
+            projects: string[];
+            /**
+             * Workers
+             * @description the workers it is bound to; empty for any worker of its owner
+             */
+            workers: string[];
+            /**
+             * Pools
+             * @description the worker pools it is bound to, each node of each
+             */
+            pools: string[];
+            /**
+             * State
+             * @description expired, paused, cooling, needs-relogin (an OAuth account whose refresh token was refused), ends-soon (it expires within 7 days) or ready, now
+             * @enum {string}
+             */
+            state: "ready" | "ends-soon" | "expired" | "paused" | "cooling" | "needs-relogin";
+            /** Expires At */
+            expires_at: string | null;
+            /**
+             * Last Leased At
+             * @description when a run last took it; null before any
+             */
+            last_leased_at: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Updated At
+             * Format: date-time
+             * @description when its value was last written
+             */
+            updated_at: string;
+            /**
+             * Shares
+             * @description its shares neither revoked nor ended
+             */
+            shares: number;
         };
         /** AdminOverview */
         AdminOverview: {
@@ -40721,6 +41056,18 @@ export interface components {
              * @description the agent that owns it; null for a member's account
              */
             agent: string | null;
+            /**
+             * Weight
+             * @description its share of the picks under weighted-round-robin
+             * @default 1
+             */
+            weight: number;
+            /**
+             * Priority
+             * @description the order fill-first takes it in, lowest first
+             * @default 0
+             */
+            priority: number;
             /** Paused */
             paused: boolean;
             /** Cooldown Until */
@@ -40828,6 +41175,21 @@ export interface components {
         PoolPolicy: {
             /** Strategy */
             strategy?: ("round-robin" | "weighted-round-robin" | "fill-first" | "quota-pacing") | null;
+            /**
+             * Cooldown Seconds
+             * @description how long an account cools down after a usage limit that gave no reset time
+             */
+            cooldown_seconds?: number | null;
+            /**
+             * Failover
+             * @description whether a run that hits a usage limit goes on with another account
+             */
+            failover?: boolean | null;
+            /**
+             * Max Failovers
+             * @description at most how many times a run moves on
+             */
+            max_failovers?: number | null;
             /** Hard Reserve Pct */
             hard_reserve_pct?: number | null;
             /** Five Hour Ceiling Pct */
@@ -40910,6 +41272,24 @@ export interface components {
              * @enum {string}
              */
             strategy: "round-robin" | "weighted-round-robin" | "fill-first" | "quota-pacing";
+            /**
+             * Cooldown Seconds
+             * @description how long an account cools down after a usage limit that gave no reset time
+             * @default 3600
+             */
+            cooldown_seconds: number;
+            /**
+             * Failover
+             * @description whether a run that hits a usage limit goes on with another account
+             * @default true
+             */
+            failover: boolean;
+            /**
+             * Max Failovers
+             * @description at most how many times a run moves on
+             * @default 3
+             */
+            max_failovers: number;
             /**
              * Hard Reserve Pct
              * @description quota-pacing: the share of a weekly window kept back while another account has more
@@ -50188,6 +50568,17 @@ export interface components {
             dst_kind: string;
             /** Count */
             count: number;
+        };
+        /**
+         * ShareEnd
+         * @description A new end for a share that is not revoked.
+         */
+        ShareEnd: {
+            /**
+             * Expires At
+             * @description when the share ends, in the future; null for no end
+             */
+            expires_at: string | null;
         };
         /** ShareWrite */
         ShareWrite: {
@@ -96989,6 +97380,131 @@ export interface operations {
             };
         };
     };
+    admin_credentials_v1_admin_credentials_get: {
+        parameters: {
+            query?: {
+                /** @description one member's credentials, any case */
+                owner?: string | null;
+                /** @description those bound to the project, or of its agents */
+                project?: string | null;
+                kind?: ("env" | "git" | "forge" | "provider") | null;
+                state?: ("ready" | "ends-soon" | "expired" | "paused" | "cooling" | "needs-relogin") | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminCredential"][];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    check_access_v1_projects__project__access_check_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AccessAsk"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccessCheck"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     scrub_value_v1_projects__project__secret_scrubs_post: {
         parameters: {
             query?: never;
@@ -97315,6 +97831,78 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    extend_share_v1_shares__share_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description the id of the share */
+                share_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ShareEnd"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CredentialShare"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
                 };
             };
         };
@@ -97909,6 +98497,72 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    list_account_runs_v1_accounts__name__runs_get: {
+        parameters: {
+            query?: {
+                /** @description with handle: the account of that agent, for an admin */
+                project?: string | null;
+                /** @description the handle of the agent that holds the account */
+                handle?: string | null;
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path: {
+                /** @description one of the caller's env secrets */
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountRun"][];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -101453,7 +102107,7 @@ export interface operations {
             header?: never;
             path: {
                 project: string;
-                /** @description the pool's name, 1 to 40 characters */
+                /** @description the pool's name, 1 to 40 characters; default:LOGIN names the caller's Default pool */
                 pool: string;
             };
             cookie?: never;
@@ -101522,7 +102176,7 @@ export interface operations {
             header?: never;
             path: {
                 project: string;
-                /** @description the pool's name, 1 to 40 characters */
+                /** @description the pool's name, 1 to 40 characters; default:LOGIN names the caller's Default pool */
                 pool: string;
             };
             cookie?: never;
@@ -101589,7 +102243,7 @@ export interface operations {
             header?: never;
             path: {
                 project: string;
-                /** @description the pool's name, 1 to 40 characters */
+                /** @description the pool's name, 1 to 40 characters; default:LOGIN names the caller's Default pool */
                 pool: string;
             };
             cookie?: never;
@@ -101662,7 +102316,7 @@ export interface operations {
             header?: never;
             path: {
                 project: string;
-                /** @description the pool's name, 1 to 40 characters */
+                /** @description the pool's name, 1 to 40 characters; default:LOGIN names the caller's Default pool */
                 pool: string;
             };
             cookie?: never;
@@ -101735,7 +102389,7 @@ export interface operations {
             header?: never;
             path: {
                 project: string;
-                /** @description the pool's name, 1 to 40 characters */
+                /** @description the pool's name, 1 to 40 characters; default:LOGIN names the caller's Default pool */
                 pool: string;
                 secret_id: number;
             };

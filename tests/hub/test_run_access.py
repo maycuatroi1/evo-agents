@@ -291,6 +291,7 @@ def test_a_run_not_let_acts_as_owner_gets_the_leases_it_always_did(client, hub, 
 
 REFUSED = [
     ("GET", "/v1/secrets"),
+    ("GET", "/v1/admin/credentials"),
     ("PUT", "/v1/secrets/claude-oauth"),
     ("PATCH", "/v1/secrets/claude-oauth"),
     ("GET", "/v1/secrets/claude-oauth/shares"),
@@ -305,6 +306,7 @@ REFUSED = [
     ("GET", "/v1/provider-accounts"),
     ("GET", f"/v1/projects/{PROJECT}/agents/reviewer/accounts"),
     ("GET", f"/v1/projects/{PROJECT}/browser-identities"),
+    ("POST", f"/v1/projects/{PROJECT}/access-check"),
     ("GET", f"/v1/projects/{PROJECT}/runs/{{run}}/credentials"),
     ("GET", f"/v1/projects/{PROJECT}/runs/{{run}}/accounts"),
     ("GET", "/v1/tokens"),

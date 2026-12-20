@@ -30,6 +30,7 @@ REFUSED = (
         "secrets and everything that holds a credential's value",
         (
             "/v1/secrets",
+            "/v1/admin/credentials",
             "/v1/secret-transfers",
             "/v1/shares",
             "/v1/accounts",
@@ -39,6 +40,7 @@ REFUSED = (
             "/v1/provider-accounts",
             rf"{_PROJECT}/agents/[^/]+/(?:accounts|provider-accounts)",
             rf"{_PROJECT}/browser-identities",
+            rf"{_PROJECT}/access-check",
             rf"{_RUN}/(?:credentials|accounts)",
         ),
     ),

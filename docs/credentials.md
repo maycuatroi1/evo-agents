@@ -53,7 +53,13 @@ listing shows names, kinds, targets, bindings and dates, never the value. A secr
 the owner holds writer on, and optionally to some of the owner's workers or worker pools. A secret bound to no project
 is **personal**: the hub keeps it for its owner and leases it to no run until it is bound to a project, by a PUT that
 names its projects, or when a run of its owner asks for its variable and the owner (or K12 on auto) binds it, as
-"A run that asks for a credential" tells. A hub admin sees only their own secrets.
+"A run that asks for a credential" tells. Through these routes a hub admin reads, changes and deletes only their own
+secrets. To audit every member's, a hub admin reads `GET /v1/admin/credentials`: for each secret, provider account and
+agent account, its owner (a member, or an agent and its project), name, kind, variable or URL prefix, projects,
+workers or pools, state (`ready`, `ends-soon` within 7 days, `expired`, `paused`, `cooling`, `needs-relogin`), end,
+last lease, when its value was last written and how many live shares it has, filtered by `owner`, `project`, `kind`
+and `state`. No field holds a value or a seal, and each read writes the audit row `credential.admin_list` with the
+filters used. A run's token never reaches it.
 
 The **GitHub App** is the hub's own (`EVO_HUB_GITHUB_APP_ID`, `EVO_HUB_GITHUB_APP_PRIVATE_KEY`). For each owner of a
 run's github.com repos the hub finds the installation (`GET /repos/{owner}/{repo}/installation`) and asks for a token
@@ -334,7 +340,7 @@ take the same turn:
 1. the account the run took already: a run keeps its account on every ask for its leases and in every step, and a run
    that resumes another takes the one that run took;
 2. else the accounts bound to this worker or to its pool (for a run of the Curator: only those its charter lists in `env_secrets`),
-   then the others bound to the project, by the strategy of the owner's policy for the project:
+   then the others bound to the project, by the strategy of the policy of the pool the account is in (see below):
    - `round-robin` (the default): each run takes the account whose turn it is;
    - `weighted-round-robin`: each account takes runs in proportion to its `weight`; weight 0 leaves the pool;
    - `fill-first`: the lowest `priority` (then the name) while it is usable;
@@ -419,9 +425,13 @@ sign-in ends it. If the limit has not reset, the next run's `rejected` cools the
 
 `run_accounts` records which account each run took for each variable and how (`manual`, `worker`, `charter`, `pool` or
 `cooling`); `accounts` holds each account's weight (0 to 1000, default 1), priority (0 to 1000, default 0), pause,
-cooldown, rotation and the last usage a run reported (`last_usage`, `last_usage_at`); `account_policies` holds a
-member's policy for a project: `strategy`, `cooldown_seconds` (60 to 604800, default 3600), `failover` (default on) and
-`max_failovers` (0 to 20, default 3).
+cooldown, rotation and the last usage a run reported (`last_usage`, `last_usage_at`). Every policy lives on a row of
+`account_pools`: `strategy`, `cooldown_seconds` (60 to 604800, default 3600), `failover` (default on), `max_failovers`
+(0 to 20, default 3) and the quota-pacing thresholds. A run of an agent in pool mode takes the policy of the agent's
+pool; a member's own accounts take the policy of the member's **Default pool** for the project, the row named
+`default:<login>` with `is_default` set, whose members are the owner's env secrets bound to the project; a member
+without one, and an agent's own accounts, take `DEFAULT_POLICY`. `account_policies` is still written alongside the
+Default pool so that the release before can read it; the hub no longer reads it.
 
 The routes are the member's own, a hub admin included, and never carry a value:
 
@@ -430,17 +440,40 @@ The routes are the member's own, a hub admin included, and never carry a value:
   `cooling`, `paused` or `expired`), and its figures (`evo_agents/hub/server/accounts/service/views.py`): the last usage a run's
   CLI reported (`last_usage`, `last_usage_at`), the runs that took it in the last 24 hours and 7 days (`runs_24h`,
   `runs_7d`: a run took it at its first lease of it) and their estimated cost in USD from their usage (`cost_24h_usd`,
-  `cost_7d_usd`: a run that failed over counts with each account it took), and the runs a worker holds with it now
+  `cost_7d_usd`: a run counts once, on the model account that served it), and the runs a worker holds with it now
   (`held_by`); `GET /v1/accounts/{name}` gives one of them, 404 for a name that is not the caller's;
+- `GET /v1/accounts/{name}/runs` (`limit` 1 to 200, default 50, `offset`): the runs that took the account, newest first
+  by their first lease of it, each with `run_id`, `project`, `agent` (handle), `worker`, `how` (the `run_accounts`
+  choice, null for a gateway lease), `at` and `cost_usd` (the run's cost when this account served its model, 0 when
+  another did, null for a service secret); the caller's own account, or with `project` and `handle` an account of that
+  agent for an admin of the project (403 otherwise); 404 for a name that is neither; never a value;
 - `PATCH /v1/accounts/{name}` with `weight`, `priority` or `paused`: 404 for a name that is not the caller's; audit
   `account.set` names the secret by id;
 - `GET /v1/account-policies`, `GET|PUT|DELETE /v1/account-policies/{project}`: the caller's policy for a project they
-  may read (the defaults, `updated_at` null, when they set none); `PUT` needs the writer role; audits
+  may read, read from and written to their Default pool there (the defaults, `updated_at` null, when they set none);
+  `PUT` needs the writer role and creates the Default pool when missing; `DELETE` resets it to `DEFAULT_POLICY`; audits
   `account.policy-put` and `account.policy-delete`;
 - `GET /v1/projects/{project}/runs/{id}/accounts`, for the member who dispatched the run alone (403 for anyone else,
   as for its credentials): per variable, the account the run has now by name, how it came by it, its failovers, and
   each usage limit it hit (`events`: `failover` with the account it moved `to`, or `stop`), read from the run's
-  `system` events, which carry `account_event`, `to_secret_id` and `cooldown_until` besides the secret ids.
+  `system` events, which carry `account_event`, `to_secret_id` and `cooldown_until` besides the secret ids;
+- `POST /v1/projects/{project}/access-check` with `env_var`, and `agent` (a handle; the project's default agent
+  without one) and `worker` (the name of a worker of the caller's or shared in the project; any without one): the
+  account a run dispatched now would get for the variable (`account`, its lease name such as `@pool.main:claude-b`,
+  and `how`), or `null` and the `reason` there is none, with `steps`, each step of the resolver in its order: `manual`
+  (an account picked by hand, which only a dispatch with `--account` gives), `agent_account` (the agent's own accounts
+  in its pool), `agent_pool` (the rest of its pool), `default_pool` (the caller's own accounts under their Default
+  pool), `share` (an account shared with the caller, and why a share lends nothing) and `read_secret` (the project's
+  read secret, which answers only a repo's origin, never a variable). Each step is `used`, `skipped` or `not_reached`,
+  with its `reason` and the `accounts` it weighed (lease name, `ready`, `paused` or `cooling` and `cooling_until`).
+  A run of an agent in pool mode whose pool accounts for a model variable all cool down waits in the queue instead of
+  falling back: the check gives no account and `waits_until`, when the first is ready. An agent with no account pool
+  gets the refusal dispatch would give. The check needs what dispatching a run needs (the writer role on the project
+  and a seat); it reads the lease's own survey and the resolver's own decision (`decide` in
+  `evo_agents/hub/server/accounts/service/choice.py`, which `choose_accounts` calls too), without locking a row or
+  adding an `accounts` row, and rolls back: no `run_accounts`, `credential_leases`, event or audit row, and no
+  rotation moves. A run's token never reaches it. `evo-agents hub account check PROJECT --var VAR [--agent HANDLE]
+  [--worker NAME] [--json]` prints the same.
 
 Each account has a **provider** and a **category**, read from its variable by a table in
 `evo_agents/hub/account_providers.py` (no column, no migration): `CLAUDE_CODE_OAUTH_TOKEN` is `claude`,
@@ -448,10 +481,16 @@ Each account has a **provider** and a **category**, read from its variable by a 
 `gitlab`, `GITHUB_*` and `GH_TOKEN` are `github`, `NOTION_*` is `notion`, `LARK_*` and `FEISHU_*` are `lark`, a variable
 ending in `_SSH_KEY` or starting with `SSH_` is `ssh`, and any other variable is `other`; all of these are category
 `service`. `GET /v1/accounts` and `GET /v1/accounts/{name}` carry both, and so do `account list --json` and
-`account show --json`; `account list` prints the provider in its own column. Only a `model` account has a cost: a run's
-cost (its usage, as above) is counted on the model accounts the run took, and `cost_24h_usd` and `cost_7d_usd` are null
-for a `service` account, which `account list` shows as `-` and `account show` leaves out; a run that took a Claude
-account and a GitLab token costs the Claude account alone. `runs_24h` and `runs_7d` count for every account.
+`account show --json`; `account list` prints the provider in its own column. Only a `model` account has a cost, and a
+run's cost (its usage, as above) counts exactly once, on the one model account that served the run's runtime
+(`evo_agents/hub/server/accounts/repository/views.py`, `served`): its gateway lease when it ran through the model
+gateway, else the account of a variable its runtime reads (`CLAUDE_CODE_OAUTH_TOKEN` or `ANTHROPIC_API_KEY` for
+`claude-code`, `OPENAI_API_KEY` for `codex`), else any model account it took; among those the last lease wins, so a run
+that failed over costs the account it ended on. A run that took a Claude account, an `OPENAI_API_KEY` and a GitHub
+token costs the Claude account alone, and the sum of `cost_7d_usd` over every account is the cost of the runs that took
+a model account in 7 days. `cost_24h_usd` and `cost_7d_usd` are null for a `service` account, which `account list`
+shows as `-` and `account show` leaves out, and its `cost_by_principal` rows carry runs with a cost of 0. The same rule
+holds for an agent's accounts and for a share's rows per member. `runs_24h` and `runs_7d` count for every account.
 
 The web's Accounts page (a tab of Credentials, in the avatar menu, next to Secrets) shows the same and edits weight, priority, pause and each
 project's policy; the run page shows the run's accounts and their failovers. Under the row of each Claude account, and
@@ -461,7 +500,7 @@ other name in words), each with its share used and when it resets ("Resets in 2 
 7:00 AM" past that), and above them how long ago a run reported it: the bars change only when a run uses the account.
 A bar turns amber from 80% and red at 100% or at the limit the CLI rejected. A Claude account no run reported for says
 "No usage reported yet". `evo-agents hub
-account list|show|set|pause|resume|policy` call them:
+account list|show|set|pause|resume|policy|check` call them:
 
 ```sh
 evo-agents hub account list                                   # state, weight, priority, usage, runs, cost, holders
@@ -474,6 +513,7 @@ evo-agents hub account policy demo --reset                    # the defaults aga
 evo-agents hub account policy demo --strategy quota-pacing --hard-reserve-pct 15 --five-hour-ceiling-pct 80
 evo-agents hub account set claude-a --weekly-budget-usd 50 --weekly-reset-at 2026-11-16T06:00:00Z
 evo-agents hub account set claude-a --no-weekly-budget
+evo-agents hub account check demo --var CLAUDE_CODE_OAUTH_TOKEN --agent auditor   # what a new run would take, and why
 ```
 
 **A weekly budget.** An owner may give an account `weekly_budget_usd` and, if they like, `weekly_reset_at`, the UTC
@@ -591,6 +631,19 @@ runs stay, and only the token and `expires_at` change.
 for one already past, that no run takes it. `account list` adds such a line under its table for each account that
 ends within 30 days or has ended. For a Claude account the line names `evo-agents hub account login NAME`, and for an
 account on another variable `hub secret set`.
+
+The hub tells the owner in the Inbox as well (`credential_expiry`, `docs/notifications.md`): the job
+`hub.credential_expiry` looks every 10 minutes and keeps one open item for each secret whose `expires_at` is
+`RENEW_WITHIN_DAYS` (30), 7 or 1 day away or past, for each OAuth account in `needs-relogin`, and for each share of
+the owner's secrets that ends within 7 days or has ended. Only the latest mark a credential reached is open: the item
+of the 7-day mark settles the 30-day one. Its `details.item_key` names the credential or share, the mark and the end
+(`credential:{secret}:{mark}:{end}`, `credential:{secret}:relogin:{written}`, `share:{share}:{mark}:{end}`), so a pass
+never tells a mark twice. The item settles (`details.settled_at`) once the value is written again, `expires_at` moves
+past the mark, the share is extended or revoked, the secret is deleted, or a new sign-in ends `needs-relogin`; a value
+written after a mark was reached gets no item for that mark. The title names the credential and a date, never a value.
+An OAuth account's `expires_at` is its access token's end and has no marks; the secrets of chat messages
+(`CHAT_SECRET_*`), which end after 7 days by design, and the shares made for one run have none either. An open item
+counts in `needs_you` of the bell, the Inbox and Today.
 
 On the web, the Accounts page has **Add Claude account** (the Claude card's Add account, the catalog's Claude entry,
 the empty state). The dialog suggests a name (`claude`, then `claude-2` and on), picks the visitor's project when they
@@ -746,13 +799,19 @@ by id, never by name or value.
 - API: `GET|POST /v1/projects/{p}/account-pools`, `GET|DELETE .../account-pools/{pool}`,
   `PUT .../account-pools/{pool}/accounts` (body `name`, optional `agent`), `DELETE .../accounts/{secret_id}` and
   `PUT /v1/projects/{p}/agents/{handle}/account-pool` (body `account_pool`, null to detach). Reading and changing need the
-  admin role on the project or on the hub.
+  admin role on the project or on the hub, except for the caller's own Default pool (`default:<login>`, see the section
+  Accounts): `GET .../account-pools` lists it for any member, flagged `is_default` with `owner`, and its members are the
+  caller's accounts bound to the project. For an admin the list also holds one read-only pool per agent that has
+  accounts of its own, named `@HANDLE`, with a negative id, `agent` set and `DEFAULT_POLICY`. A `default:` name cannot
+  be created, deleted, attached or given members by hand (409).
 - CLI: `evo-agents hub account-pool list|show|create|delete|add|remove|policy` and `evo-agents hub agent account-pool HANDLE POOL`
   (`--none` detaches).
-- Policy: a pool has its own `strategy` (round-robin by default) and the quota-pacing thresholds `hard_reserve_pct` and
-  `five_hour_ceiling_pct`, given at creation or changed with `PATCH .../account-pools/{pool}` (admin only, audited as
-  `account-pool.policy`): `evo-agents hub account-pool policy POOL --strategy quota-pacing --five-hour-ceiling-pct 80`.
-  Cooldown and failover stay the defaults.
+- Policy: a pool has its own `strategy` (round-robin by default), `cooldown_seconds`, `failover`, `max_failovers` and
+  the quota-pacing thresholds `hard_reserve_pct` and `five_hour_ceiling_pct`, given at creation or changed with
+  `PATCH .../account-pools/{pool}` (audited as `account-pool.policy`): an admin changes an admin pool, and each member
+  changes only their own Default pool, with the writer role. The runs of the pool's agents cool an account down and
+  fail over by it: `evo-agents hub account-pool policy POOL --strategy quota-pacing --five-hour-ceiling-pct 80`,
+  `evo-agents hub account-pool policy default:LOGIN --cooldown 1800 --no-failover --max-failovers 1`.
 - Web: the Account pools group of the Accounts page, a section for each project the visitor administers: its pools as
   cards, each listing its accounts (an X removes one) and the agents that use it, with a menu that adds one of the
   visitor's model accounts or of the project's agents (no name to type); New pool; and a select per agent of the
@@ -886,6 +945,8 @@ evo-agents hub secret unshare --share 13
 
 Only the owner creates a share, a hub admin included. The owner revokes it (`DELETE /v1/shares/{id}`), and a hub admin
 may revoke any share; a revoked share stays, with who revoked it and when, and deleting the secret revokes its shares.
+The owner moves the end of a share that is not revoked, ended or not, with `PATCH /v1/shares/{id}` and
+`{"expires_at": ...}` (null for no end), which the Sharing tab's Extend sends; the grantee, projects and limits stay.
 A forge secret is never shared. A unit grantee is a live unit: neither it nor a unit above it is archived, and no
 cohort holding it has ended. `hub secret list --json` and `hub account show --json` carry each one's live shares under
 `shares`; `GET /v1/secrets/{name}/shares` lists revoked ones too.
@@ -1200,7 +1261,8 @@ later call gets 401. A run that resumes gets a new token at its first ask.
 the method, and a route added later under one of their prefixes is refused with the group:
 
 - secrets and everything that holds a credential's value: `/v1/secrets`, `/v1/shares`, the accounts and provider
-  accounts, an agent's accounts and provider accounts, browser identities, a run's credentials and accounts;
+  accounts, an agent's accounts and provider accounts, browser identities, a project's access check, a run's
+  credentials and accounts;
 - tokens, invite links and signing in: `/v1/tokens`, `/v1/admin/tokens`, the invites, `/v1/auth/*` but `whoami`, a
   project's signal ingest keys;
 - the worker protocol (`/v1/worker/*`) and the terminal, the live view, takeover and handback of a run;
@@ -1568,6 +1630,10 @@ medium findings as `warning:` lines; they never stop the install.
 - A static secret (a GitLab project access token, a `claude setup-token` token) read during a run works until it
   expires on its own service: 90 days, a year. Keep one per project, with the least role (Developer), with an end
   date, bound to the workers that need it.
+- A hub admin sees the metadata of every member's credentials (`GET /v1/admin/credentials`): which services each
+  member holds a credential for, their projects and workers, when each ends and when a run last took it. That map
+  tells an attacker who took over an admin's session or token which member to aim at. Each read is in the audit trail
+  as `credential.admin_list`; no value or seal goes out.
 - `EVO_HUB_SECRETS_KEY` and a dump of the hub's database together open every secret. Keep the key only in the hub's
   environment and the operator's secret store; rotate it by `key_id` (see the harness's `docs/hub-deployment.md`).
 - The GitHub App's private key lets whoever holds it ask a token for every repo the App is installed on.

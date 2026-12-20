@@ -47,7 +47,8 @@ test("a secret added on the page is listed without its value, which never comes 
   const received = recordResponses(page);
 
   await page.goto("/secrets");
-  await main(page).getByTestId("secrets-add").click();
+  await main(page).getByTestId("accounts-add").click();
+  await page.getByTestId("accounts-add-secret").click();
   let dialog = page.getByTestId("secret-dialog");
   await expect(dialog.getByRole("heading", { name: "Add a secret" })).toBeVisible();
   await dialog.getByTestId("secret-name").fill("claude-oauth");
@@ -139,7 +140,8 @@ test("a git secret for one worker with an end date, once the form's checks pass"
   });
 
   await page.goto("/secrets");
-  await main(page).getByTestId("secrets-add").click();
+  await main(page).getByTestId("accounts-add").click();
+  await page.getByTestId("accounts-add-secret").click();
   const dialog = page.getByTestId("secret-dialog");
   await dialog.getByTestId("secret-kind-git").click();
   await dialog.getByTestId("secret-name").fill("GitLab Docs");
@@ -176,7 +178,7 @@ test("a git secret for one worker with an end date, once the form's checks pass"
   await expect(listed).toContainText("https://gitlab.example.org/group as oauth2");
   await expect(listed).toContainText(mini.name);
   await expect(listed).not.toContainText(spare.name);
-  await expect(listed.getByTestId("secret-expired")).toHaveCount(0);
+  await expect(listed.getByTestId("secret-state")).not.toHaveAttribute("data-state", "expired");
   expect(await page.content()).not.toContain(value);
   expect(await secretsOf(me)).toEqual([
     expect.objectContaining({

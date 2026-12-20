@@ -69,6 +69,17 @@ class InboxItems(Job):
         return await sync(hub_engine(context))
 
 
+class CredentialExpiry(Job):
+    name = jobs.CREDENTIAL_EXPIRY
+    cron = "*/10 * * * *"
+    locked = True
+
+    async def run(self, context: JobContext, timestamp: int | None = None) -> dict:
+        from evo_agents.hub.server.credentials.service.expiry import sweep
+
+        return await sweep(hub_engine(context))
+
+
 class RecoverRuns(Job):
     name = jobs.RECOVER_RUNS
     queue = jobs.LEASE

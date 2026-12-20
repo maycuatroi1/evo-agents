@@ -10,6 +10,8 @@ import { accountKeys, DEFAULT_POLICY } from "./queries";
 export type AccountPool = components["schemas"]["AccountPool"];
 export type PoolAccount = components["schemas"]["PoolAccount"];
 export type PoolPolicy = components["schemas"]["PoolPolicy"];
+export type AccessAsk = components["schemas"]["AccessAsk"];
+export type AccessCheck = components["schemas"]["AccessCheck"];
 
 export const accountPoolKeys = {
   all: [...accountKeys.all, "account-pools"] as const,
@@ -25,7 +27,7 @@ export const accountPoolsQuery = (api: ApiSource, project: string) =>
 
 export async function createAccountPool(api: ApiClient, project: string, name: string) {
   const headers = await csrfHeaders(api);
-  return call(api.POST("/v1/projects/{project}/account-pools", { params: { path: { project } }, body: { name, strategy: DEFAULT_POLICY.strategy, hard_reserve_pct: DEFAULT_POLICY.hard_reserve_pct, five_hour_ceiling_pct: DEFAULT_POLICY.five_hour_ceiling_pct }, headers }));
+  return call(api.POST("/v1/projects/{project}/account-pools", { params: { path: { project } }, body: { name, ...DEFAULT_POLICY }, headers }));
 }
 
 export async function deleteAccountPool(api: ApiClient, project: string, pool: string): Promise<void> {
@@ -51,4 +53,9 @@ export async function attachAccountPool(api: ApiClient, project: string, handle:
 export async function setPoolPolicy(api: ApiClient, project: string, pool: string, body: PoolPolicy) {
   const headers = await csrfHeaders(api);
   return call(api.PATCH("/v1/projects/{project}/account-pools/{pool}", { params: { path: { project, pool } }, body, headers }));
+}
+
+export async function checkAccess(api: ApiClient, project: string, body: AccessAsk): Promise<AccessCheck> {
+  const headers = await csrfHeaders(api);
+  return call(api.POST("/v1/projects/{project}/access-check", { params: { path: { project } }, body, headers }));
 }

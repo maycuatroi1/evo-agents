@@ -16,8 +16,8 @@ import { browserApi } from "@/lib/api/browser";
 import { isApiError } from "@/lib/api/errors";
 import { LOGIN_PATH } from "@/lib/config";
 
-import { type CredentialShare, endsSoon, type ShareTarget } from "./model";
-import { revokeShare } from "./queries";
+import { budgetUse, type CredentialShare, extendedEnd, type ShareStatus, shareStatus, type ShareTarget } from "./model";
+import { extendShare, revokeShare } from "./queries";
 import { LazyShareDialog, preloadShare } from "./share-lazy";
 
 const GRANTEE_ICONS = { user: User, unit: Building2, all: Users } as const;
@@ -50,20 +50,50 @@ function useLimits() {
   };
 }
 
+const STATUS_TONE: Record<ShareStatus, "success" | "warning" | "secondary"> = { active: "success", endsSoon: "warning", ended: "secondary" };
+
+function StatusBadge({ status }: { status: ShareStatus }) {
+  const t = useTranslations("sharing.list");
+  return (
+    <Badge variant={STATUS_TONE[status]} data-testid={status === "endsSoon" ? "share-ends-soon" : "share-status"} data-status={status}>
+      {t(`status.${status}`)}
+    </Badge>
+  );
+}
+
+function BudgetUsed({ share, spent }: { share: CredentialShare; spent: number }) {
+  const t = useTranslations("sharing.list");
+  const format = useFormatter();
+  const use = budgetUse(share, spent);
+  if (!use) return null;
+  const usd = (value: number) => format.number(value, { style: "currency", currency: "USD" });
+  return (
+    <span className={use.percent >= 100 ? "text-danger" : undefined} data-testid="share-budget-used">
+      {t("used", { spent: usd(use.spent), budget: usd(use.budget), percent: use.percent })}
+    </span>
+  );
+}
+
 function ShareRow({
   share,
   now,
   extra,
+  spent,
+  extending,
+  onExtend,
   onRevoke,
 }: {
   share: CredentialShare;
   now: number | null;
   extra?: ReactNode;
+  spent: number | null;
+  extending: boolean;
+  onExtend: (share: CredentialShare) => void;
   onRevoke: (share: CredentialShare) => void;
 }) {
   const t = useTranslations("sharing.list");
   const limits = useLimits();
-  const soon = now !== null && endsSoon(share, now);
+  const status = now === null ? null : shareStatus(share, now);
   return (
     <li className="flex flex-col gap-2 px-4 py-3 sm:flex-row sm:items-start sm:justify-between" data-testid="share-row" data-share-id={share.id}>
       <div className="flex min-w-0 flex-col gap-1.5">
@@ -76,11 +106,7 @@ function ShareRow({
           </span>
           <span className="sr-only">{t("to")}</span>
           <Grantee share={share} />
-          {soon ? (
-            <Badge variant="warning" data-testid="share-ends-soon">
-              {t("endsSoon")}
-            </Badge>
-          ) : null}
+          {status ? <StatusBadge status={status} /> : null}
           {extra}
         </div>
         <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
@@ -92,20 +118,35 @@ function ShareRow({
             ))}
           </ul>
           <span data-testid="share-limits">{limits(share)}</span>
+          {spent !== null ? <BudgetUsed share={share} spent={spent} /> : null}
           {share.expires_at ? <span>{t.rich("ends", { day: () => <When value={share.expires_at} /> })}</span> : null}
         </div>
       </div>
-      <Button
+      <div className="flex shrink-0 gap-2 self-start">
+        {share.expires_at ? (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            busy={extending}
+            onClick={() => onExtend(share)}
+            aria-label={t("extendLabel", { name: share.secret, id: share.id })}
+            data-testid="share-extend"
+          >
+            {t("extend")}
+          </Button>
+        ) : null}
+        <Button
         type="button"
         variant="outline"
         size="sm"
-        className="self-start"
         onClick={() => onRevoke(share)}
         aria-label={t("revokeLabel", { name: share.secret, id: share.id })}
         data-testid="share-revoke"
       >
         {t("revoke")}
       </Button>
+      </div>
     </li>
   );
 }
@@ -115,6 +156,7 @@ export function SharesSection({
   shares,
   onChanged,
   extra,
+  spentOf,
   now,
   testId,
 }: {
@@ -122,6 +164,7 @@ export function SharesSection({
   shares: CredentialShare[];
   onChanged: () => Promise<unknown>;
   extra?: (share: CredentialShare) => ReactNode;
+  spentOf?: (share: CredentialShare) => number | null;
   now: number | null;
   testId: string;
 }) {
@@ -135,6 +178,15 @@ export function SharesSection({
     onError: (caught) => {
       if (isApiError(caught) && caught.kind === "unauthorized") window.location.assign(LOGIN_PATH);
     },
+    onSettled: onChanged,
+  });
+  const extend = useMutation({
+    mutationFn: (share: CredentialShare) => extendShare(browserApi(), share.id, extendedEnd(share, Date.now())),
+    onError: (caught) => {
+      if (isApiError(caught) && caught.kind === "unauthorized") window.location.assign(LOGIN_PATH);
+      notify({ tone: "error", text: t("list.extendFailed") });
+    },
+    onSuccess: (share) => notify({ tone: "success", text: t("list.extended", { name: share.secret }) }),
     onSettled: onChanged,
   });
   const confirm = async () => {
@@ -191,6 +243,9 @@ export function SharesSection({
               share={share}
               now={now}
               extra={extra?.(share)}
+              spent={spentOf?.(share) ?? null}
+              extending={extend.isPending && extend.variables?.id === share.id}
+              onExtend={(picked) => extend.mutate(picked)}
               onRevoke={(picked) => {
                 setError(null);
                 setRevoking({ open: true, share: picked });

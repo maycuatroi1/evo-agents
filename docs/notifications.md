@@ -442,11 +442,12 @@ A notice needs no answer (`NOTICE_KINDS`):
 | `today` | the summary push of Today (Today and its summary push, below): a member with a push device, away from the hub for 8 hours, at their `digest_at` in their time zone, once a local day, when something changed since they last looked | the sentence of Today, which counts things and names none; no project; read when it is stored and delivered to the member's push devices alone, so the Inbox keeps a record and no channel repeats it |
 | `channel_digest` | what waited for the digest of one of the member's chat channels (Channel tiers, below), sent to that channel alone; no chat channel gets it by its tiers | what the digest gathered |
 | `chat_mention_bridge` | someone mentioned the member in a group chat bridged to a group of a chat channel (`docs/chat-bridges.md`), whose members read the message there already | as `chat_mention`; its hub tier on a chat channel is `off`, so the Inbox alone keeps it until the member chooses otherwise. A mention in a chat with a linked bridge (`chat_bridges`, of any kind) is this notice, whether a member or a run's agent wrote the message; a chat without one sends `chat_mention` |
+| `credential_expiry` | a secret of the member's whose `expires_at` is 30, 7 or 1 day away or past, an OAuth account of theirs that needs a new sign-in, or a share of their secrets that ends within 7 days or has ended, sent by `hub.credential_expiry` as an item (`docs/credentials.md`, Adding and renewing a Claude account); once a credential and mark, in no project | `item_key`, the credential's name and id, the mark (`30d`, `7d`, `1d`, `expired`, `relogin`), the end, and for a share its id and grantee; `settled_at` once the value is written again, the end moves, the share is extended or revoked, or the secret is deleted; a link to the Credentials tab; never a value |
 | `decide_item` | an item of the project's decision board that no other notice announced, to each member who may decide it (Items to decide, below), sent by `hub.inbox_items` | `item_key`, the board's `item` kind and `group`, `decided_by`, `work_item` and `refs`; `settled_at` once decided; a link to where it is decided |
 
 A worker sends only the first four (`runs.WORKER_NOTICE_KINDS`); the hub alone sends `curator_brief`,
 `curator_paused`, `release`, `merge_paused`, `merge_held`, `loop_paused`, `goal_review`, `loop_brief`, `plugin_notice`, `author_waiting`, `pm_daily`,
-`pm_escalation`, `chat_mention`, `chat_added`, `run_outputs`, `worker_doctor`, `machine_stopped`, `run_stuck`, `plan_idle`, `hub_behind` and `today`, and the `merge_default_branch` of its merge queue. A
+`pm_escalation`, `chat_mention`, `chat_added`, `run_outputs`, `worker_doctor`, `machine_stopped`, `run_stuck`, `plan_idle`, `hub_behind`, `credential_expiry` and `today`, and the `merge_default_branch` of its merge queue. A
 release run that fails sends no
 `run_failed` and opens no triage thread of its own: its cycle stops and asks the owner instead. A chat's notice is
 kept in the project of one of its agents, a restricted one first, so a member who loses the grant on it stops getting
@@ -469,7 +470,8 @@ member's Inbox once. The notice that announced it (`goal_review`, `canvas_baseli
 key; with none, a `decide_item` notice carries it. Once the board no longer shows the item, its notice gets
 `details.settled_at` and leaves the needs-decision group. A decision of the Loop or of a run is not an item: it is in
 the Inbox already as a decision. A plugin notice sent with `ask` is an item the plugin settles itself
-(`docs/plugins.md`, Notifications from a plugin). An open item counts in `needs_you` (`open_items` of
+(`docs/plugins.md`, Notifications from a plugin). A `credential_expiry` notice is an item the job `hub.credential_expiry` keeps and settles
+(`docs/credentials.md`, Adding and renewing a Claude account). An open item counts in `needs_you` (`open_items` of
 `GET /v1/notifications/count`), and `kind=item` of `GET /v1/notifications` lists items, open and settled.
 `/p/{project}/decide` opens the Inbox filtered by the project.
 

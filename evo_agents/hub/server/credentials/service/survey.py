@@ -229,6 +229,12 @@ async def survey_run(
 ) -> tuple[int, Survey]:
     worker_id = (await worker_of(conn, user))[0]
     run = await held_run(conn, worker_id, run_id, lock=lock)
+    return worker_id, await survey_of(conn, run, worker_id, lock=lock, refreshable=refreshable)
+
+
+async def survey_of(
+    conn: AsyncConnection, run: LeaseRun, worker_id: int, *, lock: bool, refreshable: bool = False
+) -> Survey:
     places = await repo_origins(conn, run.project_id, run.owner_id, run.repos)
     rows = await repository.rows(
         conn, own_secrets(run.owner_id, run.project_id, worker_id, lock=lock, refreshable=refreshable)
@@ -309,7 +315,7 @@ async def survey_run(
             expires_at=row.expires_at,
             sealed=Sealed(row.sealed_value, row.nonce, row.key_id),
         )
-        for row in await repository.held_tokens(conn, run_id, worker_id)
+        for row in await repository.held_tokens(conn, run.id, worker_id)
     ]
     origins = {repo: places[repo].origin if repo in places else None for repo in run.repos}
     survey = Survey(run, origins, secrets, tokens, places, k7=k7, refused=refused)
@@ -319,7 +325,7 @@ async def survey_run(
     for repo in run.reads:  # a repo the plan run only reads gets a GitHub token that reads, never one that writes
         if repo in survey.github:
             survey.read_only.setdefault(repo, CONTEXT_READS.format(repo=repo))
-    return worker_id, survey
+    return survey
 
 
 def row_k7(row) -> tuple[str, str | None, str | None]:

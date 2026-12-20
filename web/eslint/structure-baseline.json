@@ -301,10 +301,7 @@
       "src/components/workers/queries.ts"
     ],
     "src/components/secrets/secrets-page.tsx": [
-      "src/components/admin/confirm-action.tsx",
-      "src/components/admin/when.tsx",
-      "src/components/kg/use-now.ts",
-      "src/components/workers/badges.tsx"
+      "src/components/admin/confirm-action.tsx"
     ],
     "src/components/shell/app-shell.tsx": [
       "src/components/palette/palette-context.tsx"

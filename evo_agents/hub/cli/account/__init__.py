@@ -18,6 +18,7 @@ from evo_agents.clikit import (
     returns_object,
 )
 from evo_agents.hub.accounts import MAX_PRIORITY, MAX_WEIGHT
+from evo_agents.hub.cli.account.check import ACCOUNT_CHECK
 from evo_agents.hub.cli.account.login import ACCOUNT_LOGIN, ACCOUNT_OAUTH_LOGIN
 from evo_agents.hub.cli.account.policy import ACCOUNT_POLICY
 from evo_agents.hub.cli.account.views import (
@@ -222,5 +223,6 @@ ACCOUNT = Group(
         ACCOUNT_SHARE,
         ACCOUNT_UNSHARE,
         ACCOUNT_POLICY,
+        ACCOUNT_CHECK,
     ],
 )

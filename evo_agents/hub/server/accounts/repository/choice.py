@@ -1,6 +1,6 @@
 """The SQL of the choice of an account for a run (``evo_agents.hub.server.accounts.service.choice`` says how it
-chooses): the policies it chooses by, the accounts rows it locks and weighs, what a run took, a choice recorded, and
-the cooldowns of an account."""
+chooses): the policies of the pools it chooses by, the accounts rows it locks and weighs, what a run took, a choice
+recorded, and the cooldowns of an account."""
 
 from __future__ import annotations
 
@@ -15,39 +15,29 @@ from evo_agents.hub.server.accounts.models.choice import RELOGIN_REASON, Choice
 from evo_agents.hub.tables import core as tables
 
 
-async def account_policy(conn: AsyncConnection, owner_id: int, project_id: int) -> dict:
-    p = tables.account_policies
-    row = (
-        await conn.execute(
-            select(
-                p.c.strategy,
-                p.c.cooldown_seconds,
-                p.c.failover,
-                p.c.max_failovers,
-                p.c.hard_reserve_pct,
-                p.c.five_hour_ceiling_pct,
-            ).where(p.c.owner_id == owner_id, p.c.project_id == project_id)
-        )
-    ).one_or_none()
+def policy_columns(pools) -> tuple:
+    return tuple(pools.c[name] for name in DEFAULT_POLICY)
+
+
+async def _policy(conn: AsyncConnection, *where) -> dict:
+    row = (await conn.execute(select(*policy_columns(tables.account_pools)).where(*where))).one_or_none()
     return dict(row._mapping) if row is not None else dict(DEFAULT_POLICY)
+
+
+async def account_policy(conn: AsyncConnection, owner_id: int, project_id: int) -> dict:
+    ap = tables.account_pools
+    return await _policy(conn, ap.c.is_default, ap.c.owner_id == owner_id, ap.c.project_id == project_id)
 
 
 async def pool_policy(conn: AsyncConnection, pool_id: int | None) -> dict:
     if pool_id is None:
         return dict(DEFAULT_POLICY)
-    ap = tables.account_pools
-    row = (
-        await conn.execute(
-            select(ap.c.strategy, ap.c.hard_reserve_pct, ap.c.five_hour_ceiling_pct).where(ap.c.id == pool_id)
-        )
-    ).one_or_none()
-    return dict(DEFAULT_POLICY) | (dict(row._mapping) if row is not None else {})
+    return await _policy(conn, tables.account_pools.c.id == pool_id)
 
 
-async def lock_accounts(conn: AsyncConnection, ordered: list[int]) -> list:
+def _accounts_of(ordered: list[int]):
     a = tables.accounts
-    await conn.execute(insert(a).values([{"secret_id": i} for i in ordered]).on_conflict_do_nothing())
-    rows = await conn.execute(
+    return (
         select(
             a.c.secret_id,
             a.c.weight,
@@ -60,9 +50,17 @@ async def lock_accounts(conn: AsyncConnection, ordered: list[int]) -> list:
         )
         .where(a.c.secret_id.in_(ordered))
         .order_by(a.c.secret_id)
-        .with_for_update()
     )
-    return list(rows.all())
+
+
+async def lock_accounts(conn: AsyncConnection, ordered: list[int]) -> list:
+    a = tables.accounts
+    await conn.execute(insert(a).values([{"secret_id": i} for i in ordered]).on_conflict_do_nothing())
+    return list((await conn.execute(_accounts_of(ordered).with_for_update())).all())
+
+
+async def read_accounts(conn: AsyncConnection, ordered: list[int]) -> list:
+    return list((await conn.execute(_accounts_of(ordered))).all())
 
 
 async def kept(conn: AsyncConnection, run_id: int) -> dict[str, int]:

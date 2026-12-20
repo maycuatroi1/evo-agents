@@ -54,6 +54,12 @@ class ShareWrite(StrictModel):
     )
 
 
+class ShareEnd(StrictModel):
+    """A new end for a share that is not revoked."""
+
+    expires_at: AwareDatetime | None = Field(description="when the share ends, in the future; null for no end")
+
+
 class CredentialShare(BaseModel):
     """A share of a secret or an account, as its owner sees it."""
 

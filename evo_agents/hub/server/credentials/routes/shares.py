@@ -1,11 +1,11 @@
-"""The routes of the shares of secrets and accounts, GET and POST /v1/secrets/{name}/shares and DELETE
+"""The routes of the shares of secrets and accounts, GET and POST /v1/secrets/{name}/shares and PATCH and DELETE
 /v1/shares/{id} (``service.shares``)."""
 
 from __future__ import annotations
 
 from fastapi import APIRouter, Request, Response
 
-from evo_agents.hub.server.credentials.models.shares import CredentialShare, SecretName, ShareId, ShareWrite
+from evo_agents.hub.server.credentials.models.shares import CredentialShare, SecretName, ShareEnd, ShareId, ShareWrite
 from evo_agents.hub.server.credentials.service import shares
 from evo_agents.hub.server.errors import ErrorBody
 from evo_agents.hub.server.identity.models.auth import NO_STORE
@@ -34,6 +34,17 @@ async def create_share(
     """Share the caller's secret or account ``name``; a personal subscription token needs ``terms_ack``."""
     shares.checked(body)
     share = await shares.create(request.app.state.engine, user, name, body)
+    response.headers.update(NO_STORE)
+    return share
+
+
+@router.patch("/shares/{share_id}", response_model=CredentialShare, responses=WRITE_REFUSALS)  # pyright: ignore[reportArgumentType]
+async def extend_share(
+    request: Request, share_id: ShareId, body: ShareEnd, user: CurrentUser, response: Response
+) -> CredentialShare:
+    """Move the end of the caller's share that is not revoked, ended or not: its grantee keeps its runs and its
+    limits."""
+    share = await shares.extend(request.app.state.engine, user, share_id, body)
     response.headers.update(NO_STORE)
     return share
 

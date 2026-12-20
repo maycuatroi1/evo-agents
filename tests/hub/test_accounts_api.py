@@ -396,3 +396,100 @@ def test_me_capacity_filters_by_grant(client, hub, hub_db):
     other = client.get("/v1/me/capacity", headers=hub["other"]).json()["pools"]
     assert [(p["accounts"], p["session"]["percent"]) for p in other] == [(1, 99)]
     assert client.get("/v1/me/capacity", headers=hub["admin"]).json() == {"pools": []}
+
+
+def set_cost(db, run_id: int, usd: float) -> None:
+    sql(db, update(tables.runs).where(tables.runs.c.id == run_id).values(usage={"total_cost_usd": usd}))
+
+
+def runs_of(client, headers, name: str, **params):
+    return client.get(f"/v1/accounts/{name}/runs", params=params, headers=headers)
+
+
+def test_runs_of_account_lists_newest_first_with_how_cost_and_pages_and_never_a_value(client, hub, hub_db):
+    values = three(client, hub["owner"])
+    worker = worker_of(client, hub["owner"], "box")
+    taken = []
+    for _ in range(4):
+        run_id = run_on(client, hub["owner"], worker, "evo-agents")
+        name = account_of(client, worker, run_id)
+        assert report(client, worker, run_id, "failed", error="done").status_code == 200
+        set_cost(hub_db, run_id, 0.5)
+        taken.append((run_id, name))
+    name = taken[0][1]
+    mine = [run_id for run_id, taken_name in taken if taken_name == name]
+
+    response = runs_of(client, hub["owner"], name)
+    assert response.status_code == 200, response.text
+    assert response.headers["cache-control"] == "no-store"
+    rows = response.json()
+    assert [row["run_id"] for row in rows] == sorted(mine, reverse=True)
+    first = rows[0]
+    assert (first["project"], first["agent"], first["worker"], first["how"], first["cost_usd"]) == (
+        PROJECT,
+        PROJECT,
+        "box",
+        "worker",
+        0.5,
+    )
+    assert first["at"] >= rows[-1]["at"]
+
+    everyone = {row["run_id"] for found in values for row in runs_of(client, hub["owner"], found).json()}
+    assert everyone == {run_id for run_id, _ in taken}
+
+    paged = runs_of(client, hub["owner"], name, limit=1, offset=1).json()
+    assert [row["run_id"] for row in paged] == [row["run_id"] for row in rows[1:2]]
+    assert runs_of(client, hub["owner"], name, limit=1, offset=len(rows)).json() == []
+    assert runs_of(client, hub["owner"], name, limit=0).status_code == 422
+    assert runs_of(client, hub["owner"], name, limit=201).status_code == 422
+
+    dumped = json.dumps([response.json(), paged])
+    for value in values.values():
+        assert value not in dumped
+
+
+def test_runs_of_account_has_no_cost_for_a_service_secret_and_refuses_other_members(client, hub, hub_db):
+    worker = worker_of(client, hub["owner"], "box")
+    env_secret(client, hub["owner"], "deploy", "DEPLOY_TOKEN", sample("deploy-"))
+    three(client, hub["owner"])
+    run_id = run_on(client, hub["owner"], worker, "evo-agents")
+    assert leased(client, worker, run_id)["leases"]
+    set_cost(hub_db, run_id, 2.0)
+    rows = runs_of(client, hub["owner"], "deploy").json()
+    assert [(row["run_id"], row["cost_usd"], row["how"]) for row in rows] == [(run_id, None, "pool")]
+    for who in ("other", "admin"):
+        assert runs_of(client, hub[who], "deploy").status_code == 404
+    assert runs_of(client, hub["owner"], "nothing").status_code == 404
+    assert runs_of(client, hub["owner"], "deploy", project=PROJECT).status_code == 422
+
+
+def test_runs_of_account_of_an_agent_is_for_the_admin_of_its_project(client, hub, hub_db):
+    grant = {"role": "admin", "max_level": "internal"}
+    granted = client.put(f"/v1/admin/projects/{PROJECT}/grants/owner", json=grant, headers=hub["admin"])
+    assert granted.status_code == 200, granted.text
+    made = client.post(
+        f"/v1/projects/{PROJECT}/agents", json={"handle": "auditor", "name": "Auditor"}, headers=hub["owner"]
+    )
+    assert made.status_code == 201, made.text
+    from tests.hub import test_agent_account_leases as agents
+
+    worker = agents.worker_of(client, hub["owner"], "box")
+    value = sample("agent-claude-")
+    path = f"/v1/projects/{PROJECT}/agents/auditor/accounts/claude-a"
+    added = client.put(path, json={"env_var": VAR, "value": value, "workers": ["box"]}, headers=hub["owner"])
+    assert added.status_code == 200, added.text
+    agents.pooled(client, hub["owner"], "claude-a")
+    run_id = agents.run_under(client, hub["owner"], worker)
+    assert leased(client, worker, run_id)["leases"]
+    set_cost(hub_db, run_id, 1.25)
+
+    asked = {"project": PROJECT, "handle": "auditor"}
+    response = runs_of(client, hub["owner"], "claude-a", **asked)
+    assert response.status_code == 200, response.text
+    assert [(row["run_id"], row["agent"], row["worker"], row["cost_usd"]) for row in response.json()] == [
+        (run_id, "auditor", "box", 1.25)
+    ]
+    assert runs_of(client, hub["other"], "claude-a", **asked).status_code == 403
+    assert runs_of(client, hub["owner"], "claude-a").status_code == 404
+    assert runs_of(client, hub["owner"], "claude-a", project=PROJECT, handle="nobody").status_code == 404
+    assert value not in response.text

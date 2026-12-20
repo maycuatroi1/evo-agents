@@ -59,6 +59,11 @@ async def share_to_revoke(conn: AsyncConnection, share_id: int):
     return (await conn.execute(found.where(cs.c.id == share_id).with_for_update(of=cs))).first()
 
 
+async def set_end(conn: AsyncConnection, share_id: int, expires_at) -> None:
+    cs = tables.credential_shares
+    await conn.execute(update(cs).values(expires_at=expires_at).where(cs.c.id == share_id))
+
+
 async def revoke(conn: AsyncConnection, share_id: int, actor_id: int) -> None:
     cs = tables.credential_shares
     await conn.execute(update(cs).values(revoked_at=func.now(), revoked_by=actor_id).where(cs.c.id == share_id))

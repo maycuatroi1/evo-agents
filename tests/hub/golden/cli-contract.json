@@ -1,6 +1,66 @@
 {
   "version": 1,
   "commands": {
+    "hub account check": {
+      "positionals": [
+        {
+          "name": "project",
+          "metavar": "PROJECT",
+          "value": "string",
+          "required": true,
+          "repeatable": false
+        }
+      ],
+      "options": [
+        {
+          "flags": [
+            "--var"
+          ],
+          "value": "string",
+          "required": true,
+          "repeatable": false
+        },
+        {
+          "flags": [
+            "--agent"
+          ],
+          "value": "string",
+          "required": false,
+          "repeatable": false
+        },
+        {
+          "flags": [
+            "--worker"
+          ],
+          "value": "string",
+          "required": false,
+          "repeatable": false
+        },
+        {
+          "flags": [
+            "--json"
+          ],
+          "value": null,
+          "required": false,
+          "repeatable": false
+        }
+      ],
+      "json": {
+        "kind": "object",
+        "keys": [
+          "project",
+          "env_var",
+          "agent",
+          "worker",
+          "account",
+          "how",
+          "reason",
+          "waits_until",
+          "steps"
+        ],
+        "schema": "AccessCheck"
+      }
+    },
     "hub account list": {
       "positionals": [],
       "options": [
@@ -843,7 +903,13 @@
           "agents",
           "strategy",
           "hard_reserve_pct",
-          "five_hour_ceiling_pct"
+          "five_hour_ceiling_pct",
+          "cooldown_seconds",
+          "failover",
+          "max_failovers",
+          "is_default",
+          "owner",
+          "agent"
         ],
         "schema": "AccountPool"
       }
@@ -883,6 +949,31 @@
         },
         {
           "flags": [
+            "--cooldown"
+          ],
+          "value": "integer",
+          "required": false,
+          "repeatable": false
+        },
+        {
+          "flags": [
+            "--failover",
+            "--no-failover"
+          ],
+          "value": null,
+          "required": false,
+          "repeatable": false
+        },
+        {
+          "flags": [
+            "--max-failovers"
+          ],
+          "value": "integer",
+          "required": false,
+          "repeatable": false
+        },
+        {
+          "flags": [
             "--hard-reserve-pct"
           ],
           "value": "integer",
@@ -918,7 +1009,13 @@
           "agents",
           "strategy",
           "hard_reserve_pct",
-          "five_hour_ceiling_pct"
+          "five_hour_ceiling_pct",
+          "cooldown_seconds",
+          "failover",
+          "max_failovers",
+          "is_default",
+          "owner",
+          "agent"
         ],
         "schema": "AccountPool"
       }
@@ -977,7 +1074,13 @@
           "agents",
           "strategy",
           "hard_reserve_pct",
-          "five_hour_ceiling_pct"
+          "five_hour_ceiling_pct",
+          "cooldown_seconds",
+          "failover",
+          "max_failovers",
+          "is_default",
+          "owner",
+          "agent"
         ],
         "schema": "AccountPool"
       }
@@ -1017,6 +1120,31 @@
         },
         {
           "flags": [
+            "--cooldown"
+          ],
+          "value": "integer",
+          "required": false,
+          "repeatable": false
+        },
+        {
+          "flags": [
+            "--failover",
+            "--no-failover"
+          ],
+          "value": null,
+          "required": false,
+          "repeatable": false
+        },
+        {
+          "flags": [
+            "--max-failovers"
+          ],
+          "value": "integer",
+          "required": false,
+          "repeatable": false
+        },
+        {
+          "flags": [
             "--hard-reserve-pct"
           ],
           "value": "integer",
@@ -1052,7 +1180,13 @@
           "agents",
           "strategy",
           "hard_reserve_pct",
-          "five_hour_ceiling_pct"
+          "five_hour_ceiling_pct",
+          "cooldown_seconds",
+          "failover",
+          "max_failovers",
+          "is_default",
+          "owner",
+          "agent"
         ],
         "schema": "AccountPool"
       }
@@ -1112,7 +1246,13 @@
           "agents",
           "strategy",
           "hard_reserve_pct",
-          "five_hour_ceiling_pct"
+          "five_hour_ceiling_pct",
+          "cooldown_seconds",
+          "failover",
+          "max_failovers",
+          "is_default",
+          "owner",
+          "agent"
         ],
         "schema": "AccountPool"
       }
@@ -1157,7 +1297,13 @@
           "agents",
           "strategy",
           "hard_reserve_pct",
-          "five_hour_ceiling_pct"
+          "five_hour_ceiling_pct",
+          "cooldown_seconds",
+          "failover",
+          "max_failovers",
+          "is_default",
+          "owner",
+          "agent"
         ],
         "schema": "AccountPool"
       }
@@ -93471,6 +93617,242 @@
           }
         }
       },
+      "/v1/admin/credentials": {
+        "get": {
+          "tags": [
+            "admin"
+          ],
+          "summary": "Admin Credentials",
+          "description": "The credentials of every member and agent, by owner then name, without their values; each read is audited as\ncredential.admin_list. A hub admin reads, changes or deletes another member's secret through no route.",
+          "operationId": "admin_credentials_v1_admin_credentials_get",
+          "parameters": [
+            {
+              "name": "owner",
+              "in": "query",
+              "required": false,
+              "schema": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,99}$"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "one member's credentials, any case",
+                "title": "Owner"
+              },
+              "description": "one member's credentials, any case"
+            },
+            {
+              "name": "project",
+              "in": "query",
+              "required": false,
+              "schema": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "pattern": "^[a-z0-9][a-z0-9-]{0,99}$"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "those bound to the project, or of its agents",
+                "title": "Project"
+              },
+              "description": "those bound to the project, or of its agents"
+            },
+            {
+              "name": "kind",
+              "in": "query",
+              "required": false,
+              "schema": {
+                "anyOf": [
+                  {
+                    "enum": [
+                      "env",
+                      "git",
+                      "forge",
+                      "provider"
+                    ],
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Kind"
+              }
+            },
+            {
+              "name": "state",
+              "in": "query",
+              "required": false,
+              "schema": {
+                "anyOf": [
+                  {
+                    "enum": [
+                      "ready",
+                      "ends-soon",
+                      "expired",
+                      "paused",
+                      "cooling",
+                      "needs-relogin"
+                    ],
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "State"
+              }
+            }
+          ],
+          "responses": {
+            "200": {
+              "description": "Successful Response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/AdminCredential"
+                    },
+                    "title": "Response Admin Credentials V1 Admin Credentials Get"
+                  }
+                }
+              }
+            },
+            "401": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Unauthorized"
+            },
+            "403": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Forbidden"
+            },
+            "422": {
+              "description": "Validation Error",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/HTTPValidationError"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "/v1/projects/{project}/access-check": {
+        "post": {
+          "tags": [
+            "accounts"
+          ],
+          "summary": "Check Access",
+          "description": "The account a run dispatched now in the project would get for one variable, or why it would get none, with\neach step of the resolver: hand pick, the agent's own account, its pool, your Default pool, a share and the\nproject's read secret. It needs what dispatching a run needs, the writer role and a seat, and it leases,\nrecords, audits and rotates nothing.",
+          "operationId": "check_access_v1_projects__project__access_check_post",
+          "parameters": [
+            {
+              "name": "project",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "pattern": "^[a-z0-9][a-z0-9-]{0,99}$",
+                "title": "Project"
+              }
+            }
+          ],
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccessAsk"
+                }
+              }
+            }
+          },
+          "responses": {
+            "200": {
+              "description": "Successful Response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/AccessCheck"
+                  }
+                }
+              }
+            },
+            "401": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Unauthorized"
+            },
+            "403": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Forbidden"
+            },
+            "404": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Not Found"
+            },
+            "409": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Conflict"
+            },
+            "422": {
+              "description": "Validation Error",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/HTTPValidationError"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
       "/v1/projects/{project}/secret-scrubs": {
         "post": {
           "tags": [
@@ -93826,6 +94208,101 @@
         }
       },
       "/v1/shares/{share_id}": {
+        "patch": {
+          "tags": [
+            "shares"
+          ],
+          "summary": "Extend Share",
+          "description": "Move the end of the caller's share that is not revoked, ended or not: its grantee keeps its runs and its\nlimits.",
+          "operationId": "extend_share_v1_shares__share_id__patch",
+          "parameters": [
+            {
+              "name": "share_id",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "integer",
+                "maximum": 9223372036854775807,
+                "minimum": 1,
+                "description": "the id of the share",
+                "title": "Share Id"
+              },
+              "description": "the id of the share"
+            }
+          ],
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShareEnd"
+                }
+              }
+            }
+          },
+          "responses": {
+            "200": {
+              "description": "Successful Response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/CredentialShare"
+                  }
+                }
+              }
+            },
+            "401": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Unauthorized"
+            },
+            "403": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Forbidden"
+            },
+            "404": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Not Found"
+            },
+            "409": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Conflict"
+            },
+            "422": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Unprocessable Entity"
+            }
+          }
+        },
         "delete": {
           "tags": [
             "shares"
@@ -94678,6 +95155,145 @@
                 "application/json": {
                   "schema": {
                     "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "/v1/accounts/{name}/runs": {
+        "get": {
+          "tags": [
+            "accounts"
+          ],
+          "summary": "List Account Runs",
+          "description": "The runs that took the caller's account ``name``, newest first, each with its project, agent, worker, how it\ntook it and its cost (null for a service secret); with ``project`` and ``handle``, those of an agent's account.",
+          "operationId": "list_account_runs_v1_accounts__name__runs_get",
+          "parameters": [
+            {
+              "name": "name",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "pattern": "^[a-z0-9][a-z0-9._-]{0,63}$",
+                "description": "one of the caller's env secrets",
+                "title": "Name"
+              },
+              "description": "one of the caller's env secrets"
+            },
+            {
+              "name": "project",
+              "in": "query",
+              "required": false,
+              "schema": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "with handle: the account of that agent, for an admin",
+                "title": "Project"
+              },
+              "description": "with handle: the account of that agent, for an admin"
+            },
+            {
+              "name": "handle",
+              "in": "query",
+              "required": false,
+              "schema": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "the handle of the agent that holds the account",
+                "title": "Handle"
+              },
+              "description": "the handle of the agent that holds the account"
+            },
+            {
+              "name": "limit",
+              "in": "query",
+              "required": false,
+              "schema": {
+                "type": "integer",
+                "maximum": 200,
+                "minimum": 1,
+                "default": 50,
+                "title": "Limit"
+              }
+            },
+            {
+              "name": "offset",
+              "in": "query",
+              "required": false,
+              "schema": {
+                "type": "integer",
+                "minimum": 0,
+                "default": 0,
+                "title": "Offset"
+              }
+            }
+          ],
+          "responses": {
+            "200": {
+              "description": "Successful Response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/AccountRun"
+                    },
+                    "title": "Response List Account Runs V1 Accounts  Name  Runs Get"
+                  }
+                }
+              }
+            },
+            "401": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Unauthorized"
+            },
+            "403": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Forbidden"
+            },
+            "404": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Not Found"
+            },
+            "422": {
+              "description": "Validation Error",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/HTTPValidationError"
                   }
                 }
               }
@@ -99907,11 +100523,11 @@
               "required": true,
               "schema": {
                 "type": "string",
-                "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,39}$",
-                "description": "the pool's name, 1 to 40 characters",
+                "pattern": "^(default:)?[A-Za-z0-9][A-Za-z0-9._-]{0,39}$",
+                "description": "the pool's name, 1 to 40 characters; default:LOGIN names the caller's Default pool",
                 "title": "Pool"
               },
-              "description": "the pool's name, 1 to 40 characters"
+              "description": "the pool's name, 1 to 40 characters; default:LOGIN names the caller's Default pool"
             }
           ],
           "responses": {
@@ -100001,11 +100617,11 @@
               "required": true,
               "schema": {
                 "type": "string",
-                "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,39}$",
-                "description": "the pool's name, 1 to 40 characters",
+                "pattern": "^(default:)?[A-Za-z0-9][A-Za-z0-9._-]{0,39}$",
+                "description": "the pool's name, 1 to 40 characters; default:LOGIN names the caller's Default pool",
                 "title": "Pool"
               },
-              "description": "the pool's name, 1 to 40 characters"
+              "description": "the pool's name, 1 to 40 characters; default:LOGIN names the caller's Default pool"
             }
           ],
           "requestBody": {
@@ -100105,11 +100721,11 @@
               "required": true,
               "schema": {
                 "type": "string",
-                "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,39}$",
-                "description": "the pool's name, 1 to 40 characters",
+                "pattern": "^(default:)?[A-Za-z0-9][A-Za-z0-9._-]{0,39}$",
+                "description": "the pool's name, 1 to 40 characters; default:LOGIN names the caller's Default pool",
                 "title": "Pool"
               },
-              "description": "the pool's name, 1 to 40 characters"
+              "description": "the pool's name, 1 to 40 characters; default:LOGIN names the caller's Default pool"
             }
           ],
           "responses": {
@@ -100194,11 +100810,11 @@
               "required": true,
               "schema": {
                 "type": "string",
-                "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,39}$",
-                "description": "the pool's name, 1 to 40 characters",
+                "pattern": "^(default:)?[A-Za-z0-9][A-Za-z0-9._-]{0,39}$",
+                "description": "the pool's name, 1 to 40 characters; default:LOGIN names the caller's Default pool",
                 "title": "Pool"
               },
-              "description": "the pool's name, 1 to 40 characters"
+              "description": "the pool's name, 1 to 40 characters; default:LOGIN names the caller's Default pool"
             }
           ],
           "requestBody": {
@@ -100300,11 +100916,11 @@
               "required": true,
               "schema": {
                 "type": "string",
-                "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,39}$",
-                "description": "the pool's name, 1 to 40 characters",
+                "pattern": "^(default:)?[A-Za-z0-9][A-Za-z0-9._-]{0,39}$",
+                "description": "the pool's name, 1 to 40 characters; default:LOGIN names the caller's Default pool",
                 "title": "Pool"
               },
-              "description": "the pool's name, 1 to 40 characters"
+              "description": "the pool's name, 1 to 40 characters; default:LOGIN names the caller's Default pool"
             },
             {
               "name": "secret_id",
@@ -127708,6 +128324,90 @@
     },
     "components": {
       "schemas": {
+        "AccessAccount": {
+          "properties": {
+            "name": {
+              "type": "string",
+              "title": "Name",
+              "description": "the name the run would be leased it under, such as @pool.main:claude-a"
+            },
+            "state": {
+              "type": "string",
+              "enum": [
+                "ready",
+                "paused",
+                "cooling",
+                "ended"
+              ],
+              "title": "State"
+            },
+            "cooling_until": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cooling Until",
+              "description": "state cooling: when it is ready again"
+            }
+          },
+          "type": "object",
+          "required": [
+            "name",
+            "state",
+            "cooling_until"
+          ],
+          "title": "AccessAccount",
+          "description": "An account a step weighed: its lease name and its state now, never its value."
+        },
+        "AccessAsk": {
+          "properties": {
+            "env_var": {
+              "type": "string",
+              "maxLength": 200,
+              "pattern": "^[A-Z_][A-Z0-9_]*$",
+              "title": "Env Var",
+              "description": "the variable a run would be given"
+            },
+            "agent": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^[a-z0-9][a-z0-9-]{0,99}$"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Agent",
+              "description": "the agent's handle; null for the project's default agent"
+            },
+            "worker": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 200,
+                  "minLength": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Worker",
+              "description": "the name of a worker of yours or shared in the project the run would be pinned to; null for any"
+            }
+          },
+          "additionalProperties": false,
+          "type": "object",
+          "required": [
+            "env_var"
+          ],
+          "title": "AccessAsk"
+        },
         "AccessChange": {
           "properties": {
             "as_me": {
@@ -127723,6 +128423,146 @@
           ],
           "title": "AccessChange",
           "description": "What PUT /v1/projects/{p}/runs/{id}/access changes of a run of the caller's."
+        },
+        "AccessCheck": {
+          "properties": {
+            "project": {
+              "type": "string",
+              "title": "Project"
+            },
+            "env_var": {
+              "type": "string",
+              "title": "Env Var"
+            },
+            "agent": {
+              "type": "string",
+              "title": "Agent",
+              "description": "the handle of the agent the run would be of"
+            },
+            "worker": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Worker",
+              "description": "the worker it was checked for; null for any"
+            },
+            "account": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Account",
+              "description": "the lease name of the account the run would get; null for none"
+            },
+            "how": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "How",
+              "description": "worker, pool, shared or cooling (every account cools and it takes the one ready first): how the resolver would take it; null for none"
+            },
+            "reason": {
+              "type": "string",
+              "title": "Reason",
+              "description": "in one sentence, why this account or why none"
+            },
+            "waits_until": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Waits Until",
+              "description": "a pool-mode run whose accounts all cool down waits in the queue instead of falling back; when its first account is ready again"
+            },
+            "steps": {
+              "items": {
+                "$ref": "#/components/schemas/AccessStep"
+              },
+              "type": "array",
+              "title": "Steps",
+              "description": "every step of the resolver, in its order"
+            }
+          },
+          "type": "object",
+          "required": [
+            "project",
+            "env_var",
+            "agent",
+            "worker",
+            "account",
+            "how",
+            "reason",
+            "waits_until",
+            "steps"
+          ],
+          "title": "AccessCheck",
+          "description": "The account a run dispatched now would get for one variable, or why it would get none; nothing is leased,\nrecorded or rotated by the check."
+        },
+        "AccessStep": {
+          "properties": {
+            "step": {
+              "type": "string",
+              "enum": [
+                "manual",
+                "agent_account",
+                "agent_pool",
+                "default_pool",
+                "share",
+                "read_secret"
+              ],
+              "title": "Step"
+            },
+            "result": {
+              "type": "string",
+              "enum": [
+                "used",
+                "skipped",
+                "not_reached"
+              ],
+              "title": "Result"
+            },
+            "reason": {
+              "type": "string",
+              "title": "Reason",
+              "description": "why the step gave this result"
+            },
+            "accounts": {
+              "items": {
+                "$ref": "#/components/schemas/AccessAccount"
+              },
+              "type": "array",
+              "title": "Accounts",
+              "description": "the accounts the step weighed for the variable"
+            }
+          },
+          "type": "object",
+          "required": [
+            "step",
+            "result",
+            "reason",
+            "accounts"
+          ],
+          "title": "AccessStep",
+          "description": "One step of the resolver, in its order: whether it gave the account, was passed over, or was never reached."
         },
         "Account": {
           "properties": {
@@ -128342,6 +129182,54 @@
               "title": "Five Hour Ceiling Pct",
               "default": 90
             },
+            "cooldown_seconds": {
+              "type": "integer",
+              "title": "Cooldown Seconds",
+              "description": "how long an account cools down after a usage limit that gave no reset time",
+              "default": 3600
+            },
+            "failover": {
+              "type": "boolean",
+              "title": "Failover",
+              "description": "whether a run that hits a usage limit goes on with another account",
+              "default": true
+            },
+            "max_failovers": {
+              "type": "integer",
+              "title": "Max Failovers",
+              "description": "at most how many times a run moves on",
+              "default": 3
+            },
+            "is_default": {
+              "type": "boolean",
+              "title": "Is Default",
+              "description": "the caller's Default pool: their own accounts bound to the project, by their policy",
+              "default": false
+            },
+            "owner": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Owner",
+              "description": "the member whose Default pool it is; null for any other pool"
+            },
+            "agent": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Agent",
+              "description": "the agent whose own accounts it shows, by the default policy; no row holds such a pool, so its id is the negative of the agent's id and its name @HANDLE"
+            },
             "created_by": {
               "type": "string",
               "title": "Created By"
@@ -128400,6 +129288,91 @@
             "account_pool"
           ],
           "title": "AccountPoolChoice"
+        },
+        "AccountRun": {
+          "properties": {
+            "run_id": {
+              "type": "integer",
+              "title": "Run Id"
+            },
+            "project": {
+              "type": "string",
+              "title": "Project"
+            },
+            "agent": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Agent",
+              "description": "the handle of the agent the run was for, null for none"
+            },
+            "worker": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Worker",
+              "description": "the worker that ran it, null before one claimed it"
+            },
+            "how": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "enum": [
+                    "manual",
+                    "worker",
+                    "charter",
+                    "pool",
+                    "cooling",
+                    "shared"
+                  ]
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "How",
+              "description": "how the run came to take it; null for a lease through the gateway, which no choice made"
+            },
+            "at": {
+              "type": "string",
+              "format": "date-time",
+              "title": "At",
+              "description": "when the run first took it"
+            },
+            "cost_usd": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cost Usd",
+              "description": "what the run cost when this account served its model, 0 when another did; null for a service secret"
+            }
+          },
+          "type": "object",
+          "required": [
+            "run_id",
+            "project",
+            "agent",
+            "worker",
+            "how",
+            "at",
+            "cost_usd"
+          ],
+          "title": "AccountRun"
         },
         "AccountUsage": {
           "properties": {
@@ -128529,6 +129502,189 @@
             "dispatched_by"
           ],
           "title": "ActiveRun"
+        },
+        "AdminCredential": {
+          "properties": {
+            "id": {
+              "type": "integer",
+              "title": "Id",
+              "description": "the secret's id, which its audit rows name as secret:<id>"
+            },
+            "owner": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Owner",
+              "description": "the login of the member who owns it; null for an agent's own"
+            },
+            "agent": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Agent",
+              "description": "the handle of the agent that owns it; null for a member's"
+            },
+            "agent_project": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Agent Project",
+              "description": "the project of that agent"
+            },
+            "name": {
+              "type": "string",
+              "title": "Name"
+            },
+            "kind": {
+              "type": "string",
+              "enum": [
+                "env",
+                "git",
+                "forge",
+                "provider"
+              ],
+              "title": "Kind"
+            },
+            "env_var": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Env Var",
+              "description": "kinds env and provider: the variable it sets"
+            },
+            "url_prefix": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Url Prefix",
+              "description": "kinds git and forge: the https prefix of the origins it answers for"
+            },
+            "projects": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array",
+              "title": "Projects",
+              "description": "the projects whose runs get it; empty for a personal secret"
+            },
+            "workers": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array",
+              "title": "Workers",
+              "description": "the workers it is bound to; empty for any worker of its owner"
+            },
+            "pools": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array",
+              "title": "Pools",
+              "description": "the worker pools it is bound to, each node of each"
+            },
+            "state": {
+              "type": "string",
+              "enum": [
+                "ready",
+                "ends-soon",
+                "expired",
+                "paused",
+                "cooling",
+                "needs-relogin"
+              ],
+              "title": "State",
+              "description": "expired, paused, cooling, needs-relogin (an OAuth account whose refresh token was refused), ends-soon (it expires within 7 days) or ready, now"
+            },
+            "expires_at": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Expires At"
+            },
+            "last_leased_at": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Last Leased At",
+              "description": "when a run last took it; null before any"
+            },
+            "created_at": {
+              "type": "string",
+              "format": "date-time",
+              "title": "Created At"
+            },
+            "updated_at": {
+              "type": "string",
+              "format": "date-time",
+              "title": "Updated At",
+              "description": "when its value was last written"
+            },
+            "shares": {
+              "type": "integer",
+              "title": "Shares",
+              "description": "its shares neither revoked nor ended"
+            }
+          },
+          "type": "object",
+          "required": [
+            "id",
+            "owner",
+            "agent",
+            "agent_project",
+            "name",
+            "kind",
+            "env_var",
+            "url_prefix",
+            "projects",
+            "workers",
+            "pools",
+            "state",
+            "expires_at",
+            "last_leased_at",
+            "created_at",
+            "updated_at",
+            "shares"
+          ],
+          "title": "AdminCredential",
+          "description": "A credential of a member or of an agent as a hub admin sees it: its metadata, never its value or its seal."
         },
         "AdminOverview": {
           "properties": {
@@ -183445,6 +184601,18 @@
               "title": "Agent",
               "description": "the agent that owns it; null for a member's account"
             },
+            "weight": {
+              "type": "integer",
+              "title": "Weight",
+              "description": "its share of the picks under weighted-round-robin",
+              "default": 1
+            },
+            "priority": {
+              "type": "integer",
+              "title": "Priority",
+              "description": "the order fill-first takes it in, lowest first",
+              "default": 0
+            },
             "paused": {
               "type": "boolean",
               "title": "Paused"
@@ -183684,6 +184852,46 @@
               ],
               "title": "Strategy"
             },
+            "cooldown_seconds": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 604800.0,
+                  "minimum": 60.0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cooldown Seconds",
+              "description": "how long an account cools down after a usage limit that gave no reset time"
+            },
+            "failover": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Failover",
+              "description": "whether a run that hits a usage limit goes on with another account"
+            },
+            "max_failovers": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 20.0,
+                  "minimum": 0.0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Max Failovers",
+              "description": "at most how many times a run moves on"
+            },
             "hard_reserve_pct": {
               "anyOf": [
                 {
@@ -183907,6 +185115,28 @@
               "title": "Strategy",
               "description": "how a run picks among the pool's accounts",
               "default": "round-robin"
+            },
+            "cooldown_seconds": {
+              "type": "integer",
+              "maximum": 604800.0,
+              "minimum": 60.0,
+              "title": "Cooldown Seconds",
+              "description": "how long an account cools down after a usage limit that gave no reset time",
+              "default": 3600
+            },
+            "failover": {
+              "type": "boolean",
+              "title": "Failover",
+              "description": "whether a run that hits a usage limit goes on with another account",
+              "default": true
+            },
+            "max_failovers": {
+              "type": "integer",
+              "maximum": 20.0,
+              "minimum": 0.0,
+              "title": "Max Failovers",
+              "description": "at most how many times a run moves on",
+              "default": 3
             },
             "hard_reserve_pct": {
               "type": "integer",
@@ -204700,6 +205930,30 @@
             "count"
           ],
           "title": "ShapeRow"
+        },
+        "ShareEnd": {
+          "properties": {
+            "expires_at": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Expires At",
+              "description": "when the share ends, in the future; null for no end"
+            }
+          },
+          "additionalProperties": false,
+          "type": "object",
+          "required": [
+            "expires_at"
+          ],
+          "title": "ShareEnd",
+          "description": "A new end for a share that is not revoked."
         },
         "ShareWrite": {
           "properties": {

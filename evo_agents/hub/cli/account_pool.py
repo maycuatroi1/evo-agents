@@ -5,7 +5,7 @@ from __future__ import annotations
 import argparse
 
 from evo_agents.clikit import Arg, Group, Result, Table, Text, UsageError, View, Views, returns_array, returns_object
-from evo_agents.hub.accounts import STRATEGIES
+from evo_agents.hub.accounts import MAX_COOLDOWN_SECONDS, MAX_FAILOVERS, MIN_COOLDOWN_SECONDS, STRATEGIES
 from evo_agents.hub.cli.agent.keys import AGENT_KEYS
 from evo_agents.hub.cli.base import PROJECT, HubCommand, HubContext, ProjectResource
 
@@ -20,8 +20,25 @@ POOL_KEYS = (
     "strategy",
     "hard_reserve_pct",
     "five_hour_ceiling_pct",
+    "cooldown_seconds",
+    "failover",
+    "max_failovers",
+    "is_default",
+    "owner",
+    "agent",
 )
-NO_POLICY = "give --strategy, --hard-reserve-pct or --five-hour-ceiling-pct"
+POLICY_FIELDS = (
+    "strategy",
+    "cooldown_seconds",
+    "failover",
+    "max_failovers",
+    "hard_reserve_pct",
+    "five_hour_ceiling_pct",
+)
+NO_POLICY = (
+    "give --strategy, --cooldown, --failover or --no-failover, --max-failovers, --hard-reserve-pct or "
+    "--five-hour-ceiling-pct"
+)
 
 
 class AccountPools(ProjectResource):
@@ -58,11 +75,24 @@ class AgentPools(ProjectResource):
 
 def policy_text(pool: dict) -> str:
     strategy = pool.get("strategy", "round-robin")
-    if strategy != "quota-pacing":
+    if strategy == "quota-pacing":
+        reserve, ceiling = pool.get("hard_reserve_pct"), pool.get("five_hour_ceiling_pct")
+        strategy = f"{strategy} (reserve {reserve}%, five-hour ceiling {ceiling}%)"
+    if "cooldown_seconds" not in pool:
         return strategy
-    return (
-        f"{strategy} (reserve {pool.get('hard_reserve_pct')}%, five-hour ceiling {pool.get('five_hour_ceiling_pct')}%)"
-    )
+    failover = f"failover up to {pool.get('max_failovers')} times" if pool.get("failover") else "no failover"
+    return f"{strategy}, cooldown {pool['cooldown_seconds']}s, {failover}"
+
+
+def pool_title(pool: dict) -> str:
+    if pool.get("is_default"):
+        return (
+            f"{pool['name']} of project {pool['project']}: the Default pool of {pool.get('owner')}, their own accounts"
+        )
+    if pool.get("agent"):
+        return f"{pool['name']} of project {pool['project']}: the own accounts of @{pool['agent']}"
+    agents = ", ".join(f"@{handle}" for handle in pool["agents"]) or "none"
+    return f"{pool['name']} of project {pool['project']}: used by {agents}"
 
 
 def account_state(account: dict) -> str:
@@ -70,8 +100,7 @@ def account_state(account: dict) -> str:
 
 
 def pool_view(pool: dict) -> View:
-    agents = ", ".join(f"@{handle}" for handle in pool["agents"]) or "none"
-    head = Text(f"{pool['name']} of project {pool['project']}: used by {agents}", f"  strategy {policy_text(pool)}")
+    head = Text(pool_title(pool), f"  strategy {policy_text(pool)}")
     rows = [
         (
             a["name"],
@@ -94,17 +123,33 @@ def pool_result(pool: dict) -> Result:
 
 
 def policy_body(args: argparse.Namespace) -> dict:
-    values = {
-        "strategy": args.strategy,
-        "hard_reserve_pct": args.hard_reserve_pct,
-        "five_hour_ceiling_pct": args.five_hour_ceiling_pct,
-    }
+    values = {key: getattr(args, key, None) for key in POLICY_FIELDS}
     return {key: value for key, value in values.items() if value is not None}
 
 
-POOL = Arg("pool", metavar="POOL", help="the pool's name")
+POOL = Arg("pool", metavar="POOL", help="the pool's name; default:LOGIN is your Default pool")
 POLICY = (
     Arg("--strategy", choices=STRATEGIES, help="how its agents pick among its accounts"),
+    Arg(
+        "--cooldown",
+        dest="cooldown_seconds",
+        type=int,
+        metavar="SECONDS",
+        help=f"{MIN_COOLDOWN_SECONDS} to {MAX_COOLDOWN_SECONDS}: how long an account cools down after a usage limit "
+        "that gave no reset time",
+    ),
+    Arg(
+        "--failover",
+        action=argparse.BooleanOptionalAction,
+        default=None,
+        help="whether a run that hits a usage limit goes on with another account",
+    ),
+    Arg(
+        "--max-failovers",
+        type=int,
+        metavar="N",
+        help=f"0 to {MAX_FAILOVERS}: at most how many times a run moves on",
+    ),
     Arg(
         "--hard-reserve-pct",
         type=int,
@@ -127,7 +172,7 @@ ONE_POOL = returns_object(*POOL_KEYS, schema="AccountPool")
 
 class PoolList(HubCommand):
     name = "list"
-    help = "the project's account pools with their accounts and agents"
+    help = "your Default pool of the project and, for an admin, its account pools and agents' own accounts"
     arguments = (PROJECT,)
     output = returns_array(*POOL_KEYS, schema="AccountPool")
 
@@ -160,7 +205,7 @@ class PoolCreate(HubCommand):
 
 class PoolPolicy(HubCommand):
     name = "policy"
-    help = "set the strategy and quota-pacing thresholds of a pool (admin)"
+    help = "set the policy of a pool (admin), or of your Default pool default:LOGIN"
     arguments = (POOL, PROJECT, *POLICY)
     output = ONE_POOL
 

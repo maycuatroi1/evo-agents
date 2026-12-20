@@ -1,4 +1,4 @@
-"""Shares of secrets and accounts: GET and POST /v1/secrets/{name}/shares, DELETE /v1/shares/{id}."""
+"""Shares of secrets and accounts: GET and POST /v1/secrets/{name}/shares, PATCH and DELETE /v1/shares/{id}."""
 
 from __future__ import annotations
 
@@ -23,7 +23,7 @@ from evo_agents.hub.server import audit
 from evo_agents.hub.server.base.errors import Conflict, NotFound, Unprocessable
 from evo_agents.hub.server.base.unit_of_work import UnitOfWork
 from evo_agents.hub.server.credentials.models.secrets import NO_SECRET
-from evo_agents.hub.server.credentials.models.shares import NO_SHARE, CredentialShare, ShareWrite
+from evo_agents.hub.server.credentials.models.shares import NO_SHARE, CredentialShare, ShareEnd, ShareWrite
 from evo_agents.hub.server.credentials.repository import shares as repository
 from evo_agents.hub.server.credentials.service.secrets import audit_target
 from evo_agents.hub.server.credentials.service.share_leases import end_share_leases
@@ -160,6 +160,25 @@ async def create(engine: AsyncEngine, user: Principal, name: str, body: ShareWri
         extra = {"share": share_id, "login": user.login, "credential": credential, "grantee_kind": body.grantee_kind}
         log.info("credential shared", extra=extra)
         return share
+
+
+async def extend(engine: AsyncEngine, user: Principal, share_id: int, body: ShareEnd) -> CredentialShare:
+    if body.expires_at is not None and body.expires_at <= datetime.now(UTC):
+        raise Unprocessable("expires_at is past already: a share's end is in the future")
+    async with UnitOfWork(engine) as conn:
+        row = await repository.share_to_revoke(conn, share_id)
+        if row is None or row.owner_id != user.user_id:
+            raise NotFound(NO_SHARE.format(share_id=share_id))
+        if row.revoked_at is not None:
+            raise Conflict(f"share {share_id} is revoked: share the secret again instead")
+        await repository.set_end(conn, share_id, body.expires_at)
+        end = body.expires_at.isoformat() if body.expires_at else "none"
+        target = f"share:{share_id} {audit_target(row.secret_id)} expires_at={end}"
+        await audit.record(
+            conn, actor_id=user.user_id, token_id=user.token_id, action=audit.SHARE_EXTEND, target=target
+        )
+        log.info("credential share end set", extra={"share": share_id, "login": user.login})
+        return await repository.share(conn, share_id)
 
 
 async def revoke(engine: AsyncEngine, user: Principal, share_id: int) -> CredentialShare:
