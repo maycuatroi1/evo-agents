@@ -1,0 +1,43 @@
+{
+ "adapter_sha256": "1e6261fb50e55668f2b994136277e00bdc499306600c2f189f90fa081260ee0c",
+ "config_digest": "aef398399cd6c13959f38b312e96602bcdf6477128b2714a72b2e414f147c80b",
+ "frozen_at": "2026-12-20T05:23:52+00:00",
+ "jobs": 3,
+ "max_tokens": 2000,
+ "models": {
+  "flash25": {
+   "expected": "gemini-2.5-flash",
+   "requested": "gemini-2.5-flash"
+  },
+  "flash37": {
+   "expected": "gemini-3.7-flash",
+   "requested": "gemini-3.7-flash"
+  },
+  "lite25": {
+   "expected": "gemini-2.5-flash-lite",
+   "requested": "gemini-2.5-flash-lite"
+  },
+  "lite31": {
+   "expected": "gemini-3.1-flash-lite",
+   "requested": "gemini-3.1-flash-lite"
+  },
+  "qwen05": {
+   "expected": "Qwen/Qwen2.5-0.5B-Instruct",
+   "requested": "Qwen/Qwen2.5-0.5B-Instruct"
+  }
+ },
+ "sha256": {
+  "../agent.py": "b076d905c8acafce807b708f7d9f5edba80925b11eec7f694f53aac6e4eb5e73",
+  "../preflight.py": "bdcd55d42301816c7a88eed6c80d26f00c57f636df139ad8fd74c9a5280f2ba6",
+  "../score.py": "017aa4fc66bd64d1fceb87393e85a51be120cb7cb0f1abec8b9e0c237b1f9eb0",
+  "answers/holdout.json": "166910264bd1d7264bacd435c76145c58cb1512ea34e6a621f55898e6e386de2",
+  "cases.json": "3c3d3d075d54d056a7d99c1b05179fd11810a3cbcbe860ee36849a070f7576bb",
+  "driver.py": "d23d9f375b6c858280a66255cb1f5adfbad407e53d7269217b1790cfdaff5682",
+  "fixtures.py": "9e395ac00305d9d5111a06defe2d534a24549c4de2d129f3002506bd554b6269",
+  "protocol.md": "82917614f6c372062e4be25a4505238ada3bbdaac355561c564bfc8821a4ab80",
+  "protocol.py": "2f25067aab980363b316be93724e6b6a5281a8f822bb508186c6cd0dc74d4841"
+ },
+ "system_digest": "d76b4eb55b5c0415b6e0972362910444f595a278de41e4d0ed0553cd04d5f632",
+ "template_digest": "6d457cc42633785bd23e81c267f10182296fcdc33cbfe9e7fa41cc82c4bbb02e",
+ "timeout": 125
+}
