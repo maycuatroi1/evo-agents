@@ -17,7 +17,7 @@ from types import MappingProxyType
 from evo_agents.kg import settings as kg_settings
 from evo_agents.kg.buildfile import layout
 from evo_agents.kg.buildfile.edge_ids import EdgeIds
-from evo_agents.kg.buildfile.provenance import Derivations, Provenance, Wheres
+from evo_agents.kg.buildfile.provenance import Derivations, Provenance, RowsProvenance, Wheres
 from evo_agents.kg.buildfile.text import FileText, FileVectors
 from evo_agents.kg.graph.model import Clusters, stored_guards, within
 from evo_agents.kg.snapshot import walk as snapshot_walk
@@ -38,6 +38,7 @@ BODY_COLUMN = 2
 PROVENANCE_HELD = 256
 _NO_LINKS = (array("I"), (), array("d"))
 _NO_PROVENANCE = Provenance()
+MEMORY_PROVENANCE = (Provenance, RowsProvenance)
 
 
 def _props(text: str | None) -> dict:
@@ -540,6 +541,8 @@ class FileView(TextReads):
                 return None
         seen = None if visibility.sees_all else tuple(visibility.clearance)
         if scope is not None:
+            if type(self.file.provenance) not in MEMORY_PROVENANCE:
+                return None
             return self.file.scoped_sight(self, scope, seen, self.ceiling, not visibility.deprecated)
         return self.file.sight(self.reader, seen, self.ceiling, not visibility.deprecated)
 

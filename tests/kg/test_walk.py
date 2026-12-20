@@ -9,8 +9,10 @@ from evo_agents.cli import main
 from evo_agents.kg import settings as kg_settings
 from evo_agents.kg import strategy
 from evo_agents.kg.bench import run as bench_run
+from evo_agents.kg.buildfile.provenance import Provenance
 from evo_agents.kg.project import load_project_at
 from evo_agents.kg.rank import ppr
+from evo_agents.kg.snapshot.core import Snapshot
 from evo_agents.kg.visibility import Visibility
 from tests.kg import built
 from tests.kg.hub_graph import hub_session
@@ -564,6 +566,54 @@ def test_a_scoped_reader_of_a_build_file_walks_as_the_loop_does(tmp_path, monkey
     for _, view, visibility in readers:
         assert view._walk_sight(visibility) is not None
     check_scoped_walks(snap, readers, monkeypatch, lambda r: scoped_readers(lambda s: s.view(), snap)[r][1])
+
+
+class CountingProvenance(Provenance):
+    def __init__(self):
+        self.calls = 0
+
+    def of(self, elem_id):
+        self.calls += 1
+        return (), ()
+
+
+def scoped_walk_calls(tmp_path, unrelated: int) -> tuple:
+    from evo_agents.kg.buildfile.view import BuildFile
+    from evo_agents.kg.buildfile.write import write
+    from evo_agents.kg.graph.scope import GraphScope
+    from evo_agents.kg.snapshot.core import StoreRows
+
+    nodes, edges = walk_rows()
+    extra = tuple(
+        (f"unrelated:file:docs/u{i:05d}.md", "File", f"u{i}", "{}", "parsed", 1.0, 0, 0, "U", "[]", None, None)
+        for i in range(unrelated)
+    )
+    ceiling = ((2, 0), frozenset({"chat:41"}))
+    rows = StoreRows("sha256:w", tuple(sorted(nodes + extra)), edges, (), {}, ceiling)
+    counting = CountingProvenance()
+    opened = BuildFile.open(write(rows, tmp_path / str(unrelated)), provenance=counting)
+    view = opened.view()
+    scope = GraphScope("g", ("lumen",))
+    visibility = Visibility(clearance=(2, 0), audience=frozenset({"chat:41"})).asking(scope=scope)
+    reading = visibility.reading(view)
+    walk = ppr.Walk()
+    snap = Snapshot.from_stored(StoreRows("sha256:w", nodes, edges, (), {}, ceiling))
+    scored = walk_questions(snap, count=1)[0]
+    scores = ppr.run(view, dict(ppr._rels(scored)), walk, reading)
+    return counting.calls, ppr.order(view, scored, walk, reading), scores
+
+
+def test_a_scoped_walk_over_remote_provenance_does_not_read_unrelated_nodes(tmp_path):
+    pytest.importorskip("evo_kgcore")
+    pytest.importorskip("numpy")
+    base_calls, base_order, base_scores = scoped_walk_calls(tmp_path, 0)
+    assert base_calls > 0
+    for unrelated in (2000, 10000):
+        calls, order, scores = scoped_walk_calls(tmp_path, unrelated)
+        assert calls == base_calls
+        assert order == base_order
+        assert list(scores) == list(base_scores)
+        assert [scores[k] for k in scores] == pytest.approx([base_scores[k] for k in scores], abs=ppr.TOL)
 
 
 def test_a_scoped_walk_scores_nothing_outside_the_scope():
