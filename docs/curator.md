@@ -67,7 +67,9 @@ period under pacing, and the steps below go the same way through it.
    `curator/<proposal>-<slug>`, never on a default branch. Until it can, the change keeps why it waits, which the
    proposal's page and the morning brief show. A Builder whose measurements, or its owner's answer to a decision it
    asked, say the change should not land ends it with `evo-agents worker curator drop`, not with a commit that reverts
-   it (Who closes a change, below).
+   it (Who closes a change, below). Once the change's pull request has merged, drop refuses it (409): the Builder
+   merges the default branch into its branch, reverts the merge commit there, reports the step done, which pushes the
+   branch, and runs `evo-agents worker pull REPO --step KEY`, so the hub opens the revert's pull request.
 6. **The pull request and the Judge.** The hub opens the pull request (on GitLab the push opens the merge request),
    reads its diff for signs of score hacking, and queues a judge run that runs the plan's verify and the project's
    hidden checks and never reads the Builder's transcript. A branch whose commits change no file gets neither: the
@@ -499,7 +501,10 @@ request merged. A step in a repo the plan does not name is refused. The change's
 each with its state and pull request, and `--json` of the change prints them as `repos`.
 
 **The watchdog.** After each heartbeat the daemon compares what changed in the worktrees of a run of the Curator with
-the charter's protected paths, and the run's agent time and cost with its caps. A Builder's watchdog does not stop on a file
+the charter's protected paths, and the run's agent time and cost with its caps. A committed path counts only when it
+differs both from the run's base and from where HEAD meets the default branch on origin (`origin/HEAD`, else `main` or
+`master`), so what a merge or rebase of the default branch brings in is not the run's change; what is not committed
+always counts. A Builder's watchdog does not stop on a file
 its proposal lists, once the owner accepted that proposal at tier 3 knowing the path, when a glob naming that one file
 (no wildcard) protects it: `repo:path` is left out, and `path` alone is scoped to each other repo of the project. A glob
 with a wildcard stays whole, and so does every glob of a proposal accepted below tier 3. The Judge and the merge gate still show the touch. A protected file changed, or a cap passed, stops the run, which fails, and its owner gets the notice `run_failed`. On Claude Code a run of the Curator uses

@@ -130,6 +130,14 @@ async def drop_change(engine: AsyncEngine, user: Principal, run_id: int, body: C
                 f"dropping change #{change.id} closes it for {row.login}, who dispatched run {run_id}, and closing a "
                 f"change of project {access.name} needs the admin role on it; {row.login} holds {access.role}",
             )
+        if change.state == "merged":
+            raise HTTPException(
+                409,
+                f"change #{change.id} is merged with pull request {change.pr_url or change.pr_number}: drop closes "
+                f"only a change whose pull request is not open yet. Revert its merge commit "
+                f"{change.merge_sha or '(see the pull request)'} on {change.branch} with the default branch merged in, "
+                f"report the step done, and run `evo-agents worker pull {change.repo} --step KEY`; nothing changed",
+            )
         if change.state not in DROPPABLE or change.pr_number is not None:
             pull = f" with pull request {change.pr_url or change.pr_number}" if change.pr_number is not None else ""
             raise HTTPException(

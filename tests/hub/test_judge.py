@@ -58,6 +58,7 @@ def test_an_accepted_proposal_becomes_a_curator_plan_on_a_branch_of_its_own():
     assert body["id"] == plan_id and "hub" not in body and "status" not in body
     assert body["repos"] == [{"repo": REPO, "branch": branch}]
     assert body["context"].startswith("Made by the Curator of project evo-agents from proposal #7")
+    assert f"`evo-agents worker pull {REPO} --step KEY`: the hub opens the revert's pull request" in body["context"]
     assert body["context"].endswith("why it matters")
     assert [step["status"] for step in body["steps"]] == ["pending", "pending"]
     assert all(step["repo"] == REPO for step in body["steps"])

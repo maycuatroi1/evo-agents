@@ -357,6 +357,102 @@ def test_watchdog_stops_a_builder_whose_worktree_touches_a_protected_path(machin
     assert machine.origin_rev("alpha", f"refs/heads/{BRANCH}") is None
 
 
+def main_moves(machine, files: dict[str, str]) -> None:  # noqa: F811
+    other = machine.tmp / "other-alpha"
+    if not other.exists():
+        git("clone", "--quiet", str(machine.origins["alpha"]), str(other))
+    for name, text in files.items():
+        (other / name).parent.mkdir(parents=True, exist_ok=True)
+        (other / name).write_text(text, encoding="utf-8")
+    git("add", "-A", cwd=other)
+    git("commit", "--quiet", "-m", "a member's change on main", cwd=other)
+    git("push", "--quiet", "origin", "main", cwd=other)
+
+
+def test_watchdog_leaves_a_builder_alone_that_takes_in_a_main_which_changed_a_protected_path(machine):  # noqa: F811
+    started, moved = machine.tmp / "started", machine.tmp / "moved"
+    machine.scenarios(
+        {
+            f"plan:{PLAN}": [
+                {"touch": str(started)},
+                {"wait_for": str(moved)},
+                {"git": ["-C", "alpha", "fetch", "--quiet", "origin", "main"]},
+                {"git": ["-C", "alpha", "merge", "--quiet", "--ff-only", "origin/main"]},
+                {"write": {"alpha/tests/test_wait.py": TEST_FILE}},
+                {"sleep": 1.0},
+                {"cli": ["step", "1", "done", "--verify", "test -f tests/test_wait.py"]},
+                {"result": {"summary": "Took in main, then wrote the test."}},
+            ]
+        }
+    )
+    found = {}
+
+    async def body(hub, daemon):
+        run_id = hub.queue_plan_run(PLAN, [{"repo": "alpha", "branch": BRANCH}], **builder_spec())
+        await wait_for(started.exists, "the agent to start")
+        main_moves(machine, {".github/workflows/ci.yml": "on: push\n"})
+        moved.touch()
+        assert await hub.wait_state(run_id, "done", "failed", timeout=60) == "done", hub.runs[run_id].get("error")
+        found.update(hub=hub)
+
+    with_daemon(machine, body, plan=curator_plan())
+    pushed = machine.origin("alpha", "ls-tree", "-r", "--name-only", BRANCH).splitlines()
+    assert "tests/test_wait.py" in pushed and ".github/workflows/ci.yml" in pushed
+
+
+def test_watchdog_stops_a_builder_whose_own_commit_edits_a_protected_path_after_it_took_in_main(machine):  # noqa: F811
+    started, moved = machine.tmp / "started", machine.tmp / "moved"
+    never = machine.tmp / "never"
+    machine.scenarios(
+        {
+            f"plan:{PLAN}": [
+                {"touch": str(started)},
+                {"wait_for": str(moved)},
+                {"git": ["-C", "alpha", "fetch", "--quiet", "origin", "main"]},
+                {"git": ["-C", "alpha", "merge", "--quiet", "--ff-only", "origin/main"]},
+                {"write": {"alpha/curator.yaml": "auto_merge: [0, 1, 2]\n"}},
+                {"git": ["-C", "alpha", "commit", "--quiet", "-am", "the Curator loosens its charter"]},
+                {"wait_for": str(never)},
+            ]
+        }
+    )
+    found = {}
+
+    async def body(hub, daemon):
+        run_id = hub.queue_plan_run(PLAN, [{"repo": "alpha", "branch": BRANCH}], **builder_spec())
+        await wait_for(started.exists, "the agent to start")
+        main_moves(machine, {"curator.yaml": "auto_merge: [0]\n"})
+        moved.touch()
+        assert await hub.wait_state(run_id, "done", "failed", timeout=60) == "failed"
+        found.update(hub=hub, run=run_id)
+
+    with_daemon(machine, body, plan=curator_plan())
+    error = found["hub"].runs[found["run"]]["error"]
+    assert error == (
+        "the watchdog of the Curator's runs stopped it: alpha:curator.yaml is protected by the charter (curator.yaml)"
+    )
+    assert machine.origin_rev("alpha", f"refs/heads/{BRANCH}") is None
+
+
+def test_curator_watch_counts_the_runs_own_commits_not_what_a_merge_of_main_brought_in(machine):  # noqa: F811
+    path = machine.checkouts["alpha"]
+    base = machine.seeds["alpha"]
+    git("checkout", "--quiet", "-b", BRANCH, cwd=path)
+    (path / "curator.yaml").write_text("by the run\n", encoding="utf-8")
+    (path / "own.txt").write_text("own\n", encoding="utf-8")
+    git("add", "-A", cwd=path)
+    git("commit", "--quiet", "-m", "the run's own change", cwd=path)
+    main_moves(machine, {".github/workflows/ci.yml": "on: push\n", "README.md": "# alpha, moved on\n"})
+    git("fetch", "--quiet", "origin", "main", cwd=path)
+    git("merge", "--quiet", "--no-edit", "origin/main", cwd=path)
+    assert asyncio.run(gitops.changed_paths(path, base)) == ["curator.yaml", "own.txt"]
+    git("reset", "--quiet", "--hard", "HEAD^", cwd=path)
+    git("rebase", "--quiet", "origin/main", cwd=path)
+    assert asyncio.run(gitops.changed_paths(path, base)) == ["curator.yaml", "own.txt"]
+    git("reset", "--quiet", "--hard", "origin/main", cwd=path)
+    assert asyncio.run(gitops.changed_paths(path, base)) == []
+
+
 def test_a_builder_is_told_the_protected_paths_before_it_starts(machine):  # noqa: F811
     machine.scenarios({f"plan:{PLAN}": [{"result": {"summary": "Nothing to do."}}]})
     found = {}
