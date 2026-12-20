@@ -15,6 +15,7 @@ NAME_KEY = f"{POOLS}_name_key"
 DEFAULT_PREFIX = "default:"
 
 col = sa.column
+KEY = ["project_id", sa.func.lower(col("name"))]
 
 
 def _rename_defaults() -> None:
@@ -28,12 +29,10 @@ def _rename_defaults() -> None:
 def upgrade() -> None:
     op.drop_index(NAME_KEY, table_name=POOLS)
     _rename_defaults()
-    op.create_index(
-        NAME_KEY, POOLS, ["project_id", sa.text("lower(name)")], unique=True, postgresql_where=sa.text("NOT is_default")
-    )
+    op.create_index(NAME_KEY, POOLS, KEY, unique=True, postgresql_where=sa.not_(col("is_default")))
 
 
 def downgrade() -> None:
     op.drop_index(NAME_KEY, table_name=POOLS)
     _rename_defaults()
-    op.create_index(NAME_KEY, POOLS, ["project_id", sa.text("lower(name)")], unique=True)
+    op.create_index(NAME_KEY, POOLS, KEY, unique=True)
