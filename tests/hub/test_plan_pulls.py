@@ -63,8 +63,8 @@ def running_plan_run(client, hub) -> tuple[dict, int]:
     return worker, run_id
 
 
-def ask_pull(client, worker: dict, run_id: int, repo: str = "evo-agents"):
-    body = {"repo": repo, "step_key": "1", "reason": "measure-after reads the deployed hub"}
+def ask_pull(client, worker: dict, run_id: int, repo: str = "evo-agents", step: str = "1"):
+    body = {"repo": repo, "step_key": step, "reason": "measure-after reads the deployed hub"}
     return client.post(f"/v1/worker/runs/{run_id}/pull", json=body, headers=worker["headers"])
 
 
@@ -224,3 +224,15 @@ def test_the_pull_request_into_the_default_branch_is_found_beside_one_into_anoth
     assert found["number"] == 1 and found["base"] == "main" and found["opened"] is False
     assert found["wait"]["wake_on"]["contains"]["number"] == 1
     assert main.state == "open" and stable.state == "open" and stable.base == STABLE
+
+
+def test_an_unknown_step_is_refused_before_any_pull_request_is_opened(client, hub, github):
+    install(github, "evo-agents", permissions=READ_PULLS)
+    github.add_repo(MINE, "evo-agents")
+    github.push(MINE, "evo-agents", BRANCH, HEAD)
+    own_branch_plan(client, hub)
+    worker, run_id = running_plan_run(client, hub)
+
+    response = ask_pull(client, worker, run_id, step="999")
+    assert response.status_code == 422, response.text
+    assert github.pull_of(MINE, "evo-agents", BRANCH) is None

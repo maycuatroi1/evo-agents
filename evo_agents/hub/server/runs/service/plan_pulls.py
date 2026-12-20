@@ -14,6 +14,7 @@ from evo_agents.hub.guard import core as guard
 from evo_agents.hub.merge import gate as merge_gate
 from evo_agents.hub.runs import core as runs
 from evo_agents.hub.server.base.unit_of_work import UnitOfWork
+from evo_agents.hub.server.decisions.service import asks
 from evo_agents.hub.server.forge.models.github import GitHubRefused, GitHubUnavailable
 from evo_agents.hub.server.merge.service import draft_pulls, trailers
 from evo_agents.hub.server.merge.service import gate as queue
@@ -71,6 +72,7 @@ async def open_and_wait(engine: AsyncEngine, app, user: Principal, run_id: int, 
     async with UnitOfWork(engine) as conn:
         _, row = await held_plan_run(conn, user, run_id)
         branch, target, default = await _branch_of(conn, row, body.repo)
+        await asks.step_of_run(conn, run_id, row, body.step_key)
         text = PULL_TEXT.format(run=run_id, plan=row.plan_id, step=body.step_key, base=default or "the default branch")
         text += await trailers.block(conn, run_id)
         policy = await guard.policy(conn)
