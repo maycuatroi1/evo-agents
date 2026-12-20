@@ -56,6 +56,7 @@ class MeasureOut(BaseModel):
     build_id: int | None
     split: str
     questions: int
+    skipped_stale: int = Field(0, description="tune questions left out because no answer file is in the graph")
     current: dict | None = Field(description="the figures with the project's settings (n, hit@5, tokens per hit, p95)")
     candidate: dict | None = Field(description="the figures with the candidate's query keys on top")
     candidate_settings: dict

@@ -60,11 +60,17 @@ def _measure(project, access, sink, audience, graphs, found_set, current, candid
     if question_set is None:
         return {"why": "the project has no eval set yet"}
     part = question_set.part(TUNE if split == "tune" else HOLDOUT)
-    questions = [q for q in part if q.project in (None, project)][:limit]
+    questions = [q for q in part if q.project in (None, project)]
     if not questions:
         return {"why": f"the project's eval set has no {split} question"}
     ceiling = access.rules.ceiling(access.max_level, sink, audience)
     with reading(project, snapshot) as (opened, graph):
+        skipped = []
+        if split == "tune":
+            questions, skipped = kg_health_eval.drop_stale(questions, kg_health_eval.GraphCommits(opened), project)
+        questions = questions[:limit]
+        if not questions:
+            return {"why": f"every {split} question names only files absent from the graph"}
         session = HubSession(project, access.rules.policy, ceiling, sink, opened, graph, graphs[0])
 
         def asked(tuning):
@@ -82,6 +88,7 @@ def _measure(project, access, sink, audience, graphs, found_set, current, candid
         return {
             "build_id": graph.build_id,
             "questions": len(questions),
+            "skipped_stale": len(skipped),
             "current": now,
             "candidate": then,
             "by_type": by_type or None,

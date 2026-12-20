@@ -193,6 +193,8 @@ def test_a_measure_asks_with_the_current_and_the_candidate_tuning_and_leaves_bui
 
     monkeypatch.setattr(route, "HubSession", lambda *a, **k: SimpleNamespace(opened=a[4], semantic=False))
     monkeypatch.setattr(route.kg_health_eval, "score", score)
+    monkeypatch.setattr(route.kg_health_eval, "GraphCommits", lambda opened: None)
+    monkeypatch.setattr(route.kg_health_eval, "drop_stale", lambda qs, commits, project: (qs, []))
     access = SimpleNamespace(rules=SimpleNamespace(ceiling=lambda *a: None, policy=None), max_level=None)
     current = kg.of({"semantic_mode": "index"})
     candidate = kg.of({"semantic_weight": 1.5, "semantic_mode": "on"}, current)
@@ -221,6 +223,8 @@ def _measure_with(monkeypatch, by_type, questions=None):
 
     monkeypatch.setattr(route, "HubSession", lambda *a, **k: SimpleNamespace(opened=a[4], semantic=False))
     monkeypatch.setattr(route.kg_health_eval, "score", score)
+    monkeypatch.setattr(route.kg_health_eval, "GraphCommits", lambda opened: None)
+    monkeypatch.setattr(route.kg_health_eval, "drop_stale", lambda qs, commits, project: (qs, []))
     access = SimpleNamespace(rules=SimpleNamespace(ceiling=lambda *a: None, policy=None), max_level=None)
     current = kg.of({})
     candidate = kg.of({"semantic_weight": 1.5}, current)
@@ -354,3 +358,46 @@ def test_a_hub_build_reads_the_ontology_of_the_strategy_its_settings_name():
 
     for tuning in (None, kg.DEFAULT, kg.of({"strategy": "code"}, kg.DEFAULT), kg.of({"strategy": "gone"}, kg.DEFAULT)):
         assert kg_build.knowledge_and_ontology(bare, [], tuning) == ({"version": 1}, None)
+
+
+def test_a_tune_measure_sets_aside_the_questions_whose_answers_left_the_graph_and_a_holdout_measure_does_not(
+    monkeypatch,
+):
+    from evo_agents.hub.server.kg.routes import settings as route
+
+    stale = SimpleNamespace(project=None, id="gone")
+    live = SimpleNamespace(project=None, id="live")
+    asked = []
+
+    def score(qs, skipped, available, session, **kw):
+        asked.append([q.id for q in qs])
+        return {"methods": {"kg_search": {"n": len(qs), "hit@5": 1.0}}}
+
+    class Opened:
+        tuning = kg.DEFAULT
+
+        def vector_info(self):
+            return None
+
+    class Questions:
+        def part(self, split):
+            return [stale, live]
+
+    monkeypatch.setattr(route, "HubSession", lambda *a, **k: SimpleNamespace(opened=a[4], semantic=False))
+    monkeypatch.setattr(route.kg_health_eval, "score", score)
+    monkeypatch.setattr(route.kg_health_eval, "GraphCommits", lambda opened: None)
+    monkeypatch.setattr(
+        route.kg_health_eval, "drop_stale", lambda qs, commits, project: ([q for q in qs if q is live], [stale])
+    )
+    access = SimpleNamespace(rules=SimpleNamespace(ceiling=lambda *a: None, policy=None), max_level=None)
+    snapshot = (Opened(), SimpleNamespace(build_id=3))
+
+    def measure(split):
+        args = ("p", access, "cli", frozenset(), [None], (Questions(), "d"), kg.DEFAULT, kg.DEFAULT, split, 5, snapshot)
+        return route._measure(*args)
+
+    tune = measure("tune")
+    assert asked == [["live"], ["live"]] and tune["questions"] == 1 and tune["skipped_stale"] == 1
+    asked.clear()
+    holdout = measure("holdout")
+    assert asked == [["gone", "live"], ["gone", "live"]] and holdout["questions"] == 2 and holdout["skipped_stale"] == 0
