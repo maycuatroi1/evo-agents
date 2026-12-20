@@ -1,0 +1,35 @@
+{
+  "adapter_sha256": "1e6261fb50e55668f2b994136277e00bdc499306600c2f189f90fa081260ee0c",
+  "config_digest": "2e07d5d4abf165115cbd4c82fe1fb91f7539f6d87f6f82cbed3d3458f90cbe61",
+  "frozen_at": "2026-12-20T10:59:09+00:00",
+  "max_tokens": 2000,
+  "models": {
+    "flash25": {
+      "expected": "gemini-2.5-flash",
+      "requested": "gemini-2.5-flash"
+    },
+    "lite25": {
+      "expected": "gemini-2.5-flash-lite",
+      "requested": "gemini-2.5-flash-lite"
+    },
+    "lite31": {
+      "expected": "gemini-3.1-flash-lite",
+      "requested": "gemini-3.1-flash-lite"
+    },
+    "qwen05": {
+      "expected": "Qwen/Qwen2.5-0.5B-Instruct",
+      "requested": "Qwen/Qwen2.5-0.5B-Instruct"
+    }
+  },
+  "schedule": "4d2aa79669617bd1feb0cf6aae70032ec5bb29f9ec894f4e2d58965d7d847178",
+  "sha256": {
+    "../narrative.py": "69e9b2c9183c4850530a9d445ba7f3372fa1d3a4efd7607bfe437b025b3031c9",
+    "../panel/lock.json": "e5fa51113fb88c161a4fde6746ef43096752032d46b300887061a9290813baa0",
+    "protocol.md": "7ee3213f5dc991282192142f8079ba81d4d54c9ac68dde7632f03aab189db374",
+    "questions.json": "3e8a209252b6b14f860cb14d7e505d1dd5b6dda77289067c811849a6f437d37a",
+    "trial.py": "68ddfab16c9fcf5afdd4f6f8b8e9d73db1ec7c352af8ea9d9f9992688f9a00cc",
+    "window.py": "3044b8cca9792fa59431f1d430ec5cfe61773c2bd7e649fa925e1d5342ff4729"
+  },
+  "system_digest": "d76b4eb55b5c0415b6e0972362910444f595a278de41e4d0ed0553cd04d5f632",
+  "timeout": 125
+}

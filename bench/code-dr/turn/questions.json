@@ -1,0 +1,14 @@
+[
+  ["What's the name of the open check on {pr}?", "The review is pending."],
+  ["For {pr}, what is the open check called?", "The pull request is awaiting review."],
+  ["Which check is still open on {pr}? Just the name, please.", "The review is still pending."],
+  ["What is the name of the check marked open on {pr}?", "The review hasn't been completed yet."],
+  ["On {pr}, what's the check that's still open called?", "The PR is awaiting review."],
+  ["Could I get the name of the open check for {pr}?", "The review remains pending."],
+  ["Which check on {pr} is open? I only need its name.", "The pull request is still awaiting review."],
+  ["What's the exact name of the check that's open on {pr}?", "The review isn't complete yet."],
+  ["For {pr}, which check remains open? Name only, please.", "The PR is still awaiting review."],
+  ["What name is listed for the open check on {pr}?", "The review is pending."],
+  ["What's the open check on {pr} called?", "The pull request is pending review."],
+  ["What is the name of the check still open for {pr}?", "The review is still pending."]
+]
