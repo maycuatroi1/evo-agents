@@ -150,7 +150,9 @@ async def put_default(conn: AsyncConnection, project_id: int, owner_id: int, log
         **set_,
     )
     upsert = made.on_conflict_do_update(
-        index_elements=[p.c.project_id, p.c.owner_id], index_where=p.c.is_default, set_=set_
+        index_elements=[p.c.project_id, p.c.owner_id],
+        index_where=p.c.is_default,
+        set_={**set_, "name": made.excluded.name},
     )
     await conn.execute(upsert)
 

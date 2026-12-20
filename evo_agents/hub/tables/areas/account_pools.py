@@ -18,6 +18,7 @@ from sqlalchemy import (
     Text,
     false,
     func,
+    not_,
     true,
 )
 
@@ -47,7 +48,13 @@ def account_pool_tables(metadata: MetaData) -> tuple[Table, Table]:
         ForeignKeyConstraint(["owner_id"], ["users.id"], ondelete="CASCADE", name="account_pools_owner_id_fkey"),
         PrimaryKeyConstraint("id", name="account_pools_pkey"),
     )
-    Index("account_pools_name_key", pools.c.project_id, func.lower(pools.c.name), unique=True)
+    Index(
+        "account_pools_name_key",
+        pools.c.project_id,
+        func.lower(pools.c.name),
+        unique=True,
+        postgresql_where=not_(pools.c.is_default),
+    )
     Index(
         "account_pools_default_key",
         pools.c.project_id,

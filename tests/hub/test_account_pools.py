@@ -15,6 +15,7 @@ from sqlalchemy import insert, select, update
 from evo_agents.hub.accounts import DEFAULT_POLICY
 from evo_agents.hub.runs import core as runs
 from evo_agents.hub.tables import core as tables
+from tests.hub import live
 from tests.hub import test_credentials_api as credentials_api
 from tests.hub.live import sql
 from tests.hub.test_agent_pool_placement import (  # noqa: F401  (fixtures and helpers of the placement tests)
@@ -278,6 +279,61 @@ def test_a_members_default_pool_holds_their_own_accounts_by_their_policy_and_onl
     )
     assert client.get("/v1/account-policies", headers=hub["other"]).json() == []
     assert client.delete(f"/v1/account-policies/{PROJECT}", headers=hub["other"]).status_code == 404
+
+
+def member(client, github, hub, login: str, github_id: int) -> dict:
+    headers = live.bearer(live.sign_in(client, github, login, github_id)["token"])
+    granted = client.put(
+        f"/v1/admin/projects/{PROJECT}/grants/{login}", json=credentials_api.WRITER, headers=hub["admin"]
+    )
+    assert granted.status_code == 200, granted.text
+    return headers
+
+
+def default_names(db) -> list[tuple]:
+    p, u = tables.account_pools, tables.users
+    named = select(u.c.login, p.c.name).join(u, u.c.id == p.c.owner_id).where(p.c.is_default)
+    return sql(db, named.order_by(p.c.name))
+
+
+def test_a_login_that_changed_hands_never_collides_with_the_default_pool_of_its_old_holder(client, github, hub, hub_db):
+    policy = f"/v1/account-policies/{PROJECT}"
+    renamed = "someone-renamed"
+    assert client.put(policy, json={"cooldown_seconds": 600}, headers=hub["other"]).status_code == 200
+    live.sign_in(client, github, renamed, credentials_api.OTHER_ID)
+    newcomer = member(client, github, hub, credentials_api.OTHER, credentials_api.OTHER_ID + 100)
+
+    taken = client.put(policy, json={"cooldown_seconds": 900}, headers=newcomer)
+    assert taken.status_code == 200, taken.text
+    (theirs,) = mine(client, newcomer).json()
+    assert (theirs["name"], theirs["owner"], theirs["cooldown_seconds"]) == (
+        f"default:{credentials_api.OTHER}",
+        credentials_api.OTHER,
+        900,
+    )
+    (old,) = mine(client, hub["other"]).json()
+    assert (old["name"], old["owner"], old["cooldown_seconds"]) == (f"default:{renamed}", renamed, 600)
+    assert client.get(f"{POOLS}/default:{credentials_api.OTHER}", headers=hub["other"]).status_code == 404
+
+    changed = client.patch(f"{POOLS}/default:{renamed}", json={"failover": False}, headers=hub["other"])
+    assert changed.status_code == 200, changed.text
+    assert default_names(hub_db) == [
+        (credentials_api.OTHER, f"default:{credentials_api.OTHER}"),
+        (renamed, f"default:{renamed}"),
+    ]
+
+
+def test_a_login_longer_than_a_pool_name_reaches_its_default_pool_by_name(client, github, hub, hub_db):
+    login = "a" * 80 + "_" + str(credentials_api.OTHER_ID)
+    headers = member(client, github, hub, login, credentials_api.OTHER_ID + 200)
+    assert client.put(f"/v1/account-policies/{PROJECT}", json={"max_failovers": 1}, headers=headers).status_code == 200
+    own = f"{POOLS}/default:{login}"
+    read = client.get(own, headers=headers)
+    assert read.status_code == 200, read.text
+    assert (read.json()["name"], read.json()["max_failovers"]) == (f"default:{login}", 1)
+    changed = client.patch(own, json={"max_failovers": 2}, headers=headers)
+    assert changed.status_code == 200, changed.text
+    assert client.get(f"{POOLS}/default:{'a' * 101}", headers=headers).status_code == 422
 
 
 def test_the_resolver_reads_a_members_policy_from_their_default_pool_alone(client, hub, hub_db):

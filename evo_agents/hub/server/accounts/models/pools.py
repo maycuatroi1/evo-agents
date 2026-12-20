@@ -23,7 +23,7 @@ from evo_agents.hub.accounts import (
     Strategy,
 )
 from evo_agents.hub.credentials.core import PROVIDER_KIND
-from evo_agents.hub.server.base.models import StrictModel
+from evo_agents.hub.server.base.models import LOGIN_NAME, StrictModel
 from evo_agents.hub.server.errors import ErrorBody
 
 POOL_NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,39}$")
@@ -32,7 +32,7 @@ MEMBER_KINDS = ("env", PROVIDER_KIND)
 PoolName = Annotated[
     str,
     Path(
-        pattern=r"^(default:)?[A-Za-z0-9][A-Za-z0-9._-]{0,39}$",
+        pattern=rf"^({POOL_NAME.pattern[1:-1]}|{DEFAULT_PREFIX}{LOGIN_NAME[1:-1]})$",
         description="the pool's name, 1 to 40 characters; default:LOGIN names the caller's Default pool",
     ),
 ]
