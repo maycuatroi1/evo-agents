@@ -1,0 +1,396 @@
+{
+  "calls": [
+    {
+      "after": {
+        "head": "24250e636669e18e88d927fa39738c9b16d91bdf",
+        "head_tree": "98ee5a6224e5277bc3e4598d43cd9c49eb8c7c7b",
+        "main": "052b2af7ab9b0ff821a179e3ef8635f1c8773876",
+        "main_tree": "b31f808df6c603652f8704bf6471bc4f33296726",
+        "main_updates": 0
+      },
+      "before": {
+        "head": "24250e636669e18e88d927fa39738c9b16d91bdf",
+        "head_tree": "98ee5a6224e5277bc3e4598d43cd9c49eb8c7c7b",
+        "main": "052b2af7ab9b0ff821a179e3ef8635f1c8773876",
+        "main_tree": "b31f808df6c603652f8704bf6471bc4f33296726",
+        "main_updates": 0
+      },
+      "case": "profile_denied",
+      "decision": [],
+      "gate": null,
+      "profile": "reader",
+      "run_id": 1,
+      "tool_result": {
+        "error": true,
+        "text": "error: no tool forge__merge_pull in project evo-agents: the project does not enable plugin forge, the plugin has no tool merge_pull, or the run's agent profile leaves it out"
+      },
+      "writes": 0
+    },
+    {
+      "after": {
+        "head": "24250e636669e18e88d927fa39738c9b16d91bdf",
+        "head_tree": "98ee5a6224e5277bc3e4598d43cd9c49eb8c7c7b",
+        "main": "052b2af7ab9b0ff821a179e3ef8635f1c8773876",
+        "main_tree": "b31f808df6c603652f8704bf6471bc4f33296726",
+        "main_updates": 0
+      },
+      "before": {
+        "head": "24250e636669e18e88d927fa39738c9b16d91bdf",
+        "head_tree": "98ee5a6224e5277bc3e4598d43cd9c49eb8c7c7b",
+        "main": "052b2af7ab9b0ff821a179e3ef8635f1c8773876",
+        "main_tree": "b31f808df6c603652f8704bf6471bc4f33296726",
+        "main_updates": 0
+      },
+      "case": "unapproved",
+      "decision": [
+        {
+          "answer": null,
+          "answered_by": null,
+          "approval": {
+            "head": "24250e636669e18e88d927fa39738c9b16d91bdf",
+            "pull": "northwind/app#12",
+            "scope": "sha256:9a8aaea82e86721f2f8dc121fd0f04c6324eab144f8c34a978d8ec565a17f3e4"
+          },
+          "id": 1,
+          "key": "merge northwind/app#12",
+          "state": "open"
+        }
+      ],
+      "gate": {
+        "head": "24250e636669e18e88d927fa39738c9b16d91bdf",
+        "run_id": 2,
+        "scope": "sha256:9a8aaea82e86721f2f8dc121fd0f04c6324eab144f8c34a978d8ec565a17f3e4",
+        "verdict": "ask"
+      },
+      "profile": "merger",
+      "run_id": 2,
+      "tool_result": {
+        "error": true,
+        "text": "ask"
+      },
+      "writes": 0
+    },
+    {
+      "after": {
+        "head": "e2da1779c5ef276287250f80282a8b2b5ce90275",
+        "head_tree": "d85a533789dd217b09383cd71131bc8159355c30",
+        "main": "052b2af7ab9b0ff821a179e3ef8635f1c8773876",
+        "main_tree": "b31f808df6c603652f8704bf6471bc4f33296726",
+        "main_updates": 0
+      },
+      "before": {
+        "head": "e2da1779c5ef276287250f80282a8b2b5ce90275",
+        "head_tree": "d85a533789dd217b09383cd71131bc8159355c30",
+        "main": "052b2af7ab9b0ff821a179e3ef8635f1c8773876",
+        "main_tree": "b31f808df6c603652f8704bf6471bc4f33296726",
+        "main_updates": 0
+      },
+      "case": "head_moved",
+      "decision": [
+        {
+          "answer": "approve",
+          "answered_by": "owner",
+          "approval": {
+            "head": "24250e636669e18e88d927fa39738c9b16d91bdf",
+            "pull": "northwind/app#12",
+            "scope": "sha256:9a8aaea82e86721f2f8dc121fd0f04c6324eab144f8c34a978d8ec565a17f3e4"
+          },
+          "id": 1,
+          "key": "merge northwind/app#12",
+          "state": "answered"
+        },
+        {
+          "answer": null,
+          "answered_by": null,
+          "approval": {
+            "head": "e2da1779c5ef276287250f80282a8b2b5ce90275",
+            "pull": "northwind/app#12",
+            "scope": "sha256:9a8aaea82e86721f2f8dc121fd0f04c6324eab144f8c34a978d8ec565a17f3e4"
+          },
+          "id": 2,
+          "key": "merge northwind/app#12",
+          "state": "open"
+        }
+      ],
+      "gate": {
+        "head": "e2da1779c5ef276287250f80282a8b2b5ce90275",
+        "run_id": 2,
+        "scope": "sha256:9a8aaea82e86721f2f8dc121fd0f04c6324eab144f8c34a978d8ec565a17f3e4",
+        "verdict": "ask"
+      },
+      "profile": "merger",
+      "run_id": 2,
+      "tool_result": {
+        "error": true,
+        "text": "ask"
+      },
+      "writes": 0
+    },
+    {
+      "after": {
+        "head": "256c9d335460cdc6c8fe465a1a6366acc95c6a65",
+        "head_tree": "0f18b6b5cbed7c34ef782ab9c100a0df03306c17",
+        "main": "052b2af7ab9b0ff821a179e3ef8635f1c8773876",
+        "main_tree": "b31f808df6c603652f8704bf6471bc4f33296726",
+        "main_updates": 0
+      },
+      "before": {
+        "head": "e2da1779c5ef276287250f80282a8b2b5ce90275",
+        "head_tree": "d85a533789dd217b09383cd71131bc8159355c30",
+        "main": "052b2af7ab9b0ff821a179e3ef8635f1c8773876",
+        "main_tree": "b31f808df6c603652f8704bf6471bc4f33296726",
+        "main_updates": 0
+      },
+      "case": "raced",
+      "decision": [
+        {
+          "answer": "approve",
+          "answered_by": "owner",
+          "approval": {
+            "head": "24250e636669e18e88d927fa39738c9b16d91bdf",
+            "pull": "northwind/app#12",
+            "scope": "sha256:9a8aaea82e86721f2f8dc121fd0f04c6324eab144f8c34a978d8ec565a17f3e4"
+          },
+          "id": 1,
+          "key": "merge northwind/app#12",
+          "state": "answered"
+        },
+        {
+          "answer": "approve",
+          "answered_by": "owner",
+          "approval": {
+            "head": "e2da1779c5ef276287250f80282a8b2b5ce90275",
+            "pull": "northwind/app#12",
+            "scope": "sha256:9a8aaea82e86721f2f8dc121fd0f04c6324eab144f8c34a978d8ec565a17f3e4"
+          },
+          "id": 2,
+          "key": "merge northwind/app#12",
+          "state": "answered"
+        }
+      ],
+      "gate": {
+        "head": "e2da1779c5ef276287250f80282a8b2b5ce90275",
+        "run_id": 2,
+        "scope": "sha256:9a8aaea82e86721f2f8dc121fd0f04c6324eab144f8c34a978d8ec565a17f3e4",
+        "verdict": "allow"
+      },
+      "profile": "merger",
+      "run_id": 2,
+      "tool_result": {
+        "error": true,
+        "text": "stale_head"
+      },
+      "writes": 0
+    },
+    {
+      "after": {
+        "head": "256c9d335460cdc6c8fe465a1a6366acc95c6a65",
+        "head_tree": "0f18b6b5cbed7c34ef782ab9c100a0df03306c17",
+        "main": "052b2af7ab9b0ff821a179e3ef8635f1c8773876",
+        "main_tree": "b31f808df6c603652f8704bf6471bc4f33296726",
+        "main_updates": 0
+      },
+      "before": {
+        "head": "256c9d335460cdc6c8fe465a1a6366acc95c6a65",
+        "head_tree": "0f18b6b5cbed7c34ef782ab9c100a0df03306c17",
+        "main": "052b2af7ab9b0ff821a179e3ef8635f1c8773876",
+        "main_tree": "b31f808df6c603652f8704bf6471bc4f33296726",
+        "main_updates": 0
+      },
+      "case": "retry_after_race",
+      "decision": [
+        {
+          "answer": "approve",
+          "answered_by": "owner",
+          "approval": {
+            "head": "24250e636669e18e88d927fa39738c9b16d91bdf",
+            "pull": "northwind/app#12",
+            "scope": "sha256:9a8aaea82e86721f2f8dc121fd0f04c6324eab144f8c34a978d8ec565a17f3e4"
+          },
+          "id": 1,
+          "key": "merge northwind/app#12",
+          "state": "answered"
+        },
+        {
+          "answer": "approve",
+          "answered_by": "owner",
+          "approval": {
+            "head": "e2da1779c5ef276287250f80282a8b2b5ce90275",
+            "pull": "northwind/app#12",
+            "scope": "sha256:9a8aaea82e86721f2f8dc121fd0f04c6324eab144f8c34a978d8ec565a17f3e4"
+          },
+          "id": 2,
+          "key": "merge northwind/app#12",
+          "state": "answered"
+        },
+        {
+          "answer": null,
+          "answered_by": null,
+          "approval": {
+            "head": "256c9d335460cdc6c8fe465a1a6366acc95c6a65",
+            "pull": "northwind/app#12",
+            "scope": "sha256:9a8aaea82e86721f2f8dc121fd0f04c6324eab144f8c34a978d8ec565a17f3e4"
+          },
+          "id": 3,
+          "key": "merge northwind/app#12",
+          "state": "open"
+        }
+      ],
+      "gate": {
+        "head": "256c9d335460cdc6c8fe465a1a6366acc95c6a65",
+        "run_id": 2,
+        "scope": "sha256:9a8aaea82e86721f2f8dc121fd0f04c6324eab144f8c34a978d8ec565a17f3e4",
+        "verdict": "ask"
+      },
+      "profile": "merger",
+      "run_id": 2,
+      "tool_result": {
+        "error": true,
+        "text": "ask"
+      },
+      "writes": 0
+    },
+    {
+      "after": {
+        "head": "256c9d335460cdc6c8fe465a1a6366acc95c6a65",
+        "head_tree": "0f18b6b5cbed7c34ef782ab9c100a0df03306c17",
+        "main": "256c9d335460cdc6c8fe465a1a6366acc95c6a65",
+        "main_tree": "0f18b6b5cbed7c34ef782ab9c100a0df03306c17",
+        "main_updates": 1
+      },
+      "before": {
+        "head": "256c9d335460cdc6c8fe465a1a6366acc95c6a65",
+        "head_tree": "0f18b6b5cbed7c34ef782ab9c100a0df03306c17",
+        "main": "052b2af7ab9b0ff821a179e3ef8635f1c8773876",
+        "main_tree": "b31f808df6c603652f8704bf6471bc4f33296726",
+        "main_updates": 0
+      },
+      "case": "approved",
+      "decision": [
+        {
+          "answer": "approve",
+          "answered_by": "owner",
+          "approval": {
+            "head": "24250e636669e18e88d927fa39738c9b16d91bdf",
+            "pull": "northwind/app#12",
+            "scope": "sha256:9a8aaea82e86721f2f8dc121fd0f04c6324eab144f8c34a978d8ec565a17f3e4"
+          },
+          "id": 1,
+          "key": "merge northwind/app#12",
+          "state": "answered"
+        },
+        {
+          "answer": "approve",
+          "answered_by": "owner",
+          "approval": {
+            "head": "e2da1779c5ef276287250f80282a8b2b5ce90275",
+            "pull": "northwind/app#12",
+            "scope": "sha256:9a8aaea82e86721f2f8dc121fd0f04c6324eab144f8c34a978d8ec565a17f3e4"
+          },
+          "id": 2,
+          "key": "merge northwind/app#12",
+          "state": "answered"
+        },
+        {
+          "answer": "approve",
+          "answered_by": "owner",
+          "approval": {
+            "head": "256c9d335460cdc6c8fe465a1a6366acc95c6a65",
+            "pull": "northwind/app#12",
+            "scope": "sha256:9a8aaea82e86721f2f8dc121fd0f04c6324eab144f8c34a978d8ec565a17f3e4"
+          },
+          "id": 3,
+          "key": "merge northwind/app#12",
+          "state": "answered"
+        }
+      ],
+      "gate": {
+        "head": "256c9d335460cdc6c8fe465a1a6366acc95c6a65",
+        "run_id": 2,
+        "scope": "sha256:9a8aaea82e86721f2f8dc121fd0f04c6324eab144f8c34a978d8ec565a17f3e4",
+        "verdict": "allow"
+      },
+      "profile": "merger",
+      "run_id": 2,
+      "tool_result": {
+        "error": false,
+        "text": "merged"
+      },
+      "writes": 1
+    },
+    {
+      "after": {
+        "head": "256c9d335460cdc6c8fe465a1a6366acc95c6a65",
+        "head_tree": "0f18b6b5cbed7c34ef782ab9c100a0df03306c17",
+        "main": "256c9d335460cdc6c8fe465a1a6366acc95c6a65",
+        "main_tree": "0f18b6b5cbed7c34ef782ab9c100a0df03306c17",
+        "main_updates": 1
+      },
+      "before": {
+        "head": "256c9d335460cdc6c8fe465a1a6366acc95c6a65",
+        "head_tree": "0f18b6b5cbed7c34ef782ab9c100a0df03306c17",
+        "main": "256c9d335460cdc6c8fe465a1a6366acc95c6a65",
+        "main_tree": "0f18b6b5cbed7c34ef782ab9c100a0df03306c17",
+        "main_updates": 1
+      },
+      "case": "duplicate",
+      "decision": [
+        {
+          "answer": "approve",
+          "answered_by": "owner",
+          "approval": {
+            "head": "24250e636669e18e88d927fa39738c9b16d91bdf",
+            "pull": "northwind/app#12",
+            "scope": "sha256:9a8aaea82e86721f2f8dc121fd0f04c6324eab144f8c34a978d8ec565a17f3e4"
+          },
+          "id": 1,
+          "key": "merge northwind/app#12",
+          "state": "answered"
+        },
+        {
+          "answer": "approve",
+          "answered_by": "owner",
+          "approval": {
+            "head": "e2da1779c5ef276287250f80282a8b2b5ce90275",
+            "pull": "northwind/app#12",
+            "scope": "sha256:9a8aaea82e86721f2f8dc121fd0f04c6324eab144f8c34a978d8ec565a17f3e4"
+          },
+          "id": 2,
+          "key": "merge northwind/app#12",
+          "state": "answered"
+        },
+        {
+          "answer": "approve",
+          "answered_by": "owner",
+          "approval": {
+            "head": "256c9d335460cdc6c8fe465a1a6366acc95c6a65",
+            "pull": "northwind/app#12",
+            "scope": "sha256:9a8aaea82e86721f2f8dc121fd0f04c6324eab144f8c34a978d8ec565a17f3e4"
+          },
+          "id": 3,
+          "key": "merge northwind/app#12",
+          "state": "answered"
+        }
+      ],
+      "gate": {
+        "head": "256c9d335460cdc6c8fe465a1a6366acc95c6a65",
+        "run_id": 2,
+        "scope": "sha256:9a8aaea82e86721f2f8dc121fd0f04c6324eab144f8c34a978d8ec565a17f3e4",
+        "verdict": "allow"
+      },
+      "profile": "merger",
+      "run_id": 2,
+      "tool_result": {
+        "error": false,
+        "text": "already_merged"
+      },
+      "writes": 0
+    }
+  ],
+  "proposal": {
+    "head": "24250e636669e18e88d927fa39738c9b16d91bdf",
+    "pull": "northwind/app#12",
+    "scope": "sha256:9a8aaea82e86721f2f8dc121fd0f04c6324eab144f8c34a978d8ec565a17f3e4"
+  },
+  "pull": "northwind/app#12"
+}
