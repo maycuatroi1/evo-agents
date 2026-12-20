@@ -270,7 +270,8 @@ import sys
 
 import drift_check
 
-drift_check.selection = lambda base: ([], [])
+drift_check.resolve_points = lambda base: {}
+drift_check.selection = lambda base, origin=None: ([], [])
 drift_check.import_problems = lambda: []
 
 
