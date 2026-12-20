@@ -7,6 +7,7 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass, fields, replace
 
+from evo_agents.kg.buildfile.provenance import PROVENANCE_BATCH
 from evo_agents.kg.visibility import Visibility
 
 try:
@@ -156,12 +157,13 @@ class Reader:
     def warm(self, frontier, walk: Walk) -> None:
         if self.visibility.scope is None:
             return
-        ahead = []
+        ahead: list[str] = []
         for here in frontier:
-            ahead += self.store.walk_links(here, (walk.conf_floor, walk.entity_code), lambda e: weight(e, walk))[1][
-                : walk.fanout
-            ]
-        self.visibility.warm(ahead)
+            others = self.store.walk_links(here, (walk.conf_floor, walk.entity_code), lambda e: weight(e, walk))[1]
+            ahead += others[: walk.fanout]
+            if len(ahead) >= PROVENANCE_BATCH:
+                break
+        self.visibility.warm(ahead[:PROVENANCE_BATCH])
 
     def links(self, here: str, walk: Walk) -> list[tuple[str, float]]:
         store, seen, shows = self.store, self.visibility.seen, self.shows
@@ -171,8 +173,8 @@ class Reader:
             here, (walk.conf_floor, walk.entity_code), lambda e: weight(e, walk)
         )
         for at, (number, there, w) in enumerate(zip(numbers, others, weights, strict=True)):
-            if at % walk.fanout == 0:
-                self.visibility.warm(others[at : at + walk.fanout])
+            if at % PROVENANCE_BATCH == 0:
+                self.visibility.warm(others[at : at + min(walk.fanout, PROVENANCE_BATCH)])
             if there in taken or not shows(there):
                 continue
             e = store.walk_edge(number)

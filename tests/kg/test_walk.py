@@ -640,7 +640,111 @@ def test_a_scoped_walk_reads_remote_provenance_in_batches_with_the_same_answer(t
     assert list(scores) == list(single_scores)
     assert [scores[k] for k in scores] == pytest.approx([single_scores[k] for k in scores], abs=ppr.TOL)
     assert batched.calls == single.calls
-    assert batched.trips < single.calls / 2
+    assert batched.trips < single.calls / 2 and batched.trips <= 8
+
+
+def frontier_rows(seeds: int, per_seed: int):
+    from evo_agents.kg.snapshot.core import StoreRows
+
+    nodes, edges, wheres = [], [], []
+    for s in range(seeds):
+        nodes.append((f"lumen:file:s{s:03d}", "File", f"s{s}", "{}", "parsed", 1.0, 0, 0, "U", "[]", None, None))
+        for t in range(per_seed):
+            there = f"other:file:s{s:03d}t{t:04d}"
+            nodes.append((there, "File", there, "{}", "parsed", 1.0, 0, 0, "U", "[]", None, None))
+            edges.append(
+                (
+                    f"e:{len(edges):06d}",
+                    f"lumen:file:s{s:03d}",
+                    "imports",
+                    there,
+                    "{}",
+                    "parsed",
+                    1.0,
+                    0,
+                    0,
+                    "U",
+                    "[]",
+                    None,
+                    None,
+                )[:12]
+            )
+            if t % 3 == 0:
+                wheres.append((there, "lumen:u", None))
+    ceiling = ((2, 0), frozenset({"chat:41"}))
+    return StoreRows("sha256:f", tuple(sorted(nodes)), tuple(edges), (), {}, ceiling, wheres=tuple(wheres))
+
+
+class BoundedProvenance(Provenance):
+    def __init__(self, rows, batched: bool):
+        from evo_agents.kg.buildfile.provenance import RowsProvenance
+
+        self.held, self.batched = RowsProvenance.of_rows(rows), batched
+        self.sizes, self.singles, self.view = [], 0, None
+        self.most_held = 0
+
+    def of(self, elem_id):
+        self.singles += 1
+        return self.held.of(elem_id)
+
+    def of_many(self, elem_ids):
+        if not self.batched:
+            raise OSError("the prefetch fails")
+        self.sizes.append(len(list(elem_ids)))
+        return self.held.of_many(elem_ids)
+
+
+def frontier_walk(tmp_path, rows, batched: bool, seeds: int, per_seed: int):
+    from evo_agents.kg.buildfile.view import BuildFile
+    from evo_agents.kg.buildfile.write import write
+
+    provenance = BoundedProvenance(rows, batched)
+    view = BuildFile.open(write(rows, tmp_path), provenance=provenance).view()
+    held = view._provenance
+
+    class Watched(dict):
+        def __setitem__(self, key, value):
+            super().__setitem__(key, value)
+            provenance.most_held = max(provenance.most_held, len(self))
+
+        def update(self, other):
+            super().update(other)
+            provenance.most_held = max(provenance.most_held, len(self))
+
+    view._provenance = Watched(held)
+    found, adj = walk_frontier(view, seeds, per_seed)
+    return provenance, found, adj
+
+
+def walk_frontier(view, seeds: int, per_seed: int):
+    from evo_agents.kg.graph.scope import GraphScope
+
+    scope = GraphScope("g", ("lumen",))
+    visibility = Visibility(clearance=(2, 0), audience=frozenset({"chat:41"})).asking(scope=scope)
+    walk = ppr.Walk(widen=seeds, fanout=per_seed, hops=1, max_nodes=20_000)
+    return ppr.walked(view, {f"lumen:file:s{s:03d}": 1.0 for s in range(seeds)}, walk, visibility.reading(view))
+
+
+def test_a_wide_scoped_frontier_reads_remote_provenance_in_bounded_batches_with_the_same_answer(tmp_path):
+    pytest.importorskip("evo_kgcore")
+    from evo_agents.kg.buildfile.view import PROVENANCE_HELD
+
+    seeds, per_seed = 140, 500
+    rows = frontier_rows(seeds, per_seed)
+    batched, found, adj = frontier_walk(tmp_path / "batched", rows, True, seeds, per_seed)
+    single, found_single, adj_single = frontier_walk(tmp_path / "single", rows, False, seeds, per_seed)
+    assert found == found_single and adj == adj_single
+    assert len(found) > seeds, "the targets the provenance places in the scope are reached"
+    assert batched.sizes and max(batched.sizes) <= PROVENANCE_HELD
+    assert batched.most_held <= PROVENANCE_HELD and single.most_held <= PROVENANCE_HELD
+    assert batched.singles + len(batched.sizes) < single.singles / 2
+
+
+def test_a_failing_prefetch_does_not_fail_a_walk_that_reads_its_provenance_singly(tmp_path):
+    pytest.importorskip("evo_kgcore")
+    rows = frontier_rows(3, 12)
+    failing, found, _ = frontier_walk(tmp_path, rows, False, 3, 12)
+    assert failing.singles > 0 and len(found) > 3
 
 
 def test_a_scoped_walk_scores_nothing_outside_the_scope():
@@ -731,3 +835,22 @@ def test_a_delta_carries_the_walk_a_full_read_builds():
     assert got.edges == want.edges and got.walk is not None and want.walk is not None
     for i, (mine, theirs) in enumerate(zip(got.walk.arrays(), want.walk.arrays(), strict=True)):
         assert mine.dtype == theirs.dtype and np.array_equal(mine, theirs), i
+
+
+def test_a_provenance_asked_over_the_wire_sends_bounded_batches():
+    from evo_agents.hub.kg.serve.answering import Asking
+    from evo_agents.kg.buildfile.provenance import PROVENANCE_BATCH
+
+    class Wire:
+        def __init__(self):
+            self.sizes = []
+
+        def ask(self, ref, elem_ids):
+            self.sizes.append(len(elem_ids))
+            return {i: ((("u", None),), ()) for i in elem_ids}
+
+    wire = Wire()
+    wanted = [f"e:{i}" for i in range(PROVENANCE_BATCH * 3 + 5)]
+    found = Asking(wire, 1).of_many([*wanted, wanted[0]])
+    assert list(found) == wanted
+    assert wire.sizes == [PROVENANCE_BATCH] * 3 + [5]

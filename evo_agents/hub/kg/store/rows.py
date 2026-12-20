@@ -17,7 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 from evo_agents.hub import cache, wake
 from evo_agents.hub.runs import core as runs
 from evo_agents.hub.tables import core as tables
-from evo_agents.kg.buildfile.provenance import where_order
+from evo_agents.kg.buildfile.provenance import batches, where_order
 from evo_agents.kg.pacing import paced
 from evo_agents.kg.search import PASSAGE_MARK
 from evo_agents.kg.snapshot.core import StoreRows, asked_order, cluster_order
@@ -480,10 +480,15 @@ class GraphStore:
     async def provenance_of_many(self, elem_ids) -> dict[str, tuple[tuple, tuple]]:
         table = tables.kg_provenance
         wanted = list(dict.fromkeys(elem_ids))
-        query = select(table.c.row_key, cast(table.c.row, Text)).where(*self._scope(table), table.c.elem_id.in_(wanted))
         wheres: dict[str, list] = {i: [] for i in wanted}
         derived: dict[str, list] = {i: [] for i in wanted}
-        for _, text in sorted((await self.conn.execute(query)).all()):
+        rows = []
+        for batch in batches(wanted):
+            query = select(table.c.row_key, cast(table.c.row, Text)).where(
+                *self._scope(table), table.c.elem_id.in_(batch)
+            )
+            rows += (await self.conn.execute(query)).all()
+        for _, text in sorted(rows):
             kind, *values = _ROW_JSON.decode(text)
             if kind == WHERE and values[0] in wheres:
                 wheres[values[0]].append(tuple(values))

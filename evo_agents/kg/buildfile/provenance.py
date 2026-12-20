@@ -3,10 +3,17 @@ out of its file: read per element from the rows of a build (``RowsProvenance``) 
 
 from __future__ import annotations
 
-from collections.abc import Iterable
+from collections.abc import Iterable, Iterator
 
+PROVENANCE_BATCH = 256
 Wheres = tuple[tuple[str, str | None], ...]
 Derivations = tuple[tuple[str, str], ...]
+
+
+def batches(elem_ids: Iterable[str]) -> Iterator[list[str]]:
+    wanted = list(dict.fromkeys(elem_ids))
+    for at in range(0, len(wanted), PROVENANCE_BATCH):
+        yield wanted[at : at + PROVENANCE_BATCH]
 
 
 def where_order(row: tuple) -> tuple:

@@ -17,7 +17,7 @@ from dataclasses import dataclass, replace
 from evo_agents.hub.kg.serve.graph import BuiltGraph, Lent, ReadScope
 from evo_agents.kg import call_timing, pacing
 from evo_agents.kg import settings as kg_settings
-from evo_agents.kg.buildfile.provenance import Derivations, Provenance, Wheres
+from evo_agents.kg.buildfile.provenance import Derivations, Provenance, Wheres, batches
 from evo_agents.kg.buildfile.view import BuildFile
 
 FRAME = struct.Struct("!Q")
@@ -89,7 +89,10 @@ class Asking(Provenance):
         return self.answering.ask(self.ref, elem_id)
 
     def of_many(self, elem_ids) -> dict[str, tuple[Wheres, Derivations]]:
-        return self.answering.ask(self.ref, tuple(dict.fromkeys(elem_ids)))
+        found: dict[str, tuple[Wheres, Derivations]] = {}
+        for batch in batches(elem_ids):
+            found.update(self.answering.ask(self.ref, tuple(batch)))
+        return found
 
 
 class Answering:
