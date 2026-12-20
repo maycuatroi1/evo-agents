@@ -51,6 +51,7 @@ WORKER_CAUSES = (
     "os_permission",
 )
 REFUSED_QUIET_MINUTES = 240
+ASKED = "asked"
 TAKE_LIMIT = hub_events.MAX_READ
 
 Rule = Callable[[AsyncConnection, int, hub_events.HubEvent], Awaitable[bool]]
@@ -66,8 +67,17 @@ class Cause:
     worker_id: int | None = None
 
     @property
+    def asked_by_run(self) -> bool:
+        return self.kind == hub_events.DECISION_OPENED and isinstance(self.run_id, int)
+
+    @property
+    def grouped(self) -> str:
+        return ASKED if self.asked_by_run else self.cause
+
+    @property
     def key(self) -> str:
-        return cause_key(self.kind, self.cause, self.subject)
+        key = cause_key(self.kind, self.grouped, self.subject)
+        return f"{key}|run:{self.run_id}" if self.asked_by_run else key
 
 
 def cause_key(kind: str, cause: str, subject: str) -> str:
@@ -354,7 +364,7 @@ async def enqueue(conn: AsyncConnection, project_id: int, config: OpsConfig, eve
             project_id=project_id,
             key=cause.key,
             kind=cause.kind,
-            cause=cause.cause,
+            cause=cause.grouped,
             subject=cause.subject,
             closes_at=closes_at,
         )
@@ -530,6 +540,7 @@ async def settle(
 
 
 __all__ = [
+    "ASKED",
     "BATCH_STATES",
     "CLOSED",
     "ITEM_STATES",

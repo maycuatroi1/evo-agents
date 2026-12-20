@@ -6,10 +6,10 @@ from __future__ import annotations
 
 from datetime import datetime, timedelta
 
-from sqlalchemy import and_, func, select, update
+from sqlalchemy import and_, distinct, func, select, update
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import triage_rules
+from evo_agents.hub import hub_events, triage_rules
 from evo_agents.hub.server.ops.models.threads import (
     CAP_HOURS,
     DIGEST_HOURS,
@@ -137,15 +137,25 @@ async def last_trace(conn: AsyncConnection, project_id: int, plan_id: str):
     return (await conn.execute(query)).first()
 
 
-async def recurring_times(conn: AsyncConnection, project_id: int, key: str) -> int:
-    b = tables.ops_batches
-    query = select(func.count()).where(
+async def recurring_times(conn: AsyncConnection, project_id: int, batch) -> int:
+    b, i = tables.ops_batches, tables.ops_items
+    closed = (
         b.c.project_id == project_id,
-        b.c.key == key,
         b.c.state.in_(("ready", "running", "done")),
         b.c.closed_at >= func.now() - timedelta(days=RECURRING_DAYS),
     )
-    return int((await conn.execute(query)).scalar_one())
+    if batch.kind != hub_events.DECISION_OPENED:
+        query = select(func.count()).where(*closed, b.c.key == batch.key)
+        return int((await conn.execute(query)).scalar_one())
+    categories = select(i.c.cause).where(i.c.batch_id == batch.id)
+    per_category = (
+        select(func.count(distinct(b.c.id)).label("times"))
+        .join_from(b, i, i.c.batch_id == b.c.id)
+        .where(*closed, b.c.kind == batch.kind, b.c.subject == batch.subject, i.c.cause.in_(categories))
+        .group_by(i.c.cause)
+        .subquery()
+    )
+    return int(await conn.scalar(select(func.coalesce(func.max(per_category.c.times), 0))) or 0)
 
 
 async def batches(conn: AsyncConnection, project_id: int, state: str) -> list:

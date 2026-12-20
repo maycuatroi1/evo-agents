@@ -103,7 +103,7 @@ async def open_batch(conn: AsyncConnection, system: OpsSystem, batch) -> str:
     if system_spec.over_usd(used, cap):
         await tell_cap(conn, system, used, cap)
         return "capped"
-    times = await store.recurring_times(conn, system.ref.project_id, batch.key)
+    times = await store.recurring_times(conn, system.ref.project_id, batch)
     text = await summary(conn, batch, times)
     person = await orchestrator.machine_person(conn, system.owner)
     savepoint = await conn.begin_nested()

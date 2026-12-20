@@ -1032,7 +1032,10 @@ whose items tier 0 all handled closes empty, with no run. A `decision.opened` of
 session, or a run in `interactive` mode) is no item: the person asked answers it live, and the hub tells them as it
 tells any decision. `evo-agents hub system ops show|pause|resume|batches SLUG
 --project P` reads the ops of a system and its batches; pausing (admin) holds closed batches, and the queue still
-gathers.
+gathers. A `decision.opened` with a `run_id` takes the cause `asked` and its run in its key
+(`decision.opened|asked|<subject>|run:<id>`) whatever its category, so the questions one run asks at once are one batch,
+each item keeping its category, and two runs keep two batches even for the same plan or person; one with no `run_id`
+keeps its category in its key (`decision.opened|<category>|<subject>`). A later item never moves the close of its batch.
 
 The same pass every minute writes two of those events, with no model (plan orchestrator-keeps-plans-moving):
 `plan.stalled` for an active plan a trace names (`system_traces.plan_id`) that has a ready step (pending or
@@ -1059,7 +1062,9 @@ what the steps before them did; a `run.queued_long` item names the run, the node
 queued runs that node takes before it, and its priority. No transcript goes in. The batch is
 then `running` until the runs of its thread end, and `done` after. A cause key that closed 3 batches in 7 days is
 `recurring`, and the summary asks the Orchestrator to fix the system (a finding for the Curator, or a task) instead of
-running the work again. In the thread the Orchestrator acts with `evo-agents worker ops ...` on a worker
+running the work again. A batch of `decision.opened` counts per category instead: it is recurring when one of the
+categories of its items was in 3 closed batches of its subject in 7 days, whatever their runs, as when the category
+was its key. In the thread the Orchestrator acts with `evo-agents worker ops ...` on a worker
 (`docs/workers.md`, Ops threads) or the tool `ops_action` on the hub runtime (Hub runtime): run a failed run again,
 hand it to a healthy worker, answer a stuck wait, resume the Curator its breaker paused, mark a notice read, write
 a finding, give a queued run of the project another priority (`evo-agents worker ops priority RUN LEVEL`, LEVEL one of
