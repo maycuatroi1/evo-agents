@@ -19,7 +19,7 @@ from evo_agents.kg.budget import Budget
 from evo_agents.kg.rank import explore
 from evo_agents.kg.refs import UNCOVERED_MARK
 
-FACET_VERSION = 4
+FACET_VERSION = 5
 IMPORTED = "imported"
 KINDS = ("session", "run")
 SOURCES = ("transcript", "digest", "run_log", "events")
@@ -54,6 +54,7 @@ SKILL_BODIES = "skill_bodies"
 FACET_SOURCES = (*CONTEXT_SOURCES, SKILLS_AGAIN, SKILL_BODIES)
 VERSION_NUMBER = re.compile(r"(?<=[=@v])\d+(?:\.\d+)+")
 HOME = re.compile(r"(?:/Users|/home)/[^/\s]+/")
+OUTSIDE_GRAPH = re.compile(r"(?:^|/)(?:\.claude|\.codex|\.evo-run)/|^/(?:private/)?(?:tmp|var/folders)/")
 NODE_FILE = re.compile(r"^[^:\s]+:file:([^#]+)")
 NODE_SYMBOL = re.compile(r"^symbol:[^:\s]+:(.+?)::")
 REF = re.compile(r"\[([^\[\]\s:]+:[^\[\]\s]+)\]")
@@ -419,7 +420,7 @@ class KgTrail:
             self._missed = False
 
     def edit(self, path: str) -> None:
-        if not self.used or path in self.edited or len(self.edited) >= MAX_FILES:
+        if not self.used or path in self.edited or len(self.edited) >= MAX_FILES or OUTSIDE_GRAPH.search(path):
             return
         ranks = [rank for known, rank in self.ranks.items() if _same_file(path, known)]
         self.edited[path] = min(ranks) if ranks else None

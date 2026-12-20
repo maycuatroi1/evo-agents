@@ -4973,7 +4973,8 @@ the empty share, answers per 1,000 tokens and the time of a call. The same quest
 they had. The night's figures (`kg_health`) take the latest measure, the coverage of the latest build, the builds of
 the span with those that changed nothing (the content hash of the build before them), and what the facets of the span's sessions and runs
 say agents got from the graph: kg lookups that came back empty, the first search after an empty one (a fall back to
-grep), and the files edited after a lookup that it named in its top 5. The lens `kg_health` of the Curator reads them,
+grep), and the files edited after a lookup that it named in its top 5 (an edit under `.claude`, `.codex`, `.evo-run` or a temp
+directory is no repo file and is left out). The lens `kg_health` of the Curator reads them,
 and its metrics in the ledger are the commits behind, the files missing, stale or deleted, the empty lookups, the fall
 backs and the edited files outside the top 5; the first two are the state of the graph and compare as they are, not per
 session or run. `GET /v1/projects/{p}/curator/kg-health` lists the measures and the builds with their coverage, newest

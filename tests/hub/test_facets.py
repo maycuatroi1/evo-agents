@@ -464,3 +464,17 @@ def test_a_kg_more_counts_as_a_lookup_only_when_a_kg_lookup_gave_its_handle():
     search, paged = facets.kg_tokens(SEARCH_TEXT), facets.kg_tokens(page)
     assert (kg["lookups"], kg["lookup_tokens"], kg["tokens"]) == (2, [search, paged], search + paged)
     assert kg["chains"] == 1 and {t["tool"]: t["calls"] for t in kg["tools"]} == {"kg_search": 1, "kg_more": 1}
+
+
+def test_an_edit_outside_every_repo_is_not_a_miss_of_the_graph():
+    edits = {
+        "memory": "/Users/alice/.claude/projects/-Users-alice-github-app/memory/MEMORY.md",
+        "scratch": "/private/tmp/claude-501/s/556296267391/scratchpad/canvas/build.py",
+        "tmp": "/tmp/notes.md",
+        "run": "/home/evo/.evo/worker/worktrees/app-1/.evo-run/result.json",
+        "file": "/Users/alice/github/app/app/queue.py",
+        "other": "/Users/alice/github/other-wt-a/src/lib/sign-in.ts",
+    }
+    lines = kg_session(*[tool_use(key, "Write", file_path=path, content="x") for key, path in edits.items()])
+    kg = session_facet([("main", numbered(lines))])["kg"]
+    assert (kg["edited"], kg["in_results"], kg["in_top"]) == (2, 1, 1)
