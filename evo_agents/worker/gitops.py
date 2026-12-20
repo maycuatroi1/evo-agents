@@ -591,6 +591,7 @@ def conflict_notice(run_id: int, repo: str, conflict: PushConflict) -> dict:
 
 
 async def changed_paths(cwd: Path, base: str) -> list[str]:
+    base = await base_past_default_branch(cwd, base)
     _, committed, _ = await RunGit(cwd).arun("diff", "--name-only", "--no-renames", "-z", base, "HEAD", check=False)
     _, status, _ = await RunGit(cwd).arun("status", "--porcelain=v1", "-z", "--untracked-files=all", "--no-renames")
     found = {path for path in committed.split("\0") if path}
@@ -598,6 +599,11 @@ async def changed_paths(cwd: Path, base: str) -> list[str]:
         if len(entry) > 3 and not excluded(entry[3:]):
             found.add(entry[3:])
     return sorted(path for path in found if not path.startswith(f"{RESULT_DIR}/"))
+
+
+async def base_past_default_branch(cwd: Path, base: str) -> str:
+    since = await merge_base(cwd, "HEAD", "refs/remotes/origin/HEAD")
+    return since if since and since != base and await is_ancestor(cwd, base, since) else base
 
 
 async def uncommitted(cwd: Path) -> bool:

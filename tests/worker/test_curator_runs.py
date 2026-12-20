@@ -472,6 +472,26 @@ def test_curator_watch_reads_every_change_of_a_worktree(machine):  # noqa: F811
     assert ".evo-run" in done.stdout
 
 
+def test_curator_watch_leaves_out_what_the_run_took_in_from_the_default_branch(machine):  # noqa: F811
+    path = machine.checkouts["alpha"]
+    base = machine.seeds["alpha"]
+    git("remote", "set-head", "origin", "main", cwd=path)
+    other = machine.tmp / "other"
+    git("clone", "--quiet", git("remote", "get-url", "origin", cwd=path), str(other), cwd=machine.tmp)
+    (other / "curator.yaml").write_text("merged by someone else\n", encoding="utf-8")
+    git("add", "curator.yaml", cwd=other)
+    git("-c", "user.name=o", "-c", "user.email=o@x", "commit", "--quiet", "-m", "upstream", cwd=other)
+    git("push", "--quiet", "origin", "main", cwd=other)
+    git("fetch", "--quiet", "origin", "main", cwd=path)
+    git("merge", "--quiet", "--ff-only", "origin/main", cwd=path)
+    (path / "mine.txt").write_text("the run's\n", encoding="utf-8")
+    git("add", "mine.txt", cwd=path)
+    git("commit", "--quiet", "-m", "the run's change", cwd=path)
+    assert asyncio.run(gitops.changed_paths(path, base)) == ["mine.txt"]
+    git("update-ref", "refs/remotes/origin/main", base, cwd=path)
+    assert asyncio.run(gitops.changed_paths(path, base)) == ["curator.yaml", "mine.txt"]
+
+
 HOOK_FILES = (
     ".claude/cli-suggestions/_pending/test-db-setup.md",
     ".claude/skills/.learned/_pending/postgres-test-container-setup/SKILL.md",
