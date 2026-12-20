@@ -171,7 +171,7 @@ class Daemon:
         self.health = await asyncio.to_thread(
             health.report,
             self.home.worktrees_dir,
-            health.with_leases(self.logins, self._leases_for_health()),
+            health.with_leases(self.logins, self.leased),
             self.cleaner.reserve_gb,
             self.cleaner.reported_headroom_gb,
             self.engine_usage,
@@ -189,11 +189,6 @@ class Daemon:
 
     async def _look_at_engine(self) -> None:
         self.engine_usage = await asyncio.to_thread(self.cleaner.engine_usage)
-
-    def _leases_for_health(self) -> dict[str, bool]:
-        if not self.in_pool():
-            return self.leased
-        return {**dict.fromkeys(self.logins, True), **self.leased}
 
     def saw_agent(self, runtime: str, *, leased: bool, authenticated: bool) -> None:
         found = leased and authenticated
