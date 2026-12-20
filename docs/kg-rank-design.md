@@ -192,7 +192,9 @@ degree and its mass stay out, as today. `node_ok` is `Sight.within(clearance)[po
 reader's audience and clearance, which is `Visibility.label`, and `not deprecated` unless the call asks for
 deprecated nodes. `sees_all` gives all-true masks. A named graph (`scope`) is a membership mask of the same
 kind: a node is in it when `GraphScope.holds_node` says so, an edge when `GraphScope.holds_id` holds both of its
-ends, and the masks are made once per build, reader and scope and kept (`snapshot.walk.scope_arrays`). The read-label algebra and its proofs do not change
+ends, and the masks are made once per build, reader and scope and kept (`snapshot.walk.scope_arrays`). A build file
+whose provenance is not memory-only (`Asking`, `StoredProvenance`) walks a scoped reader with the loop: the masks ask
+provenance of every node of the build, not only of the walked ones. The read-label algebra and its proofs do not change
 (a non-goal of the plan). The public-only reader's identical results are the check, and step 2 adds it to
 `tests/kg/test_walk.py`: hidden nodes and edges in the graph, and the order of `ppr.order` from the array walk.
 
