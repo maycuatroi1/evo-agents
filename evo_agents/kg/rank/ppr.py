@@ -140,6 +140,7 @@ class Reader:
         fresh = [i for i in dict.fromkeys(ids) if i not in self.nodes]
         if fresh:
             found = self.store.nodes(fresh)
+            self.visibility.warm(i for i in fresh if i in found)
             for i in fresh:
                 node = found.get(i)
                 self.nodes[i] = node is not None and self.visibility.seen(node)
@@ -152,6 +153,16 @@ class Reader:
             held = self.nodes[node_id] = node is not None and self.visibility.seen(node)
         return held
 
+    def warm(self, frontier, walk: Walk) -> None:
+        if self.visibility.scope is None:
+            return
+        ahead = []
+        for here in frontier:
+            ahead += self.store.walk_links(here, (walk.conf_floor, walk.entity_code), lambda e: weight(e, walk))[1][
+                : walk.fanout
+            ]
+        self.visibility.warm(ahead)
+
     def links(self, here: str, walk: Walk) -> list[tuple[str, float]]:
         store, seen, shows = self.store, self.visibility.seen, self.shows
         found: list[tuple[str, float]] = []
@@ -159,7 +170,9 @@ class Reader:
         numbers, others, weights = store.walk_links(
             here, (walk.conf_floor, walk.entity_code), lambda e: weight(e, walk)
         )
-        for number, there, w in zip(numbers, others, weights, strict=True):
+        for at, (number, there, w) in enumerate(zip(numbers, others, weights, strict=True)):
+            if at % walk.fanout == 0:
+                self.visibility.warm(others[at : at + walk.fanout])
             if there in taken or not shows(there):
                 continue
             e = store.walk_edge(number)
@@ -194,6 +207,7 @@ def subgraph(reader: Reader, seeds: dict[str, float], walk: Walk) -> dict[str, d
         if not frontier:
             break
         read.update(frontier)
+        reader.warm(sorted(set(frontier)), walk)
         reached: dict[str, float] = {}
         for here in sorted(set(frontier)):
             links = reader.links(here, walk)

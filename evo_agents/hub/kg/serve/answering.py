@@ -88,6 +88,9 @@ class Asking(Provenance):
     def of(self, elem_id: str) -> tuple[Wheres, Derivations]:
         return self.answering.ask(self.ref, elem_id)
 
+    def of_many(self, elem_ids) -> dict[str, tuple[Wheres, Derivations]]:
+        return self.answering.ask(self.ref, tuple(dict.fromkeys(elem_ids)))
+
 
 class Answering:
     def __init__(self, sock: socket.socket, workers: int):
@@ -144,7 +147,7 @@ class Answering:
     def heap(self, ref: int, received: float) -> int:
         return self.files[ref].heap()
 
-    def ask(self, ref: int, elem_id: str) -> tuple[Wheres, Derivations]:
+    def ask(self, ref: int, elem_id: str | tuple[str, ...]):
         number, waiting = next(self._asks), Future()
         with self._lock:
             self._asked[number] = waiting

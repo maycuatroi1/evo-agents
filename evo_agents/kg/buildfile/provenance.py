@@ -17,8 +17,14 @@ class Provenance:
     def of(self, elem_id: str) -> tuple[Wheres, Derivations]:
         return (), ()
 
+    def of_many(self, elem_ids: Iterable[str]) -> dict[str, tuple[Wheres, Derivations]]:
+        return {i: self.of(i) for i in dict.fromkeys(elem_ids)}
+
     async def read(self, elem_id: str) -> tuple[Wheres, Derivations]:
         return self.of(elem_id)
+
+    async def read_many(self, elem_ids: Iterable[str]) -> dict[str, tuple[Wheres, Derivations]]:
+        return {i: await self.read(i) for i in dict.fromkeys(elem_ids)}
 
 
 class RowsProvenance(Provenance):

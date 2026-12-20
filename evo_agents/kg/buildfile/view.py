@@ -735,6 +735,14 @@ class FileView(TextReads):
             found = self._provenance[elem_id] = self.file.provenance.of(elem_id)
         return found
 
+    def warm(self, elem_ids) -> None:
+        fresh = [i for i in dict.fromkeys(elem_ids) if i not in self._provenance]
+        if len(fresh) < 2:
+            return
+        if len(self._provenance) + len(fresh) > PROVENANCE_HELD:
+            self._provenance.clear()
+        self._provenance.update(self.file.provenance.of_many(fresh))
+
     def where(self, elem_id: str) -> list[dict]:
         return [{"unit": unit, "span": span} for unit, span in self._provenance_of(elem_id)[0]]
 

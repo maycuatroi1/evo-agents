@@ -232,18 +232,29 @@ class StoredProvenance(Provenance):
         self.engine, self.project_id, self.branch_id = engine, project_id, branch_id
         self.loop = asyncio.get_running_loop()
 
-    def of(self, elem_id: str) -> tuple[Wheres, Derivations]:
+    def _off_loop(self) -> None:
         try:
             here = asyncio.get_running_loop()
         except RuntimeError:
             here = None
         if here is self.loop:
             raise RuntimeError("the provenance of a build's file is read from a thread off its event loop")
+
+    def of(self, elem_id: str) -> tuple[Wheres, Derivations]:
+        self._off_loop()
         return asyncio.run_coroutine_threadsafe(self.read(elem_id), self.loop).result(PROVENANCE_WAIT_SECONDS)
+
+    def of_many(self, elem_ids) -> dict[str, tuple[Wheres, Derivations]]:
+        self._off_loop()
+        return asyncio.run_coroutine_threadsafe(self.read_many(elem_ids), self.loop).result(PROVENANCE_WAIT_SECONDS)
 
     async def read(self, elem_id: str) -> tuple[Wheres, Derivations]:
         async with self.engine.connect() as conn:
             return await GraphStore(conn, self.project_id, self.branch_id).provenance_of(elem_id)
+
+    async def read_many(self, elem_ids) -> dict[str, tuple[Wheres, Derivations]]:
+        async with self.engine.connect() as conn:
+            return await GraphStore(conn, self.project_id, self.branch_id).provenance_of_many(elem_ids)
 
 
 class UnknownProject(LookupError):

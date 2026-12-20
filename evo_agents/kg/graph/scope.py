@@ -43,6 +43,11 @@ class GraphScope:
         self._nodes[node_id] = found
         return found
 
+    def warm(self, ids) -> None:
+        warm = getattr(self._store, "warm", None)
+        if warm is not None:
+            warm([i for i in ids if i not in self._nodes and not self._named(readable(i).partition(":")[0])])
+
     def holds_node(self, node: dict) -> bool:
         props = node.get("props") or {}
         if self._named(props.get("repo")):

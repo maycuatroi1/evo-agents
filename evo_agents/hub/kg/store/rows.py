@@ -475,17 +475,24 @@ class GraphStore:
         return {unit[0]: unit for unit in units}
 
     async def provenance_of(self, elem_id: str) -> tuple[tuple, tuple]:
+        return (await self.provenance_of_many([elem_id]))[elem_id]
+
+    async def provenance_of_many(self, elem_ids) -> dict[str, tuple[tuple, tuple]]:
         table = tables.kg_provenance
-        query = select(table.c.row_key, cast(table.c.row, Text)).where(*self._scope(table), table.c.elem_id == elem_id)
-        wheres, derived = [], []
+        wanted = list(dict.fromkeys(elem_ids))
+        query = select(table.c.row_key, cast(table.c.row, Text)).where(*self._scope(table), table.c.elem_id.in_(wanted))
+        wheres: dict[str, list] = {i: [] for i in wanted}
+        derived: dict[str, list] = {i: [] for i in wanted}
         for _, text in sorted((await self.conn.execute(query)).all()):
             kind, *values = _ROW_JSON.decode(text)
-            if kind == WHERE and values[0] == elem_id:
-                wheres.append(tuple(values))
-            elif kind == DERIVED and values[0] == elem_id:
-                derived.append(tuple(values[1:]))
-        ordered = sorted(wheres, key=where_order)
-        return tuple((unit, span) for _, unit, span in ordered), tuple(derived)
+            if kind == WHERE and values[0] in wheres:
+                wheres[values[0]].append(tuple(values))
+            elif kind == DERIVED and values[0] in derived:
+                derived[values[0]].append(tuple(values[1:]))
+        return {
+            i: (tuple((unit, span) for _, unit, span in sorted(wheres[i], key=where_order)), tuple(derived[i]))
+            for i in wanted
+        }
 
     async def _head(self):
         heads = tables.kg_graph_heads

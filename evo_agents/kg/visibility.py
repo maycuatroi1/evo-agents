@@ -75,6 +75,10 @@ class Visibility:
     def shows(self, node: dict) -> bool:
         return (self.sees_all or self.label(node["label"])) and self.scoped(node)
 
+    def warm(self, ids) -> None:
+        if self.scope is not None:
+            self.scope.warm(ids)
+
     def holds_audience(self, node: dict) -> bool:
         return self.sees(node["label"], self.audience)
 

@@ -577,7 +577,21 @@ class CountingProvenance(Provenance):
         return (), ()
 
 
-def scoped_walk_calls(tmp_path, unrelated: int) -> tuple:
+class BatchedProvenance(CountingProvenance):
+    def __init__(self):
+        super().__init__()
+        self.trips = 0
+
+    def of(self, elem_id):
+        self.trips += 1
+        return super().of(elem_id)
+
+    def of_many(self, elem_ids):
+        self.trips += 1
+        return {i: super(BatchedProvenance, self).of(i) for i in dict.fromkeys(elem_ids)}
+
+
+def scoped_walk_calls(tmp_path, unrelated: int, provenance=CountingProvenance) -> tuple:
     from evo_agents.kg.buildfile.view import BuildFile
     from evo_agents.kg.buildfile.write import write
     from evo_agents.kg.graph.scope import GraphScope
@@ -590,7 +604,7 @@ def scoped_walk_calls(tmp_path, unrelated: int) -> tuple:
     )
     ceiling = ((2, 0), frozenset({"chat:41"}))
     rows = StoreRows("sha256:w", tuple(sorted(nodes + extra)), edges, (), {}, ceiling)
-    counting = CountingProvenance()
+    counting = provenance()
     opened = BuildFile.open(write(rows, tmp_path / str(unrelated)), provenance=counting)
     view = opened.view()
     scope = GraphScope("g", ("lumen",))
@@ -600,20 +614,33 @@ def scoped_walk_calls(tmp_path, unrelated: int) -> tuple:
     snap = Snapshot.from_stored(StoreRows("sha256:w", nodes, edges, (), {}, ceiling))
     scored = walk_questions(snap, count=1)[0]
     scores = ppr.run(view, dict(ppr._rels(scored)), walk, reading)
-    return counting.calls, ppr.order(view, scored, walk, reading), scores
+    return counting, ppr.order(view, scored, walk, reading), scores
 
 
 def test_a_scoped_walk_over_remote_provenance_does_not_read_unrelated_nodes(tmp_path):
     pytest.importorskip("evo_kgcore")
     pytest.importorskip("numpy")
-    base_calls, base_order, base_scores = scoped_walk_calls(tmp_path, 0)
+    base_counting, base_order, base_scores = scoped_walk_calls(tmp_path, 0)
+    base_calls = base_counting.calls
     assert base_calls > 0
     for unrelated in (2000, 10000):
-        calls, order, scores = scoped_walk_calls(tmp_path, unrelated)
-        assert calls == base_calls
+        counting, order, scores = scoped_walk_calls(tmp_path, unrelated)
+        assert counting.calls == base_calls
         assert order == base_order
         assert list(scores) == list(base_scores)
         assert [scores[k] for k in scores] == pytest.approx([base_scores[k] for k in scores], abs=ppr.TOL)
+
+
+def test_a_scoped_walk_reads_remote_provenance_in_batches_with_the_same_answer(tmp_path):
+    pytest.importorskip("evo_kgcore")
+    pytest.importorskip("numpy")
+    single, single_order, single_scores = scoped_walk_calls(tmp_path / "single", 0)
+    batched, order, scores = scoped_walk_calls(tmp_path / "batched", 0, BatchedProvenance)
+    assert order == single_order
+    assert list(scores) == list(single_scores)
+    assert [scores[k] for k in scores] == pytest.approx([single_scores[k] for k in scores], abs=ppr.TOL)
+    assert batched.calls == single.calls
+    assert batched.trips < single.calls / 2
 
 
 def test_a_scoped_walk_scores_nothing_outside_the_scope():
