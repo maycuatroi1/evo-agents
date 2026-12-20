@@ -308,6 +308,9 @@ class WorkerHub:
     async def wait(self, run_id: int, body: dict) -> dict:
         return await self.call("POST", self.run(run_id, "waits"), body)
 
+    async def plan_pull(self, run_id: int, body: dict) -> dict:
+        return await self.call("POST", self.run(run_id, "pull"), body)
+
     async def merge_check(self, run_id: int, body: dict) -> dict:
         return await self.call("POST", self.run(run_id, "merge-check"), body)
 

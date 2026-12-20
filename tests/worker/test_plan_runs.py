@@ -1487,6 +1487,45 @@ def test_a_plan_run_hands_each_agent_what_its_session_spent_and_its_log_names_th
     }
 
 
+def test_a_step_that_needs_the_run_branch_merged_waits_for_the_merge_without_a_decision(machine):
+    machine.scenarios(
+        {
+            f"plan:{PLAN}": [
+                {"cli": ["step", "1", "in_progress"]},
+                {"cli": ["pull", "evo-agents", "--step", "1", "--reason", "Measure after the deploy."]},
+            ],
+            f"plan:{PLAN}/2": [
+                {"write": {"alpha/a.txt": "a\n"}},
+                {"cli": ["step", "1", "done", "--verify", "true"]},
+                {"write": {"beta/b.txt": "b\n"}},
+                {"cli": ["step", "2", "done", "--verify", "test -f b.txt"]},
+                {"result": {"summary": "Measured once the branch was merged."}},
+            ],
+        }
+    )
+    found = {}
+
+    async def run_it(hub: FakeHub, daemon: Daemon):
+        run_id = hub.queue_plan_run(PLAN, run_repos(plan_body()))
+        assert await hub.wait_state(run_id, "waiting", "done", "failed") == "waiting", hub.texts(run_id)
+        assert [item["category"] for item in hub.decisions.values()] == ["wait"]
+        wait = hub.decisions[1]
+        assert (wait["on"], wait["contains"]["moment"], wait["step_key"]) == ("github.pull_request", "merged", "1")
+        await asyncio.sleep(1.0)
+        assert hub.runs[run_id]["state"] == "waiting" and len(machine.starts()) == 1
+        hub.answer(1, "now")
+        assert await hub.wait_state(run_id, "done", "failed") == "done", (hub.runs[run_id], hub.texts(run_id))
+        found.update(run=run_id, hub=hub)
+
+    with_daemon(machine, run_it)
+    run_id, hub = found["run"], found["hub"]
+    assert hub.moves(run_id) == ["leased", "running", "waiting", "running", "verifying", "done"]
+    pulled = machine.commands()[1]
+    assert pulled["exit"] == 0, pulled
+    assert "pull request #7 of evo-agents" in pulled["stdout"] and "Ask no decision for this merge." in pulled["stdout"]
+    assert [item["category"] for item in hub.decisions.values()] == ["wait"]
+
+
 @pytest.mark.parametrize(
     "argv",
     [
@@ -1495,8 +1534,9 @@ def test_a_plan_run_hands_each_agent_what_its_session_spent_and_its_log_names_th
         ["notify", "--kind", "push_default_branch", "--title", "Pushed main"],
         ["plan"],
         ["wait", "--reason", "The baseline", "--until", "+1h"],
+        ["pull", "evo-agents", "--step", "1"],
     ],
-    ids=["step", "ask", "notify", "plan", "wait"],
+    ids=["step", "ask", "notify", "plan", "wait", "pull"],
 )
 def test_the_four_commands_refuse_to_run_outside_a_plan_run(argv, tmp_path, monkeypatch, capsys):
     for key in [key for key in os.environ if key.startswith("EVO_RUN_")]:

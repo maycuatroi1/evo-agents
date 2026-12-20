@@ -56,7 +56,7 @@ def _asked_step(run_id: int, plan, key: str | None) -> str | None:
     return step_key(plan["steps"][index], index)
 
 
-async def _step_of_run(conn: AsyncConnection, run_id: int, row, key: str | None) -> str | None:
+async def step_of_run(conn: AsyncConnection, run_id: int, row, key: str | None) -> str | None:
     if row.plan_id is None:
         if key is not None:
             raise Unprocessable(
@@ -120,7 +120,7 @@ async def store_decision(
         raise Conflict(
             f"run {run_id} has {MAX_OPEN_DECISIONS} decisions open already: wait for an answer before asking more",
         )
-    key = await _step_of_run(conn, run_id, row, body.step_key)
+    key = await step_of_run(conn, run_id, row, body.step_key)
     await checked_label(conn, run_id, body.label)
     asked = row.dispatched_by if body.credential_request is not None else await principals.asked_of(conn, run_id)
     rule = primary = precedent = None

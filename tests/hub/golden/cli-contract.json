@@ -102598,6 +102598,111 @@
           }
         }
       },
+      "/v1/worker/runs/{run_id}/pull": {
+        "post": {
+          "tags": [
+            "worker protocol"
+          ],
+          "summary": "Pull",
+          "description": "A step of a plan run this worker holds needs the run's own branch of a repo merged into its default branch: the\nhub opens the branch's pull request, or finds the one open, and the run waits for its merge (a decision of\ncategory wait that the merge answers). No pull request, and no wait, when the branch has nothing its base lacks.",
+          "operationId": "pull_v1_worker_runs__run_id__pull_post",
+          "parameters": [
+            {
+              "name": "run_id",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "integer",
+                "maximum": 9223372036854775807,
+                "minimum": 1,
+                "title": "Run Id"
+              }
+            }
+          ],
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlanPullIn"
+                }
+              }
+            }
+          },
+          "responses": {
+            "200": {
+              "description": "Successful Response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/PlanPull"
+                  }
+                }
+              }
+            },
+            "401": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Unauthorized"
+            },
+            "403": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Forbidden"
+            },
+            "404": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Not Found"
+            },
+            "409": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Conflict"
+            },
+            "422": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Unprocessable Entity"
+            },
+            "503": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Service Unavailable"
+            }
+          }
+        }
+      },
       "/v1/worker/runs/{run_id}/browser-profile": {
         "post": {
           "tags": [
@@ -179302,6 +179407,138 @@
           ],
           "title": "PlanProgress",
           "description": "How far a plan run's plan has come, as the plan holds it now."
+        },
+        "PlanPull": {
+          "properties": {
+            "repo": {
+              "type": "string",
+              "title": "Repo"
+            },
+            "branch": {
+              "type": "string",
+              "title": "Branch"
+            },
+            "base": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Base",
+              "description": "the branch the pull request merges into"
+            },
+            "url": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Url"
+            },
+            "number": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Number"
+            },
+            "head_sha": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Head Sha",
+              "description": "the commit of the branch on GitHub the pull request shows"
+            },
+            "opened": {
+              "type": "boolean",
+              "title": "Opened",
+              "description": "the hub opened it now; false when it was open already"
+            },
+            "nothing": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Nothing",
+              "description": "why there is no pull request to merge, such as the branch is in its base already"
+            },
+            "wait": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/Decision"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "the wait of the run that the merge of the pull request wakes"
+            }
+          },
+          "type": "object",
+          "required": [
+            "repo",
+            "branch",
+            "opened"
+          ],
+          "title": "PlanPull"
+        },
+        "PlanPullIn": {
+          "properties": {
+            "repo": {
+              "type": "string",
+              "maxLength": 200,
+              "minLength": 1,
+              "pattern": "^[^\\x00-\\x1f\\x7f]+$",
+              "title": "Repo",
+              "description": "the run's repo of the branch"
+            },
+            "step_key": {
+              "type": "string",
+              "maxLength": 200,
+              "minLength": 1,
+              "pattern": "^[^\\x00-\\x1f\\x7f]+$",
+              "title": "Step Key",
+              "description": "the step that needs the branch merged"
+            },
+            "reason": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 600
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Reason",
+              "description": "what the step does once the branch is merged, for the owner"
+            }
+          },
+          "type": "object",
+          "required": [
+            "repo",
+            "step_key"
+          ],
+          "title": "PlanPullIn"
         },
         "PlanPut": {
           "properties": {

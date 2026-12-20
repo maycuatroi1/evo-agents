@@ -34,7 +34,7 @@ from evo_agents.hub.runs.core import (
     unready_reason,
     worker_status,
 )
-from evo_agents.hub.runs.prompts import OUTPUTS_RULE, build_plan_prompt, build_prompt
+from evo_agents.hub.runs.prompts import OUTPUTS_RULE, build_plan_prompt, build_prompt, build_step_session_prompt
 from evo_agents.schema import errors, validate
 
 FIXTURE = Path(__file__).parent / "fixtures" / "runs" / "ready-steps.yaml"
@@ -724,6 +724,16 @@ def test_a_plan_run_prompt_stays_within_32_kib_whatever_the_plan_holds(plan):
     assert listed and all(line.startswith("- ") and "cut by the hub" not in line for line in listed)
     assert all(line.endswith("...)") for line in listed[:-1])
     assert "cut by the hub" not in prompt[: prompt.index("# Goal of the plan")]
+
+
+def test_a_plan_run_waits_for_the_merge_of_its_own_branch_instead_of_asking(plan):
+    whole = build_plan_prompt(plan, plan["repos"], {"evo-agents": f"{WORKTREES}/evo-agents"})
+    session = build_step_session_prompt(plan, plan["steps"][0], plan["repos"])
+    key = str(plan["steps"][0]["id"])
+    for prompt, step in ((whole, "KEY"), (session, key)):
+        assert f"run `evo-agents worker pull REPO --step {step}`, and end your turn" in prompt
+        assert "needs no decision, and ending the run opens no pull request" in prompt
+        assert "Never ask the owner to merge it or to end the run for it." in prompt
 
 
 def test_a_plan_run_prompt_of_an_odd_plan():

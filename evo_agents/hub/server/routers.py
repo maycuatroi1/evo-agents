@@ -285,7 +285,7 @@ def members() -> Routers:
     from evo_agents.hub.server.orchestrator import routes as orchestrator_routes
     from evo_agents.hub.server.plan_run_choice import routes as plan_run_choice
     from evo_agents.hub.server.plan_systems import routes as plan_systems
-    from evo_agents.hub.server.runs.routes import rate_limits, run_leases, run_waits, task_dispatch
+    from evo_agents.hub.server.runs.routes import plan_pulls, rate_limits, run_leases, run_waits, task_dispatch
 
     plugin_api = _plugin_api()
     from evo_agents.hub.server.plugins.routes import notify as plugin_notify
@@ -325,6 +325,7 @@ def members() -> Routers:
         browser_logins.router,
         browser_asks.worker_router,
         run_waits.worker_router,
+        plan_pulls.worker_router,
         browser_leases.worker_router,
         browser_leases.upload_router,
         browser_local.router,
