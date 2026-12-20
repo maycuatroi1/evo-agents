@@ -24,7 +24,19 @@ from evo_agents.infra.times import instant
 
 log = logging.getLogger(__name__)
 
-NAMED = re.compile(r"\bcurator\s+findings?\s*(#\d{1,18}(?:(?:\s*(?:,|/|&|\band\b))*\s*#\d{1,18})*)", re.IGNORECASE)
+NAMED = re.compile(
+    r"\b(?:fix(?:es|ed)?|close[sd]?|resolve[sd]?)\s*:?\s+curator\s+findings?\s*"
+    r"(?P<numbers>#\d{1,18}(?:(?:\s*(?:,|/|&|\band\b))*\s*#\d{1,18})*)",
+    re.IGNORECASE,
+)
+NEGATED = re.compile(
+    r"(?:\b(?:not|never|no|without|partially|partly|half|yet)|n't)[^\w.;!?\n]+(?:\w+[^\w.;!?\n]+){0,2}$", re.IGNORECASE
+)
+LEFT_OPEN = re.compile(
+    r"\W*(?:\w+\W+){0,3}?(?:still\s+open|remains?|unresolved|partial(?:ly)?|in\s+part|"
+    r"not\s+(?:yet\s+)?(?:fixed|resolved|closed))\b",
+    re.IGNORECASE,
+)
 NUMBER = re.compile(r"#(\d{1,18})")
 REVERT = re.compile(r"\s*revert\b", re.IGNORECASE)
 READ_OVERLAP = timedelta(minutes=10)
@@ -46,8 +58,11 @@ class Watched:
 def named(texts: Iterable[str | None]) -> set[int]:
     found: set[int] = set()
     for text in texts:
-        for match in NAMED.finditer(text or ""):
-            found.update(int(number) for number in NUMBER.findall(match.group(1)))
+        text = text or ""
+        for match in NAMED.finditer(text):
+            before, after = text[max(0, match.start() - 40) : match.start()], text[match.end() : match.end() + 60]
+            if not NEGATED.search(before) and not LEFT_OPEN.match(after):
+                found.update(int(number) for number in NUMBER.findall(match.group("numbers")))
     return set(sorted(found)[:MAX_NAMED])
 
 

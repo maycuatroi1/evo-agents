@@ -945,15 +945,18 @@ finding of the same lens like a closed one (kept, merged, rejected or fixed), wh
 refused: a closed finding comes back only with new evidence.
 
 **Fixed by a pull request.** A pull request merged into the default branch of a GitHub repo of the project whose title,
-body or a commit names `Curator finding #N` (or `Curator findings #N, #M`) fixes finding N when N is a finding of that
-project. The job `curator.finding_fixes` reads, every 10 minutes with the merge App, the pull requests updated since its
-last read of each repo (`finding_fix_reads`) and records each fix (`finding_fixes`). A fix moves an open or proposed
-finding to `fixed`; a finding already merged, kept, reverted or rejected keeps its status. Either way the finding lists
-the pull requests (`fixed_by`) in `curator earlier`, `curator findings` and the MCP tool `curator_findings`. A pull
-request closed unmerged, merged into another branch, or whose title starts with `Revert`, a number of another project
-and an unknown number change nothing. The first read of a repo starts at that moment: pull requests merged before are
-not read. To read them later, set `finding_fix_reads.read_until` of the repo back to the time to read from; the next
-pass reads the pull requests updated since then, 300 at most a read.
+body or a commit says it fixes a finding, `Fixes`, `Fixed`, `Closes` or `Resolves` then `Curator finding #N` (or
+`Curator findings #N, #M`), fixes finding N when N is a finding of that project. A mention alone fixes nothing: `Curator
+finding #N` with no such verb, a verb negated or qualified just before it (`does not fix`, `won't close`, `partially
+fixes`), or words just after it that leave it open (`still open`, `remains`, `in part`). The job `curator.finding_fixes`
+reads, every 10 minutes with the merge App, the pull requests updated since its last read of each repo
+(`finding_fix_reads`) and records each fix (`finding_fixes`). A fix moves an open or proposed finding to `fixed`; a
+finding already merged, kept, reverted or rejected keeps its status. Either way the finding lists the pull requests
+(`fixed_by`) in `curator earlier`, `curator findings` and the MCP tool `curator_findings`. A pull request closed
+unmerged, merged into another branch, or whose title starts with `Revert`, a number of another project and an unknown
+number change nothing. The first read of a repo starts at that moment: pull requests merged before are not read. To read
+them later, set `finding_fix_reads.read_until` of the repo back to the time to read from; the next pass reads the pull
+requests updated since then, 300 at most a read.
 
 **The playbook.** Each project has a playbook of the Curator, entries of one lesson each with an id (`pb-N`), a lens or
 every lens, evidence and counters of helpful and harmful, as Agentic Context Engineering keeps one. It changes by deltas

@@ -12,15 +12,39 @@ from evo_agents.hub.worker import queue
 from tests.hub import pg
 
 
-def test_a_pull_request_names_curator_findings_in_the_forms_the_commits_use():
+def test_a_pull_request_fixes_the_curator_findings_it_says_it_fixes():
     texts = [
-        "[Digital Worker] Curator findings #587/#588: an owner-ended run",
+        "[Digital Worker] Fixes Curator findings #587/#588: an owner-ended run",
         "Fixes Curator findings #527, #546, and #564.",
-        "Ops queue: one batch (Curator finding #563)",
-        "curator finding #12 & #13",
+        "Ops queue: one batch, closes Curator finding #563",
+        "resolved: curator finding #12 & #13",
+        "This is not a hack. Fixed Curator finding #20",
     ]
-    assert finding_fixes.named(texts) == {12, 13, 527, 546, 563, 564, 587, 588}
-    assert finding_fixes.named(["SRS finding #3", "proposal #51, finding #99", "Judge finding F2", None]) == set()
+    assert finding_fixes.named(texts) == {12, 13, 20, 527, 546, 563, 564, 587, 588}
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Does not fix Curator finding #7",
+        "Doesn't fix Curator finding #7",
+        "This won't close Curator finding #7",
+        "Not yet fixed: Curator finding #7",
+        "Partially fixes Curator finding #7",
+        "Follow-up for Curator finding #7, still open",
+        "Curator finding #7 remains unresolved",
+        "Fixes Curator finding #7, still open",
+        "Fixes Curator finding #7 in part",
+        "Curator finding #7: shorter docs",
+        "Ops queue: one batch (Curator finding #7)",
+        "Unfixed Curator finding #7",
+        "Fixes SRS finding #7",
+        "Fixes proposal #51, finding #7",
+        "Judge finding F7",
+    ],
+)
+def test_a_mention_that_does_not_say_it_fixes_the_finding_fixes_nothing(text):
+    assert finding_fixes.named([text, None]) == set()
 
 
 def test_only_a_pull_request_merged_into_the_default_branch_counts():
@@ -151,16 +175,21 @@ def test_a_merged_pull_request_naming_a_finding_moves_it_out_of_open_with_its_li
     unknown = elsewhere + 1000
     fake = FakeGitHub(
         [
-            pull(11, f"Curator finding #{left['id']}: shorter docs"),
-            pull(12, f"Curator finding #{left['id']} again", merged=False),
-            pull(13, f"Curator finding #{left['id']} on a branch", base="release"),
-            pull(14, f'Revert "Curator finding #{left["id"]}"'),
-            pull(15, "Mixed", body=f"Curator findings #{elsewhere}, #{unknown}"),
+            pull(11, f"Fixes Curator finding #{left['id']}: shorter docs"),
+            pull(12, f"Fixes Curator finding #{left['id']} again", merged=False),
+            pull(13, f"Fixes Curator finding #{left['id']} on a branch", base="release"),
+            pull(14, f'Revert "Fixes Curator finding #{left["id"]}"'),
+            pull(15, "Mixed", body=f"Fixes Curator findings #{elsewhere}, #{unknown}"),
             pull(16, "Prompt rules", body="no finding named"),
-            pull(17, f"Curator finding #{closed['id']}: pull first"),
-            pull(18, f"Curator finding #{left['id']} open", merged=False, state="open"),
+            pull(17, f"Closes Curator finding #{closed['id']}: pull first"),
+            pull(18, f"Fixes Curator finding #{left['id']} open", merged=False, state="open"),
+            pull(19, f"Does not fix Curator finding #{left['id']}", body=f"Curator finding #{left['id']} remains open"),
+            pull(20, "Docs", body=f"Follow-up for Curator finding #{left['id']}, still open"),
         ],
-        {16: [f"Keep the docs short (Curator finding #{left['id']})"]},
+        {
+            16: [f"Keep the docs short, fixes Curator finding #{left['id']}"],
+            20: [f"Partially fixes Curator finding #{left['id']}"],
+        },
     )
     first_read, second_read = read_twice(lab, fake, monkeypatch)
     assert first_read == {"repos": 1, "recorded": 0} and len(fake.read) == 1
