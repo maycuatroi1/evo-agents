@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import re
 
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
@@ -25,6 +26,7 @@ log = logging.getLogger("evo_agents.hub.server.decisions")
 VIA = "autopilot"
 NEVER = (*autonomy.AUTOPILOT_NEVER, *runs.HUB_DECISION_CATEGORIES)
 AUTOPILOT_OWNER_ONLY = ("product_scope",)
+FIGURE_CLAIM = re.compile(r"(?<![a-z])(?:figure|attach)", re.IGNORECASE)
 
 
 def settings(policy: dict) -> tuple[int | None, list[str]]:
@@ -38,6 +40,11 @@ def recommended(options: list[dict]) -> dict | None:
     if found is None or found.get("waits") is True or found.get("ends_run") is True:
         return None
     return found
+
+
+def claims_figures(option: dict) -> bool:
+    text = " ".join(str(option.get(name) or "") for name in ("key", "label", "description"))
+    return FIGURE_CLAIM.search(text) is not None
 
 
 def qualifies(row, categories: list[str]) -> bool:
@@ -94,6 +101,8 @@ async def answer_by_autopilot(
         return False
     option = recommended(row.options)
     assert option is not None
+    if claims_figures(option) and not await repository.has_outputs(conn, decision_id):
+        return False
     hub = await repository.hub_row(conn, decision_id)
     why = await repository.recommended_reason(conn, decision_id)
     words = reason(minutes, option, why)
