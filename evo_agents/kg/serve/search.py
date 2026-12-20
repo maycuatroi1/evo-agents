@@ -138,7 +138,7 @@ class KgSearch(Tool):
                 hits = history_last(hits, query)
             with phase("mentions"):
                 results, via = with_mentions(
-                    store, [n for n in hits if not kinds or n["kind"] in kinds], reach, self.visibility, kinds, query
+                    store, [n for n in hits if not kinds or n["kind"] in kinds], reach, self.visibility, kinds
                 )
         if repo:
             results = [n for n in results if in_repo(n, repo)]
