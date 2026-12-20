@@ -697,7 +697,8 @@ def test_two_machines_share_memories_plans_and_skills_through_the_hooks(hub_db, 
         outputs.append(started)
         told = context_of(started.stdout)
         assert (started.returncode, started.stderr, told["message"]) == (0, "", None)
-        assert told["context"] == (
+        assert told["context"].endswith(hooks.WAITING_NOTE)
+        assert told["context"].removesuffix(hooks.WAITING_NOTE).rstrip() == (
             f"evo-hub {served.url}, project demo: 1 memory pulled; 1 plan copy written of 1 plan (no commit); "
             "1 skill to sync (`evo-agents hub skills sync`)."
         )
@@ -721,7 +722,9 @@ def test_two_machines_share_memories_plans_and_skills_through_the_hooks(hub_db, 
         outputs.append(flagged)
         told = context_of(flagged.stdout)
         assert "1 plan file edited outside the hub, left as it is" in told["context"]
-        assert told["message"] == told["context"] and copy.read_text(encoding="utf-8") == edited
+        assert told["context"].endswith(hooks.WAITING_NOTE)
+        assert told["message"] == told["context"].removesuffix(hooks.WAITING_NOTE).rstrip()
+        assert copy.read_text(encoding="utf-8") == edited
 
         note.write_text(typed("project", f"Deploy on Wednesdays. {MARKER}"), encoding="utf-8")
         with ThreadPoolExecutor(3) as pool:
