@@ -501,10 +501,12 @@ request merged. A step in a repo the plan does not name is refused. The change's
 each with its state and pull request, and `--json` of the change prints them as `repos`.
 
 **The watchdog.** After each heartbeat the daemon compares what changed in the worktrees of a run of the Curator with
-the charter's protected paths, and the run's agent time and cost with its caps. A committed path counts only when it
-differs both from the run's base and from where HEAD meets the default branch on origin (`origin/HEAD`, else `main` or
-`master`), so what a merge or rebase of the default branch brings in is not the run's change; what is not committed
-always counts. A Builder's watchdog does not stop on a file
+the charter's protected paths, and the run's agent time and cost with its caps. When a committed protected path
+is hit, the watchdog reads the tip of `main` (else `master`) with `git ls-remote` on the origin the worker recorded for the
+repo, never the worktree's own `refs/remotes/origin/*`, which the run can rewrite; the path then counts only when it
+differs both from the run's base and from where HEAD meets that tip, so what a merge or rebase of the default branch
+brings in is not the run's change. An origin it cannot read leaves the whole diff counted; what is not committed always
+counts. A Builder's watchdog does not stop on a file
 its proposal lists, once the owner accepted that proposal at tier 3 knowing the path, when a glob naming that one file
 (no wildcard) protects it: `repo:path` is left out, and `path` alone is scoped to each other repo of the project. A glob
 with a wildcard stays whole, and so does every glob of a proposal accepted below tier 3. The Judge and the merge gate still show the touch. A protected file changed, or a cap passed, stops the run, which fails, and its owner gets the notice `run_failed`. On Claude Code a run of the Curator uses

@@ -22,6 +22,7 @@ class Watchdog:
         self.cost_seen = 0.0
         self.spent_usd = budget.get("spent_usd") or 0.0
         self.spent_before = budget.get("spent_seconds") or 0.0
+        self.main_tips: dict[str, str] = {}
 
     def saw(self, kind: str, body: dict) -> None:
         if kind != "usage_update":
@@ -47,6 +48,8 @@ class Watchdog:
                 continue
             why = protected_hit(repo, paths, protected)
             if why is not None:
+                why = await self.unless_from_main(repo, worktree, base, protected, why)
+            if why is not None:
                 break
         if why is None:
             why = cap_passed(self.budget, self.spent_before + run.agent_seconds(), max(self.cost_seen, self.spent_usd))
@@ -56,3 +59,31 @@ class Watchdog:
         log.warning("the watchdog stops a run of the Curator", extra={"run_id": run.id, "why": why})
         run.request_stop("watchdog")
         return why
+
+    async def unless_from_main(
+        self, repo: str, worktree: Path, base: str, protected: list[str], why: str
+    ) -> str | None:
+        for fresh in (False, True):
+            tip = await self.main_tip(repo, worktree) if fresh else self.main_tips.get(repo)
+            if tip is None:
+                continue
+            try:
+                paths = await gitops.changed_paths(worktree, base, main=tip)
+            except gitops.GitError:
+                return why
+            if protected_hit(repo, paths, protected) is None:
+                self.main_tips[repo] = tip
+                return None
+        return why
+
+    async def main_tip(self, repo: str, worktree: Path) -> str | None:
+        run = self.run
+        origins = run.credentials.origins.get(repo) or []
+        if not origins:
+            return None
+        try:
+            with run.credentials.ticketed(run.daemon.env) as env:
+                return await gitops.main_tip(worktree, origins[0], env=env)
+        except gitops.GitError as exc:
+            log.warning("the watchdog could not read main on origin", extra={"run_id": run.id, "error": str(exc)})
+            return None

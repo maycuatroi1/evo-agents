@@ -28,6 +28,7 @@ from evo_agents.worker.workspace import Workspace, folder_name, plan_branches  #
 
 TIMEOUT = 120.0
 NETWORK_TIMEOUT = 600.0
+MAIN_TIP_TIMEOUT = 30.0
 CLONE_TIMEOUT = 1800.0
 MAX_MESSAGE = 2000
 DIFF_BYTES = 8 * 1024 * 1024
@@ -436,11 +437,14 @@ def _replays(kind: str) -> bool:
 
 
 async def remote_tip(
-    cwd: Path, branch: str, remote: str = "origin", *, env: Mapping[str, str] | None = None
+    cwd: Path,
+    branch: str,
+    remote: str = "origin",
+    *,
+    env: Mapping[str, str] | None = None,
+    timeout: float = NETWORK_TIMEOUT,
 ) -> str | None:
-    _, out, _ = await RunGit(cwd).arun(
-        "ls-remote", "--heads", remote, f"refs/heads/{branch}", timeout=NETWORK_TIMEOUT, env=env
-    )
+    _, out, _ = await RunGit(cwd).arun("ls-remote", "--heads", remote, f"refs/heads/{branch}", timeout=timeout, env=env)
     for line in out.splitlines():
         sha, _, ref = line.partition("\t")
         if ref.strip() == f"refs/heads/{branch}" and sha.strip():
@@ -590,26 +594,35 @@ def conflict_notice(run_id: int, repo: str, conflict: PushConflict) -> dict:
     }
 
 
-MAINLINE_REFS = ("refs/remotes/origin/HEAD", *(f"refs/remotes/origin/{name}" for name in PROTECTED))
-
-
 async def committed_paths(cwd: Path, base: str) -> set[str]:
     _, out, _ = await RunGit(cwd).arun("diff", "--name-only", "--no-renames", "-z", base, "HEAD", check=False)
     return {path for path in out.split("\0") if path}
 
 
-async def mainline_fork(cwd: Path) -> str | None:
-    for ref in MAINLINE_REFS:
-        found = await merge_base(cwd, "HEAD", ref)
-        if found is not None:
-            return found
+async def main_tip(cwd: Path, origin: str, *, env: Mapping[str, str] | None = None) -> str | None:
+    for branch in PROTECTED:
+        tip = await remote_tip(cwd, branch, origin, env=env, timeout=MAIN_TIP_TIMEOUT)
+        if tip is None:
+            continue
+        if await rev(cwd, tip) is None:
+            await RunGit(cwd).arun(
+                "fetch",
+                "--quiet",
+                "--no-write-fetch-head",
+                origin,
+                f"refs/heads/{branch}",
+                timeout=MAIN_TIP_TIMEOUT,
+                env=env,
+                check=False,
+            )
+        return tip if await rev(cwd, tip) is not None else None
     return None
 
 
-async def changed_paths(cwd: Path, base: str) -> list[str]:
+async def changed_paths(cwd: Path, base: str, *, main: str | None = None) -> list[str]:
     found = await committed_paths(cwd, base)
-    fork = await mainline_fork(cwd)
-    if found and fork is not None and fork != base:
+    fork = None if main is None or not found else await merge_base(cwd, "HEAD", main)
+    if fork is not None and fork != base:
         found &= await committed_paths(cwd, fork)
     _, status, _ = await RunGit(cwd).arun("status", "--porcelain=v1", "-z", "--untracked-files=all", "--no-renames")
     for entry in status.split("\0"):

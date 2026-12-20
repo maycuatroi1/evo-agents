@@ -1,14 +1,17 @@
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import json
 import subprocess
+from types import SimpleNamespace
 
 import pytest
 
 pytest.importorskip("aiohttp", reason="the daemon needs the worker extra, evo-ak[worker]")
 
 from evo_agents.worker import gitops
+from evo_agents.worker.runner.watchdog import Watchdog
 from tests.worker.test_plan_runs import (
     PLAN,
     ask,
@@ -445,12 +448,68 @@ def test_curator_watch_counts_the_runs_own_commits_not_what_a_merge_of_main_brou
     main_moves(machine, {".github/workflows/ci.yml": "on: push\n", "README.md": "# alpha, moved on\n"})
     git("fetch", "--quiet", "origin", "main", cwd=path)
     git("merge", "--quiet", "--no-edit", "origin/main", cwd=path)
-    assert asyncio.run(gitops.changed_paths(path, base)) == ["curator.yaml", "own.txt"]
+    tip = asyncio.run(gitops.main_tip(path, str(machine.origins["alpha"])))
+    assert tip == git("rev-parse", "origin/main", cwd=path)
+    assert asyncio.run(gitops.changed_paths(path, base, main=tip)) == ["curator.yaml", "own.txt"]
+    assert asyncio.run(gitops.changed_paths(path, base)) == [
+        ".github/workflows/ci.yml",
+        "README.md",
+        "curator.yaml",
+        "own.txt",
+    ]
     git("reset", "--quiet", "--hard", "HEAD^", cwd=path)
     git("rebase", "--quiet", "origin/main", cwd=path)
-    assert asyncio.run(gitops.changed_paths(path, base)) == ["curator.yaml", "own.txt"]
+    assert asyncio.run(gitops.changed_paths(path, base, main=tip)) == ["curator.yaml", "own.txt"]
     git("reset", "--quiet", "--hard", "origin/main", cwd=path)
-    assert asyncio.run(gitops.changed_paths(path, base)) == []
+    assert asyncio.run(gitops.changed_paths(path, base, main=tip)) == []
+
+
+def test_curator_watch_does_not_take_a_forged_local_main_for_main(machine):  # noqa: F811
+    path = machine.checkouts["alpha"]
+    base = machine.seeds["alpha"]
+    main_moves(machine, {"README.md": "# alpha, moved on\n"})
+    git("checkout", "--quiet", "-b", BRANCH, cwd=path)
+    (path / "curator.yaml").write_text("auto_merge: [0, 1, 2]\n", encoding="utf-8")
+    git("add", "curator.yaml", cwd=path)
+    git("commit", "--quiet", "-m", "the run loosens its charter", cwd=path)
+    git("update-ref", "refs/remotes/origin/main", "HEAD", cwd=path)
+    tip = asyncio.run(gitops.main_tip(path, str(machine.origins["alpha"])))
+    assert tip is not None and tip != git("rev-parse", "HEAD", cwd=path)
+    assert asyncio.run(gitops.changed_paths(path, base, main=tip)) == ["curator.yaml"]
+
+
+def watchdog_of(machine, origin: str) -> tuple[Watchdog, list[str]]:  # noqa: F811
+    stopped: list[str] = []
+    run = SimpleNamespace(
+        id=1,
+        curator={"protected_paths": PROTECTED},
+        ended=False,
+        stop_reason=None,
+        credentials=SimpleNamespace(origins={"alpha": [origin]}, ticketed=contextlib.nullcontext),
+        daemon=SimpleNamespace(env={}),
+        agent_seconds=lambda: 0.0,
+        request_stop=stopped.append,
+    )
+    return Watchdog(run, {}), stopped
+
+
+def test_watchdog_reads_main_on_origin_and_keeps_the_whole_diff_when_it_cannot(machine):  # noqa: F811
+    path = machine.checkouts["alpha"]
+    base = machine.seeds["alpha"]
+    git("checkout", "--quiet", "-b", BRANCH, cwd=path)
+    main_moves(machine, {".github/workflows/ci.yml": "on: push\n"})
+    git("fetch", "--quiet", "origin", "main", cwd=path)
+    git("merge", "--quiet", "--no-edit", "origin/main", cwd=path)
+    watched = [("alpha", path, base)]
+    watchdog, stopped = watchdog_of(machine, str(machine.origins["alpha"]))
+    assert asyncio.run(watchdog.watch(watched)) is None and stopped == []
+    (path / ".github/workflows/ci.yml").write_text("on: pull_request\n", encoding="utf-8")
+    assert asyncio.run(watchdog.watch(watched)) == (
+        "alpha:.github/workflows/ci.yml is protected by the charter (.github/workflows/**)"
+    )
+    git("checkout", "--quiet", "--", ".github/workflows/ci.yml", cwd=path)
+    blind, stopped = watchdog_of(machine, str(machine.tmp / "gone.git"))
+    assert asyncio.run(blind.watch(watched)) is not None and stopped == ["watchdog"]
 
 
 def test_a_builder_is_told_the_protected_paths_before_it_starts(machine):  # noqa: F811
