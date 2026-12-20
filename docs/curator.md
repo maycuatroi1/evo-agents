@@ -957,7 +957,8 @@ requests (`fixed_by`) in `curator earlier`, `curator findings` and the MCP tool 
 closed unmerged, merged into another branch, or whose title starts with `Revert`, a number of another project and an
 unknown number change nothing. The first read of a repo starts at that moment: pull requests merged before are not read.
 To read them later, set `finding_fix_reads.read_until` of the repo back to the time to read from; the next pass reads
-the pull requests updated since then, 300 at most a read.
+every pull request updated since then, 5000 at most a read. A read GitHub refuses, or one over 5000, leaves the cursor
+where it was and logs a warning, so no pull request is skipped: set the cursor nearer, in steps, to get past it.
 
 **The playbook.** Each project has a playbook of the Curator, entries of one lesson each with an id (`pb-N`), a lens or
 every lens, evidence and counters of helpful and harmful, as Agentic Context Engineering keeps one. It changes by deltas

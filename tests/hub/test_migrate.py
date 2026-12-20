@@ -7558,4 +7558,3 @@ def test_expand_only_allows_additions():
         '    op.add_column("t", sa.Column("d", sa.Text()))\n    op.create_table("n")\n'
     )
     assert _expand_only_breaks(ok) == []
-

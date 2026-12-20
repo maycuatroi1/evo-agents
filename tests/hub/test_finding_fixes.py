@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 from datetime import UTC, datetime, timedelta
+from types import SimpleNamespace
 
 import pytest
 
@@ -15,11 +16,13 @@ from tests.hub import pg
 def test_a_standalone_resolution_line_fixes_the_curator_findings_it_names():
     texts = [
         "Fixes Curator findings #587/#588",
+        "Fixes Curator findings #600 / #601",
+        "~~~\nFixes Curator finding #7\n```\nstill code\n~~~\nFixes Curator finding #602",
         "The run ended early.\n\nFixes Curator findings #527, #546, and #564.\nCloses: curator finding #563\n",
         "resolved curator finding #12 & #13",
         "This is not a hack.\r\n  Fixed Curator finding #20\r\n",
     ]
-    assert finding_fixes.named(texts) == {12, 13, 20, 527, 546, 563, 564, 587, 588}
+    assert finding_fixes.named(texts) == {12, 13, 20, 527, 546, 563, 564, 587, 588, 600, 601, 602}
 
 
 @pytest.mark.parametrize(
@@ -45,6 +48,7 @@ def test_a_standalone_resolution_line_fixes_the_curator_findings_it_names():
         "To fix Curator finding #7, a later PR is needed.",
         "Example:\n```\nFixes Curator finding #7\n```",
         "~~~text\nFixes Curator finding #7\n~~~",
+        "~~~\n```\nFixes Curator finding #7\n~~~",
         "Example:\n\n    Fixes Curator finding #7",
         "\tFixes Curator finding #7",
         "- Fixes Curator finding #7",
@@ -93,6 +97,7 @@ from sqlalchemy import insert, select  # noqa: E402
 from sqlalchemy.ext.asyncio import create_async_engine  # noqa: E402
 from sqlalchemy.pool import NullPool  # noqa: E402
 
+from evo_agents.hub.server.merge.models.pulls import Truncated  # noqa: E402
 from evo_agents.hub.server.merge.service import pulls  # noqa: E402
 from evo_agents.hub.tables import core as tables  # noqa: E402
 from tests.hub.live import sql  # noqa: E402
@@ -119,15 +124,18 @@ def pull(number: int, title: str, *, body: str = "", base: str = "main", merged:
 
 
 class FakeGitHub:
-    def __init__(self, listed: list[dict], commits: dict[int, list[str]]):
-        self.listed, self.commits, self.read = listed, commits, []
+    def __init__(self, listed: list[dict], commits: dict[int, list[str]], refused: Exception | None = None):
+        self.listed, self.commits, self.read, self.refused = listed, commits, [], refused
 
     async def with_token(self, app, owner, repo, use, call):
         assert (owner, repo, use) == ("northwind", "lumen-app", "merged")
         return await call("token")
 
-    async def updated_pulls(self, app, token, owner, repo, since):
+    async def updated_pulls(self, app, token, owner, repo, since, *, pages):
+        assert pages == finding_fixes.READ_PAGES
         self.read.append(since)
+        if self.refused is not None:
+            raise self.refused
         return self.listed
 
     async def pull_commits(self, app, token, owner, repo, number):
@@ -253,3 +261,50 @@ def test_a_repo_read_once_records_nothing_of_the_pull_requests_merged_before(lab
     assert len(fake.read) == 1
     shown = {item["id"]: item for item in earlier_of(lab)["findings"]}
     assert (shown[left["id"]]["status"], shown[left["id"]]["fixed_by"]) == ("open", [])
+
+
+def test_a_window_of_more_pull_requests_than_one_listing_holds_is_read_to_its_end(lab, monkeypatch):
+    first = first_night(lab)
+    left = first["left"]
+    project_id = project_id_of(lab)
+    r = tables.project_repos
+    sql(
+        lab.db,
+        insert(r).values(
+            project_id=project_id, name="lumen-app", origin=f"https://github.com/{REPO}.git", default_branch="main"
+        ),
+    )
+    listed = [pull(number, "Busy repo", merged=False, state="open") for number in range(1000, 1349)]
+    listed.append(pull(1349, "Oldest of the window", body=f"Fixes Curator finding #{left['id']}"))
+    fake = FakeGitHub([], {})
+    asked = []
+
+    async def api(app, token, method, path, doing, params):
+        asked.append(params["page"])
+        page = listed[(params["page"] - 1) * pulls.PAGE : params["page"] * pulls.PAGE]
+        return SimpleNamespace(status_code=200, json=lambda: page)
+
+    monkeypatch.setattr(pulls, "_api", api)
+    real = pulls.updated_pulls
+    fake.updated_pulls = lambda *args, **kwargs: real(*args, **kwargs)
+    assert read_twice(lab, fake, monkeypatch) == [{"repos": 1, "recorded": 0}, {"repos": 1, "recorded": 1}]
+    assert asked == [1, 2, 3, 4]
+    x = tables.finding_fixes
+    assert sql(lab.db, select(x.c.finding_id, x.c.number)) == [(left["id"], 1349)]
+
+
+def test_a_read_github_refuses_leaves_the_cursor_so_nothing_is_dropped(lab, monkeypatch):
+    first_night(lab)
+    project_id = project_id_of(lab)
+    r = tables.project_repos
+    sql(
+        lab.db,
+        insert(r).values(
+            project_id=project_id, name="lumen-app", origin=f"https://github.com/{REPO}.git", default_branch="main"
+        ),
+    )
+    fake = FakeGitHub([], {}, refused=Truncated("GitHub lists more than 5000 pull requests"))
+    assert read_twice(lab, fake, monkeypatch) == [{"repos": 1, "recorded": 0}, {"repos": 1, "recorded": 0}]
+    c = tables.finding_fix_reads
+    ((until,),) = sql(lab.db, select(c.c.read_until).where(c.c.project_id == project_id, c.c.repo == REPO))
+    assert until == fake.read[0] + finding_fixes.READ_OVERLAP

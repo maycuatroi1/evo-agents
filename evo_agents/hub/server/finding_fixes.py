@@ -26,14 +26,15 @@ log = logging.getLogger(__name__)
 
 RESOLVED = re.compile(
     r" {0,3}(?:fix(?:es|ed)?|close[sd]?|resolve[sd]?):? +curator +findings? +"
-    r"(?P<numbers>#\d{1,18}(?:(?:, *| *& *|/| +and +|, +and +)#\d{1,18})*)\.? *",
+    r"(?P<numbers>#\d{1,18}(?:(?:, *| *& *| */ *| +and +|, +and +)#\d{1,18})*)\.? *",
     re.IGNORECASE,
 )
-FENCE = re.compile(r" {0,3}(?:```|~~~)")
+FENCE = re.compile(r" {0,3}(```|~~~)")
 NUMBER = re.compile(r"#(\d{1,18})")
 REVERT = re.compile(r"\s*revert\b", re.IGNORECASE)
 READ_OVERLAP = timedelta(minutes=10)
 MAX_NAMED = 50
+READ_PAGES = 50
 
 
 @dataclass(frozen=True)
@@ -49,11 +50,11 @@ class Watched:
 
 
 def unfenced_lines(text: str) -> list[str]:
-    found, fenced = [], False
+    found, fence = [], None
     for line in text.splitlines():
-        if FENCE.match(line):
-            fenced = not fenced
-        elif not fenced:
+        if opened := FENCE.match(line):
+            fence = opened.group(1) if fence is None else (None if opened.group(1) == fence else fence)
+        elif fence is None:
             found.append(line)
     return found
 
@@ -148,7 +149,7 @@ async def watched(conn: AsyncConnection) -> list[Watched]:
 
 async def _read(app: GitHubApp, item: Watched, since: datetime, token: str) -> list[tuple[dict, list[str]]]:
     found = []
-    for pull in await pulls.updated_pulls(app, token, item.owner, item.name, since):
+    for pull in await pulls.updated_pulls(app, token, item.owner, item.name, since, pages=READ_PAGES):
         if not merged_into_default(pull, item.default_branch) or type(pull.get("number")) is not int:
             continue
         commits = await pulls.pull_commits(app, token, item.owner, item.name, pull["number"])
@@ -185,7 +186,7 @@ async def read_fixes(engine: AsyncEngine, app: GitHubApp | None) -> dict:
             read = partial(_read, app, item, since - READ_OVERLAP)
             found = await pulls.with_token(app, item.owner, item.name, "merged", read)
         except (GitHubUnavailable, GitHubRefused) as exc:
-            log.info("pull requests naming findings not read", extra={"repo": item.repo, "why": str(exc)})
+            log.warning("pull requests naming findings not read", extra={"repo": item.repo, "why": str(exc)})
             continue
         async with engine.begin() as conn:
             for pull, messages in found:
