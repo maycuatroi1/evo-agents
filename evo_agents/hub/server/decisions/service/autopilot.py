@@ -26,7 +26,7 @@ log = logging.getLogger("evo_agents.hub.server.decisions")
 VIA = "autopilot"
 NEVER = (*autonomy.AUTOPILOT_NEVER, *runs.HUB_DECISION_CATEGORIES)
 AUTOPILOT_OWNER_ONLY = ("product_scope",)
-FIGURE_CLAIM = re.compile(r"figure|attach", re.IGNORECASE)
+FIGURE_CLAIM = re.compile(r"(?<![a-z])(?:figure|attach)", re.IGNORECASE)
 
 
 def settings(policy: dict) -> tuple[int | None, list[str]]:

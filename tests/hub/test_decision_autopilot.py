@@ -11,7 +11,7 @@ from sqlalchemy import func, insert, select, update
 
 from evo_agents.hub import decision_asks, outputs
 from evo_agents.hub.runs import core as runs
-from evo_agents.hub.server.decisions.service.autopilot import AUTOPILOT_OWNER_ONLY
+from evo_agents.hub.server.decisions.service.autopilot import AUTOPILOT_OWNER_ONLY, claims_figures
 from evo_agents.hub.tables import core as tables
 from tests.hub.live import sql
 from tests.hub.test_plan_runs import (
@@ -335,3 +335,8 @@ def test_recommended_figures_option_is_answered_only_with_figures_attached(clien
     found = decision(client, hub["owner"], attached["id"])
     assert (found["state"], found["answer_option"], found["answered_via"]) == ("answered", "figures", "autopilot")
     assert [target for target in audits(hub_db, "decision.answer") if f"decision:{attached['id']}" in target]
+
+
+def test_figures_claim_reads_the_word_not_a_longer_one():
+    assert claims_figures({"key": "with_figures"}) and claims_figures({"label": "Attach the chart"})
+    assert not claims_figures({"key": "configure", "label": "Reconfigure the node"})
