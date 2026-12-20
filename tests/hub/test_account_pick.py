@@ -5,7 +5,10 @@ from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 
 import pytest
-from sqlalchemy import func, insert, select
+
+pytest.importorskip("sqlalchemy", reason="the account choice and pools need the hub-server extra, evo-ak[hub-server]")
+
+from sqlalchemy import func, insert, select  # noqa: E402
 
 from evo_agents.hub.accounts import DEFAULT_POLICY, STRIDE, Candidate, account_state, pick
 from evo_agents.hub.server.accounts.service import choice
