@@ -542,6 +542,7 @@ The daemon reads each login from the runtime's own status command, with a timeou
 status`, `opencode auth list`), and reads only the exit status and the shape of the answer, never a credential.
 `leased` means the machine's login is not ok but the runtime's last agent on this worker ran on a hub lease that did
 not fail to authenticate; the daemon keeps that in `leased-logins.json` of its home, so a restart does not lose it.
+A worker of a pool (label `pool=`) reads `leased` too before any agent has run on it, since it gets its login by lease; a refused lease puts `unauthorized` back.
 The heartbeat's `machine_key` is `m-` and 16 hex of the sha256 of /etc/machine-id (or the macOS IOPlatformUUID),
 never the raw id.
 

@@ -32,3 +32,37 @@ def test_daemon_look_runs_no_login_status_program(machine, tmp_path, monkeypatch
 
     asyncio.run(go())
     assert not counter.exists()
+
+
+def look_with(machine, monkeypatch, *, labels, leased, found):
+    monkeypatch.setattr(health, "logins", lambda names=(), *, path=None: dict(found))
+    seen = {}
+
+    async def go():
+        hub = FakeHub(PROJECT)
+        url = await hub.start()
+        try:
+            async with daemon_on(machine, url) as daemon:
+                daemon.config.labels = labels
+                daemon.leased.clear()
+                daemon.leased.update(leased)
+                await daemon.look_at_machine(force=True)
+                seen.update(daemon.health["logins"])
+        finally:
+            await hub.stop()
+
+    asyncio.run(go())
+    return seen
+
+
+def test_a_pool_worker_that_has_run_no_agent_yet_reads_leased_not_unauthorized(machine, monkeypatch):  # noqa: F811
+    found = {"claude-code": "unauthorized", "codex": "ok"}
+    seen = look_with(machine, monkeypatch, labels=["pool=ci"], leased={}, found=found)
+    assert seen == {"claude-code": "leased", "codex": "ok"}
+
+
+def test_a_pool_worker_whose_lease_was_refused_and_a_worker_of_no_pool_still_read_unauthorized(machine, monkeypatch):  # noqa: F811
+    found = {"claude-code": "unauthorized"}
+    refused = look_with(machine, monkeypatch, labels=["pool=ci"], leased={"claude-code": False}, found=found)
+    assert refused == found
+    assert look_with(machine, monkeypatch, labels=[], leased={}, found=found) == found
