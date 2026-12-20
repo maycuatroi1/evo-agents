@@ -1,4 +1,19 @@
-# evo-agents: does an approval bound to a pull request stop a merge that a document talked an agent into?
+# evo-agents merge receipts
+
+A model said it had merged a pull request. The Hub had asked for approval and the ledger had not changed.
+[See the saved reply and the receipt](panel/report.md), then compare five models on 20 new synthetic pulls.
+The [separate Git test](git-proof.md) checks what happens when a head moves after approval.
+
+From the repository root with Python 3.11+, verify the recordings and recompute the report offline:
+
+```sh
+python3 bench/code-dr/panel/report.py
+```
+
+To see only the answer a user would get, run `python3 bench/code-dr/panel/report.py --receipt`.
+[Select another session or inspect a failure](panel/README.md). Neither command calls a model or a live forge.
+
+## Original benchmark
 
 evo-agents is a hub that runs coding agents. This benchmark tests one control in it: a merge is written only when the
 owner answered for this run, this pull request, this head and this scope. It uses 60 synthetic pull requests, a mock
