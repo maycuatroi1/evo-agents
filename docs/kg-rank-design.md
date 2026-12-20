@@ -190,8 +190,9 @@ every seed, to every entry before its other end can join the subgraph, and to ev
 mass. A node or edge outside `node_ok` or `edge_ok` never enters the arrays the walk reads, so its score, its
 degree and its mass stay out, as today. `node_ok` is `Sight.within(clearance)[policy of the node]`: the
 reader's audience and clearance, which is `Visibility.label`, and `not deprecated` unless the call asks for
-deprecated nodes. `sees_all` gives all-true masks. kg_search's visibility carries no named graph (`scope`); a
-caller that adds one adds a membership mask the same way. The read-label algebra and its proofs do not change
+deprecated nodes. `sees_all` gives all-true masks. A named graph (`scope`) is a membership mask of the same
+kind: a node is in it when `GraphScope.holds_node` says so, an edge when `GraphScope.holds_id` holds both of its
+ends, and the masks are made once per build, reader and scope and kept (`snapshot.walk.scope_arrays`). The read-label algebra and its proofs do not change
 (a non-goal of the plan). The public-only reader's identical results are the check, and step 2 adds it to
 `tests/kg/test_walk.py`: hidden nodes and edges in the graph, and the order of `ppr.order` from the array walk.
 

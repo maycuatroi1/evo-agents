@@ -20,6 +20,7 @@ from evo_agents.kg.buildfile.edge_ids import EdgeIds
 from evo_agents.kg.buildfile.provenance import Derivations, Provenance, Wheres
 from evo_agents.kg.buildfile.text import FileText, FileVectors
 from evo_agents.kg.graph.model import Clusters, stored_guards, within
+from evo_agents.kg.snapshot import walk as snapshot_walk
 from evo_agents.kg.snapshot.masks import label_read
 from evo_agents.kg.snapshot.rows import UNIT_KEYS, rows_clusters
 from evo_agents.kg.snapshot.text import TextReads
@@ -29,6 +30,7 @@ from evo_agents.schema.policy import audience_below
 ROWS_READ = 4096
 HELD = 64
 LINKS_HELD = 1 << 14
+SCOPES_HELD = snapshot_walk.SCOPES_HELD
 CHANGES = "changes"
 PATH_KINDS = ("File", "Document")
 SYMBOL = "Symbol"
@@ -164,6 +166,7 @@ class BuildFile:
         self.node_dep = self._array(np, "nodes.dep")
         self._sees, self._within, self._sights, self.links = _Held(), _Held(), _Held(), _Held(LINKS_HELD)
         self.counts = self._extra(layout.COUNTS) or {}
+        self._scopes, self._scoped_sights = _Held(SCOPES_HELD), _Held(SCOPES_HELD)
         self._made = threading.Lock()
         self._edge_ids: EdgeIds | None = None
         self._symbols: dict[str, list[int]] | None = None
@@ -186,6 +189,7 @@ class BuildFile:
         found.build, found.summary = build, MappingProxyType(dict(summary or {}))
         found.units, found.provenance = MappingProxyType(dict(units or {})), provenance or _NO_PROVENANCE
         found._fixed_bytes = None
+        found._scopes, found._scoped_sights = _Held(SCOPES_HELD), _Held(SCOPES_HELD)
         return found
 
     def heap(self) -> int:
@@ -194,7 +198,9 @@ class BuildFile:
             self._fixed_bytes = sum(heap_bytes(x, {id(self.core)}) for x in fixed)
         seen = {id(self.core), *map(id, fixed)}
         held = (self.text, self.vectors, self._edge_ids, self._symbols, self._sees, self._within, self.links)
-        sights = len(self._sights.found) * (self.core.node_count + 2 * self.core.edge_count)
+        sights = (len(self._sights.found) + len(self._scoped_sights.found)) * (
+            self.core.node_count + 2 * self.core.edge_count
+        ) + 2 * len(self._scopes.found) * self.core.node_count
         return self._fixed_bytes + sights + sum(heap_bytes(x, seen) for x in held)
 
     def _extra(self, name: str):
@@ -239,6 +245,39 @@ class BuildFile:
             )
 
         return self._sights.get((reader, _pair(seen), _pair(listed), hidden), made)
+
+    def scope_arrays(self, scope, store) -> tuple:
+        def made():
+            ids, repos = [], []
+            for at in range(0, self.core.node_count, ROWS_READ):
+                for row in self.core.node_rows(list(range(at, min(at + ROWS_READ, self.core.node_count)))):
+                    ids.append(row[0])
+                    repos.append(_props(row[3]).get("repo") if '"repo"' in row[3] else None)
+            return snapshot_walk.scope_arrays(scope, ids, repos)
+
+        return self._scopes.get((scope.sources, store.reader), made)
+
+    def scoped_sight(self, store, scope, seen: tuple[int, int] | None, listed: tuple[int, int] | None, hidden: bool):
+        import numpy as np
+
+        def made():
+            reader = store.reader
+            in_scope, held = self.scope_arrays(scope, store)
+            edge_scope = snapshot_walk.scope_edges(held, self._array(np, "edges.src"), self._array(np, "edges.dst"))
+            node_policy, edge_policy = self._array(np, "nodes.policy"), self._array(np, "edges.policy")
+            shown = np.frombuffer(self.within(reader, seen), dtype=np.uint8).astype(bool)
+            listable = np.frombuffer(self.within(reader, listed), dtype=np.uint8).astype(bool)
+            return self.core.sight(
+                nodes=shown[node_policy] & in_scope,
+                edges=shown[edge_policy] & edge_scope,
+                listed=listable[edge_policy],
+                by="element",
+                hide_deprecated_nodes=hidden,
+                hide_deprecated_edges=hidden,
+            )
+
+        key = (scope.sources, store.reader, _pair(seen), _pair(listed), hidden)
+        return self._scoped_sights.get(key, made)
 
     def kind_numbers(self, kinds) -> list[int]:
         import numpy as np
@@ -490,16 +529,18 @@ class FileView(TextReads):
         return self.file.review()
 
     def _walk_sight(self, visibility):
-        if visibility.scope is not None:
-            return None
-        if not visibility.sees_all and (
-            visibility.clearance is None
-            or self.reader != visibility.audience
-            or self.ceiling is None
-            or tuple(self.ceiling) != tuple(visibility.clearance)
-        ):
-            return None
+        scope = visibility.scope
+        if not visibility.sees_all:
+            if visibility.clearance is None or self.reader != visibility.audience:
+                return None
+            if self.ceiling is None:
+                if scope is None:
+                    return None
+            elif tuple(self.ceiling) != tuple(visibility.clearance):
+                return None
         seen = None if visibility.sees_all else tuple(visibility.clearance)
+        if scope is not None:
+            return self.file.scoped_sight(self, scope, seen, self.ceiling, not visibility.deprecated)
         return self.file.sight(self.reader, seen, self.ceiling, not visibility.deprecated)
 
     def walk_order(self, scored: list, walk, visibility) -> list[str] | None:
