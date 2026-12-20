@@ -3814,7 +3814,7 @@ sink, their changes and their ledgers: `merged` once its change merged, `kept` o
 says so, `rejected` for a proposal the owner rejected or one dropped as a repeat, `proposed` otherwise, and `open` with
 no proposal; it takes the first of kept, merged, proposed, reverted and rejected. A merged pull request that says it
 fixes it in a line of its own (`Fixes Curator finding #N`, not a mere mention) makes an open or proposed finding `fixed`
-(schema 0313, `evo_agents/hub/server/finding_fixes.py`); the finding lists such pull requests under `fixed_by` whatever
+(schema 0314, `evo_agents/hub/server/finding_fixes.py`); the finding lists such pull requests under `fixed_by` whatever
 its status; going back drops `finding_fixes` and `finding_fix_reads`. Kept, merged, rejected and fixed are closed. The
 prompt of a review run holds, for each lens of its night, the latest 5 findings of earlier nights with their status and
 proposals, and the proposals rejected in the last 30 days with the owner's note, as the run's owner reads them. The hub

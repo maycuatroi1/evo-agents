@@ -1,12 +1,12 @@
 """finding_fixes, finding_fix_reads: merged pull requests naming a Curator finding as fixed, each repo's last read.
 
-Revision ID: 0313 (revises 0312)."""
+Revision ID: 0314 (revises 0313)."""
 
 import sqlalchemy as sa
 from alembic import op
 
-revision = "0313"
-down_revision = "0312"
+revision = "0314"
+down_revision = "0313"
 branch_labels = None
 depends_on = None
 

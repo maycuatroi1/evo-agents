@@ -115,7 +115,8 @@ async def _default_view(conn: AsyncConnection, access: ProjectAccess, user: Prin
         return None
     rows = await repository.own_rows(conn, row.id, access.project_id, user.user_id)
     accounts = (await _accounts(conn, [row.id], rows))[row.id]
-    return _pool(access, row, accounts, user.login, agents=[], is_default=True, owner=user.login)
+    found = _pool(access, row, accounts, user.login, agents=[], is_default=True, owner=user.login)
+    return found.model_copy(update={"name": DEFAULT_PREFIX + user.login})
 
 
 async def _agent_views(conn: AsyncConnection, access: ProjectAccess) -> list[AccountPool]:

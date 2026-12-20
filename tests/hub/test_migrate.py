@@ -7456,17 +7456,51 @@ def test_0312_turns_each_account_policy_into_a_default_pool_once_and_going_back_
     assert pg.migrate_in_steps(hub_db) == ALL[ALL.index("0312") :]
 
 
-def test_0313_keeps_the_pull_requests_that_fix_a_finding_and_going_back_drops_them(hub_db):
+def _default_pool(owner: int, project: int, name: str):
+    return insert(hub_tables.account_pools).values(
+        project_id=project, name=name, owner_id=owner, created_by=owner, is_default=True
+    )
+
+
+def test_0313_names_each_default_pool_by_its_owners_login_and_keys_only_admin_pools_by_name(hub_db):
+    t, pools = hub_tables, hub_tables.account_pools
     move_to(hub_db, "0312")
-    assert not {"finding_fixes", "finding_fix_reads"} & tables(hub_db)
+    with live.connect(hub_db) as conn:
+        ids = seed(conn)
+        renamed = one(conn, insert(t.users).values(login="bob", github_id=2).returning(t.users.c.id))
+        conn.execute(_default_pool(renamed, ids["project"], "default:bob"))
+        conn.execute(update(t.users).where(t.users.c.id == renamed).values(login="bobby"))
+        newcomer = one(conn, insert(t.users).values(login="bob", github_id=3).returning(t.users.c.id))
+        conn.execute(insert(pools).values(project_id=ids["project"], name="Main", created_by=renamed))
+    with live.connect(hub_db) as conn, pytest.raises(errors.UniqueViolation):
+        conn.execute(_default_pool(newcomer, ids["project"], "default:BOB"))
+
     move_to(hub_db, "0313")
+    assert _index_named(hub_db, "account_pools_name_key")[0].endswith("WHERE (NOT is_default)")
+    names = select(pools.c.name).where(pools.c.is_default)
+    assert query(hub_db, names) == [("default:bobby",)]
+    with live.connect(hub_db) as conn:
+        conn.execute(_default_pool(newcomer, ids["project"], "default:bobby"))
+    with live.connect(hub_db) as conn, pytest.raises(errors.UniqueViolation):
+        conn.execute(insert(pools).values(project_id=ids["project"], name="MAIN", created_by=renamed))
+
+    move_to(hub_db, "0312", down=True)
+    assert "WHERE" not in _index_named(hub_db, "account_pools_name_key")[0]
+    assert sorted(query(hub_db, names)) == [("default:bob",), ("default:bobby",)]
+    assert pg.migrate_in_steps(hub_db) == ALL[ALL.index("0313") :]
+
+
+def test_0314_keeps_the_pull_requests_that_fix_a_finding_and_going_back_drops_them(hub_db):
+    move_to(hub_db, "0313")
+    assert not {"finding_fixes", "finding_fix_reads"} & tables(hub_db)
+    move_to(hub_db, "0314")
     assert {"id", "project_id", "finding_id", "repo", "number", "url", "merge_sha", "merged_at", "created_at"} == columns(
         hub_db, "finding_fixes"
     )
     assert {"project_id", "repo", "read_until", "read_at"} == columns(hub_db, "finding_fix_reads")
-    move_to(hub_db, "0312", down=True)
+    move_to(hub_db, "0313", down=True)
     assert not {"finding_fixes", "finding_fix_reads"} & tables(hub_db)
-    assert pg.migrate_in_steps(hub_db) == ALL[ALL.index("0313") :]
+    assert pg.migrate_in_steps(hub_db) == ALL[ALL.index("0314") :]
 
 
 VERSIONS = Path(hub_migrate.__file__).parent / "migrations" / "versions"
