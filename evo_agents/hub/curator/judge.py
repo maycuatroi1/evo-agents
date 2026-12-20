@@ -147,7 +147,11 @@ def curator_plan(draft: dict, *, plan_id: str, repo: str, branch: str, proposal_
         f"Made by the Curator of project {project} from proposal #{proposal_id}: it works on {branch} of {repo} "
         "alone, through a pull request, never on a default branch. When the change should not land (what a step "
         "measured says so, or its owner's decision says drop), end it with `evo-agents worker curator drop --reason "
-        "TEXT --note TEXT` instead of a commit that reverts it: the hub closes the change and opens no pull request."
+        "TEXT --note TEXT` instead of a commit that reverts it: the hub closes the change and opens no pull request. "
+        f"Once its pull request has merged, drop refuses it: merge the default branch into {branch} (`git fetch "
+        "origin && git merge --no-edit origin/HEAD`), revert the merge commit of the pull request there (`git revert "
+        "--no-edit -m 1 SHA`), report the step done, which pushes the branch, and run `evo-agents worker pull "
+        f"{repo} --step KEY`: the hub opens the revert's pull request."
     )
     context = body.get("context")
     body["context"] = note + (f"\n\n{context}" if isinstance(context, str) and context.strip() else "")

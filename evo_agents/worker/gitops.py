@@ -590,10 +590,28 @@ def conflict_notice(run_id: int, repo: str, conflict: PushConflict) -> dict:
     }
 
 
+MAINLINE_REFS = ("refs/remotes/origin/HEAD", *(f"refs/remotes/origin/{name}" for name in PROTECTED))
+
+
+async def committed_paths(cwd: Path, base: str) -> set[str]:
+    _, out, _ = await RunGit(cwd).arun("diff", "--name-only", "--no-renames", "-z", base, "HEAD", check=False)
+    return {path for path in out.split("\0") if path}
+
+
+async def mainline_fork(cwd: Path) -> str | None:
+    for ref in MAINLINE_REFS:
+        found = await merge_base(cwd, "HEAD", ref)
+        if found is not None:
+            return found
+    return None
+
+
 async def changed_paths(cwd: Path, base: str) -> list[str]:
-    _, committed, _ = await RunGit(cwd).arun("diff", "--name-only", "--no-renames", "-z", base, "HEAD", check=False)
+    found = await committed_paths(cwd, base)
+    fork = await mainline_fork(cwd)
+    if found and fork is not None and fork != base:
+        found &= await committed_paths(cwd, fork)
     _, status, _ = await RunGit(cwd).arun("status", "--porcelain=v1", "-z", "--untracked-files=all", "--no-renames")
-    found = {path for path in committed.split("\0") if path}
     for entry in status.split("\0"):
         if len(entry) > 3 and not excluded(entry[3:]):
             found.add(entry[3:])

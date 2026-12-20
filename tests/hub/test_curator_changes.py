@@ -1758,6 +1758,13 @@ def test_drop_refusals_say_why_and_change_nothing(world):
     opened = drop(world, run_id, reason=DROPPED)
     assert opened.status_code == 409 and "with pull request https://github.com/o/r/pull/3" in opened.json()["message"]
     assert one_change(world)["state"] == "pr_pending"
+    merge_sha = "3806105f9".ljust(40, "0")
+    sql(world.db, update(c).values(state="merged", merge_sha=merge_sha, merged_at=func.now()))
+    merged = drop(world, run_id, reason=DROPPED)
+    said = merged.json()["message"]
+    assert merged.status_code == 409 and "is merged with pull request https://github.com/o/r/pull/3" in said
+    assert f"Revert its merge commit {merge_sha}" in said and "`evo-agents worker pull" in said
+    assert one_change(world)["state"] == "merged"
     assert audit_targets(world, "curator.close") == []
 
 
