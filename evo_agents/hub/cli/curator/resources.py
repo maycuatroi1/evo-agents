@@ -86,7 +86,19 @@ PROPOSAL_KEYS = PROPOSAL_SUMMARY_KEYS + (
     "change",
     "probe",
 )
-FINDING_KEYS = ("id", "project", "run_id", "lens", "severity", "title", "body", "evidence", "created_at", "fix_of")
+FINDING_KEYS = (
+    "id",
+    "project",
+    "run_id",
+    "lens",
+    "severity",
+    "title",
+    "body",
+    "evidence",
+    "created_at",
+    "fix_of",
+    "fixed_by",
+)
 CHANGE_KEYS = (
     "id",
     "project",

@@ -1,0 +1,211 @@
+from __future__ import annotations
+
+import asyncio
+from datetime import UTC, datetime, timedelta
+
+import pytest
+
+from evo_agents.hub import jobs
+from evo_agents.hub.server import finding_fixes
+from evo_agents.hub.server.runs.service.earlier import finding_status
+from evo_agents.hub.worker import queue
+from tests.hub import pg
+
+
+def test_a_pull_request_names_curator_findings_in_the_forms_the_commits_use():
+    texts = [
+        "[Digital Worker] Curator findings #587/#588: an owner-ended run",
+        "Fixes Curator findings #527, #546, and #564.",
+        "Ops queue: one batch (Curator finding #563)",
+        "curator finding #12 & #13",
+    ]
+    assert finding_fixes.named(texts) == {12, 13, 527, 546, 563, 564, 587, 588}
+    assert finding_fixes.named(["SRS finding #3", "proposal #51, finding #99", "Judge finding F2", None]) == set()
+
+
+def test_only_a_pull_request_merged_into_the_default_branch_counts():
+    merged = {"merged_at": "2026-12-20T08:00:00Z", "base": {"ref": "main", "repo": {"default_branch": "main"}}}
+    assert finding_fixes.merged_into_default(merged)
+    assert not finding_fixes.merged_into_default({**merged, "merged_at": None})
+    assert not finding_fixes.merged_into_default({**merged, "base": {"ref": "release", "repo": merged["base"]["repo"]}})
+    assert finding_fixes.merged_into_default({**merged, "base": {"ref": "trunk"}}, "trunk")
+    assert not finding_fixes.merged_into_default({**merged, "base": {"ref": "trunk"}})
+
+
+def test_a_fix_moves_only_an_open_or_proposed_finding():
+    assert finding_status([], fixed=True) == "fixed"
+    assert finding_status(["proposed"], fixed=True) == "fixed"
+    for status in ("merged", "kept", "rejected", "reverted"):
+        assert finding_status([status], fixed=True) == status
+    assert finding_status([], fixed=False) == "open"
+
+
+def test_the_job_reads_merged_pull_requests_every_ten_minutes_one_pass_at_a_time():
+    periodic = {item.task.name: item for item in queue.periodic_registry.periodic_tasks.values()}
+    assert periodic[jobs.FINDING_FIXES].cron == "*/10 * * * *"
+    task = queue.tasks[jobs.FINDING_FIXES]
+    assert task.queueing_lock == task.lock == jobs.FINDING_FIXES == "curator.finding_fixes"
+
+
+def test_a_hub_without_a_github_app_reads_nothing():
+    assert asyncio.run(finding_fixes.read_fixes(None, None)) == {"repos": 0, "recorded": 0}
+
+
+if not pg.DSN:
+    pytest.skip(pg.SKIP_REASON, allow_module_level=True)
+
+import psycopg  # noqa: E402
+from sqlalchemy import insert, select  # noqa: E402
+from sqlalchemy.ext.asyncio import create_async_engine  # noqa: E402
+from sqlalchemy.pool import NullPool  # noqa: E402
+
+from evo_agents.hub.server.merge.service import pulls  # noqa: E402
+from evo_agents.hub.tables import core as tables  # noqa: E402
+from tests.hub.live import sql  # noqa: E402
+from tests.hub.test_history_runs import lab  # noqa: E402, F401 (lab is a fixture)
+from tests.hub.test_playbook import earlier_of, first_night  # noqa: E402
+from tests.hub.test_runs import PROJECT  # noqa: E402
+
+REPO = "northwind/lumen-app"
+MERGED_AT = "2026-12-20T08:00:00Z"
+
+
+def pull(number: int, title: str, *, body: str = "", base: str = "main", merged: bool = True, state: str = "closed"):
+    return {
+        "number": number,
+        "title": title,
+        "body": body,
+        "state": state,
+        "html_url": f"https://github.com/{REPO}/pull/{number}",
+        "merge_commit_sha": f"{number:040d}",
+        "merged_at": MERGED_AT if merged else None,
+        "updated_at": datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "base": {"ref": base, "repo": {"default_branch": "main"}},
+    }
+
+
+class FakeGitHub:
+    def __init__(self, listed: list[dict], commits: dict[int, list[str]]):
+        self.listed, self.commits, self.read = listed, commits, []
+
+    async def with_token(self, app, owner, repo, use, call):
+        assert (owner, repo, use) == ("northwind", "lumen-app", "merged")
+        return await call("token")
+
+    async def updated_pulls(self, app, token, owner, repo, since):
+        self.read.append(since)
+        return self.listed
+
+    async def pull_commits(self, app, token, owner, repo, number):
+        return [{"commit": {"message": message}} for message in self.commits.get(number, [])]
+
+
+def project_id_of(lab, name: str = PROJECT) -> int:
+    p = tables.projects
+    return sql(lab.db, select(p.c.id).where(p.c.name == name))[0][0]
+
+
+def other_project_finding(lab, like: dict) -> int:
+    p, f = tables.projects, tables.findings
+    copied = [c for c in p.c if c.name not in ("id", "name")]
+    (row,) = sql(lab.db, select(*copied).where(p.c.name == PROJECT))
+    values = {**dict(zip([c.name for c in copied], row, strict=True)), "name": "lumen-ops"}
+    other = sql(lab.db, insert(p).values(**values).returning(p.c.id))[0][0]
+    kept = ("run_id", "lens", "severity", "title", "evidence", "label")
+    (found,) = sql(lab.db, select(*(f.c[name] for name in kept)).where(f.c.id == like["id"]))
+    values = {**dict(zip(kept, found, strict=True)), "project_id": other}
+    return sql(lab.db, insert(f).values(**values).returning(f.c.id))[0][0]
+
+
+def read_twice(lab, fake: FakeGitHub, monkeypatch) -> list[dict]:
+    monkeypatch.setattr(pulls, "with_token", fake.with_token)
+    monkeypatch.setattr(pulls, "updated_pulls", fake.updated_pulls)
+    monkeypatch.setattr(pulls, "pull_commits", fake.pull_commits)
+
+    async def main():
+        engine = create_async_engine(
+            "postgresql+psycopg://",
+            poolclass=NullPool,
+            async_creator=lambda: psycopg.AsyncConnection.connect(lab.db.dsn),
+        )
+        try:
+            return [await finding_fixes.read_fixes(engine, object()), await finding_fixes.read_fixes(engine, object())]
+        finally:
+            await engine.dispose()
+
+    return asyncio.run(main())
+
+
+def test_a_merged_pull_request_naming_a_finding_moves_it_out_of_open_with_its_link(lab, monkeypatch):
+    first = first_night(lab)
+    closed, left = first["closed"], first["left"]
+    elsewhere = other_project_finding(lab, left)
+    project_id = project_id_of(lab)
+    r = tables.project_repos
+    sql(
+        lab.db,
+        insert(r).values(
+            project_id=project_id, name="lumen-app", origin=f"https://github.com/{REPO}.git", default_branch="main"
+        ),
+    )
+    unknown = elsewhere + 1000
+    fake = FakeGitHub(
+        [
+            pull(11, f"Curator finding #{left['id']}: shorter docs"),
+            pull(12, f"Curator finding #{left['id']} again", merged=False),
+            pull(13, f"Curator finding #{left['id']} on a branch", base="release"),
+            pull(14, f'Revert "Curator finding #{left["id"]}"'),
+            pull(15, "Mixed", body=f"Curator findings #{elsewhere}, #{unknown}"),
+            pull(16, "Prompt rules", body="no finding named"),
+            pull(17, f"Curator finding #{closed['id']}: pull first"),
+            pull(18, f"Curator finding #{left['id']} open", merged=False, state="open"),
+        ],
+        {16: [f"Keep the docs short (Curator finding #{left['id']})"]},
+    )
+    first_read, second_read = read_twice(lab, fake, monkeypatch)
+    assert first_read == {"repos": 1, "recorded": 0} and len(fake.read) == 1
+    assert second_read == {"repos": 1, "recorded": 3}
+    assert fake.read[0] < datetime.now(UTC) - finding_fixes.READ_OVERLAP + timedelta(seconds=5)
+
+    x = tables.finding_fixes
+    stored = sql(lab.db, select(x.c.project_id, x.c.finding_id, x.c.repo, x.c.number).order_by(x.c.id))
+    assert sorted(stored) == sorted(
+        [(project_id, left["id"], REPO, 11), (project_id, left["id"], REPO, 16), (project_id, closed["id"], REPO, 17)]
+    )
+
+    shown = {item["id"]: item for item in earlier_of(lab)["findings"]}
+    assert (shown[left["id"]]["status"], shown[left["id"]]["closed"]) == ("fixed", True)
+    assert [(fix["repo"], fix["number"], fix["url"]) for fix in shown[left["id"]]["fixed_by"]] == [
+        (REPO, 11, f"https://github.com/{REPO}/pull/11"),
+        (REPO, 16, f"https://github.com/{REPO}/pull/16"),
+    ]
+    assert shown[closed["id"]]["status"] == "rejected"
+    assert [fix["number"] for fix in shown[closed["id"]]["fixed_by"]] == [17]
+    assert earlier_of(lab, status="open")["findings"] == []
+    assert [item["id"] for item in earlier_of(lab, status="fixed")["findings"]] == [left["id"]]
+
+    listed = lab.client.get(f"/v1/projects/{PROJECT}/curator/findings", headers=lab.headers["owner"]).json()
+    by_id = {item["id"]: item for item in listed["findings"]}
+    assert [fix["number"] for fix in by_id[left["id"]]["fixed_by"]] == [11, 16]
+    one = lab.client.get(f"/v1/projects/{PROJECT}/curator/findings/{left['id']}", headers=lab.headers["owner"])
+    assert [fix["number"] for fix in one.json()["fixed_by"]] == [11, 16]
+
+
+def test_a_repo_read_once_records_nothing_of_the_pull_requests_merged_before(lab, monkeypatch):
+    first = first_night(lab)
+    left = first["left"]
+    r = tables.project_repos
+    sql(
+        lab.db,
+        insert(r).values(
+            project_id=project_id_of(lab),
+            name="lumen-app",
+            origin=f"https://github.com/{REPO}.git",
+            default_branch="main",
+        ),
+    )
+    fake = FakeGitHub([], {})
+    assert read_twice(lab, fake, monkeypatch) == [{"repos": 1, "recorded": 0}, {"repos": 1, "recorded": 0}]
+    assert len(fake.read) == 1
+    shown = {item["id"]: item for item in earlier_of(lab)["findings"]}
+    assert (shown[left["id"]]["status"], shown[left["id"]]["fixed_by"]) == ("open", [])

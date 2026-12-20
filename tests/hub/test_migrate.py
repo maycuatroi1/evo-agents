@@ -202,6 +202,7 @@ TABLES |= {"decision_rules"}
 TABLES |= {"rules", "rule_revisions", "rule_recurrences"}
 TABLES |= {"rule_loads"}
 TABLES |= {"project_notification_defaults"}
+TABLES |= {"finding_fixes", "finding_fix_reads"}
 ALL = revisions()
 HEAD = ALL[-1]
 INFO_TABLES = table("tables", column("table_schema", Text), column("table_name", Text), schema="information_schema")
@@ -7455,6 +7456,19 @@ def test_0312_turns_each_account_policy_into_a_default_pool_once_and_going_back_
     assert pg.migrate_in_steps(hub_db) == ALL[ALL.index("0312") :]
 
 
+def test_0313_keeps_the_pull_requests_that_fix_a_finding_and_going_back_drops_them(hub_db):
+    move_to(hub_db, "0312")
+    assert not {"finding_fixes", "finding_fix_reads"} & tables(hub_db)
+    move_to(hub_db, "0313")
+    assert {"id", "project_id", "finding_id", "repo", "number", "url", "merge_sha", "merged_at", "created_at"} == columns(
+        hub_db, "finding_fixes"
+    )
+    assert {"project_id", "repo", "read_until", "read_at"} == columns(hub_db, "finding_fix_reads")
+    move_to(hub_db, "0312", down=True)
+    assert not {"finding_fixes", "finding_fix_reads"} & tables(hub_db)
+    assert pg.migrate_in_steps(hub_db) == ALL[ALL.index("0313") :]
+
+
 VERSIONS = Path(hub_migrate.__file__).parent / "migrations" / "versions"
 EXPAND_ONLY_MARK = "EXPAND_ONLY_EXCEPTION"
 GRANDFATHERED = {"0063", "0072", "0176", "0194"}
@@ -7544,3 +7558,4 @@ def test_expand_only_allows_additions():
         '    op.add_column("t", sa.Column("d", sa.Text()))\n    op.create_table("n")\n'
     )
     assert _expand_only_breaks(ok) == []
+

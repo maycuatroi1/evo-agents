@@ -939,10 +939,21 @@ sync of the worker on duty, and its Runtime page the night's `runtime` and `harn
 The review runs remember the project two ways (`docs/hub.md`, "The Curator's memory").
 
 **Earlier nights.** For each lens of its night, the prompt shows the latest findings of earlier nights with what became
-of each (open, proposed, rejected, merged, kept or reverted, from its proposals, their changes and the ledger's
-outcome), and the proposals the owner rejected in the last 30 days with the note. A finding of the same lens like a
-closed one (kept, merged or rejected), whose evidence that one cited already, is refused: a closed finding comes back
-only with new evidence.
+of each (open, proposed, rejected, merged, kept, reverted or fixed, from its proposals, their changes, the ledger's
+outcome and the pull requests that fixed it), and the proposals the owner rejected in the last 30 days with the note. A
+finding of the same lens like a closed one (kept, merged, rejected or fixed), whose evidence that one cited already, is
+refused: a closed finding comes back only with new evidence.
+
+**Fixed by a pull request.** A pull request merged into the default branch of a GitHub repo of the project whose title,
+body or a commit names `Curator finding #N` (or `Curator findings #N, #M`) fixes finding N when N is a finding of that
+project. The job `curator.finding_fixes` reads, every 10 minutes with the merge App, the pull requests updated since its
+last read of each repo (`finding_fix_reads`) and records each fix (`finding_fixes`). A fix moves an open or proposed
+finding to `fixed`; a finding already merged, kept, reverted or rejected keeps its status. Either way the finding lists
+the pull requests (`fixed_by`) in `curator earlier`, `curator findings` and the MCP tool `curator_findings`. A pull
+request closed unmerged, merged into another branch, or whose title starts with `Revert`, a number of another project
+and an unknown number change nothing. The first read of a repo starts at that moment: pull requests merged before are
+not read. To read them later, set `finding_fix_reads.read_until` of the repo back to the time to read from; the next
+pass reads the pull requests updated since then, 300 at most a read.
 
 **The playbook.** Each project has a playbook of the Curator, entries of one lesson each with an id (`pb-N`), a lens or
 every lens, evidence and counters of helpful and harmful, as Agentic Context Engineering keeps one. It changes by deltas
@@ -957,6 +968,7 @@ by default) that none found helpful.
 evo-agents worker playbook add --lens cost --text "Count cache reads first" --evidence transcript:ID:40   # a review run's agent
 evo-agents hub curator playbook --project demo   # the live entries, the most helpful first
 evo-agents hub curator earlier --project demo    # earlier findings and what became of them
+evo-agents hub curator earlier --project demo --status fixed   # the findings a merged pull request fixed, with it
 ```
 
 **Promoting agents' memories.** An agent profile that is not its project's default keeps memories of its own and
@@ -1243,10 +1255,11 @@ evo-agents hub kg health --project demo
 | 0220 | the lens `agent_system`, the kind `agent_config`, `proposals.system_change`: the change of an agent or a graph a system's curator optimizes |
 | 0256 | `curator_evolve_runs`, `curator_evolve_candidates`, `curator_evolve_arm_cache`: the evolutions, their candidates and the cache of baseline arms; `curator_change_repos`: each repo of a change in several; `curator_playbook.until_proposal_id`, `prompt_exposures` and the actor of a delta |
 | 0257 | runs of kind `evolve`, `runs_active_evolve_key`: at most one active evolve run a project |
+| 0313 | `finding_fixes`, `finding_fix_reads`: the merged pull requests that name a finding as fixed, and each repo's last read |
 
 `docs/hub.md`, "Workers and runs", says what going back from each one does. The jobs are `hub.fire_schedules`,
-`curator.collect`, `curator.brief`, `curator.changes`, `curator.outcomes`, `curator.replay_suite` and
-`hub.analyze_facets` (`docs/hub.md`, "Worker and queue"); the probes take no job of their own: `hub.fire_schedules`
+`curator.collect`, `curator.brief`, `curator.changes`, `curator.outcomes`, `curator.finding_fixes`,
+`curator.replay_suite` and `hub.analyze_facets` (`docs/hub.md`, "Worker and queue"); the probes take no job of their own: `hub.fire_schedules`
 queues their runs and `curator.brief` sends their weekly report.
 
 ## What the Curator does not do

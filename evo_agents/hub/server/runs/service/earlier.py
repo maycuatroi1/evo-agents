@@ -9,6 +9,7 @@ import re
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
 from evo_agents.hub.curator import review
+from evo_agents.hub.server import finding_fixes
 from evo_agents.hub.server.base.unit_of_work import UnitOfWork
 from evo_agents.hub.server.forge.service.protection import need_reader
 from evo_agents.hub.server.plans.service import core as plan_service
@@ -16,6 +17,7 @@ from evo_agents.hub.server.project_registry.models.projects import ProjectAccess
 from evo_agents.hub.server.project_registry.service.access import project_access
 from evo_agents.hub.server.runs.models.earlier import (
     CLOSED,
+    FIXABLE,
     PER_LENS,
     PRECEDENCE,
     REJECTED_SHOWN,
@@ -24,6 +26,7 @@ from evo_agents.hub.server.runs.models.earlier import (
     EarlierFinding,
     EarlierProposal,
     EarlierView,
+    FixedBy,
     RejectedProposal,
 )
 from evo_agents.hub.server.runs.repository import earlier as repository
@@ -47,8 +50,9 @@ def proposal_status(state: str, change_state: str | None, merged_at, outcome: st
     return "proposed"
 
 
-def finding_status(statuses: list[str]) -> str:
-    return next((status for status in PRECEDENCE if status in statuses), "open")
+def finding_status(statuses: list[str], fixed: bool = False) -> str:
+    found = next((status for status in PRECEDENCE if status in statuses), "open")
+    return "fixed" if fixed and found in FIXABLE else found
 
 
 def texts_of(evidence) -> list[str]:
@@ -81,8 +85,8 @@ async def _proposals_of(
     return found
 
 
-def _view(row, proposals: list[EarlierProposal]) -> EarlierFinding:
-    status = finding_status([item.status for item in proposals])
+def _view(row, proposals: list[EarlierProposal], fixed_by: list[FixedBy]) -> EarlierFinding:
+    status = finding_status([item.status for item in proposals], bool(fixed_by))
     return EarlierFinding(
         id=row.id,
         run_id=row.run_id,
@@ -93,6 +97,7 @@ def _view(row, proposals: list[EarlierProposal]) -> EarlierFinding:
         status=status,
         closed=status in CLOSED,
         proposals=proposals,
+        fixed_by=fixed_by,
         evidence=texts_of(row.evidence),
     )
 
@@ -112,10 +117,12 @@ async def findings_of(
         for row in await repository.findings(conn, access.project_id, lenses)
         if through is not None and access.visible(row.label, through)
     ]
-    proposals = await _proposals_of(conn, access, through, [row.id for row in rows])
+    ids = [row.id for row in rows]
+    proposals = await _proposals_of(conn, access, through, ids)
+    fixes = await finding_fixes.fixes_of(conn, access.project_id, ids)
     found, per = [], {}
     for row in rows:
-        view = _view(row, proposals.get(row.id, []))
+        view = _view(row, proposals.get(row.id, []), fixes.get(row.id, []))
         if status is not None and view.status != status:
             continue
         if per_lens is not None:

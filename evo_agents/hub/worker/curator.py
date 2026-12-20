@@ -98,6 +98,17 @@ class CuratorOutcomes(Job):
         return await measure_outcomes(hub_engine(context))
 
 
+class FindingFixes(Job):
+    name = jobs.FINDING_FIXES
+    cron = "*/10 * * * *"
+    locked = True
+
+    async def run(self, context: JobContext, timestamp: int | None = None) -> dict:
+        from evo_agents.hub.server.finding_fixes import read_fixes
+
+        return await read_fixes(hub_engine(context), getattr(hub(context), "github_app", None))
+
+
 class ReadNightly(Job):
     name = jobs.READ_NIGHTLY
     cron = "* * * * *"

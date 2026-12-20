@@ -42,6 +42,7 @@ from evo_agents.hub.tables.areas import curator as tables_curator
 from evo_agents.hub.tables.areas import decisions as tables_decisions
 from evo_agents.hub.tables.areas import delivery as tables_delivery
 from evo_agents.hub.tables.areas import docs as tables_docs
+from evo_agents.hub.tables.areas import finding_fixes as tables_finding_fixes
 from evo_agents.hub.tables.areas import goals as tables_goals
 from evo_agents.hub.tables.areas import guard as tables_guard
 from evo_agents.hub.tables.areas import intake as tables_intake
@@ -698,6 +699,7 @@ findings = Table(
     Index("findings_run_idx", "run_id", "id"),
 )
 Index("findings_project_idx", findings.c.project_id, findings.c.id.desc())
+finding_fixes, finding_fix_reads = tables_finding_fixes.finding_fix_tables(metadata)
 
 proposals = Table(
     "proposals",

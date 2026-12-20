@@ -3810,16 +3810,18 @@ What the review runs of a project remember of it (schema 0060, `evo_agents/hub/s
 `evo_agents/hub/curator/playbook.py`, `evo_agents/hub/server/playbook/`).
 
 **Earlier nights.** A finding's status comes from the proposals that name it whose label the reader reads through the
-sink, their changes and their ledgers:
-`merged` once its change merged, `kept` or `reverted` once the ledger's outcome says so, `rejected` for a proposal the
-owner rejected or one dropped as a repeat, `proposed` otherwise, and `open` with no proposal; it takes the first of
-kept, merged, proposed, reverted and rejected. Kept, merged and rejected are closed. The prompt of a review run holds,
-for each lens of its night, the latest 5 findings of earlier nights with their status and proposals, and the proposals
-rejected in the last 30 days with the owner's note, as the run's owner reads them. The hub refuses a finding (409) of
-the same lens as a closed one whose title shares half its words with it, or whose evidence is the same, and which cited
-every piece of the new one's evidence already: the Reviewer cites evidence that one did not, or leaves it. `GET
-/v1/projects/{p}/curator/earlier` (reader), the MCP tool `curator_findings` and `evo-agents hub curator earlier` list
-the findings with their status, by lens and status, and the proposals rejected lately.
+sink, their changes and their ledgers: `merged` once its change merged, `kept` or `reverted` once the ledger's outcome
+says so, `rejected` for a proposal the owner rejected or one dropped as a repeat, `proposed` otherwise, and `open` with
+no proposal; it takes the first of kept, merged, proposed, reverted and rejected. A merged pull request that names it
+(`Curator finding #N`) makes an open or proposed finding `fixed` (schema 0313,
+`evo_agents/hub/server/finding_fixes.py`); the finding lists such pull requests under `fixed_by` whatever its status;
+going back drops `finding_fixes` and `finding_fix_reads`. Kept, merged, rejected and fixed are closed. The prompt of a
+review run holds, for each lens of its night, the latest 5 findings of earlier nights with their status and proposals,
+and the proposals rejected in the last 30 days with the owner's note, as the run's owner reads them. The hub refuses a
+finding (409) of the same lens as a closed one whose title shares half its words with it, or whose evidence is the same,
+and which cited every piece of the new one's evidence already: the Reviewer cites evidence that one did not, or leaves
+it. `GET /v1/projects/{p}/curator/earlier` (reader), the MCP tool `curator_findings` and `evo-agents hub curator
+earlier` list the findings with their status, by lens and status, and the proposals rejected lately.
 
 **The playbook.** Each project has a playbook of the Curator, as Agentic Context Engineering keeps one: entries, each
 with an id (`pb-N`), a lens or none (every lens), a lesson of at most 500 characters, its evidence and two counters,
@@ -5740,6 +5742,9 @@ once the transaction commits. Jobs:
   ago counted again, its outcome (keep, revert or unclear) added to its proposal's ledger, and a revert proposed when
   they got worse, with the version before of a global skill the hub released from it published again (The Curator's
   ledger, outcomes and circuit breaker, above).
+- `curator.finding_fixes`, every 10 minutes: the pull requests merged into the default branch of each GitHub repo of a
+  project with findings since the last read, each finding of the project they name (`Curator finding #N`) recorded as
+  fixed by them (The Curator's memory, above).
 - `hub.prune_digests`, daily at 04:23: deletes the session digests not pushed for 90 days.
 - `hub.prune_transcripts`, daily at 04:53: deletes the content of the session transcripts that got no part for
   `EVO_HUB_TRANSCRIPT_DAYS` days, keeping their rows marked deleted, and the blobs of kind `transcript` no part names
