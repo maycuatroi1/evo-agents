@@ -70,7 +70,8 @@ def _measure(project, access, sink, audience, graphs, found_set, current, candid
             questions, skipped = kg_health_eval.drop_stale(questions, kg_health_eval.GraphCommits(opened), project)
         questions = questions[:limit]
         if not questions:
-            return {"why": f"every {split} question names only files absent from the graph"}
+            why = f"every {split} question names only files absent from the graph"
+            return {"why": why, "skipped_stale": len(skipped)}
         session = HubSession(project, access.rules.policy, ceiling, sink, opened, graph, graphs[0])
 
         def asked(tuning):
@@ -127,5 +128,5 @@ async def measure(request: Request, project: ProjectName, body: MeasureBody, use
     except GraphUnavailable as e:
         return MeasureOut(**out, why=str(e))
     if "why" in measured:
-        return MeasureOut(**out, why=measured["why"])
+        return MeasureOut(**out, why=measured["why"], skipped_stale=measured.get("skipped_stale", 0))
     return MeasureOut(**{**out, **measured})
