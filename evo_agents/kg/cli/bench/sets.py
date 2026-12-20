@@ -102,7 +102,7 @@ class BenchRun(KgCommand):
         Arg(
             "--settings",
             metavar="FILE",
-            help="ask under these search settings (kg settings keys: semantic_weight, bm25_name, bm25_path, bm25_body, walk, entity_code, entity_words)",
+            help="ask under these search settings (kg settings keys: semantic_weight, bm25_name, bm25_path, bm25_body, walk, entity_code, entity_words, query_english)",
         ),
         Arg("--method", action="append", choices=ev.METHODS, help="method (repeatable; first is primary)"),
         Arg(

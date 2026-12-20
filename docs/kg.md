@@ -514,6 +514,14 @@ the build's in-RAM snapshot (`SnapshotView.search`: `evo_agents/kg/snapshot/text
   results and the order of the rest stay the search's own. On the 240 tune questions mapped to `main` this lifted hit@5
   from 0.725 to 0.796 (concept-code questions, Vietnamese for an English docstring, 0.294 to 0.627) at about 2 ms more a
   search (`terms` phase).
+- The setting `query_english` (`off` by default, or `append`) adds an English rendering to a query that holds a letter
+  outside ASCII (`evo_agents/kg/serve/english.py`). With `off`, `kg_search` answers as above and asks no model. With
+  `append`, the query is ranked as the original followed by its rendering, which the model of the project's `entities`
+  mapping writes (a `url` or `command` model, its key read from `key_env` in the hub's environment). The glossary terms
+  still come from the original. A rendering is cached by model and query (2048 entries, in memory) and a call is given
+  3 seconds (`TIMEOUT_SECONDS`): a failure, a timeout, a project without an `entities` model or an English query leaves
+  the query as it was. `evo-agents hub kg measure --settings` takes it like any key, so tune and holdout can be scored
+  with it on before it is set.
 - An entity node (one the entities step stated, docs/kg-strategies.md) never takes a document's place in `kg_search`
   or among the seeds of `kg_context` (`search.through_entities`): an entity the query matches puts up to three
   documents that mention it, through edges and nodes the sink may see, at its rank (those the search ranked itself
