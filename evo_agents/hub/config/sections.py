@@ -75,6 +75,7 @@ class WebLogin(Section):
     github_url: str
     github_api_url: str
     github_timeout: float
+    oauth_clients: tuple[tuple[str, str], ...]
 
     def missing(self) -> list[str]:
         variables = ("EVO_HUB_GITHUB_CLIENT_ID", "EVO_HUB_GITHUB_CLIENT_SECRET", "EVO_HUB_SESSION_SECRET")
