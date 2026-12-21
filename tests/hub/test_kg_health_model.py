@@ -644,6 +644,35 @@ def test_the_eval_reads_the_hubs_artifact_as_the_owner_through_the_hub_sink_and_
     assert read["audience"] == kg_health.audience_digest(heard) != first["audience"]
 
 
+def test_the_optimize_measure_sets_aside_tune_questions_whose_answer_files_left_the_graph(demo):
+    from evo_agents.hub.server.kg.service import optimize
+    from evo_agents.kg.eval.core import HOLDOUT, TUNE, Question, QuestionSet, split_of
+
+    live = sorted(graph_health.source_files(demo.project)["app"]["files"])[0]
+    ids = [f"q{n}" for n in range(60)]
+    tune_ids = [i for i in ids if split_of(i) == TUNE]
+    holdout_id = next(i for i in ids if split_of(i) == HOLDOUT)
+    stale_id, live_id = tune_ids[:2]
+    questions = [
+        Question(stale_id, "where is it", "where", None, "app", (("app", "removed/old.py"),)),
+        Question(live_id, Path(live).stem, "where", None, "app", (("app", live),)),
+        Question(holdout_id, Path(live).stem, "where", None, "app", (("app", live),)),
+    ]
+    graph = BuiltGraph(7, "sha", 1, demo.report.content_hash, 1, 1, NOW)
+    level = demo.project.policy.levels.index("internal")
+    access = SimpleNamespace(
+        max_level="internal",
+        rules=SimpleNamespace(
+            policy=demo.project.policy,
+            ceiling=lambda max_level, sink, audience=frozenset(): Label(level, 0, "U", audience),
+        ),
+    )
+    found = optimize._measure_graph(
+        "demo", access, "agent", [graph], (QuestionSet(questions, "demo", 1), "d"), 1.0, True, loaded=held(demo, 7)
+    )
+    assert {row["n"] for row in found["tuned"].values()} == {1}
+
+
 def artifact(demo, tmp_path: Path) -> Path:
     staged = tmp_path / "artifact.bin"
     staged.write_bytes(demo.report.content_hash.encode())

@@ -7475,8 +7475,9 @@ def test_0313_names_each_default_pool_by_its_owners_login_and_keys_only_admin_po
     with live.connect(hub_db) as conn, pytest.raises(errors.UniqueViolation):
         conn.execute(_default_pool(newcomer, ids["project"], "default:BOB"))
 
+    admin_only = f"({not_(column('is_default')).compile(dialect=postgresql.dialect())})"
     move_to(hub_db, "0313")
-    assert _index_named(hub_db, "account_pools_name_key")[0].endswith("WHERE (NOT is_default)")
+    assert _index_named(hub_db, "account_pools_name_key")[0].endswith(admin_only)
     names = select(pools.c.name).where(pools.c.is_default)
     assert query(hub_db, names) == [("default:bobby",)]
     with live.connect(hub_db) as conn:
@@ -7485,7 +7486,7 @@ def test_0313_names_each_default_pool_by_its_owners_login_and_keys_only_admin_po
         conn.execute(insert(pools).values(project_id=ids["project"], name="MAIN", created_by=renamed))
 
     move_to(hub_db, "0312", down=True)
-    assert "WHERE" not in _index_named(hub_db, "account_pools_name_key")[0]
+    assert _index_named(hub_db, "account_pools_name_key")[0].endswith("lower(name))")
     assert sorted(query(hub_db, names)) == [("default:bob",), ("default:bobby",)]
     assert pg.migrate_in_steps(hub_db) == ALL[ALL.index("0313") :]
 
@@ -7494,9 +7495,17 @@ def test_0314_keeps_the_pull_requests_that_fix_a_finding_and_going_back_drops_th
     move_to(hub_db, "0313")
     assert not {"finding_fixes", "finding_fix_reads"} & tables(hub_db)
     move_to(hub_db, "0314")
-    assert {"id", "project_id", "finding_id", "repo", "number", "url", "merge_sha", "merged_at", "created_at"} == columns(
-        hub_db, "finding_fixes"
-    )
+    assert {
+        "id",
+        "project_id",
+        "finding_id",
+        "repo",
+        "number",
+        "url",
+        "merge_sha",
+        "merged_at",
+        "created_at",
+    } == columns(hub_db, "finding_fixes")
     assert {"project_id", "repo", "read_until", "read_at"} == columns(hub_db, "finding_fix_reads")
     move_to(hub_db, "0313", down=True)
     assert not {"finding_fixes", "finding_fix_reads"} & tables(hub_db)

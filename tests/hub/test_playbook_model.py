@@ -89,7 +89,7 @@ def test_a_finding_takes_its_status_from_its_proposals_and_their_merged_changes(
     assert earlier.finding_status(["rejected", "proposed"]) == "proposed"
     assert earlier.finding_status(["rejected", "reverted"]) == "reverted"
     assert earlier.finding_status(["merged", "kept"]) == "kept"
-    assert earlier.CLOSED == ("rejected", "merged", "kept")
+    assert earlier.CLOSED == ("rejected", "merged", "kept", "fixed")
     assert earlier.similar("The push to origin is rejected", "Push to origin rejected")
     assert not earlier.similar("The push to origin is rejected", "Tests flake on the queue")
     assert not earlier.similar("", "anything")

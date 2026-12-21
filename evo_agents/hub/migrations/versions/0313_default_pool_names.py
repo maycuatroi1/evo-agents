@@ -29,11 +29,15 @@ def upgrade() -> None:
     op.drop_index(NAME_KEY, table_name=POOLS)
     _rename_defaults()
     op.create_index(
-        NAME_KEY, POOLS, ["project_id", sa.text("lower(name)")], unique=True, postgresql_where=sa.text("NOT is_default")
+        NAME_KEY,
+        POOLS,
+        ["project_id", sa.func.lower(col("name"))],
+        unique=True,
+        postgresql_where=sa.not_(col("is_default")),
     )
 
 
 def downgrade() -> None:
     op.drop_index(NAME_KEY, table_name=POOLS)
     _rename_defaults()
-    op.create_index(NAME_KEY, POOLS, ["project_id", sa.text("lower(name)")], unique=True)
+    op.create_index(NAME_KEY, POOLS, ["project_id", sa.func.lower(col("name"))], unique=True)

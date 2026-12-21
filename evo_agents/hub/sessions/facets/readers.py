@@ -60,6 +60,7 @@ class FacetReader(ABC):
 
     def add(self, line, file: str = MAIN, number: int = 0) -> None:
         if isinstance(line, dict):
+            self.tally.kg.root(line.get("cwd") or self.part(line, "payload").get("cwd"))
             self.read(line, file, number)
 
     @abstractmethod

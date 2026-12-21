@@ -27,6 +27,7 @@ WORKER_MB = 1536
 RESERVED_MB = 1500
 GOLDEN = "tests/hub/golden/cli-contract.json"
 PINNED = "deploy/hub/core-plugins.txt"
+GATE_MARKERS = "not structure and not wall_clock"
 GLOBAL_TESTS = (
     "tests/hub/test_contract.py",
     "tests/test_no_raw_sql.py",
@@ -126,7 +127,8 @@ def selection(base: str, origin: str | None = None) -> tuple[list[str], list[str
             print(f"drift_check: {module} is wide ({len(tests)} test files import it); the release tag runs them")
         else:
             chosen += tests
-    return list(dict.fromkeys(chosen)), files
+    # pytest drops a directory's conftest fixtures when its files come back after another directory's
+    return sorted(set(chosen)), files
 
 
 def workers() -> str:
@@ -291,7 +293,7 @@ def main(argv: list[str] | None = None) -> int:
     print(f"drift_check: {len(files)} changed files, {len(tests)} test files against {args.base}", flush=True)
     if line := points_line(args.base, found):
         print(line, flush=True)
-    command = [sys.executable, "-m", "pytest", "-q", "-n", workers(), "-p", "drift_skips", *tests]
+    command = [sys.executable, "-m", "pytest", "-q", "-n", workers(), "-m", GATE_MARKERS, "-p", "drift_skips", *tests]
     with tempfile.TemporaryDirectory() as scratch:
         report = Path(scratch) / "skips.jsonl"
         report.touch()

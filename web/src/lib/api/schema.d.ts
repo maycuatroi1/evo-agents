@@ -34471,6 +34471,12 @@ export interface components {
             /** Questions */
             questions: number;
             /**
+             * Skipped Stale
+             * @description tune questions left out because no answer file is in the graph
+             * @default 0
+             */
+            skipped_stale: number;
+            /**
              * Current
              * @description the figures with the project's settings (n, hit@5, tokens per hit, p95)
              */
