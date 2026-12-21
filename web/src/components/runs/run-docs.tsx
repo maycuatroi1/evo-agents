@@ -6,13 +6,15 @@ import { type ReactNode, useCallback, useRef, useState } from "react";
 
 import { InFrame } from "@/components/data/data-card";
 import { OpenDocContext } from "@/components/data/doc-buttons";
-import { DocPanel } from "@/components/data/doc-panel";
+import { DocPanel, type DocHistory } from "@/components/data/doc-panel";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import { browserApi } from "@/lib/api/browser";
+import { isApiError } from "@/lib/api/errors";
 import { type DocVersion, mergeVersions, runDocVersionsQuery } from "@/lib/doc-versions";
 import type { ApiSource } from "@/lib/queries";
 
 const REFRESH_MS = 3000;
+const DENIED_KINDS: readonly string[] = ["unauthorized", "forbidden", "not_found"];
 
 export function RunDocs({
   project,
@@ -54,10 +56,9 @@ export function RunDocs({
           data-testid="run-doc-sheet"
         >
           <SheetTitle className="sr-only">{t("sheet")}</SheetTitle>
-          <SheetDescription className="sr-only">{t("sheetBody", { name: doc ?? "", title })}</SheetDescription>
           <InFrame>
             {doc !== null ? (
-              <RunDocPanel key={doc} api={api} project={project} runIds={runIds} live={live} name={doc} onClose={() => setDoc(null)} />
+              <RunDocPanel key={doc} api={api} project={project} runIds={runIds} live={live} name={doc} title={title} onClose={() => setDoc(null)} />
             ) : null}
           </InFrame>
         </SheetContent>
@@ -72,6 +73,7 @@ function RunDocPanel({
   runIds,
   live,
   name,
+  title,
   onClose,
 }: {
   api: ApiSource;
@@ -79,12 +81,26 @@ function RunDocPanel({
   runIds: readonly number[];
   live: boolean;
   name: string;
+  title: string;
   onClose: () => void;
 }) {
   const t = useTranslations("chats.doc");
   const lists = useQueries({ queries: runIds.map((runId) => runDocVersionsQuery(api, project, runId, name, live ? REFRESH_MS : false)) });
-  const versions = mergeVersions(...lists.map((list) => list.data ?? []));
+  const denied = lists.map((list) => list.isError && isApiError(list.error) && DENIED_KINDS.includes(list.error.kind));
+  const failed = lists.map((list, index) => list.isError && !denied[index]);
+  const versions = mergeVersions(...lists.map((list, index) => (denied[index] ? [] : (list.data ?? []))));
+  const state: DocHistory["state"] = failed.includes(true) ? (versions.length > 0 ? "partial" : "failed") : versions.length === 0 && denied.includes(true) ? "denied" : "complete";
+  const history: DocHistory = {
+    state,
+    retrying: lists.some((list, index) => failed[index] && list.isFetching),
+    retry: () => lists.forEach((list, index) => (failed[index] ? void list.refetch() : undefined)),
+  };
   const authorOf = (version: DocVersion) =>
     version.author === null ? t("byAgent") : version.author.kind === "agent" ? version.author.name : (version.author.login ?? version.author.name);
-  return <DocPanel name={name} versions={versions} pending={lists.some((list) => list.isPending)} authorOf={authorOf} onClose={onClose} className="h-full" />;
+  return (
+    <>
+      <SheetDescription className="sr-only">{state === "denied" ? t("sheet") : t("sheetBody", { name, title })}</SheetDescription>
+      <DocPanel name={name} versions={versions} pending={lists.some((list) => list.isPending)} history={history} authorOf={authorOf} onClose={onClose} className="h-full" />
+    </>
+  );
 }

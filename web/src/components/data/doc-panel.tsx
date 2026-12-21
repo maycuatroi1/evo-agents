@@ -34,12 +34,23 @@ function useDocText(version: DocVersion | null) {
   });
 }
 
+export type DocHistory = { state: "complete" | "partial" | "failed" | "denied"; retrying: boolean; retry: () => void };
+
+function RetryButton({ history, label }: { history: DocHistory | undefined; label: string }) {
+  return (
+    <Button type="button" variant="link" size="sm" className="h-auto px-0" disabled={history?.retrying} onClick={history?.retry} data-testid="doc-history-retry">
+      {label}
+    </Button>
+  );
+}
+
 export type DocMode = "read" | "tracked" | "lines";
 
 export function DocPanel({
   name,
   versions,
   pending = false,
+  history,
   authorOf,
   onClose,
   className,
@@ -47,11 +58,13 @@ export function DocPanel({
   name: string;
   versions: readonly DocVersion[];
   pending?: boolean;
+  history?: DocHistory;
   authorOf: (version: DocVersion) => string;
   onClose: () => void;
   className?: string;
 }) {
   const t = useTranslations("chats.doc");
+  const incomplete = history?.state === "partial";
   const latest = versions.at(-1) ?? null;
   const latestKey = latest?.key ?? null;
   const markdown = textKind(latest?.file ?? { name, media_type: "" }) === "markdown";
@@ -60,11 +73,12 @@ export function DocPanel({
   const [shownKey, setShownKey] = useState<string | null>(null);
   const [baseKey, setBaseKey] = useState<string | null>(null);
   const [picked, setPicked] = useState<DocMode | null>(null);
+  const [compared, setCompared] = useState(false);
   const [reloaded, setReloaded] = useState(false);
   const [seenLatest, setSeenLatest] = useState<string | null>(latestKey);
   if (latestKey !== seenLatest) {
     setSeenLatest(latestKey);
-    if (latestKey !== null && seenLatest !== null && versions.some((version) => version.key === seenLatest)) {
+    if (!incomplete && latestKey !== null && seenLatest !== null && versions.some((version) => version.key === seenLatest)) {
       const viewing = shownKey ?? seenLatest;
       setBaseKey(viewing !== latestKey ? viewing : (versions.at(-2)?.key ?? null));
       setShownKey(null);
@@ -77,7 +91,9 @@ export function DocPanel({
   const shown = shownIndex >= 0 ? versions[shownIndex] : latest;
   const earlier = versions.slice(0, shownIndex >= 0 ? shownIndex : Math.max(versions.length - 1, 0));
   const base = earlier.find((version) => version.key === baseKey) ?? earlier.at(-1) ?? null;
-  let mode: DocMode = picked ?? (earlier.length > 0 ? changeMode : "read");
+  const complete = earlier.length > 0 && !incomplete;
+  if (complete && !pending && !compared) setCompared(true);
+  let mode: DocMode = picked ?? (earlier.length > 0 && (complete || compared) ? changeMode : "read");
   if (mode === "tracked" && !markdown) mode = "lines";
   if (base === null) mode = "read";
 
@@ -103,6 +119,8 @@ export function DocPanel({
     panel.current?.focus();
   }, []);
 
+  const hidden = history?.state === "denied" && !shown;
+  const heading = hidden ? t("sheet") : name;
   const label = (version: DocVersion, index: number) => t("version", { number: index + 1, author: authorOf(version), at: new Date(version.at) });
   const modes: { value: DocMode; label: string; testId: string }[] = [{ value: "read", label: t("read"), testId: "doc-mode-read" }];
   if (earlier.length > 0) {
@@ -117,13 +135,13 @@ export function DocPanel({
       aria-labelledby="doc-title"
       className={cn("flex min-h-0 flex-col overflow-hidden outline-none", className)}
       data-testid="doc-panel"
-      data-doc={name}
+      data-doc={hidden ? undefined : name}
       data-mode={shown ? mode : undefined}
     >
       <header className="flex items-center gap-2 border-b px-4 py-2.5">
         <FileText className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-        <h2 id="doc-title" className="min-w-0 flex-1 truncate text-sm font-semibold" title={name}>
-          {name}
+        <h2 id="doc-title" className="min-w-0 flex-1 truncate text-sm font-semibold" title={heading}>
+          {heading}
         </h2>
         <Button type="button" variant="ghost" size="icon-sm" aria-label={t("close")} onClick={onClose} data-testid="doc-close">
           <X aria-hidden="true" />
@@ -170,17 +188,29 @@ export function DocPanel({
           ) : null}
         </div>
       ) : null}
+      {incomplete ? (
+        <p role="status" className="flex flex-wrap items-center gap-x-2 gap-y-1 border-b px-4 py-1.5 text-xs text-danger" data-testid="doc-history-partial">
+          <span className="min-w-0 flex-1">{t("historyPartial")}</span>
+          <RetryButton history={history} label={t("retry")} />
+        </p>
+      ) : null}
       <p role="status" aria-live="polite" className={cn("border-b bg-brand-soft px-4 py-1.5 text-xs", !reloaded && "sr-only")} data-testid="doc-reloaded">
         {reloaded && latest ? t("reloaded", { author: authorOf(latest) }) : ""}
       </p>
-      <div className="min-h-0 flex-1 overflow-auto bg-card" tabIndex={0} role="region" aria-label={t("bodyLabel", { name })} data-testid="doc-body">
+      <div className="min-h-0 flex-1 overflow-auto bg-card" tabIndex={0} role="region" aria-label={t("bodyLabel", { name: heading })} data-testid="doc-body">
         {!shown ? (
           pending ? (
             <p role="status" className="p-4 text-sm text-muted-foreground">
               {t("loading")}
             </p>
+          ) : history?.state === "failed" ? (
+            <p role="alert" className="p-4 text-sm text-muted-foreground" data-testid="doc-history-failed">
+              {t("historyFailed")} <RetryButton history={history} label={t("retry")} />
+            </p>
           ) : (
-            <p className="p-4 text-sm text-muted-foreground">{t("gone")}</p>
+            <p className="p-4 text-sm text-muted-foreground" data-testid={hidden ? "doc-denied" : undefined}>
+              {hidden ? t("historyDenied") : t("gone")}
+            </p>
           )
         ) : tooBig ? (
           <p className="p-4 text-sm text-muted-foreground" data-testid="doc-too-big">
