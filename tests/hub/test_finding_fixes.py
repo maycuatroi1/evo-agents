@@ -379,7 +379,7 @@ def read_listing(lab, monkeypatch, listed: list[dict], *, fail_page: int | None 
 )
 def test_a_repo_is_counted_read_in_full_or_over_the_page_cap_and_the_cursor_follows(lab, monkeypatch, count, capped):
     first_night(lab)
-    project_id = watch_repo(lab)
+    watch_repo(lab)
     listed = [pull(number, "Busy repo", merged=False, state="open") for number in range(1000, 1000 + count)]
     first, second, third = read_listing(lab, monkeypatch, listed)
     assert first == outcome(cursor_initialised=1)
@@ -405,7 +405,7 @@ def test_a_capped_read_leaves_the_cursor_and_a_full_read_moves_it(lab, monkeypat
 
 def test_pull_requests_updated_at_the_same_instant_are_all_read_once(lab, monkeypatch):
     left = first_night(lab)["left"]
-    project_id = watch_repo(lab)
+    watch_repo(lab)
     same = datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
     listed = [{**pull(number, "Same", merged=False, state="open"), "updated_at": same} for number in range(1000, 1250)]
     listed.append({**pull(1250, "Fix", body=f"Fixes Curator finding #{left['id']}"), "updated_at": same})
