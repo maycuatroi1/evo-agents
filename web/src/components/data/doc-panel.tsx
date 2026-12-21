@@ -34,7 +34,7 @@ function useDocText(version: DocVersion | null) {
   });
 }
 
-export type DocHistory = { state: "complete" | "partial" | "failed" | "denied"; retrying: boolean; retry: () => void };
+export type DocHistory = { state: "complete" | "partial" | "failed" | "denied"; hidden: boolean; retrying: boolean; retry: () => void };
 
 function RetryButton({ history, label }: { history: DocHistory | undefined; label: string }) {
   return (
@@ -119,7 +119,7 @@ export function DocPanel({
     panel.current?.focus();
   }, []);
 
-  const hidden = history?.state === "denied" && !shown;
+  const hidden = history?.hidden === true && !shown;
   const heading = hidden ? t("sheet") : name;
   const label = (version: DocVersion, index: number) => t("version", { number: index + 1, author: authorOf(version), at: new Date(version.at) });
   const modes: { value: DocMode; label: string; testId: string }[] = [{ value: "read", label: t("read"), testId: "doc-mode-read" }];

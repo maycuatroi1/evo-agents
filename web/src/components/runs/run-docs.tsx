@@ -1,6 +1,6 @@
 "use client";
 
-import { useQueries } from "@tanstack/react-query";
+import { type Query, useQueries, useQueryClient } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
 import { type ReactNode, useCallback, useRef, useState } from "react";
 
@@ -15,6 +15,8 @@ import type { ApiSource } from "@/lib/queries";
 
 const REFRESH_MS = 3000;
 const DENIED_KINDS: readonly string[] = ["unauthorized", "forbidden", "not_found"];
+// A denied read keeps the data cached before it; that data stays hidden until a read succeeds after the denial.
+const deniedAt = new WeakMap<Query, number>();
 
 export function RunDocs({
   project,
@@ -85,21 +87,32 @@ function RunDocPanel({
   onClose: () => void;
 }) {
   const t = useTranslations("chats.doc");
-  const lists = useQueries({ queries: runIds.map((runId) => runDocVersionsQuery(api, project, runId, name, live ? REFRESH_MS : false)) });
-  const denied = lists.map((list) => list.isError && isApiError(list.error) && DENIED_KINDS.includes(list.error.kind));
-  const failed = lists.map((list, index) => list.isError && !denied[index]);
-  const versions = mergeVersions(...lists.map((list, index) => (denied[index] ? [] : (list.data ?? []))));
-  const state: DocHistory["state"] = failed.includes(true) ? (versions.length > 0 ? "partial" : "failed") : versions.length === 0 && denied.includes(true) ? "denied" : "complete";
+  const client = useQueryClient();
+  const queries = runIds.map((runId) => runDocVersionsQuery(api, project, runId, name, live ? REFRESH_MS : false));
+  const lists = useQueries({ queries });
+  const sources = lists.map((list, index) => {
+    const query = client.getQueryCache().find({ queryKey: queries[index].queryKey, exact: true });
+    const denied = list.isError && isApiError(list.error) && DENIED_KINDS.includes(list.error.kind);
+    if (denied && query) deniedAt.set(query, Math.max(deniedAt.get(query) ?? 0, list.errorUpdatedAt));
+    const since = query ? deniedAt.get(query) : undefined;
+    const revoked = denied || (since !== undefined && list.dataUpdatedAt <= since);
+    return { revoked, failed: list.isError && !denied, versions: revoked ? [] : (list.data ?? []) };
+  });
+  const versions = mergeVersions(...sources.map((source) => source.versions));
+  const failed = sources.some((source) => source.failed);
+  const hidden = versions.length === 0 && sources.some((source) => source.revoked);
+  const state: DocHistory["state"] = failed ? (versions.length > 0 ? "partial" : "failed") : hidden ? "denied" : "complete";
   const history: DocHistory = {
     state,
-    retrying: lists.some((list, index) => failed[index] && list.isFetching),
-    retry: () => lists.forEach((list, index) => (failed[index] ? void list.refetch() : undefined)),
+    hidden,
+    retrying: lists.some((list, index) => sources[index].failed && list.isFetching),
+    retry: () => lists.forEach((list, index) => (sources[index].failed ? void list.refetch() : undefined)),
   };
   const authorOf = (version: DocVersion) =>
     version.author === null ? t("byAgent") : version.author.kind === "agent" ? version.author.name : (version.author.login ?? version.author.name);
   return (
     <>
-      <SheetDescription className="sr-only">{state === "denied" ? t("sheet") : t("sheetBody", { name, title })}</SheetDescription>
+      <SheetDescription className="sr-only">{hidden ? t("sheet") : t("sheetBody", { name, title })}</SheetDescription>
       <DocPanel name={name} versions={versions} pending={lists.some((list) => list.isPending)} history={history} authorOf={authorOf} onClose={onClose} className="h-full" />
     </>
   );

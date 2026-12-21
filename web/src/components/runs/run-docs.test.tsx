@@ -259,6 +259,85 @@ describe.each(LOCALES)("the document panel of a run in %s", (locale, messages) =
     expect(screen.getByTestId("doc-text")).toHaveTextContent("replicas: 2");
   });
 
+  const reopen = async () => {
+    fireEvent.click(screen.getByTestId("doc-close"));
+    await waitFor(() => expect(screen.queryByTestId("doc-panel")).toBeNull());
+    fireEvent.click(screen.getByText("open"));
+    await screen.findByTestId("doc-panel");
+  };
+
+  const retryWhenIdle = async () => {
+    const retry = await screen.findByTestId("doc-history-retry", {}, SLOW);
+    await waitFor(() => expect(retry).not.toBeDisabled(), SLOW);
+    fireEvent.click(retry);
+  };
+
+  it.each([401, 403, 404])("keeps a source's cached versions hidden through failed reads after a %i, reopened too, until a read succeeds", async (status) => {
+    replies = { 41: [ok(V1)], 44: [ok(V3), down(status), down(status), down(503), down(503), down(503), down(503), ok(V3)] };
+    const { client } = await mount(locale, messages);
+    await waitFor(() => expect(within(screen.getByTestId("doc-version")).getAllByRole("option")).toHaveLength(2));
+    await refetch(client, 44);
+    await waitFor(() => expect(within(screen.getByTestId("doc-version")).getAllByRole("option")).toHaveLength(1));
+    await refetch(client, 44);
+    await screen.findByTestId("doc-history-partial", {}, SLOW);
+    expect(within(screen.getByTestId("doc-version")).getAllByRole("option")).toHaveLength(1);
+    expect(screen.getByTestId("doc-text")).toHaveTextContent("replicas: 2");
+    expect(screen.getByTestId("doc-panel")).not.toHaveTextContent("replicas: 4");
+    await reopen();
+    await screen.findByTestId("doc-history-partial", {}, SLOW);
+    expect(within(screen.getByTestId("doc-version")).getAllByRole("option")).toHaveLength(1);
+    expect(await screen.findByTestId("doc-text")).toHaveTextContent("replicas: 2");
+    expect(screen.getByTestId("doc-panel")).toHaveAttribute("data-doc", "deploy.yaml");
+    expect(screen.getByTestId("doc-panel")).not.toHaveTextContent("replicas: 4");
+    await retryWhenIdle();
+    await waitFor(() => expect(within(screen.getByTestId("doc-version")).getAllByRole("option")).toHaveLength(2), SLOW);
+    expect(screen.queryByTestId("doc-history-partial")).toBeNull();
+  });
+
+  it("names neither the document nor the run when one source is denied and the other fails, reopened too, and retries the failed one", async () => {
+    replies = { 41: [ok(V1), down(403)], 44: [down(503), down(503), down(503), down(503), ok(V3)] };
+    const { client } = await mount(locale, messages);
+    await screen.findByTestId("doc-history-partial", {}, SLOW);
+    await refetch(client, 41);
+    const check = async () => {
+      const notice = await screen.findByTestId("doc-history-failed", {}, SLOW);
+      expect(notice).toHaveTextContent(doc.historyFailed);
+      const panel = screen.getByTestId("doc-panel");
+      expect(panel).not.toHaveAttribute("data-doc");
+      expect(within(panel).getByRole("heading")).toHaveTextContent(doc.sheet);
+      expect(panel).not.toHaveTextContent(/deploy\.yaml|replicas/);
+      expect(screen.getByTestId("doc-body")).toHaveAttribute("aria-label", expect.not.stringContaining("deploy.yaml"));
+      expect(screen.getByTestId("run-doc-sheet")).not.toHaveTextContent(/deploy\.yaml|Run/);
+      expect(screen.queryByTestId("doc-version")).toBeNull();
+    };
+    await check();
+    await reopen();
+    await check();
+    const before = seen[41];
+    await retryWhenIdle();
+    expect(await screen.findByTestId("doc-text", {}, SLOW)).toHaveTextContent("replicas: 4");
+    expect(seen[41]).toBe(before);
+    expect(within(screen.getByTestId("doc-version")).getAllByRole("option")).toHaveLength(1);
+    expect(screen.getByTestId("doc-panel")).toHaveAttribute("data-doc", "deploy.yaml");
+    expect(screen.getByTestId("doc-panel")).not.toHaveTextContent("replicas: 2");
+    expect(screen.queryByTestId("doc-history-failed")).toBeNull();
+  });
+
+  it("drops a comparison whose earlier version came from a source that is denied, through later failed reads", async () => {
+    const W = version(4, 44, 1, "replicas: 9\n");
+    replies = { 41: [ok(V2)], 44: [ok(W), down(403), down(403), down(503)] };
+    const { client } = await mount(locale, messages);
+    await screen.findByTestId("doc-diff");
+    await refetch(client, 44);
+    await waitFor(() => expect(screen.queryByTestId("doc-diff")).toBeNull());
+    await refetch(client, 44);
+    await screen.findByTestId("doc-history-partial", {}, SLOW);
+    expect(screen.queryByTestId("doc-diff")).toBeNull();
+    expect(screen.getByTestId("doc-panel")).toHaveAttribute("data-mode", "read");
+    expect(await screen.findByTestId("doc-text")).toHaveTextContent("replicas: 3");
+    expect(screen.getByTestId("doc-panel")).not.toHaveTextContent("replicas: 9");
+  });
+
   it("carries no failure or version over to another run", async () => {
     replies = { 41: [down(503)], 44: [down(503)], 51: [ok(V3)], 54: [EMPTY] };
     const { rerun } = await mount(locale, messages);
