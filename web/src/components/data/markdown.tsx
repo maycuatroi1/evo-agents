@@ -50,11 +50,13 @@ const ALLOWED = [
 const MENTION_ALLOWED = [...ALLOWED, "span"];
 
 const SAFE_LINK = /^(https?:|mailto:|#)/i;
+const HUB_PATH = /^\/(?![/\\\t\n\r])/;
+const LINK_CLASS = "font-medium text-brand underline underline-offset-4 hover:no-underline";
 
 function safeHref(href: string | undefined): string | null {
   if (!href) return null;
   const cleaned = defaultUrlTransform(href);
-  return cleaned && SAFE_LINK.test(cleaned) ? cleaned : null;
+  return cleaned && (SAFE_LINK.test(cleaned) || HUB_PATH.test(cleaned)) ? cleaned : null;
 }
 
 type Props<T extends keyof JSX.IntrinsicElements> = ComponentPropsWithoutRef<T> & { node?: unknown };
@@ -76,12 +78,19 @@ function MarkdownLink({ node: _node, href, children, className, ...props }: Prop
       </span>
     );
   }
+  if (HUB_PATH.test(target)) {
+    return (
+      <Link href={target as Route} className={cn(LINK_CLASS, className)} {...props}>
+        {children}
+      </Link>
+    );
+  }
   const external = /^https?:/i.test(target);
   return (
     <a
       {...props}
       href={target}
-      className={cn("font-medium text-brand underline underline-offset-4 hover:no-underline", className)}
+      className={cn(LINK_CLASS, className)}
       {...(external ? { rel: "noopener noreferrer nofollow", target: "_blank" } : {})}
     >
       {children}
