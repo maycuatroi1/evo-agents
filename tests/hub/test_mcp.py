@@ -21,7 +21,7 @@ import pytest
 from evo_agents import __version__
 from evo_agents.hub.client import Credentials, HubError, NotSignedIn, Unreachable
 from evo_agents.hub.mcp import tools as mcp_tools
-from evo_agents.hub.mcp.proxy import McpClient, Proxy, hub_project
+from evo_agents.hub.mcp.proxy import McpClient, Proxy, hub_project, routing_headers
 from evo_agents.kg.serve import core as serve
 from evo_agents.kg.sessions import READ_META
 from tests.hub import live, pg
@@ -1175,6 +1175,102 @@ def test_results_over_cap_chars_are_cut_and_kg_more_continues_them_for_their_own
     assert rest.startswith(text[: text.index("\n[truncated:")]) and rest.count("word") == 400
 
 
+ID_ADDRESSED = ("memory_get", "rule_show", "hub_projects", "chat_message", "chat_thread")
+
+
+@needs_pg
+def test_a_session_with_a_project_lists_the_tools_and_schemas_as_before(hub):
+    listed = rpc(hub, "alice", request(1, "tools/list")).json()["result"]["tools"]
+    assert [(t["name"], t["inputSchema"]) for t in listed] == [(t["name"], t["inputSchema"]) for t in mcp_tools.TOOLS]
+    hello = rpc(hub, "alice", request(2, "initialize", HELLO)).json()["result"]
+    assert hello["instructions"] == mcp_tools.INSTRUCTIONS
+
+
+@needs_pg
+def test_a_session_without_project_takes_project_on_every_tool_and_is_told_to_pick_one_with_hub_projects(hub):
+    listed = rpc(hub, "alice", request(1, "tools/list"), project=None).json()["result"]["tools"]
+    assert [t["name"] for t in listed] == [t["name"] for t in mcp_tools.TOOLS]
+    for item in listed:
+        properties = item["inputSchema"].get("properties", {})
+        assert ("project" in properties) is (item["name"] not in ID_ADDRESSED), item["name"]
+    graph = {t["name"]: t["inputSchema"] for t in listed[:7]}
+    assert all(graph[name]["properties"]["project"] == mcp_tools.SESSION_PROJECT for name in graph)
+    assert [name for name in graph if "project" in graph[name].get("required", [])] == [
+        name for name in graph if name != "kg_more"
+    ]
+    assert graph["kg_search"]["required"] == ["query", "project"]
+    hello = rpc(hub, "alice", request(2, "initialize", HELLO), project=None).json()["result"]
+    assert hello["instructions"] == mcp_tools.PROJECTLESS_INSTRUCTIONS and "hub_projects" in hello["instructions"]
+    discover = modern(3, "server/discover")
+    routed = routing_headers(discover)
+    found = rpc(hub, "alice", discover, project=None, headers=routed).json()["result"]
+    assert found["instructions"] == mcp_tools.PROJECTLESS_INSTRUCTIONS
+    bound = rpc(hub, "alice", discover, headers=routed).json()["result"]
+    assert bound["instructions"] == mcp_tools.INSTRUCTIONS
+
+
+@needs_pg
+def test_a_session_without_project_reads_the_graph_of_the_project_each_kg_call_names(hub, monkeypatch):
+    found = ok(hub, "dora", "kg_search", {"query": "acme", "project": PROJECT}, project=None)
+    assert "acme" in [node["name"] for node in found["structuredContent"]["results"]]
+    missing = failed(hub, "dora", "kg_search", {"query": "guide"}, project=None)
+    assert "has no project" in missing and "hub_projects" in missing
+    stranger = failed(hub, "eve", "kg_search", {"query": "guide", "project": PROJECT}, project=None)
+    assert "no project alpha that you can see" in stranger
+    arguments = {"query": "guide", "project": PROJECT}
+    undeclared = failed(hub, "dora", "kg_search", arguments, project=None, sink="codex@openai")
+    assert "not declared in its knowledge.yaml" in undeclared and "`evo-agents hub project register`" in undeclared
+    monkeypatch.setattr(serve, "CAP_CHARS", 300)
+    first = ok(hub, "dora", "kg_context", {"query": "guide", "budget_tokens": 4000, "project": PROJECT}, project=None)
+    handle = first["structuredContent"]["handle"]
+    more = ok(hub, "dora", "kg_more", {"handle": handle}, project=None)
+    assert more["content"][0]["text"]
+    assert "unknown or expired handle" in failed(hub, "dora", "kg_more", {"handle": handle})
+
+
+@needs_pg
+def test_a_session_without_project_lists_plugin_tools_of_every_readable_project_once_with_project(hub):
+    from tests.hub.test_plugin_points import ASKED, FakeHost, install
+
+    beta = {**REGISTRATION, "harness": {"name": "beta", "workspace": "~/ws", "path": "beta-harness"}}
+    assert hub.client.put("/v1/projects/beta", json=beta, headers=hub.admin).status_code == 200
+    grant = {"role": "admin", "max_level": "internal"}
+    for project in (PROJECT, "beta"):
+        response = hub.client.put(f"/v1/admin/projects/{project}/grants/alice", json=grant, headers=hub.admin)
+        assert response.status_code == 200, response.text
+    install(hub.db)
+    for project in (PROJECT, "beta"):
+        enabled = hub.client.post(
+            f"/v1/projects/{project}/plugins/sample/enable", json={"permissions": ASKED}, headers=hub.alice
+        )
+        assert enabled.status_code == 200, enabled.text
+    host = FakeHost()
+    hub.app.state.plugin_host = host
+
+    listed = rpc(hub, "alice", request(1, "tools/list"), project=None).json()["result"]["tools"]
+    echoes = [t for t in listed if t["name"] == "sample__echo"]
+    assert len(listed) == 49 and len(echoes) == 1
+    assert echoes[0]["inputSchema"] == {
+        "type": "object",
+        "properties": {"project": mcp_tools.SESSION_PROJECT},
+        "required": ["project"],
+    }
+    bound = rpc(hub, "alice", request(2, "tools/list")).json()["result"]["tools"]
+    assert bound[-1]["name"] == "sample__echo" and bound[-1]["inputSchema"] == {"type": "object"}
+    stranger = rpc(hub, "eve", request(3, "tools/list"), project=None).json()["result"]["tools"]
+    assert not [t for t in stranger if "__" in t["name"]]
+
+    ok(hub, "alice", "sample__echo", {"text": "x", "project": "beta"}, project=None)
+    assert host.calls[-1].params["caller"]["project"] == "beta"
+    assert host.calls[-1].params["arguments"] == {"text": "x"}
+    ok(hub, "alice", "sample__echo", {"text": "y", "project": PROJECT}, project=None)
+    assert host.calls[-1].params["caller"]["project"] == PROJECT
+    assert "hub_projects" in failed(hub, "alice", "sample__echo", {"text": "z"}, project=None)
+    assert len(host.calls) == 2
+    undeclared = failed(hub, "alice", "sample__echo", {"project": "beta"}, project=None, sink="codex@openai")
+    assert "`evo-agents hub project register`" in undeclared and len(host.calls) == 2
+
+
 @needs_pg
 def test_memory_write_from_one_token_reaches_memory_search_of_another_only_as_the_rule_allows(hub):
     def write(member: str, name: str, kind: str, **extra) -> dict:
@@ -2105,15 +2201,15 @@ def test_hub_mcp_in_a_2026_session_with_evo_kg_hands_on_the_hub_s_discovery_with
         env.pop("CLAUDE_PLUGIN_ROOT")
         alone = started(env)
     discovered = both[1]["result"]
-    assert discovered["instructions"] == mcp_tools.HUB_INSTRUCTIONS
+    assert discovered["instructions"] == mcp_tools.PROJECTLESS_HUB_INSTRUCTIONS
     assert serve.INSTRUCTIONS not in json.dumps([both[n]["result"] for n in sorted(both)], ensure_ascii=False)
     assert discovered["supportedVersions"] == ["2026-07-28"] and discovered["_meta"] == STAMP
     assert [t["name"] for t in both[3]["result"]["tools"]] == HUB_TOOL_NAMES
     assert both[3]["result"]["resultType"] == "complete" and both[2]["result"]["prompts"] == []
-    assert both[4]["result"]["instructions"] == mcp_tools.HUB_INSTRUCTIONS
-    assert alone[1]["result"] == {**discovered, "instructions": mcp_tools.INSTRUCTIONS}
+    assert both[4]["result"]["instructions"] == mcp_tools.PROJECTLESS_HUB_INSTRUCTIONS
+    assert alone[1]["result"] == {**discovered, "instructions": mcp_tools.PROJECTLESS_INSTRUCTIONS}
     assert [t["name"] for t in alone[3]["result"]["tools"]] == [t["name"] for t in mcp_tools.TOOLS]
-    assert alone[4]["result"]["instructions"] == mcp_tools.INSTRUCTIONS
+    assert alone[4]["result"]["instructions"] == mcp_tools.PROJECTLESS_INSTRUCTIONS
 
 
 @needs_pg

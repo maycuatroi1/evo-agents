@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 import re
+from contextvars import ContextVar
 from dataclasses import dataclass
 from urllib.parse import urlsplit
 
@@ -54,6 +55,9 @@ class McpSession:
     local_run: int | None = None
 
 
+CURRENT: ContextVar[McpSession | None] = ContextVar("evo_mcp_session", default=None)
+
+
 def transport_security(config: HubConfig) -> TransportSecuritySettings:
     hosts, origins = [], []
     for name in LOOPBACK:
@@ -95,8 +99,26 @@ class McpGate:
         if refusal is not None:
             await refusal(scope, receive, send)
             return
+        headers = scope["headers"]
+        if self._client_origin(request):
+            # the SDK checks Origin again against the hub's own pages: a Claude surface already passed _check
+            headers = [(key, value) for key, value in headers if key != b"origin"]
         # a copy: the access line of RequestContext keeps the path as sent; the state, and so the caller, is shared
-        await self.app({**scope, "path": ENDPOINT, "raw_path": ENDPOINT.encode()}, receive, send)
+        moved = {**scope, "path": ENDPOINT, "raw_path": ENDPOINT.encode(), "headers": headers}
+        held = CURRENT.set(getattr(request.state, SESSION))
+        try:
+            await self.app(moved, receive, send)
+        finally:
+            CURRENT.reset(held)
+
+    def _client_origin(self, request: Request) -> bool:
+        origin = request.headers.get("origin")
+        if origin is None or allowed(origin, self.security.allowed_origins):
+            return False
+        parts = urlsplit(origin)
+        if parts.scheme != "https" or parts.hostname is None or parts.port is not None or parts.path:
+            return False
+        return request.app.state.config.oauth_sink(parts.hostname) is not None
 
     async def _check(self, request: Request):
         host = request.headers.get("host", "")
@@ -106,7 +128,11 @@ class McpGate:
                 request, 421, "this hub does not answer MCP for that host: use the URL in EVO_HUB_PUBLIC_URL"
             )
         origin = request.headers.get("origin")
-        if origin is not None and not allowed(origin, self.security.allowed_origins):
+        if (
+            origin is not None
+            and not allowed(origin, self.security.allowed_origins)
+            and not self._client_origin(request)
+        ):
             log.warning("mcp request refused: origin not allowed", extra={"origin": origin[:255]})
             return error_response(request, 403, "MCP is not answered for pages of another origin")
         if request.scope["path"] not in (MOUNT, ENDPOINT):

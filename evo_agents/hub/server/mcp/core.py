@@ -14,7 +14,7 @@ import yaml
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import JSONResponse
 from mcp.server.mcpserver import MCPServer
-from mcp_types import CallToolResult, ListToolsResult
+from mcp_types import CallToolResult, ListToolsResult, RequestParams
 from mcp_types import Tool as McpTool
 from pydantic import ValidationError
 from sqlalchemy import exc as sa_exc
@@ -29,11 +29,13 @@ from evo_agents.hub.mcp.tools import (
     CHAT_TOOL_NAMES,
     INSTRUCTIONS,
     KG_TOOL_NAMES,
+    PROJECTLESS_INSTRUCTIONS,
     RUN_TOOLS,
     SCHEMAS,
     SERVER_NAME,
     TOOLS,
     offered,
+    projectless,
 )
 from evo_agents.hub.memory.files import memory_type
 from evo_agents.hub.memory.places import HARNESS
@@ -52,7 +54,7 @@ from evo_agents.hub.server.intake import service as intake
 from evo_agents.hub.server.kg.routes import optimize as kg_optimize
 from evo_agents.hub.server.kg.service import audience as kg_audience
 from evo_agents.hub.server.kg_decisions import service as kg_decisions
-from evo_agents.hub.server.mcp.gate import MAX_BODY, SESSION, McpGate, http_detail, transport_security
+from evo_agents.hub.server.mcp.gate import CURRENT, MAX_BODY, SESSION, McpGate, http_detail, transport_security
 from evo_agents.hub.server.mcp.run import MOUNT
 from evo_agents.hub.server.mcp.text import (
     EXCERPT,
@@ -93,6 +95,7 @@ from evo_agents.hub.server.runs.service import local as local_runs
 from evo_agents.hub.server.runs.service import run_events, tool_stats
 from evo_agents.hub.server.security import (
     LOGIN_HINT,
+    OAUTH,
     Principal,
 )
 from evo_agents.hub.server.skill_bundles.models.skills import ADMINS
@@ -109,8 +112,8 @@ ASK_WAIT_SECONDS = 20  # ask_member holds this long for an answer, well inside t
 ASK_EXTRAS = ("recommended_reason", "reversible", "undo", "evidence")
 PLAN_WIDTH = 110
 NO_PROJECT = (
-    "this session has no project: start `evo-agents hub mcp` in a directory of the project or with --project, so it "
-    "sends X-Evo-Project"
+    "this session has no project: pass project, one of the projects hub_projects lists (`evo-agents hub mcp` started "
+    "in a directory of a project or with --project binds its session to that project)"
 )
 KIND_ONLY = {
     "judge": "the Judge reads the proposal, the diff and the checks its run was given, and the code graph; {tool} is "
@@ -162,8 +165,10 @@ class HubMcp(MCPServer):
         super().__init__(name=SERVER_NAME, version=__version__, instructions=INSTRUCTIONS, subscriptions=False)
         root.handlers[:] = handlers  # the SDK configures logging when nothing has: the hub's own stays in place
         root.setLevel(level)
+        self._instructed_per_session()
         self.hub = hub
         self._tools = [McpTool.model_validate(tool) for tool in TOOLS]
+        self._projectless_tools = [McpTool.model_validate(projectless(tool)) for tool in TOOLS]
         self._hub_tools = {
             "memory_search": self._memory_search,
             "memory_get": self._memory_get,
@@ -201,6 +206,23 @@ class HubMcp(MCPServer):
             **{name: partial(self._delegated, partial(history_mcp.answer, name)) for name in history_mcp.NAMES},
         }
 
+    def _instructed_per_session(self) -> None:
+        low = self._lowlevel_server
+        initialization, discover = low.create_initialization_options, low._handle_discover
+
+        def instructions() -> str:
+            session = CURRENT.get()
+            return PROJECTLESS_INSTRUCTIONS if session is not None and session.project is None else INSTRUCTIONS
+
+        def initialized(*args, **kwargs):
+            return initialization(*args, **kwargs).model_copy(update={"instructions": instructions()})
+
+        async def discovered(ctx, params):
+            return (await discover(ctx, params)).model_copy(update={"instructions": instructions()})
+
+        low.create_initialization_options = initialized
+        low.add_request_handler("server/discover", RequestParams, discovered)
+
     async def list_tools(self) -> list[McpTool]:
         return list(self._tools)
 
@@ -209,11 +231,20 @@ class HubMcp(MCPServer):
         state = request.scope.get("state", {}) if isinstance(request, Request) else {}
         user, session = state.get("principal"), state.get(SESSION)
         kind = user.scope.kind if user is not None and user.scope is not None else None
-        tools = [tool for tool in await self.list_tools() if offered(tool.name, kind)]
-        if user is not None and session is not None:
+        if user is None or session is None:
+            return ListToolsResult(tools=[tool for tool in await self.list_tools() if offered(tool.name, kind)])
+        if session.project is not None:
+            tools = [tool for tool in await self.list_tools() if offered(tool.name, kind)]
             found = await plugin_tools.listed(self.hub.state, user, session.project)
-            tools += [McpTool.model_validate(tool) for tool in found if offered(tool["name"], kind)]
+        else:
+            tools = [tool for tool in self._projectless_tools if offered(tool.name, kind)]
+            found = await plugin_tools.listed_across(self.hub.state, user, await self._read_projects(user))
+        tools += [McpTool.model_validate(tool) for tool in found if offered(tool["name"], kind)]
         return ListToolsResult(tools=tools)
+
+    async def _read_projects(self, user: Principal) -> list[str]:
+        found = await project_service.list_projects(self.hub.state.engine, user, WHOLE, False)
+        return [p.name for p in found if p.role is not None]
 
     async def call_tool(self, name: str, arguments: dict, context=None) -> CallToolResult:
         started = time.perf_counter()
@@ -247,9 +278,11 @@ class HubMcp(MCPServer):
         if scope is not None and scope.kind in RUN_TOOLS and name not in RUN_TOOLS[scope.kind]:
             return error_result(KIND_ONLY[scope.kind].format(tool=name))
         if plugin_tools.split(name) is not None:
-            return await plugin_tools.answer(
-                self.hub.state, caller.user, caller.project, name, arguments, sink=caller.sink
-            )
+            if caller.project is not None and caller.user.kind != OAUTH:
+                return await plugin_tools.answer(
+                    self.hub.state, caller.user, caller.project, name, arguments, sink=caller.sink
+                )
+            return await self._plugin(caller, name, arguments)
         try:
             await hub_settings.require_tool(
                 self.hub.state.engine, caller.user, name, arguments.get("project") or caller.project
@@ -278,19 +311,46 @@ class HubMcp(MCPServer):
             log.exception("mcp tool failed", extra={"tool": name, "request_id": request_id})
             return error_result(f"the hub failed to answer; quote request id {request_id} when reporting it")
 
+    async def _plugin(self, caller: Caller, name: str, arguments: dict) -> dict:
+        project = caller.project or arguments.get("project")
+        if not isinstance(project, str) or not project:
+            return error_result(NO_PROJECT)
+        try:
+            await self._readable(caller, project)
+        except Refusal as exc:
+            return error_result(str(exc))
+        except HTTPException as exc:
+            return error_result(http_detail(exc))
+        return await plugin_tools.answer(
+            self.hub.state, caller.user, project, name, arguments, sink=caller.sink, named=caller.project is None
+        )
+
     async def _kg(self, caller: Caller, name: str, arguments: dict) -> dict:
+        project = caller.project
+        if project is None:
+            arguments = dict(arguments)
+            project = arguments.pop("project", None)
         if name == "kg_more":
             session = Session(None, caller.sink)
             async with self.hub.state.engine.begin() as conn:
                 session.audience = await kg_audience.reader_audience(conn, caller.user)
             return self.hub.state.kg_handles.call(session, caller.owner, name, arguments)
-        if caller.project is None:
+        if not isinstance(project, str) or not project:
             return error_result(NO_PROJECT)
+        if caller.project is None or caller.user.kind == OAUTH:
+            await self._readable(caller, project)
         scope = caller.user.scope
         explore = name == "kg_search" and (scope is None or scope.kind not in runs.CURATOR_KINDS)
         with call_timing.timing() as timed:
             result = await kg.tool_result(
-                self.hub.state, caller.user, caller.project, name, arguments, caller.sink, explore=explore
+                self.hub.state,
+                caller.user,
+                project,
+                name,
+                arguments,
+                caller.sink,
+                explore=explore,
+                owner=caller.owner,
             )
             return call_timing.attach(result, timed)
 
@@ -298,7 +358,7 @@ class HubMcp(MCPServer):
     def _project(caller: Caller, arguments: dict) -> str:
         project = arguments.get("project") or caller.project
         if project is None:
-            raise Refusal(NO_PROJECT + ", or pass project")
+            raise Refusal(NO_PROJECT)
         return project
 
     async def _readable(self, caller: Caller, project: str) -> ProjectAccess:
@@ -309,7 +369,8 @@ class HubMcp(MCPServer):
         if access.rules.ceiling(access.max_level, caller.sink) is None:
             raise Refusal(
                 f"nothing of project {project} is visible through sink {caller.sink!r}: the sink is not declared in "
-                "its knowledge.yaml (or clears a level its ladder lacks)"
+                "its knowledge.yaml policy.sinks (or clears a level its ladder lacks); declare it there and run "
+                "`evo-agents hub project register` in the project's harness"
             )
         return access
 
@@ -351,7 +412,7 @@ class HubMcp(MCPServer):
         project = arguments.get("project") or caller.project
         scope = arguments.get("scope") or ("project" if project else None)
         if scope is None:
-            raise Refusal(f"{NO_PROJECT}, or pass project; a personal memory takes scope personal and its location")
+            raise Refusal(f"{NO_PROJECT}; a personal memory takes scope personal and its location")
         if scope == "personal":
             if arguments.get("project"):
                 raise Refusal("a personal memory has no project: leave out project or scope")
