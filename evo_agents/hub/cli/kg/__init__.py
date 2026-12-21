@@ -240,14 +240,13 @@ def _holdout_asked(found: dict) -> int:
 
 def _holdout_part(found: dict, asked: int) -> str:
     row = signal_row(found)
-    if not isinstance(row, dict) or not _number(row.get("hit@5")) or not _number(row.get("tokens_per_file")):
+    if not isinstance(row, dict) or not _number(row.get("hit@5")) or row.get("n") == 0:
         return f"holdout missing ({asked} asked, none scored)"
     scored = row.get("n")
     scored = f"{scored}" if _number(scored) else "unknown number"
-    return (
-        f"holdout ({scored} scored of {asked} asked) hit@5 {row['hit@5']} (fraction of questions), "
-        f"tok/file {row['tokens_per_file']}"
-    )
+    cost = row.get("tokens_per_file")
+    cost = f"{cost}" if _number(cost) else "not available (null)"
+    return f"holdout ({scored} scored of {asked} asked) hit@5 {row['hit@5']} (fraction of questions), tok/file {cost}"
 
 
 def _eval_line(found: dict | None) -> str:

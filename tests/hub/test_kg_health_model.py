@@ -790,6 +790,53 @@ def test_a_holdout_of_zero_hits_shows_zero_and_is_not_missing():
     assert "missing" not in line
 
 
+def holdout_row(outcomes: list) -> dict:
+    row = kg_health_eval.summarize(outcomes, kg_health_eval.ALL_TYPES, "kg_search")
+    return {key: row.get(key) for key in kg_health_eval.SCORE_KEYS}
+
+
+def missed(qid: str):
+    from evo_agents.kg.eval.core import Outcome
+
+    question = kg_health_eval.Question(qid, "where", "where", "demo", "app", (("app", "a.py"),))
+    return Outcome(question, "kg_search", ranks=[None], count=3, tokens=10)
+
+
+def test_a_scored_holdout_with_no_hit_shows_zero_and_a_null_cost_per_file():
+    from evo_agents.hub.cli import kg as kg_cli
+
+    row = holdout_row([missed(f"q{i}") for i in range(4)])
+    assert (row["n"], row["hit@5"], row["tokens_per_file"]) == (4, 0.0, None)
+    about = {"name": "s", "version": 2, "holdout": 4, "holdout_asked": 4}
+    line = kg_cli._eval_line(eval_found(set=about, holdout={"kg_search": row}))
+    assert line.endswith(
+        "; holdout (4 scored of 4 asked) hit@5 0.0 (fraction of questions), tok/file not available (null)"
+    )
+    assert "missing" not in line and "none scored" not in line and line.count("590.8") == 1
+
+
+def test_a_holdout_row_absent_or_of_zero_scored_prints_missing():
+    from evo_agents.hub.cli import kg as kg_cli
+
+    about = {"name": "s", "version": 2, "holdout": 0, "holdout_asked": 3}
+    empty = holdout_row([])
+    assert (empty["n"], empty["hit@5"], empty["tokens_per_file"]) == (0, 0.0, None)
+    for held in (None, {"kg_search": empty}):
+        line = kg_cli._eval_line(eval_found(set=about, holdout=held))
+        assert line.endswith("; holdout missing (3 asked, none scored)")
+        assert line.count("590.8") == 1 and "not available" not in line
+
+
+def test_a_holdout_asked_with_no_method_row_prints_the_why_alone():
+    from evo_agents.hub.cli import kg as kg_cli
+
+    about = {"name": "s", "version": 2, "holdout": 4, "holdout_asked": 4}
+    row = holdout_row([missed("q")])
+    found = {"build_id": 7, "questions": 0, "methods": {}, "set": about, "holdout": {"kg_search": row}}
+    assert kg_cli._eval_line(found) == "retrieval eval: no question"
+    assert kg_cli._eval_line({**found, "why": "no graph"}) == "retrieval eval: no graph"
+
+
 def moved_graph() -> kg_health_eval.GraphCommits:
     ids = [
         "app:file:evo_agents/hub/runs.py",
