@@ -27195,6 +27195,14 @@
       "options": [
         {
           "flags": [
+            "--project"
+          ],
+          "value": "string",
+          "required": false,
+          "repeatable": true
+        },
+        {
+          "flags": [
             "--worker"
           ],
           "value": "string",
@@ -93463,7 +93471,7 @@
             "secrets"
           ],
           "summary": "Rebind Secret",
-          "description": "Bind the caller's secret ``name`` to other workers or pools, or to any worker; its value and the rest stay.",
+          "description": "Rebind the caller's secret ``name`` to other projects, workers or pools; its value and the rest stay.",
           "operationId": "rebind_secret_v1_secrets__name__patch",
           "parameters": [
             {
@@ -204018,6 +204026,24 @@
         },
         "SecretRebind": {
           "properties": {
+            "projects": {
+              "anyOf": [
+                {
+                  "items": {
+                    "type": "string",
+                    "pattern": "^[a-z0-9][a-z0-9-]{0,99}$"
+                  },
+                  "type": "array",
+                  "maxItems": 100,
+                  "minItems": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Projects",
+              "description": "the projects whose runs get it, in place of its projects; the writer role on each, the admin role for kind forge; left out, its projects stay"
+            },
             "workers": {
               "anyOf": [
                 {
@@ -204056,7 +204082,7 @@
           "additionalProperties": false,
           "type": "object",
           "title": "SecretRebind",
-          "description": "The binding a PATCH puts in place of the secret's: workers or pools, exactly one of them."
+          "description": "The binding a PATCH puts in place of the secret's: its projects, its workers or pools, or both."
         },
         "SecretScrub": {
           "properties": {

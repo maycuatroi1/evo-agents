@@ -127,6 +127,14 @@ async def bound_projects(conn: AsyncConnection, secret_id: int) -> list[int]:
     return list((await conn.execute(bound)).scalars())
 
 
+async def bound_targets(conn: AsyncConnection, secret_id: int) -> tuple[list[int], list[int]]:
+    b = tables.secret_bindings
+    rows = (await conn.execute(select(b.c.worker_id, b.c.pool_id).distinct().where(b.c.secret_id == secret_id))).all()
+    workers = sorted({row.worker_id for row in rows if row.worker_id is not None})
+    pools = sorted({row.pool_id for row in rows if row.pool_id is not None})
+    return workers, pools
+
+
 async def live_secret(conn: AsyncConnection, owner_id: int, name: str):
     s = tables.secrets
     found = (

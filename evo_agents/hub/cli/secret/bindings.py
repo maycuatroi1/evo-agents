@@ -80,9 +80,12 @@ def secret_row(secret: dict) -> tuple:
 
 
 def rebinding(args) -> dict:
+    body = {"projects": args.project} if args.project else {}
     if args.pool:
-        return {"pools": args.pool}
-    return {"workers": args.worker or []}
+        return {**body, "pools": args.pool}
+    if args.worker or args.anywhere:
+        return {**body, "workers": args.worker or []}
+    return body
 
 
 def check_secret_name(name: str) -> None:
@@ -104,17 +107,31 @@ WHERE = (
 
 class SecretBind(HubCommand):
     name = "bind"
-    help = "bind a secret to other workers or pools of yours, or to any worker; its value and the rest stay"
-    arguments = (Arg("name", metavar="NAME"),)
+    help = (
+        "bind a secret to other projects, to other workers or pools of yours, or to any worker; its value and the "
+        "rest stay"
+    )
+    arguments = (
+        Arg("name", metavar="NAME"),
+        Arg(
+            "--project",
+            action="append",
+            metavar="PROJECT",
+            help="a project whose runs get it, on which you hold writer, in place of its projects; repeat it for "
+            "several; left out, its projects stay",
+        ),
+    )
     output = returns_object(*SECRET_KEYS, schema="Secret")
 
     def add_arguments(self, parser: argparse.ArgumentParser) -> None:
-        where = parser.add_mutually_exclusive_group(required=True)
+        where = parser.add_mutually_exclusive_group()
         for arg in WHERE:
             where.add_argument(*arg.flags, **arg.options)
 
     def check(self, args: argparse.Namespace) -> None:
         check_secret_name(args.name)
+        if not (args.project or args.worker or args.pool or args.anywhere):
+            raise UsageError("give --project, --worker, --pool or --anywhere: the binding that replaces the secret's")
 
     def run(self, ctx: HubContext) -> Result:
         secret = Secrets.of(ctx).rebind(ctx.args.name, rebinding(ctx.args))
