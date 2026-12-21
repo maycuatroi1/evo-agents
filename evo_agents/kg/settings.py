@@ -12,6 +12,7 @@ from evo_agents.kg.rank import semantic
 
 SETTINGS_FILE = "settings.json"
 HISTORY_FILE = "settings-history.jsonl"
+QUERY_ENGLISH_MODES = ("off", "append")
 STRATEGY_PATTERN = r"^[a-z][a-z0-9-]{0,39}$"
 
 
@@ -31,6 +32,7 @@ class Tuning:
     walk: dict | None = None
     entity_code: bool = False
     entity_words: bool = False
+    query_english: str = "off"
 
     @property
     def bm25(self) -> tuple[float, float, float, float, float]:
@@ -69,6 +71,14 @@ def _semantic_model(value):
     if not isinstance(value, str) or not value.strip():
         raise SettingsError("semantic_model must be a model name")
     return value.strip()
+
+
+def _query_english(value):
+    if value is None:
+        return "off"
+    if value not in QUERY_ENGLISH_MODES:
+        raise SettingsError(f"query_english {value!r} is not one of {', '.join(QUERY_ENGLISH_MODES)}")
+    return value
 
 
 def _entities(value):
@@ -120,6 +130,7 @@ _CHECKS = {
     "strategy": _strategy,
     "entity_code": _flag("entity_code"),
     "entity_words": _flag("entity_words"),
+    "query_english": _query_english,
 }
 
 

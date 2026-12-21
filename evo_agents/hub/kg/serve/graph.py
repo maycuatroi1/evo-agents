@@ -76,6 +76,7 @@ class HubSession(Session):
         else:
             self.clearance = (ceiling.level, ceiling.location)
             self.audience = ceiling.audience
+        self.english = {}
 
     def _graph(self) -> SnapshotView:
         if self.graph_store.latest_ready() is None:
@@ -397,9 +398,14 @@ class ReadScope:
     sink: str
     graphs: list[BuiltGraph]
     snapshot: Snapshotted | None = None
+    english: dict[str, str] = field(default_factory=dict)
 
     def session(self, opened: SnapshotView, graph: BuiltGraph, kind: type[HubSession] | None = None) -> HubSession:
-        return (kind or HubSession)(self.project, self.policy, self.ceiling, self.sink, opened, graph, self.graphs[0])
+        session = (kind or HubSession)(
+            self.project, self.policy, self.ceiling, self.sink, opened, graph, self.graphs[0]
+        )
+        session.english = dict(self.english)
+        return session
 
     def answer(
         self,

@@ -21,6 +21,7 @@ from evo_agents.kg.search import (
     through_entities,
     with_mentions,
 )
+from evo_agents.kg.serve import english
 from evo_agents.kg.serve.text import same_words
 from evo_agents.kg.serve.tool import Tool
 from evo_agents.kg.serve.view import ANSWERS_NOTHING
@@ -126,6 +127,18 @@ class KgSearch(Tool):
         if self.session.plain:
             return self._plain_search(store, query, kinds, limit)
         reach = MAX_RESULTS
+        original = query
+        if store.tuning.query_english == "append" and self.session.english is not None:
+            query = english.with_english(query, self.session.english.get(query))
+        elif store.tuning.query_english == "append":
+            assert self.session.project is not None, ANSWERS_NOTHING
+            query = english.appended(
+                store.tuning.entities,
+                query,
+                project=self.session.project.name,
+                policy=self.session.policy,
+                clearance=self.session.clearance,
+            )
         with phase("search"):
             hits = self._search_hits(store, query, kinds, reach, repo)
             stood: dict[str, list[str]] = {}
@@ -148,8 +161,8 @@ class KgSearch(Tool):
         code: dict[str, list[int]] = {}
         if not kinds or "File" in kinds:
             results, code = self._with_code(store, query, results, reach, repo)
-        terms = english_terms(query) if not kinds else []
-        if terms and not names_step(results, query):
+        terms = english_terms(original) if not kinds else []
+        if terms and not names_step(results, original):
             with phase("search"), phase("terms"):
                 results = self._with_terms(store, query, terms, results, reach, repo)
         results = spread_files(results)[:limit]
@@ -166,9 +179,9 @@ class KgSearch(Tool):
         for reached in via.values():
             self.session.saw(reached["label"])
         stood = {nid: why for nid, why in stood.items() if nid in listed}
-        uncovered = self._uncovered(store, query, results, code)
+        uncovered = self._uncovered(store, original, results, code)
         lines = self._search_lines(
-            query, results, via, matched, code, repo, self._stood_names(store, stood), limit, uncovered
+            original, results, via, matched, code, repo, self._stood_names(store, stood), limit, uncovered
         )
         if explored is not None:
             lines.append(MARK.format(rank=explored[0], p=explored[1], ref=readable(results[explored[0] - 1]["id"])))

@@ -22,7 +22,7 @@ from evo_agents.hub.server import rankers
 from evo_agents.hub.server.base.unit_of_work import UnitOfWork
 from evo_agents.hub.server.kg.models.graph import CLI_SINK, GRAPHS_TRIED
 from evo_agents.hub.server.kg.repository.graph import built_graphs
-from evo_agents.hub.server.kg.service import held_reads
+from evo_agents.hub.server.kg.service import held_reads, query_english
 from evo_agents.hub.server.kg.service.audience import reader_audience
 from evo_agents.hub.server.kg.service.graph import member
 from evo_agents.hub.server.project_registry.models.projects import ProjectAccess
@@ -163,7 +163,12 @@ async def tool_result(
             snapshot = branch.view(ceiling.audience if ceiling is not None else frozenset()), graphs[0]
         else:
             snapshot = await snapshot_view(state, access.project_id, graphs, ceiling)
-    scope, owner = ReadScope(project, rules.policy, ceiling, sink, graphs, snapshot), (user.user_id, project)
+    with phase("translate"):
+        rendered = await query_english.rendering(
+            state, access.project_id, project, rules.policy, ceiling, tuning, tool, arguments
+        )
+    scope = ReadScope(project, rules.policy, ceiling, sink, graphs, snapshot, rendered)
+    owner = (user.user_id, project)
     process = getattr(state, "kg_process", None)
     try:
         result = None

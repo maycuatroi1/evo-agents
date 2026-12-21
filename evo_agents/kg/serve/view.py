@@ -37,6 +37,7 @@ class SessionView:
         self.rank: bool | None = None
         self.explorer: Explorer | None = None
         self.named_graphs: dict[str, frozenset[str]] = {}
+        self.english: dict[str, str] | None = None
         if project is not None and error is None:
             policy = project.policy
             if sink == "cli" and "cli" not in policy.sinks:

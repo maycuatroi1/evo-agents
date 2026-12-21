@@ -19,9 +19,11 @@ from evo_agents.hub.server.kg.models.settings import (
     SettingsOut,
     UndoBody,
 )
+from evo_agents.hub.server.kg.service import query_english
 from evo_agents.hub.server.kg.service import settings as service
 from evo_agents.hub.server.kg.service.tools import read_sink, snapshot_view
 from evo_agents.hub.server.security import CurrentUser
+from evo_agents.kg.serve import english
 
 router = APIRouter(
     prefix="/v1/kg",
@@ -53,7 +55,9 @@ def _by_type(found: dict) -> dict:
     return {t: fig for t, row in rows.items() if (fig := model.figures((row or {}).get("kg_search")))}
 
 
-def _measure(project, access, sink, audience, graphs, found_set, current, candidate, split, limit, snapshot=None):
+def _measure(
+    project, access, sink, audience, graphs, found_set, current, candidate, split, limit, snapshot=None, keys=None
+):
     from evo_agents.kg.eval.core import HOLDOUT, TUNE
 
     question_set = found_set[0] if found_set else None
@@ -74,14 +78,19 @@ def _measure(project, access, sink, audience, graphs, found_set, current, candid
             return {"why": why, "skipped_stale": len(skipped)}
         session = HubSession(project, access.rules.policy, ceiling, sink, opened, graph, graphs[0])
 
-        def asked(tuning):
+        def asked(tuning, bound):
             opened.tuning = tuning
+            config = query_english.model_of(tuning)
+            session.english = {}
+            if config is not None:
+                guard = {"project": project, "policy": access.rules.policy, "clearance": session.clearance}
+                session.english = english.renderings(config, [q.text for q in questions], keys=bound, **guard)
             session.semantic = tuning.semantic_mode == "on" and opened.vector_info() is not None
             found = kg_health_eval.score(questions, [], 0, session, plan_steps=0, sink=sink)
             return model.figures((found.get("methods") or {}).get("kg_search")), _by_type(found)
 
-        now, now_types = asked(current)
-        then, then_types = asked(candidate)
+        now, now_types = asked(current, (keys or {}).get("current"))
+        then, then_types = asked(candidate, (keys or {}).get("candidate"))
         by_type = {
             t: {"current": now_types.get(t), "candidate": then_types.get(t)}
             for t in sorted(set(now_types) | set(then_types))
@@ -110,6 +119,10 @@ async def measure(request: Request, project: ProjectName, body: MeasureBody, use
     snapshot = await snapshot_view(
         state, access.project_id, graphs, access.rules.ceiling(access.max_level, sink, audience)
     )
+    keys = {
+        name: await query_english.model_keys(state, access.project_id, query_english.model_of(tuning))
+        for name, tuning in (("current", found.current), ("candidate", found.candidate))
+    }
     try:
         measured = await asyncio.to_thread(
             _measure,
@@ -124,6 +137,7 @@ async def measure(request: Request, project: ProjectName, body: MeasureBody, use
             body.split,
             body.max_questions,
             snapshot,
+            keys,
         )
     except GraphUnavailable as e:
         return MeasureOut(**out, why=str(e))
