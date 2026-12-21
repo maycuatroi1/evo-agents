@@ -129,7 +129,14 @@ class KgSearch(Tool):
         reach = MAX_RESULTS
         original = query
         if store.tuning.query_english == "append":
-            query = english.appended(store.tuning.entities, query)
+            assert self.session.project is not None, ANSWERS_NOTHING
+            query = english.appended(
+                store.tuning.entities,
+                query,
+                project=self.session.project.name,
+                policy=self.session.policy,
+                clearance=self.session.clearance,
+            )
         with phase("search"):
             hits = self._search_hits(store, query, kinds, reach, repo)
             stood: dict[str, list[str]] = {}

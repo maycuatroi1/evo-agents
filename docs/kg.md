@@ -517,11 +517,16 @@ the build's in-RAM snapshot (`SnapshotView.search`: `evo_agents/kg/snapshot/text
 - The setting `query_english` (`off` by default, or `append`) adds an English rendering to a query that holds a letter
   outside ASCII (`evo_agents/kg/serve/english.py`). With `off`, `kg_search` answers as above and asks no model. With
   `append`, the query is ranked as the original followed by its rendering, which the model of the project's `entities`
-  mapping writes (a `url` or `command` model, its key read from `key_env` in the hub's environment). The glossary terms
-  still come from the original. A rendering is cached by model and query (2048 entries, in memory) and a call is given
-  3 seconds (`TIMEOUT_SECONDS`): a failure, a timeout, a project without an `entities` model or an English query leaves
-  the query as it was. `evo-agents hub kg measure --settings` takes it like any key, so tune and holdout can be scored
-  with it on before it is set.
+  mapping writes (a `url` or `command` model, its key read from `key_env` in the hub's environment). The query goes to
+  that model only when the mapping names a `sink` of kind `llm-backend` whose clearance covers the clearance of the
+  session's own sink (`policy.allows`, as the entities step checks an item): a query may hold anything the session can
+  see. A mapping with no sink, an undeclared sink or a lower one leaves the query as it was. The glossary terms still
+  come from the original. A rendering is cached in memory (2048 entries) by project, a digest of the target (`url`,
+  `command`, `model`, `sink`, `reasoning`; never a key) and query. A call is given 3 seconds (`TIMEOUT_SECONDS`) and at
+  most 4 calls run at once (`MAX_PENDING`): a failure, a timeout, a full queue, a project without an `entities` model or
+  an English query leaves the query as it was. The in-RAM snapshot search (`evo_agents/kg/snapshot/search.py`, the
+  bench's `snapshot` search) never translates. `evo-agents hub kg measure --settings` takes it like any key, so tune
+  and holdout can be scored with it on before it is set.
 - An entity node (one the entities step stated, docs/kg-strategies.md) never takes a document's place in `kg_search`
   or among the seeds of `kg_context` (`search.through_entities`): an entity the query matches puts up to three
   documents that mention it, through edges and nodes the sink may see, at its rank (those the search ranked itself
