@@ -33,6 +33,7 @@ const WAITING = {
   ...EMPTY,
   asked: [{ run_id: 7, project: "northwind", agent: "lumen-dev", goal: "Fix the thing", state: "waiting", at: "2026-12-01T00:00:00Z", needs_person: false, content_withheld: false, outcome: null, left: null }],
 };
+const NEEDING = { ...WAITING, asked: [{ ...WAITING.asked[0], needs_person: true }] };
 const WITHHELD = { ...WAITING, asked: [{ ...WAITING.asked[0], goal: null, content_withheld: true }] };
 const DOWN = { status: 503, body: { error: "unavailable", message: "raw upstream text" } };
 const ok = (body: unknown) => ({ status: 200, body });
@@ -127,6 +128,51 @@ describe.each(LOCALES)("the crew card in %s", (name, messages) => {
     await waitFor(() => expect(screen.queryByTestId("run-crew")).toBeNull());
     expect(screen.queryByTestId("run-crew-error")).toBeNull();
     expect(screen.queryByText("Fix the thing")).toBeNull();
+  });
+
+  it("does not show the needs-person signal as current when the crew is kept after a failed refetch", async () => {
+    replies = [ok(NEEDING), DOWN];
+    const { client } = mount(name, messages, RUN);
+    const row = await screen.findByTestId("run-crew-row");
+    expect(row).toHaveTextContent(text("needsPerson"));
+    await client.refetchQueries({ queryKey: ["projects", RUN.project, "runs", RUN.id, "crew"] });
+    await screen.findByTestId("run-crew-stale");
+    expect(screen.getByTestId("run-crew-row")).not.toHaveTextContent(text("needsPerson"));
+    expect(screen.getByTestId("run-crew-row")).toHaveTextContent(text("lastRead"));
+  });
+
+  it("shows the notice with a retry when a refetch fails after a valid empty crew", async () => {
+    replies = [ok(EMPTY), DOWN, ok(WAITING)];
+    const { client } = mount(name, messages, RUN);
+    await waitFor(() => expect(seen).toHaveLength(1));
+    expect(screen.queryByTestId("run-crew")).toBeNull();
+    await client.refetchQueries({ queryKey: ["projects", RUN.project, "runs", RUN.id, "crew"] });
+    const notice = await screen.findByTestId("run-crew-error");
+    expect(notice).toHaveTextContent(text("loadFailed"));
+    fireEvent.click(screen.getByTestId("run-crew-retry"));
+    await screen.findByTestId("run-crew-row");
+    expect(screen.queryByTestId("run-crew-error")).toBeNull();
+    expect(screen.queryByTestId("run-crew-stale")).toBeNull();
+  });
+
+  it("clears the stale mark and shows fresh data after a retry", async () => {
+    replies = [ok(NEEDING), DOWN, ok({ ...WAITING, asked: [{ ...WAITING.asked[0], goal: "Fresh goal" }] })];
+    const { client } = mount(name, messages, RUN);
+    await screen.findByTestId("run-crew-row");
+    await client.refetchQueries({ queryKey: ["projects", RUN.project, "runs", RUN.id, "crew"] });
+    fireEvent.click(await screen.findByTestId("run-crew-retry"));
+    await screen.findByText("Fresh goal");
+    expect(screen.queryByTestId("run-crew-stale")).toBeNull();
+    expect(screen.getByTestId("run-crew")).not.toHaveAttribute("data-stale");
+    expect(screen.getByTestId("run-crew-row")).not.toHaveTextContent(text("needsPerson"));
+  });
+
+  it.each([401, 403, 404])("shows nothing for a %i on the first read", async (status) => {
+    replies = [{ status, body: { error: "refused", message: "no" } }];
+    mount(name, messages, RUN);
+    await waitFor(() => expect(seen).toHaveLength(1));
+    expect(screen.queryByTestId("run-crew")).toBeNull();
+    expect(screen.queryByTestId("run-crew-error")).toBeNull();
   });
 
   it("keeps a withheld item withheld", async () => {

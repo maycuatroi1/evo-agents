@@ -36,7 +36,7 @@ export function RunCrew({ run }: { run: Pick<Run, "project" | "id"> }) {
   if (denied) return null;
   const crew = found.data;
   const stale = found.isError && crew !== undefined;
-  if (!crew && found.isError) {
+  if (found.isError && (!crew || !hasCrew(crew))) {
     return (
       <Frame id={id} title={t("title")}>
         <div className="flex flex-col items-start gap-3" role="alert" data-testid="run-crew-error">
@@ -141,7 +141,7 @@ function Part({ title, testId, children }: { title: string; testId: string; chil
 function Row({ row, outcome = null, stale = false }: { row: CrewRun; outcome?: CrewAsked | null; stale?: boolean }) {
   const t = useTranslations("runs.detail.crew");
   const look = STATUS_LOOKS.run[row.state as RunStatus] ?? STATUS_LOOKS.run.queued;
-  const tone = row.needs_person ? "attention" : look.tone;
+  const tone = row.needs_person && !stale ? "attention" : look.tone;
   return (
     <li className="flex min-w-0 flex-col gap-1 py-2 first:pt-0 last:pb-0" data-testid="run-crew-row" data-run={row.run_id} data-state={row.state}>
       <div className="flex min-w-0 items-center gap-2 text-[13px] leading-[18px]">
@@ -156,7 +156,7 @@ function Row({ row, outcome = null, stale = false }: { row: CrewRun; outcome?: C
         </span>
       </div>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-        {row.needs_person ? <StatusPill look={{ tone: "attention", icon: CircleAlert }} label={t("needsPerson")} /> : null}
+        {row.needs_person && !stale ? <StatusPill look={{ tone: "attention", icon: CircleAlert }} label={t("needsPerson")} /> : null}
         {outcome?.outcome ? (
           <StatusPill
             look={outcome.outcome === "met" ? { tone: "success", icon: CircleCheck } : { tone: "attention", icon: CircleAlert }}
