@@ -72,6 +72,7 @@ async def ask_login(engine: AsyncEngine, user: Principal, run_id: int, body: Bro
                 message=f"login decision #{existing} is open already",
             )
         view = await store_decision(conn, run_id, row, _ask(name, run_id, row.name, body, list(found.identity.domains)))
+        await repository.keep_login(conn, view.id, found.identity.id, body.url)
         log.info("login asked", extra={"run_id": run_id, "decision_id": view.id})
         return BrowserLoginAsked(
             outcome="asked",

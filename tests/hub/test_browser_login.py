@@ -287,3 +287,132 @@ def test_login_decision_marks_the_host_its_identity_does_not_keep_yet():
         "crm", "https://accounts.other.test/in", "expired", "northwind", 7, ["northwind.example"]
     )
     assert "**`accounts.other.test` is not one of them yet**" in missing
+
+
+SSO = "https://sso.lumen-auth.example/login"
+SSO_HOST = "sso.lumen-auth.example"
+
+
+def sign_in(stored, decision_id: int, who: str = "owner"):
+    path = f"/v1/projects/{PROJECT}/decisions/{decision_id}/browser-login"
+    return stored.client.post(path, headers=stored.headers[who])
+
+
+def waiting_on_login(stored) -> tuple[dict, int, int]:
+    client, headers, box = stored.client, stored.headers, stored.box
+    assert browser_beat(client, box, REPORT, run_kinds=runs.RUN_KINDS).status_code == 200
+    identity = created(client, headers["owner"], "northwind-admin", domains=("northwind.example",))
+    run = client.post(
+        f"/v1/projects/{PROJECT}/plan-runs",
+        json={"plan_id": PLAN, "identities": ["northwind-admin"]},
+        headers=headers["owner"],
+    )
+    assert run.status_code == 201, run.text
+    run_id = run.json()["id"]
+    assert claim(client, box)["id"] == run_id
+    moved(client, box, run_id, "running")
+    asked = browser_login_ask(stored, box, run_id, "northwind-admin", url=SSO)
+    assert asked.status_code == 201, asked.text
+    moved(client, box, run_id, "waiting")
+    return identity, run_id, asked.json()["decision_id"]
+
+
+def decision_row(db, decision_id: int):
+    d = tables.decisions
+    query = select(d.c.state, d.c.answer_option, d.c.answered_by, d.c.run_id, d.c.login_run_id)
+    return sql(db, query.where(d.c.id == decision_id))[0]
+
+
+def domains_of(db, identity_id: int) -> list[str]:
+    b = tables.browser_identities
+    return list(sql(db, select(b.c.domains).where(b.c.id == identity_id))[0][0])
+
+
+def test_sign_in_from_a_login_decision_opens_one_session_on_the_identity_worker_at_the_asked_page(stored):
+    client, db, box = stored.client, stored.db, stored.box
+    identity, run_id, decision_id = waiting_on_login(stored)
+    assert sign_in(stored, decision_id, "other").status_code == 403
+
+    opened_session = sign_in(stored, decision_id)
+    assert opened_session.status_code == 201, opened_session.text
+    session = opened_session.json()
+    assert (session["kind"], session["state"], session["browser_identities"]) == ("browser", "queued", [identity["id"]])
+    assert of_run(db, session["id"], "pinned_worker_id") == [(box["id"],)]
+    assert of_run(db, run_id, "state") == [("parked",)]
+    assert held_by(db, identity["id"]) is None
+    assert decision_row(db, decision_id)[4] == session["id"]
+    again = sign_in(stored, decision_id)
+    assert again.status_code == 201 and again.json()["id"] == session["id"]
+
+    assert claim(client, box)["id"] == session["id"]
+    leased = lease(client, box, session["id"], identity["id"]).json()
+    assert (leased["login_url"], leased["login_host"]) == (SSO, SSO_HOST)
+    assert decision_row(db, decision_id)[0] == "open"
+    actions = [row[0] for row in audit_rows(db)]
+    assert actions.count("browser_identity.login") == 1
+
+
+def test_sign_in_from_a_login_decision_is_refused_once_the_decision_is_closed(stored):
+    client, headers, db = stored.client, stored.headers, stored.db
+    _, run_id, decision_id = waiting_on_login(stored)
+    path = f"/v1/projects/{PROJECT}/decisions/{decision_id}/answer"
+    answered = client.post(path, json={"option": browser_login.LOGIN_SKIP}, headers=headers["owner"])
+    assert answered.status_code == 200, answered.text
+    refused = sign_in(stored, decision_id)
+    assert refused.status_code == 409, refused.text
+    assert sql(db, select(tables.runs.c.id).where(tables.runs.c.kind == browser_login.KIND)) == []
+
+
+def test_login_session_of_a_decision_keeps_the_host_and_answers_done_as_the_saver(stored, tmp_path):
+    client, headers, db, box = stored.client, stored.headers, stored.db, stored.box
+    identity, run_id, decision_id = waiting_on_login(stored)
+    session = sign_in(stored, decision_id).json()
+    assert claim(client, box)["id"] == session["id"]
+    lease(client, box, session["id"], identity["id"])
+    moved(client, box, session["id"], "interactive")
+    assert control(client, headers["owner"], session["id"], "finish").status_code == 200
+    archive = profile_archive(tmp_path, "lumen_session")
+    assert send(client, box, session["id"], identity["id"], archive, 0).json()["version"] == 1
+    moved(client, box, session["id"], "verifying", "done")
+
+    assert domains_of(db, identity["id"]) == ["northwind.example", SSO_HOST]
+    state, option, answered_by, _, _ = decision_row(db, decision_id)
+    assert (state, option, answered_by) == ("answered", browser_login.LOGIN_DONE, user_id(db, OWNER))
+    assert of_run(db, run_id, "state") == [("done",)]
+    resumed = claim(client, box)
+    assert resumed is not None and resumed["kind"] == "plan" and resumed["id"] not in (run_id, session["id"])
+    assert resumed["browser_identities"] == [identity["id"]]
+    leased = lease(client, box, resumed["id"], identity["id"]).json()
+    assert leased["version"] == 1 and leased["profile"] is not None and leased["login_host"] is None
+    assert opened(stored, identity["id"]) == (1, archive)
+    edits = [row for row in audit_rows(db) if row[0] == "browser_identity.edit"]
+    assert len(edits) == 1 and f"added={SSO_HOST}" in edits[0][1] and edits[0][2] == OWNER
+    a = tables.audit
+    answers = sql(db, select(a.c.actor_id).where(a.c.action == "decision.answer"))
+    assert answers == [(user_id(db, OWNER),)]
+
+
+def test_login_session_save_without_a_cookie_of_the_host_keeps_the_decision_open(stored):
+    client, headers, db, box = stored.client, stored.headers, stored.db, stored.box
+    identity, run_id, decision_id = waiting_on_login(stored)
+    session = sign_in(stored, decision_id).json()
+    assert claim(client, box)["id"] == session["id"]
+    moved(client, box, session["id"], "interactive")
+    assert control(client, headers["owner"], session["id"], "finish").status_code == 200
+    reason = browser_login.UNSAVED.format(host=SSO_HOST)
+    path = f"/v1/worker/runs/{session['id']}/browser-login/unsaved"
+    refused = client.post(path, json={"reason": reason}, headers=box["headers"])
+    assert refused.status_code == 204, refused.text
+
+    assert of_run(db, session["id"], "state", "finish_requested_at") == [("interactive", None)]
+    assert decision_row(db, decision_id)[:3] == ("open", None, None)
+    assert identity_row(db, identity["id"])[0] == 0
+    assert domains_of(db, identity["id"]) == ["northwind.example"]
+    assert of_run(db, run_id, "state") == [("parked",)]
+    e = tables.run_events
+    texts = sql(db, select(e.c.body).where(e.c.run_id == session["id"], e.c.kind == "system"))
+    assert any(SSO_HOST in (body or {}).get("text", "") for (body,) in texts)
+    elsewhere = client.post(
+        f"/v1/worker/runs/{run_id}/browser-login/unsaved", json={"reason": reason}, headers=box["headers"]
+    )
+    assert elsewhere.status_code == 404

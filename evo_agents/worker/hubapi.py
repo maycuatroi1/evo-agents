@@ -267,6 +267,9 @@ class WorkerHub:
         answer = await self.call("POST", self.run(run_id, "browser-login"), body)
         return answer if isinstance(answer, dict) else {}
 
+    async def browser_login_unsaved(self, run_id: int, reason: str) -> None:
+        await self.call("POST", self.run(run_id, "browser-login", "unsaved"), {"reason": reason})
+
     async def local_browser_login(self, body: dict) -> dict:
         answer = await self.call("POST", self.worker("browser-identities", "login"), body, timeout=UPLOAD_TIMEOUT)
         return answer if isinstance(answer, dict) else {}

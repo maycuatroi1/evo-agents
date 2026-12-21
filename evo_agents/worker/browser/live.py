@@ -412,6 +412,9 @@ class LiveView:
             body["tabs"] = [tab for tab in tabs if tab["id"] == self.active]
             return frames.message(frames.STATE, body)
 
+    async def tell(self, notice: str) -> None:
+        await self._publish(notice)
+
     async def _publish(self, notice: str | None = None) -> None:
         data = self._state(notice)
         if notice is None and data == self.sent:

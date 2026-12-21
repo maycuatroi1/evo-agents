@@ -8,7 +8,9 @@ import asyncio
 import contextlib
 from typing import TYPE_CHECKING
 
+from evo_agents.hub.browser import login as browser_login
 from evo_agents.worker.browser import profiles
+from evo_agents.worker.hubapi import HubProblem
 from evo_agents.worker.runner import traits as run_kinds
 from evo_agents.worker.runner.common import RunFailed, log
 from evo_agents.worker.runner.kind import RunKind
@@ -45,16 +47,33 @@ class BrowserLoginRun(RunKind):
         await self.open_page(browser.profiles.login_url if browser is not None else None)
         await run.reports.report("interactive")
         run.note("Browser: waiting for the person to sign in and press Save.")
-        while not run.finish_asked.is_set():
+        while True:
+            while not run.finish_asked.is_set():
+                run.check()
+                with contextlib.suppress(TimeoutError):
+                    await asyncio.wait_for(self.wait(), POLL_SECONDS)
             run.check()
-            with contextlib.suppress(TimeoutError):
-                await asyncio.wait_for(self.wait(), POLL_SECONDS)
-        run.check()
+            host = await browser.profiles.missing_host() if browser is not None else None
+            if host is None:
+                break
+            await self.refuse_save(host)
         await run.agent.save_browser()
         if browser is None or not browser.profiles.sent:
             raise RunFailed("the profile was not saved: the hub keeps the identity at its version", cause="environment")
         await run.reports.report("verifying")
         await run.reports.end("done", summary="The browser profile was saved.")
+
+    async def refuse_save(self, host: str) -> None:
+        run, browser = self.run, self.run.agent.browser
+        reason = browser_login.UNSAVED.format(host=host)
+        run.note(f"Browser: {reason}")
+        if browser is not None and browser.live is not None:
+            await browser.live.tell(reason)
+        try:
+            await run.daemon.hub.browser_login_unsaved(run.id, reason)
+        except HubProblem as exc:
+            log.warning("login save refusal not sent", extra={"run_id": run.id, "error": str(exc)})
+        run.finish_asked.clear()
 
     async def wait(self) -> None:
         await asyncio.wait(

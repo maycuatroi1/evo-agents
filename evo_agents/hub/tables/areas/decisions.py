@@ -66,6 +66,9 @@ def decision_tables(metadata: MetaData) -> tuple[Table, Table]:
         Column("rule_id", BigInteger),
         Column("owner_only", Text),
         Column("precedent_id", BigInteger),
+        Column("login_identity_id", BigInteger),
+        Column("login_url", Text),
+        Column("login_run_id", BigInteger),
         ForeignKeyConstraint(["answered_by"], ["users.id"], ondelete="RESTRICT", name="decisions_answered_by_fkey"),
         ForeignKeyConstraint(["asked_of"], ["users.id"], ondelete="RESTRICT", name="decisions_asked_of_fkey"),
         ForeignKeyConstraint(["project_id"], ["projects.id"], ondelete="RESTRICT", name="decisions_project_id_fkey"),
@@ -78,11 +81,19 @@ def decision_tables(metadata: MetaData) -> tuple[Table, Table]:
         ForeignKeyConstraint(
             ["rule_id"], ["decision_rules.id"], ondelete="SET NULL", name="decisions_rule_id_fkey", use_alter=True
         ),
+        ForeignKeyConstraint(
+            ["login_identity_id"],
+            ["browser_identities.id"],
+            ondelete="SET NULL",
+            name="decisions_login_identity_id_fkey",
+        ),
+        ForeignKeyConstraint(["login_run_id"], ["runs.id"], ondelete="SET NULL", name="decisions_login_run_id_fkey"),
         PrimaryKeyConstraint("id", name="decisions_pkey"),
         Index("decisions_run_idx", "run_id", "id"),
     )
     Index("decisions_project_idx", decisions.c.project_id, decisions.c.id.desc())
     Index("decisions_open_idx", decisions.c.run_id, postgresql_where=decisions.c.state == "open")
+    Index("decisions_login_run_idx", decisions.c.login_run_id, postgresql_where=decisions.c.login_run_id.is_not(None))
     Index("decisions_twins_idx", decisions.c.merged_into, postgresql_where=decisions.c.merged_into.is_not(None))
 
     run_inbox = Table(

@@ -1,4 +1,5 @@
-"""Logging a browser identity in, switching it off and on, and editing its domains."""
+"""Logging a browser identity in, from its page or from a login decision, switching it off and on, and editing its
+domains."""
 
 from __future__ import annotations
 
@@ -8,6 +9,7 @@ from evo_agents.hub.server.base.models import ProjectName
 from evo_agents.hub.server.browser.models.identities import REFUSALS, BrowserIdentity, DomainsEdit, IdentityId
 from evo_agents.hub.server.browser.models.logins import BrowserLogin
 from evo_agents.hub.server.browser.service import logins as service
+from evo_agents.hub.server.decisions.models import DecisionId
 from evo_agents.hub.server.errors import ErrorBody
 from evo_agents.hub.server.runs.models import Run
 from evo_agents.hub.server.security import CurrentUser
@@ -26,6 +28,19 @@ async def login_browser_identity(
     it (nothing is saved). With ``worker`` it is a Move: the session runs there and the identity moves after Save.
     409 while another run holds the identity or a session of it waits, and for a disabled one."""
     return await service.queue_login(request.app.state.engine, user, project, identity_id, body)
+
+
+@router.post(
+    "/{project}/decisions/{decision_id}/browser-login", status_code=201, response_model=Run, responses=REFUSALS
+)
+async def sign_in_from_decision(
+    request: Request, project: ProjectName, decision_id: DecisionId, user: CurrentUser
+) -> Run:
+    """Sign in from an open login decision: queue a login session of its identity on the identity's worker, opening the
+    page its run asked for, or return the session it opened already. A waiting run is parked so the session takes the
+    identity; Save keeps the page's host among the identity's domains, raises its version and answers the decision
+    Done as you, which resumes the run. Only who may answer the decision calls it; 409 for a closed decision."""
+    return await service.sign_in(request.app.state.engine, user, project, decision_id)
 
 
 @router.post("/{project}/browser-identities/{identity_id}/disable", response_model=BrowserIdentity, responses=REFUSALS)

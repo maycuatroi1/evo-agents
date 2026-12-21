@@ -292,16 +292,9 @@ async def _answer(
     rule_id = await _keep_rule(conn, user, access, decision_id, run_id, category, question, chosen, body)
     if kind == "local" and run_state == "waiting":
         await _go_on_local(conn, run_id)
-    text = answer_message(decision_id, category, question, chosen, words)
-    ended = None
-    if chosen is not None and resume.ends_run(chosen):
-        ended = await resume.end_by_answer(conn, user, run_id, run_state, decision_id, chosen, user.login)
-        inbox_run = run_id
-    elif await resume.resumes(conn, run_id, run_state, kind):
-        inbox_run = await _resume(conn, user, run_id, decision_id, text)
-    else:
-        inbox_run = run_id
-    await to_inbox(conn, user, inbox_run, decision_id, text)
+    inbox_run, ended = await _delivered(
+        conn, user, decision_id, run_id, run_state, kind, category, question, chosen, words
+    )
     target = answer_target(project, plan_id, key, decision_id, run_id, asked.option, kind)
     if ended is not None:
         target += f" ends_run={ended}"
@@ -314,6 +307,56 @@ async def _answer(
         target += f" via={via}"
     if rule_id is not None:
         target += f" as_rule=rule:{rule_id}"
+    await Auditor.of(conn, user, access).record(audit.DECISION_ANSWER, target)
+    await _twins_answered(conn, decision_id)
+    return Answered(await decision_view(conn, decision_id), run_id, inbox_run)
+
+
+async def _delivered(
+    conn: AsyncConnection,
+    user: Principal,
+    decision_id: int,
+    run_id: int,
+    run_state: str,
+    kind: str,
+    category: str,
+    question: str,
+    chosen: dict | None,
+    words: str | None,
+) -> tuple[int, str | None]:
+    text = answer_message(decision_id, category, question, chosen, words)
+    ended = None
+    if chosen is not None and resume.ends_run(chosen):
+        ended = await resume.end_by_answer(conn, user, run_id, run_state, decision_id, chosen, user.login)
+        inbox_run = run_id
+    elif await resume.resumes(conn, run_id, run_state, kind):
+        inbox_run = await _resume(conn, user, run_id, decision_id, text)
+    else:
+        inbox_run = run_id
+    await to_inbox(conn, user, inbox_run, decision_id, text)
+    return inbox_run, ended
+
+
+async def answer_signed_in(
+    conn: AsyncConnection, user: Principal, access: ProjectAccess, decision_id: int, option: str, words: str
+) -> Answered:
+    plan_id, key, behalf = await asked_of(conn, user, access, decision_id)
+    run_id, run_state, kind = await resume.lock_run_of(conn, access.project_id, plan_id, decision_id)
+    state, category, question, options, _, merged_into = await repository.locked(conn, decision_id)
+    if state != "open" or merged_into is not None:
+        raise Conflict(f"decision {decision_id} is {state}, not open: it takes no answer any more")
+    chosen = chosen_option(decision_id, options, option)
+    _takes_answer(decision_id, run_id, run_state, kind)
+    if behalf is not None:
+        did = f"answered decision #{decision_id} of it with {option}"
+        await admin_acts.record_act(conn, user, access, run_id, behalf, "answer", did, decision_id=decision_id)
+    await _record_answer(conn, user, decision_id, option, words)
+    inbox_run, _ = await _delivered(conn, user, decision_id, run_id, run_state, kind, category, question, chosen, words)
+    target = answer_target(access.name, plan_id, key, decision_id, run_id, option, kind)
+    if behalf is not None:
+        target += f" for={behalf.owner} as={behalf.standing}"
+    if inbox_run != run_id:
+        target += f" resumed as run:{inbox_run}"
     await Auditor.of(conn, user, access).record(audit.DECISION_ANSWER, target)
     await _twins_answered(conn, decision_id)
     return Answered(await decision_view(conn, decision_id), run_id, inbox_run)

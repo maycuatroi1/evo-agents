@@ -62,7 +62,14 @@ class BrowserProfileLease(BaseModel):
         "caches; null for one never saved, or one the hub could not open, which sets the identity needs_login; null "
         "too for a login session on another worker than the identity's (a Move)"
     )
-    login_url: str = Field(description="the page a login session opens: the identity's, else its first domain's")
+    login_url: str = Field(
+        description="the page a login session opens: its login decision's, else the identity's, else its first domain's"
+    )
+    login_host: str | None = Field(
+        None,
+        description="the host of a login decision's page: the session's Save keeps its cookies and is refused without "
+        "an unexpired one",
+    )
 
 
 class BrowserProfileSaved(BaseModel):
@@ -95,3 +102,7 @@ class Found:
     @property
     def moves(self) -> bool:
         return self.login and self.identity.worker_id != self.worker_id
+
+
+class BrowserLoginUnsaved(BaseModel):
+    reason: str = Field(max_length=2000, description="why the login session did not save, as the person saw it")
