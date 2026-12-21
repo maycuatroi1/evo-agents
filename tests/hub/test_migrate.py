@@ -7495,9 +7495,17 @@ def test_0314_keeps_the_pull_requests_that_fix_a_finding_and_going_back_drops_th
     move_to(hub_db, "0313")
     assert not {"finding_fixes", "finding_fix_reads"} & tables(hub_db)
     move_to(hub_db, "0314")
-    assert {"id", "project_id", "finding_id", "repo", "number", "url", "merge_sha", "merged_at", "created_at"} == columns(
-        hub_db, "finding_fixes"
-    )
+    assert {
+        "id",
+        "project_id",
+        "finding_id",
+        "repo",
+        "number",
+        "url",
+        "merge_sha",
+        "merged_at",
+        "created_at",
+    } == columns(hub_db, "finding_fixes")
     assert {"project_id", "repo", "read_until", "read_at"} == columns(hub_db, "finding_fix_reads")
     move_to(hub_db, "0313", down=True)
     assert not {"finding_fixes", "finding_fix_reads"} & tables(hub_db)

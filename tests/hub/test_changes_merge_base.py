@@ -5,6 +5,8 @@ from types import SimpleNamespace
 
 import pytest
 
+pytest.importorskip("fastapi", reason="needs the hub-server extra, evo-ak[hub-server]")
+
 from evo_agents.hub.server.changes.models.views import CuratorPolicy
 from evo_agents.hub.server.changes.service import policy, repos
 from evo_agents.hub.server.runs.models import CuratorSpec

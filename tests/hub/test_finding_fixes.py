@@ -6,6 +6,8 @@ from types import SimpleNamespace
 
 import pytest
 
+pytest.importorskip("procrastinate", reason="needs the hub-server extra, evo-ak[hub-server]")
+
 from evo_agents.hub import jobs
 from evo_agents.hub.server import finding_fixes
 from evo_agents.hub.server.runs.service.earlier import finding_status
