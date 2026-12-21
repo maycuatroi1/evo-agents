@@ -20,6 +20,7 @@ from evo_agents.hub.config.core import LOGIN, ConfigError, HubConfig
 from evo_agents.hub.config.sections import CURATOR_APP_VARIABLES, GITHUB_APP_VARIABLES
 from evo_agents.hub.credentials.core import (
     GITHUB_CI_READ_PERMISSIONS,
+    GITHUB_ISSUE_PERMISSIONS,
     GITHUB_PERMISSIONS,
     GITHUB_PULL_REQUEST_PERMISSIONS,
     GITHUB_WORKFLOW_PERMISSIONS,
@@ -319,8 +320,10 @@ class GitHubApp(GitHubClient):
     ) -> dict[str, str]:
         permissions = dict(permissions or GITHUB_PERMISSIONS)
         writes = permissions.get("contents") == "write" and not self.curator
-        if writes and pull_requests and installation.holds(GITHUB_PULL_REQUEST_PERMISSIONS):
-            permissions.update(GITHUB_PULL_REQUEST_PERMISSIONS)
+        if writes and pull_requests:
+            for extra in (GITHUB_PULL_REQUEST_PERMISSIONS, GITHUB_ISSUE_PERMISSIONS):
+                if installation.holds(extra):
+                    permissions.update(extra)
         if writes and workflows and installation.holds(GITHUB_WORKFLOW_PERMISSIONS):
             permissions.update(GITHUB_WORKFLOW_PERMISSIONS)
         for name, level in GITHUB_CI_READ_PERMISSIONS.items():

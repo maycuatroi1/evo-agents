@@ -36,6 +36,7 @@ GITHUB_READ_PERMISSIONS = {"contents": "read", "metadata": "read"}
 GITHUB_WORKFLOW_PERMISSIONS = {"workflows": "write"}
 # The agent opens its pull request with the run's token, which GitHub refuses without it.
 GITHUB_PULL_REQUEST_PERMISSIONS = {"pull_requests": "write"}
+GITHUB_ISSUE_PERMISSIONS = {"issues": "write"}
 # GitHub answers 403 to a token without them when the agent reads its pull request's checks.
 GITHUB_CI_READ_PERMISSIONS = {"checks": "read", "actions": "read", "statuses": "read"}
 READ_ONLY_KINDS = ("review", "judge", "author", "replay", "history", "probe")

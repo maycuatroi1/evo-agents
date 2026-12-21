@@ -204,6 +204,27 @@ def test_a_token_that_writes_asks_pull_requests_where_the_workers_app_holds_it(f
     assert with_app(curator_config, asks, curator=True) == GITHUB_PERMISSIONS
 
 
+def test_a_token_that_writes_asks_issues_where_the_workers_app_holds_it(fake, app_key):
+    held = {**GITHUB_PERMISSIONS, "pull_requests": "write", "issues": "write"}
+    with_issues = fake.install(OWNER, "evo-agents", permissions=held)
+    installation = Installation(with_issues, OWNER, tuple(held.items()))
+    reads_issues = Installation(with_issues + 1, OWNER, tuple({**GITHUB_PERMISSIONS, "issues": "read"}.items()))
+
+    async def asks(app, permissions=None, on=installation, **kwargs):
+        return app.run_permissions(on, permissions, **kwargs)
+
+    assert with_app(config(fake, app_key), asks) == held
+    assert with_app(config(fake, app_key), lambda app: asks(app, on=reads_issues)) == GITHUB_PERMISSIONS
+    assert with_app(config(fake, app_key), lambda app: asks(app, pull_requests=False)) == GITHUB_PERMISSIONS
+    only_reads = with_app(config(fake, app_key), lambda app: asks(app, GITHUB_READ_PERMISSIONS))
+    assert only_reads == GITHUB_READ_PERMISSIONS
+    curator_config = config(fake, app_key, curator_app_id="77", curator_app_private_key=app_key[0])
+    assert with_app(curator_config, asks, curator=True) == GITHUB_PERMISSIONS
+
+    result = tokens(config(fake, app_key), [(OWNER, "evo-agents")])
+    assert [token.permissions for token in result.tokens] == [held]
+
+
 def test_every_token_asks_the_ci_reads_the_installation_holds(fake, app_key):
     held = {**GITHUB_PERMISSIONS, "checks": "write", "actions": "write", "statuses": "read"}
     with_ci = fake.install(OWNER, "evo-agents", permissions=held)
