@@ -5,6 +5,9 @@ import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { useId } from "react";
 
+import { Button } from "@/components/ui/button";
+import { isApiError } from "@/lib/api/errors";
+
 import { Ago } from "@/components/data/ago";
 import { STATUS_LOOKS, type RunStatus, StatusPill, TONE_TEXT } from "@/components/status/status-badge";
 import { buttonVariants } from "@/components/ui/button";
@@ -14,7 +17,7 @@ import { chatHref } from "@/lib/chat-keys";
 import { chatRunHref } from "@/lib/chats";
 import { cn } from "@/lib/utils";
 
-import { CircleAlert, CircleCheck } from "lucide-react";
+import { CircleAlert, CircleCheck, RotateCw, WifiOff } from "lucide-react";
 
 import { type CrewAsked, type CrewRun, crewOrder, hasCrew } from "./crew-model";
 import { type Run } from "./queries";
@@ -29,27 +32,50 @@ export function RunCrew({ run }: { run: Pick<Run, "project" | "id"> }) {
     staleTime: 15_000,
     retry: false,
   });
+  const denied = found.isError && isApiError(found.error) && ["unauthorized", "forbidden", "not_found"].includes(found.error.kind);
+  if (denied) return null;
   const crew = found.data;
+  const stale = found.isError && crew !== undefined;
+  if (!crew && found.isError) {
+    return (
+      <Frame id={id} title={t("title")}>
+        <div className="flex flex-col items-start gap-3" role="alert" data-testid="run-crew-error">
+          <p className="flex items-start gap-2 text-sm text-danger">
+            <WifiOff className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+            {t("loadFailed")}
+          </p>
+          <Button type="button" variant="outline" size="sm" disabled={found.isFetching} onClick={() => void found.refetch()} data-testid="run-crew-retry">
+            <RotateCw aria-hidden="true" />
+            {t("retry")}
+          </Button>
+        </div>
+      </Frame>
+    );
+  }
   if (!crew || !hasCrew(crew)) return null;
   const asked = crewOrder(crew.asked);
   const trace = crew.trace;
   return (
-    <section className="flex min-w-0 flex-col rounded-md border bg-card shadow-raised" aria-labelledby={`${id}-title`} data-testid="run-crew">
-      <div className="border-b px-4 py-3">
-        <h2 id={`${id}-title`} className="text-[15px] leading-[22px] font-semibold">
-          {t("title")}
-        </h2>
-      </div>
-      <div className="flex min-w-0 flex-col gap-4 px-4 py-3">
+    <Frame id={id} title={t("title")} stale={stale}>
+      {stale ? (
+        <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-danger" role="status" data-testid="run-crew-stale">
+          <WifiOff className="size-3.5 shrink-0" aria-hidden="true" />
+          <span className="min-w-0 flex-1">{t("stale")}</span>
+          <Button type="button" variant="ghost" size="sm" className="h-7 text-danger" disabled={found.isFetching} onClick={() => void found.refetch()} data-testid="run-crew-retry">
+            <RotateCw aria-hidden="true" />
+            {t("retry")}
+          </Button>
+        </p>
+      ) : null}
         {crew.asked_by ? (
           <Part title={t("askedBy")} testId="run-crew-asked-by">
-            <Row row={crew.asked_by} />
+            <Row row={crew.asked_by} stale={stale} />
           </Part>
         ) : null}
         {asked.length > 0 ? (
           <Part title={t("asked")} testId="run-crew-asked">
             {asked.map((row) => (
-              <Row key={row.run_id} row={row} outcome={row} />
+              <Row key={row.run_id} row={row} outcome={row} stale={stale} />
             ))}
           </Part>
         ) : null}
@@ -86,7 +112,19 @@ export function RunCrew({ run }: { run: Pick<Run, "project" | "id"> }) {
             ))}
           </Part>
         ) : null}
+    </Frame>
+  );
+}
+
+function Frame({ id, title, stale = false, children }: { id: string; title: string; stale?: boolean; children: React.ReactNode }) {
+  return (
+    <section className="flex min-w-0 flex-col rounded-md border bg-card shadow-raised" aria-labelledby={`${id}-title`} data-testid="run-crew" data-stale={stale ? "true" : undefined}>
+      <div className="border-b px-4 py-3">
+        <h2 id={`${id}-title`} className="text-[15px] leading-[22px] font-semibold">
+          {title}
+        </h2>
       </div>
+      <div className="flex min-w-0 flex-col gap-4 px-4 py-3">{children}</div>
     </section>
   );
 }
@@ -100,15 +138,15 @@ function Part({ title, testId, children }: { title: string; testId: string; chil
   );
 }
 
-function Row({ row, outcome = null }: { row: CrewRun; outcome?: CrewAsked | null }) {
+function Row({ row, outcome = null, stale = false }: { row: CrewRun; outcome?: CrewAsked | null; stale?: boolean }) {
   const t = useTranslations("runs.detail.crew");
   const look = STATUS_LOOKS.run[row.state as RunStatus] ?? STATUS_LOOKS.run.queued;
   const tone = row.needs_person ? "attention" : look.tone;
   return (
     <li className="flex min-w-0 flex-col gap-1 py-2 first:pt-0 last:pb-0" data-testid="run-crew-row" data-run={row.run_id} data-state={row.state}>
       <div className="flex min-w-0 items-center gap-2 text-[13px] leading-[18px]">
-        <span className={cn("inline-flex size-2 shrink-0 rounded-full bg-current", TONE_TEXT[tone])} aria-hidden="true" />
-        <span className="sr-only">{t("state", { state: row.needs_person ? t("needsPerson") : row.state })}</span>
+        <span className={cn("inline-flex size-2 shrink-0 rounded-full bg-current", stale ? "opacity-40" : TONE_TEXT[tone])} aria-hidden="true" />
+        <span className="sr-only">{stale ? t("lastRead") : t("state", { state: row.needs_person ? t("needsPerson") : row.state })}</span>
         {row.agent ? <span className="shrink-0 font-mono text-xs text-foreground">@{row.agent}</span> : null}
         <span className="min-w-0 flex-1 truncate text-muted-foreground" title={row.goal ?? undefined}>
           {row.content_withheld ? t("withheld") : (row.goal ?? t("noGoal"))}

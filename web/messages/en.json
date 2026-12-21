@@ -7839,7 +7839,11 @@
         "noGoal": "No goal",
         "orchestrator": "Orchestrator thread: {rule}",
         "traceOf": "Trace #{id} of {system}",
-        "state": "State: {state}"
+        "state": "State: {state}",
+        "loadFailed": "Couldn't read the crew from the hub.",
+        "retry": "Try again",
+        "stale": "Showing the crew as last read; the hub did not answer the latest read.",
+        "lastRead": "As last read"
       },
       "routing": {
         "title": "Token strategy",

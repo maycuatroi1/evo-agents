@@ -7839,7 +7839,11 @@
         "noGoal": "Không có mục tiêu",
         "orchestrator": "Thread Orchestrator: {rule}",
         "traceOf": "Trace #{id} của {system}",
-        "state": "Trạng thái: {state}"
+        "state": "Trạng thái: {state}",
+        "loadFailed": "Không đọc được nhóm từ hub.",
+        "retry": "Thử lại",
+        "stale": "Đang hiện nhóm ở lần đọc trước; hub chưa trả lời lần đọc mới nhất.",
+        "lastRead": "Theo lần đọc trước"
       },
       "routing": {
         "title": "Token strategy",
