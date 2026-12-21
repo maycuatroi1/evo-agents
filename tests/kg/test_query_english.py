@@ -30,6 +30,7 @@ POLICY = Policy(
     },
 )
 GUARD = {"project": "northwind", "policy": POLICY, "clearance": (1, 0)}
+KEYS = {"LUMEN_LLM_KEY": "sk-lumen-bound"}
 
 
 @pytest.fixture(autouse=True)
@@ -164,6 +165,18 @@ def test_a_slow_translation_leaves_the_query_as_it_is_and_pending_work_is_bounde
         english._pending.release()
 
 
+def test_a_managed_rendering_asks_only_with_the_bound_key_never_the_environment(monkeypatch):
+    calls = []
+    monkeypatch.setenv("LUMEN_LLM_KEY", "sk-lumen-from-the-environment")
+    answer(monkeypatch, calls=calls)
+    assert english.renderings(CONFIG, [QUERY], keys={}, **GUARD) == {}
+    assert english.renderings({k: v for k, v in CONFIG.items() if k != "key_env"}, [QUERY], keys=KEYS, **GUARD) == {}
+    assert english.renderings({**CONFIG, "command": ["x"]}, [QUERY], keys=KEYS, **GUARD) == {}
+    assert calls == []
+    assert english.renderings(CONFIG, [QUERY, QUERY, "rank"], keys=KEYS, **GUARD) == {QUERY: "rank the results"}
+    assert len(calls) == 1
+
+
 def test_no_model_configured_leaves_the_query_as_it_is(monkeypatch):
     answer(monkeypatch)
     assert english.appended(None, QUERY, **GUARD) == QUERY
@@ -176,6 +189,11 @@ def ids_of(session, query):
 
 def with_setting(session, **kw):
     session.graph_store.tuning = replace(session.graph_store.tuning, **kw)
+
+
+def rendered(session, *queries):
+    guard = {"project": session.project.name, "policy": session.policy, "clearance": session.clearance}
+    session.english = english.renderings(CONFIG, queries, keys=KEYS, **guard)
 
 
 def cleared_session(tmp_path, kg_env, level="internal"):
@@ -204,6 +222,9 @@ def test_with_append_a_vietnamese_query_ranks_with_its_english_and_an_english_on
     plain_vi = ids_of(session, "bộ xử lý yêu cầu")
     plain_en = ids_of(session, "server handle")
     with_setting(session, entities=CONFIG, query_english="append")
+    assert ids_of(session, "bộ xử lý yêu cầu") == plain_vi
+    assert calls == []
+    rendered(session, "bộ xử lý yêu cầu", "server handle")
     assert ids_of(session, "bộ xử lý yêu cầu") == plain_en != plain_vi
     assert len(calls) == 1
     assert ids_of(session, "server handle") == plain_en
@@ -216,6 +237,7 @@ def test_with_append_a_sink_below_the_session_is_not_asked(tmp_path, kg_env, mon
     session = cleared_session(tmp_path, kg_env, level="public")
     plain = session.call("kg_search", {"query": "bộ xử lý yêu cầu"})
     with_setting(session, entities=CONFIG, query_english="append")
+    rendered(session, "bộ xử lý yêu cầu")
     assert session.call("kg_search", {"query": "bộ xử lý yêu cầu"}) == plain
     assert calls == []
 
@@ -225,6 +247,7 @@ def test_with_append_a_failed_translation_gives_the_plain_results(tmp_path, kg_e
     session = cleared_session(tmp_path, kg_env)
     plain = session.call("kg_search", {"query": "bộ xử lý yêu cầu"})
     with_setting(session, entities=CONFIG, query_english="append")
+    rendered(session, "bộ xử lý yêu cầu")
     assert session.call("kg_search", {"query": "bộ xử lý yêu cầu"}) == plain
 
 

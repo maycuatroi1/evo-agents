@@ -517,7 +517,14 @@ the build's in-RAM snapshot (`SnapshotView.search`: `evo_agents/kg/snapshot/text
 - The setting `query_english` (`off` by default, or `append`) adds an English rendering to a query that holds a letter
   outside ASCII (`evo_agents/kg/serve/english.py`). With `off`, `kg_search` answers as above and asks no model. With
   `append`, the query is ranked as the original followed by its rendering, which the model of the project's `entities`
-  mapping writes (a `url` or `command` model, its key read from `key_env` in the hub's environment). The query goes to
+  mapping writes. On the hub that model is the one a hub build calls: a `url` model whose `key_env` the api opens from
+  the project's binding as the build does (`evo_agents.hub.server.kg.repository.entity_key`, docs/kg-strategies.md),
+  in `evo_agents/hub/server/kg/service/query_english.py`, before the search runs; the hub's environment is never read,
+  and a `command` model, a mapping without `key_env` or a project with no key bound asks nothing and searches the query
+  as it is. The api hands the rendering to the search (`ReadScope.english`, `SessionView.english`), so the key stays in
+  the api. `POST /v1/kg/{project}/measure` renders the questions of the current and the candidate settings the same way,
+  one call per question not cached yet; the nightly health measure and optimize score the questions as written. On a
+  machine, `evo-agents kg serve` asks a `url` or `command` model with `key_env` read from its environment. The query goes to
   that model only when the mapping names a `sink` of kind `llm-backend` whose clearance covers the clearance of the
   session's own sink (`policy.allows`, as the entities step checks an item): a query may hold anything the session can
   see. A mapping with no sink, an undeclared sink or a lower one leaves the query as it was. The glossary terms still

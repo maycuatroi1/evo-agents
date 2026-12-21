@@ -50,9 +50,21 @@ def target_of(config: dict) -> str:
     return hashlib.sha256(json.dumps(target, sort_keys=True, default=str).encode()).hexdigest()
 
 
-def _ask(config: dict, query: str) -> str:
+def bound(config: dict | None, keys: dict | None) -> bool:
+    name = config.get("key_env") if config else None
+    if not config or "url" not in config or "command" in config or not isinstance(name, str):
+        return False
+    return bool((keys or {}).get(name))
+
+
+def cached(config: dict, query: str, project: str) -> str | None:
+    with _lock:
+        return _cache.get((project, target_of(config), query))
+
+
+def _ask(config: dict, query: str, keys: dict | None) -> str:
     try:
-        answer = entities.call_task(config, TASK, PROMPT.format(query=query))
+        answer = entities.call_task(config, TASK, PROMPT.format(query=query), keys)
     finally:
         _pending.release()
     english = answer.get("english")
@@ -61,12 +73,26 @@ def _ask(config: dict, query: str) -> str:
     return english.strip()
 
 
-def english_of(
-    config: dict | None, query: str, *, project: str, policy, clearance: tuple[int, int] | None
-) -> str | None:
+def wanted(config: dict | None, query: str, *, project: str, policy, clearance: tuple[int, int] | None) -> bool:
     if not config or "model" not in config or not is_foreign(query) or len(query) > MAX_QUERY_CHARS:
+        return False
+    return sink_cleared(policy, project, clearance, config)
+
+
+def english_of(
+    config: dict | None,
+    query: str,
+    *,
+    project: str,
+    policy,
+    clearance: tuple[int, int] | None,
+    keys: dict | None = None,
+    managed: bool = False,
+) -> str | None:
+    if not wanted(config, query, project=project, policy=policy, clearance=clearance):
         return None
-    if not sink_cleared(policy, project, clearance, config):
+    assert config is not None
+    if managed and not bound(config, keys):
         return None
     key = (project, target_of(config), query)
     with _lock:
@@ -77,7 +103,7 @@ def english_of(
         return None
     with phase("translate"):
         try:
-            future = _pool.submit(_ask, config, query)
+            future = _pool.submit(_ask, config, query, keys)
         except RuntimeError:
             _pending.release()
             return None
@@ -92,6 +118,19 @@ def english_of(
     return english
 
 
+def renderings(config: dict | None, queries, **guard) -> dict[str, str]:
+    found = {}
+    for query in dict.fromkeys(queries):
+        english = english_of(config, query, managed=True, **guard)
+        if english:
+            found[query] = english
+    return found
+
+
 def appended(config: dict | None, query: str, **guard) -> str:
     english = english_of(config, query, **guard)
+    return with_english(query, english)
+
+
+def with_english(query: str, english: str | None) -> str:
     return f"{query} {english}" if english else query

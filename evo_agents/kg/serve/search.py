@@ -128,7 +128,9 @@ class KgSearch(Tool):
             return self._plain_search(store, query, kinds, limit)
         reach = MAX_RESULTS
         original = query
-        if store.tuning.query_english == "append":
+        if store.tuning.query_english == "append" and self.session.english is not None:
+            query = english.with_english(query, self.session.english.get(query))
+        elif store.tuning.query_english == "append":
             assert self.session.project is not None, ANSWERS_NOTHING
             query = english.appended(
                 store.tuning.entities,
