@@ -5,8 +5,9 @@ from __future__ import annotations
 from fastapi import APIRouter, Request
 
 from evo_agents.hub.server.browser.models.asks import BrowserLoginAsked, BrowserLoginBody
-from evo_agents.hub.server.browser.models.leases import REFUSALS
+from evo_agents.hub.server.browser.models.leases import REFUSALS, BrowserLoginUnsaved
 from evo_agents.hub.server.browser.service import asks as service
+from evo_agents.hub.server.browser.service import leases
 from evo_agents.hub.server.errors import ErrorBody
 from evo_agents.hub.server.runs.models import RunId
 from evo_agents.hub.server.security import CurrentUser
@@ -25,3 +26,12 @@ async def ask_login(request: Request, run_id: RunId, body: BrowserLoginBody, use
     set the identity needs_login and fail the run."""
     service.check_url(body)
     return await service.ask_login(request.app.state.engine, user, run_id, body)
+
+
+@worker_router.post(
+    "/runs/{run_id}/browser-login/unsaved", status_code=204, responses={**REFUSALS, 422: {"model": ErrorBody}}
+)
+async def login_unsaved(request: Request, run_id: RunId, body: BrowserLoginUnsaved, user: CurrentUser) -> None:
+    """Tell the hub a login session refused its Save (no signed-in cookie of its decision's host): the Save request is
+    cleared so the person can press it again, and the reason goes to the run's events."""
+    await leases.unsaved(request.app.state.engine, user, run_id, body)

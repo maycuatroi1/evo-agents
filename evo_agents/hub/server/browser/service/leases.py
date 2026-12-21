@@ -21,6 +21,7 @@ from evo_agents.hub.server.browser.models.leases import (
     NO_KEY,
     TOO_LARGE,
     BrowserIdentityState,
+    BrowserLoginUnsaved,
     BrowserProfileLease,
     BrowserProfileSaved,
     Found,
@@ -28,11 +29,13 @@ from evo_agents.hub.server.browser.models.leases import (
 from evo_agents.hub.server.browser.models.profiles import ProfileConflict, ProfileTooLarge
 from evo_agents.hub.server.browser.repository import identities as identities_repository
 from evo_agents.hub.server.browser.repository import leases as repository
-from evo_agents.hub.server.browser.service.logins import notify_needs_login
+from evo_agents.hub.server.browser.repository import logins as logins_repository
+from evo_agents.hub.server.browser.service.logins import notify_needs_login, signed_in
 from evo_agents.hub.server.browser.service.profiles import open_profile, save_profile
 from evo_agents.hub.server.credentials.models.sealing import Sealer, Unsealable
 from evo_agents.hub.server.runs.models import NOT_HELD
 from evo_agents.hub.server.runs.service.claims import worker_of
+from evo_agents.hub.server.runs.service.state import write_event
 from evo_agents.hub.server.security import Principal, holds
 
 log = logging.getLogger(__name__)
@@ -114,6 +117,7 @@ async def lease(request: Request, user: Principal, run_id: int, identity_id: int
         identity = found.identity
         keys = None if identity.sha256 is None or found.moves else (blob_store(request), lease_sealer(request))
         await _record(conn, user, found, audit.BROWSER_IDENTITY_LEASE, f" version={identity.version}")
+        asked = await logins_repository.decision_of_session(conn, run_id) if found.login else None
     status, version, profile = identity.status, identity.version, None
     if keys is not None:
         opened = await opened_profile(engine, *keys, identity.id)
@@ -131,7 +135,10 @@ async def lease(request: Request, user: Principal, run_id: int, identity_id: int
         version=version,
         chromium_version=identity.chromium_version,
         profile=profile,
-        login_url=identity.login_url or browser_login.default_url(identity.domains),
+        login_url=(asked.login_url if asked is not None and asked.login_url else None)
+        or identity.login_url
+        or browser_login.default_url(identity.domains),
+        login_host=browser_login.host_of(asked.login_url) if asked is not None and asked.login_url else None,
     )
 
 
@@ -174,6 +181,8 @@ async def save(
         run_id=run_id,
         login_worker_id=found.worker_id if found.login else None,
     )
+    if found.login:
+        await signed_in(state.engine, user, found, version)
     return BrowserProfileSaved(identity_id=identity_id, version=version)
 
 
@@ -184,3 +193,16 @@ async def needs_login(
         found = await usable_identity(conn, user, run_id, identity_id)
         status = await set_needs_login(conn, user, found, cause)
         return BrowserIdentityState(identity_id=identity_id, status=status)
+
+
+async def unsaved(engine: AsyncEngine, user: Principal, run_id: int, body: BrowserLoginUnsaved) -> None:
+    async with UnitOfWork(engine) as conn:
+        worker_id = (await worker_of(conn, user))[0]
+        run = await repository.run_of(conn, run_id)
+        if run is None or run.worker_id != worker_id or run.state not in runs.HELD_STATES:
+            raise NotFound(NOT_HELD.format(id=run_id))
+        if run.kind != browser_login.KIND:
+            raise Unprocessable(f"run {run_id} is not a login session: only a login session refuses its Save")
+        await logins_repository.clear_finish(conn, run_id)
+        await write_event(conn, run_id, {"text": body.reason})
+        log.info("login session save refused", extra={"run_id": run_id})

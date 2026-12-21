@@ -1,7 +1,7 @@
 "use client";
 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { CircleOff, Globe, LogIn, MoveRight, Plus, Power, PowerOff, Trash2, UserX } from "lucide-react";
+import { CircleOff, Globe, ListPlus, LogIn, MoveRight, Plus, Power, PowerOff, Trash2, UserX } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useEffect, useRef, useState } from "react";
@@ -22,7 +22,7 @@ import { LOGIN_PATH } from "@/lib/config";
 import { useQuery } from "@tanstack/react-query";
 import { whoamiQuery } from "@/lib/queries";
 
-import { MoveDialog, NewIdentityDialog } from "./identity-forms";
+import { EditDomainsDialog, MoveDialog, NewIdentityDialog } from "./identity-forms";
 import { canLogin } from "./model";
 import {
   type BrowserIdentity,
@@ -30,6 +30,7 @@ import {
   createIdentity,
   deleteIdentity,
   disableIdentity,
+  editDomains,
   enableIdentity,
   identitiesQuery,
   identityKeys,
@@ -42,7 +43,7 @@ const LOOKS: Record<"needs_login" | "disabled", StatusLook> = {
   disabled: { tone: "neutral", icon: CircleOff },
 };
 
-type Pending = { kind: "login" | "move" | "disable" | "enable" | "delete"; identity: BrowserIdentity };
+type Pending = { kind: "login" | "move" | "domains" | "disable" | "enable" | "delete"; identity: BrowserIdentity };
 
 function useIdentityWrite<TArgs, TResult>(project: string, write: (args: TArgs) => Promise<TResult>) {
   const queryClient = useQueryClient();
@@ -109,6 +110,10 @@ function IdentityCard({ identity, highlighted, onAct }: { identity: BrowserIdent
               <MoveRight aria-hidden="true" />
               {t("action.move")}
             </Button>
+            <Button type="button" size="sm" variant="outline" onClick={act("domains")} className="max-md:min-h-11" data-testid="browser-edit-domains">
+              <ListPlus aria-hidden="true" />
+              {t("action.domains")}
+            </Button>
             {status === "disabled" ? (
               <Button type="button" size="sm" variant="outline" onClick={act("enable")} className="max-md:min-h-11" data-testid="browser-enable">
                 <Power aria-hidden="true" />
@@ -151,6 +156,7 @@ export function IdentitiesPage({ project, login, initialError }: { project: stri
   const create = useIdentityWrite(project, (body: BrowserIdentityCreate) => createIdentity(browserApi(), project, body));
   const start = useIdentityWrite(project, ({ id, worker }: { id: number; worker: string | null }) => loginIdentity(browserApi(), project, id, worker));
   const switchTo = useIdentityWrite(project, ({ id, on }: { id: number; on: boolean }) => (on ? enableIdentity(browserApi(), project, id) : disableIdentity(browserApi(), project, id)));
+  const saveDomains = useIdentityWrite(project, ({ id, add, remove }: { id: number; add: string[]; remove: string[] }) => editDomains(browserApi(), project, id, { add, remove }));
   const remove = useIdentityWrite(project, (id: number) => deleteIdentity(browserApi(), project, id));
 
   const login_ = (identity: BrowserIdentity, worker: string | null) => {
@@ -254,6 +260,29 @@ export function IdentitiesPage({ project, login, initialError }: { project: stri
           pending={start.isPending}
           error={error}
           onMove={(worker) => login_(pending.identity, worker)}
+        />
+      ) : null}
+      {pending?.kind === "domains" ? (
+        <EditDomainsDialog
+          name={pending.identity.name}
+          current={pending.identity.domains}
+          open
+          onOpenChange={(open) => !open && close()}
+          pending={saveDomains.isPending}
+          error={error}
+          onSave={(edit) => {
+            setError(null);
+            saveDomains.mutate(
+              { id: pending.identity.id, ...edit },
+              {
+                onSuccess: () => {
+                  close();
+                  toast(t("toast.domains", { name: pending.identity.name }));
+                },
+                onError: (cause) => setError(failure(cause, { 422: t("error.domains") })),
+              },
+            );
+          }}
         />
       ) : null}
       {pending && (pending.kind === "delete" || pending.kind === "disable") ? (

@@ -33,12 +33,12 @@ async def _identity_id(conn: AsyncConnection, run_id: int, wanted: str) -> int:
     raise Unprocessable(f"run {run_id} has no browser identity {wanted!r}: it was dispatched with {names}")
 
 
-def _ask(name: str, run_id: int, project: str, body: BrowserLoginBody) -> LoginAsk:
+def _ask(name: str, run_id: int, project: str, body: BrowserLoginBody, domains: list[str]) -> LoginAsk:
     options = [OptionIn(key=key, label=label, description=text) for key, label, text in browser_login.LOGIN_OPTIONS]
     return LoginAsk(
         category=browser_login.CATEGORY,
         question=browser_login.LOGIN_QUESTION.format(name=NOTIFIER.one_line(name, 80), run=run_id),
-        context=browser_login.login_context(name, body.url, body.reason, project, run_id),
+        context=browser_login.login_context(name, body.url, body.reason, project, run_id, domains),
         options=options,
         recommended=browser_login.LOGIN_DONE,
         recommended_reason=browser_login.LOGIN_REASON,
@@ -71,7 +71,8 @@ async def ask_login(engine: AsyncEngine, user: Principal, run_id: int, body: Bro
                 identity_id=found.identity.id,
                 message=f"login decision #{existing} is open already",
             )
-        view = await store_decision(conn, run_id, row, _ask(name, run_id, row.name, body))
+        view = await store_decision(conn, run_id, row, _ask(name, run_id, row.name, body, list(found.identity.domains)))
+        await repository.keep_login(conn, view.id, found.identity.id, body.url)
         log.info("login asked", extra={"run_id": run_id, "decision_id": view.id})
         return BrowserLoginAsked(
             outcome="asked",

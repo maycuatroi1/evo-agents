@@ -55,7 +55,17 @@ admins do not see them. Deleting the profile retires its identities (409 while a
    domains and the profile goes to the hub as the next version. The worker's owner needs the writer role (admin for an
    agent's identity). A stale version, a held identity or a disabled one saves nothing.
 3. **Inside a run**: `evo-agents worker browser login --identity NAME --url URL --reason TEXT` asks the dispatcher to sign
-   in, as a decision of category `login`.
+   in, as a decision of category `login`. Its **Sign in** action
+   (`POST /v1/projects/{p}/decisions/{id}/browser-login`, for whoever may answer the decision) queues a login session of
+   the identity on the identity's worker, opening that URL, or returns the one it opened already; a closed decision is
+   refused, and a waiting run is parked so the session takes the identity. Save adds the URL's host to the identity's
+   domains when it is missing, keeps the profile as the next version and answers the decision Done as the person who
+   saved, which resumes the run on the new version. With no unexpired cookie of that host in the browser, Save is
+   refused: the session stays open with a notice naming the host, the decision stays open and the version stays.
+   Done and Skip on the decision, and Done on the run page while its Chromium runs, work as before.
+
+A host is added by hand with `evo-agents hub browser identity edit NAME --add-domain HOST` (and dropped with
+`--remove-domain HOST`); the cookies already saved stay until the next save.
 
 ## Dispatching
 

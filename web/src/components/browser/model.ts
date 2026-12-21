@@ -12,6 +12,15 @@ export function parseDomains(text: string): string[] {
   return [...seen];
 }
 
+export function domainsEdit(current: readonly string[], text: string): { add: string[]; remove: string[]; invalid: string[] } {
+  const wanted = parseDomains(text);
+  return {
+    add: wanted.filter((domain) => !current.includes(domain)),
+    remove: current.filter((domain) => !wanted.includes(domain)),
+    invalid: wanted.filter((domain) => !DOMAIN.test(domain)),
+  };
+}
+
 export function validLoginUrl(text: string): boolean {
   try {
     const url = new URL(text);

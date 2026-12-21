@@ -13,7 +13,7 @@ import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
 import { browserApi } from "@/lib/api/browser";
 import { whoamiQuery } from "@/lib/queries";
 
-import { browserWorkers, IDENTITY_NAME, parseDomains, validLoginUrl } from "./model";
+import { browserWorkers, domainsEdit, IDENTITY_NAME, parseDomains, validLoginUrl } from "./model";
 import { type BrowserIdentityCreate, MAX_URL_CHARS, workersQuery } from "./queries";
 
 function WorkerField({ project, value, onChange, exclude, id, invalid }: { project: string; value: string; onChange: (name: string) => void; exclude?: string; id: string; invalid?: boolean }) {
@@ -202,6 +202,67 @@ export function MoveDialog({
             </DialogClose>
             <Button type="submit" busy={pending} data-testid="browser-move-start">
               {pending ? t("starting") : t("start")}
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+export function EditDomainsDialog({
+  name,
+  current,
+  open,
+  onOpenChange,
+  pending,
+  error,
+  onSave,
+}: {
+  name: string;
+  current: readonly string[];
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  pending: boolean;
+  error: WriteFailure | null;
+  onSave: (edit: { add: string[]; remove: string[] }) => void;
+}) {
+  const t = useTranslations("browser.domainsEdit");
+  const ids = useId();
+  const [text, setText] = useState(current.join(", "));
+  const [problem, setProblem] = useState<string | null>(null);
+
+  const submit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const { add, remove, invalid } = domainsEdit(current, text);
+    if (invalid.length) return setProblem(t("invalid", { hosts: invalid.join(", ") }));
+    if (parseDomains(text).length === 0) return setProblem(t("required"));
+    if (add.length === 0 && remove.length === 0) return onOpenChange(false);
+    setProblem(null);
+    onSave({ add, remove });
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={(next) => (pending ? undefined : onOpenChange(next))}>
+      <DialogContent className="flex flex-col gap-5 sm:max-w-lg" aria-describedby={undefined} data-testid="browser-domains-dialog">
+        <DialogHeader>
+          <DialogTitle>{t("title", { name })}</DialogTitle>
+        </DialogHeader>
+        <form onSubmit={submit} noValidate className="flex flex-col gap-4">
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor={`${ids}-domains`}>{t("domains")}</Label>
+            <Input id={`${ids}-domains`} value={text} onChange={(event) => setText(event.target.value)} autoComplete="off" autoCapitalize="off" spellCheck={false} aria-invalid={problem ? true : undefined} className="max-md:text-base" data-testid="browser-domains-input" />
+            {problem ? <p className="text-xs text-danger">{problem}</p> : null}
+          </div>
+          {error ? <InlineError text={error.text} detail={error.detail} requestId={error.requestId} /> : null}
+          <DialogFooter>
+            <DialogClose asChild>
+              <Button type="button" variant="outline" disabled={pending}>
+                {t("cancel")}
+              </Button>
+            </DialogClose>
+            <Button type="submit" busy={pending} data-testid="browser-domains-save">
+              {pending ? t("saving") : t("save")}
             </Button>
           </DialogFooter>
         </form>

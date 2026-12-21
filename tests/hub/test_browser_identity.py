@@ -501,11 +501,75 @@ def test_browser_identity_commands_create_list_and_delete_printing_metadata_only
     assert refused.code == 1 and "worker mac-mini" in refused.err
 
 
+def test_browser_identity_domains_are_edited_by_their_manager_and_keep_one(stored):
+    client, headers, db = stored.client, stored.headers, stored.db
+    mine = created(client, headers["owner"], "mine", domains=("github.com", "gist.github.com"))
+    path = f"{PATH}/{mine['id']}/domains"
+
+    edited = client.patch(
+        path, json={"add": [" GitLab.com ", "github.com"], "remove": ["gist.github.com"]}, headers=headers["owner"]
+    )
+    assert edited.status_code == 200, edited.text
+    assert edited.json()["domains"] == ["github.com", "gitlab.com"]
+    assert [i["domains"] for i in listed(client, headers["owner"])] == [["github.com", "gitlab.com"]]
+
+    for body, word in (
+        ({}, "name a host"),
+        ({"remove": ["example.org"]}, "does not keep example.org"),
+        ({"remove": ["github.com", "gitlab.com"]}, "at least one domain"),
+    ):
+        refused = client.patch(path, json=body, headers=headers["owner"])
+        assert refused.status_code == 422 and word in refused.json()["message"], refused.text
+    for bad in ("https://x.io", "a b", "-x.com", ""):
+        assert client.patch(path, json={"add": [bad]}, headers=headers["owner"]).status_code == 422
+    assert (
+        client.patch(path, json={"add": [f"h{n}.example" for n in range(50)]}, headers=headers["owner"]).status_code
+        == 422
+    )
+
+    assert client.patch(path, json={"add": ["a.com"]}, headers=headers["other"]).status_code == 404
+    shared = created(client, headers["owner"], "team", owner="project")
+    team = f"{PATH}/{shared['id']}/domains"
+    assert client.patch(team, json={"add": ["a.com"]}, headers=headers["other"]).status_code == 403
+    assert client.patch(team, json={"add": ["a.com"]}, headers=headers["owner"]).json()["domains"] == [
+        "github.com",
+        "a.com",
+    ]
+    assert [row[0] for row in audit_rows(db)].count("browser_identity.edit") == 2
+
+
+def test_browser_identity_edit_command_adds_and_removes_domains(cli_hub, monkeypatch, capsys):
+    grant = cli_hub.client.put(
+        f"/v1/admin/projects/{PROJECT}/grants/{OWNER}", json=ADMIN_GRANT, headers=cli_hub.headers["admin"]
+    )
+    assert grant.status_code == 200, grant.text
+    add_browser_worker(cli_hub.client, cli_hub.headers["owner"], "mac-mini")
+    owner = cli_hub.homes["owner"]
+
+    def identity(*args):
+        return run_cli(monkeypatch, capsys, owner, "hub", "browser", "identity", *args, "--project", PROJECT)
+
+    ok(identity("create", "github-work", "--domain", "github.com", "--worker", "mac-mini"))
+    edited = as_json(
+        identity("edit", "github-work", "--add-domain", "GitLab.com", "--add-domain", "gist.github.com", "--json")
+    )
+    assert_json_keys("hub browser identity edit", edited)
+    assert edited["domains"] == ["github.com", "gitlab.com", "gist.github.com"]
+    text = ok(
+        identity("edit", "github-work", "--remove-domain", "github.com", "--remove-domain", "gist.github.com")
+    ).out
+    assert "keeps the cookies of gitlab.com" in text
+    empty = identity("edit", "github-work")
+    assert empty.code == 2 and "--add-domain" in empty.err
+    last = identity("edit", "github-work", "--remove-domain", "gitlab.com")
+    assert last.code == 1 and "at least one domain" in last.err
+
+
 def test_browser_identity_commands_are_in_the_contract():
     from evo_agents.hub.contract import commands
 
     listed_ = commands()
-    for verb in ("list", "create", "delete"):
+    for verb in ("list", "create", "edit", "delete"):
         name = f"hub browser identity {verb}"
         assert name in listed_, name
         assert set(listed_[name]["json"]["keys"]) >= set(BrowserIdentity.model_fields), name

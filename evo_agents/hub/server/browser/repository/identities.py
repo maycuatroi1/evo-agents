@@ -110,6 +110,11 @@ async def set_status(conn: AsyncConnection, identity_id: int, status: str) -> No
     await conn.execute(update(b).values(status=status, updated_at=func.now()).where(b.c.id == identity_id))
 
 
+async def set_domains(conn: AsyncConnection, identity_id: int, domains: list[str]) -> None:
+    b = tables.browser_identities
+    await conn.execute(update(b).values(domains=domains, updated_at=func.now()).where(b.c.id == identity_id))
+
+
 async def of_profile(conn: AsyncConnection, profile_id: int) -> list[int]:
     b = tables.browser_identities
     query = select(b.c.id).where(b.c.profile_id == profile_id, b.c.deleted_at.is_(None))

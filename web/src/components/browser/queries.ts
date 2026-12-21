@@ -67,6 +67,11 @@ export async function enableIdentity(api: ApiClient, project: string, id: number
   return call(api.POST("/v1/projects/{project}/browser-identities/{identity_id}/enable", { params: { path: { project, identity_id: id } }, headers }));
 }
 
+export async function editDomains(api: ApiClient, project: string, id: number, edit: Schemas["DomainsEdit"]): Promise<BrowserIdentity> {
+  const headers = await csrfHeaders(api);
+  return call(api.PATCH("/v1/projects/{project}/browser-identities/{identity_id}/domains", { params: { path: { project, identity_id: id } }, headers, body: edit }));
+}
+
 export async function deleteIdentity(api: ApiClient, project: string, id: number): Promise<void> {
   const headers = await csrfHeaders(api);
   await call(api.DELETE("/v1/projects/{project}/browser-identities/{identity_id}", { params: { path: { project, identity_id: id } }, headers }));
