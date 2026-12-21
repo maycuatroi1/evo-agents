@@ -64,11 +64,27 @@ STEP_REFUSAL = (
 )
 
 
-def login_context(name: str, url: str, reason: str, project: str, run_id: int) -> str:
+def holds_host(domains: list[str] | tuple[str, ...], url: str) -> bool:
+    host = (urlsplit(url).hostname or "").lower()
+    return any(host == domain or host.endswith("." + domain) for domain in domains)
+
+
+def domains_line(domains: list[str] | tuple[str, ...], url: str) -> str:
+    kept = ", ".join(f"`{domain}`" for domain in domains) or "none"
+    if holds_host(domains, url):
+        return f"- Domains the identity keeps: {kept}"
+    host = urlsplit(url).hostname
+    return f"- Domains the identity keeps: {kept}. **`{host}` is not one of them yet**: saving the login adds it."
+
+
+def login_context(
+    name: str, url: str, reason: str, project: str, run_id: int, domains: list[str] | tuple[str, ...] = ()
+) -> str:
     return (
         f"The agent of run #{run_id} needs browser identity **{name}** signed in.\n\n"
         f"- Why: {reason.strip()}\n"
         f"- Page: {url}\n"
+        f"{domains_line(domains, url)}\n"
         f"- Live view: [open the browser of run #{run_id}](/p/{project}/runs/{run_id}), take over, sign in there, "
         "then answer Done.\n\n"
         "Done saves the signed-in profile to the identity and the agent goes on. Skip saves nothing."

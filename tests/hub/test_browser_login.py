@@ -252,6 +252,8 @@ def test_login_decision_of_a_plan_run_is_open_once_with_done_and_skip_and_the_li
     assert [o["key"] for o in options] == [browser_login.LOGIN_DONE, browser_login.LOGIN_SKIP]
     assert "northwind.example/login" in context and "the session expired" in context and f"/runs/{run_id}" in context
 
+    assert "Domains the identity keeps: `northwind.example`" in context and "is not one of them" not in context
+
     unknown = browser_login_ask(stored, box, run_id, "nowhere")
     assert unknown.status_code == 422 and "no browser identity" in unknown.json()["message"]
     bad_url = browser_login_ask(stored, box, run_id, "northwind-admin", url="file:///etc/passwd")
@@ -274,3 +276,14 @@ def test_browser_login_by_a_step_run_marks_the_identity_needs_login_and_fails_th
     assert sql(db, select(r.c.state).where(r.c.id == run["id"])) == [("failed",)]
     assert sql(db, select(b.c.status).where(b.c.id == identity["id"])) == [("needs_login",)]
     assert sql(db, select(tables.decisions.c.id).where(tables.decisions.c.run_id == run["id"])) == []
+
+
+def test_login_decision_marks_the_host_its_identity_does_not_keep_yet():
+    held = browser_login.login_context(
+        "crm", "https://sso.northwind.example/in", "expired", "northwind", 7, ["northwind.example"]
+    )
+    assert "`northwind.example`" in held and "is not one of them" not in held
+    missing = browser_login.login_context(
+        "crm", "https://accounts.other.test/in", "expired", "northwind", 7, ["northwind.example"]
+    )
+    assert "**`accounts.other.test` is not one of them yet**" in missing

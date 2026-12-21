@@ -16,7 +16,7 @@ from evo_agents.hub.server.agents.service import placement as agent_placement
 from evo_agents.hub.server.base.auditor import Auditor
 from evo_agents.hub.server.base.errors import Conflict, Forbidden, NotFound, Unprocessable
 from evo_agents.hub.server.base.unit_of_work import UnitOfWork
-from evo_agents.hub.server.browser.models.identities import BrowserIdentity
+from evo_agents.hub.server.browser.models.identities import MAX_DOMAINS, BrowserIdentity, DomainsEdit
 from evo_agents.hub.server.browser.models.logins import BrowserLogin
 from evo_agents.hub.server.browser.repository import identities as identities_repository
 from evo_agents.hub.server.browser.repository import logins as repository
@@ -163,6 +163,32 @@ async def set_status(
         await identities_repository.set_status(conn, identity_id, status)
         action = audit.BROWSER_IDENTITY_DISABLE if disable else audit.BROWSER_IDENTITY_ENABLE
         await identity_record(conn, user, access, action, identity_id)
+        return await shown(conn, user, access, project, identity_id)
+
+
+async def edit_domains(
+    engine: AsyncEngine, user: Principal, project: str, identity_id: int, body: DomainsEdit
+) -> BrowserIdentity:
+    async with UnitOfWork(engine) as conn:
+        access = await project_access(conn, user, project)
+        row = await _visible(conn, user, access, identity_id)
+        _manager(row, user, access, "editing the domains of")
+        held = list(row.domains)
+        if not body.add and not body.remove:
+            raise Unprocessable("name a host to add or remove")
+        absent = [host for host in dict.fromkeys(body.remove) if host not in held]
+        if absent:
+            raise Unprocessable(f"browser identity {row.name} does not keep {', '.join(absent)}")
+        kept = [host for host in held if host not in body.remove]
+        domains = kept + [host for host in dict.fromkeys(body.add) if host not in kept]
+        if not domains:
+            raise Unprocessable(f"browser identity {row.name} must keep at least one domain")
+        if len(domains) > MAX_DOMAINS:
+            raise Unprocessable(
+                f"a browser identity keeps at most {MAX_DOMAINS} domains; this edit leaves {len(domains)}"
+            )
+        await identities_repository.set_domains(conn, identity_id, domains)
+        await identity_record(conn, user, access, audit.BROWSER_IDENTITY_EDIT, identity_id)
         return await shown(conn, user, access, project, identity_id)
 
 

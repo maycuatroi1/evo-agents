@@ -11894,6 +11894,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/projects/{project}/browser-identities/{identity_id}/domains": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Edit Browser Identity Domains
+         * @description Add and remove the hosts whose cookies an identity keeps: its member, or an admin for the project's. Hosts are
+         *     folded to lower case and checked as on creation; 422 for a host it does not keep, an edit that leaves no domain,
+         *     or more than 50. The cookies already saved stay until its next save.
+         */
+        patch: operations["edit_browser_identity_domains_v1_projects__project__browser_identities__identity_id__domains_patch"];
+        trace?: never;
+    };
     "/v1/worker/runs/{run_id}/browser-login": {
         parameters: {
             query?: never;
@@ -26620,6 +26642,19 @@ export interface components {
         DoctorReport: {
             /** Findings */
             findings: components["schemas"]["DoctorFinding"][];
+        };
+        /** DomainsEdit */
+        DomainsEdit: {
+            /**
+             * Add
+             * @description hosts to start keeping
+             */
+            add?: string[];
+            /**
+             * Remove
+             * @description hosts to stop keeping; each must be held now
+             */
+            remove?: string[];
         };
         /** EarlierFinding */
         EarlierFinding: {
@@ -104077,6 +104112,79 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BrowserIdentity"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    edit_browser_identity_domains_v1_projects__project__browser_identities__identity_id__domains_patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project: string;
+                /** @description the identity's id (`evo-agents hub browser identity list`) */
+                identity_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DomainsEdit"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {

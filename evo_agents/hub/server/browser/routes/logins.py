@@ -1,11 +1,11 @@
-"""Logging a browser identity in, and switching it off and on."""
+"""Logging a browser identity in, switching it off and on, and editing its domains."""
 
 from __future__ import annotations
 
 from fastapi import APIRouter, Request
 
 from evo_agents.hub.server.base.models import ProjectName
-from evo_agents.hub.server.browser.models.identities import REFUSALS, BrowserIdentity, IdentityId
+from evo_agents.hub.server.browser.models.identities import REFUSALS, BrowserIdentity, DomainsEdit, IdentityId
 from evo_agents.hub.server.browser.models.logins import BrowserLogin
 from evo_agents.hub.server.browser.service import logins as service
 from evo_agents.hub.server.errors import ErrorBody
@@ -43,3 +43,13 @@ async def enable_browser_identity(
 ) -> BrowserIdentity:
     """Enable a disabled identity: active when it has a saved profile, else needs_login."""
     return await service.set_status(request.app.state.engine, user, project, identity_id, disable=False)
+
+
+@router.patch("/{project}/browser-identities/{identity_id}/domains", response_model=BrowserIdentity, responses=REFUSALS)
+async def edit_browser_identity_domains(
+    request: Request, project: ProjectName, identity_id: IdentityId, body: DomainsEdit, user: CurrentUser
+) -> BrowserIdentity:
+    """Add and remove the hosts whose cookies an identity keeps: its member, or an admin for the project's. Hosts are
+    folded to lower case and checked as on creation; 422 for a host it does not keep, an edit that leaves no domain,
+    or more than 50. The cookies already saved stay until its next save."""
+    return await service.edit_domains(request.app.state.engine, user, project, identity_id, body)

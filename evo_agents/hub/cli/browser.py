@@ -62,6 +62,9 @@ class Identities(ProjectResource):
     def switch(self, identity: int, action: str) -> dict:
         return self.call("POST", identity, action)
 
+    def edit(self, identity: int, add: list[str], remove: list[str]) -> dict:
+        return self.call("PATCH", identity, "domains", body={"add": add, "remove": remove})
+
     def delete(self, identity: int) -> None:
         self.call("DELETE", identity)
 
@@ -174,6 +177,36 @@ class IdentityLogin(HubCommand):
         return Result(run, Text(said))
 
 
+class IdentityEdit(HubCommand):
+    name = "edit"
+    help = "add or remove the domains whose cookies a browser identity keeps"
+    arguments = (
+        NAME,
+        Arg("--add-domain", action="append", default=[], metavar="HOST", help="a host to keep; repeat it"),
+        Arg("--remove-domain", action="append", default=[], metavar="HOST", help="a host to drop; repeat it"),
+        OWNER,
+        PROJECT,
+    )
+    output = ONE_IDENTITY
+
+    def run(self, ctx: HubContext) -> Result:
+        args = ctx.args
+        add = [host.strip().lower() for host in args.add_domain]
+        remove = [host.strip().lower() for host in args.remove_domain]
+        if not add and not remove:
+            raise UsageError("pass --add-domain HOST or --remove-domain HOST, each as often as needed")
+        if any(not host for host in add + remove):
+            raise UsageError("a domain is a host name such as github.com, never empty")
+        identities = Identities.of(ctx)
+        identity = identities.named(args.name, args.owner)
+        edited = identities.edit(identity["id"], add, remove)
+        said = (
+            f"Browser identity {edited['name']} (id {edited['id']}) of {ctx.project} keeps the cookies of "
+            f"{', '.join(edited['domains'])}."
+        )
+        return Result(edited, Text(said))
+
+
 def switch(ctx: HubContext, action: str, done: str) -> Result:
     identities = Identities.of(ctx)
     identity = identities.named(ctx.args.name, ctx.args.owner)
@@ -225,6 +258,14 @@ class IdentityDelete(HubCommand):
 IDENTITY = Group(
     "identity",
     "browser identities: Chromium profiles kept logged in, each held by one worker",
-    [IdentityList(), IdentityCreate(), IdentityLogin(), IdentityDisable(), IdentityEnable(), IdentityDelete()],
+    [
+        IdentityList(),
+        IdentityCreate(),
+        IdentityLogin(),
+        IdentityEdit(),
+        IdentityDisable(),
+        IdentityEnable(),
+        IdentityDelete(),
+    ],
 )
 BROWSER = Group("browser", "browsers for runs: the identities they log in with", [IDENTITY])
