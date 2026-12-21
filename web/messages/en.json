@@ -110,6 +110,25 @@
       }
     }
   },
+  "consent": {
+    "title": "Connect a client",
+    "heading": "Connect {client} to your hub account",
+    "facts": {
+      "client": "Client",
+      "calls": "Calls itself",
+      "member": "Acts as",
+      "sink": "Reads with the sink",
+      "returnsTo": "Returns to"
+    },
+    "scope": "Once connected, it acts as {login} with everything {login} can do on every project they can read, until you revoke it.",
+    "approve": "Allow",
+    "deny": "Deny",
+    "invalidTitle": "This request is not valid",
+    "invalidBody": "It expired or was changed. Start again in the client.",
+    "expired": "This request expired. Start again in the client.",
+    "failed": "Could not send your answer",
+    "notWeb": "Sign in on the hub's web page with GitHub to connect a client."
+  },
   "product": {
     "meta": {
       "title": "evo-agents | Knowledge base and plugin workspace for AI agent teams",

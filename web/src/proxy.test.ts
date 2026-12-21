@@ -22,6 +22,14 @@ describe("proxy", () => {
     }
   });
 
+  it("sends a visitor at the consent page to sign in and back, and nobody else", () => {
+    const response = proxy(request("/oauth/consent?request=abc.def"));
+    const location = new URL(response.headers.get("location") ?? "");
+    expect(location.pathname).toBe("/login");
+    expect(location.searchParams.get("next")).toBe("/oauth/consent?request=abc.def");
+    expect(new URL(proxy(request("/admin?x=1")).headers.get("location") ?? "").search).toBe("");
+  });
+
   it("lets an invite link's page through without a session, and nothing under it", () => {
     for (const path of [`/invite/evn_${"a".repeat(43)}`, "/invite/not-a-token"]) {
       const response = proxy(request(path));

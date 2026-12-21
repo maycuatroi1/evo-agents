@@ -6,6 +6,8 @@ export const API_LOGIN_PATH = "/v1/auth/web/login";
 
 export const LOGIN_PATH = "/login";
 
+export const CONSENT_PATH = "/oauth/consent";
+
 export const PRODUCT_PATH = "/about";
 
 export const PUBLIC_PATHS: ReadonlySet<string> = new Set([LOGIN_PATH, PRODUCT_PATH]);
