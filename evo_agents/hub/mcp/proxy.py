@@ -240,12 +240,6 @@ def with_session_audience(message):
 def serve(project: str | None, sink: str, stdin, stdout, err=None) -> int:
     err = sys.stderr if err is None else err
     name = hub_project(project)
-    if name is None and current_run() is None:
-        print(
-            "evo-agents hub mcp: no project for this directory: the kg_* tools need --project, the other tools "
-            "a project argument",
-            file=err,
-        )
     from evo_agents.hub.claude import plugins as claude_plugins
 
     kg = not claude_plugins.session_has(KG_PLUGIN)

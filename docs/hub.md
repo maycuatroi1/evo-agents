@@ -154,10 +154,20 @@ Origin and a CSRF value, and the worker's its `evw_` token (`docs/workers.md`).
 | worker protocol | `/v1/worker/{claim,heartbeat}`, `/v1/worker/runs/{id}/{state,events,inbox,uploads,blobs,plan,chat,decisions,notices,credentials,rate-limit,findings,proposals,playbook,judge,verdict,replay}`, `/v1/worker/runs/{id}/history/{next,report}` (`plan` is `GET`, and `PUT` for an author run), `/v1/worker/runs/{id}/steps/{key}`, and the graph pushes of the worker on duty, `/v1/worker/kg/{project}/runs` (`GET`, `POST`), `.../runs/{run_id}/log`, `.../runs/{run_id}/commit`, `.../sources/{source}/state`, `.../blobs/{check,uploads,commit}` (section Memories, skills and knowledge graphs) |
 
 `/mcp` speaks MCP's Streamable HTTP transport, statelessly: each POST carries one JSON-RPC message and gets one JSON
-answer. It takes a machine token, or the worker token of the agent of a run (below), never a web session, and the
-`Host` header must be the host of `EVO_HUB_PUBLIC_URL` or a loopback name. Runtimes reach it through
-`evo-agents hub mcp`, a stdio proxy that adds the token, the session's project (`X-Evo-Project`) and its sink
-(`X-Evo-Sink`, `claude-code@anthropic` by default). Its 48 tools are the seven `kg_*` tools of `evo-agents kg serve`
+answer. It takes a machine token, an OAuth access token of a Claude app's connector, or the worker token of the agent
+of a run (below), never a web session, and the `Host` header must be the host of `EVO_HUB_PUBLIC_URL` or a loopback
+name. Runtimes reach it through `evo-agents hub mcp`, a stdio proxy that adds the token, the session's project
+(`X-Evo-Project`) and its sink (`X-Evo-Sink`, `claude-code@anthropic` by default). An OAuth session's sink is the one
+its grant names (`claude-ai@anthropic` for claude.ai) and `X-Evo-Sink` does not change it; a project whose
+`knowledge.yaml` does not declare that sink refuses its calls, and declaring it then running
+`evo-agents hub project register` in the project's harness lets them through. A bearer request whose `Origin` is a
+trusted OAuth client host (`oauth_clients`, claude.ai by default) passes the origin check; other foreign origins get
+403, and an expired OAuth token gets 401 with `error="invalid_token"` so the client refreshes it. A session with no
+project, an OAuth one or a machine token without `X-Evo-Project`, serves every project the member can read: each
+`kg_*` tool and each plugin tool takes a `project` parameter (one `hub_projects` lists; `kg_more` needs none, its
+handle names the result), `tools/list` holds the plugin tools of all those projects, each name once with the schema of the first
+project that has it, a call runs the plugin of the project it names, and the instructions tell the model to pick a
+project with `hub_projects`. A session with `X-Evo-Project` sees the same names and schemas as before. Its 48 tools are the seven `kg_*` tools of `evo-agents kg serve`
 plus `memory_search`, `memory_get`, `memory_write`, `plan_list`, `plan_show`, `plan_handoff`, `plan_step`,
 `problem_list`, `problem_show` and `problem_evidence` (the project's problems and their evidence), `rule_list`, `rule_show` and `rule_propose` (the rules the caller sees, and a rule proposed from a correction, section Rules), `opportunity_list`, `opportunity_show` and `opportunity_evidence` (its opportunities and their evidence, `docs/opportunities.md`), `intake_list` and `intake_show` (its intakes, `docs/problems.md`), `ask_member` (a question of a local session,
 `docs/notifications.md`), `skill_list`, `hub_projects`, `run_tool_stats`,

@@ -2,6 +2,7 @@ import base64
 import hashlib
 import json
 import secrets
+from datetime import timedelta
 from urllib.parse import parse_qsl, urlencode, urlsplit
 
 import pytest
@@ -13,7 +14,7 @@ if not pg.DSN:
 
 import httpx
 from fastapi.testclient import TestClient
-from sqlalchemy import select
+from sqlalchemy import func, select
 
 from evo_agents.hub.config.core import ConfigError, load_config
 from evo_agents.hub.server.app import create_app
@@ -430,6 +431,71 @@ def test_the_audit_records_grant_refresh_reuse_and_revoke_without_token_values(c
     assert not any(value in every for value in values)
     stored = json.dumps(sql(hub_db, select(tables.oauth_secrets.c.token_hash)), default=str)
     assert not any(value in stored for value in values)
+
+
+def lumen(client, hub_db, sinks: list[str]) -> None:
+    admin = bearer(live.insert_token(hub_db, live.ADMIN))
+    registration = {
+        "levels": ["public", "internal"],
+        "locations": ["any"],
+        "default_label": {"level": "internal"},
+        "sinks": [{"id": sink, "kind": "agent-session", "clearance": {"level": "internal"}} for sink in sinks],
+        "repos": [],
+        "harness": {"name": "lumen", "workspace": "~/ws", "path": "lumen-harness"},
+    }
+    response = client.put("/v1/projects/lumen", json=registration, headers=admin)
+    assert response.status_code == 200, response.text
+    grant = {"role": "reader", "max_level": "internal"}
+    response = client.put(f"/v1/admin/projects/lumen/grants/{MEMBER}", json=grant, headers=admin)
+    assert response.status_code == 200, response.text
+
+
+def call_tool(client, access: str, name: str, arguments: dict, **headers) -> dict:
+    message = {"jsonrpc": "2.0", "id": 2, "method": "tools/call", "params": {"name": name, "arguments": arguments}}
+    response = client.post("/mcp", json=message, headers={**MCP_HEADERS, **bearer(access), **headers})
+    assert response.status_code == 200, response.text
+    return response.json()["result"]
+
+
+def test_an_oauth_session_reads_through_the_sink_of_its_grant_and_x_evo_sink_cannot_change_it(client, session, hub_db):
+    access = tokens_of(client, session)["access_token"]
+    lumen(client, hub_db, ["claude-code@anthropic"])
+    asked = {"query": "anything", "project": "lumen"}
+    for name in ("memory_search", "kg_search"):
+        refused = call_tool(client, access, name, asked, **{"X-Evo-Sink": "claude-code@anthropic"})
+        text = refused["content"][0]["text"]
+        assert refused["isError"] and "'claude-ai@anthropic'" in text, text
+        assert "knowledge.yaml" in text and "`evo-agents hub project register`" in text
+    lumen(client, hub_db, ["claude-code@anthropic", "claude-ai@anthropic"])
+    found = call_tool(client, access, "memory_search", asked)
+    assert not found.get("isError"), found
+    listed = call_tool(client, access, "hub_projects", {})
+    assert "lumen" in listed["content"][0]["text"]
+
+
+def test_an_expired_oauth_access_token_answers_401_invalid_token_so_the_client_refreshes(client, session, hub_db):
+    issued = tokens_of(client, session)
+    secrets_ = tables.oauth_secrets
+    sql(
+        hub_db, secrets_.update().where(secrets_.c.use == "access").values(expires_at=func.now() - timedelta(seconds=1))
+    )
+    expired = mcp(client, issued["access_token"])
+    assert expired.status_code == 401 and 'error="invalid_token"' in expired.headers["www-authenticate"]
+    renewed = refresh(client, issued["refresh_token"])
+    assert renewed.status_code == 200 and mcp(client, renewed.json()["access_token"]).status_code == 200
+
+
+def test_a_bearer_request_from_a_claude_surface_passes_the_origin_check_and_a_foreign_origin_does_not(client, session):
+    access = tokens_of(client, session)["access_token"]
+    sent = {**MCP_HEADERS, **bearer(access)}
+    for origin in ("https://claude.ai", "https://hub.test"):
+        response = client.post("/mcp", json=TOOLS_LIST, headers={**sent, "Origin": origin})
+        assert response.status_code == 200, (origin, response.text)
+    for origin in ("https://evil.test", "http://claude.ai", "https://claude.ai.evil.test", "https://claude.ai:8443"):
+        response = client.post("/mcp", json=TOOLS_LIST, headers={**sent, "Origin": origin})
+        assert response.status_code == 403, origin
+    bare = client.post("/mcp", json=TOOLS_LIST, headers={**MCP_HEADERS, "Origin": "https://claude.ai"})
+    assert bare.status_code == 401 and "resource_metadata" in bare.headers["www-authenticate"]
 
 
 def test_evo_hub_oauth_clients_adds_trusted_hosts_with_their_sink():

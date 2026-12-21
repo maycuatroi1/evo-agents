@@ -112,6 +112,7 @@ async def tool_result(
     explore: bool = False,
     narrow: Callable[[Label | None], Label | None] | None = None,
     whole: bool = False,
+    owner: tuple | None = None,
 ) -> dict:
     system_graph: tuple[str, frozenset[str]] | None = None
     with phase("db"):
@@ -168,7 +169,7 @@ async def tool_result(
             state, access.project_id, project, rules.policy, ceiling, tuning, tool, arguments
         )
     scope = ReadScope(project, rules.policy, ceiling, sink, graphs, snapshot, rendered)
-    owner = (user.user_id, project)
+    owner = owner or (user.user_id, project)
     process = getattr(state, "kg_process", None)
     try:
         result = None

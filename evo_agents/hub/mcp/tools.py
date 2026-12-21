@@ -59,11 +59,29 @@ INSTRUCTIONS = (
     + _HUB_USE
 )
 HUB_INSTRUCTIONS = f"Team hub of the session's project: its memories, plans and skills, {_SINK} {_HUB_USE}"
+_PICK = (
+    "This session has no project: call hub_projects to list the projects you can read, pick the one the task is "
+    "about, and pass it as project to every tool that takes one, the kg_* and plugin tools too."
+)
+PROJECTLESS_INSTRUCTIONS = (
+    f"Team hub of every project you can read on it: knowledge graphs, memories, plans and skills, {_SINK} {_PICK} "
+    + KG_INSTRUCTIONS
+    + " "
+    + _HUB_USE
+)
+PROJECTLESS_HUB_INSTRUCTIONS = (
+    f"Team hub of every project you can read on it: memories, plans and skills, {_SINK} {_PICK} {_HUB_USE}"
+)
 
 _PROJECT = {
     "type": "string",
     "pattern": NAME_PATTERN,
     "description": "a project on the hub (see hub_projects); default: the session's project",
+}
+SESSION_PROJECT = {
+    "type": "string",
+    "pattern": NAME_PATTERN,
+    "description": "the project on the hub this call is about: one hub_projects lists, as this session has none",
 }
 _STEP = {"type": ["string", "integer"], "description": "the step's id, as in the plan"}
 
@@ -970,9 +988,25 @@ def offered(name: str, run_kind: str | None) -> bool:
     return name not in LOCAL_ONLY
 
 
+def with_project(schema: dict, *, required: bool = True) -> dict:
+    properties = schema.get("properties") if isinstance(schema.get("properties"), dict) else {}
+    if "project" in properties:
+        return schema
+    needed = [*schema.get("required", []), "project"] if required else schema.get("required")
+    widened = {**schema, "type": "object", "properties": {**properties, "project": SESSION_PROJECT}}
+    return {**widened, "required": needed} if needed else widened
+
+
+def projectless(tool: dict) -> dict:
+    if tool["name"] not in KG_TOOL_NAMES:
+        return tool
+    return {**tool, "inputSchema": with_project(tool["inputSchema"], required=tool["name"] != "kg_more")}
+
+
 def without_kg(method: str, result: dict) -> dict:
     if method in INSTRUCTED_BY and "instructions" in result:
-        return {**result, "instructions": HUB_INSTRUCTIONS}
+        hub = PROJECTLESS_HUB_INSTRUCTIONS if result["instructions"] == PROJECTLESS_INSTRUCTIONS else HUB_INSTRUCTIONS
+        return {**result, "instructions": hub}
     tools = result.get("tools")
     if method == "tools/list" and isinstance(tools, list):
         return {**result, "tools": [t for t in tools if not (isinstance(t, dict) and t.get("name") in KG_TOOL_NAMES)]}
