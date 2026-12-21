@@ -88,7 +88,14 @@ def test_the_job_reads_merged_pull_requests_every_ten_minutes_one_pass_at_a_time
 
 
 def test_a_hub_without_a_github_app_reads_nothing():
-    assert asyncio.run(finding_fixes.read_fixes(None, None)) == {"repos": 0, "recorded": 0}
+    assert asyncio.run(finding_fixes.read_fixes(None, None)) == {
+        "repos": 0,
+        "recorded": 0,
+        "read_in_full": 0,
+        "cursor_initialised": 0,
+        "page_cap_hit": 0,
+        "api_error": 0,
+    }
 
 
 if not pg.DSN:
@@ -99,6 +106,7 @@ from sqlalchemy import insert, select  # noqa: E402
 from sqlalchemy.ext.asyncio import create_async_engine  # noqa: E402
 from sqlalchemy.pool import NullPool  # noqa: E402
 
+from evo_agents.hub.server.forge.models.github import GitHubUnavailable  # noqa: E402
 from evo_agents.hub.server.merge.models.pulls import Truncated  # noqa: E402
 from evo_agents.hub.server.merge.service import pulls  # noqa: E402
 from evo_agents.hub.tables import core as tables  # noqa: E402
@@ -142,6 +150,17 @@ class FakeGitHub:
 
     async def pull_commits(self, app, token, owner, repo, number):
         return [{"commit": {"message": message}} for message in self.commits.get(number, [])]
+
+
+def outcome(*, recorded=0, read_in_full=0, cursor_initialised=0, page_cap_hit=0, api_error=0):
+    return {
+        "repos": 1,
+        "recorded": recorded,
+        "read_in_full": read_in_full,
+        "cursor_initialised": cursor_initialised,
+        "page_cap_hit": page_cap_hit,
+        "api_error": api_error,
+    }
 
 
 def project_id_of(lab, name: str = PROJECT) -> int:
@@ -217,8 +236,8 @@ def test_a_merged_pull_request_naming_a_finding_moves_it_out_of_open_with_its_li
         },
     )
     first_read, second_read = read_twice(lab, fake, monkeypatch)
-    assert first_read == {"repos": 1, "recorded": 0} and len(fake.read) == 1
-    assert second_read == {"repos": 1, "recorded": 3}
+    assert first_read == outcome(cursor_initialised=1) and len(fake.read) == 1
+    assert second_read == outcome(recorded=3, read_in_full=1)
     assert fake.read[0] < datetime.now(UTC) - finding_fixes.READ_OVERLAP + timedelta(seconds=5)
 
     x = tables.finding_fixes
@@ -259,7 +278,7 @@ def test_a_repo_read_once_records_nothing_of_the_pull_requests_merged_before(lab
         ),
     )
     fake = FakeGitHub([], {})
-    assert read_twice(lab, fake, monkeypatch) == [{"repos": 1, "recorded": 0}, {"repos": 1, "recorded": 0}]
+    assert read_twice(lab, fake, monkeypatch) == [outcome(cursor_initialised=1), outcome(read_in_full=1)]
     assert len(fake.read) == 1
     shown = {item["id"]: item for item in earlier_of(lab)["findings"]}
     assert (shown[left["id"]]["status"], shown[left["id"]]["fixed_by"]) == ("open", [])
@@ -289,7 +308,7 @@ def test_a_window_of_more_pull_requests_than_one_listing_holds_is_read_to_its_en
     monkeypatch.setattr(pulls, "_api", api)
     real = pulls.updated_pulls
     fake.updated_pulls = lambda *args, **kwargs: real(*args, **kwargs)
-    assert read_twice(lab, fake, monkeypatch) == [{"repos": 1, "recorded": 0}, {"repos": 1, "recorded": 1}]
+    assert read_twice(lab, fake, monkeypatch) == [outcome(cursor_initialised=1), outcome(recorded=1, read_in_full=1)]
     assert asked == [1, 2, 3, 4]
     x = tables.finding_fixes
     assert sql(lab.db, select(x.c.finding_id, x.c.number)) == [(left["id"], 1349)]
@@ -306,7 +325,110 @@ def test_a_read_github_refuses_leaves_the_cursor_so_nothing_is_dropped(lab, monk
         ),
     )
     fake = FakeGitHub([], {}, refused=Truncated("GitHub lists more than 5000 pull requests"))
-    assert read_twice(lab, fake, monkeypatch) == [{"repos": 1, "recorded": 0}, {"repos": 1, "recorded": 0}]
+    assert read_twice(lab, fake, monkeypatch) == [outcome(cursor_initialised=1), outcome(page_cap_hit=1)]
     c = tables.finding_fix_reads
     ((until,),) = sql(lab.db, select(c.c.read_until).where(c.c.project_id == project_id, c.c.repo == REPO))
     assert until == fake.read[0] + finding_fixes.READ_OVERLAP
+
+
+def watch_repo(lab) -> int:
+    project_id = project_id_of(lab)
+    r = tables.project_repos
+    sql(
+        lab.db,
+        insert(r).values(
+            project_id=project_id, name="lumen-app", origin=f"https://github.com/{REPO}.git", default_branch="main"
+        ),
+    )
+    return project_id
+
+
+def cursor_of(lab, project_id: int):
+    c = tables.finding_fix_reads
+    return sql(lab.db, select(c.c.read_until).where(c.c.project_id == project_id, c.c.repo == REPO))[0][0]
+
+
+def read_listing(lab, monkeypatch, listed: list[dict], *, fail_page: int | None = None, reads: int = 3):
+    monkeypatch.setattr(pulls, "with_token", FakeGitHub([], {}).with_token)
+    monkeypatch.setattr(pulls, "pull_commits", FakeGitHub([], {}).pull_commits)
+
+    async def api(app, token, method, path, doing, params):
+        if params["page"] == fail_page:
+            raise GitHubUnavailable("GitHub did not answer")
+        page = listed[(params["page"] - 1) * pulls.PAGE : params["page"] * pulls.PAGE]
+        return SimpleNamespace(status_code=200, json=lambda: page)
+
+    monkeypatch.setattr(pulls, "_api", api)
+
+    async def main():
+        engine = create_async_engine(
+            "postgresql+psycopg://",
+            poolclass=NullPool,
+            async_creator=lambda: psycopg.AsyncConnection.connect(lab.db.dsn),
+        )
+        try:
+            return [await finding_fixes.read_fixes(engine, object()) for _ in range(reads)]
+        finally:
+            await engine.dispose()
+
+    return asyncio.run(main())
+
+
+@pytest.mark.parametrize(
+    ("count", "capped"), [(0, False), (350, False), (4999, False), (5000, True), (5001, True)], ids=str
+)
+def test_a_repo_is_counted_read_in_full_or_over_the_page_cap_and_the_cursor_follows(lab, monkeypatch, count, capped):
+    first_night(lab)
+    watch_repo(lab)
+    listed = [pull(number, "Busy repo", merged=False, state="open") for number in range(1000, 1000 + count)]
+    first, second, third = read_listing(lab, monkeypatch, listed)
+    assert first == outcome(cursor_initialised=1)
+    expected = outcome(page_cap_hit=1) if capped else outcome(read_in_full=1)
+    assert second == third == expected
+    assert second["repos"] == (
+        second["read_in_full"] + second["cursor_initialised"] + second["page_cap_hit"] + second["api_error"]
+    )
+
+
+def test_a_capped_read_leaves_the_cursor_and_a_full_read_moves_it(lab, monkeypatch):
+    first_night(lab)
+    project_id = watch_repo(lab)
+    listed = [pull(number, "Busy repo", merged=False, state="open") for number in range(1000, 6001)]
+    seeded = read_listing(lab, monkeypatch, listed, reads=1)
+    start = cursor_of(lab, project_id)
+    assert seeded == [outcome(cursor_initialised=1)]
+    assert read_listing(lab, monkeypatch, listed, reads=2) == [outcome(page_cap_hit=1)] * 2
+    assert cursor_of(lab, project_id) == start
+    assert read_listing(lab, monkeypatch, [], reads=1) == [outcome(read_in_full=1)]
+    assert cursor_of(lab, project_id) > start
+
+
+def test_pull_requests_updated_at_the_same_instant_are_all_read_once(lab, monkeypatch):
+    left = first_night(lab)["left"]
+    watch_repo(lab)
+    same = datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+    listed = [{**pull(number, "Same", merged=False, state="open"), "updated_at": same} for number in range(1000, 1250)]
+    listed.append({**pull(1250, "Fix", body=f"Fixes Curator finding #{left['id']}"), "updated_at": same})
+    first, second, third = read_listing(lab, monkeypatch, listed)
+    assert (first, second) == (outcome(cursor_initialised=1), outcome(recorded=1, read_in_full=1))
+    assert third == outcome(read_in_full=1)
+    x = tables.finding_fixes
+    assert sql(lab.db, select(x.c.finding_id, x.c.number)) == [(left["id"], 1250)]
+
+
+def test_an_error_in_the_middle_of_a_read_counts_once_records_nothing_and_keeps_the_cursor(lab, monkeypatch):
+    left = first_night(lab)["left"]
+    project_id = watch_repo(lab)
+    listed = [pull(number, "Busy repo", merged=False, state="open") for number in range(1000, 1150)]
+    listed.insert(0, pull(999, "Fix", body=f"Fixes Curator finding #{left['id']}"))
+    read_listing(lab, monkeypatch, listed, reads=1)
+    start = cursor_of(lab, project_id)
+    assert read_listing(lab, monkeypatch, listed, fail_page=2, reads=2) == [outcome(api_error=1)] * 2
+    assert cursor_of(lab, project_id) == start
+    x = tables.finding_fixes
+    assert sql(lab.db, select(x.c.id)) == []
+    assert read_listing(lab, monkeypatch, listed, reads=2) == [
+        outcome(recorded=1, read_in_full=1),
+        outcome(read_in_full=1),
+    ]
+    assert sql(lab.db, select(x.c.number)) == [(999,)]

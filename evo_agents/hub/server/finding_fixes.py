@@ -17,6 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 from evo_agents.hub.server.forge.client.github_app import GitHubApp
 from evo_agents.hub.server.forge.models.forges import github_target
 from evo_agents.hub.server.forge.models.github import GitHubRefused, GitHubUnavailable
+from evo_agents.hub.server.merge.models.pulls import Truncated
 from evo_agents.hub.server.merge.service import pulls
 from evo_agents.hub.server.runs.models.earlier import FixedBy
 from evo_agents.hub.tables import core as tables
@@ -167,26 +168,37 @@ async def _read_until(conn: AsyncConnection, item: Watched, until: datetime) -> 
     await conn.execute(query.on_conflict_do_update(index_elements=[c.c.project_id, c.c.repo], set_=values))
 
 
+def _outcomes(items: int, recorded: int, **counts: int) -> dict:
+    return {"repos": items, "recorded": recorded, **counts}
+
+
 async def read_fixes(engine: AsyncEngine, app: GitHubApp | None) -> dict:
     if app is None:
-        return {"repos": 0, "recorded": 0}
+        return _outcomes(0, 0, read_in_full=0, cursor_initialised=0, page_cap_hit=0, api_error=0)
     c = tables.finding_fix_reads
     async with engine.connect() as conn:
         items = await watched(conn)
         cursors = {(row.project_id, row.repo): row.read_until for row in await conn.execute(select(c))}
-    recorded = 0
+    recorded = read_in_full = cursor_initialised = page_cap_hit = api_error = 0
+    error_kinds: dict[str, int] = {}
     for item in items:
         started = datetime.now(UTC)
         since = cursors.get((item.project_id, item.repo))
         if since is None:
             async with engine.begin() as conn:
                 await _read_until(conn, item, started)
+            cursor_initialised += 1
             continue
         try:
             read = partial(_read, app, item, since - READ_OVERLAP)
             found = await pulls.with_token(app, item.owner, item.name, "merged", read)
         except (GitHubUnavailable, GitHubRefused) as exc:
             log.warning("pull requests naming findings not read", extra={"repo": item.repo, "why": str(exc)})
+            if isinstance(exc, Truncated):
+                page_cap_hit += 1
+            else:
+                api_error += 1
+                error_kinds[type(exc).__name__] = error_kinds.get(type(exc).__name__, 0) + 1
             continue
         async with engine.begin() as conn:
             for pull, messages in found:
@@ -195,4 +207,14 @@ async def read_fixes(engine: AsyncEngine, app: GitHubApp | None) -> dict:
                     log.info("findings a merged pull request fixes recorded", extra={"repo": item.repo, "ids": fixed})
                 recorded += len(fixed)
             await _read_until(conn, item, started)
-    return {"repos": len(items), "recorded": recorded}
+        read_in_full += 1
+    counts = {
+        "read_in_full": read_in_full,
+        "cursor_initialised": cursor_initialised,
+        "page_cap_hit": page_cap_hit,
+        "api_error": api_error,
+    }
+    log.info(
+        "finding fixes read", extra={"repos": len(items), "recorded": recorded, **counts, "error_kinds": error_kinds}
+    )
+    return _outcomes(len(items), recorded, **counts)

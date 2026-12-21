@@ -966,6 +966,9 @@ unknown number change nothing. The first read of a repo starts at that moment: p
 To read them later, set `finding_fix_reads.read_until` of the repo back to the time to read from; the next pass reads
 every pull request updated since then, 5000 at most a read. A read GitHub refuses, or one over 5000, leaves the cursor
 where it was and logs a warning, so no pull request is skipped: set the cursor nearer, in steps, to get past it.
+Each pass returns and logs counts beside `repos` and `recorded`: `read_in_full` (read to its end, cursor moved),
+`cursor_initialised` (first read, nothing read), `page_cap_hit` (over 5000, cursor kept) and `api_error` (GitHub
+refused or did not answer, cursor kept); a repo falls in exactly one. The log line adds the error kinds, no URL or content.
 
 **The playbook.** Each project has a playbook of the Curator, entries of one lesson each with an id (`pb-N`), a lens or
 every lens, evidence and counters of helpful and harmful, as Agentic Context Engineering keeps one. It changes by deltas
