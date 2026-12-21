@@ -6,8 +6,8 @@ import { usePathname, useSearchParams } from "next/navigation";
 import { useFormatter, useTranslations } from "next-intl";
 import { useState } from "react";
 
-import { Pager } from "@/components/admin/pager";
-import { usePagedQuery } from "@/components/admin/use-paged-query";
+import { Pager } from "@/components/data/pager";
+import { usePagedQuery } from "@/components/data/use-paged-query";
 import { DataCard, DataToolbar } from "@/components/data/data-card";
 import { FacetGroup, type FacetOption } from "@/components/data/facet-group";
 import { ToolbarFilters } from "@/components/data/filter-sheet";

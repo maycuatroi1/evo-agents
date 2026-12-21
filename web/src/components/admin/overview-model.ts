@@ -3,7 +3,8 @@ import type { Route } from "next";
 import { filtersSearch } from "@/components/workers/model";
 import { buildsHref } from "@/lib/kg/routes";
 
-import { type AdminOverview, type ProjectFailedBuilds, searchOf, tokensHref } from "./data";
+import { type AdminOverview, type ProjectFailedBuilds, tokensHref } from "./data";
+import { searchOf } from "@/lib/url-params";
 
 export type AttentionTone = "danger" | "attention" | "neutral";
 

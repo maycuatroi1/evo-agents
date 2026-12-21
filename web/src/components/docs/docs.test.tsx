@@ -8,14 +8,28 @@ import { SafeMarkdown } from "@/components/data/markdown";
 import { queryKeys } from "@/lib/queries";
 import { renderVi } from "@/test/render";
 
-import { type DocsDocument, docsKeys } from "./api";
+import { type DocsDocument, type DocsFolderPage, docsKeys } from "./api";
 import { DocumentPage } from "./document-page";
-import { imageKey, imageResolver, shownImages, slugOf, uploadName, versionParam } from "./model";
+import { DocumentsPage } from "./documents-page";
+import {
+  docsViewSearch,
+  folderCrumbs,
+  folderOf,
+  imageKey,
+  imageResolver,
+  parseDocsView,
+  shownImages,
+  slugOf,
+  uploadName,
+  versionParam,
+} from "./model";
+
+const address = vi.hoisted(() => ({ search: new URLSearchParams() }));
 
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
   usePathname: () => "/p/demo/x/docs/documents/guide",
-  useSearchParams: () => new URLSearchParams(),
+  useSearchParams: () => address.search,
 }));
 
 const PROJECT = "demo";
@@ -96,6 +110,19 @@ describe("the rules of the Docs pages", () => {
     expect(uploadName("...", new Set())).toBe("images/image");
   });
 
+  it("reads a folder, a search and a page from the address and writes them back", () => {
+    expect(folderOf("  QA rounds / 2026-12 /")).toBe("QA rounds/2026-12");
+    expect(folderOf(null)).toBe("");
+    const view = parseDocsView(new URLSearchParams("folder=QA%20rounds&q=%20v%C3%B2ng%20&archived=1&cursor=abc"));
+    expect(view).toEqual({ folder: "QA rounds", q: "vòng", archived: true, cursor: "abc" });
+    expect(docsViewSearch({ ...view, archived: false })).toEqual({ folder: "QA rounds", q: "vòng", archived: "", cursor: "abc" });
+    expect(folderCrumbs("QA rounds/2026-12")).toEqual([
+      { name: "QA rounds", path: "QA rounds" },
+      { name: "2026-12", path: "QA rounds/2026-12" },
+    ]);
+    expect(folderCrumbs("")).toEqual([]);
+  });
+
   it("makes a slug of a Vietnamese title and reads a version from the address", () => {
     expect(slugOf("Hướng dẫn điều phối việc của nhóm")).toBe("huong-dan-dieu-phoi-viec-cua-nhom");
     expect(versionParam("3")).toBe(3);
@@ -156,5 +183,69 @@ describe("DocumentPage", () => {
     withClient(<DocumentPage project={PROJECT} slug="guide" version={1} initialError={null} />, seeded("reader", 1));
     expect(screen.getByTestId("docs-older-version")).toHaveTextContent("Bạn đang đọc version 1; bản mới nhất là version 2.");
     expect(screen.queryByTestId("docs-edit")).toBeNull();
+  });
+});
+
+function summaryOf(slug: string, folder: string | null): DocsFolderPage["documents"][number] {
+  return {
+    slug,
+    title: `Vòng QA ${slug}`,
+    latest_version: 1,
+    label: { level: "internal" },
+    created_by: "qa",
+    created_at: "2026-12-20T03:00:00Z",
+    updated_by: "qa",
+    updated_at: "2026-12-20T03:00:00Z",
+    format: "markdown",
+    folder,
+  };
+}
+
+function folderClient(view: { folder: string }, page: DocsFolderPage) {
+  const client = seeded("writer");
+  client.setQueryData(docsKeys.folder(PROJECT, { folder: view.folder, q: "", archived: false, cursor: "" }), page);
+  return client;
+}
+
+describe("DocumentsPage", () => {
+  afterEach(() => {
+    address.search = new URLSearchParams();
+  });
+
+  it("lists the folders of the top with their counts before its own documents", () => {
+    const page: DocsFolderPage = {
+      folder: "",
+      folders: [{ path: "QA rounds", name: "QA rounds", documents: 3163, updated_at: "2026-12-20T03:00:00Z" }],
+      documents: [summaryOf("promote-guide", null)],
+      total: 1,
+      next_cursor: null,
+    };
+    withClient(<DocumentsPage project={PROJECT} title="Docs" initialError={null} />, folderClient({ folder: "" }, page));
+    const folder = screen.getByRole("link", { name: "QA rounds" });
+    expect(folder).toHaveAttribute("href", "/p/demo/x/docs/documents?folder=QA+rounds");
+    expect(screen.getByText("3.163 tài liệu")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Vòng QA promote-guide" })).toHaveAttribute("href", "/p/demo/x/docs/documents/promote-guide");
+    expect(screen.queryByTestId("docs-folder-trail")).toBeNull();
+    expect(screen.queryByTestId("pager")).toBeNull();
+  });
+
+  it("opens a folder with its trail, its total and the next page", () => {
+    address.search = new URLSearchParams("folder=QA rounds");
+    const page: DocsFolderPage = {
+      folder: "QA rounds",
+      folders: [],
+      documents: [summaryOf("agent-qa-round-1500", "QA rounds"), summaryOf("agent-qa-round-1499", "QA rounds")],
+      total: 3163,
+      next_cursor: "next",
+    };
+    withClient(<DocumentsPage project={PROJECT} title="Docs" initialError={null} />, folderClient({ folder: "QA rounds" }, page));
+    expect(screen.getByRole("heading", { level: 1, name: "QA rounds" })).toBeInTheDocument();
+    expect(within(screen.getByTestId("docs-folder-trail")).getByRole("link", { name: "Docs" })).toHaveAttribute(
+      "href",
+      "/p/demo/x/docs/documents",
+    );
+    expect(screen.getByTestId("docs-documents-total")).toHaveTextContent("3.163 tài liệu");
+    expect(screen.getByTestId("pager-next")).not.toHaveAttribute("aria-disabled");
+    expect(screen.getByTestId("docs-new")).toHaveAttribute("href", "/p/demo/x/docs/new?folder=QA+rounds");
   });
 });

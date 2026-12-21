@@ -3,7 +3,7 @@
 import { usePathname, useSearchParams } from "next/navigation";
 import { useCallback, useMemo, useState } from "react";
 
-import { type ParamSource, searchOf } from "./data";
+import { type ParamSource, searchOf } from "@/lib/url-params";
 
 export function useUrlView<T>(parse: (source: ParamSource) => T) {
   const params = useSearchParams();

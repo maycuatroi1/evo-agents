@@ -4,12 +4,16 @@ import { pluginPageHref, projectPluginHref } from "@/lib/plugin-queries";
 
 import { PLUGIN } from "./api";
 
-export function documentsHref(project: string): Route {
-  return pluginPageHref(project, PLUGIN, "documents");
+function inFolder(href: Route, folder: string): Route {
+  return (folder ? `${href}?${new URLSearchParams({ folder })}` : href) as Route;
 }
 
-export function newDocumentHref(project: string): Route {
-  return pluginPageHref(project, PLUGIN, "new");
+export function documentsHref(project: string, folder = ""): Route {
+  return inFolder(pluginPageHref(project, PLUGIN, "documents"), folder);
+}
+
+export function newDocumentHref(project: string, folder = ""): Route {
+  return inFolder(pluginPageHref(project, PLUGIN, "new"), folder);
 }
 
 export function settingsHref(project: string): Route {

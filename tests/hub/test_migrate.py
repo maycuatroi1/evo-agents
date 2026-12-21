@@ -7512,6 +7512,35 @@ def test_0314_keeps_the_pull_requests_that_fix_a_finding_and_going_back_drops_th
     assert pg.migrate_in_steps(hub_db) == ALL[ALL.index("0314") :]
 
 
+def test_0315_files_the_agent_qa_round_reports_in_a_folder_and_going_back_drops_folders(hub_db):
+    d = hub_tables.docs.documents
+    move_to(hub_db, "0314")
+    with live.connect(hub_db) as conn:
+        ids = seed(conn)
+        for slug in ("agent-qa-round-7", "agent-qa-round-7-2", "agent-qa-guide", "readme"):
+            conn.execute(
+                insert(d).values(
+                    project_id=ids["project"],
+                    slug=slug,
+                    title=slug,
+                    label={"level": "internal"},
+                    latest_version=1,
+                    created_by=ids["user"],
+                )
+            )
+    assert "folder" not in columns(hub_db, "docs_documents")
+    move_to(hub_db, "0315")
+    assert sorted(query(hub_db, select(d.c.slug, d.c.folder))) == [
+        ("agent-qa-guide", None),
+        ("agent-qa-round-7", "QA rounds"),
+        ("agent-qa-round-7-2", "QA rounds"),
+        ("readme", None),
+    ]
+    move_to(hub_db, "0314", down=True)
+    assert "folder" not in columns(hub_db, "docs_documents")
+    assert pg.migrate_in_steps(hub_db) == ALL[ALL.index("0315") :]
+
+
 VERSIONS = Path(hub_migrate.__file__).parent / "migrations" / "versions"
 EXPAND_ONLY_MARK = "EXPAND_ONLY_EXCEPTION"
 GRANDFATHERED = {"0063", "0072", "0176", "0194"}

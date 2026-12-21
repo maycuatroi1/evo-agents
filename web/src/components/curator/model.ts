@@ -1,6 +1,6 @@
 import type { Route } from "next";
 
-import type { ParamSource } from "@/components/admin/data";
+import { type ParamSource } from "@/lib/url-params";
 import { parseRunId, runHref } from "@/components/runs/queries";
 import { projectHref } from "@/components/shell/nav";
 

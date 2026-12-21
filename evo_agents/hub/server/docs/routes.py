@@ -13,12 +13,15 @@ from evo_agents.hub.server.base.models import PROJECT_NAME
 from evo_agents.hub.server.base.unit_of_work import UnitOfWork
 from evo_agents.hub.server.docs import images, service
 from evo_agents.hub.server.docs.models import (
+    DEFAULT_PAGE,
     IMAGE_BODY,
+    MAX_PAGE,
     RACE,
     SINK_HEADER,
     DocsDocument,
     DocsDocumentSummary,
     DocsError,
+    DocsFolderPage,
     DocsSave,
     DocsSaved,
     DocsUploadedImage,
@@ -27,7 +30,7 @@ from evo_agents.hub.server.docs.models import (
 from evo_agents.hub.server.errors import ErrorBody, error_response
 from evo_agents.hub.server.sandbox import SandboxSet, ShowSandbox
 from evo_agents.hub.server.security import CurrentUser, Principal
-from evo_agents.hub.tables.areas.docs import SLUG
+from evo_agents.hub.tables.areas.docs import MAX_FOLDER_CHARS, SLUG
 
 REFUSALS = {code: {"model": ErrorBody} for code in (403, 404, 409, 413, 422)}
 ProjectName = Annotated[str, Path(pattern=PROJECT_NAME)]
@@ -72,6 +75,43 @@ async def list_documents(
 
     async def work(conn: AsyncConnection):
         return await service.listed(conn, user, project, sink, with_archived, sandbox)
+
+    return await _answer(request, work)
+
+
+@router.get("/{project}/folders", response_model=DocsFolderPage)
+async def browse_folder(
+    request: Request,
+    project: ProjectName,
+    user: CurrentUser,
+    folder: Annotated[
+        str, Query(max_length=MAX_FOLDER_CHARS, description="the folder's path, names joined by /; empty for the top")
+    ] = "",
+    q: Annotated[
+        str, Query(max_length=200, description="words a title or slug holds, in the folder and every folder under it")
+    ] = "",
+    with_archived: Annotated[bool, Query(alias="all", description="the archived documents too")] = False,
+    cursor: Annotated[str | None, Query(max_length=200, description="next_cursor of the previous page")] = None,
+    limit: Annotated[int, Query(ge=1, le=MAX_PAGE)] = DEFAULT_PAGE,
+    sandbox: ShowSandbox = None,
+    sink: Sink = None,
+):
+    """A folder of the project's documents: the folders right under it, then a page of its documents, the latest
+    change first; with ``q``, the documents of the folder and every folder under it whose title or slug holds it."""
+
+    async def work(conn: AsyncConnection):
+        return await service.browsed(
+            conn,
+            user,
+            project,
+            sink,
+            folder=folder,
+            search=q,
+            with_archived=with_archived,
+            shown=sandbox,
+            cursor=cursor,
+            limit=limit,
+        )
 
     return await _answer(request, work)
 

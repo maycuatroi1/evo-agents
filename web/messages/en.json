@@ -12610,7 +12610,16 @@
       "emptyTitle": "No document yet",
       "emptyReader": "A writer of the project writes the first one; it shows here.",
       "archived": "Archived",
-      "showArchived": "Show archived"
+      "showArchived": "Show archived",
+      "folders": "Folders",
+      "folderCount": "{count, plural, one {# document} other {# documents}}",
+      "total": "{count, plural, =0 {No documents} one {# document} other {# documents}}",
+      "searchLabel": "Search",
+      "searchAll": "Search titles and slugs",
+      "searchIn": "Search in {folder}",
+      "searchClear": "Clear search",
+      "noMatch": "No document matches",
+      "emptyFolder": "This folder is empty"
     },
     "head": {
       "version": "Version {number} of {latest}, saved by {author}",
@@ -12680,7 +12689,9 @@
       "formatMarkdown": "Markdown with images",
       "formatHtml": "HTML page",
       "htmlBody": "HTML",
-      "htmlHint": "A whole HTML page, shown in a sandbox: inline scripts and styles, libraries from esm.sh, cdn.jsdelivr.net or cdnjs.cloudflare.com unless the project is restricted, images as data: URLs. It calls nothing; Save shows it."
+      "htmlHint": "A whole HTML page, shown in a sandbox: inline scripts and styles, libraries from esm.sh, cdn.jsdelivr.net or cdnjs.cloudflare.com unless the project is restricted, images as data: URLs. It calls nothing; Save shows it.",
+      "folder": "Folder",
+      "folderPlaceholder": "Top level"
     }
   },
   "canvas": {

@@ -1,7 +1,7 @@
 "use client";
 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Archive, ArchiveRestore, BookOpen, History, Pencil } from "lucide-react";
+import { Archive, ArchiveRestore, BookOpen, Folder, History, Pencil } from "lucide-react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import type { ReactNode } from "react";
@@ -20,7 +20,7 @@ import { isApiError } from "@/lib/api/errors";
 import { archiveDocument, type DocsDocument, sandboxDocument } from "./api";
 import { DocumentBadges } from "./document-badges";
 import { signInAgainOn401, useDocsViewer } from "./hooks";
-import { documentHref, editHref, historyHref } from "./links";
+import { documentHref, documentsHref, editHref, historyHref } from "./links";
 import { canArchive, canWrite } from "./model";
 
 export type DocumentTab = "read" | "history" | "edit";
@@ -113,6 +113,16 @@ export function DocumentHead({
         tags={
           <>
             <Identifier value={doc.slug} testId="docs-slug" />
+            {doc.folder ? (
+              <Link
+                href={documentsHref(project, doc.folder)}
+                className="inline-flex min-w-0 items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
+                data-testid="docs-folder"
+              >
+                <Folder aria-hidden="true" className="size-3.5 shrink-0" />
+                <span className="truncate">{doc.folder}</span>
+              </Link>
+            ) : null}
             <DocumentBadges doc={doc} />
           </>
         }

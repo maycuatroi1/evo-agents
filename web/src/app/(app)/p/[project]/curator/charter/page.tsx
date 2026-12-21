@@ -2,7 +2,7 @@ import { dehydrate } from "@tanstack/react-query";
 import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
 
-import { fromRecord } from "@/components/admin/data";
+import { fromRecord } from "@/lib/url-params";
 import { CharterPage } from "@/components/curator/charter-page";
 import { readCharterView } from "@/components/curator/model";
 import { charterQuery, charterRevisionsQuery, curatorStatusQuery } from "@/components/curator/queries";

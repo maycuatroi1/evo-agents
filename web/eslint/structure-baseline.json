@@ -54,7 +54,6 @@
       "src/components/workers/ago.tsx"
     ],
     "src/components/curator/model.ts": [
-      "src/components/admin/data.ts",
       "src/components/runs/queries.ts"
     ],
     "src/components/curator/proposal-detail.tsx": [
@@ -64,8 +63,6 @@
       "src/components/workers/ago.tsx"
     ],
     "src/components/curator/proposals-page.tsx": [
-      "src/components/admin/pager.tsx",
-      "src/components/admin/use-paged-query.ts",
       "src/components/admin/when.tsx"
     ],
     "src/components/data/filter-sheet.test.tsx": [
@@ -125,10 +122,6 @@
       "src/components/runs/terminal-model.ts",
       "src/components/workers/queries.ts"
     ],
-    "src/components/inbox/inbox-page.tsx": [
-      "src/components/admin/pager.tsx",
-      "src/components/admin/use-paged-query.ts"
-    ],
     "src/components/inbox/mobile-decision.tsx": [
       "src/components/runs/queries.ts",
       "src/components/runs/trace-look.ts",
@@ -136,7 +129,6 @@
       "src/components/workers/ago.tsx"
     ],
     "src/components/inbox/model.ts": [
-      "src/components/admin/data.ts",
       "src/components/runs/queries.ts",
       "src/components/runs/run-model.ts"
     ],
@@ -162,9 +154,6 @@
       "src/components/admin/notice.tsx",
       "src/components/kg/badges.tsx",
       "src/components/kg/use-now.ts"
-    ],
-    "src/components/insights/insights-page.tsx": [
-      "src/components/admin/use-paged-query.ts"
     ],
     "src/components/insights/queries.ts": [
       "src/components/runs/queries.ts"
@@ -278,8 +267,6 @@
       "src/components/kg/use-now.ts"
     ],
     "src/components/runs/runs-page.tsx": [
-      "src/components/admin/pager.tsx",
-      "src/components/admin/use-paged-query.ts",
       "src/components/kg/use-now.ts"
     ],
     "src/components/runs/runs-table.tsx": [

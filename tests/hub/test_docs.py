@@ -434,3 +434,116 @@ def test_docs_read_range_keeps_the_header_lines_of_html_pages(client, hub):
     text = page_of(client, hub["eve"], offset=0, max_chars=15)["content"][0]["text"]
     assert "An HTML page, which the hub's web shows in a sandboxed frame" in text
     assert text.endswith("\n\n" + PAGE[:15])
+
+
+FOLDERS = f"{BASE}/folders"
+
+
+def browsed(client, headers, **params) -> dict:
+    answer = client.get(FOLDERS, params=params, headers=headers)
+    assert answer.status_code == 200, answer.text
+    return answer.json()
+
+
+def slugs(page: dict) -> list[str]:
+    return [doc["slug"] for doc in page["documents"]]
+
+
+def put(client, headers, slug: str, folder: str | None = None, **body) -> dict:
+    extra = {} if folder is None else {"folder": folder}
+    return saved(client, headers, f"{BASE}/documents/{slug}", title=body.pop("title", slug), **extra, **body)
+
+
+def test_the_top_lists_its_folders_with_their_counts_and_only_the_documents_outside_them(client, hub):
+    put(client, hub["alice"], "readme")
+    for number in range(1, 4):
+        put(client, hub["alice"], f"qa-round-{number}", folder="QA rounds")
+    put(client, hub["alice"], "deep", folder="QA rounds/2026-12")
+    put(client, hub["alice"], "plan", folder="  Plans ")
+    top = browsed(client, hub["eve"])
+    assert slugs(top) == ["readme"] and top["total"] == 1 and top["folder"] == "" and top["next_cursor"] is None
+    assert [(f["path"], f["name"], f["documents"]) for f in top["folders"]] == [
+        ("Plans", "Plans", 1),
+        ("QA rounds", "QA rounds", 4),
+    ]
+    qa = browsed(client, hub["eve"], folder="QA rounds")
+    assert slugs(qa) == ["qa-round-3", "qa-round-2", "qa-round-1"] and qa["total"] == 3
+    assert [(f["path"], f["documents"]) for f in qa["folders"]] == [("QA rounds/2026-12", 1)]
+    assert slugs(browsed(client, hub["eve"], folder="QA rounds/2026-12")) == ["deep"]
+    listed = {d["slug"]: d["folder"] for d in client.get(f"{BASE}/documents", headers=hub["eve"]).json()}
+    assert listed["readme"] is None and listed["deep"] == "QA rounds/2026-12" and listed["plan"] == "Plans"
+
+
+def test_pages_follow_the_cursor_newest_first_without_repeating_or_skipping(client, hub):
+    for number in range(1, 8):
+        put(client, hub["alice"], f"round-{number}", folder="QA rounds")
+    seen, cursor, pages = [], None, 0
+    while True:
+        params = {"folder": "QA rounds", "limit": 3} | ({"cursor": cursor} if cursor else {})
+        page = browsed(client, hub["eve"], **params)
+        assert page["total"] == 7
+        assert page["folders"] == [] or cursor is None
+        seen += slugs(page)
+        pages += 1
+        cursor = page["next_cursor"]
+        if cursor is None:
+            break
+    assert pages == 3 and seen == [f"round-{number}" for number in range(7, 0, -1)]
+    bad = client.get(FOLDERS, params={"cursor": "not-a-cursor"}, headers=hub["eve"])
+    assert bad.status_code == 422 and "cursor" in bad.json()["message"], bad.text
+
+
+def test_a_search_finds_titles_and_slugs_in_the_folder_and_every_folder_under_it(client, hub):
+    put(client, hub["alice"], "top-note", title="Vòng QA ghi chú")
+    put(client, hub["alice"], "agent-qa-round-12", folder="QA rounds", title="Vòng QA 12: 3/3 đạt")
+    put(client, hub["alice"], "agent-qa-round-120", folder="QA rounds/old", title="Vòng QA 120: 1/2 đạt")
+    put(client, hub["alice"], "other", folder="Plans", title="Plan 100%")
+    everywhere = browsed(client, hub["eve"], q="vòng qa")
+    assert sorted(slugs(everywhere)) == ["agent-qa-round-12", "agent-qa-round-120", "top-note"]
+    assert everywhere["folders"] == [] and everywhere["total"] == 3
+    assert sorted(slugs(browsed(client, hub["eve"], folder="QA rounds", q="round-12"))) == [
+        "agent-qa-round-12",
+        "agent-qa-round-120",
+    ]
+    assert slugs(browsed(client, hub["eve"], q="100%")) == ["other"]
+    assert slugs(browsed(client, hub["eve"], q="_")) == []
+
+
+def test_a_folder_shows_only_what_the_reader_may_read_and_archived_ones_on_request(client, hub):
+    saved(client, hub["owner"], f"{BASE}/documents/open", label={"level": "public"}, folder="Shared")
+    put(client, hub["alice"], "secret", folder="Shared")
+    put(client, hub["alice"], "hidden-folder-doc", folder="Internal")
+    outsider = browsed(client, hub["outsider"])
+    assert [(f["path"], f["documents"]) for f in outsider["folders"]] == [("Shared", 1)]
+    assert slugs(browsed(client, hub["outsider"], folder="Shared")) == ["open"]
+    assert browsed(client, hub["outsider"], folder="Internal") == {
+        "folder": "Internal",
+        "folders": [],
+        "documents": [],
+        "total": 0,
+        "next_cursor": None,
+    }
+    archived = client.post(f"{BASE}/documents/secret/archive", headers=hub["owner"])
+    assert archived.status_code == 200, archived.text
+    assert slugs(browsed(client, hub["eve"], folder="Shared")) == ["open"]
+    assert sorted(slugs(browsed(client, hub["eve"], folder="Shared", all=True))) == ["open", "secret"]
+
+
+def test_a_save_moves_a_document_between_folders_without_a_new_version(client, hub):
+    first = put(client, hub["alice"], "guide", folder="Guides")
+    assert (first["version"], first["document"]["folder"]) == (1, "Guides")
+    kept = put(client, hub["alice"], "guide", body="next")
+    assert (kept["version"], kept["document"]["folder"]) == (2, "Guides")
+    moved = put(client, hub["alice"], "guide", folder="Archive/2026", body="next")
+    assert (moved["version"], moved["changed"], moved["document"]["folder"]) == (2, False, "Archive/2026")
+    top = put(client, hub["alice"], "guide", folder="", body="next")
+    assert top["document"]["folder"] is None
+    assert slugs(browsed(client, hub["eve"])) == ["guide"]
+
+
+@pytest.mark.parametrize("folder", ["a//b", "/", "a/b/c/d/e", "x" * 201, "bad\u0007name"])
+def test_a_folder_path_is_names_joined_by_slashes_within_limits(client, hub, folder):
+    refused = save(client, hub["alice"], f"{BASE}/documents/guide", folder=folder)
+    assert refused.status_code == 422, refused.text
+    listed = client.get(FOLDERS, params={"folder": folder}, headers=hub["eve"])
+    assert listed.status_code == 422, listed.text

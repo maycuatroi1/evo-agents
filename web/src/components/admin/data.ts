@@ -5,6 +5,7 @@ import { type ApiClient, call } from "@/lib/api/client";
 import { csrfHeaders } from "@/lib/api/csrf";
 import type { components } from "@/lib/api/schema";
 import { type ApiSource, PROJECT_NAME } from "@/lib/queries";
+import { type ParamSource, searchOf } from "@/lib/url-params";
 
 type Schemas = components["schemas"];
 export type AdminUser = Schemas["UserRow"];
@@ -35,17 +36,6 @@ export const TOKEN_STATES = ["active", "expiring", "unused", "revoked", "expired
 export type TokenStateFilter = (typeof TOKEN_STATES)[number];
 export const TOKEN_FILTER_DAYS = { expiring: 14, unused: 90 } as const;
 
-export type ParamSource = { get(name: string): string | null };
-
-export function fromRecord(record: Record<string, string | string[] | undefined>): ParamSource {
-  const params = new URLSearchParams();
-  for (const [key, value] of Object.entries(record)) {
-    const first = Array.isArray(value) ? value[0] : value;
-    if (first !== undefined) params.set(key, first);
-  }
-  return params;
-}
-
 function pick(source: ParamSource, name: string, pattern: RegExp): string {
   const value = source.get(name)?.trim() ?? "";
   return pattern.test(value) ? value : "";
@@ -61,13 +51,6 @@ function isDate(value: string): boolean {
   const [year, month, day] = value.split("-").map(Number);
   const date = new Date(Date.UTC(year, month - 1, day));
   return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day;
-}
-
-export function searchOf(values: Record<string, string | number>): string {
-  const params = new URLSearchParams();
-  for (const [key, value] of Object.entries(values)) if (value !== "" && value !== undefined) params.set(key, String(value));
-  const text = params.toString();
-  return text ? `?${text}` : "";
 }
 
 function offsetAt(instant: number, timeZone: string): number {

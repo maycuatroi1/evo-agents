@@ -43,7 +43,15 @@ async def save(engine: AsyncEngine, request: Request, project: str, slug: str, b
         content = {"title": body.title, "body": body.body, "summary": body.summary.strip()}
         shown = {image.name: image.sha256 for image in body.images}
         saved = await docs.save(
-            conn, who.access, who.user_id, slug, content, shown, base_version=body.base_version, sink=None
+            conn,
+            who.access,
+            who.user_id,
+            slug,
+            content,
+            shown,
+            base_version=body.base_version,
+            sink=None,
+            folder=body.folder,
         )
         log.info("plugin document saved", extra={"project": project, "plugin": who.plugin, "version": saved.version})
         return DocsSaved(

@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+from dataclasses import dataclass
+from datetime import datetime
 from typing import Any
 
-from sqlalchemy import func, insert, select, update
+from sqlalchemy import ColumnElement, func, insert, or_, select, tuple_, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncConnection
 
@@ -33,6 +35,7 @@ def _documents_query(project_id: int):
             select(archiver.c.login).where(archiver.c.id == d.c.archived_by).scalar_subquery().label("archived_by"),
             d.c.sandboxed_at,
             select(sandboxer.c.login).where(sandboxer.c.id == d.c.sandboxed_by).scalar_subquery().label("sandboxed_by"),
+            d.c.folder,
         )
         .select_from(
             d.join(creator, creator.c.id == d.c.created_by)
@@ -47,6 +50,78 @@ async def documents(conn: AsyncConnection, project_id: int) -> list[DocumentRow]
     d = tables.docs.documents
     rows = await conn.execute(_documents_query(project_id).order_by(d.c.title, d.c.slug))
     return [DocumentRow(**row._mapping) for row in rows]
+
+
+async def labels(conn: AsyncConnection, project_id: int) -> list[dict]:
+    d = tables.docs.documents
+    return list((await conn.execute(select(d.c.label).where(d.c.project_id == project_id).distinct())).scalars())
+
+
+@dataclass(frozen=True)
+class Shown:
+    project_id: int
+    labels: list[dict]
+    archived: bool
+    sandboxed: bool
+
+    def base(self) -> list[ColumnElement[bool]]:
+        d = tables.docs.documents
+        where = [d.c.project_id == self.project_id, d.c.label.in_(self.labels)]
+        if not self.archived:
+            where.append(d.c.archived_at.is_(None))
+        if not self.sandboxed:
+            where.append(d.c.sandboxed_at.is_(None))
+        return where
+
+    def folder(self, path: str) -> list[ColumnElement[bool]]:
+        d = tables.docs.documents
+        return [*self.base(), d.c.folder == path if path else d.c.folder.is_(None)]
+
+    def under(self, path: str) -> list[ColumnElement[bool]]:
+        d = tables.docs.documents
+        if not path:
+            return [*self.base(), d.c.folder.is_not(None)]
+        return [*self.base(), d.c.folder.startswith(f"{path}/", autoescape=True)]
+
+    def search(self, path: str, words: str) -> list[ColumnElement[bool]]:
+        d = tables.docs.documents
+        where = self.base()
+        if path:
+            where.append(or_(d.c.folder == path, d.c.folder.startswith(f"{path}/", autoescape=True)))
+        found = or_(d.c.title.icontains(words, autoescape=True), d.c.slug.icontains(words, autoescape=True))
+        return [*where, found]
+
+
+async def page(
+    conn: AsyncConnection, project_id: int, where: list, after: tuple[datetime, int] | None, limit: int
+) -> list[DocumentRow]:
+    d = tables.docs.documents
+    query = _documents_query(project_id).where(*where)
+    if after is not None:
+        query = query.where(tuple_(d.c.updated_at, d.c.id) < tuple_(*after))
+    query = query.order_by(d.c.updated_at.desc(), d.c.id.desc()).limit(limit)
+    return [DocumentRow(**row._mapping) for row in await conn.execute(query)]
+
+
+async def count(conn: AsyncConnection, where: list) -> int:
+    d = tables.docs.documents
+    return (await conn.execute(select(func.count()).select_from(d).where(*where))).scalar_one()
+
+
+async def folders(conn: AsyncConnection, where: list) -> list[tuple[str, int, datetime]]:
+    d = tables.docs.documents
+    query = select(d.c.folder, func.count(), func.max(d.c.updated_at)).where(*where).group_by(d.c.folder)
+    return [(row[0], row[1], row[2]) for row in await conn.execute(query)]
+
+
+async def set_folder(conn: AsyncConnection, project_id: int, slug: str, folder: str | None) -> bool:
+    d = tables.docs.documents
+    moved = (
+        update(d)
+        .values(folder=folder)
+        .where(d.c.project_id == project_id, d.c.slug == slug, d.c.folder.is_distinct_from(folder))
+    )
+    return (await conn.execute(moved)).rowcount > 0
 
 
 async def find(conn: AsyncConnection, project_id: int, slug: str, *, lock: bool = False) -> DocumentRow | None:

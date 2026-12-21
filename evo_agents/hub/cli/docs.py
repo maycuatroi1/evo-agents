@@ -42,6 +42,7 @@ SUMMARY_KEYS = (
     "archived_by",
     "sandboxed_at",
     "sandboxed_by",
+    "folder",
 )
 DOCUMENT_KEYS = (*SUMMARY_KEYS, "versions", "shown")
 VERSION_KEYS = ("number", "title", "summary", "author", "created_at", "format")
@@ -280,6 +281,7 @@ class DocsPut(HubCommand):
         Arg("--summary", metavar="TEXT", help="what this version changes"),
         Arg("--base", type=int, metavar="N", help="refuse the save unless the document is at version N"),
         Arg("--label", metavar="LEVEL", help="a new document's label level, an admin's choice"),
+        Arg("--folder", metavar="PATH", help="its folder, names joined by /; an empty one moves it to the top"),
     )
     output = returns_object(*SAVED_KEYS, schema="DocsSaved")
 
@@ -324,6 +326,8 @@ class DocsPut(HubCommand):
             body["base_version"] = args.base
         if args.label:
             body["label"] = {"level": args.label}
+        if args.folder is not None:
+            body["folder"] = args.folder
         return documents.put(slug, body)
 
 

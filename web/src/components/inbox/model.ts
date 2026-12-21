@@ -1,4 +1,4 @@
-import type { ParamSource } from "@/components/admin/data";
+import { type ParamSource } from "@/lib/url-params";
 import { MESSAGE_STATES, parseRunId } from "@/components/runs/queries";
 import { shortSha, utf8Bytes } from "@/components/runs/run-model";
 import { PROJECT_NAME } from "@/lib/queries";

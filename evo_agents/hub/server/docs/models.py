@@ -16,6 +16,8 @@ from evo_agents.hub.tables.areas.docs import (
     IMAGE_NAME,
     IMAGE_TYPES,
     MAX_BODY_CHARS,
+    MAX_FOLDER_CHARS,
+    MAX_FOLDER_DEPTH,
     MAX_IMAGE_BYTES,
     MAX_IMAGE_NAME_CHARS,
     MAX_IMAGES,
@@ -24,6 +26,8 @@ from evo_agents.hub.tables.areas.docs import (
 )
 
 SHA256 = r"^[0-9a-f]{64}$"
+MAX_PAGE = 200
+DEFAULT_PAGE = 50
 Format = Literal["markdown", "html"]
 SINK_HEADER = "X-Evo-Sink"
 RACE = "another save of the document took the same version number at the same moment: nothing was written; try again"
@@ -43,6 +47,22 @@ class DocsError(Exception):
         self.message = message
 
 
+def folder_path(value: str) -> str:
+    parts = [" ".join(part.split()) for part in value.split("/")]
+    path = "/".join(parts)
+    if not path:
+        return ""
+    if any(not part for part in parts):
+        raise ValueError("a folder is names joined by /, none of them blank")
+    if len(parts) > MAX_FOLDER_DEPTH:
+        raise ValueError(f"a folder is at most {MAX_FOLDER_DEPTH} levels deep")
+    if len(path) > MAX_FOLDER_CHARS:
+        raise ValueError(f"a folder is at most {MAX_FOLDER_CHARS} characters")
+    if any(not char.isprintable() for char in path):
+        raise ValueError("a folder holds no control character")
+    return path
+
+
 @dataclass(frozen=True)
 class DocumentRow:
     id: int
@@ -59,6 +79,7 @@ class DocumentRow:
     archived_by: str | None = None
     sandboxed_at: datetime | None = None
     sandboxed_by: str | None = None
+    folder: str | None = None
 
 
 @dataclass(frozen=True)
@@ -141,6 +162,26 @@ class DocsDocumentSummary(BaseModel):
         None, description="when it was flagged as sandbox: out of the lists people see, unchanged otherwise"
     )
     sandboxed_by: str | None = Field(None, description="the login of whoever flagged it as sandbox")
+    folder: str | None = Field(None, description="the folder it sits in, names joined by /; null at the top")
+
+
+class DocsFolder(BaseModel):
+    path: str = Field(description="the folder's whole path, names joined by /: pass it as folder to open it")
+    name: str = Field(description="its own name, the last part of the path")
+    documents: int = Field(description="the documents in it and in the folders under it")
+    updated_at: datetime = Field(description="the newest change of a document in it")
+
+
+class DocsFolderPage(BaseModel):
+    folder: str = Field(description="the folder listed; empty for the top")
+    folders: list[DocsFolder] = Field(
+        description="the folders right under it, by name; only on the first page and without a search"
+    )
+    documents: list[DocsDocumentSummary] = Field(
+        description="a page of its documents, the latest change first; with a search, of every folder under it too"
+    )
+    total: int = Field(description="every document the folder or the search holds, across all pages")
+    next_cursor: str | None = Field(description="pass as cursor for the documents after these; null on the last page")
 
 
 class DocsVersion(BaseModel):
@@ -192,6 +233,12 @@ class DocsSave(StrictModel):
         "save goes on top",
     )
     label: LabelIn | None = Field(None, description="a new document's label, an admin's choice; the project's if not")
+    folder: str | None = Field(
+        None,
+        max_length=MAX_FOLDER_CHARS,
+        description=f"the folder the document sits in, names joined by /, at most {MAX_FOLDER_DEPTH} deep; empty moves "
+        "it to the top; left out, a new document starts at the top and one that exists stays where it is",
+    )
 
     @field_validator("title")
     @classmethod
@@ -200,6 +247,11 @@ class DocsSave(StrictModel):
         if not value:
             raise ValueError("a title is not blank")
         return value
+
+    @field_validator("folder")
+    @classmethod
+    def _folder(cls, value: str | None) -> str | None:
+        return None if value is None else folder_path(value)
 
     @field_validator("images")
     @classmethod
@@ -245,6 +297,7 @@ def summary_model(row: DocumentRow) -> DocsDocumentSummary:
         archived_by=row.archived_by,
         sandboxed_at=row.sandboxed_at,
         sandboxed_by=row.sandboxed_by,
+        folder=row.folder,
     )
 
 
