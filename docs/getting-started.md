@@ -169,6 +169,31 @@ After signing in with `evo-agents hub login`, start a session in your project's 
 project. Review the hook trust prompt when your agent first loads them. The [agent guide](agents.md) describes the
 MCP tools, hooks and data they send to the hub.
 
+### Check the first read
+
+Seeing the tools in the client does not prove the connection works. Without a login, or while the hub does not
+answer, `evo-agents hub mcp` still starts and lists a built-in stand-in set of tools (the reason is in
+[the shared MCP server](shared-mcp.md#why-not-the-hubs-mcp-directly)), and the process exits 0. Confirm the
+connection once, inside the client session you just started:
+
+1. Ask the agent to call `plan_list` for a project you can read, for example "call plan_list for project demo, and
+   tell me only whether it succeeded". An empty answer ("project demo has no plan you can see on the hub") is a
+   success; you do not need to read the plans.
+2. If it succeeded, the hub answered and your login can read that project. Nothing else is needed.
+
+If it did not succeed, read the failure:
+
+| What you see | Meaning and next step |
+| --- | --- |
+| No `plan_list` among the tools | The client did not load the server: check the plugin install above and the client's MCP or plugin list. |
+| `error: not signed in to a hub: run evo-agents hub login --url URL` | The `evo-agents` on this machine has no login. In a terminal, run `evo-agents hub whoami`: it exits 1 with the same message when signed out. Run `evo-agents hub login --url https://hub.example.org` ([Install and sign in](#install-and-sign-in)), then reload or reconnect the MCP server in the client, which refreshes the stand-in tool list, and read again. |
+| `error: the hub at URL ...` (a connection or HTTP error) | The hub did not answer. Check your network and the hub's URL, and try again later. When the hub answers again, reload the MCP server so the client drops the stand-in list. |
+| `reading project NAME needs a grant on it` | You are signed in, but the project name is wrong or your login has no grant on it. Check the name, or ask a hub admin for a grant. |
+| `this session has no project` | Start the session in a directory that belongs to a project, or name the project in your request. |
+
+The same read from a terminal, without the agent: `evo-agents hub plan list --project demo`. Signed out, it prints
+its error on stderr, nothing on stdout, and exits 1.
+
 ## Build a project knowledge base
 
 Every project's knowledge graph builds and runs on the hub. You can populate it from documents in the browser or from
