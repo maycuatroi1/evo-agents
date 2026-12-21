@@ -46,6 +46,7 @@ from evo_agents.hub.kg.client import routes as kg_routes
 from evo_agents.hub.kg.client.push import PushReport
 from evo_agents.hub.kg.client.remote import push, push_json
 from evo_agents.hub.kg.client.routes import KgAdmin
+from evo_agents.hub.kg.eval.health import signal_row
 
 __all__ = ["KG", "MEASURE_TIMEOUT"]
 
@@ -228,6 +229,27 @@ def _source_row(source: dict) -> tuple:
     )
 
 
+def _number(value) -> bool:
+    return isinstance(value, (int, float)) and not isinstance(value, bool)
+
+
+def _holdout_asked(found: dict) -> int:
+    asked = (found.get("set") or {}).get("holdout_asked")
+    return asked if isinstance(asked, int) and not isinstance(asked, bool) and asked > 0 else 0
+
+
+def _holdout_part(found: dict, asked: int) -> str:
+    row = signal_row(found)
+    if not isinstance(row, dict) or not _number(row.get("hit@5")) or not _number(row.get("tokens_per_file")):
+        return f"holdout missing ({asked} asked, none scored)"
+    scored = row.get("n")
+    scored = f"{scored}" if _number(scored) else "unknown number"
+    return (
+        f"holdout ({scored} scored of {asked} asked) hit@5 {row['hit@5']} (fraction of questions), "
+        f"tok/file {row['tokens_per_file']}"
+    )
+
+
 def _eval_line(found: dict | None) -> str:
     if not isinstance(found, dict) or not found.get("methods"):
         return f"retrieval eval: {(found or {}).get('why') or 'no question'}"
@@ -239,11 +261,14 @@ def _eval_line(found: dict | None) -> str:
         )
     skipped = found.get("skipped") or 0
     dropped = f", {skipped} step(s) left out" if skipped else ""
-    return (
-        f"retrieval eval of build {found.get('build_id')}: {asked}{dropped}, kg_search hit@5 {row.get('hit@5')}, "
+    holdout = _holdout_asked(found)
+    whole = "whole set " if holdout else ""
+    line = (
+        f"retrieval eval of build {found.get('build_id')}: {asked}{dropped}, kg_search {whole}hit@5 {row.get('hit@5')}, "
         f"R@5 {row.get('recall@5')}, MRR {row.get('mrr')}, empty {row.get('empty')}, "
-        f"tok/file {row.get('tokens_per_file')}"
+        f"{whole}tok/file {row.get('tokens_per_file')}"
     )
+    return f"{line}; {_holdout_part(found, holdout)}" if holdout else line
 
 
 class KgHealth(HubCommand):

@@ -742,6 +742,54 @@ def test_the_health_command_prints_a_row_a_source_and_the_score():
     assert kg_cli._eval_line(None) == "retrieval eval: no question"
 
 
+def eval_found(**kwargs) -> dict:
+    whole = {"hit@5": 0.6156, "recall@5": 0.5, "mrr": 0.4, "empty": 0.1, "tokens_per_file": 590.8}
+    return {"build_id": 7, "questions": 398, "methods": {"kg_search": whole}, **kwargs}
+
+
+def test_the_health_line_without_a_set_keeps_the_whole_figures_unlabelled():
+    from evo_agents.hub.cli import kg as kg_cli
+
+    line = kg_cli._eval_line(eval_found())
+    assert line == (
+        "retrieval eval of build 7: 398 questions, kg_search hit@5 0.6156, R@5 0.5, MRR 0.4, empty 0.1, tok/file 590.8"
+    )
+    zero = kg_cli._eval_line(eval_found(set={"name": "s", "version": 1, "holdout": 0, "holdout_asked": 0}))
+    assert "whole set" not in zero and "missing" not in zero and "scored" not in zero
+
+
+def test_the_health_line_labels_whole_set_and_holdout_figures_apart():
+    from evo_agents.hub.cli import kg as kg_cli
+
+    holdout = {"n": 98, "hit@5": 0.6327, "tokens_per_file": 470.1}
+    found = eval_found(
+        set={"name": "s", "version": 2, "holdout": 98, "holdout_asked": 100}, holdout={"kg_search": holdout}
+    )
+    line = kg_cli._eval_line(found)
+    assert "kg_search whole set hit@5 0.6156" in line and "whole set tok/file 590.8" in line
+    assert line.endswith("; holdout (98 scored of 100 asked) hit@5 0.6327 (fraction of questions), tok/file 470.1")
+
+
+def test_a_holdout_asked_without_a_valid_row_prints_missing_and_never_the_whole_set_figures():
+    from evo_agents.hub.cli import kg as kg_cli
+
+    about = {"name": "s", "version": 2, "holdout": 0, "holdout_asked": 5}
+    for held in (None, {}, {"kg_search": {}}, {"kg_search": {"n": 3, "hit@5": None, "tokens_per_file": 1.0}}):
+        line = kg_cli._eval_line(eval_found(set=about, holdout=held))
+        assert line.endswith("; holdout missing (5 asked, none scored)")
+        assert line.count("590.8") == 1 and "0.6156" in line
+
+
+def test_a_holdout_of_zero_hits_shows_zero_and_is_not_missing():
+    from evo_agents.hub.cli import kg as kg_cli
+
+    row = {"n": 4, "hit@5": 0.0, "tokens_per_file": 0}
+    about = {"name": "s", "version": 2, "holdout": 4, "holdout_asked": 4}
+    line = kg_cli._eval_line(eval_found(set=about, holdout={"kg_search": row}))
+    assert line.endswith("; holdout (4 scored of 4 asked) hit@5 0.0 (fraction of questions), tok/file 0")
+    assert "missing" not in line
+
+
 def moved_graph() -> kg_health_eval.GraphCommits:
     ids = [
         "app:file:evo_agents/hub/runs.py",
