@@ -77,7 +77,8 @@ def _measure_graph(
     with reading(project, snapshot_of(loaded, graphs, ceiling)) as (store, graph):
         if store.latest_ready() is None:
             return {"why": f"build {graph.build_id} holds no ready graph"}
-        holdout = kg_health_eval.drop_stale(holdout, kg_health_eval.GraphCommits(store), project)[0]
+        commits = kg_health_eval.GraphCommits(store)
+        holdout = kg_health_eval.drop_stale(holdout, commits, project)[0]
         if not holdout:
             return {"why": "every holdout question names only files absent from the graph"}
         session = HubSession(project, access.rules.policy, ceiling, sink, store, graph, graphs[0])
@@ -105,7 +106,8 @@ def _measure_graph(
                 meaning = asked(holdout, meaning=True, at=weight)
         tuned = {}
         if tune:
-            questions = [q for q in question_set.part(TUNE) if q.project in (None, project)][:MAX_TUNE]
+            questions = [q for q in question_set.part(TUNE) if q.project in (None, project)]
+            questions = kg_health_eval.drop_stale(questions, commits, project)[0][:MAX_TUNE]
             if questions:
                 tuned = {f"{w:g}": asked(questions, meaning=False, at=w) for w in model.WEIGHTS}
                 for w in model.WEIGHTS:
