@@ -22,7 +22,7 @@ def upgrade() -> None:
     op.add_column(TABLE, sa.Column("login_run_id", sa.BigInteger(), nullable=True))
     op.create_foreign_key(IDENTITY_KEY, TABLE, "browser_identities", ["login_identity_id"], ["id"], ondelete="SET NULL")
     op.create_foreign_key(RUN_KEY, TABLE, "runs", ["login_run_id"], ["id"], ondelete="SET NULL")
-    op.create_index(INDEX, TABLE, ["login_run_id"], postgresql_where=sa.text("login_run_id IS NOT NULL"))
+    op.create_index(INDEX, TABLE, ["login_run_id"], postgresql_where=sa.column("login_run_id").is_not(None))
 
 
 def downgrade() -> None:
