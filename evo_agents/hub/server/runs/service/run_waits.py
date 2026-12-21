@@ -33,6 +33,7 @@ from evo_agents.hub.server.runs.models.run_waits import (
 from evo_agents.hub.server.runs.repository import run_waits as repository
 from evo_agents.hub.server.runs.repository.retry import next_attempt
 from evo_agents.hub.server.runs.service import networks as run_networks
+from evo_agents.hub.server.runs.service import pull_merges
 from evo_agents.hub.server.runs.service.plan_runs import held_plan_run
 from evo_agents.hub.server.runs.service.state import move_run, notify_queued, write_event
 from evo_agents.hub.server.runs.service.views import lock_plan
@@ -114,7 +115,9 @@ async def _within_limits(conn: AsyncConnection, run_id: int, row) -> None:
         )
 
 
-async def wait(engine: AsyncEngine, github_app, user: Principal, run_id: int, body: WaitIn) -> Decision:
+async def wait(
+    engine: AsyncEngine, github_app, user: Principal, run_id: int, body: WaitIn, *, merges: str | None = None
+) -> Decision:
     wake_at = wake_time(body, datetime.now(UTC))
     check = CHECKS.get(body.on or "")
     if check is not None:
@@ -135,6 +138,8 @@ async def wait(engine: AsyncEngine, github_app, user: Principal, run_id: int, bo
             wake["wake_on"] = {"kind": body.on, "contains": body.contains, "after": after}
             if events_of != row.project_id:
                 wake["wake_on"] |= {"project_id": events_of, "project": body.project}
+            if merges is not None:
+                wake["wake_on"][pull_merges.MERGES] = merges
         view = await store_decision(conn, run_id, row, _ask(row.name, wake_at, body), wake=wake)
     log.info("wait asked", extra={"run_id": run_id, "decision_id": view.id, "on": body.on, "project": body.project})
     return view

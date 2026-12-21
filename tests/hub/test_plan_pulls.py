@@ -93,6 +93,7 @@ def test_a_plan_run_blocked_on_its_own_branch_waits_for_the_merge_and_resumes_on
     assert found["head_sha"] == HEAD and found["number"] == 1
     pull = github.pull_of(MINE, "evo-agents", BRANCH)
     assert pull is not None and pull.draft is False and pull.base == "main"
+    pull.mergeable = None
     wait = found["wait"]
     assert wait["category"] == runs.WAIT_DECISION_CATEGORY and wait["step_key"] == "1"
     assert wait["wake_on"]["kind"] == hub_events.PULL_REQUEST
@@ -107,6 +108,7 @@ def test_a_plan_run_blocked_on_its_own_branch_waits_for_the_merge_and_resumes_on
     assert claim(client, worker) is None
     assert plan_runs(hub_db) == [(run_id, "parked")]
     assert decisions_of(hub_db, [run_id]) == [runs.WAIT_DECISION_CATEGORY]
+    assert github.merges == []
 
     pull.state, pull.merged = "closed", True
     reap(client)
@@ -236,3 +238,100 @@ def test_an_unknown_step_is_refused_before_any_pull_request_is_opened(client, hu
     response = ask_pull(client, worker, run_id, step="999")
     assert response.status_code == 422, response.text
     assert github.pull_of(MINE, "evo-agents", BRANCH) is None
+
+
+def run_texts(db, run_id: int) -> list[str]:
+    e = tables.run_events
+    query = select(e.c.body).where(e.c.run_id == run_id).order_by(e.c.seq)
+    return [body.get("text") or "" for (body,) in sql(db, query)]
+
+
+def parked_on(client, github, hub_db, worker: dict, run_id: int) -> FakePull:
+    pull = github.pull_of(MINE, "evo-agents", BRANCH)
+    pull.mergeable = None
+    moved(client, worker, run_id, "waiting")
+    reap(client)
+    assert plan_runs(hub_db) == [(run_id, "parked")] and github.merges == []
+    return pull
+
+
+@pytest.mark.parametrize("ci", [[], [{"name": "ci / lint", "status": "in_progress", "conclusion": None}]])
+def test_a_clean_pull_request_of_a_plan_run_is_merged_by_the_hub_and_the_run_goes_on(client, hub, github, hub_db, ci):
+    install(github, "evo-agents", permissions=READ_PULLS)
+    github.add_repo(MINE, "evo-agents")
+    github.push(MINE, "evo-agents", BRANCH, HEAD)
+    own_branch_plan(client, hub)
+    worker, run_id = running_plan_run(client, hub)
+    github.ci(HEAD, runs=ci)
+    wait = ask_pull(client, worker, run_id).json()["wait"]
+    pull = parked_on(client, github, hub_db, worker, run_id)
+
+    pull.mergeable = True
+    reap(client)
+    assert pull.merged is True and pull.state == "closed"
+    assert github.merges == [(MINE, "evo-agents", 1, HEAD, "workers")]
+    woke = decision(client, hub["owner"], wait["id"])
+    assert woke["state"] == "answered" and '"moment": "merged"' in woke["answer_text"]
+    assert claim(client, worker)["id"] == woke["answer_run_id"]
+    assert any(text.startswith("The hub merged pull request") for text in run_texts(hub_db, run_id))
+
+
+@pytest.mark.parametrize(
+    "hold, said",
+    [
+        ("conflict", "it conflicts with its base branch"),
+        ("failed", "a check of its head failed"),
+        ("closed", "it was closed without its merge"),
+        ("refused", "GitHub refused the hub's merge"),
+    ],
+)
+def test_a_pull_request_the_hub_cannot_merge_wakes_the_run_with_why(client, hub, github, hub_db, hold, said):
+    install(github, "evo-agents", permissions=READ_PULLS)
+    github.add_repo(MINE, "evo-agents")
+    github.push(MINE, "evo-agents", BRANCH, HEAD)
+    own_branch_plan(client, hub)
+    worker, run_id = running_plan_run(client, hub)
+    wait = ask_pull(client, worker, run_id).json()["wait"]
+    pull = parked_on(client, github, hub_db, worker, run_id)
+    pull.mergeable = True
+    if hold == "conflict":
+        pull.mergeable = False
+    elif hold == "failed":
+        github.ci(HEAD, runs=[{"name": "ci / test", "status": "completed", "conclusion": "failure"}])
+    elif hold == "closed":
+        pull.state = "closed"
+    else:
+        github.merge_refusals.append((405, {"message": "Repository rule violations found"}))
+
+    reap(client)
+    assert github.merges == [] and pull.merged is False
+    woke = decision(client, hub["owner"], wait["id"])
+    assert woke["state"] == "answered" and said in woke["answer_text"]
+    assert claim(client, worker)["id"] == woke["answer_run_id"]
+
+
+def test_a_repo_whose_policy_asks_a_merge_check_is_not_merged_without_a_passed_one(client, hub, github, hub_db):
+    granted = client.put(
+        f"/v1/admin/projects/{PROJECT}/grants/owner",
+        json={"role": "admin", "max_level": "internal"},
+        headers=hub["admin"],
+    )
+    assert granted.status_code == 200, granted.text
+    response = client.put(
+        f"/v1/projects/{PROJECT}/policy",
+        json={"policy": {"repos": {"evo-agents": {"merge_check": "on"}}}},
+        headers=hub["owner"],
+    )
+    assert response.status_code == 200, response.text
+    install(github, "evo-agents", permissions=READ_PULLS)
+    github.add_repo(MINE, "evo-agents")
+    github.push(MINE, "evo-agents", BRANCH, HEAD)
+    own_branch_plan(client, hub)
+    worker, run_id = running_plan_run(client, hub)
+    wait = ask_pull(client, worker, run_id).json()["wait"]
+    moved(client, worker, run_id, "waiting")
+
+    reap(client)
+    reap(client)
+    assert github.merges == []
+    assert decision(client, hub["owner"], wait["id"])["state"] == "open"

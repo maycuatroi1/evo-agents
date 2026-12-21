@@ -1,5 +1,5 @@
-"""A plan run whose step needs its own branch merged: the hub opens the branch's pull request and the run waits for
-its merge (POST /v1/worker/runs/{id}/pull), rather than ask the owner or end with the step pending."""
+"""A plan run whose step needs its own branch merged: the hub opens the branch's pull request, the run waits for its
+merge (POST /v1/worker/runs/{id}/pull) and the hub merges it (``pull_merges``), rather than ask the owner."""
 
 from __future__ import annotations
 
@@ -29,8 +29,8 @@ from evo_agents.hub.server.security import Principal
 log = logging.getLogger(__name__)
 
 PULL_TEXT = (
-    "Opened by the hub for plan run #{run} of plan {plan}: step {step} needs this branch merged into {base}. The run "
-    "waits for the merge and goes on by itself once it is merged."
+    "Opened by the hub for plan run #{run} of plan {plan}: step {step} needs this branch merged into {base}. The hub "
+    "merges it once it has no conflict and no failed check, and the run goes on by itself once it is merged."
 )
 
 
@@ -63,7 +63,7 @@ async def _open(app, target, branch: str, default: str | None, title: str, text:
 
 def _reason(pull: dict, repo: str, step: str, said: str | None) -> str:
     what = f"Merge of pull request #{pull['number']} of {repo} ({pull.get('html_url')}), which step {step} needs"
-    return f"{what}: {said}" if said else f"{what}. The run goes on once it is merged."
+    return f"{what}: {said}" if said else f"{what}. The hub merges it once nothing holds it; the run goes on then."
 
 
 async def open_and_wait(engine: AsyncEngine, app, user: Principal, run_id: int, body: PlanPullIn) -> PlanPull:
@@ -91,7 +91,7 @@ async def open_and_wait(engine: AsyncEngine, app, user: Principal, run_id: int, 
         contains=contains,
         step_key=body.step_key,
     )
-    found.wait = await run_waits.wait(engine, app, user, run_id, ask)
+    found.wait = await run_waits.wait(engine, app, user, run_id, ask, merges=body.repo)
     async with UnitOfWork(engine) as conn:
         said = "opened" if made.opened else "found open"
         await write_event(
