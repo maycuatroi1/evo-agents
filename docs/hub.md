@@ -4197,7 +4197,7 @@ the Loop that holds use cases of the goal's backlog out of any build, with the `
 
 ## Docs
 
-The feature docs (`evo_agents.hub.server.docs`, migrations 0163 and 0233) keeps a project's documents: guides and notes
+The feature docs (`evo_agents.hub.server.docs`, migrations 0163, 0233 and 0315) keeps a project's documents: guides and notes
 in Markdown, with images, or HTML pages, read on the hub's web by the project's members. A project has it once a layer of its features
 turns it on (Branding and features, below): an admin of the project with `evo-agents hub plugin enable docs --project
 P` or on the project's Plugins page, or a hub admin in Features. Its page is Docs in the project's menu.
@@ -4209,6 +4209,17 @@ nothing. A save that names `base_version` is refused
 with 409 unless the document is at that version, and with 0 unless it does not exist yet, so an editor never writes
 over a version it did not read and a new document never lands on another of the same slug. Without it, the save goes on
 top.
+
+**Folders.** A document sits at the top or in a folder (`folder`): names joined by `/`, at most 4 deep and 200
+characters, spaces inside a name collapsed. A save that gives `folder` moves the document there (an empty one to the
+top) without a new version; one that leaves it out keeps it where it is. `GET .../folders?folder=PATH` lists a folder:
+on its first page the folders right under it, by name, each with the documents in it and under it and its newest
+change, then a page of its own documents, the latest change first (`limit`, 50 by default and 200 at most; `cursor`,
+the page's `next_cursor`), and `total`. With `q` it lists instead the documents of the folder and every folder under it
+whose title or slug holds those words. It reads only what the reader's sink reads, by the label of each document, and
+leaves out archived documents unless `all`. Migration 0315 files the round reports of agent-qa (`agent-qa-round-*`) in
+`QA rounds`, where the plugin saves them since 0.1.6. The web's Docs page opens folders and pages through them; the
+whole list of `GET .../documents` stays for the client and the agents.
 
 **Images.** A writer uploads an image as the body of `POST /v1/x/docs/{project}/images`: a PNG, JPEG, WebP or GIF image
 of at most 10 MiB, checked by its first bytes (never SVG, which can carry a script). The hub streams it into its own
@@ -4240,6 +4251,7 @@ A writer who could not read the label a new document would carry gets 422 instea
 | Route | Who | What |
 | --- | --- | --- |
 | `GET /v1/x/docs/{project}/documents` | readers | the documents, each with its latest version (`all`, `sandbox`) |
+| `GET /v1/x/docs/{project}/folders` | readers | a folder: its folders, then a page of its documents (`folder`, `q`, `all`, `cursor`, `limit`) |
 | `GET .../documents/{slug}` | readers | the document, its versions, and one version whole (`version`, the latest by default) |
 | `GET .../documents/{slug}/versions` | readers | every version, the newest first |
 | `GET .../documents/{slug}/images/{sha256}` | readers | an image a version of the document shows |

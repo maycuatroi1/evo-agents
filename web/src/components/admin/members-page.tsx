@@ -29,7 +29,7 @@ import { cn } from "@/lib/utils";
 import { HubAdminBadge, NotSignedInBadge } from "./badges";
 import { type AdminUser, adminUsersQuery, filterMembers, memberHref, parseMemberFilters, tokensHref } from "./data";
 import { GrantDialog, type GrantPreset } from "./grant-dialog";
-import { useUrlView } from "./url-state";
+import { useUrlView } from "@/components/data/url-state";
 import { When } from "./when";
 
 const NARROW_HIDDEN = {

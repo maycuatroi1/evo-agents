@@ -2,7 +2,7 @@ import { dehydrate } from "@tanstack/react-query";
 import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
 
-import { fromRecord } from "@/components/admin/data";
+import { fromRecord } from "@/lib/url-params";
 import { inboxQuery, readInboxFilters } from "@/components/inbox/model";
 import { notificationCountQuery, notificationsQuery } from "@/components/inbox/queries";
 import { HydrationBoundary } from "@/lib/api/hydration-boundary";

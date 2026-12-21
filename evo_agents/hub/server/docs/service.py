@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Awaitable, Callable
+from datetime import datetime
 
 from sqlalchemy.ext.asyncio import AsyncConnection
 
@@ -10,11 +11,14 @@ from evo_agents.hub import telegram
 from evo_agents.hub.jobs import JobQueue
 from evo_agents.hub.kg.build.queue import queue_if_configured
 from evo_agents.hub.server import audit, sandbox
+from evo_agents.hub.server.base.cursors import decode_cursor, encode_cursor
 from evo_agents.hub.server.docs import repository, typed
 from evo_agents.hub.server.docs.models import (
     DocsDocument,
     DocsDocumentSummary,
     DocsError,
+    DocsFolder,
+    DocsFolderPage,
     DocsSave,
     DocsSaved,
     DocsVersion,
@@ -23,6 +27,7 @@ from evo_agents.hub.server.docs.models import (
     Saved,
     VersionRow,
     detail_model,
+    folder_path,
     summary_model,
     version_model,
 )
@@ -106,6 +111,56 @@ async def listed(
     if not await sandbox.shows(conn, user, shown):
         rows = [row for row in rows if row.sandboxed_at is None]
     return [summary_model(row) for row in rows]
+
+
+def subfolders(parent: str, counted: list[tuple[str, int, datetime]]) -> list[DocsFolder]:
+    prefix = f"{parent}/" if parent else ""
+    found: dict[str, tuple[int, datetime]] = {}
+    for path, documents, updated_at in counted:
+        name = path.removeprefix(prefix).split("/", 1)[0]
+        held, newest = found.get(name, (0, updated_at))
+        found[name] = (held + documents, max(newest, updated_at))
+    return [
+        DocsFolder(path=f"{prefix}{name}", name=name, documents=documents, updated_at=updated_at)
+        for name, (documents, updated_at) in sorted(found.items(), key=lambda item: item[0].casefold())
+    ]
+
+
+async def browsed(
+    conn: AsyncConnection,
+    user: Principal,
+    project: str,
+    sink: str | None,
+    *,
+    folder: str,
+    search: str,
+    with_archived: bool,
+    shown: bool | None,
+    cursor: str | None,
+    limit: int,
+) -> DocsFolderPage:
+    access = await project_access(conn, user, project)
+    reader(access)
+    try:
+        path = folder_path(folder)
+    except ValueError as exc:
+        raise DocsError(422, f"folder {folder!r}: {exc}") from None
+    after = decode_cursor(cursor) if cursor else None
+    labels = [label for label in await repository.labels(conn, access.project_id) if visible(access, sink, label)]
+    scope = repository.Shown(access.project_id, labels, with_archived, await sandbox.shows(conn, user, shown))
+    words = " ".join(search.split())
+    where = scope.search(path, words) if words else scope.folder(path)
+    rows = await repository.page(conn, access.project_id, where, after, limit + 1)
+    listed = [] if after or words else subfolders(path, await repository.folders(conn, scope.under(path)))
+    more = len(rows) > limit
+    rows = rows[:limit]
+    return DocsFolderPage(
+        folder=path,
+        folders=listed,
+        documents=[summary_model(row) for row in rows],
+        total=await repository.count(conn, where),
+        next_cursor=encode_cursor(rows[-1].updated_at, rows[-1].id) if more else None,
+    )
 
 
 def admin(access: ProjectAccess, doing: str) -> None:
@@ -267,6 +322,7 @@ async def save(
     base_version: int | None = None,
     label: dict | None = None,
     sink: str | None = None,
+    folder: str | None = None,
 ) -> Saved:
     writer(access, "saving a document")
     content = {"format": "markdown", **content}
@@ -284,10 +340,12 @@ async def save(
         return Draft(content, images, user_id, latest=await version(conn, row))
 
     saved = await DocumentSave(access, sink, label).save(conn, slug, base_version, draft)
+    moved = folder is not None and await repository.set_folder(conn, access.project_id, slug, folder or None)
     warnings = await _left_out(conn, access, content)
     if not saved.changed:
         assert saved.before is not None
-        return Saved(saved.before, saved.version, False, False, warnings)
+        before = await document(conn, access, slug, sink) if moved else saved.before
+        return Saved(before, saved.version, False, False, warnings)
     await _graph_changed(conn, access)
     return Saved(await document(conn, access, slug, sink), saved.version, saved.before is None, True, warnings)
 
@@ -300,7 +358,16 @@ async def saved(
     images = {image.name: image.sha256 for image in body.images}
     label = body.label.model_dump(exclude_none=True) if body.label is not None else None
     done = await save(
-        conn, access, user.user_id, slug, content, images, base_version=body.base_version, label=label, sink=sink
+        conn,
+        access,
+        user.user_id,
+        slug,
+        content,
+        images,
+        base_version=body.base_version,
+        label=label,
+        sink=sink,
+        folder=body.folder,
     )
     return DocsSaved(
         document=summary_model(done.document),

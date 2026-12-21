@@ -1,4 +1,4 @@
-import { queryOptions } from "@tanstack/react-query";
+import { keepPreviousData, queryOptions } from "@tanstack/react-query";
 
 import { browserApi } from "@/lib/api/browser";
 import { type ApiClient, call } from "@/lib/api/client";
@@ -9,6 +9,8 @@ import type { ApiSource } from "@/lib/queries";
 
 type Schemas = components["schemas"];
 export type DocsDocumentSummary = Schemas["DocsDocumentSummary"];
+export type DocsFolder = Schemas["DocsFolder"];
+export type DocsFolderPage = Schemas["DocsFolderPage"];
 export type DocsDocument = Schemas["DocsDocument"];
 export type DocsVersion = Schemas["DocsVersion"];
 export type DocsVersionDetail = Schemas["DocsVersionDetail"];
@@ -22,6 +24,8 @@ export const PLUGIN = "docs";
 export const docsKeys = {
   all: (project: string) => ["projects", project, "plugins", "x", PLUGIN] as const,
   documents: (project: string) => [...docsKeys.all(project), "documents"] as const,
+  folders: (project: string) => [...docsKeys.all(project), "folders"] as const,
+  folder: (project: string, view: DocsView) => [...docsKeys.folders(project), view] as const,
   document: (project: string, slug: string) => [...docsKeys.documents(project), slug] as const,
   version: (project: string, slug: string, version: number | null) =>
     [...docsKeys.document(project, slug), "version", version ?? "latest"] as const,
@@ -37,6 +41,29 @@ export const docsDocumentsQuery = (api: ApiSource, project: string, archived = f
           signal,
         }),
       ),
+  });
+
+export type DocsView = { folder: string; q: string; archived: boolean; cursor: string };
+
+export const docsFolderQuery = (api: ApiSource, project: string, view: DocsView) =>
+  queryOptions({
+    queryKey: docsKeys.folder(project, view),
+    queryFn: ({ signal }) =>
+      call(
+        api().GET("/v1/x/docs/{project}/folders", {
+          params: {
+            path: { project },
+            query: {
+              ...(view.folder ? { folder: view.folder } : {}),
+              ...(view.q ? { q: view.q } : {}),
+              ...(view.archived ? { all: true } : {}),
+              ...(view.cursor ? { cursor: view.cursor } : {}),
+            },
+          },
+          signal,
+        }),
+      ),
+    placeholderData: keepPreviousData,
   });
 
 export const docsDocumentQuery = (api: ApiSource, project: string, slug: string, version: number | null) =>

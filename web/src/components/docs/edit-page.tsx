@@ -40,13 +40,13 @@ export function EditPage({ project, slug, initialError }: { project: string; slu
   );
 }
 
-export function NewDocumentPage({ project }: { project: string }) {
+export function NewDocumentPage({ project, folder }: { project: string; folder: string }) {
   const t = useTranslations("docs.editor");
   const viewer = useDocsViewer(project);
   return (
     <div className={DOCUMENT_COLUMN} data-testid="docs-new-page">
       <PageHeader title={t("newTitle")} />
-      {viewer && !canWrite(viewer) ? <ReadersRead project={project} /> : <DocumentEditor project={project} doc={null} />}
+      {viewer && !canWrite(viewer) ? <ReadersRead project={project} /> : <DocumentEditor project={project} doc={null} folder={folder} />}
     </div>
   );
 }

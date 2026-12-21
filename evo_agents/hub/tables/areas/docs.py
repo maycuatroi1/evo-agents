@@ -32,6 +32,8 @@ MAX_BODY_CHARS = 500_000
 MAX_SUMMARY_CHARS = 500
 MAX_IMAGE_NAME_CHARS = 200
 MAX_IMAGES = 100
+MAX_FOLDER_CHARS = 200
+MAX_FOLDER_DEPTH = 4
 MiB = 1024 * 1024
 MAX_IMAGE_BYTES = 10 * MiB
 
@@ -65,12 +67,14 @@ def _documents(metadata: MetaData) -> Table:
         Column("updated_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
         Column("archived_at", DateTime(timezone=True)),
         Column("archived_by", BigInteger),
+        Column("folder", Text),
         *sandbox_columns(name),
         _key(name, ["project_id"], "projects", ["id"], ondelete="RESTRICT"),
         _key(name, ["created_by"], "users", ["id"], ondelete="RESTRICT"),
         _key(name, ["archived_by"], "users", ["id"], ondelete="SET NULL"),
         PrimaryKeyConstraint("id", name="docs_documents_pkey"),
         UniqueConstraint("project_id", "slug", name="docs_documents_slug_key"),
+        Index("docs_documents_folder_idx", "project_id", "folder", "updated_at", "id"),
     )
 
 

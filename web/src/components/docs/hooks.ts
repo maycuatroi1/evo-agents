@@ -24,6 +24,7 @@ export function useDocumentRefresh(project: string) {
     async (slug: string) => {
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: docsKeys.documents(project), exact: true }),
+        queryClient.invalidateQueries({ queryKey: docsKeys.folders(project) }),
         queryClient.invalidateQueries({ queryKey: docsKeys.document(project, slug) }),
       ]);
     },

@@ -9848,7 +9848,8 @@
           "archived_at",
           "archived_by",
           "sandboxed_at",
-          "sandboxed_by"
+          "sandboxed_by",
+          "folder"
         ],
         "schema": "DocsDocumentSummary"
       }
@@ -9945,7 +9946,8 @@
           "archived_at",
           "archived_by",
           "sandboxed_at",
-          "sandboxed_by"
+          "sandboxed_by",
+          "folder"
         ],
         "schema": "DocsDocumentSummary"
       }
@@ -10004,6 +10006,14 @@
         {
           "flags": [
             "--label"
+          ],
+          "value": "string",
+          "required": false,
+          "repeatable": false
+        },
+        {
+          "flags": [
+            "--folder"
           ],
           "value": "string",
           "required": false,
@@ -10081,7 +10091,8 @@
           "archived_at",
           "archived_by",
           "sandboxed_at",
-          "sandboxed_by"
+          "sandboxed_by",
+          "folder"
         ],
         "schema": "DocsDocumentSummary"
       }
@@ -10146,6 +10157,7 @@
           "archived_by",
           "sandboxed_at",
           "sandboxed_by",
+          "folder",
           "versions",
           "shown"
         ],
@@ -10195,7 +10207,8 @@
           "archived_at",
           "archived_by",
           "sandboxed_at",
-          "sandboxed_by"
+          "sandboxed_by",
+          "folder"
         ],
         "schema": "DocsDocumentSummary"
       }
@@ -77641,6 +77654,203 @@
                       "$ref": "#/components/schemas/DocsDocumentSummary"
                     },
                     "title": "Response List Documents V1 X Docs  Project  Documents Get"
+                  }
+                }
+              }
+            },
+            "401": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Unauthorized"
+            },
+            "403": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Forbidden"
+            },
+            "404": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Not Found"
+            },
+            "409": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Conflict"
+            },
+            "413": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Request Entity Too Large"
+            },
+            "422": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Unprocessable Entity"
+            }
+          }
+        }
+      },
+      "/v1/x/docs/{project}/folders": {
+        "get": {
+          "tags": [
+            "plugins"
+          ],
+          "summary": "Browse Folder",
+          "description": "A folder of the project's documents: the folders right under it, then a page of its documents, the latest\nchange first; with ``q``, the documents of the folder and every folder under it whose title or slug holds it.",
+          "operationId": "browse_folder_v1_x_docs__project__folders_get",
+          "parameters": [
+            {
+              "name": "project",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "pattern": "^[a-z0-9][a-z0-9-]{0,99}$",
+                "title": "Project"
+              }
+            },
+            {
+              "name": "folder",
+              "in": "query",
+              "required": false,
+              "schema": {
+                "type": "string",
+                "maxLength": 200,
+                "description": "the folder's path, names joined by /; empty for the top",
+                "default": "",
+                "title": "Folder"
+              },
+              "description": "the folder's path, names joined by /; empty for the top"
+            },
+            {
+              "name": "q",
+              "in": "query",
+              "required": false,
+              "schema": {
+                "type": "string",
+                "maxLength": 200,
+                "description": "words a title or slug holds, in the folder and every folder under it",
+                "default": "",
+                "title": "Q"
+              },
+              "description": "words a title or slug holds, in the folder and every folder under it"
+            },
+            {
+              "name": "all",
+              "in": "query",
+              "required": false,
+              "schema": {
+                "type": "boolean",
+                "description": "the archived documents too",
+                "default": false,
+                "title": "All"
+              },
+              "description": "the archived documents too"
+            },
+            {
+              "name": "cursor",
+              "in": "query",
+              "required": false,
+              "schema": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "maxLength": 200
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "next_cursor of the previous page",
+                "title": "Cursor"
+              },
+              "description": "next_cursor of the previous page"
+            },
+            {
+              "name": "limit",
+              "in": "query",
+              "required": false,
+              "schema": {
+                "type": "integer",
+                "maximum": 200,
+                "minimum": 1,
+                "default": 50,
+                "title": "Limit"
+              }
+            },
+            {
+              "name": "sandbox",
+              "in": "query",
+              "required": false,
+              "schema": {
+                "anyOf": [
+                  {
+                    "type": "boolean"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "list the sandboxed ones too (true) or not (false); the caller's Show sandbox when left out",
+                "title": "Sandbox"
+              },
+              "description": "list the sandboxed ones too (true) or not (false); the caller's Show sandbox when left out"
+            },
+            {
+              "name": "X-Evo-Sink",
+              "in": "header",
+              "required": false,
+              "schema": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "X-Evo-Sink"
+              }
+            }
+          ],
+          "responses": {
+            "200": {
+              "description": "Successful Response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/DocsFolderPage"
                   }
                 }
               }
@@ -150277,6 +150487,18 @@
               "title": "Sandboxed By",
               "description": "the login of whoever flagged it as sandbox"
             },
+            "folder": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Folder",
+              "description": "the folder it sits in, names joined by /; null at the top"
+            },
             "versions": {
               "items": {
                 "$ref": "#/components/schemas/DocsVersion"
@@ -150404,6 +150626,18 @@
               ],
               "title": "Sandboxed By",
               "description": "the login of whoever flagged it as sandbox"
+            },
+            "folder": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Folder",
+              "description": "the folder it sits in, names joined by /; null at the top"
             }
           },
           "type": "object",
@@ -150419,6 +150653,90 @@
           ],
           "title": "DocsDocumentSummary",
           "description": "A document of a project, with its latest version."
+        },
+        "DocsFolder": {
+          "properties": {
+            "path": {
+              "type": "string",
+              "title": "Path",
+              "description": "the folder's whole path, names joined by /: pass it as folder to open it"
+            },
+            "name": {
+              "type": "string",
+              "title": "Name",
+              "description": "its own name, the last part of the path"
+            },
+            "documents": {
+              "type": "integer",
+              "title": "Documents",
+              "description": "the documents in it and in the folders under it"
+            },
+            "updated_at": {
+              "type": "string",
+              "format": "date-time",
+              "title": "Updated At",
+              "description": "the newest change of a document in it"
+            }
+          },
+          "type": "object",
+          "required": [
+            "path",
+            "name",
+            "documents",
+            "updated_at"
+          ],
+          "title": "DocsFolder"
+        },
+        "DocsFolderPage": {
+          "properties": {
+            "folder": {
+              "type": "string",
+              "title": "Folder",
+              "description": "the folder listed; empty for the top"
+            },
+            "folders": {
+              "items": {
+                "$ref": "#/components/schemas/DocsFolder"
+              },
+              "type": "array",
+              "title": "Folders",
+              "description": "the folders right under it, by name; only on the first page and without a search"
+            },
+            "documents": {
+              "items": {
+                "$ref": "#/components/schemas/DocsDocumentSummary"
+              },
+              "type": "array",
+              "title": "Documents",
+              "description": "a page of its documents, the latest change first; with a search, of every folder under it too"
+            },
+            "total": {
+              "type": "integer",
+              "title": "Total",
+              "description": "every document the folder or the search holds, across all pages"
+            },
+            "next_cursor": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Next Cursor",
+              "description": "pass as cursor for the documents after these; null on the last page"
+            }
+          },
+          "type": "object",
+          "required": [
+            "folder",
+            "folders",
+            "documents",
+            "total",
+            "next_cursor"
+          ],
+          "title": "DocsFolderPage"
         },
         "DocsImage": {
           "properties": {
@@ -150541,6 +150859,19 @@
                 }
               ],
               "description": "a new document's label, an admin's choice; the project's if not"
+            },
+            "folder": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 200
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Folder",
+              "description": "the folder the document sits in, names joined by /, at most 4 deep; empty moves it to the top; left out, a new document starts at the top and one that exists stays where it is"
             }
           },
           "additionalProperties": false,

@@ -44,7 +44,7 @@ def test_the_docs_commands_are_in_the_contract():
     assert printed["hub docs history"]["json"]["schema"] == "DocsVersion"
     put = printed["hub docs put"]
     assert [p["metavar"] for p in put["positionals"]] == ["FILE"]
-    flags = ["--project", "--slug", "--title", "--summary", "--base", "--label", "--json"]
+    flags = ["--project", "--slug", "--title", "--summary", "--base", "--label", "--folder", "--json"]
     assert [o["flags"][0] for o in put["options"]] == flags
     keys = ["document", "version", "created", "changed", "warnings"]
     assert (put["json"]["schema"], put["json"]["keys"]) == ("DocsSaved", keys)

@@ -8,8 +8,8 @@ import { useTimeZone, useTranslations } from "next-intl";
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 
 import { notify, notifyFailure } from "@/components/feedback/toast";
-import { Pager } from "@/components/admin/pager";
-import { usePagedQuery } from "@/components/admin/use-paged-query";
+import { Pager } from "@/components/data/pager";
+import { usePagedQuery } from "@/components/data/use-paged-query";
 import { PageHeader } from "@/components/shell/page-header";
 import { QueryView } from "@/components/states/query-view";
 import { EmptyState, TableSkeleton } from "@/components/states/states";

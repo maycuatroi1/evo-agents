@@ -6,8 +6,8 @@ import { usePathname, useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { type ReactNode, useId, useMemo } from "react";
 
-import { Pager } from "@/components/admin/pager";
-import { usePagedQuery } from "@/components/admin/use-paged-query";
+import { Pager } from "@/components/data/pager";
+import { usePagedQuery } from "@/components/data/use-paged-query";
 import { When } from "@/components/admin/when";
 import { DataCard, DataToolbar } from "@/components/data/data-card";
 import type { DataListRow } from "@/components/data/data-list";

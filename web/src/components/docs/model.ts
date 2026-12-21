@@ -5,6 +5,7 @@ export const IMAGE_NAME = /^[A-Za-z0-9_][A-Za-z0-9._-]{0,99}(\/[A-Za-z0-9_][A-Za
 export const MAX_TITLE = 300;
 export const MAX_BODY = 500_000;
 export const MAX_SUMMARY = 500;
+export const MAX_FOLDER = 200;
 export const MAX_IMAGES = 100;
 export const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
 export const IMAGE_TYPES = ["image/png", "image/jpeg", "image/webp", "image/gif"] as const;
@@ -77,4 +78,33 @@ export function slugOf(title: string): string {
 
 export function imageMarkdown(name: string, alt: string): string {
   return `![${alt.replace(/[[\]\n]/g, " ").trim() || name}](${name})`;
+}
+
+export type ParamSource = { get(name: string): string | null };
+export type FolderCrumb = { name: string; path: string };
+
+export function folderOf(value: string | null): string {
+  return (value ?? "")
+    .split("/")
+    .map((part) => part.trim().replace(/\s+/g, " "))
+    .filter(Boolean)
+    .join("/");
+}
+
+export function parseDocsView(source: ParamSource) {
+  return {
+    folder: folderOf(source.get("folder")),
+    q: (source.get("q") ?? "").trim(),
+    archived: source.get("archived") === "1",
+    cursor: source.get("cursor") ?? "",
+  };
+}
+
+export function docsViewSearch(view: { folder: string; q: string; archived: boolean; cursor: string }): Record<string, string> {
+  return { folder: view.folder, q: view.q, archived: view.archived ? "1" : "", cursor: view.cursor };
+}
+
+export function folderCrumbs(folder: string): FolderCrumb[] {
+  const parts = folder ? folder.split("/") : [];
+  return parts.map((name, index) => ({ name, path: parts.slice(0, index + 1).join("/") }));
 }

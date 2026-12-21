@@ -3,36 +3,19 @@ page of each, and revoking any token, its worker with it."""
 
 from __future__ import annotations
 
-import base64
-import binascii
 from datetime import datetime
 
 from fastapi import HTTPException
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from evo_agents.hub.server import audit
+from evo_agents.hub.server.base.cursors import decode_cursor, encode_cursor
 from evo_agents.hub.server.base.unit_of_work import UnitOfWork
-from evo_agents.hub.server.hub_admin.models.admin_console import MAX_ID, AdminToken, AuditPage, AuditRow, TokenPage
+from evo_agents.hub.server.hub_admin.models.admin_console import AdminToken, AuditPage, AuditRow, TokenPage
 from evo_agents.hub.server.hub_admin.repository import admin_console as repository
 from evo_agents.hub.server.runs.service import access as run_access
 from evo_agents.hub.server.workers.repository.workers import lock_worker_of_token
 from evo_agents.hub.server.workers.service import workers
-
-
-def encode_cursor(at: datetime, row_id: int) -> str:
-    return base64.urlsafe_b64encode(f"{at.isoformat()}|{row_id}".encode()).rstrip(b"=").decode()
-
-
-def decode_cursor(value: str) -> tuple[datetime, int]:
-    try:
-        text = base64.urlsafe_b64decode(value + "=" * (-len(value) % 4)).decode()
-        at_text, _, id_text = text.partition("|")
-        at, row_id = datetime.fromisoformat(at_text), int(id_text)
-    except (ValueError, UnicodeError, binascii.Error):
-        at, row_id = None, 0
-    if at is None or at.tzinfo is None or not 1 <= row_id <= MAX_ID:
-        raise HTTPException(422, "cursor is not one this hub handed out: start again without it")
-    return at, row_id
 
 
 def check_range(since: datetime | None, until: datetime | None) -> None:

@@ -29,10 +29,10 @@ import {
   tokensQuery,
 } from "./data";
 import { describedBy, field, FILTER_INPUT, FILTER_SELECT, FilterBar, FilterField, PageSizeField } from "./filter-bar";
-import { Pager } from "./pager";
+import { Pager } from "@/components/data/pager";
 import { TokensTable } from "./tokens-table";
-import { useCursorTrail, useUrlView } from "./url-state";
-import { usePagedQuery } from "./use-paged-query";
+import { useCursorTrail, useUrlView } from "@/components/data/url-state";
+import { usePagedQuery } from "@/components/data/use-paged-query";
 
 function filterKey(filters: TokenFilters): string {
   return JSON.stringify({ ...filters, cursor: "" });

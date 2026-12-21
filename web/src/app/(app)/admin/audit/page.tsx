@@ -8,9 +8,9 @@ import {
   auditActionsQuery,
   auditParams,
   auditQuery,
-  fromRecord,
   parseAuditFilters,
 } from "@/components/admin/data";
+import { fromRecord } from "@/lib/url-params";
 import { HydrationBoundary } from "@/lib/api/hydration-boundary";
 import { getQueryClient, prefetch } from "@/lib/api/prefetch";
 import { serverApi } from "@/lib/api/server";

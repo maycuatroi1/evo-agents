@@ -17,7 +17,7 @@ import { whoamiQuery } from "@/lib/queries";
 
 import { CREDENTIAL_KINDS, CREDENTIAL_STATES, type CredentialParams, credentialsQuery } from "./data";
 import { CredentialsTable } from "./credentials-table";
-import { usePagedQuery } from "./use-paged-query";
+import { usePagedQuery } from "@/components/data/use-paged-query";
 
 function paramsOf(form: FormData): CredentialParams {
   const read = (name: string) => String(form.get(name) ?? "").trim();

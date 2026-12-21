@@ -9,7 +9,6 @@ import {
   auditParams,
   deleteGrant,
   filterMembers,
-  fromRecord,
   nextDay,
   parseAuditFilters,
   parseMemberFilters,
@@ -20,6 +19,7 @@ import {
   tokenParams,
   tokensHref,
 } from "./data";
+import { fromRecord } from "@/lib/url-params";
 
 const params = (text: string) => new URLSearchParams(text);
 

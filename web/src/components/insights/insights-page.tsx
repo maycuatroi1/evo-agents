@@ -7,7 +7,7 @@ import { usePathname, useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { type ComponentType, useId, useMemo, useState } from "react";
 
-import { usePagedQuery } from "@/components/admin/use-paged-query";
+import { usePagedQuery } from "@/components/data/use-paged-query";
 import { Segmented } from "@/components/data/segmented";
 import { PageHeader } from "@/components/shell/page-header";
 import { projectHref } from "@/components/shell/nav";

@@ -23,10 +23,12 @@ import { signInAgainOn401, useDocumentRefresh } from "./hooks";
 import { documentHref, documentsHref } from "./links";
 import {
   IMAGE_TYPES,
+  folderOf,
   imageMarkdown,
   imageResolver,
   MAX_BODY,
   MAX_IMAGE_BYTES,
+  MAX_FOLDER,
   MAX_SUMMARY,
   MAX_TITLE,
   shownImages,
@@ -52,7 +54,7 @@ function useImages(doc: DocsDocument | null) {
   return { images, add };
 }
 
-export function DocumentEditor({ project, doc }: { project: string; doc: DocsDocument | null }) {
+export function DocumentEditor({ project, doc, folder: startFolder = "" }: { project: string; doc: DocsDocument | null; folder?: string }) {
   const t = useTranslations("docs.editor");
   const ids = useId();
   const router = useRouter();
@@ -68,6 +70,7 @@ export function DocumentEditor({ project, doc }: { project: string; doc: DocsDoc
   const [format, setFormat] = useState<Format>(doc?.shown.format ?? "markdown");
   const page = format === "html";
   const [summary, setSummary] = useState("");
+  const [folder, setFolder] = useState(doc ? (doc.folder ?? "") : startFolder);
   const [uploading, setUploading] = useState(0);
   const [busy, setBusy] = useState(false);
   const [refused, setRefused] = useState<WriteFailure | null>(null);
@@ -138,6 +141,7 @@ export function DocumentEditor({ project, doc }: { project: string; doc: DocsDoc
         summary: summary.trim(),
         images: shown,
         base_version: doc ? doc.latest_version : 0,
+        folder: folderOf(folder),
       });
       await refresh(shownSlug);
       const said = saved.changed ? t("saved", { version: saved.version }) : t("unchanged", { version: saved.version });
@@ -197,20 +201,34 @@ export function DocumentEditor({ project, doc }: { project: string; doc: DocsDoc
           </p>
         </div>
       </div>
-      {doc === null ? (
-        <div className="flex max-w-xs flex-col gap-1.5">
-          <Label htmlFor={`${ids}-format`}>{t("format")}</Label>
-          <NativeSelect
-            id={`${ids}-format`}
-            value={format}
-            onChange={(event) => setFormat(event.target.value === "html" ? "html" : "markdown")}
-            data-testid="docs-editor-format"
-          >
-            <option value="markdown">{t("formatMarkdown")}</option>
-            <option value="html">{t("formatHtml")}</option>
-          </NativeSelect>
+      <div className="grid gap-4 sm:grid-cols-[2fr_1fr]">
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor={`${ids}-folder`}>{t("folder")}</Label>
+          <Input
+            id={`${ids}-folder`}
+            value={folder}
+            onChange={(event) => setFolder(event.target.value)}
+            maxLength={MAX_FOLDER}
+            placeholder={t("folderPlaceholder")}
+            autoComplete="off"
+            data-testid="docs-editor-folder"
+          />
         </div>
-      ) : null}
+        {doc === null ? (
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor={`${ids}-format`}>{t("format")}</Label>
+            <NativeSelect
+              id={`${ids}-format`}
+              value={format}
+              onChange={(event) => setFormat(event.target.value === "html" ? "html" : "markdown")}
+              data-testid="docs-editor-format"
+            >
+              <option value="markdown">{t("formatMarkdown")}</option>
+              <option value="html">{t("formatHtml")}</option>
+            </NativeSelect>
+          </div>
+        ) : null}
+      </div>
       {page ? (
         <div className="flex flex-col gap-1.5">
           <Label htmlFor={`${ids}-body`}>{t("htmlBody")}</Label>
@@ -298,7 +316,7 @@ export function DocumentEditor({ project, doc }: { project: string; doc: DocsDoc
       {refused ? <InlineError text={refused.text} detail={refused.detail} requestId={refused.requestId} /> : null}
       <div className="flex flex-wrap justify-end gap-2">
         <Button asChild variant="ghost">
-          <Link href={doc ? documentHref(project, doc.slug) : documentsHref(project)}>{t("cancel")}</Link>
+          <Link href={doc ? documentHref(project, doc.slug) : documentsHref(project, startFolder)}>{t("cancel")}</Link>
         </Button>
         <Button type="submit" busy={busy} disabled={uploading > 0} data-testid="docs-editor-save">
           {doc ? t("saveVersion", { version: doc.latest_version + 1 }) : t("create")}

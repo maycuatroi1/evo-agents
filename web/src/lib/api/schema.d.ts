@@ -7772,6 +7772,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/x/docs/{project}/folders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Browse Folder
+         * @description A folder of the project's documents: the folders right under it, then a page of its documents, the latest
+         *     change first; with ``q``, the documents of the folder and every folder under it whose title or slug holds it.
+         */
+        get: operations["browse_folder_v1_x_docs__project__folders_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/x/docs/{project}/documents/{slug}": {
         parameters: {
             query?: never;
@@ -26253,6 +26274,11 @@ export interface components {
              */
             sandboxed_by?: string | null;
             /**
+             * Folder
+             * @description the folder it sits in, names joined by /; null at the top
+             */
+            folder?: string | null;
+            /**
              * Versions
              * @description every version, the newest first
              */
@@ -26325,6 +26351,63 @@ export interface components {
              * @description the login of whoever flagged it as sandbox
              */
             sandboxed_by?: string | null;
+            /**
+             * Folder
+             * @description the folder it sits in, names joined by /; null at the top
+             */
+            folder?: string | null;
+        };
+        /** DocsFolder */
+        DocsFolder: {
+            /**
+             * Path
+             * @description the folder's whole path, names joined by /: pass it as folder to open it
+             */
+            path: string;
+            /**
+             * Name
+             * @description its own name, the last part of the path
+             */
+            name: string;
+            /**
+             * Documents
+             * @description the documents in it and in the folders under it
+             */
+            documents: number;
+            /**
+             * Updated At
+             * Format: date-time
+             * @description the newest change of a document in it
+             */
+            updated_at: string;
+        };
+        /** DocsFolderPage */
+        DocsFolderPage: {
+            /**
+             * Folder
+             * @description the folder listed; empty for the top
+             */
+            folder: string;
+            /**
+             * Folders
+             * @description the folders right under it, by name; only on the first page and without a search
+             */
+            folders: components["schemas"]["DocsFolder"][];
+            /**
+             * Documents
+             * @description a page of its documents, the latest change first; with a search, of every folder under it too
+             */
+            documents: components["schemas"]["DocsDocumentSummary"][];
+            /**
+             * Total
+             * @description every document the folder or the search holds, across all pages
+             */
+            total: number;
+            /**
+             * Next Cursor
+             * @description pass as cursor for the documents after these; null on the last page
+             */
+            next_cursor: string | null;
         };
         /** DocsImage */
         DocsImage: {
@@ -26386,6 +26469,11 @@ export interface components {
             base_version?: number | null;
             /** @description a new document's label, an admin's choice; the project's if not */
             label?: components["schemas"]["LabelIn"] | null;
+            /**
+             * Folder
+             * @description the folder the document sits in, names joined by /, at most 4 deep; empty moves it to the top; left out, a new document starts at the top and one that exists stays where it is
+             */
+            folder?: string | null;
         };
         /** DocsSaved */
         DocsSaved: {
@@ -87346,6 +87434,96 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DocsDocumentSummary"][];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Request Entity Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    browse_folder_v1_x_docs__project__folders_get: {
+        parameters: {
+            query?: {
+                /** @description the folder's path, names joined by /; empty for the top */
+                folder?: string;
+                /** @description words a title or slug holds, in the folder and every folder under it */
+                q?: string;
+                /** @description the archived documents too */
+                all?: boolean;
+                /** @description next_cursor of the previous page */
+                cursor?: string | null;
+                limit?: number;
+                /** @description list the sandboxed ones too (true) or not (false); the caller's Show sandbox when left out */
+                sandbox?: boolean | null;
+            };
+            header?: {
+                "X-Evo-Sink"?: string | null;
+            };
+            path: {
+                project: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocsFolderPage"];
                 };
             };
             /** @description Unauthorized */
