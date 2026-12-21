@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 
-import { hasSession, isPublicPath, LOGIN_PATH, PRODUCT_PATH, SESSION_COOKIE } from "@/lib/config";
+import { CONSENT_PATH, hasSession, isPublicPath, PRODUCT_PATH, SESSION_COOKIE } from "@/lib/config";
+import { loginHref, returnPath } from "@/lib/return-path";
 import { contentSecurityPolicy, createNonce, STATIC_SECURITY_HEADERS } from "@/lib/security";
 
 export const RUN_STREAM = /^\/v1\/projects\/[^/]+\/runs\/[0-9]+\/stream$/;
@@ -21,7 +22,8 @@ export function proxy(request: NextRequest) {
   const guest = !hasSession(request.cookies.get(SESSION_COOKIE)?.value);
   let response: NextResponse;
   if (guest && pathname !== "/" && !isPublicPath(pathname)) {
-    response = NextResponse.redirect(new URL(LOGIN_PATH, request.url));
+    const next = pathname === CONSENT_PATH ? returnPath(pathname + request.nextUrl.search) : null;
+    response = NextResponse.redirect(new URL(loginHref(next), request.url));
   } else {
     const headers = new Headers(request.headers);
     headers.set("x-nonce", nonce);

@@ -203,6 +203,7 @@ TABLES |= {"rules", "rule_revisions", "rule_recurrences"}
 TABLES |= {"rule_loads"}
 TABLES |= {"project_notification_defaults"}
 TABLES |= {"finding_fixes", "finding_fix_reads"}
+TABLES |= {"oauth_grants", "oauth_secrets"}
 ALL = revisions()
 HEAD = ALL[-1]
 INFO_TABLES = table("tables", column("table_schema", Text), column("table_name", Text), schema="information_schema")
@@ -283,8 +284,8 @@ def plugin_tables(db, *names: str) -> SimpleNamespace:
     return SimpleNamespace(**metadata.tables)
 
 
-def test_a_fresh_database_gets_the_two_hundred_and_eighty_six_tables(hub_db):
-    assert len(TABLES) == 286
+def test_a_fresh_database_gets_the_two_hundred_and_eighty_eight_tables(hub_db):
+    assert len(TABLES) == 288
     result = migrate(hub_db.dsn)
     assert result.before == ()
     assert result.applied == ALL and result.after == (head_revision(),) == (HEAD,)
@@ -7539,6 +7540,48 @@ def test_0315_files_the_agent_qa_round_reports_in_a_folder_and_going_back_drops_
     move_to(hub_db, "0314", down=True)
     assert "folder" not in columns(hub_db, "docs_documents")
     assert pg.migrate_in_steps(hub_db) == ALL[ALL.index("0315") :]
+
+
+def test_0317_keeps_oauth_grants_and_their_secrets_and_goes_back_only_once_no_oauth_token_is_left(hub_db):
+    tokens = hub_tables.tokens
+    move_to(hub_db, "0316")
+    assert not {"oauth_grants", "oauth_secrets"} & tables(hub_db)
+    with live.connect(hub_db) as conn:
+        user = seed(conn)["user"]
+        oauth = {
+            "user_id": user,
+            "kind": "oauth",
+            "token_hash": "9" * 64,
+            "host": "lumen.example",
+            "expires_at": datetime.now(UTC) + timedelta(days=1),
+        }
+        with pytest.raises(errors.CheckViolation):
+            conn.execute(insert(tokens).values(oauth))
+    move_to(hub_db, "0317")
+    with live.connect(hub_db) as conn:
+        token_id = conn.execute(insert(tokens).values(oauth).returning(tokens.c.id)).scalar_one()
+        grant = {"token_id": token_id, "client_id": "https://lumen.example/client", "client_name": "Lumen"}
+        grant |= {"sink": "lumen-agent", "resource": "https://hub.example.org/mcp", "code_challenge": "c" * 43}
+        conn.execute(
+            insert(hub_tables.oauth_grants).values({**grant, "redirect_uri": "https://lumen.example/callback"})
+        )
+        secret = {
+            "token_id": token_id,
+            "use": "refresh",
+            "token_hash": "b" * 64,
+            "expires_at": datetime.now(UTC) + timedelta(days=1),
+        }
+        conn.execute(insert(hub_tables.oauth_secrets).values(secret))
+        with pytest.raises(errors.CheckViolation):
+            conn.execute(insert(hub_tables.oauth_secrets).values({**secret, "use": "id", "token_hash": "d" * 64}))
+    assert {"token_id", "use", "token_hash", "expires_at", "spent_at"} <= columns(hub_db, "oauth_secrets")
+    with pytest.raises(RuntimeError, match="kind oauth"):
+        move_to(hub_db, "0316", down=True)
+    with live.connect(hub_db) as conn:
+        conn.execute(delete(tokens).where(tokens.c.id == token_id))
+    move_to(hub_db, "0316", down=True)
+    assert not {"oauth_grants", "oauth_secrets"} & tables(hub_db)
+    assert pg.migrate_in_steps(hub_db) == ALL[ALL.index("0317") :]
 
 
 VERSIONS = Path(hub_migrate.__file__).parent / "migrations" / "versions"

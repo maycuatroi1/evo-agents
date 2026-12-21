@@ -6,7 +6,7 @@ import logging
 
 from fastapi import HTTPException
 
-from evo_agents.hub.mcp.tools import RUN_TOOLS
+from evo_agents.hub.mcp.tools import RUN_TOOLS, with_project
 from evo_agents.hub.plugin.calls import (
     NAMESPACE,
     CoreContext,
@@ -79,6 +79,14 @@ async def listed(state, user: Principal, project: str | None) -> list[dict]:
     return [described(row.name, item) for row, item in found]  # pyright: ignore[reportAttributeAccessIssue]
 
 
+async def listed_across(state, user: Principal, projects: list[str]) -> list[dict]:
+    seen: dict[str, dict] = {}
+    for project in projects:
+        for tool in await listed(state, user, project):
+            seen.setdefault(tool["name"], {**tool, "inputSchema": with_project(tool["inputSchema"])})
+    return list(seen.values())
+
+
 def graph_refs(state, user: Principal, project: str, sink: str | None):
 
     async def lookup(ids: list[str], paths: list[str]):
@@ -104,7 +112,14 @@ async def _delegation(state, user: Principal, project: str | None, row, sink: st
 
 
 async def answer(
-    state, user: Principal, project: str | None, name: str, arguments: dict, sink: str | None = None
+    state,
+    user: Principal,
+    project: str | None,
+    name: str,
+    arguments: dict,
+    sink: str | None = None,
+    *,
+    named: bool = False,
 ) -> dict:
     plugin, tool = split(name)  # pyright: ignore[reportGeneralTypeIssues]
     role, found = await visible(state, user, project)
@@ -116,8 +131,11 @@ async def answer(
             "or the run's agent profile leaves it out"
         )
     row, item = hit
+    schema = item.get("input_schema") or OBJECT
+    if named and "project" not in (schema.get("properties") or {}):
+        arguments = {key: value for key, value in arguments.items() if key != "project"}
     try:
-        problems = errors(validate(arguments, item.get("input_schema") or OBJECT))
+        problems = errors(validate(arguments, schema))
     except ValueError as exc:  # a schema of the plugin's that this validator does not read
         problems = []
         log.info("plugin tool schema not checked", extra={"contribution": f"{plugin}:{tool}", "error": str(exc)})

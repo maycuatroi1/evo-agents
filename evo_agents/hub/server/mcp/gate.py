@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 import re
+from contextvars import ContextVar
 from dataclasses import dataclass
 from urllib.parse import urlsplit
 
@@ -18,11 +19,13 @@ from evo_agents.hub.mcp.tools import LOCAL_RUN_HEADER, PROJECT_HEADER, RUN_HEADE
 from evo_agents.hub.memory.core import AGENT_SINK
 from evo_agents.hub.server.base.models import PROJECT_NAME
 from evo_agents.hub.server.errors import error_response
+from evo_agents.hub.server.identity.models.oauth import PROTECTED_RESOURCE_PATH
 from evo_agents.hub.server.mcp.run import MOUNT, run_principal
 from evo_agents.hub.server.security import (
     JOIN_HINT,
     LOGIN_HINT,
     MACHINE,
+    OAUTH,
     PREFIXES,
     WORKER,
     WWW_AUTHENTICATE,
@@ -50,6 +53,9 @@ class McpSession:
     project: str | None
     sink: str
     local_run: int | None = None
+
+
+CURRENT: ContextVar[McpSession | None] = ContextVar("evo_mcp_session", default=None)
 
 
 def transport_security(config: HubConfig) -> TransportSecuritySettings:
@@ -93,8 +99,26 @@ class McpGate:
         if refusal is not None:
             await refusal(scope, receive, send)
             return
+        headers = scope["headers"]
+        if self._client_origin(request):
+            # the SDK checks Origin again against the hub's own pages: a Claude surface already passed _check
+            headers = [(key, value) for key, value in headers if key != b"origin"]
         # a copy: the access line of RequestContext keeps the path as sent; the state, and so the caller, is shared
-        await self.app({**scope, "path": ENDPOINT, "raw_path": ENDPOINT.encode()}, receive, send)
+        moved = {**scope, "path": ENDPOINT, "raw_path": ENDPOINT.encode(), "headers": headers}
+        held = CURRENT.set(getattr(request.state, SESSION))
+        try:
+            await self.app(moved, receive, send)
+        finally:
+            CURRENT.reset(held)
+
+    def _client_origin(self, request: Request) -> bool:
+        origin = request.headers.get("origin")
+        if origin is None or allowed(origin, self.security.allowed_origins):
+            return False
+        parts = urlsplit(origin)
+        if parts.scheme != "https" or parts.hostname is None or parts.port is not None or parts.path:
+            return False
+        return request.app.state.config.oauth_sink(parts.hostname) is not None
 
     async def _check(self, request: Request):
         host = request.headers.get("host", "")
@@ -104,7 +128,11 @@ class McpGate:
                 request, 421, "this hub does not answer MCP for that host: use the URL in EVO_HUB_PUBLIC_URL"
             )
         origin = request.headers.get("origin")
-        if origin is not None and not allowed(origin, self.security.allowed_origins):
+        if (
+            origin is not None
+            and not allowed(origin, self.security.allowed_origins)
+            and not self._client_origin(request)
+        ):
             log.warning("mcp request refused: origin not allowed", extra={"origin": origin[:255]})
             return error_response(request, 403, "MCP is not answered for pages of another origin")
         if request.scope["path"] not in (MOUNT, ENDPOINT):
@@ -130,7 +158,7 @@ class McpGate:
                 )
                 return error_response(request, 403, message)
             project = scope.project
-        sink = request.headers.get(SINK_HEADER) or AGENT_SINK
+        sink = request.state.principal.sink or request.headers.get(SINK_HEADER) or AGENT_SINK
         if not _SINK.fullmatch(sink):
             message = f"{SINK_HEADER} must name a sink: printable text, 100 characters at most"
             return error_response(request, 400, message)
@@ -146,12 +174,15 @@ class McpGate:
     async def _authenticate(request: Request):
         authorization = request.headers.get("authorization")
         if authorization is None:
-            return _unauthorized(request, f"MCP needs a machine token as `Authorization: Bearer <token>`: {LOGIN_HINT}")
+            message = (
+                f"MCP needs a machine token or an OAuth access token as `Authorization: Bearer <token>`: {LOGIN_HINT}"
+            )
+            return _unauthorized(request, message)
         scheme, _, token = authorization.strip().partition(" ")
         if scheme.lower() != "bearer" or not token.strip():
             return _unauthorized(request, f"the Authorization header must be `Bearer <token>`: {LOGIN_HINT}")
         token = token.strip()
-        kind = WORKER if token.startswith(PREFIXES[WORKER]) else MACHINE
+        kind = next((each for each in (WORKER, OAUTH) if token.startswith(PREFIXES[each])), MACHINE)
         run = request.headers.get(RUN_HEADER)
         if kind == WORKER and run is None:
             return error_response(request, 403, RUN_ONLY)
@@ -174,14 +205,20 @@ class McpGate:
             return error_response(request, exc.status_code, http_detail(exc))
         if principal is None:
             hint = JOIN_HINT if kind == WORKER else LOGIN_HINT
-            what = "worker token" if kind == WORKER else "token"
-            return _unauthorized(request, f"the {what} is revoked, expired or unknown: {hint}")
+            what = {WORKER: "worker token", OAUTH: "OAuth access token"}.get(kind, "token")
+            return _unauthorized(request, f"the {what} is revoked, expired or unknown: {hint}", rejected=True)
         request.state.principal = principal
         return None
 
 
-def _unauthorized(request: Request, message: str):
-    return error_response(request, 401, message, headers=WWW_AUTHENTICATE)
+def _unauthorized(request: Request, message: str, *, rejected: bool = False):
+    public_url = request.app.state.config.public_url
+    if public_url is None:
+        return error_response(request, 401, message, headers=WWW_AUTHENTICATE)
+    error = 'error="invalid_token", ' if rejected else ""
+    metadata = public_url + PROTECTED_RESOURCE_PATH + MOUNT
+    challenge = f'{WWW_AUTHENTICATE["WWW-Authenticate"]}, {error}resource_metadata="{metadata}"'
+    return error_response(request, 401, message, headers={"WWW-Authenticate": challenge})
 
 
 def http_detail(exc: HTTPException) -> str:

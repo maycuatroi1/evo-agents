@@ -110,6 +110,25 @@
       }
     }
   },
+  "consent": {
+    "title": "Kết nối ứng dụng",
+    "heading": "Kết nối {client} với tài khoản hub của bạn",
+    "facts": {
+      "client": "Ứng dụng",
+      "calls": "Tự gọi mình là",
+      "member": "Hành động với tư cách",
+      "sink": "Đọc với sink",
+      "returnsTo": "Quay về"
+    },
+    "scope": "Sau khi kết nối, ứng dụng hành động như {login} với toàn quyền của {login} trên mọi dự án mà tài khoản đó đọc được, cho tới khi bạn thu hồi.",
+    "approve": "Cho phép",
+    "deny": "Từ chối",
+    "invalidTitle": "Yêu cầu này không hợp lệ",
+    "invalidBody": "Yêu cầu đã hết hạn hoặc bị sửa. Hãy bắt đầu lại trong ứng dụng.",
+    "expired": "Yêu cầu đã hết hạn. Hãy bắt đầu lại trong ứng dụng.",
+    "failed": "Không gửi được câu trả lời của bạn",
+    "notWeb": "Hãy đăng nhập bằng GitHub trên trang web của hub để kết nối ứng dụng."
+  },
   "product": {
     "meta": {
       "title": "evo-agents | Knowledge base và không gian làm việc plugin cho đội ngũ AI agent",

@@ -290,7 +290,7 @@ def test_plugin_mcp_tool_is_listed_with_the_installed_description_only_where_ena
     assert len(listed) == 49 and listed[-1]["name"] == "sample__echo"
     assert listed[-1]["description"] == "Echo"
     assert listed[-1]["inputSchema"] == {"type": "object"}
-    assert tool_names(client, hub["owner"], project=None)[-1] != "sample__echo"
+    assert tool_names(client, hub["owner"], project=None)[-1] == "sample__echo"
     assert "__" not in "".join(tool_names(client, hub["stranger"]))
 
     fake.answers["tool"] = {"content": [{"type": "text", "text": "pong"}], "is_error": True}

@@ -1,9 +1,9 @@
-# The reverse proxy of docker-compose.single.yml. One site for the hub: /v1 (with the web terminal's websockets) and
-# /mcp to the api, everything else to the web. One for the blob store's S3 gateway, with the Host header unchanged,
+# The reverse proxy of docker-compose.single.yml. One site for the hub: /v1 (with the web terminal's websockets),
+# /mcp and the OAuth metadata under /.well-known/oauth-* to the api, everything else to the web. One for the blob store's S3 gateway, with the Host header unchanged,
 # since SigV4 signs it. Caddy keeps the original Host and adds X-Forwarded-For and X-Forwarded-Proto itself.
 
 {$EVO_HUB_DOMAIN} {
-	@api path /v1 /v1/* /mcp /mcp/*
+	@api path /v1 /v1/* /mcp /mcp/* /.well-known/oauth-*
 	handle @api {
 		# A deploy stops the old api before it starts the new one: Caddy holds the requests that find no api, trying
 		# again every 250 ms for up to 180 s, instead of answering 502 (docs/hub-deployment.md, section Deploys

@@ -1,5 +1,5 @@
 import { BookOpen, ListChecks, Network, Sparkles, TriangleAlert } from "lucide-react";
-import type { Metadata } from "next";
+import type { Metadata, Route } from "next";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { getTranslations } from "next-intl/server";
@@ -12,11 +12,14 @@ import { isApiError } from "@/lib/api/errors";
 import { serverApi } from "@/lib/api/server";
 import { API_LOGIN_PATH, hasSession, SESSION_COOKIE } from "@/lib/config";
 import { serverBranding } from "@/lib/hub-settings-server";
+import { returnPath } from "@/lib/return-path";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("login");
   return { title: t("title") };
 }
+
+type Props = { searchParams: Promise<{ next?: string | string[] }> };
 
 type Availability = "ready" | "unconfigured" | "unreachable";
 
@@ -46,8 +49,9 @@ const FEATURES = [
   { icon: Network, label: "Knowledge graph" },
 ] as const;
 
-export default async function LoginPage() {
-  if (await signedIn()) redirect("/");
+export default async function LoginPage({ searchParams }: Props) {
+  const next = returnPath((await searchParams).next);
+  if (await signedIn()) redirect((next ?? "/") as Route);
   const [t, tApp, status, branding] = await Promise.all([
     getTranslations("login"),
     getTranslations("app"),
@@ -90,7 +94,7 @@ export default async function LoginPage() {
 
           {status === "ready" ? (
             <Button asChild size="lg" className="h-11 w-full text-base">
-              <a href={API_LOGIN_PATH} data-testid="login-github">
+              <a href={next === null ? API_LOGIN_PATH : `${API_LOGIN_PATH}?${new URLSearchParams({ next }).toString()}`} data-testid="login-github">
                 <GitHubMark className="size-5" />
                 {t("github")}
               </a>

@@ -53,6 +53,7 @@ from evo_agents.hub.tables.areas import market as tables_market
 from evo_agents.hub.tables.areas import memory_agents as tables_memory_agents
 from evo_agents.hub.tables.areas import merge as tables_merge
 from evo_agents.hub.tables.areas import night as tables_night
+from evo_agents.hub.tables.areas import oauth as tables_oauth
 from evo_agents.hub.tables.areas import opportunities as tables_opportunities
 from evo_agents.hub.tables.areas import ops as tables_ops
 from evo_agents.hub.tables.areas import orchestrator as tables_orchestrator
@@ -608,6 +609,7 @@ secrets, secret_bindings, credential_leases = tables_credentials.credential_tabl
 secret_scrubs = tables_credentials.scrub_table(metadata)
 secret_transfers = tables_credentials.secret_transfer_table(metadata)
 auth_apps, app_identities = tables_app_sessions.app_session_tables(metadata)
+oauth_grants, oauth_secrets = tables_oauth.oauth_tables(metadata)
 member_tasks, project_webhooks, webhook_deliveries = tables_workspace.member_task_tables(metadata)
 dlp_policies, dlp_counts = tables_workspace.dlp_tables(metadata)
 gateway_calls = tables_workspace.gateway_calls_table(metadata)

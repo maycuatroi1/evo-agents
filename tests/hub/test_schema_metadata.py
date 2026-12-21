@@ -53,9 +53,9 @@ def hub_tables() -> set[str]:
     return set(tables.metadata.tables) - PLUGIN_OWNED_TABLES
 
 
-def test_the_metadata_holds_the_two_hundred_and_sixty_eight_hub_tables():
+def test_the_metadata_holds_the_two_hundred_and_seventy_hub_tables():
     assert hub_tables() == TABLES - pg.QUEUE_TABLES - PLUGIN_OWNED_TABLES
-    assert len(hub_tables()) == 268
+    assert len(hub_tables()) == 270
     assert len(PLUGIN_OWNED_TABLES) == 14 and PLUGIN_OWNED_TABLES <= TABLES
 
 
