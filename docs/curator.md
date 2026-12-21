@@ -963,12 +963,14 @@ each repo (`finding_fix_reads`) and records each fix (`finding_fixes`). A fix mo
 requests (`fixed_by`) in `curator earlier`, `curator findings` and the MCP tool `curator_findings`. A pull request
 closed unmerged, merged into another branch, or whose title starts with `Revert`, a number of another project and an
 unknown number change nothing. The first read of a repo starts at that moment: pull requests merged before are not read.
-To read them later, set `finding_fix_reads.read_until` of the repo back to the time to read from; the next pass reads
-every pull request updated since then, 5000 at most a read. A read GitHub refuses, or one over 5000, leaves the cursor
-where it was and logs a warning, so no pull request is skipped: set the cursor nearer, in steps, to get past it.
-Each pass returns and logs counts beside `repos` and `recorded`: `read_in_full` (read to its end, cursor moved),
-`cursor_initialised` (first read, nothing read), `page_cap_hit` (over 5000, cursor kept) and `api_error` (GitHub
-refused or did not answer, cursor kept); a repo falls in exactly one. The log line adds the error kinds, no URL or content.
+To read older pull requests, move the repo's `finding_fix_reads.read_until` back to the desired time. The job
+reads up to 50 pages of 100 pull requests each. If all 50 pages are full and still within the time window, the
+job cannot confirm it reached the end, even at exactly 5,000 pull requests. It keeps the cursor and logs a warning.
+
+Each pass returns `repos` and `recorded` and counts each watched repo once: `cursor_initialised` on the first pass,
+`read_in_full` after a complete read, `page_cap_hit` at a pagination limit, or `api_error` if GitHub refuses or
+fails to answer. Neither failure advances the cursor. With a GitHub App configured, the summary log includes
+the counts and error types without URLs or pull request content.
 
 **The playbook.** Each project has a playbook of the Curator, entries of one lesson each with an id (`pb-N`), a lens or
 every lens, evidence and counters of helpful and harmful, as Agentic Context Engineering keeps one. It changes by deltas
