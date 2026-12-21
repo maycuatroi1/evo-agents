@@ -34,7 +34,10 @@ NO_KEY = (
 )
 NO_SECRET = "you have no secret named {name} on this hub: see GET /v1/secrets"
 PROVIDER_HOLDS = "{name} is one of your provider accounts: change it with /v1/provider-accounts/{name}"
-REBIND_NEITHER = "give workers or pools: the binding that replaces the secret's; an empty list is any worker of yours"
+REBIND_NEITHER = (
+    "give projects, workers or pools: the binding that replaces the secret's; an empty list of workers or pools is "
+    "any worker of yours"
+)
 REBIND_BOTH = "give workers or pools, not both: the one given replaces the secret's binding whole"
 
 SecretName = Annotated[str, Path(pattern=f"^{SECRET_NAME.pattern}$", description="unique among the caller's secrets")]
@@ -106,8 +109,15 @@ class SecretWrite(BaseModel):
 
 
 class SecretRebind(StrictModel):
-    """The binding a PATCH puts in place of the secret's: workers or pools, exactly one of them."""
+    """The binding a PATCH puts in place of the secret's: its projects, its workers or pools, or both."""
 
+    projects: list[Annotated[str, Field(pattern=PROJECT_NAME)]] | None = Field(
+        None,
+        min_length=1,
+        max_length=MAX_BINDINGS,
+        description="the projects whose runs get it, in place of its projects; the writer role on each, the admin "
+        "role for kind forge; left out, its projects stay",
+    )
     workers: list[Annotated[str, Field(pattern=WORKER_NAME)]] | None = Field(
         None,
         max_length=MAX_BINDINGS,

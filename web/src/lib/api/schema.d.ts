@@ -10246,7 +10246,7 @@ export interface paths {
         head?: never;
         /**
          * Rebind Secret
-         * @description Bind the caller's secret ``name`` to other workers or pools, or to any worker; its value and the rest stay.
+         * @description Rebind the caller's secret ``name`` to other projects, workers or pools; its value and the rest stay.
          */
         patch: operations["rebind_secret_v1_secrets__name__patch"];
         trace?: never;
@@ -49840,9 +49840,14 @@ export interface components {
         };
         /**
          * SecretRebind
-         * @description The binding a PATCH puts in place of the secret's: workers or pools, exactly one of them.
+         * @description The binding a PATCH puts in place of the secret's: its projects, its workers or pools, or both.
          */
         SecretRebind: {
+            /**
+             * Projects
+             * @description the projects whose runs get it, in place of its projects; the writer role on each, the admin role for kind forge; left out, its projects stay
+             */
+            projects?: string[] | null;
             /**
              * Workers
              * @description names of the caller's own workers that are not revoked, in place of its binding; empty for any worker of the caller; never with pools
