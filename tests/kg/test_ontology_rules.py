@@ -2,7 +2,10 @@ import json
 import re
 from pathlib import Path
 
+import pytest
 import yaml
+
+pytest.importorskip("sqlalchemy", reason="needs the hub-server extra, evo-ak[hub-server]")
 
 from evo_agents.hub.kg.store.branches import violations
 from evo_agents.kg import review

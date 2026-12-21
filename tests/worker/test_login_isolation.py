@@ -6,6 +6,8 @@ import stat
 
 import pytest
 
+pytest.importorskip("aiohttp", reason="the daemon needs the worker extra, evo-ak[worker]")
+
 from evo_agents.worker import health
 from tests.worker.fake_hub import FakeHub
 from tests.worker.test_plan_runs import PROJECT, daemon_on, machine  # noqa: F401 (machine, a fixture)

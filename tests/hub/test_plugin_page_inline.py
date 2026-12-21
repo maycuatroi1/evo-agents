@@ -2,6 +2,10 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
+
+pytest.importorskip("fastapi", reason="needs the hub-server extra, evo-ak[hub-server]")
+
 from evo_agents.hub.server.plugins.service.inline import inline_page
 from evo_agents.hub.server.plugins.service.ui import kit_bytes
 

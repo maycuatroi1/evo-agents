@@ -34146,7 +34146,7 @@
     "openapi": "3.1.0",
     "info": {
       "title": "evo-agents hub",
-      "version": "0.87.3"
+      "version": "0.88.0"
     },
     "paths": {
       "/v1/health": {
