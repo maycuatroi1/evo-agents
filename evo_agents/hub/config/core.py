@@ -138,6 +138,11 @@ EC_KEY_OID, P256_OID = bytes.fromhex("06072a8648ce3d0201"), bytes.fromhex("06082
 RSA_KEY_OID = bytes.fromhex("06092a864886f70d010101")
 GOOGLE_PROJECT_ID = re.compile(r"[a-z][a-z0-9-]{4,28}[a-z0-9]")
 SERVICE_ACCOUNT_EMAIL = re.compile(r"[^\s@]+@[^\s@]+\.[^\s@]+")
+DEFAULT_OAUTH_CLIENTS = (("claude.ai", "claude-ai@anthropic"),)
+OAUTH_CLIENT_HOST = re.compile(
+    r"[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)+"
+)
+OAUTH_SINK = re.compile(r"[^\x00-\x1f\x7f,=]{1,100}")
 PRIVATE_KEY_PEM = re.compile(
     r"-----BEGIN ((?:RSA )?)PRIVATE KEY-----\n([A-Za-z0-9+/=\n]+)\n-----END \1PRIVATE KEY-----"
 )
@@ -215,9 +220,13 @@ class HubConfig:
     gateway_secret: str | None = None
     broker_url: str | None = None
     redis_url: str | None = None
+    oauth_clients: tuple[tuple[str, str], ...] = DEFAULT_OAUTH_CLIENTS
 
     def __repr__(self) -> str:  # the DSNs and secrets are credentials; keep them out of tracebacks and debug output
         return f"HubConfig(data_dir={str(self.data_dir)!r}, host={self.host!r}, port={self.port})"
+
+    def oauth_sink(self, host: str) -> str | None:
+        return dict(self.oauth_clients).get(host.lower())
 
     @property
     def kg_files(self) -> Path:
@@ -403,6 +412,19 @@ def _forwarded_allow_ips(env: Mapping[str, str]) -> str | None:
         except ValueError:
             raise ConfigError(name, f"{expected}, got {entry!r}") from None
     return ",".join(entries)
+
+
+def _oauth_clients(env: Mapping[str, str]) -> tuple[tuple[str, str], ...]:
+    name = "EVO_HUB_OAUTH_CLIENTS"
+    clients = dict(DEFAULT_OAUTH_CLIENTS)
+    for entry in (part.strip() for part in (_text(env, name) or "").split(",")):
+        if not entry:
+            continue
+        host, _, sink = (piece.strip() for piece in entry.partition("="))
+        if not OAUTH_CLIENT_HOST.fullmatch(host) or not OAUTH_SINK.fullmatch(sink):
+            raise ConfigError(name, f"{name} lists HOST=SINK pairs such as lumen.example=lumen-agent, got {entry!r}")
+        clients[host.lower()] = sink
+    return tuple(sorted(clients.items()))
 
 
 def _admins(env: Mapping[str, str]) -> frozenset[str]:
@@ -829,4 +851,5 @@ def load_config(
         **_seller(env),
         broker_url=_broker(env),
         redis_url=_redis(env),
+        oauth_clients=_oauth_clients(env),
     )

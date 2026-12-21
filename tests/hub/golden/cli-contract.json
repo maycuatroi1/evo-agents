@@ -32087,6 +32087,7 @@
           "id",
           "kind",
           "host",
+          "client",
           "created_at",
           "last_used_at",
           "expires_at",
@@ -34701,6 +34702,477 @@
                 "application/json": {
                   "schema": {
                     "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "/.well-known/oauth-protected-resource/mcp": {
+        "get": {
+          "tags": [
+            "oauth"
+          ],
+          "summary": "Protected Resource Of Mcp",
+          "description": "RFC 9728 metadata of /mcp: the resource and the authorization server that issues its tokens.",
+          "operationId": "protected_resource_of_mcp__well_known_oauth_protected_resource_mcp_get",
+          "responses": {
+            "200": {
+              "description": "Successful Response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ProtectedResource"
+                  }
+                }
+              }
+            },
+            "404": {
+              "description": "EVO_HUB_PUBLIC_URL is not set",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "/.well-known/oauth-protected-resource": {
+        "get": {
+          "tags": [
+            "oauth"
+          ],
+          "summary": "Protected Resource",
+          "description": "RFC 9728 metadata at the root, for clients that probe there after the path of /mcp.",
+          "operationId": "protected_resource__well_known_oauth_protected_resource_get",
+          "responses": {
+            "200": {
+              "description": "Successful Response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ProtectedResource"
+                  }
+                }
+              }
+            },
+            "404": {
+              "description": "EVO_HUB_PUBLIC_URL is not set",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "/.well-known/oauth-authorization-server": {
+        "get": {
+          "tags": [
+            "oauth"
+          ],
+          "summary": "Authorization Server",
+          "description": "RFC 8414 metadata of the hub as authorization server: Client ID Metadata Documents, PKCE S256, no secrets.",
+          "operationId": "authorization_server__well_known_oauth_authorization_server_get",
+          "responses": {
+            "200": {
+              "description": "Successful Response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/AuthorizationServer"
+                  }
+                }
+              }
+            },
+            "404": {
+              "description": "EVO_HUB_PUBLIC_URL is not set",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "/v1/oauth/authorize": {
+        "get": {
+          "tags": [
+            "oauth"
+          ],
+          "summary": "Authorize",
+          "description": "Check the client's request, then send the browser to sign in if needed and to the consent page.",
+          "operationId": "authorize_v1_oauth_authorize_get",
+          "parameters": [
+            {
+              "name": "client_id",
+              "in": "query",
+              "required": false,
+              "schema": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "maxLength": 256
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "the https URL of the client's metadata document",
+                "title": "Client Id"
+              },
+              "description": "the https URL of the client's metadata document"
+            },
+            {
+              "name": "redirect_uri",
+              "in": "query",
+              "required": false,
+              "schema": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "maxLength": 256
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Redirect Uri"
+              }
+            },
+            {
+              "name": "response_type",
+              "in": "query",
+              "required": false,
+              "schema": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "maxLength": 32
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Response Type"
+              }
+            },
+            {
+              "name": "code_challenge",
+              "in": "query",
+              "required": false,
+              "schema": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "maxLength": 128
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Code Challenge"
+              }
+            },
+            {
+              "name": "code_challenge_method",
+              "in": "query",
+              "required": false,
+              "schema": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "maxLength": 16
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Code Challenge Method"
+              }
+            },
+            {
+              "name": "resource",
+              "in": "query",
+              "required": false,
+              "schema": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "maxLength": 256
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "RFC 8707: the URL of /mcp",
+                "title": "Resource"
+              },
+              "description": "RFC 8707: the URL of /mcp"
+            },
+            {
+              "name": "state",
+              "in": "query",
+              "required": false,
+              "schema": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "maxLength": 1024
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "State"
+              }
+            },
+            {
+              "name": "scope",
+              "in": "query",
+              "required": false,
+              "schema": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "maxLength": 1024
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Scope"
+              }
+            }
+          ],
+          "responses": {
+            "302": {
+              "description": "Successful Response"
+            },
+            "400": {
+              "description": "an RFC 6749 error",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/TokenErrorBody"
+                  }
+                }
+              }
+            },
+            "422": {
+              "description": "Validation Error",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/HTTPValidationError"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "/v1/oauth/consent": {
+        "get": {
+          "tags": [
+            "oauth"
+          ],
+          "summary": "Consent View",
+          "description": "What the consent page shows: the client by the host of its client_id, where it returns, and the member and sink\nthe grant would act as.",
+          "operationId": "consent_view_v1_oauth_consent_get",
+          "parameters": [
+            {
+              "name": "request",
+              "in": "query",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "maxLength": 4096,
+                "description": "the signed request the authorize step gave",
+                "title": "Request"
+              },
+              "description": "the signed request the authorize step gave"
+            }
+          ],
+          "responses": {
+            "200": {
+              "description": "Successful Response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ConsentView"
+                  }
+                }
+              }
+            },
+            "400": {
+              "description": "an RFC 6749 error",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/TokenErrorBody"
+                  }
+                }
+              }
+            },
+            "403": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Forbidden"
+            },
+            "422": {
+              "description": "Validation Error",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/HTTPValidationError"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "post": {
+          "tags": [
+            "oauth"
+          ],
+          "summary": "Consent",
+          "description": "Approve or deny the client's request; approving stores a grant of the member to the client and gives it a code.",
+          "operationId": "consent_v1_oauth_consent_post",
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConsentDecision"
+                }
+              }
+            }
+          },
+          "responses": {
+            "200": {
+              "description": "Successful Response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ConsentAnswer"
+                  }
+                }
+              }
+            },
+            "400": {
+              "description": "an RFC 6749 error",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/TokenErrorBody"
+                  }
+                }
+              }
+            },
+            "403": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Forbidden"
+            },
+            "422": {
+              "description": "Validation Error",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/HTTPValidationError"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "/v1/oauth/token": {
+        "post": {
+          "tags": [
+            "oauth"
+          ],
+          "summary": "Token",
+          "description": "Exchange a code (with its PKCE verifier) or a refresh token for an access token and a new refresh token.",
+          "operationId": "token_v1_oauth_token_post",
+          "requestBody": {
+            "content": {
+              "application/x-www-form-urlencoded": {
+                "schema": {
+                  "properties": {
+                    "grant_type": {
+                      "type": "string"
+                    },
+                    "client_id": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string"
+                    },
+                    "redirect_uri": {
+                      "type": "string"
+                    },
+                    "code_verifier": {
+                      "type": "string"
+                    },
+                    "refresh_token": {
+                      "type": "string"
+                    },
+                    "resource": {
+                      "type": "string"
+                    },
+                    "scope": {
+                      "type": "string"
+                    }
+                  },
+                  "type": "object",
+                  "required": [
+                    "grant_type",
+                    "client_id"
+                  ]
+                }
+              }
+            },
+            "required": true
+          },
+          "responses": {
+            "200": {
+              "description": "Successful Response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/TokenAnswer"
+                  }
+                }
+              }
+            },
+            "400": {
+              "description": "an RFC 6749 error",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/TokenErrorBody"
                   }
                 }
               }
@@ -134092,6 +134564,80 @@
           ],
           "title": "AuthoredPlan"
         },
+        "AuthorizationServer": {
+          "properties": {
+            "issuer": {
+              "type": "string",
+              "title": "Issuer"
+            },
+            "authorization_endpoint": {
+              "type": "string",
+              "title": "Authorization Endpoint"
+            },
+            "token_endpoint": {
+              "type": "string",
+              "title": "Token Endpoint"
+            },
+            "response_types_supported": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array",
+              "title": "Response Types Supported"
+            },
+            "grant_types_supported": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array",
+              "title": "Grant Types Supported"
+            },
+            "token_endpoint_auth_methods_supported": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array",
+              "title": "Token Endpoint Auth Methods Supported",
+              "description": "none: a client identified by a Client ID Metadata Document is a public client that proves PKCE"
+            },
+            "code_challenge_methods_supported": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array",
+              "title": "Code Challenge Methods Supported"
+            },
+            "scopes_supported": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array",
+              "title": "Scopes Supported"
+            },
+            "client_id_metadata_document_supported": {
+              "type": "boolean",
+              "title": "Client Id Metadata Document Supported"
+            },
+            "authorization_response_iss_parameter_supported": {
+              "type": "boolean",
+              "title": "Authorization Response Iss Parameter Supported"
+            }
+          },
+          "type": "object",
+          "required": [
+            "issuer",
+            "authorization_endpoint",
+            "token_endpoint",
+            "response_types_supported",
+            "grant_types_supported",
+            "token_endpoint_auth_methods_supported",
+            "code_challenge_methods_supported",
+            "scopes_supported",
+            "client_id_metadata_document_supported",
+            "authorization_response_iss_parameter_supported"
+          ],
+          "title": "AuthorizationServer"
+        },
         "AutonomyActIn": {
           "properties": {
             "klass": {
@@ -145716,6 +146262,100 @@
             "changed"
           ],
           "title": "ConfigSaved"
+        },
+        "ConsentAnswer": {
+          "properties": {
+            "redirect_to": {
+              "type": "string",
+              "title": "Redirect To",
+              "description": "where the browser goes next: the client's redirect URI with a code or error"
+            }
+          },
+          "type": "object",
+          "required": [
+            "redirect_to"
+          ],
+          "title": "ConsentAnswer"
+        },
+        "ConsentDecision": {
+          "properties": {
+            "request": {
+              "type": "string",
+              "maxLength": 4096,
+              "minLength": 1,
+              "title": "Request",
+              "description": "the signed request the consent page was given"
+            },
+            "approve": {
+              "type": "boolean",
+              "title": "Approve"
+            }
+          },
+          "type": "object",
+          "required": [
+            "request",
+            "approve"
+          ],
+          "title": "ConsentDecision"
+        },
+        "ConsentView": {
+          "properties": {
+            "client_id": {
+              "type": "string",
+              "title": "Client Id",
+              "description": "the URL of the client's metadata document"
+            },
+            "client_host": {
+              "type": "string",
+              "title": "Client Host",
+              "description": "the host of client_id, which names the client: its document is self-asserted"
+            },
+            "client_name": {
+              "type": "string",
+              "title": "Client Name",
+              "description": "client_name of the document, as the client calls itself"
+            },
+            "redirect_uri": {
+              "type": "string",
+              "title": "Redirect Uri"
+            },
+            "redirect_host": {
+              "type": "string",
+              "title": "Redirect Host"
+            },
+            "loopback_only": {
+              "type": "boolean",
+              "title": "Loopback Only",
+              "description": "every redirect URI of the client is a loopback address of this device"
+            },
+            "login": {
+              "type": "string",
+              "title": "Login",
+              "description": "the member the grant acts as"
+            },
+            "sink": {
+              "type": "string",
+              "title": "Sink",
+              "description": "the sink the client's sessions read with"
+            },
+            "resource": {
+              "type": "string",
+              "title": "Resource"
+            }
+          },
+          "type": "object",
+          "required": [
+            "client_id",
+            "client_host",
+            "client_name",
+            "redirect_uri",
+            "redirect_host",
+            "loopback_only",
+            "login",
+            "sink",
+            "resource"
+          ],
+          "title": "ConsentView"
         },
         "Contact": {
           "properties": {
@@ -192178,6 +192818,50 @@
           ],
           "title": "ProposalSummary"
         },
+        "ProtectedResource": {
+          "properties": {
+            "resource": {
+              "type": "string",
+              "title": "Resource",
+              "description": "the URL of /mcp as clients name it, EVO_HUB_PUBLIC_URL followed by /mcp"
+            },
+            "authorization_servers": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array",
+              "title": "Authorization Servers",
+              "description": "the hub's issuer, first and only"
+            },
+            "bearer_methods_supported": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array",
+              "title": "Bearer Methods Supported"
+            },
+            "scopes_supported": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array",
+              "title": "Scopes Supported"
+            },
+            "resource_name": {
+              "type": "string",
+              "title": "Resource Name"
+            }
+          },
+          "type": "object",
+          "required": [
+            "resource",
+            "authorization_servers",
+            "bearer_methods_supported",
+            "scopes_supported",
+            "resource_name"
+          ],
+          "title": "ProtectedResource"
+        },
         "Protection": {
           "properties": {
             "project": {
@@ -218266,6 +218950,43 @@
           "type": "object",
           "title": "TodaySeenIn"
         },
+        "TokenAnswer": {
+          "properties": {
+            "access_token": {
+              "type": "string",
+              "title": "Access Token",
+              "description": "evc_..., shown once; the hub keeps only its SHA-256"
+            },
+            "token_type": {
+              "type": "string",
+              "const": "Bearer",
+              "title": "Token Type",
+              "default": "Bearer"
+            },
+            "expires_in": {
+              "type": "integer",
+              "title": "Expires In",
+              "description": "seconds the access token lives"
+            },
+            "refresh_token": {
+              "type": "string",
+              "title": "Refresh Token",
+              "description": "evn_..., good for one refresh: the next answer brings another"
+            },
+            "scope": {
+              "type": "string",
+              "title": "Scope"
+            }
+          },
+          "type": "object",
+          "required": [
+            "access_token",
+            "expires_in",
+            "refresh_token",
+            "scope"
+          ],
+          "title": "TokenAnswer"
+        },
         "TokenCounts": {
           "properties": {
             "live": {
@@ -218301,6 +219022,25 @@
             "unused_days"
           ],
           "title": "TokenCounts"
+        },
+        "TokenErrorBody": {
+          "properties": {
+            "error": {
+              "type": "string",
+              "title": "Error",
+              "description": "an RFC 6749 error code, such as invalid_grant"
+            },
+            "error_description": {
+              "type": "string",
+              "title": "Error Description"
+            }
+          },
+          "type": "object",
+          "required": [
+            "error",
+            "error_description"
+          ],
+          "title": "TokenErrorBody"
         },
         "TokenInfo": {
           "properties": {
@@ -218398,10 +219138,11 @@
                 "machine",
                 "web",
                 "worker",
-                "run"
+                "run",
+                "oauth"
               ],
               "title": "Kind",
-              "description": "run: the token of a run of yours that runs as you (evo_agents.hub.server.runs.service.access)"
+              "description": "run: the token of a run of yours that runs as you (evo_agents.hub.server.runs.service.access); oauth: a grant you gave an OAuth client, such as claude.ai, to open /mcp as you"
             },
             "host": {
               "anyOf": [
@@ -218413,6 +219154,18 @@
                 }
               ],
               "title": "Host"
+            },
+            "client": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Client",
+              "description": "oauth: the client_name of the client's metadata document"
             },
             "created_at": {
               "type": "string",

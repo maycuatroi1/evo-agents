@@ -39,7 +39,9 @@ WEB = "web"
 WORKER = "worker"
 RUN = "run"
 APP = "app"
-PREFIXES = {MACHINE: "evh_", WEB: "evs_", WORKER: "evw_", RUN: "evr_", APP: "eva_"}
+OAUTH = "oauth"
+PREFIXES = {MACHINE: "evh_", WEB: "evs_", WORKER: "evw_", RUN: "evr_", APP: "eva_", OAUTH: "evc_"}
+REFRESH_PREFIX = "evn_"
 STORED_KIND = {APP: WEB}
 TOKEN_BYTES = 32
 TOKEN_TTL = timedelta(days=90)
@@ -60,6 +62,8 @@ PUBLIC_PATHS = frozenset(
         "/v1/auth/web/login",
         "/v1/auth/web/callback",
         "/v1/auth/app-session",
+        "/v1/oauth/authorize",
+        "/v1/oauth/token",
         "/v1/worker/join",
         "/v1/invites/preview",
         # Telegram's webhook secret is the credential; the one core plugin hook kept outside HOOKS_PREFIX.
@@ -94,7 +98,7 @@ LOGIN_HINT = "run `evo-agents hub login`"
 JOIN_HINT = "join the machine with `evo-agents worker join`"
 WWW_AUTHENTICATE = {"WWW-Authenticate": 'Bearer realm="evo-agents hub"'}
 
-_TOKEN = re.compile(r"ev[hswra]_[A-Za-z0-9_-]{43}")
+_TOKEN = re.compile(r"ev[hswrac]_[A-Za-z0-9_-]{43}")
 
 
 def holds(role: str | None, needed: str) -> bool:
@@ -211,6 +215,48 @@ def _authenticate():
 
 
 AUTHENTICATE = _authenticate()
+
+
+def _authenticate_oauth():
+    tokens, users, grants, secrets_ = tables.tokens, tables.users, tables.oauth_grants, tables.oauth_secrets
+    found = (
+        select(
+            tokens.c.id,
+            tokens.c.user_id,
+            users.c.login,
+            admin_login(users).label("admin_login"),
+            admin_granted(users).label("admin_granted"),
+            grants.c.sink,
+        )
+        .join_from(secrets_, tokens, tokens.c.id == secrets_.c.token_id)
+        .join(grants, grants.c.token_id == tokens.c.id)
+        .join(users, users.c.id == tokens.c.user_id)
+        .where(
+            secrets_.c.token_hash == bindparam("digest"),
+            secrets_.c.use == "access",
+            secrets_.c.spent_at.is_(None),
+            secrets_.c.expires_at > func.now(),
+            tokens.c.kind == OAUTH,
+            tokens.c.revoked_at.is_(None),
+            tokens.c.expires_at > func.now(),
+        )
+        .cte("found")
+    )
+    touched = (
+        update(tokens)
+        .values(last_used_at=func.now())
+        .where(
+            tokens.c.id == select(found.c.id).scalar_subquery(),
+            or_(tokens.c.last_used_at.is_(None), tokens.c.last_used_at <= func.now() - TOUCH_EVERY),
+        )
+        .returning(tokens.c.id)
+        .cte("touched")
+    )
+    columns = (found.c.id, found.c.user_id, found.c.login, found.c.admin_login, found.c.admin_granted, found.c.sink)
+    return select(*columns).add_cte(touched)
+
+
+AUTHENTICATE_OAUTH = _authenticate_oauth()
 
 
 def _live_run_token(match):
@@ -347,6 +393,7 @@ class Principal:
     kg_project: str | None = None
     admin_granted: bool = False
     app_session: bool = False
+    sink: str | None = None
 
     def __repr__(self) -> str:
         run = self.scope.run_id if self.scope is not None else self.run_id
@@ -475,6 +522,8 @@ async def authenticate(engine, token: str, kind: str, config, held: cache.Cache 
         async with engine.begin() as conn:
             if kind == RUN:
                 found = (await conn.execute(AUTHENTICATE_RUN, {"digest": digest})).one_or_none()
+            elif kind == OAUTH:
+                found = (await conn.execute(AUTHENTICATE_OAUTH, {"digest": digest})).one_or_none()
             else:
                 stored = STORED_KIND.get(kind, kind)
                 found = (await conn.execute(AUTHENTICATE, {"digest": digest, "token_kind": stored})).one_or_none()
@@ -498,6 +547,8 @@ async def authenticate(engine, token: str, kind: str, config, held: cache.Cache 
     who = {"admin_login": admin_as, "admin_granted": granted}
     if kind == APP:
         return Principal(user_id, login, admin, token_id, WEB, digest, **who, app_session=True)
+    if kind == OAUTH:
+        return Principal(user_id, login, admin, token_id, OAUTH, digest, **who, sink=rest[1])
     if not run:
         return Principal(user_id, login, admin, token_id, kind, digest, **who)
     run_id, reach, kg, project = run
@@ -618,6 +669,7 @@ class Authenticate:
                 WORKER: "worker token",
                 RUN: "run's token",
                 APP: "app session",
+                OAUTH: "OAuth access token",
             }
             what = what[kind]
             return unauthorized(request, f"the {what} is revoked, expired or unknown: {hint}", clear_cookie=kind == WEB)
@@ -657,6 +709,10 @@ class Authenticate:
     @staticmethod
     def _channel_refusal(request: Request, kind: str, worker_route: bool) -> Response | None:
         # Decided by the credential kind alone, before the database: a worker token works on the worker's routes only.
+        if kind == OAUTH:
+            return error_response(
+                request, 403, "an OAuth access token (evc_...) opens /mcp only, the resource it was issued for"
+            )
         if worker_route and kind != WORKER:
             what = {WEB: "a web session", RUN: "a run's token", APP: "an app session"}.get(kind, "a machine token")
             return error_response(
@@ -684,7 +740,7 @@ class Authenticate:
 
 
 def _bearer_kind(token: str) -> str:
-    for kind in (WORKER, RUN, APP):
+    for kind in (WORKER, RUN, APP, OAUTH):
         if token.startswith(PREFIXES[kind]):
             return kind
     return MACHINE

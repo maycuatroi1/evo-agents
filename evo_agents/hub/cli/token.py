@@ -6,7 +6,18 @@ from evo_agents.clikit import Arg, Group, Result, Table, Text, Views, returns_ar
 from evo_agents.hub.cli.base import HubCommand, HubContext, HubRoutes, when
 from evo_agents.hub.client import remove_credentials
 
-TOKEN_KEYS = ("id", "kind", "host", "created_at", "last_used_at", "expires_at", "revoked_at", "state", "current")
+TOKEN_KEYS = (
+    "id",
+    "kind",
+    "host",
+    "client",
+    "created_at",
+    "last_used_at",
+    "expires_at",
+    "revoked_at",
+    "state",
+    "current",
+)
 
 
 class Account(HubRoutes):
@@ -31,7 +42,7 @@ class Tokens(HubRoutes):
 
 class TokenList(HubCommand):
     name = "list"
-    help = "your tokens with kind, host, last use and expiry"
+    help = "your tokens with kind, host or OAuth client, last use and expiry"
     arguments = (Arg("--all", action="store_true", help="include revoked and expired tokens"),)
     output = returns_array(*TOKEN_KEYS, schema="TokenRow")
     columns = (" ID", "KIND", "HOST", "CREATED", "LAST USED", "EXPIRES (UTC)", "STATE")
@@ -46,7 +57,7 @@ class TokenList(HubCommand):
         return (
             ("*" if token["current"] else " ") + str(token["id"]),
             token["kind"],
-            token["host"] or "-",
+            _where(token),
             when(token["created_at"]),
             when(token["last_used_at"]),
             when(token["expires_at"]),
@@ -54,9 +65,16 @@ class TokenList(HubCommand):
         )
 
 
+def _where(token: dict) -> str:
+    client = token.get("client")
+    if client:
+        return f"{client} ({token['host']})" if token["host"] else client
+    return token["host"] or "-"
+
+
 class TokenRevoke(HubCommand):
     name = "revoke"
-    help = "revoke one of your tokens"
+    help = "revoke one of your tokens; an OAuth grant's access and refresh tokens end with it"
     arguments = (Arg("id", metavar="ID", type=int, help="token id, from `hub token list`"),)
 
     def run(self, ctx: HubContext) -> Result:

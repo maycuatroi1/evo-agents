@@ -8,11 +8,11 @@
 # outlives the container, and its retry middleware sends a request that finds no api again: Traefik spreads the
 # attempts from initialInterval to twice it, so 120 attempts from 1 s hold a request about three minutes, longer than a
 # deploy leaves the hub without an api. Its priority is above the panel's routes of the same domain, which it replaces
-# for /v1 and /mcp; keep the domain on the panel for the certificate and the web.
+# for /v1, /mcp and the OAuth metadata under /.well-known/oauth-; keep the domain on the panel for the certificate and the web.
 http:
   routers:
     evo-agents-hub-api:
-      rule: Host(`hub.lumenops.example`) && (PathPrefix(`/v1`) || PathPrefix(`/mcp`))
+      rule: Host(`hub.lumenops.example`) && (PathPrefix(`/v1`) || PathPrefix(`/mcp`) || PathPrefix(`/.well-known/oauth-`))
       entryPoints: [websecure]
       priority: 10000
       service: evo-agents-hub-api

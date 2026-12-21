@@ -212,6 +212,131 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/.well-known/oauth-protected-resource/mcp": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Protected Resource Of Mcp
+         * @description RFC 9728 metadata of /mcp: the resource and the authorization server that issues its tokens.
+         */
+        get: operations["protected_resource_of_mcp__well_known_oauth_protected_resource_mcp_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/.well-known/oauth-protected-resource": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Protected Resource
+         * @description RFC 9728 metadata at the root, for clients that probe there after the path of /mcp.
+         */
+        get: operations["protected_resource__well_known_oauth_protected_resource_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/.well-known/oauth-authorization-server": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Authorization Server
+         * @description RFC 8414 metadata of the hub as authorization server: Client ID Metadata Documents, PKCE S256, no secrets.
+         */
+        get: operations["authorization_server__well_known_oauth_authorization_server_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/oauth/authorize": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Authorize
+         * @description Check the client's request, then send the browser to sign in if needed and to the consent page.
+         */
+        get: operations["authorize_v1_oauth_authorize_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/oauth/consent": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Consent View
+         * @description What the consent page shows: the client by the host of its client_id, where it returns, and the member and sink
+         *     the grant would act as.
+         */
+        get: operations["consent_view_v1_oauth_consent_get"];
+        put?: never;
+        /**
+         * Consent
+         * @description Approve or deny the client's request; approving stores a grant of the member to the client and gives it a code.
+         */
+        post: operations["consent_v1_oauth_consent_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/oauth/token": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Token
+         * @description Exchange a code (with its PKCE verifier) or a refresh token for an access token and a new refresh token.
+         */
+        post: operations["token_v1_oauth_token_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/auth/app-session": {
         parameters: {
             query?: never;
@@ -18976,6 +19101,32 @@ export interface components {
                 [key: string]: unknown;
             } | null;
         };
+        /** AuthorizationServer */
+        AuthorizationServer: {
+            /** Issuer */
+            issuer: string;
+            /** Authorization Endpoint */
+            authorization_endpoint: string;
+            /** Token Endpoint */
+            token_endpoint: string;
+            /** Response Types Supported */
+            response_types_supported: string[];
+            /** Grant Types Supported */
+            grant_types_supported: string[];
+            /**
+             * Token Endpoint Auth Methods Supported
+             * @description none: a client identified by a Client ID Metadata Document is a public client that proves PKCE
+             */
+            token_endpoint_auth_methods_supported: string[];
+            /** Code Challenge Methods Supported */
+            code_challenge_methods_supported: string[];
+            /** Scopes Supported */
+            scopes_supported: string[];
+            /** Client Id Metadata Document Supported */
+            client_id_metadata_document_supported: boolean;
+            /** Authorization Response Iss Parameter Supported */
+            authorization_response_iss_parameter_supported: boolean;
+        };
         /** AutonomyActIn */
         AutonomyActIn: {
             /**
@@ -24050,6 +24201,63 @@ export interface components {
              * @description false when the hub held exactly this config
              */
             changed: boolean;
+        };
+        /** ConsentAnswer */
+        ConsentAnswer: {
+            /**
+             * Redirect To
+             * @description where the browser goes next: the client's redirect URI with a code or error
+             */
+            redirect_to: string;
+        };
+        /** ConsentDecision */
+        ConsentDecision: {
+            /**
+             * Request
+             * @description the signed request the consent page was given
+             */
+            request: string;
+            /** Approve */
+            approve: boolean;
+        };
+        /** ConsentView */
+        ConsentView: {
+            /**
+             * Client Id
+             * @description the URL of the client's metadata document
+             */
+            client_id: string;
+            /**
+             * Client Host
+             * @description the host of client_id, which names the client: its document is self-asserted
+             */
+            client_host: string;
+            /**
+             * Client Name
+             * @description client_name of the document, as the client calls itself
+             */
+            client_name: string;
+            /** Redirect Uri */
+            redirect_uri: string;
+            /** Redirect Host */
+            redirect_host: string;
+            /**
+             * Loopback Only
+             * @description every redirect URI of the client is a loopback address of this device
+             */
+            loopback_only: boolean;
+            /**
+             * Login
+             * @description the member the grant acts as
+             */
+            login: string;
+            /**
+             * Sink
+             * @description the sink the client's sessions read with
+             */
+            sink: string;
+            /** Resource */
+            resource: string;
         };
         /** Contact */
         Contact: {
@@ -44392,6 +44600,25 @@ export interface components {
              */
             fix_of?: number | null;
         };
+        /** ProtectedResource */
+        ProtectedResource: {
+            /**
+             * Resource
+             * @description the URL of /mcp as clients name it, EVO_HUB_PUBLIC_URL followed by /mcp
+             */
+            resource: string;
+            /**
+             * Authorization Servers
+             * @description the hub's issuer, first and only
+             */
+            authorization_servers: string[];
+            /** Bearer Methods Supported */
+            bearer_methods_supported: string[];
+            /** Scopes Supported */
+            scopes_supported: string[];
+            /** Resource Name */
+            resource_name: string;
+        };
         /** Protection */
         Protection: {
             /** Project */
@@ -55748,6 +55975,32 @@ export interface components {
              */
             seen_at?: string | null;
         };
+        /** TokenAnswer */
+        TokenAnswer: {
+            /**
+             * Access Token
+             * @description evc_..., shown once; the hub keeps only its SHA-256
+             */
+            access_token: string;
+            /**
+             * Token Type
+             * @default Bearer
+             * @constant
+             */
+            token_type: "Bearer";
+            /**
+             * Expires In
+             * @description seconds the access token lives
+             */
+            expires_in: number;
+            /**
+             * Refresh Token
+             * @description evn_..., good for one refresh: the next answer brings another
+             */
+            refresh_token: string;
+            /** Scope */
+            scope: string;
+        };
         /** TokenCounts */
         TokenCounts: {
             /**
@@ -55769,6 +56022,16 @@ export interface components {
             expiring_days: number;
             /** Unused Days */
             unused_days: number;
+        };
+        /** TokenErrorBody */
+        TokenErrorBody: {
+            /**
+             * Error
+             * @description an RFC 6749 error code, such as invalid_grant
+             */
+            error: string;
+            /** Error Description */
+            error_description: string;
         };
         /** TokenInfo */
         TokenInfo: {
@@ -55807,12 +56070,17 @@ export interface components {
             id: number;
             /**
              * Kind
-             * @description run: the token of a run of yours that runs as you (evo_agents.hub.server.runs.service.access)
+             * @description run: the token of a run of yours that runs as you (evo_agents.hub.server.runs.service.access); oauth: a grant you gave an OAuth client, such as claude.ai, to open /mcp as you
              * @enum {string}
              */
-            kind: "machine" | "web" | "worker" | "run";
+            kind: "machine" | "web" | "worker" | "run" | "oauth";
             /** Host */
             host: string | null;
+            /**
+             * Client
+             * @description oauth: the client_name of the client's metadata document
+             */
+            client?: string | null;
             /**
              * Created At
              * Format: date-time
@@ -59132,6 +59400,283 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    protected_resource_of_mcp__well_known_oauth_protected_resource_mcp_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProtectedResource"];
+                };
+            };
+            /** @description EVO_HUB_PUBLIC_URL is not set */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    protected_resource__well_known_oauth_protected_resource_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProtectedResource"];
+                };
+            };
+            /** @description EVO_HUB_PUBLIC_URL is not set */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    authorization_server__well_known_oauth_authorization_server_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuthorizationServer"];
+                };
+            };
+            /** @description EVO_HUB_PUBLIC_URL is not set */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    authorize_v1_oauth_authorize_get: {
+        parameters: {
+            query?: {
+                /** @description the https URL of the client's metadata document */
+                client_id?: string | null;
+                redirect_uri?: string | null;
+                response_type?: string | null;
+                code_challenge?: string | null;
+                code_challenge_method?: string | null;
+                /** @description RFC 8707: the URL of /mcp */
+                resource?: string | null;
+                state?: string | null;
+                scope?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            302: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description an RFC 6749 error */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TokenErrorBody"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    consent_view_v1_oauth_consent_get: {
+        parameters: {
+            query: {
+                /** @description the signed request the authorize step gave */
+                request: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConsentView"];
+                };
+            };
+            /** @description an RFC 6749 error */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TokenErrorBody"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    consent_v1_oauth_consent_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConsentDecision"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConsentAnswer"];
+                };
+            };
+            /** @description an RFC 6749 error */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TokenErrorBody"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    token_v1_oauth_token_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/x-www-form-urlencoded": {
+                    grant_type: string;
+                    client_id: string;
+                    code?: string;
+                    redirect_uri?: string;
+                    code_verifier?: string;
+                    refresh_token?: string;
+                    resource?: string;
+                    scope?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TokenAnswer"];
+                };
+            };
+            /** @description an RFC 6749 error */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TokenErrorBody"];
                 };
             };
         };

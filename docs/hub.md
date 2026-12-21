@@ -15,7 +15,7 @@ A deployment has five parts, and an optional sixth:
 | Postgres | users, tokens, projects, grants, memories, plans, skills, graph builds, workers and runs, the decisions of plan runs and the notifications of members, the job queue, the audit trail | all of it |
 | blob store | Cloudflare R2 (any S3 API works): skill bundles, run logs, source files and built graphs | content-addressed bytes |
 
-A reverse proxy in front sends `/v1` and `/mcp` to `api:8080` and every other path to `web:3000`, on one domain.
+A reverse proxy in front sends `/v1`, `/mcp` and `/.well-known/oauth-*` to `api:8080` and every other path to `web:3000`, on one domain.
 The browser then sees the API on the web's own origin, and the session cookie reaches both.
 
 ## The web
@@ -400,7 +400,9 @@ below means that. The actions and their targets:
 
 - Signing in: `auth.login`, `auth.logout`, `token.revoke`; `auth_app.create`, `auth_app.revoke` for a first-party app,
   `app:<name>` (its sign-ins are `auth.login` rows of that target); `user_email.add`, `user_email.remove`,
-  `email:<id> user=<login>`, never the address; `user.admin`, `user:<login> admin=on|off`.
+  `email:<id> user=<login>`, never the address; `user.admin`, `user:<login> admin=on|off`; `oauth.grant`,
+  `oauth.code_reuse`, `oauth.refresh_reuse`, `token:<id>` for a grant to an OAuth client (section Connecting from
+  claude.ai), never a code or token.
 - Projects: `grant.put`, `grant.delete`, `project.register`, `project.update`, `project.archive`, `project.unarchive`
   (the project); `project.self_managed`, `<project> self_managed=true owners=<owners>` or `self_managed=false`;
   `project.network`, `<project> network=<name> kind=<create|update|delete> targets=<n>`; `dlp.policy`, `<project>
@@ -565,6 +567,54 @@ sign-in writes the audit row `auth.login` with the target `app:lumen-studio`; re
 `auth_app.create` and `auth_app.revoke`. The routes of core plugins that check the Origin of a web write
 (`docs/plugins.md`) take an app session's writes without it: the session arrives only as `Authorization: Bearer`, which
 a browser never adds to another site's request, while a write of the session cookie still needs the hub's Origin.
+
+### Connecting from claude.ai
+
+The hub is the OAuth 2.1 authorization server of its own `/mcp`, so a member adds it to claude.ai (and Claude Desktop
+or mobile, which share claude.ai's connectors) as a custom connector with the URL `https://hub.example.org/mcp` and
+the option "Use Claude's published identity". There is no client to register: Claude names itself with a Client ID
+Metadata Document, the https URL `https://claude.ai/oauth/mcp-oauth-client-metadata`, and the hub fetches that
+document to learn the client's name and redirect URIs. Claude Code's own document is on the same host.
+
+Claude finds the rest from a call without a token. `POST /mcp` answers 401 with
+a `WWW-Authenticate: Bearer` header whose `resource_metadata` is
+`https://hub.example.org/.well-known/oauth-protected-resource/mcp`;
+that document (RFC 9728, also served at `/.well-known/oauth-protected-resource`) names the resource
+`https://hub.example.org/mcp` and the hub as its authorization server, and
+`/.well-known/oauth-authorization-server` (RFC 8414) gives the endpoints `/v1/oauth/authorize` and
+`/v1/oauth/token`, PKCE `S256`, `client_id_metadata_document_supported` and the token endpoint auth method `none`. All
+three need `EVO_HUB_PUBLIC_URL` and answer 404 without it, and the reverse proxy must send `/.well-known/oauth-*` to
+the api (`deploy/hub/Caddyfile` and `deploy/hub/traefik/evo-agents-hub-api.yml` do).
+
+The hub takes a client only when its `client_id` is an https URL on a host it trusts. `EVO_HUB_OAUTH_CLIENTS` lists
+`HOST=SINK` pairs, comma-separated, added to the default `claude.ai=claude-ai@anthropic`; the sink is the one the
+client's sessions read memories with, so a client's sessions see what that sink is cleared for:
+
+```sh
+EVO_HUB_OAUTH_CLIENTS=lumen.example=lumen-agent
+```
+
+The document is fetched over https only, from that host only, with no redirect, within 5 seconds and 5 KB, and kept an
+hour. Its `client_id` must be its own URL and its `token_endpoint_auth_method` `none`; the authorize request's
+`redirect_uri` must be one of its `redirect_uris`, a loopback one (`http://localhost/...`, `http://127.0.0.1/...`) on
+any port. The request must carry `code_challenge` with `code_challenge_method=S256` and `resource` equal to
+`https://hub.example.org/mcp`. An unknown client or redirect URI gets 400 there; once the redirect URI is known, the
+other refusals go back to it as `error=unsupported_response_type`, `invalid_request` or `invalid_target`.
+
+A member not signed in goes through the GitHub web sign-in first and comes back to the consent page `/oauth/consent`,
+which names the client by the host of its `client_id` (the document's own name is self-asserted) and reads and decides
+with `GET /v1/oauth/consent?request=...` and `POST /v1/oauth/consent` `{"request", "approve"}`. Approving stores a
+grant of that member to the client, with the client's sink and no project: what the client may do through `/mcp` is
+what the member's own grants allow. The token endpoint takes `application/x-www-form-urlencoded` and answers
+`{access_token: "evc_...", token_type: "Bearer", expires_in: 3600, refresh_token: "evn_...", scope}`. A code works
+once, within 5 minutes; a second use revokes the grant. Each refresh gives a new refresh token and spends the old one,
+and an old one coming back answers `invalid_grant` and revokes the grant, since only a leaked copy would send it. A
+grant lasts 30 days from its last refresh. The access token opens `/mcp` only: `/v1` answers it 403.
+
+A grant shows in `evo-agents hub token list` as kind `oauth` with the client's name and host, and
+`evo-agents hub token revoke <id>` ends its access and refresh tokens at once. Approving writes `oauth.grant`; a reused
+code or refresh token writes `oauth.code_reuse` or `oauth.refresh_reuse`; a revoke writes `token.revoke`. There is no
+dynamic client registration and no static client secret.
 
 ### Invite links
 
@@ -6043,6 +6093,7 @@ environment, never in a committed file.
 | `EVO_HUB_GITHUB_CLIENT_SECRET` | api | the OAuth App's secret, for web sign-in and the App check |
 | `EVO_HUB_SESSION_SECRET` | api, worker | at least 32 random characters; signs session and CSRF values and keys the hashes of worker pairing codes, which answer 503 without it, and the split of the Curator's replay suites, which the worker's job builds only with it |
 | `EVO_HUB_PUBLIC_URL` | api | the URL browsers use, such as `https://hub.example.org` |
+| `EVO_HUB_OAUTH_CLIENTS` | api | optional: `HOST=SINK` pairs, comma-separated, of the OAuth clients that may connect to `/mcp` by a Client ID Metadata Document on that host and the sink their sessions read with, added to `claude.ai=claude-ai@anthropic` (section Connecting from claude.ai) |
 | `EVO_HUB_S3_ENDPOINT`, `EVO_HUB_S3_BUCKET`, `EVO_HUB_S3_ACCESS_KEY_ID`, `EVO_HUB_S3_SECRET_ACCESS_KEY` | api, worker | the blob store, all four or none; for R2 the endpoint is `https://<account id>.r2.cloudflarestorage.com` |
 | `EVO_HUB_S3_INTERNAL_ENDPOINT` | api, worker | optional: where the hub itself calls the same store, such as `http://seaweedfs:8333` on the platform's network when `EVO_HUB_S3_ENDPOINT` is a public hostname behind a proxy that caps a request's body (Cloudflare takes 100 MB); presigned URLs keep `EVO_HUB_S3_ENDPOINT`; set without the four, the hub does not start |
 | `EVO_HUB_SENTRY_DSN` | api, worker | optional error reporting |
@@ -6113,8 +6164,8 @@ variable that the compose file or `deploy/hub/.env.example` lacks, and prints th
 purpose goes in its `NOT_PASSED` with the reason. A missing or malformed variable stops the process with a log line
 naming it.
 
-The reverse proxy routes the public domain: `/v1` and `/mcp` to the api on port 8080, everything else to the web on
-port 3000. `EVO_HUB_PUBLIC_URL` must be that domain, because the web sign-in callback, the `/mcp` host check and the
+The reverse proxy routes the public domain: `/v1`, `/mcp` and `/.well-known/oauth-*` (the OAuth metadata that section
+Connecting from claude.ai describes) to the api on port 8080, everything else to the web on port 3000. `EVO_HUB_PUBLIC_URL` must be that domain, because the web sign-in callback, the `/mcp` host check and the
 web terminal's Origin check all use it. The `/v1` rule also carries the web terminal's two websockets, so the proxy
 must pass a websocket upgrade there (Traefik does without more configuration). A stack without a proxy serves them
 through the web's `/v1` rewrite instead, since Next.js standalone forwards the upgrade to the api

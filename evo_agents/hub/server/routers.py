@@ -6,7 +6,7 @@ from fastapi import APIRouter
 
 from evo_agents.hub.server.blob_store.routes import blobs
 from evo_agents.hub.server.hub_admin.routes import admin, health
-from evo_agents.hub.server.identity.routes import app_sessions, auth, invites, tokens, user_emails, web_auth
+from evo_agents.hub.server.identity.routes import app_sessions, auth, invites, oauth, tokens, user_emails, web_auth
 from evo_agents.hub.server.loop import routes as loop_routes
 from evo_agents.hub.server.memories.routes import restore_router as restore_routes
 from evo_agents.hub.server.notifications import routes as notifications
@@ -25,6 +25,8 @@ def accounts() -> Routers:
         health.router,
         auth.router,
         web_auth.router,
+        oauth.well_known,
+        oauth.router,
         app_sessions.router,
         app_sessions.admin_router,
         tokens.router,

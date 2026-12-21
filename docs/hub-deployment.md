@@ -17,7 +17,7 @@ puts them in order for a new instance. For a whole hub on one server, its databa
 | --- | --- | --- |
 | Postgres database | `EVO_HUB_DSN` | never shared between hubs: the schema, the plugin store, the settings and the audit trail belong to one hub |
 | Blob bucket | `EVO_HUB_S3_ENDPOINT`, `EVO_HUB_S3_BUCKET`, its key and `EVO_HUB_S3_PROVIDER` | a bucket of its own on R2, another S3 service or SeaweedFS on the host, and a key limited to it (section The blob store) |
-| Domain | `EVO_HUB_PUBLIC_URL` and the reverse proxy | `/v1` and `/mcp` to the api, everything else to the web |
+| Domain | `EVO_HUB_PUBLIC_URL` and the reverse proxy | `/v1`, `/mcp` and `/.well-known/oauth-*` to the api, everything else to the web |
 | GitHub OAuth App | `EVO_HUB_GITHUB_CLIENT_ID`, `EVO_HUB_GITHUB_CLIENT_SECRET` | device flow on, callback `EVO_HUB_PUBLIC_URL` + `/v1/auth/web/callback` |
 | Secrets | `EVO_HUB_SESSION_SECRET`, `EVO_HUB_SECRETS_KEY`, `EVO_HUB_PLUGIN_HOST_TOKEN` | generated for this hub, never copied from another |
 | Hub admins | `EVO_HUB_ADMINS` | the client's GitHub logins |
