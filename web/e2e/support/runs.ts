@@ -526,11 +526,11 @@ export function planRunWorker(
   account: Account,
   project: string,
   name: string,
-  { terminal = false }: { terminal?: boolean } = {},
+  { terminal = false, browser = false }: { terminal?: boolean; browser?: boolean } = {},
 ): Promise<LiveWorker> {
   return liveWorker(account, project, name, 1, {
     terminal,
-    report: { repos: [REPO, HARNESS_REPO], models: MODELS },
+    report: { repos: [REPO, HARNESS_REPO], models: MODELS, ...(browser ? { browser } : {}) },
   });
 }
 
@@ -614,6 +614,20 @@ export async function askDecision(
   return decision.id;
 }
 
+export async function askLogin(
+  live: LiveWorker,
+  runId: number,
+  identity: string,
+  url: string,
+): Promise<number> {
+  const asked = (await workerCall(live, `/v1/worker/runs/${runId}/browser-login`, {
+    identity,
+    url,
+    reason: "the session expired",
+  })) as { decision_id: number };
+  return asked.decision_id;
+}
+
 export async function askWait(
   live: LiveWorker,
   runId: number,
@@ -641,13 +655,15 @@ export async function planRunUnderway(
     waiting = false,
     dispatch = {},
     terminal = false,
+    browser = false,
   }: {
     waiting?: boolean;
     dispatch?: Record<string, unknown>;
     terminal?: boolean;
+    browser?: boolean;
   } = {},
 ): Promise<{ live: LiveWorker; run: Run; decision: number | null }> {
-  const live = await planRunWorker(owner, project, name, { terminal });
+  const live = await planRunWorker(owner, project, name, { terminal, browser });
   const run = await dispatchPlan(owner, project, {
     runtime: "claude-code",
     model: MODELS[1],

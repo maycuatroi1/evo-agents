@@ -9155,6 +9155,9 @@
       "footParked": "Run chạy tiếp trên cùng worker ngay khi bạn trả lời.",
       "footHub": "Hub làm điều phương án nói ngay khi bạn trả lời.",
       "takeOver": "Tiếp quản",
+      "signIn": "Đăng nhập",
+      "signInOpening": "Đang mở phiên đăng nhập",
+      "signInFailed": "Không mở được phiên đăng nhập cho run #{run}",
       "takeOverLabel": "Tiếp quản run #{run} trong terminal",
       "asRule": "Từ nay trả lời câu hỏi này theo cách này"
     },

@@ -9155,6 +9155,9 @@
       "footParked": "The run resumes on the same worker as soon as you answer.",
       "footHub": "The hub does what the option says as soon as you answer.",
       "takeOver": "Take over",
+      "signIn": "Sign in",
+      "signInOpening": "Opening the sign-in",
+      "signInFailed": "Couldn't open the sign-in for run #{run}",
       "takeOverLabel": "Take over run #{run} in the terminal",
       "asRule": "Answer this question the same way from now on"
     },
