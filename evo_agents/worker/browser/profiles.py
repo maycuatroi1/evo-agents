@@ -8,6 +8,7 @@ import binascii
 import contextlib
 import shutil
 import subprocess
+import time
 from collections.abc import AsyncIterator, Iterable
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -46,14 +47,37 @@ class Identity:
     version: int
     chromium_version: str | None
     login_url: str | None = None
+    login_host: str | None = None
     archive: bytes | None = None
     saving: bool = True
     cookies: list[dict] = field(default_factory=list)
+
+    @property
+    def keeps(self) -> tuple[str, ...]:
+        if not self.login_host or owns(self.domains, self.login_host):
+            return self.domains
+        return (*self.domains, self.login_host)
 
 
 def owns(domains: Iterable[str], cookie_domain: str) -> bool:
     host = cookie_domain.lstrip(".").lower()
     return any(host == domain or host.endswith("." + domain) for domain in domains)
+
+
+def host_cookies(cookies: Iterable[dict], keeps: Iterable[str], host: str, now: float | None = None) -> list[dict]:
+    moment = time.time() if now is None else now
+    host = host.lower()
+    found = []
+    for cookie in cookies:
+        domain = str(cookie.get("domain", "")).lstrip(".").lower()
+        if not domain or not owns(keeps, domain):
+            continue
+        if not (host == domain or host.endswith("." + domain) or domain.endswith("." + host)):
+            continue
+        expires = cookie.get("expires")
+        if cookie.get("session") or not isinstance(expires, (int, float)) or expires <= 0 or expires > moment:
+            found.append(cookie)
+    return found
 
 
 def _major(version: str | None) -> int | None:
@@ -194,6 +218,7 @@ class Profiles:
                 version=int(answer["version"]),
                 chromium_version=answer.get("chromium_version"),
                 login_url=answer.get("login_url") or None,
+                login_host=answer.get("login_host") or None,
                 archive=base64.b64decode(profile, validate=True) if profile else None,
             )
         except (HubProblem, KeyError, TypeError, ValueError, binascii.Error) as exc:
@@ -260,6 +285,21 @@ class Profiles:
         await self.cannot_open(self.identities[0], "unopenable", "Chromium did not start on it")
         return True
 
+    async def missing_host(self) -> str | None:
+        session = self.session
+        first = self.identities[0] if self.identities else None
+        if first is None or not first.login_host or session.process is None or session.process.poll() is not None:
+            return None
+        if not session.cdp:
+            return None
+        try:
+            async with devtools(session.cdp, session.socket) as tools:
+                cookies = (await tools("Storage.getCookies")).get("cookies") or []
+        except (DevToolsFailed, KeyError) as exc:
+            log.warning("login cookies not read", extra={"run_id": session.run_id, "error": str(exc)})
+            return None
+        return None if host_cookies(cookies, first.keeps, first.login_host) else first.login_host
+
     async def restore(self) -> None:
         cookies = [cookie_param(cookie) for identity in self.identities[1:] for cookie in identity.cookies]
         if not cookies:
@@ -282,11 +322,9 @@ class Profiles:
             async with devtools(session.cdp, session.socket) as tools:
                 cookies = (await tools("Storage.getCookies")).get("cookies") or []
                 for identity in others:
-                    identity.cookies = [
-                        cookie for cookie in cookies if owns(identity.domains, cookie.get("domain", ""))
-                    ]
+                    identity.cookies = [cookie for cookie in cookies if owns(identity.keeps, cookie.get("domain", ""))]
                 if first.saving:
-                    first.saving = await _keep_only(tools, first.domains, cookies)
+                    first.saving = await _keep_only(tools, first.keeps, cookies)
                 await tools.close_browser()
         except (DevToolsFailed, KeyError) as exc:
             self._not_saved(self.identities, f"Chromium did not answer: {exc}")

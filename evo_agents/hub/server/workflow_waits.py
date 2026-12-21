@@ -21,6 +21,7 @@ from evo_agents.hub.server.forge.client.github_app import GitHubApp
 from evo_agents.hub.server.forge.models.github import GitHubRefused, GitHubUnavailable
 from evo_agents.hub.server.merge.service import pulls
 from evo_agents.hub.server.releases.service.actions import recent_successes, run_by_id, run_jobs, with_actions
+from evo_agents.hub.server.runs.service import pull_merges
 from evo_agents.hub.tables import core as tables
 from evo_agents.infra.times import instant
 
@@ -358,6 +359,7 @@ class WatchedPull:
     repo: str
     number: int
     after: int
+    merge: pull_merges.HubMerge | None = None
 
 
 async def checked_pull(app: GitHubApp | None, repos: dict[str, tuple[str, str]], contains: dict) -> dict:
@@ -392,7 +394,7 @@ async def _pull(app: GitHubApp, owner: str, repo: str, number: int, token: str) 
 async def _watched_pulls(conn: AsyncConnection, batch: int) -> list[WatchedPull]:
     d = tables.decisions
     query = (
-        select(d.c.project_id, d.c.wake_on)
+        select(d.c.id, d.c.project_id, d.c.run_id, d.c.plan_id, d.c.wake_on)
         .where(
             d.c.category == runs.WAIT_DECISION_CATEGORY,
             d.c.state == "open",
@@ -402,14 +404,21 @@ async def _watched_pulls(conn: AsyncConnection, batch: int) -> list[WatchedPull]
         .limit(batch)
     )
     found: dict[tuple[int, str, str, int], int] = {}
-    for project_id, wake_on in await conn.execute(query):
+    merges: dict[tuple[int, str, str, int], pull_merges.HubMerge] = {}
+    for decision_id, project_id, run_id, plan_id, wake_on in await conn.execute(query):
         contains = wake_on.get("contains") or {}
         repo, number = contains.get("repo"), contains.get("number")
         if isinstance(repo, str) and repo.count("/") == 1 and type(number) is int:
             owner, name = repo.split("/")
             key = (project_id, owner, name, number)
             found[key] = max(found.get(key, 0), int(wake_on.get("after") or 0))
-    return [WatchedPull(*key, after=after) for key, after in found.items()]
+            merged_as = wake_on.get(pull_merges.MERGES)
+            if isinstance(merged_as, str):
+                merge = merges.setdefault(key, pull_merges.HubMerge(merged_as))
+                merge.waits.append(pull_merges.MergeWait(decision_id, plan_id))
+                if run_id is not None:
+                    merge.run_ids.add(run_id)
+    return [WatchedPull(*key, after=after, merge=merges.get(key)) for key, after in found.items()]
 
 
 def ci_of(check_runs: list[dict] | None, status: dict | None) -> str | None:
@@ -450,15 +459,25 @@ def pull_payloads(repo: str, number: int, data: dict, ci: str | None) -> list[di
     return [{**base, "moment": moment} for moment in pull_moments(data, ci)]
 
 
-async def _read_pull(app: GitHubApp, item: WatchedPull, token: str) -> list[dict]:
+def any_failed(check_runs: list[dict] | None, status: dict | None) -> bool:
+    listed = [item for item in check_runs or [] if isinstance(item, dict)]
+    statuses = status if isinstance(status, dict) else {}
+    counted = type(statuses.get("total_count")) is int and statuses["total_count"] > 0
+    return any(item.get("conclusion") in CI_FAILED for item in listed) or (
+        counted and statuses.get("state") in STATUS_FAILED
+    )
+
+
+async def _read_pull(app: GitHubApp, item: WatchedPull, token: str) -> tuple[dict, str | None, bool]:
     data = await pulls.pull(app, token, item.owner, item.repo, item.number)
     head = data.get("head") if isinstance(data.get("head"), dict) else {}
     sha = head.get("sha")
-    ci = None
+    ci, failed = None, False
     if data.get("state") == "open" and isinstance(sha, str) and sha:
         checks = await pulls.check_runs(app, token, item.owner, item.repo, sha)
-        ci = ci_of(checks, await pulls.combined_status(app, token, item.owner, item.repo, sha))
-    return pull_payloads(f"{item.owner}/{item.repo}", item.number, data, ci)
+        status = await pulls.combined_status(app, token, item.owner, item.repo, sha)
+        ci, failed = ci_of(checks, status), any_failed(checks, status)
+    return data, ci, failed
 
 
 async def _record_pull(conn: AsyncConnection, item: WatchedPull, payload: dict) -> bool:
@@ -483,10 +502,17 @@ async def poll_pulls(engine: AsyncEngine, app: GitHubApp | None, batch: int) -> 
     recorded = 0
     for item in watched:
         try:
-            payloads = await pulls.with_token(app, item.owner, item.repo, "read", partial(_read_pull, app, item))
+            data, ci, failed = await pulls.with_token(
+                app, item.owner, item.repo, "read", partial(_read_pull, app, item)
+            )
         except (GitHubUnavailable, GitHubRefused) as exc:
             log.info("pull request of a wait not read", extra={"number": item.number, "why": str(exc)})
             continue
+        if item.merge is not None:
+            data = await pull_merges.settle(
+                engine, app, item.project_id, item.owner, item.repo, item.number, item.merge, data, failed
+            )
+        payloads = pull_payloads(f"{item.owner}/{item.repo}", item.number, data, ci)
         async with engine.begin() as conn:
             for payload in payloads:
                 if await _record_pull(conn, item, payload):

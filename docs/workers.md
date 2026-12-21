@@ -1631,6 +1631,13 @@ repo=OWNER/NAME --contains number=N --contains moment=merged`: the run parks and
 owner, the step stays as it is and is not dispatched again, and the merge wakes the same session with a message naming
 the wait. A branch with no commit its base lacks gets no pull request and no wait, and the command says to go on.
 
+Nobody else merges that pull request, so the hub does (`evo_agents.hub.server.runs.service.pull_merges`, on the reaper's
+pass that reads the waited pull requests): once GitHub says it is open, no draft and mergeable, with no check of its head
+failed, the workers' GitHub App merges it at that head, and the run's events say so. A check still running holds
+nothing; a repo whose policy has `merge_check` on also needs the hub's passed check at that head. A conflict, a failed
+check, a pull request closed unmerged or a merge GitHub refuses (a rule the App may not bypass) wakes the run at once
+with why, rather than leave it waiting its seven days.
+
 A GitHub Actions run (the CI of a tag or a commit pushed, a deploy) is waited for on the run itself, with
 `evo-agents worker wait --on github.workflow_run --contains repo=OWNER/NAME --contains run_id=ID --until +90m`: the hub
 reads that run every minute and wakes the agent on its first failed job, or when it completes (`docs/notifications.md`,

@@ -529,8 +529,9 @@ the build's in-RAM snapshot (`SnapshotView.search`: `evo_agents/kg/snapshot/text
   session's own sink (`policy.allows`, as the entities step checks an item): a query may hold anything the session can
   see. A mapping with no sink, an undeclared sink or a lower one leaves the query as it was. The glossary terms still
   come from the original. A rendering is cached in memory (2048 entries) by project, a digest of the target (`url`,
-  `command`, `model`, `sink`, `reasoning`; never a key) and query. A call is given 3 seconds (`TIMEOUT_SECONDS`) and at
-  most 4 calls run at once (`MAX_PENDING`): a failure, a timeout, a full queue, a project without an `entities` model or
+  `command`, `model`, `sink`, `reasoning`; never a key) and query; the hub checks the binding before it reads the
+  cache, so a project whose key is no longer bound searches the query as it is. A call is given 3 seconds
+  (`TIMEOUT_SECONDS`) and at most 4 calls run at once (`MAX_PENDING`): a failure, a timeout, a full queue, a project without an `entities` model or
   an English query leaves the query as it was. The in-RAM snapshot search (`evo_agents/kg/snapshot/search.py`, the
   bench's `snapshot` search) never translates. `evo-agents hub kg measure --settings` takes it like any key, so tune
   and holdout can be scored with it on before it is set.

@@ -11853,6 +11853,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/projects/{project}/decisions/{decision_id}/browser-login": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Sign In From Decision
+         * @description Sign in from an open login decision: queue a login session of its identity on the identity's worker, opening the
+         *     page its run asked for, or return the session it opened already. A waiting run is parked so the session takes the
+         *     identity; Save keeps the page's host among the identity's domains, raises its version and answers the decision
+         *     Done as you, which resumes the run. Only who may answer the decision calls it; 409 for a closed decision.
+         */
+        post: operations["sign_in_from_decision_v1_projects__project__decisions__decision_id__browser_login_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/projects/{project}/browser-identities/{identity_id}/disable": {
         parameters: {
             query?: never;
@@ -11894,6 +11917,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/projects/{project}/browser-identities/{identity_id}/domains": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Edit Browser Identity Domains
+         * @description Add and remove the hosts whose cookies an identity keeps: its member, or an admin for the project's. Hosts are
+         *     folded to lower case and checked as on creation; 422 for a host it does not keep, an edit that leaves no domain,
+         *     or more than 50. The cookies already saved stay until its next save.
+         */
+        patch: operations["edit_browser_identity_domains_v1_projects__project__browser_identities__identity_id__domains_patch"];
+        trace?: never;
+    };
     "/v1/worker/runs/{run_id}/browser-login": {
         parameters: {
             query?: never;
@@ -11909,6 +11954,27 @@ export interface paths {
          *     set the identity needs_login and fail the run.
          */
         post: operations["ask_login_v1_worker_runs__run_id__browser_login_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/worker/runs/{run_id}/browser-login/unsaved": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Login Unsaved
+         * @description Tell the hub a login session refused its Save (no signed-in cookie of its decision's host): the Save request is
+         *     cleared so the person can press it again, and the reason goes to the run's events.
+         */
+        post: operations["login_unsaved_v1_worker_runs__run_id__browser_login_unsaved_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -19860,6 +19926,14 @@ export interface components {
              */
             reason: string;
         };
+        /** BrowserLoginUnsaved */
+        BrowserLoginUnsaved: {
+            /**
+             * Reason
+             * @description why the login session did not save, as the person saw it
+             */
+            reason: string;
+        };
         /** BrowserNeedsLogin */
         BrowserNeedsLogin: {
             /**
@@ -19910,9 +19984,14 @@ export interface components {
             profile: string | null;
             /**
              * Login Url
-             * @description the page a login session opens: the identity's, else its first domain's
+             * @description the page a login session opens: its login decision's, else the identity's, else its first domain's
              */
             login_url: string;
+            /**
+             * Login Host
+             * @description the host of a login decision's page: the session's Save keeps its cookies and is refused without an unexpired one
+             */
+            login_host?: string | null;
         };
         /** BrowserProfileSaved */
         BrowserProfileSaved: {
@@ -26621,6 +26700,19 @@ export interface components {
             /** Findings */
             findings: components["schemas"]["DoctorFinding"][];
         };
+        /** DomainsEdit */
+        DomainsEdit: {
+            /**
+             * Add
+             * @description hosts to start keeping
+             */
+            add?: string[];
+            /**
+             * Remove
+             * @description hosts to stop keeping; each must be held now
+             */
+            remove?: string[];
+        };
         /** EarlierFinding */
         EarlierFinding: {
             /** Id */
@@ -32666,9 +32758,14 @@ export interface components {
             profile: string | null;
             /**
              * Login Url
-             * @description the page a login session opens: the identity's, else its first domain's
+             * @description the page a login session opens: its login decision's, else the identity's, else its first domain's
              */
             login_url: string;
+            /**
+             * Login Host
+             * @description the host of a login decision's page: the session's Save keeps its cookies and is refused without an unexpired one
+             */
+            login_host?: string | null;
             /** Project */
             project: string;
             /**
@@ -103996,6 +104093,74 @@ export interface operations {
             };
         };
     };
+    sign_in_from_decision_v1_projects__project__decisions__decision_id__browser_login_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project: string;
+                decision_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Run"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
     disable_browser_identity_v1_projects__project__browser_identities__identity_id__disable_post: {
         parameters: {
             query?: never;
@@ -104134,6 +104299,79 @@ export interface operations {
             };
         };
     };
+    edit_browser_identity_domains_v1_projects__project__browser_identities__identity_id__domains_patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project: string;
+                /** @description the identity's id (`evo-agents hub browser identity list`) */
+                identity_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DomainsEdit"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BrowserIdentity"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
     ask_login_v1_worker_runs__run_id__browser_login_post: {
         parameters: {
             query?: never;
@@ -104157,6 +104395,75 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["BrowserLoginAsked"];
                 };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    login_unsaved_v1_worker_runs__run_id__browser_login_unsaved_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BrowserLoginUnsaved"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Unauthorized */
             401: {

@@ -17,6 +17,7 @@ import { AnswerHint, CredentialFields, type useCredentialAnswer } from "./creden
 import { OptionCard } from "./decision-options";
 import { type AnswerProblem, isHubDecision, mayBeRule } from "./model";
 import { type Decision, MAX_ANSWER_BYTES } from "./queries";
+import { isLoginDecision, SignInButton } from "./sign-in-button";
 import { TakeOverButton } from "./take-over-button";
 
 const COUNT_FROM = 0.75;
@@ -147,6 +148,7 @@ export function AnswerFormView({ form, flush, onTakeOver }: { form: AnswerFormSt
         data-testid="decision-foot"
       >
         <AnswerHint form={form} className="mr-auto min-w-0 basis-full sm:basis-auto" />
+        {isLoginDecision(form.decision) ? <SignInButton decision={form.decision} /> : null}
         {form.terminalHref ? <TakeOverButton decision={form.decision} href={form.terminalHref} onTakeOver={onTakeOver} /> : null}
         <Button type="submit" busy={form.pending} aria-keyshortcuts="Meta+Enter Control+Enter" data-testid="decision-send">
           {form.pending ? t("sending") : form.sendLabel}

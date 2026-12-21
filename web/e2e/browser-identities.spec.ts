@@ -5,7 +5,7 @@ import { endFakeBrowser, startFakeBrowser } from "./support/browser-view";
 import { expect, isDeployed, type Member, test } from "./support/fixtures";
 import { bearerClient, machineToken, uniqueName } from "./support/hub";
 import { open } from "./support/plans";
-import { claimRun, liveWorker, reportState, runOf, runPath, runsOf, workerHeartbeat } from "./support/runs";
+import { askLogin, claimRun, dispatchPlan, liveWorker, planRunWorker, reportState, runOf, runPath, runsOf, workerHeartbeat } from "./support/runs";
 import { call } from "../src/lib/api/client";
 
 test.skip(isDeployed, "drives a fake worker end against the local stack");
@@ -170,3 +170,31 @@ async function reportCancel(me: Member, project: string, runId: number) {
   const api = bearerClient(await machineToken(me));
   await call(api.POST("/v1/projects/{project}/runs/{run_id}/cancel", { params: { path: { project, run_id: runId } } }));
 }
+
+test("Sign in on a login decision opens a login session of its identity at the page the run asked for", async ({ page, member }) => {
+  test.setTimeout(60_000);
+  const me = await member([{ role: "writer", maxLevel: "internal" }]);
+  const project = me.projects[0];
+  const name = uniqueName("work").toLowerCase();
+  const live = await planRunWorker(me, project, uniqueName("laptop"), { browser: true });
+  const identity = await createIdentity(me, project, live.worker.name, name);
+  const run = await dispatchPlan(me, project, { identities: [name] });
+  expect((await claimRun(live))?.id).toBe(run.id);
+  await reportState(live, run.id, { state: "running", session_id: "3f2a9c1e-0000-4000-8000-0000000000aa" });
+  const decision = await askLogin(live, run.id, String(identity.id), "https://northwind.example/admin");
+
+  await open(page, `/p/${project}/runs/${run.id}`);
+  const form = main(page).getByTestId("decision-foot");
+  await expect(form.getByTestId("decision-send")).toBeVisible();
+  await expect(form.getByTestId("decision-signin")).toBeVisible();
+  await form.getByTestId("decision-signin").click();
+  await expect(page).toHaveURL(/\/runs\/\d+$/);
+  expect(page.url()).not.toContain(`/runs/${run.id}`);
+
+  const [session] = (await runsOf(me, project)).filter((one) => one.kind === "browser");
+  expect(session.id).not.toBe(run.id);
+  await open(page, `/inbox?decision=${decision}`);
+  await expect(page.getByTestId("decision-signin")).toBeVisible();
+  await page.setViewportSize({ width: 375, height: 800 });
+  expect(await overflow(page), "the decision scrolls sideways at 375 px").toBeLessThanOrEqual(0);
+});

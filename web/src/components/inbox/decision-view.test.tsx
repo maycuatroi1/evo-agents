@@ -31,7 +31,9 @@ vi.mock("@/lib/api/browser", () => ({
     }),
 }));
 
-vi.mock("next/navigation", () => ({ usePathname: () => "/p/demo/runs/12" }));
+const nav = vi.hoisted(() => ({ push: vi.fn() }));
+
+vi.mock("next/navigation", () => ({ usePathname: () => "/p/demo/runs/12", useRouter: () => ({ push: nav.push }) }));
 
 const DECISION: Decision = {
   id: 7,
@@ -298,6 +300,31 @@ describe("DecisionCard", () => {
     const takeOver = await screen.findByTestId("decision-takeover");
     expect(takeOver).toHaveAttribute("href", "/p/demo/runs/12?view=terminal");
     expect(takeOver).toHaveAccessibleName("Tiếp quản run #12 trong terminal");
+  });
+
+  it("signs in from a login decision and goes to the login session's page", async () => {
+    api.answer = (request) => {
+      if (request.url.endsWith("/v1/projects/demo/decisions/7/browser-login")) return Response.json({ id: 31, project: "demo", state: "queued", kind: "browser" }, { status: 201 });
+      return new Response(null, { status: 404 });
+    };
+    setup({ ...DECISION, category: "login" });
+    fireEvent.click(await screen.findByTestId("decision-signin"));
+    await waitFor(() => expect(nav.push).toHaveBeenCalledWith("/p/demo/runs/31"));
+    expect(api.seen.some((call) => call.method === "POST" && call.url.endsWith("/decisions/7/browser-login"))).toBe(true);
+  });
+
+  it("says why a sign-in could not open and stays on the decision", async () => {
+    api.answer = () => Response.json({ message: "the decision names no browser identity" }, { status: 409 });
+    setup({ ...DECISION, category: "login" });
+    fireEvent.click(await screen.findByTestId("decision-signin"));
+    expect(await findToast("Không mở được phiên đăng nhập cho run #12")).toHaveAttribute("data-tone", "error");
+    expect(nav.push).not.toHaveBeenCalled();
+  });
+
+  it("offers no Sign in on a decision that is not a login or is closed", async () => {
+    setup();
+    await screen.findByTestId("decision-send");
+    expect(screen.queryByTestId("decision-signin")).toBeNull();
   });
 
   it("takes over on the run's own page through its Terminal tab", async () => {

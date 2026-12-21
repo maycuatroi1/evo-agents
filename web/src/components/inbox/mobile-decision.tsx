@@ -33,6 +33,7 @@ import { InboxBell } from "./inbox-bell";
 import { type AnswerAccess, answerAccess, runLinkWords } from "./model";
 import { type Decision, decisionQuery } from "./queries";
 import { DigestItem, type DigestView, ScreenScroll } from "./screen-parts";
+import { isLoginDecision, SignInButton } from "./sign-in-button";
 import { TakeOverButton } from "./take-over-button";
 import { WaitCard } from "./wait-card";
 import { type DecisionTarget, useTargetDecision } from "./target-decision";
@@ -267,6 +268,7 @@ function AnswerScreen({
         className="flex shrink-0 gap-2 border-t bg-card px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))]"
         data-testid="decision-bar"
       >
+        {isLoginDecision(decision) ? <SignInButton decision={decision} className="h-11 flex-1 text-[15px]" /> : null}
         {form.terminalHref ? <TakeOverButton decision={decision} href={form.terminalHref} className="h-11 flex-1 text-[15px]" /> : null}
         <Button type="submit" form={formId} busy={form.pending} className="h-11 flex-1 text-[15px]" data-testid="decision-send">
           {form.pending ? t("sending") : form.sendLabel}

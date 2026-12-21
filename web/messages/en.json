@@ -9159,6 +9159,9 @@
       "footParked": "The run resumes on the same worker as soon as you answer.",
       "footHub": "The hub does what the option says as soon as you answer.",
       "takeOver": "Take over",
+      "signIn": "Sign in",
+      "signInOpening": "Opening the sign-in",
+      "signInFailed": "Couldn't open the sign-in for run #{run}",
       "takeOverLabel": "Take over run #{run} in the terminal",
       "asRule": "Answer this question the same way from now on"
     },
@@ -14178,6 +14181,7 @@
     "action": {
       "login": "Log in",
       "move": "Move",
+      "domains": "Edit domains",
       "disable": "Disable",
       "enable": "Enable",
       "delete": "Delete"
@@ -14212,6 +14216,15 @@
       "create": "Create",
       "creating": "Creating"
     },
+    "domainsEdit": {
+      "title": "Domains of {name}",
+      "domains": "Domains",
+      "invalid": "Not a host name: {hosts}.",
+      "required": "Keep at least one domain.",
+      "cancel": "Cancel",
+      "save": "Save",
+      "saving": "Saving"
+    },
     "move": {
       "title": "Move {name}",
       "description": "Log in again on another worker. The identity moves there after you save; it stays on {worker} until then.",
@@ -14236,6 +14249,7 @@
       }
     },
     "toast": {
+      "domains": "Updated the domains of {name}",
       "created": "Created {name}",
       "createdNext": "Log in to save its first profile.",
       "deleted": "Deleted {name}",
@@ -14243,6 +14257,7 @@
       "enabled": "Enabled {name}"
     },
     "error": {
+      "domains": "The hub refused this edit: use host names such as github.com, and keep at least one.",
       "conflict": "A run holds this identity, it has a login session waiting, or it is disabled. Try again when that ends.",
       "exists": "You already have an identity with that name in this project."
     },

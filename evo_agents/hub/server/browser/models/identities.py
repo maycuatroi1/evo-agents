@@ -7,7 +7,7 @@ from datetime import datetime
 from typing import Annotated, Any, Literal
 
 from fastapi import Path
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, BeforeValidator, Field
 
 from evo_agents.hub.credentials.core import SECRET_NAME
 from evo_agents.hub.server.errors import ErrorBody
@@ -23,6 +23,11 @@ IdentityName = Annotated[
 ]
 Domain = Annotated[
     str, Field(max_length=253, pattern=DOMAIN, description="a host name in lower case, such as github.com")
+]
+HostEdit = Annotated[
+    str,
+    BeforeValidator(lambda value: value.strip().lower() if isinstance(value, str) else value),
+    Field(max_length=253, pattern=DOMAIN, description="a host name such as github.com; upper case is folded to lower"),
 ]
 IdentityId = Annotated[int, Path(ge=1, description="the identity's id (`evo-agents hub browser identity list`)")]
 REFUSALS: dict[int | str, dict[str, Any]] = {code: {"model": ErrorBody} for code in (403, 404, 409, 422)}
@@ -52,3 +57,10 @@ class BrowserIdentity(BaseModel):
     last_used_at: datetime | None
     created_at: datetime
     can_manage: bool = Field(description="whether you may delete it: its member, or an admin for the project's")
+
+
+class DomainsEdit(BaseModel):
+    add: list[HostEdit] = Field(default_factory=list, max_length=MAX_DOMAINS, description="hosts to start keeping")
+    remove: list[HostEdit] = Field(
+        default_factory=list, max_length=MAX_DOMAINS, description="hosts to stop keeping; each must be held now"
+    )

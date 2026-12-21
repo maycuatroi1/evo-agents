@@ -9159,6 +9159,9 @@
       "footParked": "Run chạy tiếp trên cùng worker ngay khi bạn trả lời.",
       "footHub": "Hub làm điều phương án nói ngay khi bạn trả lời.",
       "takeOver": "Tiếp quản",
+      "signIn": "Đăng nhập",
+      "signInOpening": "Đang mở phiên đăng nhập",
+      "signInFailed": "Không mở được phiên đăng nhập cho run #{run}",
       "takeOverLabel": "Tiếp quản run #{run} trong terminal",
       "asRule": "Từ nay trả lời câu hỏi này theo cách này"
     },
@@ -14178,6 +14181,7 @@
     "action": {
       "login": "Đăng nhập",
       "move": "Chuyển",
+      "domains": "Sửa tên miền",
       "disable": "Tắt",
       "enable": "Bật",
       "delete": "Xóa"
@@ -14212,6 +14216,15 @@
       "create": "Tạo",
       "creating": "Đang tạo"
     },
+    "domainsEdit": {
+      "title": "Tên miền của {name}",
+      "domains": "Tên miền",
+      "invalid": "Không phải tên máy chủ: {hosts}.",
+      "required": "Giữ ít nhất một tên miền.",
+      "cancel": "Hủy",
+      "save": "Lưu",
+      "saving": "Đang lưu"
+    },
     "move": {
       "title": "Chuyển {name}",
       "description": "Đăng nhập lại trên worker khác. Danh tính chuyển sang đó sau khi bạn lưu; trước đó nó vẫn ở {worker}.",
@@ -14236,6 +14249,7 @@
       }
     },
     "toast": {
+      "domains": "Đã cập nhật tên miền của {name}",
       "created": "Đã tạo {name}",
       "createdNext": "Hãy đăng nhập để lưu hồ sơ đầu tiên.",
       "deleted": "Đã xóa {name}",
@@ -14243,6 +14257,7 @@
       "enabled": "Đã bật {name}"
     },
     "error": {
+      "domains": "Hub từ chối thay đổi này: dùng tên máy chủ như github.com và giữ ít nhất một.",
       "conflict": "Một run đang giữ danh tính này, hoặc đang có phiên đăng nhập chờ, hoặc nó đã bị tắt. Thử lại khi việc đó kết thúc.",
       "exists": "Bạn đã có một danh tính cùng tên trong dự án này."
     },
