@@ -37,10 +37,8 @@ async def rendering(
     guard = {"project": project, "policy": policy, "clearance": (ceiling.level, ceiling.location)}
     if not english.wanted(config, query, **guard):
         return {}
-    found = english.cached(config, query, project)
-    if found is None:
-        keys = await model_keys(state, project_id, config)
-        if not english.bound(config, keys):
-            return {}
-        found = await asyncio.to_thread(english.english_of, config, query, keys=keys, managed=True, **guard)
+    keys = await model_keys(state, project_id, config)
+    if not english.bound(config, keys):
+        return {}
+    found = await asyncio.to_thread(english.english_of, config, query, keys=keys, managed=True, **guard)
     return {query: found} if found else {}

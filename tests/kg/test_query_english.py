@@ -8,7 +8,7 @@ from evo_agents.kg.entities import core as entities
 from evo_agents.kg.entities.mapping import EntitiesError
 from evo_agents.kg.serve import english
 from evo_agents.kg.snapshot.search import SnapshotSearch, SnapshotSession
-from evo_agents.schema.policy import Clearance, Policy
+from evo_agents.schema.policy import Clearance, Label, Policy
 from tests.kg.hub_graph import hub_session
 from tests.kg.test_serve import built
 
@@ -264,3 +264,42 @@ def test_the_snapshot_search_never_translates(tmp_path, kg_env, monkeypatch):
 
     assert snapshot(entities=CONFIG, query_english="append") == snapshot(query_english="off")
     assert calls == []
+
+
+@pytest.mark.parametrize("cold", [False, True])
+def test_search_and_measure_use_the_rendering_only_while_the_binding_is_bound(monkeypatch, cold):
+    import asyncio
+
+    pytest.importorskip("sqlalchemy", reason="the hub's rendering needs the hub-server extra")
+    from evo_agents.hub.server.kg.service import query_english
+
+    calls = []
+    answer(monkeypatch, calls=calls)
+    binding = {}
+
+    async def model_keys(state, project_id, config):
+        return dict(binding)
+
+    monkeypatch.setattr(query_english, "model_keys", model_keys)
+    tuning = replace(kg_settings.DEFAULT, query_english="append", entities=CONFIG, strategy="multi-hop-api")
+    ceiling = Label(GUARD["clearance"][0], GUARD["clearance"][1], "U", frozenset({GUARD["project"]}))
+
+    def search():
+        found = asyncio.run(
+            query_english.rendering(None, 1, GUARD["project"], POLICY, ceiling, tuning, "kg_search", {"query": QUERY})
+        )
+        return QUERY in found
+
+    def measure():
+        keys = asyncio.run(query_english.model_keys(None, 1, query_english.model_of(tuning)))
+        return QUERY in english.renderings(query_english.model_of(tuning), [QUERY], keys=keys, **GUARD)
+
+    steps = []
+    for keys in ({}, KEYS, KEYS, {}):
+        binding.clear()
+        binding.update(keys)
+        if cold and not keys and steps:
+            english._cache.clear()
+        steps.append((search(), measure()))
+    assert steps == [(False, False), (True, True), (True, True), (False, False)]
+    assert len(calls) == 1

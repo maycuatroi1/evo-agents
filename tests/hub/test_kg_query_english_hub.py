@@ -121,6 +121,19 @@ def test_a_hub_search_translates_with_the_bound_model_and_skips_the_call_without
         measured = measure()
         assert provider.translated == [QUERY, QUERY], "the candidate asked the bound model"
         assert measured["candidate"]["hit@5"] > measured["current"]["hit@5"]
+
+        put = hub.client.put(f"/v1/kg/{NEW}/settings", json={"values": {"query_english": "append"}}, headers=hub.admin)
+        assert put.status_code == 200, put.text
+        assert search(QUERY) == translated and provider.translated == [QUERY, QUERY], "bound: the cache answers"
+        gone = hub.client.delete("/v1/secrets/openrouter", headers=hub.admin)
+        assert gone.status_code == 204, gone.text
+        for cache in ("warm", "cold"):
+            if cache == "cold":
+                english._cache.clear()
+            assert search(QUERY) == plain, f"binding removed, {cache} cache: the original query"
+            removed = measure()
+            assert removed["candidate"]["hit@5"] == removed["current"]["hit@5"] == 0, cache
+            assert provider.translated == [QUERY, QUERY], f"binding removed, {cache} cache: no call"
     finally:
         client.__exit__(None, None, None)
         english._cache.clear()

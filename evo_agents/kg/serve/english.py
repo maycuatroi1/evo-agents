@@ -57,11 +57,6 @@ def bound(config: dict | None, keys: dict | None) -> bool:
     return bool((keys or {}).get(name))
 
 
-def cached(config: dict, query: str, project: str) -> str | None:
-    with _lock:
-        return _cache.get((project, target_of(config), query))
-
-
 def _ask(config: dict, query: str, keys: dict | None) -> str:
     try:
         answer = entities.call_task(config, TASK, PROMPT.format(query=query), keys)
