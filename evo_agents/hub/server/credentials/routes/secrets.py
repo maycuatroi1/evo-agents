@@ -56,9 +56,8 @@ async def put_secret(
 async def rebind_secret(
     request: Request, name: SecretName, body: SecretRebind, user: CurrentUser, response: Response
 ) -> Secret:
-    """Bind the caller's secret ``name`` to other workers or pools, or to any worker; its value and the rest stay."""
-    workers, pools = secrets.rebinding(body)
-    secret = await secrets.rebind(request.app.state.engine, user, name, workers, pools)
+    """Rebind the caller's secret ``name`` to other projects, workers or pools; its value and the rest stay."""
+    secret = await secrets.rebind(request.app.state.engine, user, name, secrets.rebinding(body))
     response.headers.update(NO_STORE)
     return secret
 

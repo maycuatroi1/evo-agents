@@ -312,44 +312,68 @@ async def put(
         return SecretWritten(**secret.model_dump(), created=created)
 
 
-def rebinding(body: SecretRebind) -> tuple[list[str], list[str]]:
-    if body.workers is None and body.pools is None:
+@dataclass(frozen=True)
+class Rebinding:
+    projects: list[str] | None
+    workers: list[str] | None
+    pools: list[str] | None
+
+
+def rebinding(body: SecretRebind) -> Rebinding:
+    if body.projects is None and body.workers is None and body.pools is None:
         raise Unprocessable(REBIND_NEITHER)
     if body.workers is not None and body.pools is not None:
         raise Unprocessable(REBIND_BOTH)
-    return unique_names(body.workers or []), unique_names(body.pools or [])
+    projects = None if body.projects is None else unique_names(body.projects)
+    if body.workers is None and body.pools is None:
+        return Rebinding(projects, None, None)
+    return Rebinding(projects, unique_names(body.workers or []), unique_names(body.pools or []))
 
 
 def binding_text(secret: Secret) -> str:
     if secret.workers:
-        return "workers=" + ",".join(secret.workers)
-    if secret.pools:
-        return "pools=" + ",".join(secret.pools)
-    return "anywhere"
+        where = "workers=" + ",".join(secret.workers)
+    elif secret.pools:
+        where = "pools=" + ",".join(secret.pools)
+    else:
+        where = "anywhere"
+    return f"projects={','.join(secret.projects)} {where}"
 
 
-async def rebind(engine: AsyncEngine, user: Principal, name: str, workers: list[str], pools: list[str]) -> Secret:
+async def rebind(engine: AsyncEngine, user: Principal, name: str, change: Rebinding) -> Secret:
     async with UnitOfWork(engine) as conn:
         row = await repository.live_secret(conn, user.user_id, name)
         if row is None:
             raise NotFound(NO_SECRET.format(name=name))
         if row.kind == PROVIDER_KIND:
             raise Conflict(PROVIDER_HOLDS.format(name=name))
-        refusal = binding_refusal(row.kind, workers, pools)
-        if refusal is not None:
-            raise Unprocessable(refusal)
-        worker_ids = await own_workers(conn, user, workers)
-        pool_ids = await own_pools(conn, user, pools)
-        project_ids = await repository.bound_projects(conn, row.id)
-        if not project_ids:
-            raise Conflict(f"secret {name} is bound to no project: write it whole with PUT, naming them")
+        if change.workers is None:
+            worker_ids, pool_ids = await repository.bound_targets(conn, row.id)
+        else:
+            refusal = binding_refusal(row.kind, change.workers, change.pools or [])
+            if refusal is not None:
+                raise Unprocessable(refusal)
+            worker_ids = await own_workers(conn, user, change.workers)
+            pool_ids = await own_pools(conn, user, change.pools or [])
+        if change.projects is None:
+            project_ids = await repository.bound_projects(conn, row.id)
+            if not project_ids:
+                raise Conflict(f"secret {name} is bound to no project: write it whole with PUT, naming them")
+        else:
+            project_ids = await writable_projects(conn, user, change.projects, row.kind)
         await repository.bind_secret(conn, row.id, project_ids, worker_ids, pool_ids)
         (secret,) = await owned_secrets(conn, user.user_id, name)
         target = f"{audit_target(row.id)} {binding_text(secret)}"
         await audit.record(
             conn, actor_id=user.user_id, token_id=user.token_id, action=audit.SECRET_REBIND, target=target
         )
-        extra = {"secret": name, "login": user.login, "workers": len(worker_ids), "pools": len(pool_ids)}
+        extra = {
+            "secret": name,
+            "login": user.login,
+            "projects": len(project_ids),
+            "workers": len(worker_ids),
+            "pools": len(pool_ids),
+        }
         log.info("secret rebound", extra=extra)
         return secret
 

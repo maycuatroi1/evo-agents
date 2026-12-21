@@ -109,9 +109,41 @@ def test_a_secret_of_a_revoked_worker_moves_to_a_pool_and_back_its_value_untouch
 
     target = f"secret:{secret_id_of(hub_db, 'api')}"
     assert audit_rows(hub_db, "secret.rebind") == [
-        (f"{target} pools=agent-ci", OWNER, None, True),
-        (f"{target} workers=desk", OWNER, None, True),
-        (f"{target} anywhere", OWNER, None, True),
+        (f"{target} projects={PROJECT},{OPS} pools=agent-ci", OWNER, None, True),
+        (f"{target} projects={PROJECT},{OPS} workers=desk", OWNER, None, True),
+        (f"{target} projects={PROJECT},{OPS} anywhere", OWNER, None, True),
+    ]
+    assert value not in table_dump(hub_db)
+
+
+def test_a_patch_of_projects_moves_an_account_off_a_project_its_value_and_workers_kept(client, hub, hub_db):
+    add_project(hub_db, OPS)
+    add_project(hub_db, "lumen-closed")
+    granted = client.put(f"/v1/admin/projects/{OPS}/grants/{OWNER}", json=WRITER, headers=hub["admin"])
+    assert granted.status_code == 200, granted.text
+    worker_of(client, hub["owner"], "desk")
+    value = sample("tok-")
+    env_secret(client, hub["owner"], "api", "API_TOKEN", value, projects=[PROJECT, OPS], workers=["desk"])
+    before = sealed_of(hub_db, "api")
+
+    kept = rebind(client, hub["owner"], "api", projects=[OPS, OPS])
+    assert (kept["projects"], kept["workers"], kept["pools"]) == ([OPS], ["desk"], [])
+    assert bindings_of(hub_db, "api") == [(OPS, "desk", None)]
+    assert sealed_of(hub_db, "api") == before
+
+    both = rebind(client, hub["owner"], "api", projects=[PROJECT], workers=[])
+    assert (both["projects"], both["workers"]) == ([PROJECT], [])
+    assert bindings_of(hub_db, "api") == [(PROJECT, None, None)]
+
+    closed = client.patch("/v1/secrets/api", json={"projects": ["lumen-closed"]}, headers=hub["owner"])
+    assert closed.status_code == 404 and "no project lumen-closed" in closed.text, closed.text
+    assert bindings_of(hub_db, "api") == [(PROJECT, None, None)]
+    assert sealed_of(hub_db, "api") == before
+
+    target = f"secret:{secret_id_of(hub_db, 'api')}"
+    assert audit_rows(hub_db, "secret.rebind") == [
+        (f"{target} projects={OPS} workers=desk", OWNER, None, True),
+        (f"{target} projects={PROJECT} anywhere", OWNER, None, True),
     ]
     assert value not in table_dump(hub_db)
 
@@ -122,12 +154,13 @@ def test_a_patch_names_workers_or_pools_exactly_one_and_nothing_else(client, hub
     env_secret(client, hub["owner"], "api", "API_TOKEN", sample(), workers=["desk"])
     value = sample("never-")
     refused = (
-        ({}, "give workers or pools:"),
-        ({"workers": None}, "give workers or pools:"),
+        ({}, "give projects, workers or pools:"),
+        ({"workers": None}, "give projects, workers or pools:"),
         ({"workers": ["desk"], "pools": ["ci"]}, "not both"),
         ({"workers": [], "pools": []}, "not both"),
         ({"pools": ["ci"], "value": value}, "does not match the API"),
-        ({"pools": ["ci"], "projects": [PROJECT]}, "does not match the API"),
+        ({"projects": []}, "does not match the API"),
+        ({"projects": ["No Caps"]}, "does not match the API"),
         ({"workers": ["no spaces"]}, "does not match the API"),
     )
     for body, problem in refused:

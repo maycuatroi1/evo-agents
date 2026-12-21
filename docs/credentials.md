@@ -98,7 +98,7 @@ not in its backups.
 | --- | --- |
 | `PUT /v1/secrets/{name}` | creates the caller's secret `name`, or replaces it whole, value included; `created` says which |
 | `GET /v1/secrets` | the caller's own secrets that are not deleted, without their values |
-| `PATCH /v1/secrets/{name}` | replaces its binding alone, `workers` or `pools`, without its value |
+| `PATCH /v1/secrets/{name}` | replaces its binding alone, `projects`, `workers` or `pools`, without its value |
 | `DELETE /v1/secrets/{name}` | deletes it softly: the row stays, its sealed value and bindings go, its live leases are revoked |
 
 The body of a PUT:
@@ -164,11 +164,13 @@ costs a paste. The value is checked for what the hub would refuse (empty, over `
 one line for kind `git`) without being shown, and no output or error of the command carries it. `--expires` ends the
 secret at 00:00 UTC of that day, as GitLab ends an access token on its expiry date, so the token's own date fits.
 
-`secret bind NAME (--worker NAME ... | --pool NAME ... | --anywhere) [--json]` moves a secret to other workers or
-pools without sending its value again (`PATCH /v1/secrets/{name}`), for a secret whose workers were drained or
-revoked, or whose agent moved to a pool of its own. `--worker` and `--pool` repeat and replace the binding it has;
-`--anywhere` clears it, so runs on any of your workers get it. Exactly one of the three is given. It prints the secret
-as a row of `secret list`, or the hub's answer with `--json`.
+`secret bind NAME [--project P ...] [--worker NAME ... | --pool NAME ... | --anywhere] [--json]` moves a secret to
+other projects, workers or pools without sending its value again (`PATCH /v1/secrets/{name}`), for an account taken
+off a project, a secret whose workers were drained or revoked, or whose agent moved to a pool of its own. `--project`
+repeats and replaces its projects, the writer role on each (admin for kind forge); left out, its projects stay.
+`--worker` and `--pool` repeat and replace the workers or pools it has; `--anywhere` clears them, so runs on any of
+your workers get it; at most one of the three, and left out, they stay. It prints the secret as a row of
+`secret list`, or the hub's answer with `--json`.
 
 ## Forge secrets: the hub's own
 

@@ -2932,8 +2932,8 @@ command prints the value, an error included. `--kind env` needs `--env-var`; `--
 binds it to one of your worker pools instead, so each node of the pool gets it, those that join later too; `hub
 account login` and `hub account oauth-login` take `--pool` as well. `--expires YYYY-MM-DD` ends it at 00:00 UTC of that
 day, as GitLab ends an access token on its expiry date. `secret list` reads `GET /v1/secrets` (`--json` prints it),
-`secret bind NAME --worker W | --pool P | --anywhere` moves a secret to other workers or pools without its value
-(`PATCH /v1/secrets/{name}`), and `secret delete` is `DELETE /v1/secrets/{name}`. `docs/credentials.md` describes
+`secret bind NAME [--project P] [--worker W | --pool P | --anywhere]` moves a secret to other projects, workers or
+pools without its value (`PATCH /v1/secrets/{name}`), and `secret delete` is `DELETE /v1/secrets/{name}`. `docs/credentials.md` describes
 which leases a run gets of them.
 Several `env` secrets for one variable are accounts a run picks among; `evo-agents hub account
 list|show|set|pause|resume|policy` shows their usage, runs and cost, and weighs, pauses and sets the strategy for them,
