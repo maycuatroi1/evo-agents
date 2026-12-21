@@ -168,7 +168,8 @@ MERGE_WAIT_RULE = (
     "the deploy) while you cannot merge it (no sign-in of gh, a merge GitHub refuses) needs no decision, and ending "
     "the run opens no pull request: push the branch, run `evo-agents worker pull REPO --step {step}`, and end your "
     "turn. The hub opens the branch's pull request, or finds the one open, and the run waits for its merge, holding "
-    "no worker; this session goes on once it is merged. Never ask the owner to merge it or to end the run for it."
+    "no worker; the hub merges it once it has no conflict and no failed check, and this session goes on once it is "
+    "merged, or sooner with why the hub cannot merge it. Never ask the owner to merge it or to end the run for it."
 )
 
 
