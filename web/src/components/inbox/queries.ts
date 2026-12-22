@@ -63,6 +63,7 @@ export const NOTICE_KINDS = [
   "ops_paused",
   "ops_digest",
   "cron_paused",
+  "cron_missed",
   "run_admin_action",
   "kg_build_halted",
   "network_unreached",

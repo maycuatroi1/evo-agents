@@ -9002,6 +9002,7 @@
       "ops_paused": "Ops của một hệ thống tạm dừng sau các run hỏng",
       "ops_digest": "Bản tóm tắt ops trong ngày của một hệ thống",
       "cron_paused": "Một cron job tạm dừng: người tạo mất role hay seat, hoặc các run của nó hỏng",
+      "cron_missed": "Có lần chạy của một cron job bị ghi là lỡ: hub không chạy job vào những phút đó",
       "run_admin_action": "Một admin của project đã thao tác trên run bạn dispatch",
       "kg_build_halted": "Build knowledge graph của một project liên tục bị dừng và không được xếp lại nữa",
       "network_unreached": "Không node nào sẵn sàng tới được một network mà các run trong hàng đợi cần, nên chúng phải chờ",
