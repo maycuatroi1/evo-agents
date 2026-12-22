@@ -10441,6 +10441,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/projects/{project}/repo-access": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Check Repo Access
+         * @description Whether the hub's GitHub App would give a run of yours a token for each repo of the project, as a run's
+         *     lease asks GitHub: the App installed on the repo with the permissions a run needs, and you able to push there.
+         *     GitHub not answering reads as unknown, never as missing. It needs only to see the project, and it leases,
+         *     records and audits nothing: each token GitHub makes for the check is revoked at once.
+         */
+        get: operations["check_repo_access_v1_projects__project__repo_access_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/projects/{project}/secret-scrubs": {
         parameters: {
             query?: never;
@@ -46642,6 +46665,41 @@ export interface components {
              * @description relative to the workspace when inside it, else ~/... or absolute
              */
             path?: string | null;
+        };
+        /** RepoAccess */
+        RepoAccess: {
+            /** Repo */
+            repo: string;
+            /** Origin */
+            origin: string | null;
+            /**
+             * Github
+             * @description owner/name on GitHub; null when the origin is not a GitHub repository
+             */
+            github: string | null;
+            /**
+             * State
+             * @description covered: the App gives a run of yours a token for it; missing: the App is not installed on it; permission: the App lacks a permission there, its installation is suspended, or you cannot push to it; unknown: GitHub did not answer, ask again; not_github: no GitHub origin, the App plays no part; no_app: this hub has no GitHub App
+             * @enum {string}
+             */
+            state: "covered" | "missing" | "permission" | "unknown" | "not_github" | "no_app";
+            /**
+             * Reason
+             * @description why it is not covered, as a run would be told; null when covered
+             */
+            reason: string | null;
+        };
+        /** RepoAccessCheck */
+        RepoAccessCheck: {
+            /** Project */
+            project: string;
+            /**
+             * Login
+             * @description whose push access was checked: the caller's
+             */
+            login: string;
+            /** Repos */
+            repos: components["schemas"]["RepoAccess"][];
         };
         /**
          * RepoCheck
@@ -98420,6 +98478,55 @@ export interface operations {
             };
             /** @description Conflict */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    check_repo_access_v1_projects__project__repo_access_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RepoAccessCheck"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Not Found */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

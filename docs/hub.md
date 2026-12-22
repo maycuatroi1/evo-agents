@@ -709,6 +709,9 @@ where the harness and repos sit relative to a workspace. Registering a new proje
 again after the harness changed takes a hub admin or the project's admin role. The holder of an unused right from a
 register invite link may register one new project and becomes its admin (Signing in, Invite links). `evo-agents hub registry pull` writes
 the projects you see into this machine's harness registry, placed under your workspace.
+After it registers, it prints a `note:` for each GitHub repo of the project the hub's GitHub App would give your
+runs no token for, and `evo-agents hub project repo-access PROJECT` checks again once you fixed it
+([Which leases a run gets](credentials.md#which-leases-a-run-gets)).
 
 A grant gives a login one role on a project, `reader`, `writer` or `admin` (each may do what the ones before it
 may), and a max level on that project's ladder. Every object in a project carries a label `{level, location,

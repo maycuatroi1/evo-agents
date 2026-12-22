@@ -279,6 +279,7 @@ def members() -> Routers:
     from evo_agents.hub.server.credentials.routes import claude_sign_in
     from evo_agents.hub.server.credentials.routes import inventory as credential_inventory
     from evo_agents.hub.server.credentials.routes import leases as credential_leases
+    from evo_agents.hub.server.credentials.routes import repo_access as credential_repo_access
     from evo_agents.hub.server.credentials.routes import scrubs as secret_scrubs
     from evo_agents.hub.server.credentials.routes import secrets as secret_routes
     from evo_agents.hub.server.credentials.routes import shares as credential_shares
@@ -302,6 +303,7 @@ def members() -> Routers:
         secret_routes.router,
         credential_inventory.router,
         credential_access_check.router,
+        credential_repo_access.router,
         secret_scrubs.router,
         credential_shares.router,
         secret_transfers.router,
