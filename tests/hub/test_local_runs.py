@@ -161,6 +161,17 @@ def of_run_state(client, hub, run_id: int) -> str:
     return run_of(client, hub["owner"], run_id).json()["state"]
 
 
+def test_a_secret_in_a_local_title_is_stored_masked(client, hub, hub_db):
+    secret = "Log in with NORTHWIND_PASSWORD=Zq8xT27vPq"
+    run = registered(client, hub["owner"], title=secret)
+    assert of_run(hub_db, run["id"], "title") == ("Log in with NORTHWIND_PASSWORD=***",)
+    registered(client, hub["owner"], title=f"Again: {secret}")
+    assert of_run(hub_db, run["id"], "title") == ("Again: Log in with NORTHWIND_PASSWORD=***",)
+    state = client.post(path(run["id"], "state"), json={"state": "idle", "title": secret}, headers=hub["owner"])
+    assert state.status_code == 200, state.text
+    assert of_run(hub_db, run["id"], "title") == ("Log in with NORTHWIND_PASSWORD=***",)
+
+
 def test_the_state_the_plan_and_the_step_follow_the_session(client, hub, hub_db):
     run = registered(client, hub["owner"])
     state = client.post(
