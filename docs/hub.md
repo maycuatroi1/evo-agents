@@ -1829,7 +1829,7 @@ job's row locked, so two workers never handle the same job at once:
   latest. It looks back at most one day. The latest minute fires when it is within the last 60 minutes. The other
   minutes are recorded `missed`. A minute that already has a fire is left alone, so overlapping ticks, a second worker
   or a restart fire each minute once.
-- A wall-clock time that shows twice when daylight saving time ends fires the first time only. A time that the spring
+- A wall-clock time that shows twice when daylight saving time ends fires the first time only; the next fire a job or a proposal shows skips the second time too. A time that the spring
   change skips fires at the next minute that exists.
 - It then handles every fire that has no outcome yet, oldest first, "run now" presses included.
 
