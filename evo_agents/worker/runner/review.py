@@ -48,7 +48,8 @@ class ReviewRun(RunKind):
         await access.take_credentials(run, names)
         run.check()
         if names:
-            await access.check(run, names, path=access.run_path(run))
+            names = await access.check(run, names, path=access.run_path(run), skip_unreadable=True)
+            repos = [entry for entry in repos if entry.get("repo") in names]
             run.check()
         await self.directory.prepare_detached(repos)
         run.check()
