@@ -68,6 +68,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   vi.useRealTimers();
+  vi.restoreAllMocks();
 });
 
 const settle = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
@@ -212,6 +213,7 @@ describe.each(LOCALES)("the crew card in %s", (name, messages) => {
     const crewKey = ["projects", "northwind", "runs", 3, "crew"];
 
     it.each(FOLLOWING)("stops presenting it as current once it is older than 15 s, then reads once per click (%s next)", async (kind, next) => {
+      const logged = vi.spyOn(console, "error").mockImplementation(() => undefined);
       vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
       replies = [ok(shown), next];
       const { client, rerun } = mount(name, messages, { project: "northwind", id: 3 });
@@ -232,7 +234,15 @@ describe.each(LOCALES)("the crew card in %s", (name, messages) => {
         expect(row).toHaveTextContent(text("neededThen"));
         const note = screen.getByTestId("run-crew-historical");
         expect(note).toHaveAttribute("role", "status");
-        expect(note).toHaveTextContent(text("neededAtRead").split("{ago}")[0]);
+        const [before, after] = text("neededAtRead").split("{ago}");
+        const at = note.querySelector("time");
+        expect(at).not.toBeNull();
+        expect(at).toHaveAttribute("datetime", new Date(client.getQueryState(crewKey)!.dataUpdatedAt).toISOString());
+        expect(at!.textContent?.trim()).not.toBe("");
+        expect(note.querySelectorAll("time")).toHaveLength(1);
+        expect((at!.parentElement!.textContent ?? "").replace(/\s+/g, " ").trim()).toBe(`${before}${at!.textContent}${after}`);
+        expect(at!.parentElement!.textContent).not.toMatch(/,\s*,/);
+        expect(logged).not.toHaveBeenCalledWith(expect.stringContaining("Functions are not valid as a React child"));
         expect(screen.queryByTestId("run-crew-error")).toBeNull();
         expect(seen).toHaveLength(1);
       }

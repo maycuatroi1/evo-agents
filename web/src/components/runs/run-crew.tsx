@@ -70,6 +70,7 @@ export function RunCrew({ run }: { run: Pick<Run, "project" | "id"> }) {
   const trace = crew.trace;
   const historical = !stale && aged && (crew.asked_by?.needs_person === true || asked.some((row) => row.needs_person));
   const readAt = new Date(found.dataUpdatedAt).toISOString();
+  const [neededBefore, neededAfter] = t.raw("neededAtRead").split("{ago}");
   return (
     <Frame id={id} title={t("title")} stale={stale}>
       {stale ? (
@@ -85,7 +86,9 @@ export function RunCrew({ run }: { run: Pick<Run, "project" | "id"> }) {
       {historical ? (
         <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground" role="status" data-testid="run-crew-historical">
           <CircleAlert className="size-3.5 shrink-0" aria-hidden="true" />
-          <span className="min-w-0 flex-1">{t.rich("neededAtRead", { ago: () => <Ago value={readAt} never="" /> })}</span>
+          <span className="min-w-0 flex-1">{neededBefore}
+            <Ago value={readAt} never="" />
+            {neededAfter}</span>
           <Button type="button" variant="ghost" size="sm" className="h-7" disabled={found.isFetching} onClick={() => void found.refetch()} data-testid="run-crew-reread">
             <RotateCw aria-hidden="true" />
             {t("reread")}
