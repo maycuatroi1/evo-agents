@@ -150,7 +150,7 @@ class StepRun(RunKind):
         commands = await self.read_result(cls, session_id)
         await self.verify(commands)
         try:
-            return await self.commit_and_push(commands)
+            return await self.commit_and_push(commands, f"{conflict.side_branch}-rebased")
         except gitops.PushConflict as exc:
             raise RunFailed(f"{exc}", verify=run.verify, cause="push_conflict") from None
 
@@ -311,7 +311,7 @@ class StepRun(RunKind):
         run.check()
         return verify.read_result(run)
 
-    def step_replay(self, commands: list[str]) -> gitops.Replay:
+    def step_replay(self, commands: list[str], side_branch: str) -> gitops.Replay:
         run = self.run
 
         async def verify_again(head: str) -> str | None:
@@ -322,11 +322,13 @@ class StepRun(RunKind):
 
         return gitops.Replay(
             scratch=run.worktree.parent / runs.RESULT_DIR / f"replay-{run.worktree.name}",
-            side_branch=gitops.SIDE_BRANCH.format(id=run.id),
+            side_branch=side_branch,
             verify=verify_again,
         )
 
-    async def commit_and_push(self, commands: list[str] | None = None) -> tuple[str, dict]:
+    async def commit_and_push(
+        self, commands: list[str] | None = None, side_branch: str | None = None
+    ) -> tuple[str, dict]:
         run = self.run
         wt = run.worktree
         commands = commands or []
@@ -356,7 +358,12 @@ class StepRun(RunKind):
         async def pushed_branch() -> gitops.Pushed:
             with run.credentials.ticketed(run.daemon.env) as env:
                 return await gitops.push(
-                    wt, run.branch, protected=self.protected, kind="step", env=env, replay=self.step_replay(commands)
+                    wt,
+                    run.branch,
+                    protected=self.protected,
+                    kind="step",
+                    env=env,
+                    replay=self.step_replay(commands, side_branch or gitops.SIDE_BRANCH.format(id=run.id)),
                 )
 
         try:

@@ -38,13 +38,14 @@ def seed_branch(machine, tmp_path) -> None:
     git("push", "--quiet", "origin", BRANCH, cwd=clone)
 
 
-def sibling_push(machine, tmp_path) -> str:
-    clone = tmp_path / "sibling-alpha"
-    writes = {JOURNAL: journal("0000_init", "0001_sibling"), **migration(1, "sibling")}
+def sibling_push(machine, tmp_path, *tags: str) -> str:
+    clone = tmp_path / f"sibling-{len(tags)}"
+    writes = {JOURNAL: journal("0000_init", *tags), **migration(len(tags), tags[-1].split("_", 1)[1])}
     lines = [f"git clone --quiet --branch {BRANCH} {machine.origins['alpha']} {clone}", f"cd {clone}"]
     lines += [f"printf %s '{text}' > {name}" for name, text in writes.items()]
-    lines += ["git add -A", "git commit --quiet -m 'sibling: add migration 0001'", f"git push --quiet origin {BRANCH}"]
-    return " && ".join(lines)
+    lines += ["git add -A", f"git commit --quiet -m 'sibling: add migration {tags[-1]}'"]
+    lines += [f"git push --quiet origin {BRANCH}"]
+    return "(" + " && ".join(lines) + ")"
 
 
 def regenerate_on_moved_branch() -> str:
@@ -59,7 +60,7 @@ def first_turn(machine, tmp_path) -> list[dict]:
     return [
         {"write": {JOURNAL: journal("0000_init", "0001_ours"), **migration(1, "ours")}},
         {"commit": "agent: add migration 0001"},
-        {"sh": sibling_push(machine, tmp_path)},
+        {"sh": sibling_push(machine, tmp_path, "0001_sibling")},
         {"result": {"verify_commands": [f"grep -q _ours {JOURNAL}"], "summary": "Added the ours table."}},
     ]
 
@@ -91,7 +92,7 @@ def test_a_step_run_whose_migration_a_sibling_numbered_first_rebases_in_its_sess
     assert "conflict in drizzle/meta/0001_snapshot.json, drizzle/meta/_journal.json" in starts[1]["prompt"]
     pushed = json.loads(machine.origin("alpha", "show", f"{BRANCH}:{JOURNAL}"))
     assert [entry["tag"] for entry in pushed["entries"]] == ["0000_init", "0001_sibling", "0002_ours"]
-    assert machine.origin("alpha", "log", "-1", "--format=%s", f"{BRANCH}~1") == "sibling: add migration 0001"
+    assert machine.origin("alpha", "log", "-1", "--format=%s", f"{BRANCH}~1") == "sibling: add migration 0001_sibling"
 
 
 def test_a_step_run_still_in_conflict_after_its_rebase_turn_fails_push_conflict(machine, tmp_path):
@@ -108,3 +109,25 @@ def test_a_step_run_still_in_conflict_after_its_rebase_turn_fails_push_conflict(
     pushed = json.loads(machine.origin("alpha", "show", f"{BRANCH}:{JOURNAL}"))
     assert [entry["tag"] for entry in pushed["entries"]] == ["0000_init", "0001_sibling"]
     assert machine.origin_rev("alpha", f"refs/heads/evo-run/{run_id}") is not None
+
+
+def test_a_step_run_whose_branch_moves_again_after_its_rebase_keeps_the_rebased_work_on_a_side_branch(
+    machine, tmp_path
+):
+    seed_branch(machine, tmp_path)
+    again = [
+        {"sh": regenerate_on_moved_branch()},
+        {"sh": sibling_push(machine, tmp_path, "0001_sibling", "0002_other")},
+    ]
+    machine.scenarios({"1": first_turn(machine, tmp_path), "1/2": again})
+
+    found = run_step(machine)
+
+    hub, run_id = found["hub"], found["run"]
+    assert found["state"] == "failed"
+    assert hub.runs[run_id]["failure_cause"] == "push_conflict"
+    assert f"evo-run/{run_id}-rebased" in hub.runs[run_id]["error"]
+    first = json.loads(machine.origin("alpha", "show", f"evo-run/{run_id}:{JOURNAL}"))
+    rebased = json.loads(machine.origin("alpha", "show", f"evo-run/{run_id}-rebased:{JOURNAL}"))
+    assert [entry["tag"] for entry in first["entries"]] == ["0000_init", "0001_ours"]
+    assert [entry["tag"] for entry in rebased["entries"]] == ["0000_init", "0001_sibling", "0002_ours"]
