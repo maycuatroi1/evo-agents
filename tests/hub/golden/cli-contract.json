@@ -22385,6 +22385,7 @@
           "note",
           "created_by",
           "created_at",
+          "seen_again",
           "changed"
         ],
         "schema": "ProjectProblemWritten"
@@ -22681,7 +22682,8 @@
           "close_reason",
           "note",
           "created_by",
-          "created_at"
+          "created_at",
+          "seen_again"
         ],
         "schema": "ProjectProblem"
       }
@@ -22853,6 +22855,7 @@
           "note",
           "created_by",
           "created_at",
+          "seen_again",
           "changed"
         ],
         "schema": "ProjectProblemWritten"
@@ -22913,6 +22916,7 @@
           "note",
           "created_by",
           "created_at",
+          "seen_again",
           "goals",
           "claims",
           "plans",
@@ -189018,6 +189022,41 @@
           ],
           "title": "ProblemRevision"
         },
+        "ProblemSeenAgain": {
+          "properties": {
+            "closed_at": {
+              "type": "string",
+              "format": "date-time",
+              "title": "Closed At",
+              "description": "when it was solved: the revision that set solved after another status"
+            },
+            "count": {
+              "type": "integer",
+              "title": "Count",
+              "description": "the lines added after that close"
+            },
+            "first": {
+              "type": "string",
+              "title": "First",
+              "description": "the first of them, E-<number>"
+            },
+            "first_at": {
+              "type": "string",
+              "format": "date-time",
+              "title": "First At",
+              "description": "when the first was added"
+            }
+          },
+          "type": "object",
+          "required": [
+            "closed_at",
+            "count",
+            "first",
+            "first_at"
+          ],
+          "title": "ProblemSeenAgain",
+          "description": "The lines of evidence added to a solved problem after its newest close as solved."
+        },
         "ProfileChange": {
           "properties": {
             "profile": {
@@ -191380,6 +191419,17 @@
               "type": "string",
               "format": "date-time",
               "title": "Created At"
+            },
+            "seen_again": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/ProblemSeenAgain"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "for a solved problem, the evidence added after its newest close; null for an open or dropped problem, or when no line came after the close. Worked out from what is stored: the hub never reopens it"
             }
           },
           "type": "object",
@@ -191558,6 +191608,17 @@
               "type": "string",
               "format": "date-time",
               "title": "Created At"
+            },
+            "seen_again": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/ProblemSeenAgain"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "for a solved problem, the evidence added after its newest close; null for an open or dropped problem, or when no line came after the close. Worked out from what is stored: the hub never reopens it"
             },
             "evidence_count": {
               "type": "integer",
@@ -191850,6 +191911,17 @@
               "type": "string",
               "format": "date-time",
               "title": "Created At"
+            },
+            "seen_again": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/ProblemSeenAgain"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "for a solved problem, the evidence added after its newest close; null for an open or dropped problem, or when no line came after the close. Worked out from what is stored: the hub never reopens it"
             },
             "changed": {
               "type": "boolean",

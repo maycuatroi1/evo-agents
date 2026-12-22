@@ -40,6 +40,7 @@ PROBLEM_KEYS = (
     "note",
     "created_by",
     "created_at",
+    "seen_again",
 )
 EVIDENCE_KEYS = (
     "project",
@@ -92,7 +93,7 @@ class ProblemList(ProblemCommand, ListItems):
     def row(self, item: dict) -> tuple:
         return (
             item["code"],
-            item["status"],
+            item["status"] + (f", seen again {item['seen_again']['count']}" if item.get("seen_again") else ""),
             item["rank"],
             item["owner"],
             problems.metric_text(item["metric"]),
@@ -130,6 +131,11 @@ class ProblemShow(ProblemCommand, ShowItem):
             f"  rank: {item['rank']}",
             f"  owner: {item['owner']}",
             f"  status: {problems.status_text(item)}",
+            *(
+                [f"  {problems.seen_again_text(item)} at {when(item['seen_again']['first_at'])} UTC"]
+                if item.get("seen_again")
+                else []
+            ),
             written + (f": {item['note']}" if item.get("note") else ""),
             *self.links(item),
             *self.evidence_line(item),

@@ -3,7 +3,7 @@ points to a problem (its evidence, the goals that answer it, the claims and plan
 
 from __future__ import annotations
 
-from sqlalchemy import and_, func, select
+from sqlalchemy import DateTime, Text, and_, func, select
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from evo_agents.hub import problems
@@ -40,6 +40,14 @@ def _select():
     )
 
 
+LOCKED_AT = "evo.problems_locked_at"
+
+
+def locked_at():
+    held = func.nullif(func.current_setting(LOCKED_AT, True), "").cast(DateTime(timezone=True))
+    return func.coalesce(held, func.now())
+
+
 class ProblemStore(RevisionedStore):
     lock_name = "problems"
     noun = "problem"
@@ -49,6 +57,15 @@ class ProblemStore(RevisionedStore):
 
     def code(self, number: int) -> str:
         return problems.code(number)
+
+    async def lock(self, conn: AsyncConnection, project_id: int) -> None:
+        await super().lock(conn, project_id)
+        # now() is the transaction's start, which can precede a close that took the lock first: stamp lock order instead
+        first = func.coalesce(func.nullif(func.current_setting(LOCKED_AT, True), ""), func.clock_timestamp().cast(Text))
+        await conn.execute(select(func.set_config(LOCKED_AT, first, True)))
+
+    def revision_row(self, values: dict) -> dict:
+        return {**values, "created_at": locked_at()}
 
     def number_of(self, ref: str) -> int | None:
         return problems.number_of(ref)
@@ -144,4 +161,20 @@ async def naming_plans(conn: AsyncConnection, project_id: int, code: str) -> lis
         .where(plans.c.project_id == project_id, plans.c.body["problems"].contains([code]))
         .order_by(plans.c.plan_id)
     )
+    return list((await conn.execute(query)).all())
+
+
+async def status_history(conn: AsyncConnection, problem_ids: list[int]) -> list:
+    r = tables.problem_revisions
+    query = (
+        select(r.c.problem_id, r.c.revision, r.c.status, r.c.created_at)
+        .where(r.c.problem_id.in_(problem_ids))
+        .order_by(r.c.problem_id, r.c.revision)
+    )
+    return list((await conn.execute(query)).all())
+
+
+async def evidence_times(conn: AsyncConnection, problem_ids: list[int]) -> list:
+    e = tables.problem_evidence
+    query = select(e.c.problem_id, e.c.number, e.c.created_at.label("added_at")).where(e.c.problem_id.in_(problem_ids))
     return list((await conn.execute(query)).all())

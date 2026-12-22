@@ -173,6 +173,31 @@ together with the problem, and rolling it back removes them. A proposal of lines
 writes no revision. The graph holds each line as a `doc:evidence` item of the problem (`P-1/E-2`) with an `evidences`
 edge to the problem's node, at the project's label. Schema 0137 adds the table `problem_evidence`.
 
+A solved problem says when it is seen again: `seen_again` gives the lines added after its newest close as solved (the
+revision that set `solved` after another status), with their count, the first one's code and time, and the close's
+time. The hub works it out from the revisions and the lines it stores and changes no status: the writer reads it and
+reopens the problem or not. An open problem has none, and so has a reopened one until it is solved again, when only the
+lines after that close count. A dropped problem has none either: dropping says nobody will work on it, so a later line
+is more evidence, which `evidence_count` counts, and not a fix that failed to hold. `GET .../problems`,
+`GET .../problems/{ref}` and the answer of a write carry it, as do `problem list` (`seen again N` after the status),
+`problem show`, the tools `problem_list` and `problem_show`, the Problems page (a mark beside the status) and a
+problem's page (a banner). At `?revision=`, an older revision answers it for that revision's close.
+
+A revision and a line of a problem take their time when their write takes the project's problem lock, which every
+write of either holds until it commits: a line written after a close counts even when its request began first, a line
+written before does not, and a line written with the close, in one proposal, does not.
+
+No revision is ever taken back, so a reopen made by mistake is undone by closing the problem again:
+
+```sh
+evo-agents hub problem close P-1 --status solved --reason "the depot delivers on Sundays" --project northwind
+evo-agents hub problem show P-1 --revision 3 --project northwind   # the solved revision before the reopen
+```
+
+That close is a new one: `seen_again` counts from it, and the lines it reported before the reopen no longer show there.
+They stay in `problem_evidence` and `GET .../evidence`, and the solved revision before the reopen still reports them at
+`?revision=` (`problem show --revision N`).
+
 ## Intake
 
 An intake (I-1, I-2, ...) is one reading of vague context, such as a chat, a mail thread or a folder, by the session of
