@@ -13760,7 +13760,8 @@
         "status": "Status",
         "owner": "Owner",
         "changed": "Changed"
-      }
+      },
+      "seenAgain": "{count, plural, one {Seen again once} other {Seen again # times}}"
     },
     "page": {
       "meta": "{code} of {project}",
@@ -13799,7 +13800,9 @@
       "openLoop": "Open the Loop",
       "noItems": "The Loop has made no work item for this problem yet.",
       "notFoundTitle": "No problem {code}",
-      "notFoundText": "The project has no problem of that code."
+      "notFoundText": "The project has no problem of that code.",
+      "seenAgainTitle": "Seen again since it was solved",
+      "seenAgainText": "{count, plural, one {# line of evidence was} other {# lines of evidence were}} added after it was solved, the first {first},"
     },
     "metric": {
       "title": "Metric",

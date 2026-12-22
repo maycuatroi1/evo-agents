@@ -145,3 +145,19 @@ async def naming_plans(conn: AsyncConnection, project_id: int, code: str) -> lis
         .order_by(plans.c.plan_id)
     )
     return list((await conn.execute(query)).all())
+
+
+async def status_history(conn: AsyncConnection, problem_ids: list[int]) -> list:
+    r = tables.problem_revisions
+    query = (
+        select(r.c.problem_id, r.c.revision, r.c.status, r.c.created_at)
+        .where(r.c.problem_id.in_(problem_ids))
+        .order_by(r.c.problem_id, r.c.revision)
+    )
+    return list((await conn.execute(query)).all())
+
+
+async def evidence_times(conn: AsyncConnection, problem_ids: list[int]) -> list:
+    e = tables.problem_evidence
+    query = select(e.c.problem_id, e.c.number, e.c.created_at.label("added_at")).where(e.c.problem_id.in_(problem_ids))
+    return list((await conn.execute(query)).all())

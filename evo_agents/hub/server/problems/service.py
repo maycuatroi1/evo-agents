@@ -21,6 +21,7 @@ from evo_agents.hub.server.problems.models import (  # noqa: F401 (ProblemRef: t
     ProblemPlan,
     ProblemRef,
     ProblemRevision,
+    ProblemSeenAgain,
     ProjectProblem,
     ProjectProblemClose,
     ProjectProblemShown,
@@ -45,7 +46,7 @@ reader = READERS.check
 writer = WRITERS.check
 
 
-def view(project: str, row) -> ProjectProblem:
+def view(project: str, row, seen_again: ProblemSeenAgain | None = None) -> ProjectProblem:
     return ProjectProblem(
         project=project,
         code=problems.code(row.number),
@@ -63,6 +64,7 @@ def view(project: str, row) -> ProjectProblem:
         note=row.note,
         created_by=row.created_by,
         created_at=row.created_at,
+        seen_again=seen_again,
     )
 
 
@@ -83,6 +85,25 @@ def fields_of(row) -> dict:
 async def evidence_counts(conn: AsyncConnection, problem_id: int) -> tuple[int, int]:
     rows = await repository.evidence_sources(conn, problem_id)
     return len(rows), problems.sources_of([row._mapping for row in rows])
+
+
+async def seen_again(conn: AsyncConnection, rows) -> dict[int, ProblemSeenAgain]:
+    solved = {row.id: row.revision for row in rows if row.status == problems.SOLVED}
+    if not solved:
+        return {}
+    history: dict[int, list] = {key: [] for key in solved}
+    for entry in await repository.status_history(conn, list(solved)):
+        if entry.revision <= solved[entry.problem_id]:
+            history[entry.problem_id].append(entry._mapping)
+    lines: dict[int, list] = {key: [] for key in solved}
+    for line in await repository.evidence_times(conn, list(solved)):
+        lines[line.problem_id].append(line._mapping)
+    found = {key: problems.seen_again(problems.solved_at(history[key]), lines[key]) for key in solved}
+    return {key: ProblemSeenAgain(**again) for key, again in found.items() if again is not None}
+
+
+async def viewed(conn: AsyncConnection, project: str, row) -> ProjectProblem:
+    return view(project, row, (await seen_again(conn, [row])).get(row.id))
 
 
 async def answered_by(conn: AsyncConnection, problem_id: int) -> list[ProblemGoal]:
@@ -139,7 +160,9 @@ async def one(conn: AsyncConnection, access: ProjectAccess, ref: str, revision: 
 
 
 async def listed(conn: AsyncConnection, access: ProjectAccess, status: str | None = None) -> list[ProjectProblem]:
-    return [view(access.name, row) for row in await STORE.listed(conn, access.project_id, status)]
+    rows = await STORE.listed(conn, access.project_id, status)
+    again = await seen_again(conn, rows)
+    return [view(access.name, row, again.get(row.id)) for row in rows]
 
 
 async def shown(
@@ -149,7 +172,7 @@ async def shown(
     code = problems.code(row.number)
     lines, sources = await evidence_counts(conn, row.id)
     return ProjectProblemShown(
-        **view(access.name, row).model_dump(),
+        **(await viewed(conn, access.name, row)).model_dump(),
         evidence_count=lines,
         source_count=sources,
         goals=await answered_by(conn, row.id),
@@ -223,13 +246,13 @@ async def write(
     revised = await STORE.revise(conn, access, ref, body.if_revision, values_of, note=body.note, writer=user.user_id)
     held, after = revised.before, revised.after
     if not revised.changed:
-        return view(access.name, held), False
+        return await viewed(conn, access.name, held), False
     code = problems.code(after.number)
     keys = problems.changed(fields_of(held) if held is not None else {}, fields_of(after))
     target = f"{access.name}/problem {code} revision={after.revision} fields={','.join(keys)}{via}"
     await Auditor.of(conn, user, access).record(audit.PROBLEM_SET, target)
     log.info("problem written", extra={"project": access.name, "problem": code, "revision": after.revision})
-    return view(access.name, after), True
+    return await viewed(conn, access.name, after), True
 
 
 def closing(row, status: str, reason: str, note: str | None, if_revision: int | None) -> ProjectProblemWrite:

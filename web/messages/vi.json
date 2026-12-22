@@ -13760,7 +13760,8 @@
         "status": "Trạng thái",
         "owner": "Chủ",
         "changed": "Đổi lúc"
-      }
+      },
+      "seenAgain": "{count, plural, other {Gặp lại # lần}}"
     },
     "page": {
       "meta": "{code} của {project}",
@@ -13799,7 +13800,9 @@
       "openLoop": "Mở Loop",
       "noItems": "Loop chưa tạo work item nào cho bài toán này.",
       "notFoundTitle": "Không có bài toán {code}",
-      "notFoundText": "Dự án không có bài toán nào mang mã đó."
+      "notFoundText": "Dự án không có bài toán nào mang mã đó.",
+      "seenAgainTitle": "Gặp lại sau khi đã giải",
+      "seenAgainText": "{count, plural, other {# dòng bằng chứng}} được thêm sau khi giải, dòng đầu là {first},"
     },
     "metric": {
       "title": "Chỉ số",

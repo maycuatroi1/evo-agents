@@ -45,6 +45,15 @@ class ProblemGoal(BaseModel):
     status: Literal[goals.STATUSES]  # pyright: ignore[reportInvalidTypeForm]
 
 
+class ProblemSeenAgain(BaseModel):
+    """The lines of evidence added to a solved problem after its newest close as solved."""
+
+    closed_at: datetime = Field(description="when it was solved: the revision that set solved after another status")
+    count: int = Field(description="the lines added after that close")
+    first: str = Field(description="the first of them, E-<number>")
+    first_at: datetime = Field(description="when the first was added")
+
+
 class ProjectProblem(BaseModel):
     """A problem of a project at one revision."""
 
@@ -64,6 +73,11 @@ class ProjectProblem(BaseModel):
     note: str | None = Field(description="what the writer said of this revision")
     created_by: str = Field(description="who wrote this revision")
     created_at: datetime
+    seen_again: ProblemSeenAgain | None = Field(
+        None,
+        description="for a solved problem, the evidence added after its newest close; null for an open or dropped "
+        "problem, or when no line came after the close. Worked out from what is stored: the hub never reopens it",
+    )
 
 
 class ProblemClaim(BaseModel):

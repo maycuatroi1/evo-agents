@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Mapping
+from datetime import datetime
 
 from evo_agents.hub import goals
 
@@ -80,3 +81,36 @@ def evidence_code(number: int) -> str:
 
 def sources_of(lines) -> int:
     return len({(line["source_kind"], line["source_uri"]) for line in lines})
+
+
+def solved_at(revisions) -> datetime | None:
+    closed = None
+    for revision in reversed(revisions):
+        if revision["status"] != SOLVED:
+            break
+        closed = revision["created_at"]
+    return closed
+
+
+def seen_again(closed: datetime | None, lines) -> dict | None:
+    after = sorted(
+        (line for line in lines if closed is not None and line["added_at"] > closed),
+        key=lambda line: line["number"],
+    )
+    if not after:
+        return None
+    first = after[0]
+    return {
+        "closed_at": closed,
+        "count": len(after),
+        "first": evidence_code(first["number"]),
+        "first_at": first["added_at"],
+    }
+
+
+def seen_again_text(problem: Mapping) -> str:
+    again = problem.get("seen_again")
+    if not again:
+        return ""
+    lines = "1 line" if again["count"] == 1 else f"{again['count']} lines"
+    return f"seen again: {lines} of evidence since it was solved, the first {again['first']}"

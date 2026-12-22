@@ -124,6 +124,27 @@ describe("a problem's page", () => {
   });
 });
 
+describe("a solved problem seen again", () => {
+  const AGAIN = { closed_at: "2026-10-22T08:00:00Z", count: 2, first: "E-4", first_at: "2026-10-23T08:00:00Z" };
+
+  it("is marked in the list and on its page, and an open one is not", () => {
+    const client = seeded("reader");
+    client.setQueryData(problemKeys.list(PROJECT), [problem(2, { rank: 1 }), problem(1, { status: "solved", rank: 2, seen_again: AGAIN })]);
+    client.setQueryData(problemKeys.one(PROJECT, "P-1"), { ...SHOWN, seen_again: AGAIN });
+    const { unmount } = withClient(<ProblemsPage project={PROJECT} initialError={null} />, client);
+    const marks = within(screen.getByTestId("problems-table")).getAllByTestId("problem-seen-again");
+    expect(marks.map((mark) => mark.textContent)).toEqual(["Gặp lại 2 lần"]);
+    unmount();
+    withClient(<ProblemPage project={PROJECT} code="P-1" initialError={null} />, client);
+    expect(screen.getByTestId("problem-seen-again")).toHaveTextContent("2 dòng bằng chứng được thêm sau khi giải, dòng đầu là E-4");
+  });
+
+  it("shows no banner when no line came after the close", () => {
+    withClient(<ProblemPage project={PROJECT} code="P-1" initialError={null} />, seeded("reader"));
+    expect(screen.queryByTestId("problem-seen-again")).toBeNull();
+  });
+});
+
 describe("the problem chips", () => {
   it("name each problem by its statement once the project's problems are read, and open its page", () => {
     withClient(<ProblemChips project={PROJECT} codes={["P-3", "P-9"]} />, seeded("reader"));

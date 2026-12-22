@@ -173,6 +173,16 @@ together with the problem, and rolling it back removes them. A proposal of lines
 writes no revision. The graph holds each line as a `doc:evidence` item of the problem (`P-1/E-2`) with an `evidences`
 edge to the problem's node, at the project's label. Schema 0137 adds the table `problem_evidence`.
 
+A solved problem says when it is seen again: `seen_again` gives the lines added after its newest close as solved (the
+revision that set `solved` after another status), with their count, the first one's code and time, and the close's
+time. The hub works it out from the revisions and the lines it stores and changes no status: the writer reads it and
+reopens the problem or not. An open problem has none, and so has a reopened one until it is solved again, when only the
+lines after that close count. A dropped problem has none either: dropping says nobody will work on it, so a later line
+is more evidence, which `evidence_count` counts, and not a fix that failed to hold. `GET .../problems`,
+`GET .../problems/{ref}` and the answer of a write carry it, as do `problem list` (`seen again N` after the status),
+`problem show`, the tools `problem_list` and `problem_show`, the Problems page (a mark beside the status) and a
+problem's page (a banner). At `?revision=`, an older revision answers it for that revision's close.
+
 ## Intake
 
 An intake (I-1, I-2, ...) is one reading of vague context, such as a chat, a mail thread or a folder, by the session of

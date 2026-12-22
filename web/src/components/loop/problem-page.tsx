@@ -1,6 +1,6 @@
 "use client";
 
-import { Bandage, CircleCheck, CircleMinus, Eye, PencilLine, RotateCcw } from "lucide-react";
+import { Bandage, CircleAlert, CircleCheck, CircleMinus, Eye, PencilLine, RotateCcw } from "lucide-react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
@@ -39,6 +39,19 @@ function ClosedBanner({ problem }: { problem: ProjectProblemShown }) {
       <p className="text-foreground">{problem.close_reason}</p>
       <p>
         {t("closedBy", { by: problem.created_by })} <When value={problem.created_at} />
+      </p>
+    </Banner>
+  );
+}
+
+function SeenAgainBanner({ problem }: { problem: ProjectProblemShown }) {
+  const t = useTranslations("problems.page");
+  const again = problem.seen_again;
+  if (!again) return null;
+  return (
+    <Banner icon={CircleAlert} tone="attention" title={t("seenAgainTitle")} testId="problem-seen-again">
+      <p>
+        {t("seenAgainText", { count: again.count, first: again.first })} <When value={again.first_at} />
       </p>
     </Banner>
   );
@@ -91,6 +104,7 @@ function ProblemView({ project, problem }: { project: string; problem: ProjectPr
         </Banner>
       ) : null}
       <ClosedBanner problem={problem} />
+      <SeenAgainBanner problem={problem} />
       <div className="grid min-w-0 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
         <div className="flex min-w-0 flex-col gap-6">
           <WhatHurts problem={problem} />

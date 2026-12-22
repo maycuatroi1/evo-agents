@@ -42874,6 +42874,34 @@ export interface components {
             changed: string[];
         };
         /**
+         * ProblemSeenAgain
+         * @description The lines of evidence added to a solved problem after its newest close as solved.
+         */
+        ProblemSeenAgain: {
+            /**
+             * Closed At
+             * Format: date-time
+             * @description when it was solved: the revision that set solved after another status
+             */
+            closed_at: string;
+            /**
+             * Count
+             * @description the lines added after that close
+             */
+            count: number;
+            /**
+             * First
+             * @description the first of them, E-<number>
+             */
+            first: string;
+            /**
+             * First At
+             * Format: date-time
+             * @description when the first was added
+             */
+            first_at: string;
+        };
+        /**
          * ProfileChange
          * @description What POST /v1/projects/{p}/runs/{id}/profile changes of a queued run of the project.
          */
@@ -43957,6 +43985,8 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+            /** @description for a solved problem, the evidence added after its newest close; null for an open or dropped problem, or when no line came after the close. Worked out from what is stored: the hub never reopens it */
+            seen_again?: components["schemas"]["ProblemSeenAgain"] | null;
         };
         /** ProjectProblemClose */
         ProjectProblemClose: {
@@ -44049,6 +44079,8 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+            /** @description for a solved problem, the evidence added after its newest close; null for an open or dropped problem, or when no line came after the close. Worked out from what is stored: the hub never reopens it */
+            seen_again?: components["schemas"]["ProblemSeenAgain"] | null;
             /**
              * Evidence Count
              * @description the lines of evidence of the problem (plan problem-intake)
@@ -44200,6 +44232,8 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+            /** @description for a solved problem, the evidence added after its newest close; null for an open or dropped problem, or when no line came after the close. Worked out from what is stored: the hub never reopens it */
+            seen_again?: components["schemas"]["ProblemSeenAgain"] | null;
             /**
              * Changed
              * @description false when the newest revision is this problem already: nothing was written

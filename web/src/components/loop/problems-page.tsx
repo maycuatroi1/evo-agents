@@ -83,7 +83,19 @@ function ProblemsTable({ project, problems }: { project: string; problems: Proje
       helper.accessor("status", {
         header: () => t("columns.status"),
         enableSorting: false,
-        cell: (info) => <ProblemStatusBadge status={info.getValue()} />,
+        cell: (info) => {
+          const again = info.row.original.seen_again;
+          return (
+            <span className="inline-flex flex-wrap items-center gap-1.5">
+              <ProblemStatusBadge status={info.getValue()} />
+              {again ? (
+                <span className="text-xs whitespace-nowrap text-attention" data-testid="problem-seen-again">
+                  {t("seenAgain", { count: again.count })}
+                </span>
+              ) : null}
+            </span>
+          );
+        },
       }),
       helper.accessor("owner", {
         header: () => t("columns.owner"),

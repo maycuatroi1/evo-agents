@@ -94,6 +94,7 @@ def problem_line(problem: dict) -> str:
     return (
         f"{problem['code']} ({problems.status_text(problem)}, rank {problem['rank']}, owner {problem['owner']}, "
         f"{problems.metric_text(problem['metric'])}): {one_line(problem['statement'], EXCERPT)}"
+        + (f" ({problems.seen_again_text(problem)})" if problem.get("seen_again") else "")
     )
 
 
@@ -152,6 +153,11 @@ def problem_lines(project: str, problem: dict) -> list[str]:
         f"workaround: {problem['workaround']}",
         f"metric: {problems.metric_text(problem['metric'])}",
         f"rank: {problem['rank']}; owner: {problem['owner']}; status: {problems.status_text(problem)}",
+        *(
+            [f"{problems.seen_again_text(problem)}, at {problem['seen_again']['first_at']}"]
+            if problem.get("seen_again")
+            else []
+        ),
         *_listed("goals that answer it:", "no goal answers it yet", goals),
         *_listed("claims that link it:", "no claim links it yet", claims),
         *_listed("plans that name it:", "no plan names it yet", plans),
