@@ -41,6 +41,7 @@ TERM_POOL = 30
 TERM_KINDS = ["File"]
 TERM_PREFIX = 6
 UNCOVERED_SHOWN = 5
+ENTITY_NAMES_SHOWN = 3
 
 
 def in_repo(node: dict, repo: str | None) -> bool:
@@ -114,6 +115,12 @@ def code_where(numbers: list[int]) -> str | None:
     if not numbers:
         return None
     return f"line {numbers[0]}" if len(numbers) == 1 else "lines " + ", ".join(str(n) for n in numbers)
+
+
+def entity_names(names: list[str]) -> str:
+    distinct = list(dict.fromkeys(names))
+    more = len(distinct) - ENTITY_NAMES_SHOWN
+    return ", ".join(distinct[:ENTITY_NAMES_SHOWN]) + (f" and {more} more" if more > 0 else "")
 
 
 class KgSearch(Tool):
@@ -246,7 +253,7 @@ class KgSearch(Tool):
     @staticmethod
     def _stood_names(store: SnapshotView, stood: dict[str, list[str]]) -> dict[str, str]:
         entity = store.nodes(sorted({e for why in stood.values() for e in why}))
-        return {nid: ", ".join(entity[e]["name"] if e in entity else e for e in why) for nid, why in stood.items()}
+        return {nid: entity_names([entity[e]["name"] if e in entity else e for e in why]) for nid, why in stood.items()}
 
     def _search_hits(
         self, store: SnapshotView, query: str, kinds: list | None, limit: int, repo: str | None
