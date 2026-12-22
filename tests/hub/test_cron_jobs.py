@@ -337,6 +337,23 @@ def paused_notices(client) -> list[tuple]:
     return [tuple(row) for row in sql(live.database_of(client), query)]
 
 
+def missed_notices(client) -> list[tuple]:
+    from sqlalchemy import select
+
+    from evo_agents.hub.tables import core as tables
+    from tests.hub import live
+    from tests.hub.live import sql
+
+    n, u = tables.notifications, tables.users
+    query = (
+        select(u.c.login, n.c.kind, n.c.title, n.c.body, n.c.details)
+        .join_from(n, u, u.c.id == n.c.user_id)
+        .where(n.c.notice_kind == "cron_missed")
+        .order_by(n.c.id)
+    )
+    return [tuple(row) for row in sql(live.database_of(client), query)]
+
+
 def command_worker(client, hub) -> dict:
     from evo_agents.hub.runs import core as runs
     from tests.hub.test_runs import add_worker, beat
@@ -401,6 +418,25 @@ def test_catch_up_fires_the_latest_minute_of_the_hour_and_records_the_others_mis
     ]
     assert [(f[0], f[2]) for f in fires_of(client, early)] == [(at(6), "missed")], "older than an hour: not fired"
     assert len(runs_of(client, every)) == 1 and runs_of(client, early) == []
+    assert [(login, details["cron_job"], details["missed"]) for login, _, _, _, details in missed_notices(client)] == [
+        ("owner", "every-quarter", 2),
+        ("owner", "early", 1),
+    ]
+
+
+@needs_pg
+def test_a_pass_that_records_fires_missed_tells_the_owner_once_with_the_count(client, hub):
+    command_worker(client, hub)
+    job = made(client, hub, "five", command_job("*/5 * * * *"), at(8))
+    assert fired(client, at(8, 55, 10)) == [{"missed": 10, "started": 1}]
+    ((login, kind, title, body, details),) = missed_notices(client)
+    assert (login, kind) == ("owner", "notice")
+    assert "five" in title and "10 fires" in title and "10 fires of cron job five missed" in body
+    assert details["missed"] == 10 and details["cron_job"] == "five"
+    assert fired(client, at(8, 55, 40), times=2) == [{}, {}], "the same instant again records nothing new"
+    assert fired(client, at(9, 0, 10)) == [{"busy": 1}]
+    assert len(missed_notices(client)) == 1, "a pass with no new missed fire tells nobody"
+    assert sum(1 for f in fires_of(client, job) if f[2] == "missed") == 10
 
 
 @needs_pg

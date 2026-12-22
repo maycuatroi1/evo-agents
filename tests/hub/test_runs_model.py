@@ -369,6 +369,7 @@ def test_decisions_and_notices_the_plan_names():
         "ops_paused",
         "ops_digest",
         "cron_paused",
+        "cron_missed",
         "run_admin_action",
         "kg_build_halted",
         "network_unreached",
