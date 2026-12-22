@@ -40,7 +40,7 @@ from evo_agents.worker.runner.transitions import running_from, why_stopped
 from evo_agents.worker.runtimes import claude_home, gateway, hub_tools, profiles
 from evo_agents.worker.runtimes.acp import adapter_class
 from evo_agents.worker.runtimes.claude_code import compact_window, leased_oauth
-from evo_agents.worker.runtimes.common import SETTING_PREFIXES, with_first_request
+from evo_agents.worker.runtimes.common import SETTING_PREFIXES, run_setting, with_first_request
 
 if TYPE_CHECKING:
     from evo_agents.worker.runner.context import Run
@@ -81,6 +81,8 @@ class Agent:
         self.routed = False
         self.routing: dict | None = None
         self.model_asked: str | None = None
+        self.effort_asked: str | None = None
+        self.ran_reported: tuple[str | None, str | None] = (None, None)
 
     @property
     def environment(self) -> environments.Environment:
@@ -607,6 +609,7 @@ class Agent:
         adapter = await self.started(cls, context)
         self.running = True
         self.model_asked = self.asked_model(context)
+        self.effort_asked = self.asked_effort(context)
         run.agent_starts()
         pid = self.group_of(adapter)
         await self.note_agent(pid)
@@ -617,6 +620,7 @@ class Agent:
         else:
             run.note(f"{run.runtime} started in {run.worktree}.")
         self.note_environment(cls, context)
+        self.ran_reported = self.ran()
         run.spawn(run.reports.report_running(running_from(run.state)))
         if self.takeover_asked or run.park_requested():
             run.spawn(self.stop_at_boundary(adapter))
@@ -666,9 +670,18 @@ class Agent:
         model = context.run.get("model")
         return model.strip() if isinstance(model, str) and model.strip() else None
 
+    def asked_effort(self, context: RunContext) -> str | None:
+        runtime = self.run.runtime
+        return run_setting(context, runtime, "effort") if runtime in SETTING_PREFIXES else None
+
+    def ran(self) -> tuple[str | None, str | None]:
+        model = getattr(self.adapter, "model_used", None)
+        effort = getattr(self.adapter, "effort_used", None)
+        return model or self.model_asked, effort or self.effort_asked
+
     def model_fields(self) -> dict:
-        used = getattr(self.adapter, "model_used", None) if self.adapter is not None else None
-        return {"model_used": used or self.model_asked, "routing": self.routing}
+        model, effort = self.ran()
+        return {"model_used": model, "effort_used": effort, "routing": self.routing}
 
     def group_of(self, adapter) -> int | None:
         try:
@@ -737,6 +750,7 @@ class Agent:
                     await self.note_agent(pid)
                     self.group_noted = True
             session_id = adapter.session_id
-            if session_id and session_id != self.session_reported and run.state == "running":
-                self.session_reported = session_id
+            new_session = bool(session_id) and session_id != self.session_reported
+            if run.state == "running" and (new_session or self.ran() != self.ran_reported):
+                self.session_reported, self.ran_reported = session_id or self.session_reported, self.ran()
                 run.spawn(run.reports.report_running(("running",)))

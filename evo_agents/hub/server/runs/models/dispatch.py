@@ -299,6 +299,9 @@ class Run(RunPlacement):
     model_used: str | None = Field(
         None, description="the model its runtime ran it on, as its worker reported it; null until then, or not said"
     )
+    effort_used: str | None = Field(
+        None, description="the reasoning effort it ran at, such as high; null until its worker reports it, or not said"
+    )
     routing: RoutingRecord | None = Field(
         None, description="what the routing by difficulty did; null for a run it did not rate"
     )

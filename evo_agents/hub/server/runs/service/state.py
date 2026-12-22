@@ -46,6 +46,7 @@ MOVE_COLUMNS |= {
     "usage",
     "failure_cause",
     "model_used",
+    "effort_used",
     "routing",
     "proofs",
     "cancel_reason",

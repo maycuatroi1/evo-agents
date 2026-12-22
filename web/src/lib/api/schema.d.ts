@@ -38985,6 +38985,11 @@ export interface components {
              */
             model_used?: string | null;
             /**
+             * Effort Used
+             * @description the reasoning effort it ran at, as its worker reported it
+             */
+            effort_used?: string | null;
+            /**
              * Steps Total
              * @description the steps of a plan run's plan; null for a run of one step
              */
@@ -47988,6 +47993,11 @@ export interface components {
              * @description the model its runtime ran it on, as its worker reported it; null until then, or not said
              */
             model_used?: string | null;
+            /**
+             * Effort Used
+             * @description the reasoning effort it ran at, such as high; null until its worker reports it, or not said
+             */
+            effort_used?: string | null;
             /** @description what the routing by difficulty did; null for a run it did not rate */
             routing?: components["schemas"]["RoutingRecord"] | null;
             /**
@@ -53796,6 +53806,11 @@ export interface components {
              * @description the model the run's runtime runs it on
              */
             model_used?: string | null;
+            /**
+             * Effort Used
+             * @description the reasoning effort the run's runtime runs it at
+             */
+            effort_used?: string | null;
             /** @description what the routing by difficulty did, for a run it rated */
             routing?: components["schemas"]["RoutingRecord"] | null;
             /**

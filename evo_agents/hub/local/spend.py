@@ -58,7 +58,7 @@ def _parts(project_id: int, session_id: str):
 def bodies_of(store, session_id: str, files: dict[str, list], scratch: Path | None) -> list[dict]:
     reader = local_usage.UsageReader(session_id)
     for file, parts in files.items():
-        key = "main" if file == local.MAIN else Path(file).name
+        key = local_usage.MAIN if file == local.MAIN else Path(file).name
         for _, line in facet_job.file_lines(store, parts, scratch):
             reader.line(key, line)
     return reader.done()
@@ -80,7 +80,8 @@ async def _read(engine: AsyncEngine, store, run, scratch: Path | None) -> None:
         if bodies is not None:
             reports = run_spend.reports_of("claude-code", [("usage_update", body) for body in bodies], "", "")
             await spend_store.write(conn, run.id, reports)
-        await conn.execute(update(r).values(spend_transcripts=run.fingerprint).where(r.c.id == run.id))
+        ran = run_spend.ran_locally(bodies or [])
+        await conn.execute(update(r).values(spend_transcripts=run.fingerprint, **ran).where(r.c.id == run.id))
 
 
 async def local_spend(

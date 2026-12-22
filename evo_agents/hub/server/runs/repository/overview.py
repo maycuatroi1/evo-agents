@@ -148,6 +148,7 @@ def _run_rows(visible, states: tuple[str, ...], order: tuple, limit: int):
             runs_.c.runtime,
             runs_.c.model,
             runs_.c.model_used,
+            runs_.c.effort_used,
             steps_total,
             steps_done,
             runs_.c.run_seconds,

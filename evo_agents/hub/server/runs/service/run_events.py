@@ -14,6 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
 from evo_agents.hub import chat_runs, spend_store
 from evo_agents.hub.runs import core as runs
+from evo_agents.hub.runs import spend as run_spend
 from evo_agents.hub.server import audit
 from evo_agents.hub.server.agent_accounts.service.mask import masked, run_values
 from evo_agents.hub.server.attachments.service import messages as attachment_store
@@ -125,6 +126,9 @@ async def store_events(
         await record_tools(conn, run_id)
     if any(event.kind == "usage_update" for event in fresh):
         await spend_store.record_safely(conn, run_id)
+        ran = run_spend.ran_locally([event.body for event in fresh if event.kind == "usage_update"])
+        if ran:
+            await repository.set_run(conn, run_id, ran)
     if any(event.kind == "system" and chat_runs.SETUP_FIELD in event.body for event in fresh):
         await wake_run_chat(conn, run_id)
     elif any(event.kind == "tool_call" for event in fresh) and _call_wake_due(run_id, time.monotonic()):

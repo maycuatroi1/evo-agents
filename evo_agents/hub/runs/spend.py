@@ -7,6 +7,8 @@ import re
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 
+from evo_agents.hub.runs import core as runs
+
 TOKENS = ("input", "output", "cache_read", "cache_write")
 PARTS = ("cache_write_1h", "reasoning")
 FIGURES = (*TOKENS, *PARTS)
@@ -254,6 +256,17 @@ def usage_report(runtime: str | None, usage, session: str, model: str) -> Report
     else:
         body = {"usage": {}, "cost": usage.get("cost")}
     return report_of(runtime, body, session, model)
+
+
+def ran_locally(bodies: Iterable[object]) -> dict[str, str]:
+    said = [body for body in map(_map, bodies) if body.get("source") == "local" and model_key(body.get("model"))]
+    if not said:
+        return {}
+    model, effort = model_key(said[-1]["model"]), said[-1].get("effort")
+    found = {"model_used": model} if len(model) <= runs.MAX_MODEL_CHARS else {}
+    if isinstance(effort, str) and re.fullmatch(runs.EFFORT_NAME, effort):
+        found["effort_used"] = effort
+    return found
 
 
 def init_model(body) -> str | None:

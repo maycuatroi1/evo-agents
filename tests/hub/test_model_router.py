@@ -80,7 +80,8 @@ def test_model_router_reports_record_the_difficulty_its_cost_and_the_model_used(
     put_policy(client, hub, ON)
     run = dispatched(client, hub["owner"], [2])[0]
     claim(client, worker)
-    moved(client, worker, run["id"], "running", model_used="claude-opus-5-5", routing=ROUTED)
+    moved(client, worker, run["id"], "running", model_used="claude-opus-5-5", effort_used="high", routing=ROUTED)
+    assert of_run(hub_db, run["id"], "effort_used") == [("high",)]
     [(used, kept)] = of_run(hub_db, run["id"], "model_used", "routing")
     assert used == "claude-opus-5-5" and ROUTED.items() <= kept.items()
     assert (kept["source"], kept["strategy"]) == ("rule", "surplus-first"), "the report keeps what the hub rated"

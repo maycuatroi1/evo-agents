@@ -190,6 +190,7 @@ class Adapter(abc.ABC):
     subscription_curator: ClassVar[bool] = False
     serves_over_port: ClassVar[bool] = False
     model_used: str | None = None
+    effort_used: str | None = None
 
     @classmethod
     def detect(cls) -> Detection:
