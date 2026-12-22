@@ -7867,7 +7867,10 @@
         "loadFailed": "Couldn't read the crew from the hub.",
         "retry": "Try again",
         "stale": "Showing the crew as last read; the hub did not answer the latest read.",
-        "lastRead": "As last read"
+        "lastRead": "As last read",
+        "neededThen": "Needed a person at the last read",
+        "neededAtRead": "The last read, {ago}, needed a person. This may have changed.",
+        "reread": "Read again"
       },
       "routing": {
         "title": "Token strategy",

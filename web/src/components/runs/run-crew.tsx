@@ -3,7 +3,7 @@
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
-import { useId } from "react";
+import { useEffect, useId, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { isApiError } from "@/lib/api/errors";
@@ -22,6 +22,18 @@ import { CircleAlert, CircleCheck, RotateCw, WifiOff } from "lucide-react";
 import { type CrewAsked, type CrewRun, crewOrder, hasCrew } from "./crew-model";
 import { type Run } from "./queries";
 
+const CREW_FRESH_MS = 15_000;
+
+function useAged(updatedAt: number): boolean {
+  const [agedAt, setAgedAt] = useState(0);
+  useEffect(() => {
+    if (updatedAt === 0) return;
+    const timer = setTimeout(() => setAgedAt(updatedAt), Math.max(0, updatedAt + CREW_FRESH_MS - Date.now()) + 1);
+    return () => clearTimeout(timer);
+  }, [updatedAt]);
+  return updatedAt !== 0 && agedAt === updatedAt;
+}
+
 export function RunCrew({ run }: { run: Pick<Run, "project" | "id"> }) {
   const t = useTranslations("runs.detail.crew");
   const id = useId();
@@ -29,9 +41,10 @@ export function RunCrew({ run }: { run: Pick<Run, "project" | "id"> }) {
     queryKey: ["projects", run.project, "runs", run.id, "crew"] as const,
     queryFn: ({ signal }) =>
       call(browserApi().GET("/v1/projects/{project}/runs/{run_id}/crew", { params: { path: { project: run.project, run_id: run.id } }, signal })),
-    staleTime: 15_000,
+    staleTime: CREW_FRESH_MS,
     retry: false,
   });
+  const aged = useAged(found.dataUpdatedAt);
   const denied = found.isError && isApiError(found.error) && ["unauthorized", "forbidden", "not_found"].includes(found.error.kind);
   if (denied) return null;
   const crew = found.data;
@@ -55,6 +68,8 @@ export function RunCrew({ run }: { run: Pick<Run, "project" | "id"> }) {
   if (!crew || !hasCrew(crew)) return null;
   const asked = crewOrder(crew.asked);
   const trace = crew.trace;
+  const historical = !stale && aged && (crew.asked_by?.needs_person === true || asked.some((row) => row.needs_person));
+  const readAt = new Date(found.dataUpdatedAt).toISOString();
   return (
     <Frame id={id} title={t("title")} stale={stale}>
       {stale ? (
@@ -67,15 +82,25 @@ export function RunCrew({ run }: { run: Pick<Run, "project" | "id"> }) {
           </Button>
         </p>
       ) : null}
+      {historical ? (
+        <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground" role="status" data-testid="run-crew-historical">
+          <CircleAlert className="size-3.5 shrink-0" aria-hidden="true" />
+          <span className="min-w-0 flex-1">{t.rich("neededAtRead", { ago: () => <Ago value={readAt} never="" /> })}</span>
+          <Button type="button" variant="ghost" size="sm" className="h-7" disabled={found.isFetching} onClick={() => void found.refetch()} data-testid="run-crew-reread">
+            <RotateCw aria-hidden="true" />
+            {t("reread")}
+          </Button>
+        </p>
+      ) : null}
         {crew.asked_by ? (
           <Part title={t("askedBy")} testId="run-crew-asked-by">
-            <Row row={crew.asked_by} stale={stale} />
+            <Row row={crew.asked_by} stale={stale} historical={historical} />
           </Part>
         ) : null}
         {asked.length > 0 ? (
           <Part title={t("asked")} testId="run-crew-asked">
             {asked.map((row) => (
-              <Row key={row.run_id} row={row} outcome={row} stale={stale} />
+              <Row key={row.run_id} row={row} outcome={row} stale={stale} historical={historical} />
             ))}
           </Part>
         ) : null}
@@ -138,15 +163,17 @@ function Part({ title, testId, children }: { title: string; testId: string; chil
   );
 }
 
-function Row({ row, outcome = null, stale = false }: { row: CrewRun; outcome?: CrewAsked | null; stale?: boolean }) {
+function Row({ row, outcome = null, stale = false, historical = false }: { row: CrewRun; outcome?: CrewAsked | null; stale?: boolean; historical?: boolean }) {
   const t = useTranslations("runs.detail.crew");
   const look = STATUS_LOOKS.run[row.state as RunStatus] ?? STATUS_LOOKS.run.queued;
-  const tone = row.needs_person && !stale ? "attention" : look.tone;
+  const past = row.needs_person && historical;
+  const current = row.needs_person && !stale && !historical;
+  const tone = current ? "attention" : look.tone;
   return (
     <li className="flex min-w-0 flex-col gap-1 py-2 first:pt-0 last:pb-0" data-testid="run-crew-row" data-run={row.run_id} data-state={row.state}>
       <div className="flex min-w-0 items-center gap-2 text-[13px] leading-[18px]">
         <span className={cn("inline-flex size-2 shrink-0 rounded-full bg-current", stale ? "opacity-40" : TONE_TEXT[tone])} aria-hidden="true" />
-        <span className="sr-only">{stale ? t("lastRead") : t("state", { state: row.needs_person ? t("needsPerson") : row.state })}</span>
+        <span className="sr-only">{stale ? t("lastRead") : past ? t("neededThen") : t("state", { state: row.needs_person ? t("needsPerson") : row.state })}</span>
         {row.agent ? <span className="shrink-0 font-mono text-xs text-foreground">@{row.agent}</span> : null}
         <span className="min-w-0 flex-1 truncate text-muted-foreground" title={row.goal ?? undefined}>
           {row.content_withheld ? t("withheld") : (row.goal ?? t("noGoal"))}
@@ -156,7 +183,8 @@ function Row({ row, outcome = null, stale = false }: { row: CrewRun; outcome?: C
         </span>
       </div>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-        {row.needs_person && !stale ? <StatusPill look={{ tone: "attention", icon: CircleAlert }} label={t("needsPerson")} /> : null}
+        {current ? <StatusPill look={{ tone: "attention", icon: CircleAlert }} label={t("needsPerson")} /> : null}
+        {past ? <StatusPill look={{ tone: "neutral", icon: CircleAlert }} label={t("neededThen")} /> : null}
         {outcome?.outcome ? (
           <StatusPill
             look={outcome.outcome === "met" ? { tone: "success", icon: CircleCheck } : { tone: "attention", icon: CircleAlert }}
