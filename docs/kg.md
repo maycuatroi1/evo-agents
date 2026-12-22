@@ -539,8 +539,8 @@ the build's in-RAM snapshot (`SnapshotView.search`: `evo_agents/kg/snapshot/text
   or among the seeds of `kg_context` (`search.through_entities`): an entity the query matches puts up to three
   documents that mention it, through edges and nodes the sink may see, at its rank (those the search ranked itself
   first; the others by the edge's confidence, only when 20 or fewer mention it), and the entities come after every
-  other result. Such a document names the entity on its line (` entity Name` in kg_search, `seed [id] for entity id`
-  in kg_context; `entities`, document id to entity ids, in both structured results). A graph without the entities
+  other result. Such a document names the entity on its line (` entity Name` in kg_search, its first three distinct
+  names then `and N more`; `seed [id] for entity id` in kg_context; `entities`, document id to entity ids, in both structured results). A graph without the entities
   step ranks as before.
 - `matched` in the structured result counts the query's words each result `kg_search` found by its words holds whole in
   its name, path or body, and a query of two words or more whose results hold none of them all says so in the header

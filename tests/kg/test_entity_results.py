@@ -151,3 +151,11 @@ def test_entity_words_keeps_an_unranked_source_only_when_it_holds_a_query_word()
     ranked = [{"id": "entity:Place:paris"}, {"id": "doc:without"}]
     on, _ = search.through_entities(Graph(), ranked, Visibility.everything(), False, "quasar", True)
     assert [n["id"] for n in on] == ["doc:without", "doc:with", "entity:Place:paris"]
+
+
+def test_a_result_line_names_three_distinct_entities_and_counts_the_rest():
+    from evo_agents.kg.serve.search import entity_names
+
+    assert entity_names(["Hub", "Hub", "Postgres"]) == "Hub, Postgres"
+    names = ["Hub", "Hub", "Postgres", "Curator", "Spend cap", "Fastlane"]
+    assert entity_names(names) == "Hub, Postgres, Curator and 2 more"
