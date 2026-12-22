@@ -44,6 +44,15 @@ PROOFS_PROMPT = (
     "string for each criterion, and end your turn."
 )
 
+REBASE_PROMPT = (
+    "The worker could not push your work: {error}. {branch} on origin now holds commits other runs of the plan pushed "
+    "while you worked, and its tip {onto} is in your worktree. Rebase your commits onto it (`git rebase {onto}`) and "
+    "resolve each conflict keeping what both sides meant. Do not merge generated files by hand (migration journals "
+    "and snapshots, lockfiles): take the version of {onto}, then run the project's own generator again, so a "
+    "migration you added comes after the ones {branch} has. Commit, and end your turn: the worker runs the step's "
+    "verify again and pushes once more."
+)
+
 
 class StepRun(RunKind):
     traits = run_kinds.KINDS["step"]
@@ -95,16 +104,8 @@ class StepRun(RunKind):
         session_id = await self.run_agent(cls)
         commands = await self.read_result(cls, session_id)
         await run.reports.report("verifying")
-        run.check()
-        await venv.refresh(run)
-        run.check()
-        run.verify = await verify.run_verify(run, commands)
-        failure = verify_failure(run.verify, run.worktree)
-        if failure is not None:
-            error, cause = failure
-            raise RunFailed(error, verify=run.verify, usage=run.outcome.usage if run.outcome else None, cause=cause)
-        run.check()
-        commit_sha, diffstat = await self.commit_and_push(commands)
+        await self.verify(commands)
+        commit_sha, diffstat = await self.push_or_rebase(cls, session_id, commands)
         await run.reports.end(
             final_state(run.approval),
             commit_sha=commit_sha,
@@ -114,6 +115,44 @@ class StepRun(RunKind):
             proofs=run.proofs,
             usage=run.outcome.usage if run.outcome else None,
         )
+
+    async def verify(self, commands: list[str]) -> None:
+        run = self.run
+        run.check()
+        await venv.refresh(run)
+        run.check()
+        run.verify = await verify.run_verify(run, commands)
+        failure = verify_failure(run.verify, run.worktree)
+        if failure is not None:
+            error, cause = failure
+            raise RunFailed(error, verify=run.verify, usage=run.outcome.usage if run.outcome else None, cause=cause)
+        run.check()
+
+    async def push_or_rebase(self, cls, session_id: str | None, commands: list[str]) -> tuple[str, dict]:
+        run = self.run
+        try:
+            return await self.commit_and_push(commands)
+        except gitops.PushConflict as exc:
+            if not session_id or run.spec.get("environment"):
+                raise RunFailed(f"{exc}", verify=run.verify, cause="push_conflict") from None
+            conflict = exc
+        run.note(
+            f"{conflict}. The agent goes on in its session once to rebase its work onto {conflict.onto[:12]}.",
+            side_branch=conflict.side_branch,
+            onto=conflict.onto,
+        )
+        prompt = REBASE_PROMPT.format(error=conflict, branch=conflict.branch, onto=conflict.onto)
+        first = run.outcome.usage
+        run.outcome, _ = await run.agent.turns(cls, prompt, session_id, terminal_first=False)
+        run.outcome = replace(run.outcome, usage=session_usage([first, run.outcome.usage]))
+        self.check_completed()
+        run.check()
+        commands = await self.read_result(cls, session_id)
+        await self.verify(commands)
+        try:
+            return await self.commit_and_push(commands)
+        except gitops.PushConflict as exc:
+            raise RunFailed(f"{exc}", verify=run.verify, cause="push_conflict") from None
 
     def claimed_verify(self) -> list[tuple[str | None, str]]:
         key = self.run.spec.get("step_key")
@@ -324,8 +363,8 @@ class StepRun(RunKind):
             pushed = await run.credentials.with_renewal(run.repo, pushed_branch)
         except gitops.PushRefused as exc:
             raise RunFailed(str(exc), verify=run.verify) from None
-        except gitops.PushConflict as exc:
-            raise RunFailed(f"{exc}", verify=run.verify, cause="push_conflict") from None
+        except gitops.PushConflict:
+            raise
         except gitops.GitError as exc:
             raise RunFailed(
                 f"git push to {run.branch} on origin failed: {exc}", verify=run.verify, cause=push_cause(exc)
