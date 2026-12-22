@@ -9,6 +9,7 @@ from evo_agents.hub.cli import sandbox as sandboxed
 from evo_agents.hub.cli.base import HubCommand, HubContext, HubRoutes, when
 from evo_agents.hub.cli.network import NETWORK
 from evo_agents.hub.cli.project_copy import ProjectCopy
+from evo_agents.hub.cli.project_setup import ProjectSetup
 from evo_agents.hub.client import HubError
 
 PROJECT_KEYS = (
@@ -225,6 +226,7 @@ PROJECT = Group(
         ProjectArchive(),
         ProjectUnarchive(),
         ProjectSandbox(),
+        ProjectSetup(),
         ProjectCopy(),
         NETWORK,
     ],
