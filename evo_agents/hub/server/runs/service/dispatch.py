@@ -14,6 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 from evo_agents.hub import author
 from evo_agents.hub.credentials.core import dispatch_credential
 from evo_agents.hub.plans.core import PlanProblem, step_index, step_key
+from evo_agents.hub.redact import redact
 from evo_agents.hub.runs import core as runs
 from evo_agents.hub.server import audit
 from evo_agents.hub.server.agents.service import placement as agent_placement
@@ -335,6 +336,8 @@ async def insert_run(conn: AsyncConnection, values: dict, who: run_autonomy.For 
     run_access_rules.refuse_new_run()
     await project_archive.refuse_archived(conn, values["project_id"])
     await _refuse_active_plan_run(conn, values)
+    if values.get("title"):
+        values = {**values, "title": redact(values["title"])}
     r = tables.runs
     if "profile_id" not in values:
         default = await ensure_default(conn, values["project_id"])

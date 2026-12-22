@@ -359,6 +359,13 @@ def test_task_dispatch_queues_a_task_run_under_run_as_with_what_is_left_of_the_c
     assert "budget" not in shown and "request" not in shown
 
 
+def test_task_dispatch_stores_a_secret_in_its_title_masked(client, hub, hub_db):
+    enabled(client, hub["owner"], daily_usd=5)
+    key = plugin_key(client, hub["plugin_id"])
+    run_id = handed(client, key, title="Log in with NORTHWIND_PASSWORD=Zq8xT27vPq")["run_id"]
+    assert of_run(hub_db, run_id, "title") == [("Log in with NORTHWIND_PASSWORD=***",)]
+
+
 def test_task_dispatch_goes_only_to_a_node_of_the_agents_pool_with_its_prompt(client, hub, hub_db):
     enabled(client, hub["owner"])
     studio = chat_worker(client, hub["owner"], "studio", checkouts=ONE_REPO, pool=PROJECT)

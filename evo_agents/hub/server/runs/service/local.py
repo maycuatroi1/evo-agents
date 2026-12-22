@@ -12,6 +12,7 @@ from sqlalchemy import func
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
 from evo_agents.hub.plans.core import PlanProblem, step_index
+from evo_agents.hub.redact import redact
 from evo_agents.hub.runs import core as runs
 from evo_agents.hub.server import audit
 from evo_agents.hub.server.base.unit_of_work import UnitOfWork
@@ -94,7 +95,7 @@ async def _register(
     conn: AsyncConnection, user: Principal, access: ProjectAccess, session_id: str, body: LocalRegister
 ):
     await project_archive.refuse_archived(conn, access.project_id, "it takes no local run of a session")
-    title = body.title or runs.clip(f"{body.machine}: {body.cwd}", MAX_TITLE_CHARS)
+    title = redact(body.title or runs.clip(f"{body.machine}: {body.cwd}", MAX_TITLE_CHARS))
     fields = {
         "machine": body.machine,
         "cwd": body.cwd,
@@ -110,7 +111,7 @@ async def _register(
         raise HTTPException(403, f"session {session_id} is registered by another member of project {access.name}")
     values = {**fields, "last_activity_at": func.now()}
     if body.title is not None:
-        values["title"] = body.title
+        values["title"] = redact(body.title)
     if found.state == "ended":
         values |= {"state": "running", "finished_at": None}
     await repository.set_run(conn, found.id, values)
@@ -170,7 +171,7 @@ async def report_state(engine: AsyncEngine, user: Principal, project: str, run_i
             )
         values: dict = {"last_activity_at": func.now()}
         if body.title is not None:
-            values["title"] = body.title
+            values["title"] = redact(body.title)
         if body.plan_id is not None:
             revision, key = await _plan_of(conn, access, body.plan_id, body.step_key)
             kept = row.step_key if row.plan_id == body.plan_id else None
