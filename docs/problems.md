@@ -183,6 +183,21 @@ is more evidence, which `evidence_count` counts, and not a fix that failed to ho
 `problem show`, the tools `problem_list` and `problem_show`, the Problems page (a mark beside the status) and a
 problem's page (a banner). At `?revision=`, an older revision answers it for that revision's close.
 
+A revision and a line of a problem take their time when their write takes the project's problem lock, which every
+write of either holds until it commits: a line written after a close counts even when its request began first, a line
+written before does not, and a line written with the close, in one proposal, does not.
+
+No revision is ever taken back, so a reopen made by mistake is undone by closing the problem again:
+
+```sh
+evo-agents hub problem close P-1 --status solved --reason "the depot delivers on Sundays" --project northwind
+evo-agents hub problem show P-1 --revision 3 --project northwind   # the solved revision before the reopen
+```
+
+That close is a new one: `seen_again` counts from it, and the lines it reported before the reopen no longer show there.
+They stay in `problem_evidence` and `GET .../evidence`, and the solved revision before the reopen still reports them at
+`?revision=` (`problem show --revision N`).
+
 ## Intake
 
 An intake (I-1, I-2, ...) is one reading of vague context, such as a chat, a mail thread or a folder, by the session of

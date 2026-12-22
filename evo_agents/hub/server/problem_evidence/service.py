@@ -92,7 +92,7 @@ async def add_lines(
     codes = []
     for at, line in enumerate(lines, start=first + 1):
         values = {**line.model_dump(), "problem_id": problem_id, "number": at, "added_by": user.user_id}
-        await STORE.insert(conn, {**values, "proposal_id": proposal_id})
+        await STORE.insert(conn, {**values, "proposal_id": proposal_id, "created_at": project_problems.locked_at()})
         codes.append(problems.evidence_code(at))
     if codes:
         via = f" proposal={proposal_id}" if proposal_id is not None else ""

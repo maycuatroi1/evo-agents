@@ -17,6 +17,9 @@ needs_pg = pytest.mark.skipif(not pg.DSN, reason=pg.SKIP_REASON)
 START = datetime(2026, 12, 1, tzinfo=UTC)
 
 if pg.DSN:
+    from evo_agents.hub.server.base.unit_of_work import UnitOfWork
+    from evo_agents.hub.server.problem_evidence import ProblemEvidenceWrite, add_lines
+    from evo_agents.hub.server.problems import service as problem_service
     from tests.hub.test_autonomy_policy import GRANTS, _registered, hub  # noqa: F401 (hub is a fixture)
     from tests.hub.test_plans import PROJECT
 
@@ -137,3 +140,71 @@ def test_a_solved_problem_reports_the_evidence_added_after_its_newest_close(hub,
     assert _put(hub, "owner", "P-3", {**NIGHT, "statement": "Search misses old names"}).status_code == 200
     add("P-3", "hub://northwind/chats/5")
     assert seen("P-3") is None
+
+
+def _add(hub, ref: str, uri: str):
+    posted = hub.client.post(
+        f"/v1/projects/{PROJECT}/problems/{ref}/evidence",
+        json={**LINE, "source_uri": uri},
+        headers=hub.headers["owner"],
+    )
+    assert posted.status_code == 201, posted.text
+    return posted.json()["code"]
+
+
+@needs_pg
+def test_a_line_whose_transaction_began_before_a_close_but_was_written_after_it_counts(hub, hub_db, monkeypatch):
+    assert _put(hub, "owner", "P-1", NIGHT).status_code == 200
+    writer = problem_service.writer
+
+    async def close_meanwhile(conn, user, project):
+        access = await writer(conn, user, project)
+        async with UnitOfWork(conn.engine) as other:
+            held = await problem_service.one(other, access, "P-1")
+            closed = problem_service.closing(held, "solved", "plans start at night", None, None)
+            await problem_service.write(other, user, access, "P-1", closed)
+        return access
+
+    monkeypatch.setattr(problem_service, "writer", close_meanwhile)
+    code = _add(hub, "P-1", "hub://northwind/chats/2")
+    shown = _get(hub, "reader", "/P-1")
+    assert shown["status"] == "solved"
+    assert (shown["seen_again"]["count"], shown["seen_again"]["first"]) == (1, code)
+
+
+@needs_pg
+def test_a_line_written_before_a_close_whose_transaction_began_earlier_does_not_count(hub, hub_db, monkeypatch):
+    assert _put(hub, "owner", "P-1", NIGHT).status_code == 200
+    write = problem_service.write
+
+    async def add_meanwhile(conn, user, access, ref, body):
+        async with UnitOfWork(conn.engine) as other:
+            await problem_service.lock(other, access.project_id)
+            held = await problem_service.one(other, access, ref)
+            line = ProblemEvidenceWrite(**{**LINE, "source_uri": "hub://northwind/chats/2"})
+            await add_lines(other, user, access, held.id, [line])
+        return await write(conn, user, access, ref, body)
+
+    monkeypatch.setattr(problem_service, "write", add_meanwhile)
+    closed = _close(hub, "owner", "P-1", {"status": "solved", "reason": "plans start at night"})
+    assert closed.status_code == 200, closed.text
+    shown = _get(hub, "reader", "/P-1")
+    assert (shown["status"], shown["evidence_count"], shown["seen_again"]) == ("solved", 1, None)
+
+
+@needs_pg
+def test_a_line_written_in_the_transaction_of_the_close_does_not_count(hub, hub_db, monkeypatch):
+    assert _put(hub, "owner", "P-1", NIGHT).status_code == 200
+    write = problem_service.write
+
+    async def add_with_it(conn, user, access, ref, body):
+        written = await write(conn, user, access, ref, body)
+        held = await problem_service.one(conn, access, ref)
+        line = ProblemEvidenceWrite(**{**LINE, "source_uri": "hub://northwind/chats/2"})
+        await add_lines(conn, user, access, held.id, [line])
+        return written
+
+    monkeypatch.setattr(problem_service, "write", add_with_it)
+    assert _close(hub, "owner", "P-1", {"status": "solved", "reason": "plans start at night"}).status_code == 200
+    shown = _get(hub, "reader", "/P-1")
+    assert (shown["status"], shown["evidence_count"], shown["seen_again"]) == ("solved", 1, None)

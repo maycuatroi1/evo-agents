@@ -40,6 +40,7 @@ WRITERS = ProjectScope("writer", NOUN)
 
 found = STORE.found
 lock = STORE.lock
+locked_at = repository.locked_at
 next_code = STORE.next_code
 refusal = WRITERS.refusal
 reader = READERS.check
