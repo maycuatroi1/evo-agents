@@ -256,6 +256,14 @@ it, "the GitHub App is not installed on owner/repo", "LOGIN cannot push to owner
 App configured, GitHub failing. Without
 `EVO_HUB_SECRETS_KEY` nothing is leased and every repo is missing with that reason.
 
+To learn of a gap before a run fails on it, `evo-agents hub project repo-access PROJECT` (`GET
+/v1/projects/{project}/repo-access`, for anyone who sees the project) asks GitHub as a lease would, for each repo of
+the project and your login: `covered`, `missing` (the App is not installed on it), `permission` (the App lacks a
+permission a run asks, its installation is suspended, or you cannot push there), `unknown` (GitHub did not answer;
+never read as missing), `not_github` or `no_app`, with the reason a run would be told. It leases, records and audits
+nothing, and revokes at once each token GitHub makes for it. `evo-agents hub project register` runs the same check
+after it registers and prints a `note:` for each repo that is not covered; the registration stands either way.
+
 A **run of the Curator** gets less, and from elsewhere (`changes.curator_policy`): a review run, a judge run, and any
 run of a plan the Curator made (its Builder). Its GitHub token comes from the Curator's own App, evo-agents-curator
 (`EVO_HUB_CURATOR_APP_ID`, `EVO_HUB_CURATOR_APP_PRIVATE_KEY`), never from the workers' App: the ruleset of each repo's

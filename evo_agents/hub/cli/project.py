@@ -4,11 +4,12 @@ from __future__ import annotations
 
 from urllib.parse import quote
 
-from evo_agents.clikit import Arg, Group, Result, Table, Text, returns_array, returns_object
+from evo_agents.clikit import Arg, Group, Result, Table, Text, Views, returns_array, returns_object
 from evo_agents.hub.cli import sandbox as sandboxed
 from evo_agents.hub.cli.base import HubCommand, HubContext, HubRoutes, when
 from evo_agents.hub.cli.network import NETWORK
 from evo_agents.hub.cli.project_copy import ProjectCopy
+from evo_agents.hub.client import HubError
 
 PROJECT_KEYS = (
     "name",
@@ -28,6 +29,9 @@ PROJECT_KEYS = (
     "sandboxed_by",
 )
 COLUMNS = ("PROJECT", "ROLE", "MAX LEVEL", "HUB SINK", "REPOS", "UPDATED (UTC)")
+ACCESS_COLUMNS = ("REPO", "GITHUB", "STATE", "WHY")
+ACCESS_GAPS = ("missing", "permission", "unknown")
+UNKNOWN_ACCESS = "GitHub did not answer, so the App's access is unknown"
 
 
 class Projects(HubRoutes):
@@ -49,6 +53,25 @@ class Projects(HubRoutes):
 
     def sandbox(self, project: str, off: bool) -> dict:
         return self.call("PUT", f"{self.one(project)}/sandbox", sandboxed.body(off))
+
+    def repo_access(self, project: str) -> dict:
+        return self.call("GET", f"{self.one(project)}/repo-access")
+
+
+def access_notes(check: dict) -> list[str]:
+    notes = [
+        f"note: {repo['repo']}: {UNKNOWN_ACCESS} ({repo['reason']})"
+        if repo["state"] == "unknown"
+        else f"note: {repo['repo']}: {repo['reason']}"
+        for repo in check["repos"]
+        if repo["state"] in ACCESS_GAPS
+    ]
+    no_app = next((repo["reason"] for repo in check["repos"] if repo["state"] == "no_app"), None)
+    if no_app:
+        notes.append(f"note: the GitHub repos of the project get no token of the hub's GitHub App: {no_app}")
+    if notes:
+        notes.append(f"Check again once fixed: `evo-agents hub project repo-access {check['project']}`.")
+    return notes
 
 
 def hub_sink(project: dict) -> str:
@@ -98,7 +121,29 @@ class ProjectRegister(HubCommand):
         warning = found.push_warning()
         if warning:
             lines.append(f"note: {warning}")
+        try:
+            lines += access_notes(Projects(ctx.hub).repo_access(project["name"]))
+        except HubError as exc:
+            lines.append(f"note: the GitHub App's access to the repos was not checked: {exc}")
         return Result(project, Text(*lines))
+
+
+class ProjectRepoAccess(HubCommand):
+    name = "repo-access"
+    help = (
+        "whether the hub's GitHub App gives your runs a token for each repo of a project: covered, missing, "
+        "permission, or unknown when GitHub does not answer"
+    )
+    arguments = (Arg("project", metavar="PROJECT", help="the project's name on the hub"),)
+    output = returns_object("project", "login", "repos", schema="RepoAccessCheck")
+
+    def run(self, ctx: HubContext) -> Result:
+        check = Projects(ctx.hub).repo_access(ctx.args.project)
+        rows = [(r["repo"], r["github"] or "-", r["state"], r["reason"] or "-") for r in check["repos"]]
+        head = Text(f"Repos of project {check['project']}, for runs of {check['login']}:")
+        notes = access_notes(check)
+        table = Table(ACCESS_COLUMNS, rows, "the project lists no repo")
+        return Result(check, Views(head, table, Text(notes[-1])) if notes else Views(head, table))
 
 
 class ProjectList(HubCommand):
@@ -173,5 +218,14 @@ PROJECT_LIST = ProjectList()
 PROJECT = Group(
     "project",
     "projects on the hub, registered from their harness",
-    [ProjectRegister(), PROJECT_LIST, ProjectArchive(), ProjectUnarchive(), ProjectSandbox(), ProjectCopy(), NETWORK],
+    [
+        ProjectRegister(),
+        PROJECT_LIST,
+        ProjectRepoAccess(),
+        ProjectArchive(),
+        ProjectUnarchive(),
+        ProjectSandbox(),
+        ProjectCopy(),
+        NETWORK,
+    ],
 )
