@@ -15,6 +15,7 @@ from evo_agents.hub.server.runs.models.limits import (
     MAX_STEP_EVIDENCE_CHARS,
     OBJECT_NAME,
     STEP_KEY_CHARS,
+    EffortName,
     ModelName,
     StepReportStatus,
     json_bytes,
@@ -98,6 +99,7 @@ class StateReport(BaseModel):
     )
     summary: str | None = Field(None, max_length=8000, description="the agent's summary, for the evidence")
     model_used: ModelName | None = Field(None, description="the model the run's runtime runs it on")
+    effort_used: EffortName | None = Field(None, description="the reasoning effort the run's runtime runs it at")
     routing: RoutingRecord | None = Field(None, description="what the routing by difficulty did, for a run it rated")
     proofs: list[StepProof] | None = Field(
         None,

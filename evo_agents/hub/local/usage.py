@@ -11,6 +11,7 @@ from evo_agents.hub.sessions import digest
 
 MAX_READ = 1 << 20
 MAX_SUBAGENTS = 50
+MAIN = "main"
 TOKEN_KEYS = {
     "input_tokens": "inputTokens",
     "output_tokens": "outputTokens",
@@ -77,12 +78,13 @@ class UsageReader:
         self.session_id = session_id
         self.last = last if last is not None else {}
         self.models: dict = {}
+        self.ran: dict = {}
         self.bodies: list[dict] = []
 
     def line(self, key: str, item) -> None:
         if not isinstance(item, dict):
             return
-        if item.get("type") == "cost-state" and key == "main":
+        if item.get("type") == "cost-state" and key == MAIN:
             state = _cost_state(item, self.session_id)
             if state is not None:
                 self._flush()
@@ -94,6 +96,9 @@ class UsageReader:
         model, message_id = message.get("model"), message.get("id")
         if not isinstance(model, str) or not model or model == digest.SYNTHETIC_MODEL:
             return
+        if key == MAIN:
+            effort = item.get("effort")
+            self.ran = {"model": model, **({"effort": effort} if isinstance(effort, str) and effort else {})}
         if message_id is not None and message_id == self.last.get(key):
             return
         self.last[key] = message_id
@@ -102,7 +107,8 @@ class UsageReader:
     def _flush(self) -> None:
         if self.models:
             kept = {name: {k: v for k, v in figures.items() if v} for name, figures in self.models.items()}
-            self.bodies.append({"source": "local", "scope": "delta", "session_id": self.session_id, "models": kept})
+            said = {"source": "local", "scope": "delta", "session_id": self.session_id, "models": kept}
+            self.bodies.append({**said, **self.ran})
             self.models = {}
 
     def done(self) -> list[dict]:
@@ -114,7 +120,7 @@ def usage_events(rec: dict, transcript: Path, session_id: str) -> list[tuple[str
     offsets = _dict(rec.get("usage_at"))
     reader = UsageReader(session_id, _dict(rec.get("usage_last")))
     for path in _files(transcript):
-        key = "main" if path == transcript else path.name
+        key = MAIN if path == transcript else path.name
         lines, offsets[key] = _new_lines(path, int(offsets.get(key) or 0))
         for line in lines:
             try:

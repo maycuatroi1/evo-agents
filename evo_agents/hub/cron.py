@@ -93,8 +93,12 @@ def check(expr: str, tz: str, kind: str) -> str:
 
 
 def next_fire(expr: str, tz: str, after: datetime | None = None) -> datetime:
-    after = (after or datetime.now(UTC)).astimezone(zone(tz))
-    return _cron(expr, after).get_next(datetime).astimezone(UTC)
+    where = zone(tz)
+    found = _cron(expr, (after or datetime.now(UTC)).astimezone(where))
+    while True:
+        at = found.get_next(datetime).astimezone(UTC)
+        if at.astimezone(where).fold == 0:
+            return at
 
 
 def fires_between(expr: str, tz: str, after: datetime, until: datetime) -> list[datetime]:

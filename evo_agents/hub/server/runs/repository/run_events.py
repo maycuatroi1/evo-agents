@@ -123,6 +123,11 @@ async def progress(conn: AsyncConnection, run_id: int):
     return (await conn.execute(select(r.c.state, r.c.event_seq).where(r.c.id == run_id))).one()
 
 
+async def set_run(conn: AsyncConnection, run_id: int, values: dict) -> None:
+    r = tables.runs
+    await conn.execute(update(r).values(**values).where(r.c.id == run_id))
+
+
 async def chat_ended(conn: AsyncConnection, run_id: int) -> bool:
     r = tables.runs
     query = select(r.c.finish_requested_at.is_not(None)).where(r.c.id == run_id)

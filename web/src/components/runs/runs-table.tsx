@@ -7,7 +7,7 @@ import { createContext, type ReactNode, useCallback, useContext, useId, useMemo,
 import type { DataListRow } from "@/components/data/data-list";
 import { CellMain, DataTable, dataTableColumns } from "@/components/data/data-table";
 import { Identifier, NAME_LINK, RunRef } from "@/components/data/identifier";
-import { ModelChip } from "@/components/data/model-chip";
+import { ModelCell, useModelText } from "@/components/data/model-chip";
 import { planHref, stepHref } from "@/components/plans/links";
 import { useRunLiveness } from "@/components/status/liveness";
 import { StatusBadge } from "@/components/status/status-badge";
@@ -33,7 +33,6 @@ const NARROW_HIDDEN: Record<RunsTableVariant, Record<string, string>> = {
   project: {
     worker: "hidden sm:table-cell",
     runtime: "hidden lg:table-cell",
-    model: "hidden xl:table-cell",
     started: "hidden md:table-cell",
     duration: "hidden sm:table-cell",
     attempt: "hidden xl:table-cell",
@@ -41,14 +40,12 @@ const NARROW_HIDDEN: Record<RunsTableVariant, Record<string, string>> = {
   step: {
     dispatcher: "hidden md:table-cell",
     runtime: "hidden 2xl:table-cell",
-    model: "hidden 2xl:table-cell",
     started: "hidden md:table-cell",
     duration: "hidden sm:table-cell",
     attempt: "hidden 2xl:table-cell",
   },
   worker: {
     runtime: "hidden lg:table-cell",
-    model: "hidden xl:table-cell",
     started: "hidden md:table-cell",
     duration: "hidden sm:table-cell",
     attempt: "hidden xl:table-cell",
@@ -56,9 +53,9 @@ const NARROW_HIDDEN: Record<RunsTableVariant, Record<string, string>> = {
 };
 
 const COLUMNS: Record<RunsTableVariant, string[]> = {
-  project: ["run", "step", "state", "cost", "worker", "runtime", "model", "started", "duration", "attempt"],
-  step: ["run", "state", "cost", "worker", "dispatcher", "runtime", "model", "started", "duration", "attempt"],
-  worker: ["run", "step", "state", "cost", "runtime", "model", "started", "duration", "attempt"],
+  project: ["run", "step", "state", "model", "cost", "worker", "runtime", "started", "duration", "attempt"],
+  step: ["run", "state", "model", "cost", "worker", "dispatcher", "runtime", "started", "duration", "attempt"],
+  worker: ["run", "step", "state", "model", "cost", "runtime", "started", "duration", "attempt"],
 };
 
 type SessionRow = { open: boolean; controls: string; onToggle: () => void } | null;
@@ -143,10 +140,12 @@ function WorkerCell({ run, viewer }: { run: Run; viewer: Viewer | null }) {
 
 function useMobileRun(variant: RunsTableVariant, grouped: boolean) {
   const t = useTranslations("runs");
+  const modelText = useModelText();
+  const withModel = (run: Run, line: string) => [modelText(run), line].filter(Boolean).join(", ");
   const sessionMobile = (run: Run): DataListRow => {
     const ended = run.state === "failed" || run.state === "lost" || run.state === "cancelled";
     const failure = ended && run.error ? run.error : null;
-    const detail = failure ?? t("session.mobileLine", { person: run.dispatched_by, agent: run.profile ?? run.project, count: run.session_turns ?? 1 });
+    const detail = failure ?? withModel(run, t("session.mobileLine", { person: run.dispatched_by, agent: run.profile ?? run.project, count: run.session_turns ?? 1 }));
     return {
       title: run.session_title ?? run.title ?? t("untitled"),
       href: runHref(run.project, run.id),
@@ -182,7 +181,7 @@ function useMobileRun(variant: RunsTableVariant, grouped: boolean) {
           : plan
           ? t(variant === "worker" ? "planLineProject" : "planLine", { project: run.project, plan: run.plan_id, repos: run.repos?.length ?? 0 })
           : t(variant === "worker" ? "stepLineProject" : "stepLine", { project: run.project, plan: run.plan_id, step: run.step_key ?? "" });
-    const detail = failure ?? where;
+    const detail = failure ?? withModel(run, where);
     return {
       title: variant === "step" ? t("mobile.runTitle", { id: run.id }) : plan && !local ? (run.title ?? run.plan_id) : (run.title ?? t("untitled")),
       href: runHref(run.project, run.id),
@@ -288,7 +287,7 @@ export function RunsTable({
     const model = helper.display({
       id: "model",
       header: () => t("columns.model"),
-      cell: (info) => <ModelChip run={info.row.original} />,
+      cell: (info) => <ModelCell run={info.row.original} />,
     });
     const started = helper.display({
       id: "started",

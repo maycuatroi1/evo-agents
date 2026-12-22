@@ -44,6 +44,7 @@ RUNTIME_HELP = (
     "422"
 )
 ModelName = Annotated[str, Field(min_length=1, max_length=runs.MAX_MODEL_CHARS, pattern=LINE)]
+EffortName = Annotated[str, Field(pattern=runs.EFFORT_NAME)]
 REFUSALS = {403: {"model": ErrorBody}, 404: {"model": ErrorBody}, 409: {"model": ErrorBody}}
 StepKey = Annotated[str, Path(min_length=1, max_length=STEP_KEY_CHARS, description="the step's id, or its order")]
 SHARED_OWNER = r"[A-Za-z0-9][A-Za-z0-9_-]{0,99}"

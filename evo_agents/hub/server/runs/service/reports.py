@@ -316,7 +316,7 @@ async def record_heartbeat(
     )
 
 
-SAME_COLUMNS = ("session_id", "commit_sha", "diffstat", "verify", "usage", "model_used", "routing")
+SAME_COLUMNS = ("session_id", "commit_sha", "diffstat", "verify", "usage", "model_used", "effort_used", "routing")
 
 
 def _waits_for(run_id: int):
@@ -334,6 +334,7 @@ def _reported_columns(body: StateReport) -> dict:
         "verify": [item.model_dump(exclude_none=True) for item in body.verify] if body.verify is not None else None,
         "usage": body.usage,
         "model_used": body.model_used,
+        "effort_used": body.effort_used,
         "routing": body.routing.model_dump() if body.routing is not None else None,
     }
     return {name: value for name, value in columns.items() if value is not None}

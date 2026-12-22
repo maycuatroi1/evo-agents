@@ -6,6 +6,7 @@ import { useFormatter, useTranslations } from "next-intl";
 import { type ReactNode, useId, useState } from "react";
 
 import { Identifier } from "@/components/data/identifier";
+import { useModelText } from "@/components/data/model-chip";
 import { useNow } from "@/components/kg/use-now";
 import { Badge } from "@/components/ui/badge";
 import { workerHref } from "@/components/workers/queries";
@@ -93,6 +94,7 @@ export function RunDetails({ run, viewer, more }: { run: Run; viewer: RunViewer 
   const tRun = useTranslations("runs");
   const tRuntime = useRuntimeName();
   const duration = useDuration();
+  const modelText = useModelText();
   const now = useNow(isActiveState(run.state));
   const timing = runTiming(run, now);
   const mayOpenWorker = viewer !== null && (viewer.admin || viewer.login === run.dispatched_by);
@@ -114,9 +116,9 @@ export function RunDetails({ run, viewer, more }: { run: Run; viewer: RunViewer 
             : run.requested_runtime === "any"
               ? t("runtimePicked", { runtime: tRuntime(run.runtime), mode: t(`mode.${run.mode}`) })
               : t("runtimeMode", { runtime: tRuntime(run.runtime), mode: t(`mode.${run.mode}`) })}
-          <span className="block font-mono text-xs text-muted-foreground" data-testid="run-model">
-            {run.model ?? t("modelDefault")}
-          </span>
+        </Fact>
+        <Fact label={t("model")} testId="run-model">
+          {modelText(run) ?? <span className="text-muted-foreground">{t("modelDefault")}</span>}
         </Fact>
         {run.kind === "plan" || run.kind === "review" || run.kind === "judge" || run.kind === "author" ? (
           <Fact label={t("repos")} testId="run-repos">

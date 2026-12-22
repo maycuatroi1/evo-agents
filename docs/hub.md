@@ -1831,7 +1831,7 @@ job's row locked, so two workers never handle the same job at once:
   or a restart fire each minute once.
 - When a pass records one or more minutes `missed`, the owner gets one `cron_missed` notice for the job and that pass,
   with the count. A pass that records none, such as a second pass over the same minute, sends none.
-- A wall-clock time that shows twice when daylight saving time ends fires the first time only. A time that the spring
+- A wall-clock time that shows twice when daylight saving time ends fires the first time only; the next fire a job or a proposal shows skips the second time too. A time that the spring
   change skips fires at the next minute that exists.
 - It then handles every fire that has no outcome yet, oldest first, "run now" presses included.
 
@@ -2873,7 +2873,7 @@ The hub keeps what it decided as the run's `routing` (the difficulty, `source`, 
 `escalated_from`, `gateway` and `quota`); the worker's reports keep it and add what the scorer did. A model `--model`
 names that the profile's allowlist leaves out is refused (422) as before, and the Judge of the merge queue and of the
 Curator keeps the model `evo_agents/hub/curator/judges.py` gives it. `run show --json` has the run's `routing`, and for every
-run `model_used`, the model its runtime used, also with routing off.
+run `model_used`, the model its runtime used, also with routing off, and `effort_used`, the reasoning effort it ran at.
 
 `run author` queues an author run (`POST /v1/projects/{project}/author-runs`): one run, on a node of the pool of its
 agent that has the project's harness checked out, whose agent writes an execution plan from REQUEST

@@ -178,6 +178,7 @@ RUNTIMES: tuple[str, ...] = get_args(Runtime)
 RUNTIME_NAME = "^(" + "|".join(("any", *RUNTIMES)) + r"|[a-z][a-z0-9-]{0,62}/[a-z][a-z0-9_-]{0,62})$"
 HUB_RUNTIME = "hub"
 MAX_MODEL_CHARS = 200
+EFFORT_NAME = r"^[a-z][a-z0-9_-]{0,31}$"
 MAX_RUNTIME_MODELS = 200
 MAX_RUNTIME_LOGINS = 50
 MAX_EVIDENCE_BYTES = 16 * 1024

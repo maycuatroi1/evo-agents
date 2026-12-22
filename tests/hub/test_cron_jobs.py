@@ -55,6 +55,44 @@ def test_the_next_fire_is_read_in_the_jobs_time_zone():
     assert cron.next_fire("0 9 * * *", "UTC", after) == datetime(2026, 11, 12, 9, 0, tzinfo=UTC)
 
 
+def _utc(*parts):
+    return datetime(*parts, tzinfo=UTC)
+
+
+@pytest.mark.parametrize(
+    ("expr", "tz", "after", "expected"),
+    [
+        ("30 1 * * *", "America/New_York", _utc(2026, 11, 1, 3, 0), _utc(2026, 11, 1, 5, 30)),
+        ("30 1 * * *", "America/New_York", _utc(2026, 11, 1, 5, 31), _utc(2026, 11, 2, 6, 30)),
+        ("30 1 * * *", "America/New_York", _utc(2026, 11, 1, 6, 0), _utc(2026, 11, 2, 6, 30)),
+        ("30 2 * * *", "Europe/Berlin", _utc(2026, 10, 24, 22, 0), _utc(2026, 10, 25, 0, 30)),
+        ("30 2 * * *", "Europe/Berlin", _utc(2026, 10, 25, 0, 30), _utc(2026, 10, 26, 1, 30)),
+        ("45 1 * * *", "Australia/Lord_Howe", _utc(2026, 4, 4, 14, 0), _utc(2026, 4, 4, 14, 45)),
+        ("45 1 * * *", "Australia/Lord_Howe", _utc(2026, 4, 4, 14, 46), _utc(2026, 4, 5, 15, 15)),
+        ("30 2 * * *", "America/New_York", _utc(2026, 3, 8, 6, 0), _utc(2026, 3, 8, 7, 0)),
+        ("0 9 * * *", "UTC", _utc(2026, 11, 1, 10, 0), _utc(2026, 11, 2, 9, 0)),
+        ("0 9 * * *", "Asia/Ho_Chi_Minh", _utc(2026, 11, 1, 10, 0), _utc(2026, 11, 2, 2, 0)),
+        ("30 1 2 11 *", "America/New_York", _utc(2026, 11, 2, 7, 0), _utc(2027, 11, 2, 5, 30)),
+    ],
+)
+def test_the_next_fire_is_the_first_of_the_fires_between_across_a_fall_back(expr, tz, after, expected):
+    assert cron.next_fire(expr, tz, after) == expected
+    assert cron.fires_between(expr, tz, after, after + timedelta(days=400))[0] == expected
+
+
+def test_the_next_fires_of_a_proposal_skip_the_repeated_hour(monkeypatch):
+    from evo_agents.hub.server.cron.service import offers
+
+    clock = _utc(2026, 10, 31, 6, 0)
+    monkeypatch.setattr(cron, "datetime", type("D", (datetime,), {"now": staticmethod(lambda tz=None: clock)}))
+    assert offers.next_fires("30 1 * * *", "America/New_York", 4) == [
+        _utc(2026, 11, 1, 5, 30),
+        _utc(2026, 11, 2, 6, 30),
+        _utc(2026, 11, 3, 6, 30),
+        _utc(2026, 11, 4, 6, 30),
+    ]
+
+
 class FakeHub:
     def __init__(self, held: dict | None):
         self.held, self.calls = held, []
