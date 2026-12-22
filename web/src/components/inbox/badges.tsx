@@ -137,6 +137,7 @@ export const NOTICE_LOOK: Record<NoticeKind, { icon: LucideIcon }> = {
   ops_paused: { icon: OctagonPause },
   ops_digest: { icon: ClipboardList },
   cron_paused: { icon: CirclePause },
+  cron_missed: { icon: CalendarX },
   run_admin_action: { icon: ShieldCheck },
   kg_build_halted: { icon: DatabaseZap },
   network_unreached: { icon: Unplug },

@@ -39,6 +39,7 @@ LOOK_BACK = timedelta(days=1)
 MAX_MISSED = 100
 BREAKER_FAILURES = 3
 PAUSED_NOTICE = "cron_paused"
+MISSED_NOTICE = "cron_missed"
 VIA = "machine"
 MISSED = "the hub was not firing jobs at this minute, and a later one is due or it is past the catch-up window"
 
@@ -118,9 +119,25 @@ async def _due(conn: AsyncConnection, job: cron_store.Job, now: datetime) -> int
         if fire is not None:
             await cron_store.settle_fire(conn, fire["id"], "missed", MISSED)
             missed += 1
+    if missed:
+        await _missed_notice(conn, job, missed)
     if latest is not None:
         await cron_store.add_fire(conn, job.id, latest)
     return missed
+
+
+async def _missed_notice(conn: AsyncConnection, job: cron_store.Job, missed: int) -> None:
+    fires = "fire" if missed == 1 else "fires"
+    await NOTIFIER.notify(
+        conn,
+        user_id=job.owner_id,
+        kind="notice",
+        notice_kind=MISSED_NOTICE,
+        project_id=job.project_id,
+        title=f"Cron job {job.name} of {job.project} missed {missed} {fires}",
+        body=f"The hub recorded {missed} {fires} of cron job {job.name} missed: {MISSED}.",
+        details={"project": job.project, "cron_job": job.name, "missed": missed},
+    )
 
 
 async def _owner_refusal(conn: AsyncConnection, job: cron_store.Job) -> str | None:
