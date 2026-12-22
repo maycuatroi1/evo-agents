@@ -23233,6 +23233,36 @@
         "schema": "Registered"
       }
     },
+    "hub project repo-access": {
+      "positionals": [
+        {
+          "name": "project",
+          "metavar": "PROJECT",
+          "value": "string",
+          "required": true,
+          "repeatable": false
+        }
+      ],
+      "options": [
+        {
+          "flags": [
+            "--json"
+          ],
+          "value": null,
+          "required": false,
+          "repeatable": false
+        }
+      ],
+      "json": {
+        "kind": "object",
+        "keys": [
+          "project",
+          "login",
+          "repos"
+        ],
+        "schema": "RepoAccessCheck"
+      }
+    },
     "hub project sandbox": {
       "positionals": [
         {
@@ -94664,6 +94694,70 @@
                 }
               },
               "description": "Conflict"
+            },
+            "422": {
+              "description": "Validation Error",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/HTTPValidationError"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "/v1/projects/{project}/repo-access": {
+        "get": {
+          "tags": [
+            "projects"
+          ],
+          "summary": "Check Repo Access",
+          "description": "Whether the hub's GitHub App would give a run of yours a token for each repo of the project, as a run's\nlease asks GitHub: the App installed on the repo with the permissions a run needs, and you able to push there.\nGitHub not answering reads as unknown, never as missing. It needs only to see the project, and it leases,\nrecords and audits nothing: each token GitHub makes for the check is revoked at once.",
+          "operationId": "check_repo_access_v1_projects__project__repo_access_get",
+          "parameters": [
+            {
+              "name": "project",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "pattern": "^[a-z0-9][a-z0-9-]{0,99}$",
+                "title": "Project"
+              }
+            }
+          ],
+          "responses": {
+            "200": {
+              "description": "Successful Response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/RepoAccessCheck"
+                  }
+                }
+              }
+            },
+            "401": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Unauthorized"
+            },
+            "404": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Not Found"
             },
             "422": {
               "description": "Validation Error",
@@ -197793,6 +197887,98 @@
             "name"
           ],
           "title": "Repo"
+        },
+        "RepoAccess": {
+          "properties": {
+            "repo": {
+              "type": "string",
+              "title": "Repo"
+            },
+            "origin": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Origin"
+            },
+            "github": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Github",
+              "description": "owner/name on GitHub; null when the origin is not a GitHub repository"
+            },
+            "state": {
+              "type": "string",
+              "enum": [
+                "covered",
+                "missing",
+                "permission",
+                "unknown",
+                "not_github",
+                "no_app"
+              ],
+              "title": "State",
+              "description": "covered: the App gives a run of yours a token for it; missing: the App is not installed on it; permission: the App lacks a permission there, its installation is suspended, or you cannot push to it; unknown: GitHub did not answer, ask again; not_github: no GitHub origin, the App plays no part; no_app: this hub has no GitHub App"
+            },
+            "reason": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Reason",
+              "description": "why it is not covered, as a run would be told; null when covered"
+            }
+          },
+          "type": "object",
+          "required": [
+            "repo",
+            "origin",
+            "github",
+            "state",
+            "reason"
+          ],
+          "title": "RepoAccess"
+        },
+        "RepoAccessCheck": {
+          "properties": {
+            "project": {
+              "type": "string",
+              "title": "Project"
+            },
+            "login": {
+              "type": "string",
+              "title": "Login",
+              "description": "whose push access was checked: the caller's"
+            },
+            "repos": {
+              "items": {
+                "$ref": "#/components/schemas/RepoAccess"
+              },
+              "type": "array",
+              "title": "Repos"
+            }
+          },
+          "type": "object",
+          "required": [
+            "project",
+            "login",
+            "repos"
+          ],
+          "title": "RepoAccessCheck"
         },
         "RepoCheck": {
           "properties": {

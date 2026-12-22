@@ -67,6 +67,7 @@ class InstallationToken:
 class AppTokens:
     tokens: list[InstallationToken]
     missing: dict[str, str]
+    unanswered: frozenset[str] = frozenset()
 
 
 @dataclass(frozen=True)
@@ -77,6 +78,10 @@ class Pusher:
 
 def not_installed(owner: str, repo: str) -> str:
     return f"the GitHub App is not installed on {owner}/{repo}"
+
+
+def no_longer_installed(account: str) -> str:
+    return f"the GitHub App is no longer installed on {account}"
 
 
 def cannot_push(login: str, owner: str, repo: str, why: str) -> str:
@@ -220,7 +225,7 @@ class GitHubApp(GitHubClient):
         if status in (403, 404, 422):
             self._forget(installation.id)
         if status == 404:
-            raise GitHubRefused(f"the GitHub App is no longer installed on {account}")
+            raise GitHubRefused(no_longer_installed(account))
         if status == 403:
             raise GitHubRefused(f"GitHub refused a token for {full}: the App's installation on {account} is suspended")
         if status == 422:
@@ -301,11 +306,11 @@ class GitHubApp(GitHubClient):
                 else:
                     missing[f"{owner}/{repo}"] = refusal
         except GitHubUnavailable:
-            await self._revoke_quietly(token)
+            await self.revoke_quietly(token)
             raise
         if len(allowed) == len(members):
             return token
-        await self._revoke_quietly(token)
+        await self.revoke_quietly(token)
         if not allowed:
             return None
         return await self.create_token(installation, [repo for _, repo in allowed], permissions)
@@ -331,7 +336,7 @@ class GitHubApp(GitHubClient):
                 permissions[name] = level
         return permissions
 
-    async def _revoke_quietly(self, token: InstallationToken) -> None:
+    async def revoke_quietly(self, token: InstallationToken) -> None:
         try:
             await self.revoke(token.token)
         except GitHubUnavailable as exc:
@@ -388,4 +393,4 @@ class GitHubApp(GitHubClient):
                     reason = str(exc)
             for owner, repo in members:
                 missing.setdefault(f"{owner}/{repo}", reason)
-        return AppTokens(made, missing)
+        return AppTokens(made, missing, frozenset(repo for repo, why in missing.items() if outage and why == outage))
