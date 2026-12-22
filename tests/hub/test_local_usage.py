@@ -49,6 +49,7 @@ def test_each_message_counts_once_across_hooks_and_a_cost_state_comes_as_claude_
                     "thinkingTokens": 50,
                 }
             },
+            "model": opus,
         },
     )
     write(transcript, assistant("m1", opus, 100, 1000, 50))
@@ -77,3 +78,16 @@ def test_the_ledger_prices_a_local_session_until_its_cost_state_and_takes_that_a
     (spent,) = run_spend.ledger(run_spend.reports_of("claude-code", later, "", ""))
     assert spent.session == SESSION and spent.reported_usd == pytest.approx(0.03) and spent.estimated_usd is None
     assert spent.tokens == {"input": 2, "output": 1000, "reasoning": 500}, "the count holds the message before it"
+
+
+def test_a_local_session_says_the_model_and_effort_of_its_own_last_message(tmp_path):
+    transcript = tmp_path / f"{SESSION}.jsonl"
+    subagents = tmp_path / SESSION / "subagents"
+    subagents.mkdir(parents=True)
+    write(subagents / "agent-a1.jsonl", {**assistant("h1", "claude-haiku-5-5", 10), "effort": "low"})
+    write(transcript, {**assistant("m1", "claude-opus-5-5", 10), "effort": "medium"})
+    write(transcript, {**assistant("m2", "claude-opus-5-6", 10), "effort": "xhigh"})
+    bodies = [body for _, body in local_usage.usage_events({}, transcript, SESSION)]
+    assert run_spend.ran_locally(bodies) == {"model_used": "claude-opus-5-6", "effort_used": "xhigh"}
+    assert run_spend.ran_locally([{**bodies[-1], "effort": "X" * 99}]) == {"model_used": "claude-opus-5-6"}
+    assert run_spend.ran_locally([{"model": "claude-opus-5-6", "effort": "high"}]) == {}, "a worker reports its own"

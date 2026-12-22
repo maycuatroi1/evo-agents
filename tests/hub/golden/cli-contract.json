@@ -4183,6 +4183,7 @@
           "as_owner",
           "as_owner_since",
           "model_used",
+          "effort_used",
           "routing",
           "spawned_by_run_id",
           "priority",
@@ -24819,6 +24820,7 @@
           "as_owner",
           "as_owner_since",
           "model_used",
+          "effort_used",
           "routing",
           "spawned_by_run_id",
           "priority",
@@ -24945,6 +24947,7 @@
           "as_owner",
           "as_owner_since",
           "model_used",
+          "effort_used",
           "routing",
           "spawned_by_run_id",
           "priority",
@@ -25130,6 +25133,7 @@
           "as_owner",
           "as_owner_since",
           "model_used",
+          "effort_used",
           "routing",
           "spawned_by_run_id",
           "priority",
@@ -25272,6 +25276,7 @@
           "as_owner",
           "as_owner_since",
           "model_used",
+          "effort_used",
           "routing",
           "spawned_by_run_id",
           "priority",
@@ -25633,6 +25638,7 @@
           "as_owner",
           "as_owner_since",
           "model_used",
+          "effort_used",
           "routing",
           "spawned_by_run_id",
           "priority",
@@ -25759,6 +25765,7 @@
           "as_owner",
           "as_owner_since",
           "model_used",
+          "effort_used",
           "routing",
           "spawned_by_run_id",
           "priority",
@@ -25885,6 +25892,7 @@
           "as_owner",
           "as_owner_since",
           "model_used",
+          "effort_used",
           "routing",
           "spawned_by_run_id",
           "priority",
@@ -26395,6 +26403,7 @@
           "as_owner",
           "as_owner_since",
           "model_used",
+          "effort_used",
           "routing",
           "spawned_by_run_id",
           "priority",
@@ -26550,6 +26559,7 @@
           "as_owner",
           "as_owner_since",
           "model_used",
+          "effort_used",
           "routing",
           "spawned_by_run_id",
           "priority",
@@ -26683,6 +26693,7 @@
           "as_owner",
           "as_owner_since",
           "model_used",
+          "effort_used",
           "routing",
           "spawned_by_run_id",
           "priority",
@@ -26833,6 +26844,7 @@
           "as_owner",
           "as_owner_since",
           "model_used",
+          "effort_used",
           "routing",
           "spawned_by_run_id",
           "priority",
@@ -27018,6 +27030,7 @@
           "as_owner",
           "as_owner_since",
           "model_used",
+          "effort_used",
           "routing",
           "spawned_by_run_id",
           "priority",
@@ -27144,6 +27157,7 @@
           "as_owner",
           "as_owner_since",
           "model_used",
+          "effort_used",
           "routing",
           "spawned_by_run_id",
           "priority",
@@ -180566,6 +180580,18 @@
               "title": "Model Used",
               "description": "the model its runtime ran it on, as its worker reported it"
             },
+            "effort_used": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Effort Used",
+              "description": "the reasoning effort it ran at, as its worker reported it"
+            },
             "steps_total": {
               "anyOf": [
                 {
@@ -200605,6 +200631,18 @@
               "title": "Model Used",
               "description": "the model its runtime ran it on, as its worker reported it; null until then, or not said"
             },
+            "effort_used": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Effort Used",
+              "description": "the reasoning effort it ran at, such as high; null until its worker reports it, or not said"
+            },
             "routing": {
               "anyOf": [
                 {
@@ -213843,6 +213881,19 @@
               ],
               "title": "Model Used",
               "description": "the model the run's runtime runs it on"
+            },
+            "effort_used": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^[a-z][a-z0-9_-]{0,31}$"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Effort Used",
+              "description": "the reasoning effort the run's runtime runs it at"
             },
             "routing": {
               "anyOf": [

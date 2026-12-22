@@ -55,6 +55,7 @@ class OverviewRun(BaseModel):
     runtime: str = Field(description="any until a worker claims the run; a plugin's runtime is <plugin>/<name>")
     model: str | None
     model_used: str | None = Field(None, description="the model its runtime ran it on, as its worker reported it")
+    effort_used: str | None = Field(None, description="the reasoning effort it ran at, as its worker reported it")
     steps_total: int | None = Field(description="the steps of a plan run's plan; null for a run of one step")
     steps_done: int | None = Field(description="a plan run's steps the plan holds done now; null for a run of one step")
     run_seconds: int = Field(description="the agent time the run has used, as the hub last counted it")

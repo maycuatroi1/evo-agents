@@ -172,7 +172,7 @@ def test_model_router_agent_runs_on_the_ladder_model_once(scorer_env):
     assert agent.routing["difficulty"] == "easy" and "runs on haiku" in agent.run.notes[0]
     assert asyncio.run(agent.route_model(context)) is False
     agent.model_asked = agent.asked_model(context)
-    assert agent.model_fields() == {"model_used": "haiku", "routing": agent.routing}
+    assert agent.model_fields() == {"model_used": "haiku", "effort_used": None, "routing": agent.routing}
     agent.adapter = SimpleNamespace(model_used="claude-haiku-4-5-20251001")
     assert agent.model_fields()["model_used"] == "claude-haiku-4-5-20251001"
 
@@ -183,7 +183,7 @@ def test_model_router_agent_without_routing_still_says_its_model():
     assert asyncio.run(agent.route_model(context)) is False
     assert agent.routing is None and not agent.run.notes
     agent.model_asked = agent.asked_model(context)
-    assert agent.model_fields() == {"model_used": "opus", "routing": None}
+    assert agent.model_fields() == {"model_used": "opus", "effort_used": None, "routing": None}
 
 
 def test_model_router_reports_carry_the_model_used_and_the_routing():
@@ -210,3 +210,27 @@ def test_model_router_claude_code_records_the_model_its_init_message_names(tmp_p
     assert adapter.model_used is None
     asyncio.run(_collect(adapter))
     assert adapter.model_used == "claude-opus-5-5"
+
+
+def test_claude_code_records_the_effort_of_the_session_and_not_of_its_subagents(tmp_path):
+    from tests.worker.test_runtimes import _claude, _samples
+
+    adapter = _claude(tmp_path, _samples)
+
+    def fire(**data):
+        assert asyncio.run(adapter._note_effort(data, None, None)) == {}
+        return adapter.effort_used
+
+    assert fire(hook_event_name="PreToolUse") is None
+    assert fire(hook_event_name="PreToolUse", effort={"level": "xhigh"}) == "xhigh"
+    assert fire(hook_event_name="PreToolUse", effort={"level": "low"}, agent_id="a1") == "xhigh"
+
+
+def test_an_agent_says_what_it_runs_on_before_its_runtime_does():
+    agent = _agent({"prompt": "p", "model": "opus"})
+    env = {"EVO_WORKER_CLAUDE_CODE_EFFORT": "high"}
+    context = RunContext(run=agent.run.spec, worktree=Path("/tmp"), prompt="p", env=env)
+    agent.model_asked, agent.effort_asked = agent.asked_model(context), agent.asked_effort(context)
+    assert agent.ran() == ("opus", "high")
+    agent.adapter = SimpleNamespace(model_used="claude-opus-5-5", effort_used="medium")
+    assert agent.ran() == ("claude-opus-5-5", "medium")

@@ -14,6 +14,7 @@ import time
 import uuid
 from collections.abc import Callable, Mapping
 from pathlib import Path
+from typing import Any
 
 from evo_agents.hub import author
 from evo_agents.hub.curator import core as curator
@@ -87,6 +88,7 @@ FOLLOW_UP_AFTER_SECONDS = 15.0
 TURN_GRACE_SECONDS = 5.0
 # A tool result with an image carries its base64 twice on one stdout line, past the SDK's default 1 MiB.
 MAX_MESSAGE_BYTES = 64 * 1024 * 1024
+EFFORT_EVENTS = ("PreToolUse", "Stop")
 CAP_RESULTS = {"error_max_budget_usd": "cost", "error_max_turns": "turns"}
 BACKGROUND_NOTE = (
     "A command you start with run_in_background keeps this session open after your turn ends: you are told when it "
@@ -339,8 +341,7 @@ class ClaudeCodeAdapter(QueueAdapter):
         hooks = profiles.claude_hooks(
             profile, self.context.autonomy, self.context.floor, self.context.waits, self.context.networks
         )
-        if hooks is not None:
-            settings["hooks"] = hooks
+        settings["hooks"] = self._with_effort_hooks(hooks or {})
         if self.budget is not None:
             usd = curator.usd_left(self.budget, self.context.spent_usd)
             if usd is not None:
@@ -388,6 +389,19 @@ class ClaudeCodeAdapter(QueueAdapter):
                 "allowedMcpServers): take them out of the worker's Claude Code configuration, or allow them in the "
                 "profile"
             )
+
+    async def _note_effort(self, data, tool_use_id, context) -> Any:
+        effort = data.get("effort")
+        level = effort.get("level") if isinstance(effort, Mapping) else None
+        if isinstance(level, str) and level and not data.get("agent_id"):
+            self.effort_used = level
+        return {}
+
+    def _with_effort_hooks(self, hooks: Mapping[str, list]) -> dict[str, list]:
+        from claude_agent_sdk import HookMatcher
+
+        noted = {event: [HookMatcher(matcher=None, hooks=[self._note_effort])] for event in EFFORT_EVENTS}
+        return {event: [*hooks.get(event, []), *noted.get(event, [])] for event in {**hooks, **noted}}
 
     async def _drive(self) -> None:
         from claude_agent_sdk import types as sdk

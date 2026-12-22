@@ -6528,6 +6528,8 @@
     }
   },
   "runs": {
+    "effort": "{effort} effort",
+    "modelEffort": "{model}, {effort} effort",
     "title": "Runs",
     "metaTitle": "Runs of {project}",
     "dispatchButton": "Dispatch",

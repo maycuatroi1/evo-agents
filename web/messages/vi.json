@@ -6528,6 +6528,8 @@
     }
   },
   "runs": {
+    "effort": "effort {effort}",
+    "modelEffort": "{model}, effort {effort}",
     "title": "Run",
     "metaTitle": "Run của {project}",
     "dispatchButton": "Dispatch",

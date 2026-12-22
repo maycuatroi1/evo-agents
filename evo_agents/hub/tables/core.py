@@ -474,6 +474,7 @@ runs = Table(
     Column("repos", JSONB),
     Column("model", Text),
     Column("model_used", Text),
+    Column("effort_used", Text),
     Column("routing", JSONB),
     Column("run_seconds", Integer, nullable=False, server_default="0"),
     when("counted_at"),

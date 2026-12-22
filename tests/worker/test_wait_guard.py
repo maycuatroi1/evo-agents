@@ -150,7 +150,8 @@ def test_a_plan_runs_session_gets_the_hook_and_the_note(tmp_path):
     task = _claude(tmp_path, _samples, kind="task")
     task._session = adapter._session
     options = task.build_options("/opt/bin/claude")
-    assert options.hooks is None
+    (only,) = options.hooks["PreToolUse"]
+    assert [hook.__name__ for hook in only.hooks] == ["_note_effort"]
     assert claude_code.PLAN_WAIT_NOTE not in options.system_prompt["append"]
 
 

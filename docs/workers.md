@@ -2010,8 +2010,8 @@ causes of [Preflight and failure causes](#preflight-and-failure-causes), or a ne
 as they come. The hub keeps it with the run (`failure_cause` of the run, null when the report has none, as a daemon
 before it sends none) and ignores it with any other state. Reporting the state the run is in already moves
 nothing and keeps the session id, commit, diffstat, verify results and usage it carries, so a resend after a lost
-answer is safe. A report may also carry `model_used`, the model the runtime used, and `routing`, what the
-model routing did ([Model routing](#model-routing)); the hub keeps the last it got of each, and an older hub ignores
+answer is safe. A report may also carry `model_used`, the model the runtime used, `effort_used`, its reasoning effort, and
+`routing`, what the model routing did ([Model routing](#model-routing)); the hub keeps the last it got of each, and an older hub ignores
 them. The answer is the run as the hub holds it.
 
 ### Events

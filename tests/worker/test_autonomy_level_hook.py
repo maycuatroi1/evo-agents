@@ -264,7 +264,8 @@ def test_autonomy_level_claude_code_gets_the_hook_with_or_without_a_profile(tmp_
     options = adapter.build_options("/opt/bin/claude")
     assert options.hooks is not None and len(options.hooks["PreToolUse"][0].hooks) == 1
     _flags, _env, without = _launch(tmp_path)
-    assert without.hooks is None, "a run without a snapshot launches as before"
+    (only,) = without.hooks["PreToolUse"]
+    assert [hook.__name__ for hook in only.hooks] == ["_note_effort"], "a run without a snapshot has no guard"
 
 
 def floor_of(tmp_path, recorder: Recorder | None = None, config: Path | None = None) -> autonomy_hook.Floor:

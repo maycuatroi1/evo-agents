@@ -2871,7 +2871,7 @@ The hub keeps what it decided as the run's `routing` (the difficulty, `source`, 
 `escalated_from`, `gateway` and `quota`); the worker's reports keep it and add what the scorer did. A model `--model`
 names that the profile's allowlist leaves out is refused (422) as before, and the Judge of the merge queue and of the
 Curator keeps the model `evo_agents/hub/curator/judges.py` gives it. `run show --json` has the run's `routing`, and for every
-run `model_used`, the model its runtime used, also with routing off.
+run `model_used`, the model its runtime used, also with routing off, and `effort_used`, the reasoning effort it ran at.
 
 `run author` queues an author run (`POST /v1/projects/{project}/author-runs`): one run, on a node of the pool of its
 agent that has the project's harness checked out, whose agent writes an execution plan from REQUEST
