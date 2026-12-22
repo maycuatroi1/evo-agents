@@ -67,7 +67,9 @@ def test_none_ready_gives_the_command_or_page_of_each(signed_in, capsys):
     assert "  problems: open /p/northwind/problems in the hub's web app" in printed
     assert "  srs: open /p/northwind/x/srs/documents in the hub's web app" in printed
     assert "  signals: evo-agents hub signal ingest create NAME --project northwind" in printed
-    assert "  memories: evo-agents hub memory push" in printed
+    assert "  memories: evo-agents hub memory push HARNESS_ROOT --dry-run\n" in printed
+    assert "  memories: HARNESS_ROOT must be a directory of project northwind" in printed
+    assert "evo-agents hub memory push\n" not in printed
     assert printed.rstrip().endswith("0 of 15 feature(s) set up, 15 not set up.")
 
 

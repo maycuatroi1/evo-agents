@@ -41,7 +41,14 @@ STEPS = {
     ),
     "rules": (None, commands("evo-agents hub rule set CODE --project {project}")),
     "skills": (None, commands("evo-agents hub skills publish DIR --scope project:{project}")),
-    "memories": (None, commands("evo-agents hub memory push")),
+    "memories": (
+        None,
+        commands(
+            "evo-agents hub memory push HARNESS_ROOT --dry-run",
+            "HARNESS_ROOT must be a directory of project {project}: without one, memory push reads the current "
+            "directory, which can belong to another project; check the dry run, then run it without --dry-run",
+        ),
+    ),
     "plans": (None, commands("evo-agents hub plan import HARNESS_ROOT --project {project}")),
     "kg": ("kg", commands("evo-agents hub kg push --project {project}")),
 }
