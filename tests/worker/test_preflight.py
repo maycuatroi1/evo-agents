@@ -412,6 +412,8 @@ def test_preflight_a_review_run_skips_the_repo_git_cannot_read_and_reads_the_oth
     assert "Preflight passed: 1 repo(s)." in texts
     (listed,) = [entry for entry in machine.commands() if entry["run"] == run_id]
     assert listed["stdout"].split() == ["beta"], "no worktree of alpha"
+    (start,) = machine.starts()
+    assert start["prompt"].endswith("Repos of the project git cannot read, left out of this run: alpha.\n")
 
 
 def test_preflight_a_review_run_whose_every_repo_is_unreadable_names_each_in_its_failure(machine, hermetic):  # noqa: F811
