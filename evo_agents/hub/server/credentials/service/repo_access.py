@@ -51,10 +51,11 @@ def _state(
     full = f"{owner}/{repo}"
     if answer is None:
         return RepoAccess(repo=name, origin=origin, github=full, state="no_app", reason=no_app)
-    reason = answer.missing.get(full)
+    key = full.lower()
+    reason = next((why for repo, why in answer.missing.items() if repo.lower() == key), None)
     if reason is None:
         state = "covered"
-    elif full in answer.unanswered:
+    elif key in {repo.lower() for repo in answer.unanswered}:
         state = "unknown"
     elif reason.lower() in (not_installed(owner, repo).lower(), no_longer_installed(owner).lower()):
         state = "missing"
