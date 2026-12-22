@@ -115,6 +115,15 @@ The harness groups the repos into a project. `harness init` writes `harness.yaml
 overwriting existing files. Review the repo paths and remotes, then commit those files in your project.
 For custom sources and labels, see [Graph setup](kg-setup.md).
 
+To see what a project has set up, and to pick up where you left off, run:
+
+```sh
+evo-agents hub project setup --project acme
+```
+
+It lists each feature as ready, not set up, or off by the hub, then the command to run or the web page to open for
+each feature that is not set up. `--json` prints the hub's answer as it is.
+
 ### Connect a worker
 
 On the hub's **Workers** page, create a pairing code and use the join command it shows:

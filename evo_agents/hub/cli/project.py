@@ -9,6 +9,7 @@ from evo_agents.hub.cli import sandbox as sandboxed
 from evo_agents.hub.cli.base import HubCommand, HubContext, HubRoutes, when
 from evo_agents.hub.cli.network import NETWORK
 from evo_agents.hub.cli.project_copy import ProjectCopy
+from evo_agents.hub.cli.project_setup import ProjectSetup
 
 PROJECT_KEYS = (
     "name",
@@ -173,5 +174,14 @@ PROJECT_LIST = ProjectList()
 PROJECT = Group(
     "project",
     "projects on the hub, registered from their harness",
-    [ProjectRegister(), PROJECT_LIST, ProjectArchive(), ProjectUnarchive(), ProjectSandbox(), ProjectCopy(), NETWORK],
+    [
+        ProjectRegister(),
+        PROJECT_LIST,
+        ProjectArchive(),
+        ProjectUnarchive(),
+        ProjectSandbox(),
+        ProjectSetup(),
+        ProjectCopy(),
+        NETWORK,
+    ],
 )
