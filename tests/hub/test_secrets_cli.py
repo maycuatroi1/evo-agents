@@ -187,8 +187,10 @@ def test_delete_checks_the_name_before_asking_the_hub(monkeypatch, capsys, tmp_p
 
 
 def test_bind_takes_one_of_worker_pool_and_anywhere_and_sends_that_binding_alone(monkeypatch, capsys, tmp_path):
+    home = write_credentials(tmp_path / "home", HUB_URL, "owner", "evh_unused")
+    unbound = run_cli(monkeypatch, capsys, home, "hub", "secret", "bind", "api")
+    assert unbound.code == 2 and "give --project, --worker, --pool or --anywhere" in unbound.err
     for argv in (
-        [],
         ["--worker", "desk", "--pool", "ci"],
         ["--pool", "ci", "--anywhere"],
         ["--anywhere", "--value", "x"],
@@ -204,7 +206,8 @@ def test_bind_takes_one_of_worker_pool_and_anywhere_and_sends_that_binding_alone
     assert body("--worker", "desk", "--worker", "lab") == {"workers": ["desk", "lab"]}
     assert body("--pool", "agent-reviewer") == {"pools": ["agent-reviewer"]}
     assert body("--anywhere") == {"workers": []}
-    home = write_credentials(tmp_path / "home", HUB_URL, "owner", "evh_unused")
+    assert body("--project", "demo", "--project", "ops") == {"projects": ["demo", "ops"]}
+    assert body("--project", "demo", "--pool", "ci") == {"projects": ["demo"], "pools": ["ci"]}
     result = run_cli(monkeypatch, capsys, home, "hub", "secret", "bind", "../tokens", "--anywhere")
     assert result.code == 2 and "'../tokens' is not a secret's name" in result.err
 
@@ -222,6 +225,7 @@ def test_the_commands_of_secrets_and_leases_are_in_the_contract():
     assert printed["hub secret list"]["json"]["schema"] == "Secret"
     assert printed["hub secret bind"]["json"] == {**printed["hub secret list"]["json"], "kind": "object"}
     assert {o["flags"][0] for o in printed["hub secret bind"]["options"]} == {
+        "--project",
         "--worker",
         "--pool",
         "--anywhere",
