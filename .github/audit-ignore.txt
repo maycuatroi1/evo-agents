@@ -5,3 +5,5 @@
 #
 # ID is the advisory's (GHSA-..., PYSEC-... or CVE-...), for pip-audit and pnpm audit alike. A line past EXPIRES turns
 # the audit job red, and so does a line without a date or a reason: fix the dependency, or renew the line with why.
+CVE-2026-92786 2027-01-31 lightgbm 4.7.0: no release fixes it yet; the rank extra loads only the model file shipped in the wheel and never asks for SHAP contributions
+CVE-2026-137940 2027-01-31 pillow 13.0.0: no release fixes it yet; pillow comes only through fastembed, pdfplumber and python-pptx, and nothing here calls ImageMath
