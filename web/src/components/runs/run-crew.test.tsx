@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -9,6 +9,7 @@ import { createApiClient } from "@/lib/api/client";
 import en from "../../../messages/en.json";
 import vi_ from "../../../messages/vi.json";
 
+import { runKey } from "./queries";
 import { RunCrew } from "./run-crew";
 
 let replies: Array<{ status: number; body: unknown }> = [];
@@ -35,6 +36,8 @@ const WAITING = {
 };
 const NEEDING = { ...WAITING, asked: [{ ...WAITING.asked[0], needs_person: true }] };
 const WITHHELD = { ...WAITING, asked: [{ ...WAITING.asked[0], goal: null, content_withheld: true }] };
+const DONE = { ...WAITING, asked: [{ ...WAITING.asked[0], state: "done", needs_person: false }] };
+const PARENT_NEEDING = { ...EMPTY, asked_by: { ...WAITING.asked[0], run_id: 2, needs_person: true } };
 const DOWN = { status: 503, body: { error: "unavailable", message: "raw upstream text" } };
 const ok = (body: unknown) => ({ status: 200, body });
 
@@ -62,7 +65,13 @@ beforeEach(() => {
   replies = [];
   seen = [];
 });
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+});
+
+const settle = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
 
 describe.each(LOCALES)("the crew card in %s", (name, messages) => {
   const RUN = { project: "northwind", id: 3 };
@@ -190,5 +199,80 @@ describe.each(LOCALES)("the crew card in %s", (name, messages) => {
     expect(screen.queryByTestId("run-crew-row")).toBeNull();
     expect(screen.queryByTestId("run-crew-stale")).toBeNull();
     expect(seen).toEqual(["/v1/projects/northwind/runs/3/crew", "/v1/projects/northwind/runs/4/crew"]);
+  });
+
+  describe.each([
+    ["a child", NEEDING],
+    ["the parent", PARENT_NEEDING],
+  ])("when %s needed a person at the last read", (_who, shown) => {
+    const FOLLOWING = [
+      ["done", ok(DONE)],
+      ["403", { status: 403, body: { error: "refused", message: "no" } }],
+      ["503", DOWN],
+    ] as const;
+    const crewKey = ["projects", "northwind", "runs", 3, "crew"];
+
+    it.each(FOLLOWING)("stops presenting it as current once it is older than 15 s, then reads once per click (%s next)", async (kind, next) => {
+      const logged = vi.spyOn(console, "error").mockImplementation(() => undefined);
+      vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
+      replies = [ok(shown), next];
+      const { client, rerun } = mount(name, messages, { project: "northwind", id: 3 });
+      await settle(0);
+      expect(screen.getByTestId("run-crew-row")).toHaveTextContent(text("needsPerson"));
+      expect(screen.queryByTestId("run-crew-historical")).toBeNull();
+      expect(seen).toHaveLength(1);
+
+      await settle(14_990);
+      expect(screen.getByTestId("run-crew-row")).toHaveTextContent(text("needsPerson"));
+
+      for (const age of [15_010, 60_000]) {
+        await settle(age - (age === 15_010 ? 14_990 : 15_010));
+        await act(() => client.invalidateQueries({ queryKey: runKey("northwind", 3) }));
+        rerun({ project: "northwind", id: 3 });
+        const row = screen.getByTestId("run-crew-row");
+        expect(row).not.toHaveTextContent(text("needsPerson"));
+        expect(row).toHaveTextContent(text("neededThen"));
+        const note = screen.getByTestId("run-crew-historical");
+        expect(note).toHaveAttribute("role", "status");
+        const [before, after] = text("neededAtRead").split("{ago}");
+        const at = note.querySelector("time");
+        expect(at).not.toBeNull();
+        expect(at).toHaveAttribute("datetime", new Date(client.getQueryState(crewKey)!.dataUpdatedAt).toISOString());
+        expect(at!.textContent?.trim()).not.toBe("");
+        expect(note.querySelectorAll("time")).toHaveLength(1);
+        expect((at!.parentElement!.textContent ?? "").replace(/\s+/g, " ").trim()).toBe(`${before}${at!.textContent}${after}`);
+        expect(at!.parentElement!.textContent).not.toMatch(/,\s*,/);
+        expect(logged).not.toHaveBeenCalledWith(expect.stringContaining("Functions are not valid as a React child"));
+        expect(screen.queryByTestId("run-crew-error")).toBeNull();
+        expect(seen).toHaveLength(1);
+      }
+
+      fireEvent.click(screen.getByTestId("run-crew-reread"));
+      await settle(0);
+      expect(seen).toHaveLength(2);
+      expect(client.getQueryState(crewKey)?.fetchStatus).toBe("idle");
+      if (kind === "done") {
+        expect(screen.getByTestId("run-crew-row")).toHaveTextContent("done");
+        expect(screen.queryByTestId("run-crew-historical")).toBeNull();
+      } else if (kind === "403") {
+        expect(screen.queryByTestId("run-crew")).toBeNull();
+      } else {
+        expect(screen.getByTestId("run-crew-stale")).toBeInTheDocument();
+        expect(screen.queryByTestId("run-crew-historical")).toBeNull();
+        expect(screen.getByTestId("run-crew-row")).not.toHaveTextContent(text("needsPerson"));
+      }
+      await settle(60_000);
+      expect(seen).toHaveLength(2);
+    });
+  });
+
+  it("does not mark a crew that needs no person as historical", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
+    replies = [ok(WAITING)];
+    mount(name, messages, { project: "northwind", id: 3 });
+    await settle(60_000);
+    expect(screen.queryByTestId("run-crew-historical")).toBeNull();
+    expect(screen.getByTestId("run-crew-row")).toHaveTextContent(text("state").replace("{state}", "waiting"));
+    expect(seen).toHaveLength(1);
   });
 });

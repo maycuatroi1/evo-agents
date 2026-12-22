@@ -7867,7 +7867,10 @@
         "loadFailed": "Không đọc được nhóm từ hub.",
         "retry": "Thử lại",
         "stale": "Đang hiện nhóm ở lần đọc trước; hub chưa trả lời lần đọc mới nhất.",
-        "lastRead": "Theo lần đọc trước"
+        "lastRead": "Theo lần đọc trước",
+        "neededThen": "Lần đọc trước cần người",
+        "neededAtRead": "Lần đọc trước, {ago}, cần người. Có thể đã thay đổi.",
+        "reread": "Đọc lại"
       },
       "routing": {
         "title": "Token strategy",
