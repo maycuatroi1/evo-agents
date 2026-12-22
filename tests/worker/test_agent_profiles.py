@@ -63,13 +63,18 @@ def _launch(tmp_path, **run) -> tuple[list[str], dict, object]:
     return _command(options), dict(options.env), options
 
 
+def guard_names(options) -> list[str]:
+    names = [hook.__name__ for matchers in options.hooks.values() for matcher in matchers for hook in matcher.hooks]
+    return [name for name in names if name != "_note_effort"]
+
+
 def test_an_all_access_profile_launches_claude_code_exactly_as_a_run_without_a_profile(tmp_path):
     needs("claude_agent_sdk")
     for run in ({}, {"model": "opus", "effort": "high"}, {"kind": "author"}, {"budget": {"max_usd": 5}}):
         without, env_without, options_without = _launch(tmp_path, **run)
         under, env_under, options_under = _launch(tmp_path, profile=DEFAULT, **run)
         assert under == without and env_under == env_without
-        assert options_under.hooks is None and options_under.tools is None and options_under.skills is None
+        assert guard_names(options_under) == [] and options_under.tools is None and options_under.skills is None
     assert "--tools" not in without and "--setting-sources" not in " ".join(without)
     assert ClaudeCodeAdapter.profile_refusal({"profile": DEFAULT}) is None
     context = _claude(tmp_path, _samples, profile=DEFAULT).context
@@ -127,7 +132,7 @@ def test_claude_code_under_a_profile_gets_only_its_tools_skills_mcp_servers_and_
         f"You are Reviewer (@reviewer), an agent of this project. Its instructions:\n\n{INSTRUCTIONS}"
     )
     assert options.permission_mode == "bypassPermissions", "the rest of the session is as before"
-    assert list(options.hooks) == ["PreToolUse"] and options.hooks["PreToolUse"][0].matcher is None
+    assert guard_names(options) == ["gate"] and options.hooks["PreToolUse"][0].matcher is None
 
 
 def test_claude_code_under_a_profile_that_limits_skills_starts_no_subagent(tmp_path):
