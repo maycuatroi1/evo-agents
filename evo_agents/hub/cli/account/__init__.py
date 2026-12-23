@@ -68,6 +68,8 @@ def budget_body(args: argparse.Namespace) -> dict:
 
 def account_change(args: argparse.Namespace) -> dict:
     body = {key: getattr(args, key) for key in ("weight", "priority") if getattr(args, key) is not None}
+    if args.owner_only is not None:
+        body["owner_only"] = args.owner_only
     if getattr(args, "new_name", None) is not None:
         check_secret_name(args.new_name)
         body["name"] = args.new_name
@@ -81,7 +83,7 @@ def account_change(args: argparse.Namespace) -> dict:
         raise UsageError("--weekly-reset-at is an ISO 8601 instant, such as 2026-11-16T00:00:00Z") from None
     if not body:
         raise UsageError(
-            "give --name, --weight, --priority, --weekly-budget-usd, --no-weekly-budget or --weekly-reset-at"
+            "give --name, --weight, --priority, --owner-only, --weekly-budget-usd, --no-weekly-budget or --weekly-reset-at"
         )
     if (refusal := out_of_bounds(body)) is not None:
         raise UsageError(refusal)
@@ -135,13 +137,18 @@ class AccountShow(HubCommand):
 
 class AccountSet(HubCommand):
     name = "set"
-    help = "rename an account of yours or change its weight, priority or weekly budget"
+    help = "rename an account or change its sharing, weight, priority or weekly budget"
     arguments = (
         Arg(
             "--name",
             dest="new_name",
             metavar="NEW",
             help="a new name for it, free among your secrets; its bindings, shares and pools stay",
+        ),
+        Arg(
+            "--owner-only",
+            action=argparse.BooleanOptionalAction,
+            help="only let runs under your identity lease this model login, even in agent pools",
         ),
         Arg(
             "--weight",

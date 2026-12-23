@@ -48,6 +48,7 @@ def _secret_columns():
         s.c.expires_at,
         s.c.environment,
         s.c.owner_id,
+        s.c.owner_only,
     )
 
 
@@ -221,6 +222,7 @@ async def shared_secrets(
         .outerjoin(a, a.c.secret_id == s.c.id)
         .where(
             live_share(),
+            ~s.c.owner_only,
             for_run(run.id),
             exists().where(csp.c.share_id == cs.c.id, csp.c.project_id == run.project_id),
             await _grantees(conn, run),

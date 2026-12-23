@@ -17021,6 +17021,11 @@ export interface components {
              */
             priority: number;
             /**
+             * Owner Only
+             * @description only runs under the owner's identity may lease this model login
+             */
+            owner_only?: boolean;
+            /**
              * Paused At
              * @description when its owner paused it; null while it may be taken
              */
@@ -17150,6 +17155,11 @@ export interface components {
              * @description the lower, the sooner in a fill-first pool
              */
             priority?: number | null;
+            /**
+             * Owner Only
+             * @description limit a model login to the owner's runs, including automation
+             */
+            owner_only?: boolean | null;
             /**
              * Paused
              * @description true pauses it, so no new run takes it; false resumes it
@@ -51320,6 +51330,11 @@ export interface components {
              * @description 0 to 1000: the lower, the sooner a fill-first pool takes it
              */
             priority: number;
+            /**
+             * Owner Only
+             * @description only runs under the owner's identity may lease this model login
+             */
+            owner_only?: boolean;
             /**
              * Paused At
              * @description when its owner paused it; null while it may be taken

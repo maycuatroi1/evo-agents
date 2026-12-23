@@ -67,10 +67,11 @@ def leased(runtime: str, worker_id: int):
         b.c.project_id == r.c.project_id,
         reaches(b, worker_id),
         live_secret(s),
+        pool_runs.for_run_principal(),
         or_(*of_secret),
     )
     found = [
-        exists().where(ra.c.run_id == r.c.id, or_(*took_names)),
+        exists().where(ra.c.run_id == r.c.id, or_(*took_names), pool_runs.picked_for_run()),
         and_(r.c.profile_id.is_not(None), not_curator, pool_runs.usable_member(names, providers=gateway)),
         and_(r.c.profile_id.is_(None), not_curator, bound),
     ]

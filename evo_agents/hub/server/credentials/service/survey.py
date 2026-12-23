@@ -255,6 +255,7 @@ async def survey_of(
         rows = [row for row in rows if not (row.kind == "env" and row.env_var in MODEL_ENV_VARS)]
     else:
         rows += await kg_pool_logins(conn, run, worker_id, rows, lock=lock, refreshable=refreshable)
+    rows = [row for row in rows if not row.owner_only or row.owner_id == run.principal]
     lending = [row.share_id for row in rows if getattr(row, "share_id", None) is not None]
     k7 = await lease_autonomy.k7(conn, run.id, lending)
     accounts = []
@@ -263,7 +264,7 @@ async def survey_of(
         if run.account_pool_id is not None:
             accounts = [
                 row
-                for row in await repository.rows(conn, pool_env_accounts(run.account_pool_id, lock=lock))
+                for row in await repository.rows(conn, pool_env_accounts(run.account_pool_id, run.principal, lock=lock))
                 if row.env_var in MODEL_ENV_VARS and (not run.release or row.env_var in RELEASE_ENV_VARS)
             ]
     withheld = [row for row in [*rows, *accounts] if not lease_autonomy.secret_allowed(k7, *row_k7(row))]

@@ -12,7 +12,22 @@ from evo_agents.hub.runs import core as runs
 from evo_agents.hub.tables import core as tables
 
 
-def pool_env_accounts(pool_id: int, *, lock: bool):
+def allowed_for(principal):
+    s = tables.secrets
+    return or_(~s.c.owner_only, s.c.owner_id == principal)
+
+
+def for_run_principal():
+    r = tables.runs
+    return allowed_for(func.coalesce(r.c.principal_id, r.c.dispatched_by))
+
+
+def picked_for_run():
+    ra, s = tables.run_accounts, tables.secrets
+    return exists().where(s.c.id == ra.c.secret_id, for_run_principal()).correlate(ra, tables.runs)
+
+
+def pool_env_accounts(pool_id: int, principal_id: int, *, lock: bool):
     s, m = tables.secrets, tables.account_pool_members
     statement = (
         select(
@@ -30,7 +45,7 @@ def pool_env_accounts(pool_id: int, *, lock: bool):
             func.coalesce(s.c.expires_at <= func.now(), False).label("ended"),
         )
         .join(m, m.c.secret_id == s.c.id)
-        .where(m.c.pool_id == pool_id, s.c.kind == "env", s.c.deleted_at.is_(None))
+        .where(m.c.pool_id == pool_id, s.c.kind == "env", s.c.deleted_at.is_(None), allowed_for(principal_id))
         .order_by(s.c.name)
     )
     return statement.with_for_update(read=True, of=s) if lock else statement
@@ -49,6 +64,7 @@ def usable_member(env_vars: tuple[str, ...] = MODEL_ENV_VARS, *, providers: bool
         ap.c.id == r.c.profile_id,
         m.c.pool_id == ap.c.account_pool_id,
         s.c.id == m.c.secret_id,
+        for_run_principal(),
         s.c.deleted_at.is_(None),
         or_(
             s.c.expires_at.is_(None),
@@ -79,7 +95,7 @@ def claim_gate():
     )
 
     r, ra = tables.runs, tables.run_accounts
-    took = exists().where(ra.c.run_id == r.c.id)
+    took = exists().where(ra.c.run_id == r.c.id, picked_for_run())
     return or_(
         ~agent_placement.pooled_run(),
         r.c.kind.in_((*runs.CURATOR_KINDS, "browser", "command")),

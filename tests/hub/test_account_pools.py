@@ -154,6 +154,51 @@ def test_a_run_of_an_agent_in_pool_mode_leases_the_pools_account_never_the_dispa
     assert mine not in str(leases)
 
 
+def test_owner_only_pool_login_waits_for_an_alternative_and_cannot_be_a_failover(client, hub, hub_db):
+    admin, member = hub["admin"], hub["owner"]
+    env_secret(client, admin, "private", VAR, sample("private-"))
+    make_pool(client, admin, "main", "private")
+    assert attach(client, admin, "main").status_code == 200
+    worker = node(client, hub_db, member)
+    run_id = dispatch(client, member).json()[0]["id"]
+    path = "/v1/accounts/private"
+    assert client.patch(path, headers=member, json={"owner_only": True}).status_code == 404
+    changed = client.patch(path, headers=admin, json={"owner_only": True})
+    assert changed.status_code == 200 and changed.json()["owner_only"]
+    assert claim(client, worker) is None
+    env_secret(client, member, "another", VAR, sample("another-"))
+    assert client.put(f"{POOLS}/main/accounts", json={"name": "another"}, headers=member).status_code == 200
+    assert claim(client, worker)["id"] == run_id
+    assert list(by_name(leased(client, worker, run_id))) == ["@pool.main:another"]
+    answer = answer_of(client, worker, run_id, lease_of(client, worker, run_id), rate_limit_type=None)
+    assert answer["action"] != "failover"
+    assert report(client, worker, run_id, "failed", error="done").status_code == 200
+    assert client.patch(path, headers=admin, json={"owner_only": False}).status_code == 200
+    again = dispatch(client, member).json()[0]["id"]
+    assert claim(client, worker)["id"] == again
+    assert list(by_name(leased(client, worker, again))) == ["@pool.main:private"]
+
+
+def test_owner_only_pool_login_follows_the_principal_not_the_worker_or_dispatch_channel(client, hub, hub_db):
+    owner = hub["owner"]
+    env_secret(client, owner, "private", VAR, sample("private-"))
+    make_pool(client, owner, "main", "private")
+    assert attach(client, owner, "main").status_code == 200
+    assert client.patch("/v1/accounts/private", headers=owner, json={"owner_only": True}).status_code == 200
+    worker = node(client, hub_db, owner)
+    run_id = dispatch(client, owner).json()[0]["id"]
+    r, users = tables.runs, tables.users
+    other = select(users.c.id).where(users.c.login == credentials_api.ADMIN).scalar_subquery()
+    run = update(r).where(r.c.id == run_id)
+    sql(hub_db, run.values(principal_id=other, dispatched_via="machine"))
+    assert claim(client, worker) is None
+    sql(hub_db, run.values(principal_id=r.c.dispatched_by))
+    assert claim(client, worker)["id"] == run_id
+    assert list(by_name(leased(client, worker, run_id))) == ["@pool.main:private"]
+    sql(hub_db, run.values(principal_id=other))
+    assert not by_name(leased(client, worker, run_id))
+
+
 def test_with_no_usable_account_in_the_pool_the_run_waits_in_the_queue_and_takes_nothing_else(client, hub, hub_db):
     env_secret(client, hub["owner"], "dispatchers", VAR, sample("owner-"))
     env_secret(client, hub["admin"], "pooled", VAR, sample("pool-"))
