@@ -11,7 +11,7 @@ from evo_agents.hub.runs import core as runs
 from evo_agents.worker import figures
 from evo_agents.worker.runner import access, verify
 from evo_agents.worker.runner import traits as run_kinds
-from evo_agents.worker.runner.common import log
+from evo_agents.worker.runner.common import RunFailed, log
 from evo_agents.worker.runner.conversation import Conversation
 from evo_agents.worker.runner.directory import RunDirectory
 from evo_agents.worker.runner.kind import RunKind
@@ -20,6 +20,7 @@ if TYPE_CHECKING:
     from evo_agents.worker.runner.context import Run
 
 WORKTREE_FIGURES = "worktree-figures.json"
+MIN_BODY_BYTES = 1024
 
 
 class ReviewRun(RunKind):
@@ -83,15 +84,32 @@ class ReviewRun(RunKind):
         )
 
     def prompt(self) -> str:
-        prompt = self.run.spec.get("prompt") or ""
-        moved = self.directory.moved()
-        extra = [
-            "",
-            f"The worker counted the open items of reports and the learned skills waiting for review in the worktrees: "
-            f"{runs.RESULT_DIR}/{WORKTREE_FIGURES}.",
-        ]
-        if self.unreadable:
-            extra += [f"Repos of the project git cannot read, left out of this run: {', '.join(self.unreadable)}."]
-        if moved:
-            extra += ["Worktree folders that are not named as their repo:", *moved]
-        return runs.clip(prompt + "\n".join(extra) + "\n", runs.MAX_PROMPT_BYTES)
+        return assemble_prompt(self.run.spec.get("prompt") or "", self.unreadable, self.directory.moved())
+
+
+def assemble_prompt(prompt: str, unreadable: list[str], moved: list[str], limit: int = runs.MAX_PROMPT_BYTES) -> str:
+    figures_line = (
+        f"The worker counted the open items of reports and the learned skills waiting for review in the worktrees: "
+        f"{runs.RESULT_DIR}/{WORKTREE_FIGURES}."
+    )
+    notice = f"Repos of the project git cannot read, left out of this run: {', '.join(unreadable)}."
+    folders = ["Worktree folders that are not named as their repo:", *moved]
+    short_notice = (
+        f"{len(unreadable)} repo(s) of the project git cannot read were left out of this run; "
+        "their names do not fit in this prompt."
+    )
+    short_folders = [
+        f"{len(moved)} worktree folder(s) are not named as their repo; their names do not fit in this prompt: "
+        "list the current directory."
+    ]
+    tiers = [(notice, folders), (short_notice, folders), (short_notice, short_folders)]
+    body_floor = min(len(prompt.encode()), MIN_BODY_BYTES)
+    for tier_notice, tier_folders in tiers:
+        tail = "\n".join(["", figures_line, *([tier_notice] if unreadable else []), *(tier_folders if moved else [])])
+        tail += "\n"
+        room = limit - len(tail.encode())
+        if len((prompt + tail).encode()) <= limit:
+            return prompt + tail
+        if room >= body_floor:
+            return runs.clip(prompt, room) + tail
+    raise RunFailed(f"the review prompt cannot keep its worker notes under {limit} bytes")
