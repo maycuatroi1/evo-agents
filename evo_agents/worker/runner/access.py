@@ -87,7 +87,8 @@ async def check(
     verify: Collection[str | tuple[str | None, str]] = (),
     hidden: list[str] | None = None,
     fetched: Collection[str] = (),
-) -> None:
+    skip_unreadable: bool = False,
+) -> list[str]:
     names = repo_names(repos)
     problems: list[preflight.Problem] = []
     unlisted = run.credentials.unlisted
@@ -102,7 +103,15 @@ async def check(
             )
     asked = [name for name in names if name not in unlisted and name not in fetched]
     reached = await parallel.each(run, asked, lambda name: reach(run, name, push=name in pushes))
-    problems += [found for found in reached if found is not None]
+    refused = {name: found for name, found in zip(asked, reached, strict=True) if found is not None}
+    if skip_unreadable and refused and len(refused) < len(names):
+        for name, found in refused.items():
+            run.note(f"Preflight: skipped {name}: {found.message}.", cause=found.cause)
+        names = [name for name in names if name not in refused]
+        asked = [name for name in asked if name not in refused]
+        reached = [None] * len(asked)
+        refused = {}
+    problems += list(refused.values())
     opens = [
         name
         for name, found in zip(asked, reached, strict=True)
@@ -131,6 +140,7 @@ async def check(
     if run.spec.get("browser") is True:
         checked.append("Chromium and node for its browser")
     run.note(f"Preflight passed: {' and '.join(checked)}.")
+    return names
 
 
 def browser_problems(run: Run, path: str | None) -> list[preflight.Problem]:

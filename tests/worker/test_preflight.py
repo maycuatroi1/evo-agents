@@ -391,6 +391,53 @@ def test_preflight_a_review_run_git_cannot_read_fails_with_gits_own_words(machin
     assert "could not read Username" in run["error"]
 
 
+def test_preflight_a_review_run_skips_the_repo_git_cannot_read_and_reads_the_others(machine, hermetic):  # noqa: F811
+    machine.scenarios({"review": [{"sh": "ls"}, {"result": {"summary": "Read beta."}}]})
+    with GitHttp(machine.tmp, "oauth2", "never-given") as server:
+        machine.env.update(server.env)
+        url = server.repo_url("alpha.git")
+        git("remote", "set-url", "origin", url, cwd=machine.checkouts["alpha"])
+        found = {}
+
+        async def body(hub, daemon):
+            run_id = hub.queue_review_run(["alpha", "beta"])
+            hub.leases[run_id] = {"leases": [], "missing": [{"repo": "alpha", "origin": url, "reason": "no secret"}]}
+            assert await hub.wait_state(run_id, "done", "failed", timeout=WAIT) == "done", hub.texts(run_id)
+            found.update(hub=hub, run=run_id)
+
+        with_daemon(machine, body)
+    hub, run_id = found["hub"], found["run"]
+    texts = hub.texts(run_id)
+    assert any(text.startswith("Preflight: skipped alpha: git cannot read alpha at ") for text in texts), texts
+    assert "Preflight passed: 1 repo(s)." in texts
+    (listed,) = [entry for entry in machine.commands() if entry["run"] == run_id]
+    assert listed["stdout"].split() == ["beta"], "no worktree of alpha"
+    (start,) = machine.starts()
+    assert start["prompt"].endswith("Repos of the project git cannot read, left out of this run: alpha.\n")
+
+
+def test_preflight_a_review_run_whose_every_repo_is_unreadable_names_each_in_its_failure(machine, hermetic):  # noqa: F811
+    with GitHttp(machine.tmp, "oauth2", "never-given") as server:
+        machine.env.update(server.env)
+        urls = {}
+        for name in ("alpha", "beta"):
+            urls[name] = server.repo_url(f"{name}.git")
+            git("remote", "set-url", "origin", urls[name], cwd=machine.checkouts[name])
+        found = {}
+
+        async def body(hub, daemon):
+            run_id = hub.queue_review_run(["alpha", "beta"])
+            missing = [{"repo": name, "origin": url, "reason": "no secret"} for name, url in urls.items()]
+            hub.leases[run_id] = {"leases": [], "missing": missing}
+            assert await hub.wait_state(run_id, "done", "failed") == "failed", hub.texts(run_id)
+            found.update(hub=hub, run=run_id)
+
+        with_daemon(machine, body)
+    run = stopped(found["hub"], found["run"], machine)
+    assert run["failure_cause"] == "credentials"
+    assert "git cannot read alpha at " in run["error"] and "git cannot read beta at " in run["error"], run["error"]
+
+
 def test_preflight_passes_a_run_whose_repos_and_programs_are_all_there(machine):  # noqa: F811
     found = {}
     machine.scenarios({"1": [{"write": {"a.txt": "a\n"}}, {"result": {"verify_commands": ["test -f a.txt"]}}]})

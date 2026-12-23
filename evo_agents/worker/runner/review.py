@@ -32,6 +32,7 @@ class ReviewRun(RunKind):
         run.title = run.spec.get("title") or f"review of {run.spec.get('project')}"
         self.directory = RunDirectory(run)
         self.conversation = Conversation(run, self.directory)
+        self.unreadable: list[str] = []
 
     async def steps(self) -> None:
         run, spec = self.run, self.run.spec
@@ -48,7 +49,10 @@ class ReviewRun(RunKind):
         await access.take_credentials(run, names)
         run.check()
         if names:
-            await access.check(run, names, path=access.run_path(run))
+            kept = await access.check(run, names, path=access.run_path(run), skip_unreadable=True)
+            self.unreadable = [name for name in names if name not in kept]
+            names = kept
+            repos = [entry for entry in repos if entry.get("repo") in names]
             run.check()
         await self.directory.prepare_detached(repos)
         run.check()
@@ -86,6 +90,8 @@ class ReviewRun(RunKind):
             f"The worker counted the open items of reports and the learned skills waiting for review in the worktrees: "
             f"{runs.RESULT_DIR}/{WORKTREE_FIGURES}.",
         ]
+        if self.unreadable:
+            extra += [f"Repos of the project git cannot read, left out of this run: {', '.join(self.unreadable)}."]
         if moved:
             extra += ["Worktree folders that are not named as their repo:", *moved]
         return runs.clip(prompt + "\n".join(extra) + "\n", runs.MAX_PROMPT_BYTES)
