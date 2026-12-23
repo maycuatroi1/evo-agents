@@ -445,6 +445,30 @@ def test_several_failed_projects_of_one_hub_give_one_warning(monkeypatch):
     assert text.count(UNREAD) == 1 and UNCONFIRMED in text
 
 
+@pytest.mark.parametrize("order", [("ok", "bad"), ("bad", "ok")])
+def test_an_empty_project_beside_a_failed_one_is_not_called_nothing(monkeypatch, order):
+    answers = {
+        "ok": _project_answers("ok", decisions={"decisions": []}, runs={"runs": []}),
+        "bad": _project_answers(
+            "bad", decisions={"decisions": [decision(50, project="bad")]}, runs=_raise(HubError("x", 503))
+        ),
+    }
+    got = _gather(monkeypatch, {**answers["ok"], **answers["bad"]}, list(order))
+    assert got.items == []
+    text = _text(got)
+    assert UNCONFIRMED in text and "nothing waits on you" not in text
+    assert text.count(UNREAD) == 1
+
+
+def test_two_empty_projects_still_say_nothing_waits(monkeypatch):
+    answers = {
+        **_project_answers("lumen", decisions={"decisions": []}, runs={"runs": []}),
+        **_project_answers("harbor", decisions={"decisions": []}, runs={"runs": []}),
+    }
+    text = _text(_gather(monkeypatch, answers, ["lumen", "harbor"]))
+    assert "nothing waits on you" in text and UNCONFIRMED not in text and UNREAD not in text
+
+
 def test_only_the_hub_with_a_failed_read_carries_the_warning(monkeypatch):
     bad = _gather(
         monkeypatch,

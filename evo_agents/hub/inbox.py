@@ -94,7 +94,6 @@ class HubInbox:
     reports: int = 0
     error: str | None = None
     unread_projects: int = 0
-    read_projects: int = 0
 
     def to_json(self) -> dict:
         return {"url": self.url, "login": self.login, "items": self.items, "reports": self.reports, "error": self.error}
@@ -412,7 +411,6 @@ def gather_one(
     with ThreadPoolExecutor(max_workers=WORKERS) as pool:
         read_all = list(pool.map(read, names))
     inbox.unread_projects = read_all.count(None)
-    inbox.read_projects = len(read_all) - inbox.unread_projects
     for found in read_all:
         if found is None:
             continue
