@@ -86,7 +86,9 @@ def _measure(
                 guard = {"project": project, "policy": access.rules.policy, "clearance": session.clearance}
                 session.english = english.renderings(config, [q.text for q in questions], keys=bound, **guard)
             session.semantic = tuning.semantic_mode == "on" and opened.vector_info() is not None
-            found = kg_health_eval.score(questions, [], 0, session, plan_steps=0, sink=sink)
+            found = kg_health_eval.score(
+                questions, [], 0, session, plan_steps=0, sink=sink, limit=tuning.agent_search_limit
+            )
             return model.figures((found.get("methods") or {}).get("kg_search")), _by_type(found)
 
         now, now_types = asked(current, (keys or {}).get("current"))

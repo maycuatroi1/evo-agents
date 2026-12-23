@@ -102,7 +102,6 @@ from evo_agents.hub.server.skill_bundles.models.skills import ADMINS
 from evo_agents.hub.server.skill_bundles.service import skills as skill_service
 from evo_agents.kg import call_timing
 from evo_agents.kg.serve.core import Session, error_result, for_model, wants_data
-from evo_agents.kg.serve.search import AGENT_SEARCH_LIMIT
 from evo_agents.kg.serve.tool import Answered
 from evo_agents.schema import errors, validate
 
@@ -342,8 +341,6 @@ class HubMcp(MCPServer):
             await self._readable(caller, project)
         scope = caller.user.scope
         explore = name == "kg_search" and (scope is None or scope.kind not in runs.CURATOR_KINDS)
-        if explore and caller.user.acts_for_run is not None:
-            arguments = {"limit": AGENT_SEARCH_LIMIT, **arguments}
         with call_timing.timing() as timed:
             result = await kg.tool_result(
                 self.hub.state,
@@ -354,6 +351,7 @@ class HubMcp(MCPServer):
                 caller.sink,
                 explore=explore,
                 owner=caller.owner,
+                agent=explore and caller.user.acts_for_run is not None,
             )
             return call_timing.attach(result, timed)
 

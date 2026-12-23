@@ -54,7 +54,6 @@ from evo_agents.hub.server.skill_bundles.repository.skills import latest_skills
 from evo_agents.hub.server.systems.models import work_status as work_status_models
 from evo_agents.hub.skills import MAX_BUNDLE, SKILL_FILE, BundleError, read_bundle
 from evo_agents.hub.system import context as system_context
-from evo_agents.kg.serve.search import AGENT_SEARCH_LIMIT
 
 if TYPE_CHECKING:
     from sqlalchemy.ext.asyncio import AsyncEngine
@@ -359,8 +358,7 @@ async def kg_search(turn: Turn, arguments: dict) -> str:
     async with turn.engine.connect() as conn:
         user = await hub_principal(conn, turn.run_id, WORKER)
     wanted = {key: arguments[key] for key in ("query", "repo") if arguments.get(key)}
-    wanted["limit"] = AGENT_SEARCH_LIMIT
-    result = await kg.tool_result(turn.app_state(), user, turn.project, "kg_search", wanted, AGENT_SINK)
+    result = await kg.tool_result(turn.app_state(), user, turn.project, "kg_search", wanted, AGENT_SINK, agent=True)
     texts = [part.get("text", "") for part in result.get("content", []) if isinstance(part, dict)]
     return _cut("\n".join(texts) or json.dumps(result.get("structuredContent", {}), ensure_ascii=False))
 

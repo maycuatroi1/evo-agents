@@ -439,8 +439,10 @@ writer role or the token of a run of the project, and each write is audited as `
 `kg_search`, the seeds of `kg_context` and the search box of the hub's graph pages all go through the search of
 the build's in-RAM snapshot (`SnapshotView.search`: `evo_agents/kg/snapshot/text.py`, `evo_agents/kg/search.py`):
 
-An agent of a run (the hub runtime's `kg_search` and the MCP `kg_search` of a run's token) gets `AGENT_SEARCH_LIMIT` (5) results
-when it names no `limit`; the CLI and the eval keep 10. The eval's hit@5 reads the same top 5.
+An agent of a run (the hub runtime's `kg_search` and the MCP `kg_search` of a run's token) that names no `limit` gets
+the project's setting `agent_search_limit` results (5 by default, 1 to 25; a search key, so no rebuild). `evo-agents hub
+kg measure --settings` scores a candidate of it with that limit, so hit@5 and `tokens_per_file` can be compared before
+and after; the CLI and the other evals keep 10. The eval's hit@5 reads the same top 5.
 
 - A node whose id, alias or name is the query comes first, found through the snapshot's index of names, never by
   reading every node.

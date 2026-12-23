@@ -30,7 +30,6 @@ from evo_agents.kg.snapshot.core import SnapshotView
 SHARED_STATUS = "parsed"
 FULL_LINES = 5
 MAX_RESULTS = 25
-AGENT_SEARCH_LIMIT = 5
 RANKER_LIMIT = 10
 CHAT_KINDS = frozenset({"ChatMessage", "ChatThread"})
 CHAT_LEAD = 3
