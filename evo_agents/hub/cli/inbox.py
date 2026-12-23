@@ -62,8 +62,15 @@ def inbox_lines(hubs: list[inbox.HubInbox]) -> list[str]:
         counted = {}
         for item in hub.items:
             counted[item["kind"]] = counted.get(item["kind"], 0) + 1
-        summary = ", ".join(f"{n} {LABELS[kind].lower()}" for kind, n in counted.items()) or "nothing waits on you"
+        nothing = (
+            "could not confirm what waits on you"
+            if hub.unread_projects and not hub.read_projects
+            else "nothing waits on you"
+        )
+        summary = ", ".join(f"{n} {LABELS[kind].lower()}" for kind, n in counted.items()) or nothing
         lines.append(f"{hub.url} ({hub.login or 'token'}): {summary}; {hub.reports} unread notice(s) only report")
+        if hub.unread_projects:
+            lines.append("  warning: some of your projects could not be read, so this list may be incomplete")
         for item in hub.items:
             who = "" if item["mine"] else f" [asked of {item['asked_of']}]"
             if item.get("also"):

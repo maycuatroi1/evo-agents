@@ -93,6 +93,8 @@ class HubInbox:
     items: list[dict] = field(default_factory=list)
     reports: int = 0
     error: str | None = None
+    unread_projects: int = 0
+    read_projects: int = 0
 
     def to_json(self) -> dict:
         return {"url": self.url, "login": self.login, "items": self.items, "reports": self.reports, "error": self.error}
@@ -405,11 +407,16 @@ def gather_one(
         try:
             return _read_project(hub, name, now, stale, since)
         except HubError:
-            return [], [], {}
+            return None
 
     with ThreadPoolExecutor(max_workers=WORKERS) as pool:
         read_all = list(pool.map(read, names))
-    for decisions, runs, steps in read_all:
+    inbox.unread_projects = read_all.count(None)
+    inbox.read_projects = len(read_all) - inbox.unread_projects
+    for found in read_all:
+        if found is None:
+            continue
+        decisions, runs, steps = found
         open_runs = {decision["run_id"] for decision in decisions if decision.get("run_id")}
         shown = decisions if waits else [d for d in decisions if d.get("category") != "wait"]
         inbox.items += [decision_item(decision, login, now) for decision in shown]

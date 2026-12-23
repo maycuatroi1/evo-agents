@@ -8,7 +8,7 @@ import pytest
 
 from evo_agents.hub import inbox
 from evo_agents.hub.cli import inbox as inbox_command
-from evo_agents.hub.client import HubError
+from evo_agents.hub.client import HubError, Unreachable
 from evo_agents.hub.runs.core import QUIET_MINUTES
 
 NOW = datetime(2026, 10, 28, 10, 0, tzinfo=UTC)
@@ -355,3 +355,165 @@ def test_detail_of_a_queued_run_says_why_no_worker_takes_it(monkeypatch):
         assert waiting["diagnosis"].endswith(
             f" min ago: `evo-agents hub run candidates {run_id}` says which workers can take it"
         )
+
+
+UNREAD = "some of your projects could not be read, so this list may be incomplete"
+UNCONFIRMED = "could not confirm what waits on you"
+FAILURES = [
+    HubError("raw-401-detail", 401),
+    HubError("raw-403-detail", 403),
+    HubError("raw-404-detail", 404),
+    HubError("raw-429-detail", 429),
+    HubError("raw-503-detail", 503),
+    Unreachable("raw-network-detail"),
+]
+
+
+def _raise(error: Exception):
+    def answer(_query):
+        raise error
+
+    return answer
+
+
+def _project_answers(name: str, *, decisions, runs) -> dict:
+    return {
+        f"/v1/projects/{name}/decisions": decisions,
+        f"/v1/projects/{name}/runs": runs,
+    }
+
+
+def _gather(monkeypatch, answers: dict, project_names: list[str], login=ANA, **options):
+    answers = {
+        "/v1/projects": [{"name": name, "role": "writer"} for name in project_names],
+        "/v1/me/notifications": {"notifications": []},
+        **answers,
+    }
+    hub = FakeHub(answers)
+    monkeypatch.setattr(inbox.Login, "hub", lambda self: hub)
+    return inbox.gather_one(login, now=NOW, **options)
+
+
+def _text(*hubs: inbox.HubInbox) -> str:
+    return "\n".join(inbox_command.inbox_lines(list(hubs)))
+
+
+@pytest.mark.parametrize("error", FAILURES, ids=lambda error: str(getattr(error, "status", None) or "network"))
+def test_a_project_whose_runs_fail_after_its_decision_is_not_called_empty(monkeypatch, error):
+    answers = _project_answers("lumen", decisions={"decisions": [decision(50)]}, runs=_raise(error))
+    got = _gather(monkeypatch, answers, ["lumen"])
+    assert got.items == []
+    text = _text(got)
+    assert UNCONFIRMED in text and "nothing waits on you" not in text
+    assert text.count(UNREAD) == 1
+    assert "lumen" not in text and "raw-" not in text
+
+
+@pytest.mark.parametrize("error", FAILURES, ids=lambda error: str(getattr(error, "status", None) or "network"))
+def test_a_project_whose_decisions_fail_is_not_called_empty(monkeypatch, error):
+    answers = _project_answers("lumen", decisions=_raise(error), runs={"runs": [run(9, "waiting")]})
+    got = _gather(monkeypatch, answers, ["lumen"])
+    assert got.items == []
+    text = _text(got)
+    assert UNCONFIRMED in text and "nothing waits on you" not in text
+    assert "raw-" not in text
+
+
+def test_the_failed_project_keeps_no_decision_and_the_others_keep_theirs(monkeypatch):
+    answers = {
+        **_project_answers(
+            "lumen", decisions={"decisions": [decision(50, run_id=None)]}, runs=_raise(HubError("x", 503))
+        ),
+        **_project_answers(
+            "harbor", decisions={"decisions": [decision(60, project="harbor", run_id=None)]}, runs={"runs": []}
+        ),
+    }
+    got = _gather(monkeypatch, answers, ["lumen", "harbor"])
+    assert [item["id"] for item in got.items] == [60]
+    text = _text(got)
+    assert text.count(UNREAD) == 1 and UNCONFIRMED not in text
+    assert "1 decision" in text
+
+
+def test_several_failed_projects_of_one_hub_give_one_warning(monkeypatch):
+    answers = {
+        **_project_answers("lumen", decisions={"decisions": []}, runs=_raise(HubError("x", 503))),
+        **_project_answers("harbor", decisions=_raise(HubError("x", 429)), runs={"runs": []}),
+    }
+    got = _gather(monkeypatch, answers, ["lumen", "harbor"])
+    text = _text(got)
+    assert text.count(UNREAD) == 1 and UNCONFIRMED in text
+
+
+def test_only_the_hub_with_a_failed_read_carries_the_warning(monkeypatch):
+    bad = _gather(
+        monkeypatch,
+        _project_answers("lumen", decisions={"decisions": []}, runs=_raise(HubError("x", 503))),
+        ["lumen"],
+    )
+    good = _gather(
+        monkeypatch,
+        _project_answers("lumen", decisions={"decisions": []}, runs={"runs": []}),
+        ["lumen"],
+        login=ANA_NORTH,
+    )
+    lines = inbox_command.inbox_lines([bad, good])
+    assert sum(UNREAD in line for line in lines) == 1
+    assert any(line.startswith("https://north.example") and "nothing waits on you" in line for line in lines)
+
+
+def test_a_project_outside_the_filter_does_not_raise_the_warning(monkeypatch):
+    answers = {
+        **_project_answers("lumen", decisions={"decisions": []}, runs={"runs": []}),
+        **_project_answers("harbor", decisions=_raise(HubError("x", 503)), runs={"runs": []}),
+    }
+    got = _gather(monkeypatch, answers, ["lumen", "harbor"], project="lumen")
+    assert UNREAD not in _text(got) and "nothing waits on you" in _text(got)
+
+
+def test_a_selected_failed_project_keeps_the_waits_flag_and_order(monkeypatch):
+    answers = {
+        **_project_answers(
+            "lumen",
+            decisions={"decisions": [decision(50, run_id=9), decision(52, category="wait", run_id=13)]},
+            runs={"runs": [run(9, "waiting"), run(13, "parked")]},
+        ),
+        **_project_answers("harbor", decisions=_raise(HubError("x", 503)), runs={"runs": []}),
+    }
+    got = _gather(monkeypatch, answers, ["lumen", "harbor"], waits=True)
+    assert sorted(item["id"] for item in got.items) == [50, 52]
+    assert _text(got).count(UNREAD) == 1
+
+
+def test_no_project_means_no_warning(monkeypatch):
+    got = _gather(monkeypatch, {}, [])
+    assert UNREAD not in _text(got) and "nothing waits on you" in _text(got)
+
+
+def test_all_reads_succeeding_print_no_warning(monkeypatch):
+    answers = _project_answers("lumen", decisions={"decisions": [decision(50, run_id=None)]}, runs={"runs": []})
+    got = _gather(monkeypatch, answers, ["lumen"])
+    assert UNREAD not in _text(got) and UNCONFIRMED not in _text(got)
+
+
+def test_notices_stay_when_every_project_read_fails(monkeypatch):
+    answers = {
+        **_project_answers("lumen", decisions={"decisions": []}, runs=_raise(HubError("x", 503))),
+        "/v1/me/notifications": {"notifications": []},
+    }
+    got = _gather(monkeypatch, answers, ["lumen"])
+    got.items = [inbox.decision_item(decision(5), ANA, NOW)]
+    text = _text(got)
+    assert "1 decision" in text and UNREAD in text and UNCONFIRMED not in text
+
+
+def test_a_failed_project_list_or_notification_read_is_still_a_hub_error(monkeypatch):
+    got = _gather(monkeypatch, {"/v1/me/notifications": _raise(HubError("raw-503-detail", 503))}, ["lumen"])
+    assert got.error == "raw-503-detail" and got.items == []
+    assert UNREAD not in _text(got)
+
+
+def test_the_json_output_does_not_carry_the_flag(monkeypatch):
+    answers = _project_answers("lumen", decisions={"decisions": []}, runs=_raise(HubError("x", 503)))
+    got = _gather(monkeypatch, answers, ["lumen"])
+    assert set(got.to_json()) == {"url", "login", "items", "reports", "error"}
