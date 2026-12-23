@@ -833,6 +833,14 @@ by id, never by name or value.
   visitor's model accounts or of the project's agents (no name to type); New pool; and a select per agent of the
   project for the pool it runs on. A pool an agent uses cannot be deleted, and its delete button says so.
 
+Use `evo-agents hub account set NAME --owner-only` to stop lending a personal model login without
+removing it from any pool. The Hub checks the run's principal (the dispatcher if no principal is set),
+not the worker or the channel. Your own chats, jobs and scheduled agents can still use it. Other
+members' runs cannot take it, even through an agent, a share or failover. A pool with no eligible login
+keeps the run queued. This does not recall a login already delivered to a worker or reset a cooldown.
+Use `evo-agents hub account show NAME` to check, and `evo-agents hub account set NAME --no-owner-only`
+to restore the existing sharing rules. This option applies to environment-based model logins, not gateway keys.
+
 A run of an agent leases model accounts from the agent's pool alone, chosen by weight,
 priority and cooldown as any account is. When none is usable the run waits in the queue: it does not take the
 dispatcher's account and does not use a login stored on the node. On the worker, a pool-mode run never authenticates with

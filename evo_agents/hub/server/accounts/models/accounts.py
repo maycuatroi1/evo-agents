@@ -75,6 +75,9 @@ class Account(BaseModel):
     )
     weight: int = Field(description=f"0 to {MAX_WEIGHT}: its share in a weighted-round-robin pool; 0 leaves it")
     priority: int = Field(description=f"0 to {MAX_PRIORITY}: the lower, the sooner a fill-first pool takes it")
+    owner_only: bool = Field(
+        default_factory=bool, description="only runs under the owner's identity may lease this model login"
+    )
     paused_at: datetime | None = Field(description="when its owner paused it; null while it may be taken")
     cooldown_until: datetime | None = Field(description="until when it cools down after a usage limit")
     cooldown_reason: str | None = Field(description="why it cools down")
@@ -127,6 +130,7 @@ class AccountChange(StrictModel):
     )
     weight: int | None = Field(None, ge=0, le=MAX_WEIGHT, description="its share in a weighted pool; 0 leaves it")
     priority: int | None = Field(None, ge=0, le=MAX_PRIORITY, description="the lower, the sooner in a fill-first pool")
+    owner_only: bool | None = Field(None, description="limit a model login to the owner's runs, including automation")
     paused: bool | None = Field(None, description="true pauses it, so no new run takes it; false resumes it")
     weekly_budget_usd: float | None = Field(
         None, gt=0, le=MAX_BUDGET_USD, description="the USD it may spend a week, for a model account; null drops it"

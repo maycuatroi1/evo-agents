@@ -40,6 +40,8 @@ def test_a_curator_run_takes_the_accounts_of_its_charter_alone_in_turn(world):
     for name in ("claude-a", "claude-b"):
         env_secret(world.client, owner, name, VAR, sample(f"{name}-"))
     env_secret(world.client, owner, "claude-c", VAR, sample("claude-c-"), workers=["mac-mini"])
+    changed = world.client.patch("/v1/accounts/claude-a", headers=owner, json={"owner_only": True})
+    assert changed.status_code == 200
     written(world.client, owner, curator_changes.curator_charter(env_secrets=["claude-a", "claude-b"]))
 
     first = curator_changes.review_run(world)

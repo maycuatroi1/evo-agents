@@ -22,6 +22,7 @@ ACCOUNT_KEYS = (
     "pools",
     "weight",
     "priority",
+    "owner_only",
     "paused_at",
     "cooldown_until",
     "cooldown_reason",
@@ -60,9 +61,10 @@ ACCOUNT_COLUMNS = (
 
 
 def account_line(account: dict) -> str:
+    access = ", owner only" if account.get("owner_only") else ""
     return (
         f"Account {account['name']} ({account['env_var']}): {account['state']}, weight {account['weight']}, "
-        f"priority {account['priority']}."
+        f"priority {account['priority']}{access}."
     )
 
 
@@ -185,6 +187,8 @@ def runs_lines(a: dict) -> list[str]:
 def account_lines(a: dict) -> list[str]:
     reported = f", reported {when(a['last_usage_at'])} UTC" if a["last_usage_at"] else ""
     lines = [f"Account {a['name']} ({a['env_var']}): {state_text(a)}.", *gateway_lines(a)]
+    if a.get("owner_only"):
+        lines.append("  Only runs under the owner's identity can use this login, including automated runs.")
     if a.get("auth") == "oauth":
         lines.append("  Signed in with OAuth: the hub keeps its tokens sealed; renew with `account oauth-login`.")
     where = (

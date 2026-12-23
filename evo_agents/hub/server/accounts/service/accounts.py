@@ -8,7 +8,7 @@ from urllib.parse import urlsplit
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
 from evo_agents.hub import gateway_runs
-from evo_agents.hub.account_providers import category_of, provider_of
+from evo_agents.hub.account_providers import MODEL_ENV_VARS, category_of, provider_of
 from evo_agents.hub.accounts import DEFAULT_POLICY, QUOTA_PACING, account_state
 from evo_agents.hub.gateway_runs import PICK_PREFIX
 from evo_agents.hub.server import audit
@@ -176,6 +176,11 @@ async def change(engine: AsyncEngine, user: Principal, name: str, body: AccountC
         row = await repository.account(conn, user.user_id, name)
         if row is None:
             raise NotFound(NO_ACCOUNT.format(name=name))
+        if body.owner_only is not None:
+            if row.env_var not in MODEL_ENV_VARS:
+                raise Conflict("owner_only applies only to model logins stored as environment variables")
+            if not await repository.set_owner_only(conn, user.user_id, row.id, body.owner_only):
+                raise NotFound(NO_ACCOUNT.format(name=name))
         renamed = body.name is not None and body.name != name
         if renamed:
             if not await repository.rename(conn, user.user_id, row.id, body.name):
@@ -192,6 +197,8 @@ async def change(engine: AsyncEngine, user: Principal, name: str, body: AccountC
         )
         paused = "yes" if found.paused_at is not None else "no"
         target = f"{audit_target(row.id)} weight={found.weight} priority={found.priority} paused={paused}"
+        if body.owner_only is not None:
+            target += " owner_only=" + ("yes" if body.owner_only else "no")
         if "weekly_budget_usd" in body.model_fields_set:
             target += f" weekly_budget_usd={found.weekly_budget_usd}"
         if cooled:

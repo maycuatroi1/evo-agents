@@ -33,6 +33,7 @@ def _accounts(owner_id: int, name: str | None = None):
             s.c.id,
             s.c.name,
             s.c.env_var,
+            s.c.owner_only,
             p.c.provider.label("gateway_provider"),
             p.c.base_url,
             p.c.api_format,
@@ -110,6 +111,16 @@ async def lent(conn: AsyncConnection, principal_id: int, shares) -> list:
         .order_by(p.c.name)
     )
     return list(await conn.execute(statement))
+
+
+async def set_owner_only(conn: AsyncConnection, owner_id: int, secret_id: int, enabled: bool) -> bool:
+    s = tables.secrets
+    changed = await conn.execute(
+        update(s)
+        .where(s.c.id == secret_id, s.c.owner_id == owner_id, s.c.deleted_at.is_(None))
+        .values(owner_only=enabled)
+    )
+    return changed.rowcount == 1
 
 
 async def write_account(conn: AsyncConnection, secret_id: int, values: dict, paused: bool | None) -> None:

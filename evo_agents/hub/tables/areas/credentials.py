@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from sqlalchemy import (
     BigInteger,
+    Boolean,
     CheckConstraint,
     Column,
     DateTime,
@@ -15,6 +16,7 @@ from sqlalchemy import (
     Table,
     Text,
     column,
+    false,
     func,
     or_,
 )
@@ -29,6 +31,7 @@ def credential_tables(metadata: MetaData) -> tuple[Table, Table, Table]:
         metadata,
         id_column(),
         Column("owner_id", BigInteger),
+        Column("owner_only", Boolean, nullable=False, server_default=false()),
         Column("name", Text, nullable=False),
         Column("kind", Text, nullable=False),
         Column("env_var", Text),

@@ -51,7 +51,7 @@ def test_the_account_commands_are_in_the_contract():
         (("set", "claude-a", "--priority", "-1"), "--priority is a whole number from 0 to 1000, not -1"),
         (
             ("set", "claude-a"),
-            "give --name, --weight, --priority, --weekly-budget-usd, --no-weekly-budget or --weekly-reset-at",
+            "give --name, --weight, --priority, --owner-only, --weekly-budget-usd, --no-weekly-budget or --weekly-reset-at",
         ),
         (("set", "claude-a", "--name", "Claude A"), "'Claude A' is not a secret's name"),
         (("policy", "evo-agents", "--cooldown", "59"), "--cooldown is a whole number from 60 to 604800, not 59"),
@@ -159,6 +159,10 @@ def test_list_set_pause_and_policy_without_ever_printing_a_value(hub, monkeypatc
     account = as_json(changed)
     assert_json_keys("hub account set", account)
     assert (account["weight"], account["priority"]) == (3, 2)
+    private = as_json(account_cli(monkeypatch, capsys, owner, "set", "claude-b", "--owner-only", "--json"))
+    assert private["owner_only"] and private["state"] == "ready"
+    public = as_json(account_cli(monkeypatch, capsys, owner, "set", "claude-b", "--no-owner-only", "--json"))
+    assert not public["owner_only"] and public["weight"] == 3
     paused = ok(account_cli(monkeypatch, capsys, owner, "pause", "claude-a"))
     assert paused.out == f"Account claude-a ({VAR}): paused, weight 1, priority 0.\n"
     resumed = ok(account_cli(monkeypatch, capsys, owner, "resume", "claude-a"))
