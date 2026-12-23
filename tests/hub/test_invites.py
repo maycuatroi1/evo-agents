@@ -704,7 +704,10 @@ def test_harness_init_then_project_register_makes_a_register_invite_holder_its_a
     assert refused.code == 1 and "admin role on project demo" in refused.err
 
     registered = ok(run(founder, "hub", "project", "register", str(workspace)))
-    assert "Registered project acme-tools" in registered.out and "note:" not in registered.out
+    lines = registered.out.splitlines()
+    assert lines[0].startswith("Registered project acme-tools from")
+    assert lines[1].startswith("note: the GitHub repos of the project get no token of the hub's GitHub App:")
+    assert lines[2:] == ["Check again once fixed: `evo-agents hub project repo-access acme-tools`."]
     listed = as_json(run(founder, "hub", "project", "list", "--json"))
     assert [(p["name"], p["role"], p["max_level"]) for p in listed] == [("acme-tools", "admin", LEVELS[-1])]
     assert [(r["name"], r["origin"], r["default_branch"]) for r in listed[0]["repos"]] == [
