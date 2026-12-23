@@ -12,6 +12,8 @@ pytest.importorskip("aiohttp", reason="the daemon needs the worker extra, evo-ak
 from evo_agents.hub.credentials.core import HUB_KIND, HUB_TOKEN_ENV, HUB_URL_ENV, KG_RUN, RUN_ACCESS, Lease
 from evo_agents.hub.runs import core as runs
 from evo_agents.worker import figures
+from evo_agents.worker.runner import review as review_run
+from evo_agents.worker.runner.common import RunFailed
 from evo_agents.worker.runtimes import claude_code
 from tests.worker.test_credentials import env_lease
 from tests.worker.test_plan_runs import (
@@ -356,3 +358,66 @@ def test_a_review_run_with_no_repo_starts_on_the_claude_login_it_is_leased(machi
     with_daemon(machine, body)
     env = json.loads(seen.read_text(encoding="utf-8"))
     assert env[claude_code.OAUTH_TOKEN] == token and claude_code.API_KEY not in env
+
+
+FIGURES_PATH = f"{runs.RESULT_DIR}/{review_run.WORKTREE_FIGURES}"
+CAP = runs.MAX_PROMPT_BYTES
+
+
+def _old_prompt(prompt, unreadable, moved):
+    extra = [
+        "",
+        f"The worker counted the open items of reports and the learned skills waiting for review in the worktrees: {FIGURES_PATH}.",
+    ]
+    if unreadable:
+        extra += [f"Repos of the project git cannot read, left out of this run: {', '.join(unreadable)}."]
+    if moved:
+        extra += ["Worktree folders that are not named as their repo:", *moved]
+    return runs.clip(prompt + "\n".join(extra) + "\n", CAP)
+
+
+def _body_of_size(size, char="a"):
+    unit = len(char.encode())
+    return (char * (size // unit)) + "a" * (size % unit)
+
+
+@pytest.mark.parametrize("unreadable", [[], ["alpha"]])
+@pytest.mark.parametrize("moved", [[], ["- alpha: alpha-2/"]])
+def test_a_review_prompt_that_fits_is_what_it_was_before(unreadable, moved):
+    prompt = "Review the night.\n"
+    assert review_run.assemble_prompt(prompt, unreadable, moved) == _old_prompt(prompt, unreadable, moved)
+
+
+@pytest.mark.parametrize("char", ["a", "é", "€", "😀"])
+@pytest.mark.parametrize("over", [-1, 0, 1])
+def test_a_long_review_prompt_keeps_the_dropped_repo_notice_at_the_cap(char, over):
+    unreadable, moved = ["northwind-api", "lumen-web"], ["- lumen-ops: lumen-ops-2/"]
+    tail_size = len(review_run.assemble_prompt("", unreadable, moved).encode())
+    body = _body_of_size(CAP - tail_size + over, char)
+    out = review_run.assemble_prompt(body, unreadable, moved)
+    data = out.encode()
+    assert len(data) <= CAP
+    assert "left out of this run: northwind-api, lumen-web." in out
+    assert "- lumen-ops: lumen-ops-2/" in out and FIGURES_PATH in out
+    if over > 0:
+        head, _, _ = out.partition("\n[cut by the hub: ")
+        omitted, total = (int(part) for part in out.split("[cut by the hub: ")[1].split(" bytes")[0].split(" of "))
+        assert total == len(body.encode()) and omitted == total - len(head.encode())
+    else:
+        assert out == body + out[len(body) :] and "[cut by the hub" not in out
+
+
+def test_a_tail_too_long_for_the_cap_says_what_it_leaves_out_and_cuts_no_name():
+    unreadable = [f"lumen-repo-{index:04d}" for index in range(2000)]
+    moved = [f"- lumen-repo-{index:04d}: folder-{index:04d}/" for index in range(2000)]
+    out = review_run.assemble_prompt("Review the night.\n" * 500, unreadable, moved)
+    assert len(out.encode()) <= CAP
+    assert "2000 repo(s) of the project git cannot read were left out" in out
+    assert "2000 worktree folder(s) are not named as their repo" in out
+    assert "lumen-repo-0000" not in out and FIGURES_PATH in out
+
+
+def test_a_tail_that_leaves_no_room_for_the_prompt_stops_with_an_error():
+    unreadable = [f"lumen-repo-{index:04d}" for index in range(2000)]
+    with pytest.raises(RunFailed):
+        review_run.assemble_prompt("Review the night.\n" * 500, unreadable, [], limit=300)
