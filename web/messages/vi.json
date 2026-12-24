@@ -807,6 +807,7 @@
         "earlier": "Trước đó"
       },
       "older": "Xem task cũ hơn",
+      "moreGroups": "Xem thêm {count, plural, other {# group chat}}",
       "groups": "Group chat",
       "empty": "Chưa có task nào với {name}. Hỏi trong chat riêng, việc sẽ hiện ở đây.",
       "noMatch": "Không có task nào khớp “{query}”",
