@@ -45,7 +45,7 @@ from evo_agents.hub.cli.run.priority import RunPriority
 from evo_agents.hub.cli.run.profile import RunProfile
 from evo_agents.hub.cli.run.resources import AuthorRuns, PlanRuns, Runs, SystemDispatch
 from evo_agents.hub.cli.run.send import RunSend
-from evo_agents.hub.cli.run.spend import usd
+from evo_agents.hub.cli.run.spend import page_cost_line, usd
 from evo_agents.hub.cli.run.watch import RunWatch
 from evo_agents.hub.cli.run.workers import worker_id
 from evo_agents.hub.client import origin
@@ -291,6 +291,8 @@ class RunList(HubCommand):
             f"{shown} of {listed['total']} run(s) of project {ctx.project}"
             + (f"; by state: {counts}" if counts else "")
         ]
+        if cost_line := page_cost_line(listed["runs"]):
+            lines.append(cost_line)
         if listed["offset"] + shown < listed["total"]:
             lines.append(f"More with --offset {listed['offset'] + shown}.")
         return Result(listed, Views(Table(self.columns, rows), Text(*lines)))

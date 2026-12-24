@@ -971,7 +971,11 @@ def test_dispatch_list_and_show_print_what_the_hub_answered(hub, monkeypatch, ca
         "-",
         OWNER,
     ]
-    assert lines[3:] == [f"2 of 3 run(s) of project {PROJECT}; by state: 3 queued", "More with --offset 2."]
+    assert lines[3:] == [
+        f"2 of 3 run(s) of project {PROJECT}; by state: 3 queued",
+        "Total of the 2 run(s) shown on this page, not of the whole list and not a bill: none of them has a price.",
+        "More with --offset 2.",
+    ]
 
     shown = ok(runs_of(hub, monkeypatch, capsys, "reader", "show", str(queued[0]["id"]))).out.splitlines()
     assert shown[0] == f"Run #{queued[0]['id']}"
@@ -1678,3 +1682,131 @@ def test_decision_show_of_a_wait_offers_the_early_answer_only_as_a_choice(monkey
     assert "The hub answers it" not in closed and "waits on" not in closed and "run #21" not in closed
     opened = decisions_shown(monkeypatch, capsys, tmp_path, None, a_wait(5))
     assert "ea-reviewer" not in opened.split("Question:")[0]
+
+
+def run_with_spend(number: int, spend: dict | None, **fields) -> dict:
+    run = queued_attempt(id=number, **fields)
+    run["spend"] = spend
+    return run
+
+
+def priced(cost, reported=None, estimated=None) -> dict:
+    return {"cost_usd": cost, "reported_usd": reported, "estimated_usd": estimated}
+
+
+def list_offline(monkeypatch, capsys, tmp_path, runs: list[dict], *args: str, total=None, offset=0) -> SimpleNamespace:
+    gets = []
+
+    class Answering:
+        url = HUB_URL
+
+        def call(self, method, path, body=None):
+            gets.append((method, path))
+            return {
+                "runs": runs,
+                "total": len(runs) if total is None else total,
+                "offset": offset,
+                "counts": {"queued": len(runs)},
+            }
+
+    monkeypatch.setattr(base, "signed_in", lambda: (Answering(), None))
+    home = tmp_path / "home"
+    if not home.exists():
+        write_credentials(home, HUB_URL, "owner", "evh_unused")
+    shown = ok(cli(monkeypatch, capsys, home, "hub", "run", "list", "--project", "demo", *args))
+    assert len(gets) == 1
+    return shown
+
+
+def cost_lines(shown: SimpleNamespace) -> list[str]:
+    return [line for line in shown.out.splitlines() if line.startswith("Total of the")]
+
+
+def test_list_sums_the_cost_of_the_runs_on_the_page_at_api_precision(monkeypatch, capsys, tmp_path):
+    runs = [run_with_spend(1, priced(0.000001, 0.000001)), run_with_spend(2, priced(0.000002, 0.000002))]
+    shown = list_offline(monkeypatch, capsys, tmp_path, runs)
+    assert cost_lines(shown) == [
+        "Total of the 2 run(s) shown on this page, not of the whole list and not a bill: $0.000003 (2 of 2 priced)."
+    ]
+
+
+def test_list_page_sum_does_not_drift_like_float_addition(monkeypatch, capsys, tmp_path):
+    runs = [run_with_spend(number, priced(0.1, 0.1)) for number in range(1, 4)]
+    line = cost_lines(list_offline(monkeypatch, capsys, tmp_path, runs))[0]
+    assert ": $0.30 (3 of 3 priced)." in line
+
+
+def test_list_marks_estimated_prices_next_to_reported_ones(monkeypatch, capsys, tmp_path):
+    runs = [run_with_spend(1, priced(1.5, 1.5)), run_with_spend(2, priced(0.25, None, 0.25))]
+    line = cost_lines(list_offline(monkeypatch, capsys, tmp_path, runs))[0]
+    assert line.endswith(": $1.75 (2 of 2 priced; $1.50 reported, $0.25 estimated).")
+
+
+def test_list_says_when_every_price_is_an_estimate(monkeypatch, capsys, tmp_path):
+    runs = [run_with_spend(1, priced(0.25, None, 0.25))]
+    line = cost_lines(list_offline(monkeypatch, capsys, tmp_path, runs))[0]
+    assert line.endswith(": $0.25 (1 of 1 priced; all estimated at list prices).")
+
+
+def test_list_tells_a_real_zero_from_null_cost_and_missing_spend(monkeypatch, capsys, tmp_path):
+    runs = [
+        run_with_spend(1, priced(0.0, 0.0)),
+        run_with_spend(2, priced(None)),
+        run_with_spend(3, None),
+        queued_attempt(id=4),
+    ]
+    line = cost_lines(list_offline(monkeypatch, capsys, tmp_path, runs))[0]
+    assert line.endswith(": $0.00 (1 of 4 priced).")
+
+
+def test_list_without_a_priced_run_says_none_has_a_price(monkeypatch, capsys, tmp_path):
+    runs = [run_with_spend(1, priced(None)), run_with_spend(2, None)]
+    line = cost_lines(list_offline(monkeypatch, capsys, tmp_path, runs))[0]
+    assert line.endswith("not a bill: none of them has a price.")
+
+
+def test_list_of_an_empty_page_prints_no_cost_line(monkeypatch, capsys, tmp_path):
+    shown = list_offline(monkeypatch, capsys, tmp_path, [], "--offset", "50", total=3, offset=50)
+    assert cost_lines(shown) == []
+
+
+def test_list_cost_covers_only_the_page_shown_on_each_page_and_keeps_the_hint(monkeypatch, capsys, tmp_path):
+    first = list_offline(
+        monkeypatch,
+        capsys,
+        tmp_path,
+        [run_with_spend(1, priced(1.0, 1.0)), run_with_spend(2, priced(2.0, 2.0))],
+        "--limit",
+        "2",
+        total=3,
+    )
+    second = list_offline(
+        monkeypatch,
+        capsys,
+        tmp_path,
+        [run_with_spend(3, priced(4.0, 4.0))],
+        "--limit",
+        "2",
+        "--offset",
+        "2",
+        total=3,
+        offset=2,
+    )
+    assert cost_lines(first)[0].endswith(": $3.00 (2 of 2 priced).")
+    assert "More with --offset 2." in first.out
+    assert cost_lines(second)[0].endswith(": $4.00 (1 of 1 priced).")
+    assert "More with" not in second.out
+
+
+def test_list_with_a_filter_sums_only_the_runs_the_hub_returned(monkeypatch, capsys, tmp_path):
+    shown = list_offline(
+        monkeypatch, capsys, tmp_path, [run_with_spend(7, priced(0.5, 0.5))], "--state", "queued", total=9
+    )
+    assert cost_lines(shown)[0].endswith(": $0.50 (1 of 1 priced).")
+    assert "1 of 9 run(s)" in shown.out
+
+
+def test_list_json_carries_no_cost_line(monkeypatch, capsys, tmp_path):
+    shown = list_offline(monkeypatch, capsys, tmp_path, [run_with_spend(1, priced(0.5, 0.5))], "--json")
+    assert "Total of the" not in shown.out
+    assert set(json.loads(shown.out)) == {"runs", "total", "offset", "counts"}
