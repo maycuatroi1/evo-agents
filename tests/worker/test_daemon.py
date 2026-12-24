@@ -1132,10 +1132,10 @@ def test_a_run_fetches_and_pushes_with_its_leases_which_it_gives_back_at_its_end
     events = json.dumps(stack.events(run_id))
     assert token not in events and oauth not in events
     assert 'test \\"$CLAUDE_CODE_OAUTH_TOKEN\\" = \\"***\\"' in events, "the agent's command, masked"
+    finished_cleanly(stack, proc)
     stored = [
         path
         for path in stack.home.rglob("*")
         if path.is_file() and (token.encode() in path.read_bytes() or oauth.encode() in path.read_bytes())
     ]
     assert stored == [], stored
-    finished_cleanly(stack, proc)
