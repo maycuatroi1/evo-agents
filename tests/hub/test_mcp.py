@@ -126,7 +126,7 @@ def test_the_endpoint_has_forty_eight_tools_and_the_kg_ones_are_those_of_kg_serv
     names = [tool["name"] for tool in mcp_tools.TOOLS]
     assert len(names) == len(set(names)) == 48
     assert names == [tool["name"] for tool in serve.TOOLS] + HUB_TOOL_NAMES
-    assert mcp_tools.TOOLS[:7] == serve.TOOLS
+    assert mcp_tools.TOOLS[:7] == [mcp_tools.hub_kg_tool(tool) for tool in serve.TOOLS]
     for tool in mcp_tools.HUB_TOOLS + mcp_tools.REVIEW_TOOLS + mcp_tools.HISTORY_READ_TOOLS + mcp_tools.CHAT_TOOLS:
         assert tool["inputSchema"]["type"] == "object" and tool["inputSchema"]["additionalProperties"] is False
         assert tool["description"] and tool["name"] in mcp_tools.SCHEMAS

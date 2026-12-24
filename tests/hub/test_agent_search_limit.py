@@ -3,7 +3,10 @@ from contextlib import asynccontextmanager
 from types import SimpleNamespace
 
 import pytest
+from fastapi import FastAPI
+from starlette.requests import Request
 
+from evo_agents.hub.mcp import tools as hub_tools
 from evo_agents.hub.server import kg
 from evo_agents.hub.server.hub_runtime import tools as runtime_tools
 from evo_agents.hub.server.kg.service.tools import agent_arguments
@@ -11,7 +14,9 @@ from evo_agents.hub.server.mcp import core as mcp_core
 from evo_agents.hub.server.security import Principal
 from evo_agents.kg import settings as kg_settings
 from evo_agents.kg.eval.core import HIT_K
+from evo_agents.kg.serve.core import TOOLS as serve_tools
 from evo_agents.kg.serve.search import MAX_RESULTS
+from evo_agents.schema import errors, validate
 
 
 def principal(*, run_id: int | None) -> Principal:
@@ -86,3 +91,79 @@ def test_the_hub_runtime_search_is_an_agent_search_and_keeps_no_limit_of_the_mod
     )
     asyncio.run(runtime_tools.kg_search(turn, {"query": "export links", "repo": "lumen-api", "limit": 20}))
     assert seen == [({"query": "export links", "repo": "lumen-api"}, True)]
+
+
+def advertised(tools) -> dict:
+    return next(tool for tool in tools if tool.name == "kg_search").input_schema["properties"]["limit"]
+
+
+def listed(*, bound: bool, monkeypatch):
+    server = mcp_core.HubMcp(FastAPI())
+    if bound:
+        return asyncio.run(server._handle_list_tools(None, None)).tools
+    user = SimpleNamespace(scope=None)
+    state = {"principal": user, mcp_core.SESSION: SimpleNamespace(project=None)}
+    ctx = SimpleNamespace(request=Request({"type": "http", "state": state}))
+
+    async def none(*args):
+        return []
+
+    monkeypatch.setattr(server, "_read_projects", none)
+    monkeypatch.setattr(mcp_core.plugin_tools, "listed_across", none)
+    return asyncio.run(server._handle_list_tools(ctx, None)).tools
+
+
+@pytest.mark.parametrize("bound", [True, False])
+def test_the_listed_schema_names_no_default_limit_and_keeps_its_bounds(bound, monkeypatch):
+    limit = advertised(listed(bound=bound, monkeypatch=monkeypatch))
+    assert "default" not in limit
+    assert (limit["type"], limit["minimum"], limit["maximum"]) == ("integer", 1, MAX_RESULTS)
+    assert "agent_search_limit" in limit["description"] and "10" in limit["description"]
+    assert "limit" not in next(
+        tool for tool in listed(bound=bound, monkeypatch=monkeypatch) if tool.name == "kg_search"
+    ).input_schema.get("required", [])
+
+
+def test_the_stdio_schema_and_the_shared_dict_keep_their_default():
+    assert (
+        next(tool for tool in serve_tools if tool["name"] == "kg_search")["inputSchema"]["properties"]["limit"][
+            "default"
+        ]
+        == 10
+    )
+    assert "default" not in hub_tools.SCHEMAS["kg_search"]["properties"]["limit"]
+
+
+def filled_defaults(schema: dict, arguments: dict) -> dict:
+    defaults = {k: v["default"] for k, v in schema["properties"].items() if "default" in v}
+    return {**defaults, **arguments}
+
+
+@pytest.mark.parametrize("project_limit", [1, 5, 7, 10, 25])
+@pytest.mark.parametrize("fills_defaults", [True, False])
+def test_a_client_that_fills_schema_defaults_gets_the_project_limit_as_one_that_does_not(
+    project_limit, fills_defaults, monkeypatch
+):
+    schema = advertised_schema(monkeypatch)
+    sent = filled_defaults(schema, {"query": "x"}) if fills_defaults else {"query": "x"}
+    tuning = kg_settings.Tuning(agent_search_limit=project_limit)
+    assert agent_arguments(sent, tuning)["limit"] == project_limit
+
+
+@pytest.mark.parametrize("explicit", [1, 10, 25])
+def test_an_explicit_limit_is_honoured_and_valid_under_the_listed_schema(explicit, monkeypatch):
+    schema = advertised_schema(monkeypatch)
+    sent = filled_defaults(schema, {"query": "x", "limit": explicit})
+    assert agent_arguments(sent, kg_settings.Tuning(agent_search_limit=7))["limit"] == explicit
+    assert not errors(validate(sent, schema))
+
+
+@pytest.mark.parametrize("bad", [None, 0, 26, 2.5, "5"])
+def test_a_null_or_out_of_range_limit_is_still_refused(bad, monkeypatch):
+    schema = advertised_schema(monkeypatch)
+    assert errors(validate({"query": "x", "limit": bad}, schema))
+
+
+def advertised_schema(monkeypatch) -> dict:
+    tool = next(t for t in listed(bound=True, monkeypatch=monkeypatch) if t.name == "kg_search")
+    return tool.input_schema

@@ -24,7 +24,26 @@ from evo_agents.hub.rules import STATUSES as RULE_STATUSES
 from evo_agents.hub.runs.core import DECISION_STATES, EVENT_KINDS, RUNTIMES
 from evo_agents.kg.protocol import PRINCIPAL
 from evo_agents.kg.serve.core import INSTRUCTIONS as KG_INSTRUCTIONS
-from evo_agents.kg.serve.core import TOOLS as KG_TOOLS
+from evo_agents.kg.serve.core import TOOLS as KG_SERVE_TOOLS
+
+SEARCH_LIMIT_DESCRIPTION = (
+    "how many results, 1 to 25. When omitted, an agent of a run gets the project's agent_search_limit; "
+    "anyone else gets 10"
+)
+
+
+def hub_kg_tool(tool: dict) -> dict:
+    if tool["name"] != "kg_search":
+        return tool
+    schema = tool["inputSchema"]
+    limit = {
+        **{key: value for key, value in schema["properties"]["limit"].items() if key != "default"},
+        "description": SEARCH_LIMIT_DESCRIPTION,
+    }
+    return {**tool, "inputSchema": {**schema, "properties": {**schema["properties"], "limit": limit}}}
+
+
+KG_TOOLS = [hub_kg_tool(tool) for tool in KG_SERVE_TOOLS]
 
 SERVER_NAME = "evo-hub"
 PROJECT_HEADER = "X-Evo-Project"
