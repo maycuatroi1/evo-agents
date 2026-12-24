@@ -423,15 +423,25 @@ def score_lines(
     budget: int,
     file_length: Callable[[str | None, str], int | None] = _no_length,
 ) -> dict:
-    owner = {path: repo for repo, path, _, _ in question.lines}
-    wanted = {(path, n) for _, path, first, last in question.lines for n in range(first, last + 1)}
+    declared: dict[str, set] = {}
+    for repo, path, _, _ in question.lines:
+        declared.setdefault(path, set()).add(repo)
+    wanted = {(repo, path, n) for repo, path, first, last in question.lines for n in range(first, last + 1)}
+
+    def line_key(repo: str | None, path: str, number: int) -> tuple:
+        repos = declared.get(path)
+        if repos == {None}:
+            return None, path, number
+        if repos is not None and len(repos) == 1 and repo is None:
+            return next(iter(repos)), path, number
+        return repo, path, number
+
     emitted: list[tuple] = []
     for item in items:
         if len(emitted) >= budget:
             break
         for repo, path, number in _expand(item, budget - len(emitted), file_length):
-            same = owner.get(path) in (None, repo) or repo is None
-            emitted.append((path, number) if same else (repo, path, number))
+            emitted.append(line_key(repo, path, number))
     distinct = set(emitted)
     inside = len(distinct & wanted)
     precision = inside / len(distinct) if distinct else 0.0
