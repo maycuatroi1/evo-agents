@@ -36,7 +36,7 @@ RECOVERED = {
     messages.STALLED_NOT_QUEUED: "none queued, project archived",
     messages.STALLED_UNSETTLED: "queueing not recorded",
     messages.ORPHANED: "next build takes over",
-    messages.HALTED: "none queued, queue by hand once fixed",
+    messages.HALTED: "died repeatedly; none new; check jobs, fix, queue",
 }
 
 
@@ -171,6 +171,30 @@ def test_a_near_miss_or_unknown_error_gets_no_recovery_text(error):
     cell = _build_row(_build(error=error, stages={"seconds": {}, "ended_in": "graph/entities"}))[-1]
     assert cell == f"in graph/entities: {error}"[:OUTCOME_CHARS]
     assert _build_row(_build(error=error))[-1] == error[:OUTCOME_CHARS]
+
+
+LONGEST_STAGE = "graph/assemble/join/write"
+
+
+def test_a_halted_cell_is_whole_behind_the_longest_stage_name():
+    cell = _build_row(_build(error=messages.HALTED, stages={"seconds": {}, "ended_in": LONGEST_STAGE}))[-1]
+    assert cell == f"in {LONGEST_STAGE}: {RECOVERED[messages.HALTED]}" and len(cell) <= OUTCOME_CHARS
+
+
+def test_a_halted_cell_does_not_claim_an_empty_queue_or_a_replacement():
+    text = RECOVERED[messages.HALTED]
+    assert "none new" in text and "check jobs" in text and "empty" not in text and "replacement" not in text
+
+
+@pytest.mark.parametrize(
+    "jobs",
+    [[], [{"job_id": 9, "status": "todo", "build_id": 8}], [{"job_id": 9, "status": "doing", "build_id": 8}]],
+    ids=["no-job", "waiting-job", "running-job"],
+)
+def test_a_halted_cell_does_not_read_the_job_list(monkeypatch, jobs):
+    build = _build(error=messages.HALTED, stages={"seconds": {}, "ended_in": "record"})
+    _, table = _table(monkeypatch, [build], jobs)
+    assert table.rows[0][-1] == f"in record: {RECOVERED[messages.HALTED]}"
 
 
 def test_the_json_keeps_the_raw_error_and_the_queue_keeps_its_names(monkeypatch):
