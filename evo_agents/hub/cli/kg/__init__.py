@@ -132,7 +132,7 @@ RECOVERY = {
     STALLED_NOT_QUEUED: "heartbeats stopped; none queued, project archived",
     STALLED_UNSETTLED: "heartbeats stopped; queueing not recorded",
     ORPHANED: "job ended unrecorded; next build takes over",
-    HALTED: "worker died again; none queued, queue by hand once fixed",
+    HALTED: "died repeatedly; none new; check jobs, fix, queue",
 }
 
 
