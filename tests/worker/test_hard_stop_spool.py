@@ -414,3 +414,153 @@ def test_leftovers_with_an_end_record_only_keep_it_when_the_hub_stays_down_after
 
     assert len(hub.states) == MAX_CALLS
     assert Spool(directory, RUN_ID, SpoolBudget()).load_end() == {"state": "done"}
+
+
+def test_ending_a_run_whose_events_are_kept_saves_the_end_instead_of_sending_it_first(tmp_path):
+    hub = Hub(events=[unavailable] * 8)
+    spool = Spool(tmp_path, RUN_ID, SpoolBudget())
+    fill(spool, 1)
+    saved: list = []
+
+    async def body(daemon):
+        sender = Sender(daemon, spool)
+        sender.close()
+        await sender.run()
+        agent = SimpleNamespace(save_browser=lambda: asyncio.sleep(0), adapter=None, model_fields=lambda: {})
+        outputs = SimpleNamespace(settle=lambda: asyncio.sleep(0))
+        run = SimpleNamespace(
+            id=RUN_ID,
+            daemon=daemon,
+            state="running",
+            record={"id": RUN_ID},
+            sender=sender,
+            spool=spool,
+            agent=agent,
+            outputs=outputs,
+            ended=False,
+            end_pending=False,
+        )
+        daemon.home.save_run = saved.append
+        await Reports(run).end("done")
+        return run
+
+    run = asyncio.run(with_daemon(hub, body))
+
+    assert hub.states == []
+    assert run.ended and run.end_pending
+    restarted = Spool(tmp_path, RUN_ID, SpoolBudget())
+    assert restarted.pending == 1 and restarted.load_end()["state"] == "done"
+
+    replay = Hub()
+
+    async def again(daemon):
+        return await send_end(daemon, restarted)
+
+    assert asyncio.run(with_daemon(replay, again, stopped=False)) is True
+    assert replay.order == ["events", "state"]
+
+
+def stopping_run(daemon, spool, sender, tmp_path):
+    from evo_agents.worker.runner.context import Run
+
+    async def nothing(*args, **kwargs):
+        return None
+
+    run = SimpleNamespace(
+        id=RUN_ID,
+        daemon=daemon,
+        state="running",
+        record={"id": RUN_ID},
+        sender=sender,
+        spool=spool,
+        ended=False,
+        end_pending=False,
+        send_deferred=False,
+        stop_reason="timeout",
+        stop_event=asyncio.Event(),
+        waiting_since=None,
+        loop=asyncio.get_running_loop(),
+        deadline=0.0,
+        timeout_s=600,
+        verify=[],
+        watchdog=SimpleNamespace(reason=None),
+        note=lambda *args, **kwargs: None,
+        agent=SimpleNamespace(
+            interrupt=nothing,
+            save_browser=nothing,
+            adapter=None,
+            model_fields=lambda: {},
+            terminal=SimpleNamespace(close_web=nothing),
+            close_browser=nothing,
+        ),
+        outputs=SimpleNamespace(settle=nothing, close=nothing),
+        credentials=SimpleNamespace(release=nothing),
+        kind=SimpleNamespace(release_branch=nothing),
+        _background=[],
+        _part=nothing,
+        _move_keys=nothing,
+        _stop_scope=nothing,
+        parked=False,
+    )
+    daemon.config = SimpleNamespace(name="northwind-worker")
+    daemon.home = SimpleNamespace(
+        save_run=lambda record: None, run_dir=lambda run_id: tmp_path / "run", remove_agent=lambda run_id: None
+    )
+    return run, Run
+
+
+async def finish(daemon, spool, tmp_path, later):
+    from evo_agents.worker.runner.deadline import end_late
+
+    sender = Sender(daemon, spool)
+    task = asyncio.create_task(sender.run())
+    run, Run = stopping_run(daemon, spool, sender, tmp_path)
+    body = asyncio.get_running_loop().create_future()
+    await end_late(run, body)
+    await Run._wind_down(run, task)
+    await asyncio.gather(*later, return_exceptions=True)
+    return run
+
+
+@pytest.mark.parametrize("answer, calls", [(unavailable, MAX_CALLS), (unavailable_for(30), 1)])
+def test_a_deadline_end_after_a_hard_stop_makes_no_fresh_attempts_in_the_same_shutdown(tmp_path, answer, calls):
+    hub = Hub(events=[answer] * 20, states=[answer] * 20)
+    directory = tmp_path / "spool"
+    directory.mkdir()
+    spool = Spool(directory, RUN_ID, SpoolBudget())
+    fill(spool, 1)
+
+    async def body(daemon):
+        return await finish(daemon, spool, tmp_path, deadline_module._later)
+
+    run = asyncio.run(with_daemon(hub, body))
+
+    assert len(hub.firsts) <= calls
+    assert hub.states == []
+    assert run.end_pending
+    kept = Spool(directory, RUN_ID, SpoolBudget())
+    assert kept.pending == 1 and kept.load_end()["state"] == "failed"
+
+    replay = Hub()
+
+    async def again(daemon):
+        return await send_end(daemon, kept)
+
+    assert asyncio.run(with_daemon(replay, again, stopped=False)) is True
+    assert replay.order == ["events", "state"]
+
+
+def test_a_deadline_end_whose_own_send_was_deferred_starts_no_second_burst(tmp_path):
+    hub = Hub(states=[unavailable_for(30)] * 20)
+    directory = tmp_path / "spool"
+    directory.mkdir()
+    spool = Spool(directory, RUN_ID, SpoolBudget())
+
+    async def body(daemon):
+        return await finish(daemon, spool, tmp_path, deadline_module._later)
+
+    run = asyncio.run(with_daemon(hub, body))
+
+    assert len(hub.states) == 1
+    assert run.send_deferred
+    assert Spool(directory, RUN_ID, SpoolBudget()).load_end()["state"] == "failed"

@@ -103,9 +103,26 @@ class Reports:
             log.warning("ending the run with events unsent", extra={"run_id": run.id, "why": run.sender.gave_up})
         adapter = run.agent.adapter
         fields = end_fields({**run.agent.model_fields(), **fields}, adapter.session_id if adapter is not None else None)
+        if run.sender.kept:
+            self._keep_end(state, fields)
+            return
         await self.report(state, **fields)
         run.ended = True
         log.info("run ended", extra={"run_id": run.id, "state": state, "error": fields.get("error")})
+
+    def _keep_end(self, state: str, fields: dict) -> None:
+        run = self.run
+        try:
+            run.spool.save_end(report_body(state, fields))
+        except OSError:
+            log.exception("the report that ends the run could not be kept", extra={"run_id": run.id})
+        run.ended = True
+        run.end_pending = True
+        run.state = state
+        run.record["state"] = state
+        with contextlib.suppress(OSError):
+            run.daemon.home.save_run(run.record)
+        log.info("run ended here; its end waits behind unsent events", extra={"run_id": run.id, "state": state})
 
     async def upload(self, diff: bytes) -> None:
         run = self.run

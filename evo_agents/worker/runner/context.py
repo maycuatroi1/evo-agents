@@ -70,6 +70,7 @@ class Run:
         self.state = "leased"
         self.ended = False
         self.end_pending = False
+        self.send_deferred = False
         self.stop_reason: str | None = None
         self.stop_event = asyncio.Event()
         self.loop = asyncio.get_running_loop()
@@ -315,7 +316,8 @@ class Run:
             with contextlib.suppress(asyncio.CancelledError):
                 await sender
         if self.end_pending:
-            deadline.deliver_later(self.daemon, self.spool)
+            if not self.send_deferred and not self.sender.kept:
+                deadline.deliver_later(self.daemon, self.spool)
         elif self.sender.settled:
             with contextlib.suppress(OSError):
                 self.spool.remove()

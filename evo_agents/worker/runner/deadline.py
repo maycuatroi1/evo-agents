@@ -117,7 +117,8 @@ async def end_late(run: Run, body: asyncio.Future) -> None:
         return
     try:
         sent = await asyncio.wait_for(send_end_once(run.daemon, run.spool), END_WAIT_S)
-    except (TimeoutError, Unreachable):
+    except (TimeoutError, Unreachable) as exc:
+        run.send_deferred = isinstance(exc, Unreachable) and run.daemon.hard_stop.is_set()
         return
     if sent:
         run.end_pending = False
