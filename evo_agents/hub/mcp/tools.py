@@ -27,8 +27,8 @@ from evo_agents.kg.serve.core import INSTRUCTIONS as KG_INSTRUCTIONS
 from evo_agents.kg.serve.core import TOOLS as KG_SERVE_TOOLS
 
 SEARCH_LIMIT_DESCRIPTION = (
-    "how many results, 1 to 25. When omitted, an agent of a run gets the project's agent_search_limit; "
-    "anyone else gets 10"
+    "how many results, 1 to 25. When omitted, a chat or step run gets the project's agent_search_limit; "
+    "a Curator run (review, judge, replay, history, probe, evolve) and anyone else gets 10"
 )
 
 

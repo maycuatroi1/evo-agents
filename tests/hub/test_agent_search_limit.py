@@ -11,7 +11,7 @@ from evo_agents.hub.server import kg
 from evo_agents.hub.server.hub_runtime import tools as runtime_tools
 from evo_agents.hub.server.kg.service.tools import agent_arguments
 from evo_agents.hub.server.mcp import core as mcp_core
-from evo_agents.hub.server.security import Principal
+from evo_agents.hub.server.security import Principal, RunScope
 from evo_agents.kg import settings as kg_settings
 from evo_agents.kg.eval.core import HIT_K
 from evo_agents.kg.serve.core import TOOLS as serve_tools
@@ -19,8 +19,9 @@ from evo_agents.kg.serve.search import MAX_RESULTS
 from evo_agents.schema import errors, validate
 
 
-def principal(*, run_id: int | None) -> Principal:
-    return Principal(1, "bot", False, 1, "run" if run_id else "token", "h", run_id=run_id)
+def principal(*, run_id: int | None, kind: str | None = None) -> Principal:
+    scope = RunScope(run_id, "northwind", "member", "A1", kind=kind) if kind else None
+    return Principal(1, "bot", False, 1, "run" if run_id else "token", "h", run_id=run_id, scope=scope)
 
 
 @pytest.fixture
@@ -65,6 +66,18 @@ def test_the_project_limit_fills_a_search_that_names_none_and_yields_to_one_that
 def test_the_mcp_search_of_a_run_is_an_agent_search(seen):
     mcp_call(principal(run_id=7), {"query": "export links"})
     assert seen == [({"query": "export links"}, True)]
+
+
+@pytest.mark.parametrize("kind", ["chat", "step"])
+def test_the_mcp_search_of_a_chat_or_step_run_is_an_agent_search(kind, seen):
+    mcp_call(principal(run_id=7, kind=kind), {"query": "export links"})
+    assert seen == [({"query": "export links"}, True)]
+
+
+@pytest.mark.parametrize("kind", ["review", "judge"])
+def test_the_mcp_search_of_a_curator_run_is_not_an_agent_search(kind, seen):
+    mcp_call(principal(run_id=7, kind=kind), {"query": "export links"})
+    assert seen == [({"query": "export links"}, False)]
 
 
 def test_the_mcp_search_of_a_reader_that_is_no_run_is_not(seen):
@@ -119,6 +132,8 @@ def test_the_listed_schema_names_no_default_limit_and_keeps_its_bounds(bound, mo
     assert "default" not in limit
     assert (limit["type"], limit["minimum"], limit["maximum"]) == ("integer", 1, MAX_RESULTS)
     assert "agent_search_limit" in limit["description"] and "10" in limit["description"]
+    assert "chat or step" in limit["description"] and "Curator" in limit["description"]
+    assert all(kind in limit["description"] for kind in ("review", "judge"))
     assert "limit" not in next(
         tool for tool in listed(bound=bound, monkeypatch=monkeypatch) if tool.name == "kg_search"
     ).input_schema.get("required", [])
