@@ -10,7 +10,7 @@ from typing import TYPE_CHECKING
 
 from evo_agents.worker import verify_jobs
 from evo_agents.worker.hubapi import Backoff, Outdated, Refused, Unreachable
-from evo_agents.worker.runner.common import HARD_STOP_TRIES, log, wait_or
+from evo_agents.worker.runner.common import HARD_STOP_TRIES, asked_to_wait, log, pause_or_defer
 from evo_agents.worker.runner.sender import Sender, transient
 from evo_agents.worker.runner.transitions import end_fields, report_body, stop_ending
 
@@ -160,15 +160,17 @@ async def send_end(daemon: RunHost, spool: Spool) -> bool:
         try:
             return await send_end_once(daemon, spool)
         except Unreachable as exc:
-            if daemon.hard_stop.is_set() and backoff.failures >= HARD_STOP_TRIES:
+            asked = asked_to_wait(exc)
+            if daemon.hard_stop.is_set() and (backoff.misses >= HARD_STOP_TRIES or asked):
                 return False
-            delay = exc.retry_after if exc.retry_after is not None else backoff.next()
+            delay = backoff.delay_for(exc)
             if backoff.failures <= 3 or backoff.failures % 10 == 0:
                 log.warning(
                     "report that ends the run not sent; it waits in the spool",
                     extra={"run_id": spool.run_id, "retry_in_s": round(delay, 1), "error": str(exc)},
                 )
-            await wait_or(daemon.hard_stop, delay)
+            if await pause_or_defer(daemon.hard_stop, delay, asked):
+                return False
 
 
 def deliver_later(daemon: RunHost, spool: Spool) -> asyncio.Task:

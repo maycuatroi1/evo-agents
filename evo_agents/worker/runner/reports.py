@@ -9,7 +9,14 @@ from typing import TYPE_CHECKING
 
 from evo_agents.worker import gitops
 from evo_agents.worker.hubapi import Backoff, HubProblem, Outdated, Refused, Unreachable
-from evo_agents.worker.runner.common import HARD_STOP_TRIES, ReportRefused, RunGone, log, wait_or
+from evo_agents.worker.runner.common import (
+    HARD_STOP_TRIES,
+    ReportRefused,
+    RunGone,
+    asked_to_wait,
+    log,
+    pause_or_defer,
+)
 from evo_agents.worker.runner.sender import transient
 from evo_agents.worker.runner.transitions import bare_report, end_fields, report_body
 
@@ -64,14 +71,16 @@ class Reports:
 
     async def _resend_later(self, exc: HubProblem, state: str, backoff: Backoff) -> None:
         run = self.run
-        if run.daemon.hard_stop.is_set() and backoff.failures >= HARD_STOP_TRIES:
+        asked = asked_to_wait(exc)
+        if run.daemon.hard_stop.is_set() and (backoff.misses >= HARD_STOP_TRIES or asked):
             raise RunGone(f"the daemon stopped before the hub took the report of {state}") from None
-        delay = exc.retry_after if exc.retry_after is not None else backoff.next()
+        delay = backoff.delay_for(exc)
         log.warning(
             "report not sent; trying again",
             extra={"run_id": run.id, "state": state, "retry_in_s": round(delay, 1), "error": str(exc)},
         )
-        await wait_or(run.daemon.hard_stop, delay)
+        if await pause_or_defer(run.daemon.hard_stop, delay, asked):
+            raise RunGone(f"the daemon stopped before the hub took the report of {state}") from None
 
     async def report_running(self, only_from: tuple[str, ...]) -> None:
         adapter = self.run.agent.adapter

@@ -6,7 +6,7 @@ import asyncio
 from typing import TYPE_CHECKING
 
 from evo_agents.worker.hubapi import Backoff, HubProblem, Outdated, Refused, Unreachable
-from evo_agents.worker.runner.common import HARD_STOP_TRIES, log, wait_or
+from evo_agents.worker.runner.common import HARD_STOP_TRIES, asked_to_wait, log, pause_or_defer
 from evo_agents.worker.spool import Spool
 
 if TYPE_CHECKING:
@@ -26,6 +26,7 @@ class Sender:
         self.wake = asyncio.Event()
         self.closed = False
         self.gave_up: str | None = None
+        self.kept = False
         self._failures_logged = 0
 
     def poke(self) -> None:
@@ -37,7 +38,7 @@ class Sender:
 
     @property
     def settled(self) -> bool:
-        return self.gave_up is not None or not self.spool.pending
+        return not self.spool.pending or (self.gave_up is not None and not self.kept)
 
     async def run(self) -> None:
         try:
@@ -79,7 +80,7 @@ class Sender:
                     )
                     self.spool.drop_all()
                     return
-                delay = exc.retry_after if exc.retry_after is not None else backoff.next()
+                delay = backoff.delay_for(exc)
                 if self._failures_logged < 3 or backoff.failures % 10 == 0:
                     log.warning(
                         "events not sent; they wait in the spool",
@@ -92,10 +93,13 @@ class Sender:
                         },
                     )
                 self._failures_logged += 1
-                if self.daemon.hard_stop.is_set() and backoff.failures > HARD_STOP_TRIES:
-                    self.gave_up = "the daemon stopped"
+                asked = asked_to_wait(exc)
+                if self.daemon.hard_stop.is_set() and (backoff.misses > HARD_STOP_TRIES or asked):
+                    self._keep()
                     return
-                await wait_or(self.daemon.hard_stop, delay)
+                if await pause_or_defer(self.daemon.hard_stop, delay, asked):
+                    self._keep()
+                    return
                 continue
             if self._failures_logged:
                 log.info("events sent again after the hub answered", extra={"run_id": run_id})
@@ -115,8 +119,12 @@ class Sender:
                 return
             self.spool.acknowledge(ack)
 
+    def _keep(self) -> None:
+        self.gave_up = "the daemon stopped"
+        self.kept = True
+
     async def drained(self) -> bool:
         self.poke()
-        while not self.settled:
+        while not self.settled and not self.kept:
             await asyncio.sleep(0.05)
         return self.gave_up is None
