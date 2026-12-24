@@ -155,6 +155,112 @@ def test_a_look_the_hub_could_not_answer_is_skipped_with_one_note():
     assert result.notes[1] == "note: the hub answers again"
 
 
+class FailingPath(FakeHub):
+    def __init__(self, fragment, error, *looks):
+        super().__init__(*looks)
+        self.fragment, self.error, self.failing = fragment, error, False
+
+    def call(self, method, path, body=None):
+        if self.failing and self.fragment in path:
+            self.calls.append((method, path))
+            raise self.error
+        return super().call(method, path, body)
+
+    def next_look(self):
+        super().next_look()
+        self.failing = self.index >= 2
+
+
+OUTAGES = [HubError("Too Many Requests", 429), HubError("Service Unavailable", 503), Unreachable("cannot reach hub")]
+UNCONFIRMED = (
+    "Could not confirm the current state at 09:03 UTC, after 3 min: the hub did not answer the last look. "
+    "Last successful read, at 09:01 UTC: "
+)
+
+
+@pytest.mark.parametrize("error", OUTAGES, ids=["429", "503", "connection"])
+def test_a_deadline_after_a_failed_look_says_the_state_is_unconfirmed(error):
+    hub = FakeHub({"runs": {7: "running"}}, {"runs": {7: "running"}}, error, error)
+    result = run_watch(hub, runs=(7,), minutes=3, every=60)
+    assert result.code == EXIT_NO_CHANGE
+    assert result.lines[-1] == UNCONFIRMED + "run #7 running; 0 open decision(s)."
+    assert not any("Now:" in line or "No change" in line for line in result.lines)
+    assert len(result.notes) == 1 and result.notes[0].startswith("note: the hub did not answer")
+
+
+def test_a_decisions_read_that_fails_leaves_the_state_unconfirmed():
+    error = HubError("Service Unavailable", 503)
+    hub = FailingPath("/decisions?", error, {"runs": {7: "running"}})
+    result = run_watch(hub, runs=(7,), minutes=3, every=60)
+    assert result.code == EXIT_NO_CHANGE
+    assert result.lines[-1] == UNCONFIRMED + "run #7 running; 0 open decision(s)."
+    assert ("GET", "/v1/projects/demo/runs/7") in hub.calls[-2:]
+
+
+def test_with_state_a_deadline_after_a_failed_look_is_unconfirmed_too():
+    error = HubError("Too Many Requests", 429)
+    result = run_watch(
+        FakeHub({"runs": {7: "running"}}, {"runs": {7: "waiting"}}, error),
+        runs=(7,),
+        wanted=frozenset({"done"}),
+        minutes=3,
+        every=60,
+    )
+    assert result.code == EXIT_NO_CHANGE
+    assert result.lines[-1] == UNCONFIRMED + "run #7 waiting; 0 open decision(s)."
+
+
+def test_without_decisions_an_unconfirmed_state_names_none():
+    error = HubError("Service Unavailable", 503)
+    result = run_watch(
+        FakeHub({"runs": {7: "running"}}, {"runs": {7: "running"}}, error, error),
+        runs=(7,),
+        decisions=False,
+        minutes=3,
+        every=60,
+    )
+    assert result.lines[-1] == UNCONFIRMED + "run #7 running."
+
+
+def test_a_plan_state_is_unconfirmed_when_the_last_look_failed():
+    error = HubError("Service Unavailable", 503)
+    plan = {"runs": {}, "plans": {"rollout": {"1": "done", "2": "pending"}}}
+    result = run_watch(FakeHub(plan, plan, error, error), plans={"rollout": ()}, minutes=3, every=60)
+    assert result.code == EXIT_NO_CHANGE
+    assert result.lines[-1] == UNCONFIRMED + "0 open decision(s); plan rollout 1/2 closed."
+
+
+def test_a_last_wait_shorter_than_every_still_reports_the_last_successful_read():
+    error = HubError("Service Unavailable", 503)
+    result = run_watch(FakeHub({"runs": {7: "running"}}, error), runs=(7,), minutes=1, every=45)
+    assert result.slept == [45, 15]
+    assert result.lines[-1] == (
+        "Could not confirm the current state at 09:01 UTC, after 1 min: the hub did not answer the last look. "
+        "Last successful read, at 09:00 UTC: run #7 running; 0 open decision(s)."
+    )
+
+
+def test_a_recovered_look_before_the_deadline_gives_the_usual_line():
+    error = HubError("Service Unavailable", 503)
+    hub = FakeHub({"runs": {7: "running"}}, error, {"runs": {7: "running"}})
+    result = run_watch(hub, runs=(7,), minutes=2, every=60)
+    assert result.lines[-1] == "No change in 2 min, at 09:02 UTC. Now: run #7 running; 0 open decision(s)."
+    assert result.notes[-1] == "note: the hub answers again"
+
+
+def test_a_failed_look_never_hides_a_change_found_earlier():
+    error = HubError("Service Unavailable", 503)
+    hub = FakeHub({"runs": {7: "running"}}, {"runs": {7: "done"}}, error)
+    result = run_watch(hub, runs=(7,), minutes=3, every=60)
+    assert result.code == 0 and result.lines[-1].startswith("Now: run #7 done")
+
+
+def test_no_first_look_ever_still_raises():
+    error = HubError("Service Unavailable", 503)
+    with pytest.raises(HubError, match="did not answer a first look in 1 min"):
+        run_watch(FakeHub(error), runs=(7,), minutes=1, every=60)
+
+
 def test_a_refusal_ends_the_watch():
     hub = FakeHub({"runs": {7: "running"}}, HubError("no such run", 403))
     with pytest.raises(HubError, match="no such run"):

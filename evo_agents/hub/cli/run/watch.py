@@ -152,9 +152,10 @@ def watch(
     started, deadline = clock.monotonic(), clock.monotonic() + minutes * 60
     until = clock.wall() + timedelta(minutes=minutes)
     outage = False
+    read_at = until
 
     def take() -> Look | None:
-        nonlocal outage
+        nonlocal outage, read_at
         try:
             seen = look(hub, project, runs, tuple(plans), decisions)
         except HubError as exc:
@@ -167,6 +168,7 @@ def watch(
         if outage:
             warn("note: the hub answers again")
         outage = False
+        read_at = clock.wall()
         return seen
 
     first = take()
@@ -198,6 +200,13 @@ def watch(
                 out(f"  {line}")
             out(f"Now: {summary(now, plans, decisions)}.")
             return 0
+    if outage:
+        out(
+            f"Could not confirm the current state at {_hhmm(clock.wall())} UTC, after {minutes} min: "
+            f"the hub did not answer the last look. Last successful read, at {_hhmm(read_at)} UTC: "
+            f"{summary(now, plans, decisions)}."
+        )
+        return EXIT_NO_CHANGE
     out(f"No change in {minutes} min, at {_hhmm(clock.wall())} UTC. Now: {summary(now, plans, decisions)}.")
     return EXIT_NO_CHANGE
 
