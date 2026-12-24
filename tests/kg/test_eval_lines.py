@@ -117,3 +117,92 @@ def test_a_set_without_lines_keeps_its_columns():
     assert "line_budget" not in report.settings and "line_precision" not in report.rows[0]
     assert "lines" not in report.to_json()["results"][0]
     assert [c for c in ev.render(report).splitlines()[0].split()][-1] == "MS"
+
+
+METRICS = ("precision", "recall", "f1", "context_efficiency")
+
+
+def two_repos(first="A:app.py:1-1", second="B:app.py:2-2"):
+    return question(lines=[first, second])
+
+
+def test_the_same_path_in_two_repos_is_scored_by_repo():
+    q = two_repos()
+    a = ev.score_lines(q, [("A", "app.py", 1, 1)], 10)
+    b = ev.score_lines(q, [("B", "app.py", 1, 1)], 10)
+    assert a["precision"] == 1.0 and a["recall"] == 0.5
+    assert b["precision"] == 0.0 and b["recall"] == 0.0 and b["ndcg"] == 0.0
+
+
+def test_the_order_of_the_expected_answers_changes_no_metric():
+    items = [("A", "app.py", 1, 2), ("B", "app.py", 2, 2), ("B", "app.py", 1, 1)]
+    one = ev.score_lines(two_repos(), items, 10)
+    other = ev.score_lines(two_repos("B:app.py:2-2", "A:app.py:1-1"), items, 10)
+    assert one == other
+
+
+def test_a_result_without_repo_matches_no_repo_when_several_are_named():
+    got = ev.score_lines(two_repos(), [(None, "app.py", 1, 2)], 10)
+    assert got["recall"] == 0.0 and got["returned"] == 2
+
+
+def test_a_result_without_repo_takes_the_only_named_repo():
+    q = question(lines=["A:app.py:1-2"])
+    assert ev.score_lines(q, [(None, "app.py", 1, 2)], 10)["recall"] == 1.0
+    assert ev.score_lines(q, [("B", "app.py", 1, 2)], 10)["recall"] == 0.0
+
+
+def test_an_answer_without_repo_matches_any_repo():
+    q = question(lines=["app.py:1-2"])
+    assert ev.score_lines(q, [("A", "app.py", 1, 1), ("B", "app.py", 2, 2)], 10)["recall"] == 1.0
+
+
+def test_named_and_unnamed_answers_on_one_path_match_exactly():
+    q = question(lines=["A:app.py:1-1", "app.py:2-2"])
+    items = [("A", "app.py", 1, 2), (None, "app.py", 1, 2), ("B", "app.py", 2, 2)]
+    got = ev.score_lines(q, items, 10)
+    assert got["recall"] == 1.0 and got["precision"] == round(2 / 5, 4)
+    assert ev.score_lines(q, [("B", "app.py", 2, 2)], 10)["recall"] == 0.0
+    assert ev.score_lines(q, [(None, "app.py", 1, 1)], 10)["recall"] == 0.0
+    swapped = question(lines=["app.py:2-2", "A:app.py:1-1"])
+    assert ev.score_lines(swapped, items, 10) == got
+
+
+def test_the_same_line_number_in_two_repos_counts_twice_and_other_numbers_do_not_match():
+    q = question(lines=["A:app.py:5-5", "B:app.py:5-5", "B:app.py:9-9"])
+    got = ev.score_lines(q, [("A", "app.py", 5, 5), ("B", "app.py", 5, 6)], 10)
+    assert got["returned"] == 3 and got["recall"] == round(2 / 3, 4)
+    assert got["precision"] == round(2 / 3, 4)
+
+
+def test_overlapping_expected_ranges_count_each_line_once():
+    q = question(lines=["A:app.py:1-4", "A:app.py:3-6", "B:app.py:3-4"])
+    got = ev.score_lines(q, [("A", "app.py", 1, 6), ("B", "app.py", 3, 4)], 10)
+    assert got["recall"] == 1.0 and got["precision"] == 1.0
+    assert ev.score_lines(q, [("B", "app.py", 1, 6)], 10)["recall"] == round(2 / 8, 4)
+
+
+def test_duplicate_results_use_budget_and_ce_but_ndcg_credits_the_first_hit():
+    q = two_repos()
+    items = [("A", "app.py", 1, 1), ("A", "app.py", 1, 1), ("B", "app.py", 2, 2)]
+    got = ev.score_lines(q, items, 10)
+    assert got["returned"] == 3 and got["context_efficiency"] == round(3 / 3, 4) and got["recall"] == 1.0
+    ideal = 1 + 1 / math.log2(3)
+    assert got["ndcg"] == round((1 + 1 / math.log2(4)) / ideal, 4)
+    tight = ev.score_lines(q, items, 2)
+    assert tight["returned"] == 2 and tight["recall"] == 0.5 and tight["context_efficiency"] == 1.0
+
+
+def test_the_budget_cuts_a_range_at_its_edge_by_repo():
+    q = question(lines=["A:app.py:1-3", "B:app.py:1-3"])
+    got = ev.score_lines(q, [("A", "app.py", 1, 3), ("B", "app.py", 1, 3)], 4)
+    assert got["returned"] == 4 and got["recall"] == round(4 / 6, 4) and got["precision"] == 1.0
+
+
+def test_reordering_results_may_change_ndcg_only():
+    q = two_repos()
+    miss, hit = ("B", "app.py", 1, 1), ("A", "app.py", 1, 1)
+    first = ev.score_lines(q, [miss, hit], 10)
+    second = ev.score_lines(q, [hit, miss], 10)
+    assert {k: first[k] for k in METRICS} == {k: second[k] for k in METRICS}
+    assert first["ndcg"] != second["ndcg"]
