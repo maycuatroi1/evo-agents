@@ -67,6 +67,16 @@ class Outdated(Refused):
 class Backoff(retry.Backoff):
     def __init__(self, first: float = FIRST_DELAY, most: float = MOST_DELAY, jitter: float = 0.2):
         super().__init__(retry.Exponential(first, most, jitter, random.uniform))
+        self.misses = 0
+
+    def delay_for(self, error: BaseException) -> float:
+        self.misses += 1
+        asked = getattr(error, "retry_after", None)
+        return asked if asked is not None else self.next()
+
+    def reset(self) -> None:
+        super().reset()
+        self.misses = 0
 
 
 def hub_retry(tries: int | None, *, first: float = FIRST_DELAY, most: float = MOST_DELAY) -> retry.RetryPolicy:

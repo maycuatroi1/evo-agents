@@ -9,7 +9,14 @@ from typing import TYPE_CHECKING
 
 from evo_agents.worker import gitops
 from evo_agents.worker.hubapi import Backoff, HubProblem, Outdated, Refused, Unreachable
-from evo_agents.worker.runner.common import HARD_STOP_TRIES, ReportRefused, RunGone, log, wait_or
+from evo_agents.worker.runner.common import (
+    HARD_STOP_TRIES,
+    ReportRefused,
+    RunGone,
+    asked_to_wait,
+    log,
+    pause_or_defer,
+)
 from evo_agents.worker.runner.sender import transient
 from evo_agents.worker.runner.transitions import bare_report, end_fields, report_body
 
@@ -64,14 +71,16 @@ class Reports:
 
     async def _resend_later(self, exc: HubProblem, state: str, backoff: Backoff) -> None:
         run = self.run
-        if run.daemon.hard_stop.is_set() and backoff.failures >= HARD_STOP_TRIES:
+        asked = asked_to_wait(exc)
+        if run.daemon.hard_stop.is_set() and (backoff.misses >= HARD_STOP_TRIES or asked):
             raise RunGone(f"the daemon stopped before the hub took the report of {state}") from None
-        delay = exc.retry_after if exc.retry_after is not None else backoff.next()
+        delay = backoff.delay_for(exc)
         log.warning(
             "report not sent; trying again",
             extra={"run_id": run.id, "state": state, "retry_in_s": round(delay, 1), "error": str(exc)},
         )
-        await wait_or(run.daemon.hard_stop, delay)
+        if await pause_or_defer(run.daemon.hard_stop, delay, asked):
+            raise RunGone(f"the daemon stopped before the hub took the report of {state}") from None
 
     async def report_running(self, only_from: tuple[str, ...]) -> None:
         adapter = self.run.agent.adapter
@@ -94,9 +103,26 @@ class Reports:
             log.warning("ending the run with events unsent", extra={"run_id": run.id, "why": run.sender.gave_up})
         adapter = run.agent.adapter
         fields = end_fields({**run.agent.model_fields(), **fields}, adapter.session_id if adapter is not None else None)
+        if run.sender.kept:
+            self._keep_end(state, fields)
+            return
         await self.report(state, **fields)
         run.ended = True
         log.info("run ended", extra={"run_id": run.id, "state": state, "error": fields.get("error")})
+
+    def _keep_end(self, state: str, fields: dict) -> None:
+        run = self.run
+        try:
+            run.spool.save_end(report_body(state, fields))
+        except OSError:
+            log.exception("the report that ends the run could not be kept", extra={"run_id": run.id})
+        run.ended = True
+        run.end_pending = True
+        run.state = state
+        run.record["state"] = state
+        with contextlib.suppress(OSError):
+            run.daemon.home.save_run(run.record)
+        log.info("run ended here; its end waits behind unsent events", extra={"run_id": run.id, "state": state})
 
     async def upload(self, diff: bytes) -> None:
         run = self.run

@@ -80,6 +80,16 @@ async def wait_or(event: asyncio.Event, seconds: float) -> bool:
     return event.is_set()
 
 
+def asked_to_wait(error: BaseException) -> bool:
+    return (getattr(error, "retry_after", None) or 0) > 0
+
+
+async def pause_or_defer(stop: asyncio.Event, delay: float, asked: bool) -> bool:
+    if asked and stop.is_set():
+        return True
+    return await wait_or(stop, delay) and asked
+
+
 async def first_of(events: Collection[asyncio.Event], seconds: float) -> None:
     waits = {asyncio.create_task(event.wait()) for event in events}
     try:
