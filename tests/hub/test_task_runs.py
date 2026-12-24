@@ -31,6 +31,7 @@ from tests.hub.live import ADMIN, bearer, sql
 from tests.hub.test_chat_runs import chat_worker, in_chats
 from tests.hub.test_chats import OPEN_SINKS, on_hub
 from tests.hub.test_plugin_runtimes import install, message
+from tests.hub.test_provider_accounts import account, sample, written
 from tests.hub.test_runs import (
     PROJECT,
     audit_rows,
@@ -357,6 +358,23 @@ def test_task_dispatch_queues_a_task_run_under_run_as_with_what_is_left_of_the_c
     shown = task_of(client, key, run_id).json()
     assert (shown["run_id"], shown["state"], shown["branch"]) == (run_id, "queued", branch)
     assert "budget" not in shown and "request" not in shown
+
+
+def test_task_on_a_provider_accounts_model_is_a_gateway_run(client, hub, hub_db):
+    written(client, hub["other"], "or", account(sample(), models=["auto"]))
+    enabled(client, hub["owner"])
+    s, m, ap = tables.secrets, tables.account_pool_members, tables.agent_profiles
+    give_account_pool(hub_db, PROJECT, "triager", OTHER)
+    ((pool_id,),) = sql(hub_db, select(ap.c.account_pool_id).where(ap.c.handle == "triager"))
+    ((secret_id, owner_id),) = sql(hub_db, select(s.c.id, s.c.owner_id).where(s.c.name == "or"))
+    sql(hub_db, insert(m).values(pool_id=pool_id, secret_id=secret_id, added_by=owner_id))
+    key = plugin_key(client, hub["plugin_id"])
+    native = handed(client, key)["run_id"]
+    model = {"model": {"mode": "allowlist", "allow": ["openrouter/auto"]}}
+    sql(hub_db, update(ap).values(permissions=model).where(ap.c.handle == "triager"))
+    routed = handed(client, key)["run_id"]
+    assert of_run(hub_db, native, "model", "gateway_provider") == [(None, None)]
+    assert of_run(hub_db, routed, "model", "gateway_provider") == [("openrouter/auto", "openrouter")]
 
 
 def test_task_dispatch_stores_a_secret_in_its_title_masked(client, hub, hub_db):
