@@ -127,8 +127,8 @@ are the ones it prints. A method's lines are read in order and cut at the line b
 
 A line is the triple repo, path, line number, so two repos with the same path do not mix. An answer without a repo
 matches that path in any repo. When the answers of a path name one repo, a result without a repo counts for it; when they
-name several, or mix named and unnamed repos, a result matches only the answer with its own repo (none when it has no
-repo). The order of the answers never changes a score.
+name several, or mix named and unnamed repos, a result matches only the answer with its own repo (a result with no repo
+matches only the unnamed answers). The order of the answers never changes a score.
 
 | Column | Meaning |
 | --- | --- |
