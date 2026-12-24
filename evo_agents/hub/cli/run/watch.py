@@ -39,6 +39,7 @@ class Look:
     runs: dict[int, str]
     decisions: dict[int, dict]
     plans: dict[str, dict[str, str]]
+    page_floor: int | None = None
 
 
 def _clip(text: str, limit: int) -> str:
@@ -65,8 +66,11 @@ def watched_plans(given: list[str]) -> dict[str, tuple[str, ...]]:
 def look(hub, project: str, runs: tuple[int, ...], plans: tuple[str, ...], decisions: bool) -> Look:
     states = {run: Runs(hub, project).get(run)["state"] for run in runs}
     opened: dict[int, dict] = {}
+    floor = None
     if decisions:
         listed = Decisions(hub, project).open(DECISIONS_PAGE)
+        if len(listed["decisions"]) >= DECISIONS_PAGE:
+            floor = min(decision["id"] for decision in listed["decisions"])
         opened = {
             decision["id"]: decision
             for decision in listed["decisions"]
@@ -76,7 +80,7 @@ def look(hub, project: str, runs: tuple[int, ...], plans: tuple[str, ...], decis
     for plan in plans:
         body = Plans(hub, project).get(plan)["body"]
         steps[plan] = {str(step["id"]): str(step.get("status") or "pending") for step in body.get("steps") or ()}
-    return Look(states, opened, steps)
+    return Look(states, opened, steps, floor)
 
 
 def changes(
@@ -90,8 +94,12 @@ def changes(
     for decision_id, decision in now.decisions.items():
         if decision_id not in first.decisions:
             question = _clip(decision.get("question") or "", QUESTION_CHARS)
-            lines.append(f"decision #{decision_id} opened (run #{decision.get('run_id')}): {question}")
-    lines += [f"decision #{decision_id} closed" for decision_id in first.decisions if decision_id not in now.decisions]
+            verb = "newly seen on the page" if _below(decision_id, first.page_floor) else "opened"
+            lines.append(f"decision #{decision_id} {verb} (run #{decision.get('run_id')}): {question}")
+    for decision_id in first.decisions:
+        if decision_id not in now.decisions:
+            verb = "no longer seen on the page" if _below(decision_id, now.page_floor) else "closed"
+            lines.append(f"decision #{decision_id} {verb}")
     for plan, steps in now.plans.items():
         before = first.plans[plan]
         for step in named.get(plan, ()):
@@ -106,6 +114,10 @@ def changes(
     return lines
 
 
+def _below(decision_id: int, floor: int | None) -> bool:
+    return floor is not None and decision_id < floor
+
+
 def _closed(steps: dict[str, str]) -> bool:
     return bool(steps) and all(status in CLOSED_STEP_STATUSES for status in steps.values())
 
@@ -114,7 +126,13 @@ def summary(seen: Look, named: dict[str, tuple[str, ...]], decisions: bool = Tru
     parts = [f"run #{run} {state}" for run, state in seen.runs.items()]
     if decisions:
         ids = ", ".join(f"#{decision_id}" for decision_id in sorted(seen.decisions))
-        parts.append(f"{len(seen.decisions)} open decision(s)" + (f" ({ids})" if ids else ""))
+        if seen.page_floor is None:
+            parts.append(f"{len(seen.decisions)} open decision(s)" + (f" ({ids})" if ids else ""))
+        else:
+            parts.append(
+                f"{len(seen.decisions)} open decision(s) seen on a full page of {DECISIONS_PAGE}, more may exist"
+                + (f" ({ids})" if ids else "")
+            )
     for plan, steps in seen.plans.items():
         closed = sum(status in CLOSED_STEP_STATUSES for status in steps.values())
         marks = [f"step {step} {steps.get(step, 'gone')}" for step in named.get(plan, ())]

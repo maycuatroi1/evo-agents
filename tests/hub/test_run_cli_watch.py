@@ -76,6 +76,94 @@ def decision(decision_id, category="question", run_id=7):
     return {"id": decision_id, "category": category, "run_id": run_id, "question": "Merge it now?"}
 
 
+def thread(count, question_id=1, newer="wait"):
+    ids = range(question_id + count - 1, question_id - 1, -1)
+    return [decision(i, "question" if i == question_id else newer) for i in ids]
+
+
+def shown(total):
+    return {"runs": {}, "decisions": thread(total)[:200]}
+
+
+@pytest.mark.parametrize("total", [199, 200, 201, 250])
+def test_a_question_pushed_off_or_back_onto_a_page_keeps_the_page_wording(total):
+    more = run_watch(FakeHub(shown(total), shown(total + 1)), minutes=3)
+    fewer = run_watch(FakeHub(shown(total + 1), shown(total)), minutes=3)
+    assert not any("closed" in line or " opened " in line for line in more.lines + fewer.lines)
+    if total == 199:
+        assert "  decision #1 closed" not in more.lines
+        assert more.code == EXIT_NO_CHANGE
+    if total == 200:
+        assert "  decision #1 no longer seen on the page" in more.lines
+        assert "  decision #1 newly seen on the page (run #7): Merge it now?" in fewer.lines
+    if total > 200:
+        assert more.code == fewer.code == EXIT_NO_CHANGE
+
+
+def test_one_more_wait_over_a_full_page_says_no_longer_seen_not_closed():
+    first = {"runs": {}, "decisions": thread(200)}
+    after = {"runs": {}, "decisions": thread(201)[:200]}
+    result = run_watch(FakeHub(first, after), minutes=3)
+    assert result.code == 0
+    assert "  decision #1 no longer seen on the page" in result.lines
+    assert not any("closed" in line for line in result.lines)
+    assert "Now: 0 open decision(s) seen on a full page of 200, more may exist." in result.lines[-1]
+
+
+def test_one_wait_less_over_a_full_page_says_newly_seen_not_opened():
+    first = {"runs": {}, "decisions": thread(201)[:200]}
+    after = {"runs": {}, "decisions": thread(200)}
+    result = run_watch(FakeHub(first, after), minutes=3)
+    assert "  decision #1 newly seen on the page (run #7): Merge it now?" in result.lines
+    assert not any(" opened " in line for line in result.lines)
+
+
+def test_a_full_page_summary_names_the_count_seen_and_that_more_may_exist():
+    full = {"runs": {}, "decisions": thread(200, question_id=2, newer="question")}
+    result = run_watch(FakeHub(full), minutes=1)
+    assert "200 open decision(s) seen on a full page of 200, more may exist (" in result.lines[0]
+    assert "No change" in result.lines[-1]
+    assert "seen on a full page of 200, more may exist" in result.lines[-1]
+
+
+def test_a_page_of_199_keeps_the_old_wording():
+    first = {"runs": {}, "decisions": thread(199)}
+    after = {"runs": {}, "decisions": thread(200)[:199]}
+    result = run_watch(FakeHub(first, after), minutes=3)
+    assert "  decision #1 closed" in result.lines
+    assert "full page" not in result.lines[-1]
+
+
+def test_a_real_change_inside_a_full_page_is_still_opened_or_closed():
+    rows = thread(200, question_id=10, newer="question")
+    first = {"runs": {}, "decisions": rows}
+    newer = {"runs": {}, "decisions": [decision(500)] + rows[1:]}
+    result = run_watch(FakeHub(first, newer), minutes=3)
+    assert "  decision #500 opened (run #7): Merge it now?" in result.lines
+    assert "  decision #209 closed" in result.lines
+    gone = {"runs": {}, "decisions": [row for row in rows if row["id"] != 150] + [decision(9, "question")]}
+    result = run_watch(FakeHub(first, gone), minutes=3)
+    assert "  decision #150 closed" in result.lines
+
+
+def test_a_page_of_only_waits_is_full_and_says_so():
+    first = {"runs": {}, "decisions": thread(200, question_id=1, newer="wait")[:199] + [decision(1, "wait")]}
+    result = run_watch(FakeHub(first), minutes=1)
+    assert "0 open decision(s) seen on a full page of 200, more may exist." in result.lines[0]
+
+
+def test_a_full_page_after_an_error_is_compared_with_the_page_before():
+    first = {"runs": {}, "decisions": thread(200)}
+    after = {"runs": {}, "decisions": thread(201)[:200]}
+    hub = FakeHub(first, Unreachable("down"), after)
+    result = run_watch(hub, minutes=4)
+    assert result.notes == [
+        "note: the hub did not answer (down); looking again every 60 s",
+        "note: the hub answers again",
+    ]
+    assert "  decision #1 no longer seen on the page" in result.lines
+
+
 def test_a_run_in_another_state_wakes_the_watch_and_says_what_changed():
     hub = FakeHub(
         {"runs": {7: "running", 8: "parked"}}, {"runs": {7: "running", 8: "parked"}}, {"runs": {7: "done", 8: "parked"}}
