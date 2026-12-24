@@ -22,6 +22,8 @@ from evo_agents.hub.server.autonomy.service import runs as run_autonomy
 from evo_agents.hub.server.base.unit_of_work import UnitOfWork
 from evo_agents.hub.server.chats.repository.runs import project_repos
 from evo_agents.hub.server.forge.models.github import GitHubRefused, GitHubUnavailable
+from evo_agents.hub.server.gateway.models.accounts import Asker
+from evo_agents.hub.server.gateway.service import accounts as gateway_accounts
 from evo_agents.hub.server.merge.repository import draft_pulls as draft_rows
 from evo_agents.hub.server.merge.service import draft_pulls, trailers
 from evo_agents.hub.server.orgs.repository.chart import ended_refusal
@@ -174,6 +176,16 @@ async def _queue(
         names = [name for name in names if name in asked]
     profile = await by_id(conn, row.profile_id)
     allow = profiles.allowed(profile.permissions, "model")  # pyright: ignore[reportOptionalMemberAccess]
+    model = allow[0] if allow else None
+    asker = Asker(
+        0,
+        row.run_as_id,
+        row.run_as_id,
+        enabled.project_id,
+        profile.id,  # pyright: ignore[reportOptionalMemberAccess]
+        enabled.project,
+        agent_owned=not profile.is_default,  # pyright: ignore[reportOptionalMemberAccess]
+    )
     values = {
         "kind": "task",
         "project_id": enabled.project_id,
@@ -182,7 +194,8 @@ async def _queue(
         "dispatched_via": "machine",
         "requested_runtime": "any",
         "runtime": "any",
-        "model": allow[0] if allow else None,
+        "model": model,
+        "gateway_provider": await gateway_accounts.prefix_for(conn, asker, "any", model),
         "mode": "headless",
         "approval": "auto",
         "timeout_s": task_runs.run_timeout(body.minutes),
