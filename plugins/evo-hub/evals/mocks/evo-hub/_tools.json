@@ -21,7 +21,7 @@
             "type": "integer",
             "minimum": 1,
             "maximum": 25,
-            "description": "how many results, 1 to 25. When omitted, a chat or step run gets the project's agent_search_limit; a Curator run (review, judge, replay, history, probe, evolve) and anyone else gets 10"
+            "description": "how many results, 1 to 25. When omitted, a run that is not a Curator run uses the project's agent_search_limit; Curator runs (including review and judge) and other callers get 10"
           },
           "repo": {
             "type": "string",

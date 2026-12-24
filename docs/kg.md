@@ -438,7 +438,7 @@ writer role or the token of a run of the project, and each write is audited as `
 
 An agent of a run (the hub runtime's `kg_search` and the MCP `kg_search` of a run's token) that names no `limit` gets
 the project's setting `agent_search_limit` results (5 by default, 1 to 25; a search key, so no rebuild); a Curator run
-(`review`, `judge`, `replay`, `history`, `probe`, `evolve`) gets 10. `evo-agents hub
+(`CURATOR_KINDS`, among them `review` and `judge`) gets 10. `evo-agents hub
 kg measure --settings` scores a candidate of it with that limit, so hit@5 and `tokens_per_file` can be compared before
 and after; the CLI and the other evals keep 10. The eval's hit@5 reads the same top 5.
 

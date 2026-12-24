@@ -7,6 +7,7 @@ from fastapi import FastAPI
 from starlette.requests import Request
 
 from evo_agents.hub.mcp import tools as hub_tools
+from evo_agents.hub.runs import core as runs
 from evo_agents.hub.server import kg
 from evo_agents.hub.server.hub_runtime import tools as runtime_tools
 from evo_agents.hub.server.kg.service.tools import agent_arguments
@@ -68,13 +69,13 @@ def test_the_mcp_search_of_a_run_is_an_agent_search(seen):
     assert seen == [({"query": "export links"}, True)]
 
 
-@pytest.mark.parametrize("kind", ["chat", "step"])
-def test_the_mcp_search_of_a_chat_or_step_run_is_an_agent_search(kind, seen):
+@pytest.mark.parametrize("kind", ["chat", "step", "plan", "task", "author", "question"])
+def test_the_mcp_search_of_a_run_that_is_no_curator_run_is_an_agent_search(kind, seen):
     mcp_call(principal(run_id=7, kind=kind), {"query": "export links"})
     assert seen == [({"query": "export links"}, True)]
 
 
-@pytest.mark.parametrize("kind", ["review", "judge"])
+@pytest.mark.parametrize("kind", runs.CURATOR_KINDS)
 def test_the_mcp_search_of_a_curator_run_is_not_an_agent_search(kind, seen):
     mcp_call(principal(run_id=7, kind=kind), {"query": "export links"})
     assert seen == [({"query": "export links"}, False)]
@@ -132,8 +133,7 @@ def test_the_listed_schema_names_no_default_limit_and_keeps_its_bounds(bound, mo
     assert "default" not in limit
     assert (limit["type"], limit["minimum"], limit["maximum"]) == ("integer", 1, MAX_RESULTS)
     assert "agent_search_limit" in limit["description"] and "10" in limit["description"]
-    assert "chat or step" in limit["description"] and "Curator" in limit["description"]
-    assert all(kind in limit["description"] for kind in ("review", "judge"))
+    assert "not a Curator run" in limit["description"] and "Curator runs" in limit["description"]
     assert "limit" not in next(
         tool for tool in listed(bound=bound, monkeypatch=monkeypatch) if tool.name == "kg_search"
     ).input_schema.get("required", [])
