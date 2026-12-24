@@ -1736,16 +1736,27 @@ def test_list_page_sum_does_not_drift_like_float_addition(monkeypatch, capsys, t
     assert ": $0.30 (3 of 3 priced)." in line
 
 
-def test_list_marks_estimated_prices_next_to_reported_ones(monkeypatch, capsys, tmp_path):
+def test_list_marks_a_total_that_includes_an_estimate(monkeypatch, capsys, tmp_path):
     runs = [run_with_spend(1, priced(1.5, 1.5)), run_with_spend(2, priced(0.25, None, 0.25))]
     line = cost_lines(list_offline(monkeypatch, capsys, tmp_path, runs))[0]
-    assert line.endswith(": $1.75 (2 of 2 priced; $1.50 reported, $0.25 estimated).")
+    assert line.endswith(": $1.75 (2 of 2 priced; includes an estimate at list prices).")
 
 
-def test_list_says_when_every_price_is_an_estimate(monkeypatch, capsys, tmp_path):
-    runs = [run_with_spend(1, priced(0.25, None, 0.25))]
+def test_list_marks_a_zero_estimate_without_a_reported_price(monkeypatch, capsys, tmp_path):
+    runs = [run_with_spend(1, priced(0.0, None, 0.0))]
     line = cost_lines(list_offline(monkeypatch, capsys, tmp_path, runs))[0]
-    assert line.endswith(": $0.25 (1 of 1 priced; all estimated at list prices).")
+    assert line.endswith(": $0.00 (1 of 1 priced; includes an estimate at list prices).")
+
+
+def test_list_keeps_the_api_precision_of_a_small_part_of_the_total(monkeypatch, capsys, tmp_path):
+    runs = [run_with_spend(1, priced(0.01, 0.01)), run_with_spend(2, priced(0.000001, None, 0.000001))]
+    line = cost_lines(list_offline(monkeypatch, capsys, tmp_path, runs))[0]
+    assert ": $0.010001 (2 of 2 priced; includes an estimate" in line
+
+
+def test_list_does_not_round_a_total_between_cents(monkeypatch, capsys, tmp_path):
+    line = cost_lines(list_offline(monkeypatch, capsys, tmp_path, [run_with_spend(1, priced(0.125, 0.125))]))[0]
+    assert line.endswith(": $0.125 (1 of 1 priced).")
 
 
 def test_list_tells_a_real_zero_from_null_cost_and_missing_spend(monkeypatch, capsys, tmp_path):

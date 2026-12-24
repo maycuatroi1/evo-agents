@@ -13,7 +13,9 @@ def usd(amount) -> str:
 
 
 def exact(amount: Decimal) -> str:
-    return f"${amount:.6f}" if 0 < amount < Decimal("0.01") else f"${amount:.2f}"
+    text = f"{amount:.6f}".rstrip("0")
+    whole, _, decimals = text.partition(".")
+    return f"${whole}.{decimals.ljust(2, '0')}"
 
 
 def page_cost_line(runs: list[dict]) -> str | None:
@@ -24,16 +26,13 @@ def page_cost_line(runs: list[dict]) -> str | None:
     head = f"Total of the {len(runs)} run(s) shown on this page, not of the whole list and not a bill"
     if not priced:
         return f"{head}: none of them has a price."
-    total, reported, estimated = (
-        sum((Decimal(str(spend[key] or 0)) for spend in priced), Decimal(0))
-        for key in ("cost_usd", "reported_usd", "estimated_usd")
+    total = sum((Decimal(str(spend["cost_usd"])) for spend in priced), Decimal(0))
+    estimate = (
+        "; includes an estimate at list prices"
+        if any(spend.get("estimated_usd") is not None for spend in priced)
+        else ""
     )
-    split = ""
-    if estimated and reported:
-        split = f"; {exact(reported)} reported, {exact(estimated)} estimated"
-    elif estimated:
-        split = "; all estimated at list prices"
-    return f"{head}: {exact(total)} ({len(priced)} of {len(runs)} priced{split})."
+    return f"{head}: {exact(total)} ({len(priced)} of {len(runs)} priced{estimate})."
 
 
 def cost_of(spend: dict) -> str:
