@@ -126,9 +126,10 @@ length in a checkout of the project, else all the room left in the budget); a no
 are the ones it prints. A method's lines are read in order and cut at the line budget (`--line-budget`, default 500).
 
 A line is the triple repo, path, line number, so two repos with the same path do not mix. An answer without a repo
-matches that path in any repo. When the answers of a path name one repo, a result without a repo counts for it; when they
-name several, or mix named and unnamed repos, a result matches only the answer with its own repo (a result with no repo
-matches only the unnamed answers). The order of the answers never changes a score.
+matches that path in any repo only when all the answers for that path omit the repo. When the answers of a path name
+one repo, a result without a repo counts for it. When they name several repos, or mix named and unnamed ones, a result
+matches only the answer with its own repo: a result with no repo matches the unnamed answers and never a named one, and
+a named answer is never matched by a result of another repo. The order of the answers never changes a score.
 
 | Column | Meaning |
 | --- | --- |
