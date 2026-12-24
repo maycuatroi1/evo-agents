@@ -126,7 +126,7 @@ def test_the_endpoint_has_forty_eight_tools_and_the_kg_ones_are_those_of_kg_serv
     names = [tool["name"] for tool in mcp_tools.TOOLS]
     assert len(names) == len(set(names)) == 48
     assert names == [tool["name"] for tool in serve.TOOLS] + HUB_TOOL_NAMES
-    assert mcp_tools.TOOLS[:7] == serve.TOOLS
+    assert mcp_tools.TOOLS[:7] == [mcp_tools.hub_kg_tool(tool) for tool in serve.TOOLS]
     for tool in mcp_tools.HUB_TOOLS + mcp_tools.REVIEW_TOOLS + mcp_tools.HISTORY_READ_TOOLS + mcp_tools.CHAT_TOOLS:
         assert tool["inputSchema"]["type"] == "object" and tool["inputSchema"]["additionalProperties"] is False
         assert tool["description"] and tool["name"] in mcp_tools.SCHEMAS
@@ -933,6 +933,10 @@ def failed(hub, member: str, name: str, arguments: dict | None = None, **options
     return result["content"][0]["text"]
 
 
+def without_limit(schema: dict) -> dict:
+    return {**schema, "properties": {k: v for k, v in schema["properties"].items() if k != "limit"}}
+
+
 @needs_pg
 def test_tools_list_names_the_forty_eight_tools_and_initialize_names_the_hub(hub):
     listed = rpc(hub, "alice", request(1, "tools/list"))
@@ -940,7 +944,13 @@ def test_tools_list_names_the_forty_eight_tools_and_initialize_names_the_hub(hub
     tools = listed.json()["result"]["tools"]
     assert len(tools) == 48
     assert [t["name"] for t in tools] == [t["name"] for t in mcp_tools.TOOLS]
-    assert {t["name"]: t["inputSchema"] for t in tools[:7]} == {t["name"]: t["inputSchema"] for t in serve.TOOLS}
+    served = {t["name"]: t["inputSchema"] for t in serve.TOOLS}
+    listed_kg = {t["name"]: t["inputSchema"] for t in tools[:7]}
+    search = listed_kg.pop("kg_search")
+    served_search = served.pop("kg_search")
+    assert listed_kg == served
+    assert "default" not in search["properties"]["limit"]
+    assert without_limit(search) == without_limit(served_search)
     assert all(t["description"] == m["description"] for t, m in zip(tools, mcp_tools.TOOLS, strict=True))
     hello = rpc(hub, "alice", request(2, "initialize", HELLO))
     result = hello.json()["result"]
