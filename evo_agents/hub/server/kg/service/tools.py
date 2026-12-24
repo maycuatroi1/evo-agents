@@ -100,6 +100,10 @@ async def on_branch(state, project_id: int, arguments) -> tuple[dict, Held | str
         return arguments, f"error: {exc}: `evo-agents hub kg branch list` lists them"
 
 
+def agent_arguments(arguments: dict, tuning) -> dict:
+    return arguments if "limit" in arguments else {**arguments, "limit": tuning.agent_search_limit}
+
+
 async def tool_result(
     state,
     user: Principal,
@@ -113,6 +117,7 @@ async def tool_result(
     narrow: Callable[[Label | None], Label | None] | None = None,
     whole: bool = False,
     owner: tuple | None = None,
+    agent: bool = False,
 ) -> dict:
     system_graph: tuple[str, frozenset[str]] | None = None
     with phase("db"):
@@ -153,6 +158,8 @@ async def tool_result(
     refused = _refusal(project, arguments, why if not graphs else None, named, branch)
     if refused is not None:
         return refused
+    if agent and tool == "kg_search" and tuning is not None:
+        arguments = agent_arguments(arguments, tuning)
     rules = access.rules
     assert audience is not None
     with phase("policy"):

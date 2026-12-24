@@ -351,6 +351,7 @@ class HubMcp(MCPServer):
                 caller.sink,
                 explore=explore,
                 owner=caller.owner,
+                agent=explore and caller.user.acts_for_run is not None,
             )
             return call_timing.attach(result, timed)
 

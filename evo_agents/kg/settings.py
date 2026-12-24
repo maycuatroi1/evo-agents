@@ -33,6 +33,7 @@ class Tuning:
     entity_code: bool = False
     entity_words: bool = False
     query_english: str = "off"
+    agent_search_limit: int = 5
 
     @property
     def bm25(self) -> tuple[float, float, float, float, float]:
@@ -54,7 +55,12 @@ BUILD_KEYS = frozenset({"passage_from", "passage_chars", "embed_chars", "semanti
 SEMANTIC_KEYS = frozenset({"semantic_mode", "semantic_model"})
 KEYS = tuple(f.name for f in fields(Tuning))
 _FLOATS = {"semantic_weight": (0.0, 20.0), "bm25_name": (0.0, 50.0), "bm25_path": (0.0, 50.0), "bm25_body": (0.0, 50.0)}
-_INTS = {"passage_from": (500, 200_000), "passage_chars": (200, 20_000), "embed_chars": (200, 8_000)}
+_INTS = {
+    "passage_from": (500, 200_000),
+    "passage_chars": (200, 20_000),
+    "embed_chars": (200, 8_000),
+    "agent_search_limit": (1, 25),
+}
 
 
 class SettingsError(ValueError):

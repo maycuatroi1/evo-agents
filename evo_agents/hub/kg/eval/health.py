@@ -310,6 +310,7 @@ def score(
     holdout: Iterable[str] = (),
     series: bool = False,
     remapped: int = 0,
+    limit: int = DEFAULT_LIMIT,
 ) -> dict:
     methods: dict = {}
     per_question: dict = {}
@@ -317,7 +318,9 @@ def score(
     held: dict = {}
     holdout = set(holdout)
     if questions:
-        report = evaluate(questions, session_for=lambda _: session, checkouts_for=lambda _: {}, methods=METHODS)
+        report = evaluate(
+            questions, session_for=lambda _: session, checkouts_for=lambda _: {}, methods=METHODS, limit=limit
+        )
         for row in report.rows:
             numbers = {key: row.get(key) for key in SCORE_KEYS}
             if row["type"] == ALL_TYPES:
@@ -350,7 +353,7 @@ def score(
         },
         "reasons": [str(s) for s in skipped[:MAX_SKIPPED]],
         "answers_from": dict(sorted((sources or Counter()).items())),
-        "limit": DEFAULT_LIMIT,
+        "limit": limit,
         "sink": sink,
         "set": question_set,
         "methods": methods,

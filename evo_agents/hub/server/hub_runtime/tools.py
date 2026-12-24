@@ -358,7 +358,7 @@ async def kg_search(turn: Turn, arguments: dict) -> str:
     async with turn.engine.connect() as conn:
         user = await hub_principal(conn, turn.run_id, WORKER)
     wanted = {key: arguments[key] for key in ("query", "repo") if arguments.get(key)}
-    result = await kg.tool_result(turn.app_state(), user, turn.project, "kg_search", wanted, AGENT_SINK)
+    result = await kg.tool_result(turn.app_state(), user, turn.project, "kg_search", wanted, AGENT_SINK, agent=True)
     texts = [part.get("text", "") for part in result.get("content", []) if isinstance(part, dict)]
     return _cut("\n".join(texts) or json.dumps(result.get("structuredContent", {}), ensure_ascii=False))
 
