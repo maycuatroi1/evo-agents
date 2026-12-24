@@ -126,6 +126,36 @@ def test_a_full_page_summary_names_the_count_seen_and_that_more_may_exist():
     assert "seen on a full page of 200, more may exist" in result.lines[-1]
 
 
+def waits(total):
+    return {"runs": {}, "decisions": [decision(i, "wait") for i in range(total + 1, 1, -1)][:200]}
+
+
+@pytest.mark.parametrize("before,after", [(201, 199), (199, 201), (201, 201), (200, 200)])
+def test_a_timeout_with_a_full_page_in_either_look_says_the_scope_may_be_missing(before, after):
+    result = run_watch(FakeHub(waits(before), waits(after)), minutes=3)
+    assert result.code == EXIT_NO_CHANGE
+    assert result.lines[-1].startswith("No change seen in 3 min, at 09:03 UTC, in the decisions observed: ")
+    assert "decisions past it may be missing" in result.lines[-1]
+
+
+def test_a_timeout_with_two_short_pages_keeps_the_old_line():
+    result = run_watch(FakeHub(waits(198), waits(199)), minutes=2)
+    assert result.lines[-1].startswith("No change in 2 min, at 09:02 UTC.")
+
+
+def test_a_timeout_after_a_full_page_and_a_failed_last_look_stays_unconfirmed():
+    hub = FakeHub(waits(201), Unreachable("down"))
+    result = run_watch(hub, minutes=2)
+    assert result.code == EXIT_NO_CHANGE
+    assert result.lines[-1].startswith("Could not confirm the current state")
+
+
+def test_a_timeout_after_a_full_page_and_a_recovery_says_the_scope_may_be_missing():
+    hub = FakeHub(waits(201), Unreachable("down"), waits(201))
+    result = run_watch(hub, minutes=3)
+    assert "decisions past it may be missing" in result.lines[-1]
+
+
 def test_a_page_of_199_keeps_the_old_wording():
     first = {"runs": {}, "decisions": thread(199)}
     after = {"runs": {}, "decisions": thread(200)[:199]}

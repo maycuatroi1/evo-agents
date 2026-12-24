@@ -225,6 +225,13 @@ def watch(
             f"{summary(now, plans, decisions)}."
         )
         return EXIT_NO_CHANGE
+    if first.page_floor is not None or now.page_floor is not None:
+        out(
+            f"No change seen in {minutes} min, at {_hhmm(clock.wall())} UTC, in the decisions observed: a read "
+            f"was a full page of {DECISIONS_PAGE}, so decisions past it may be missing. "
+            f"Now: {summary(now, plans, decisions)}."
+        )
+        return EXIT_NO_CHANGE
     out(f"No change in {minutes} min, at {_hhmm(clock.wall())} UTC. Now: {summary(now, plans, decisions)}.")
     return EXIT_NO_CHANGE
 
