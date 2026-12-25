@@ -7,8 +7,8 @@ export const SLOT_HEIGHT = 76;
 
 export const NODE_SIZE: Record<NodeKind, { width: number; height: number }> = {
   entry: { width: 176, height: 48 },
-  agent: { width: 60, height: 60 },
-  orchestrator: { width: 68, height: 68 },
+  agent: { width: 76, height: 76 },
+  orchestrator: { width: 76, height: 76 },
   kg: { width: 208, height: 56 },
   curator: { width: 52, height: 52 },
   service: { width: 208, height: 56 },
@@ -105,7 +105,7 @@ export function autoLayout(spec: Spec): Map<string, Position> {
 }
 
 const WORDS_ABOVE = 40;
-const WORDS_BELOW = 56;
+const WORDS_BELOW = 64;
 const WORDS_BESIDE = 120;
 
 export function boundsOf(spec: Spec): { x: number; y: number; width: number; height: number } {
