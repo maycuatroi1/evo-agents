@@ -4,9 +4,13 @@ import asyncio
 from types import SimpleNamespace
 
 import pytest
-from fastapi import HTTPException
 
-from evo_agents.hub.server.runs.service import plan_pulls
+pytest.importorskip("fastapi", reason="plan pulls need the hub-server extra, evo-ak[hub-server]")
+pytest.importorskip("sqlalchemy", reason="plan pulls need the hub-server extra, evo-ak[hub-server]")
+
+from fastapi import HTTPException  # noqa: E402
+
+from evo_agents.hub.server.runs.service import plan_pulls  # noqa: E402
 
 PLAN_BRANCH = "plan/own-branch"
 ORIGIN = SimpleNamespace(origin="https://github.com/northwind/lumen-app.git", default_branch="main")
