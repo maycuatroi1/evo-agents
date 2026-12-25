@@ -93,6 +93,8 @@ async def summary(conn: AsyncConnection, batch, times: int) -> str:
 
 
 async def open_batch(conn: AsyncConnection, system: OpsSystem, batch) -> str:
+    if await ops_queue.settle_ready(conn, batch.id):
+        return "emptied"
     if system.paused:
         return "paused"
     lead = None if system.lead is None else await by_handle(conn, system.lead)

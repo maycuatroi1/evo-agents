@@ -15,6 +15,7 @@ from evo_agents.hub import hub_events
 from evo_agents.hub.credentials import requests as credential_requests
 from evo_agents.hub.credentials.core import HUB_TOKEN_ENV
 from evo_agents.hub.server.decisions.service import reminders
+from evo_agents.hub.server.ops.repository import batches as ops_queue
 from evo_agents.hub.server.runs.service import access as run_access
 from evo_agents.hub.tables import core as tables
 from tests.hub import test_credentials_api as credentials_api
@@ -75,11 +76,12 @@ def told(db, decision_id: int) -> list[str]:
 def queued_thread(client, db, worker: dict, run_id: int, *bodies: dict) -> tuple[list[int], dict]:
     run_pass(client)
     ids = [asked(client, worker, run_id, body) for body in bodies]
-    assert run_pass(client)["queued"] == len(ids)
+    held = sum(1 for body in bodies if body.get("owner_only") == "reach" or "credential_request" in body)
+    assert run_pass(client)["queued"] == held
     due(db)
     run_pass(client)
     threads_pass(client)
-    assert [(state, pending) for _, state, pending, _ in batches(db)] == [("running", len(ids))]
+    assert [(state, pending) for _, state, pending, _ in batches(db)] == [("running", held)]
     (thread,) = ops_threads_of(db)
     return ids, thread
 
@@ -104,10 +106,10 @@ def test_reach_decision_goes_to_the_ops_queue_first(client, hub, hub_db):
     assert told(hub_db, scope) == ["decision"], "a decision of another reason reaches the owner at once"
     i = tables.ops_items
     items = sql(hub_db, select(i.c.kind, i.c.decision_id).where(i.c.batch_id.is_not(None)).order_by(i.c.id))
-    assert items == [(hub_events.DECISION_OPENED, reach), (hub_events.DECISION_OPENED, scope)]
+    assert items == [(hub_events.DECISION_OPENED, reach)], "a decision of another reason pages no Orchestrator"
     root = root_of(hub_db, thread)
     assert f"`evo-agents worker ops answer-decision {reach} --option KEY --reason TEXT`" in root, root
-    assert f"answer-decision {scope}" not in root and "answer-decision takes no decision of another reason" in root
+    assert f"decision #{scope}" not in root and "answer-decision takes no decision of another reason" in root
 
     run_id = thread["orchestrator_run_id"]
     lead_claims(client, lead, run_id)
@@ -126,6 +128,89 @@ def test_reach_decision_goes_to_the_ops_queue_first(client, hub, hub_db):
     assert told(hub_db, scope) == ["decision"], "told once"
 
 
+def test_a_decision_only_the_owner_answers_pages_no_orchestrator(client, hub, hub_db):
+    studio, _, _, parent = led_desk(client, hub)
+    ops_on(hub_db)
+    run_pass(client)
+    scope = asked(client, studio, parent, SCOPE)
+    again = asked(client, studio, parent, {**SCOPE, "question": "Drop the v1 route of lumen-api now?"})
+    assert told(hub_db, scope) == ["decision"] and told(hub_db, again) == ["decision"]
+    assert run_pass(client)["queued"] == 0
+    assert batches(hub_db) == []
+
+
+def test_a_decision_answered_before_its_batch_closes_opens_no_thread(client, hub, hub_db):
+    studio, _, _, parent = led_desk(client, hub)
+    ops_on(hub_db)
+    run_pass(client)
+    reach = asked(client, studio, parent, REACH)
+    assert run_pass(client)["queued"] == 1
+    d = tables.decisions
+    answered = update(d).values(state="answered", answer_option="granted", answered_at=func.now())
+    sql(hub_db, answered.where(d.c.id == reach))
+    later = asked(client, studio, parent, {**REACH, "question": "Grant the run the staging metrics reader role?"})
+    sql(hub_db, answered.where(d.c.id == later))
+    due(hub_db)
+    assert run_pass(client)["queued"] == 0, "a decision answered before the pass takes it is no item"
+    threads_pass(client)
+    assert [(state, pending) for _, state, pending, _ in batches(hub_db)] == [("empty", 0)]
+    assert ops_threads_of(hub_db) == []
+    i = tables.ops_items
+    assert sql(hub_db, select(i.c.decision_id, i.c.handled_by)) == [(reach, "answered")]
+
+
+def close_only(client) -> dict:
+    async def close() -> dict:
+        async with client.app.state.engine.begin() as conn:
+            return await ops_queue.close_due(conn)
+
+    return client.portal.call(close)
+
+
+def owner_answers(client, hub, decision_id: int) -> None:
+    response = client.post(
+        f"/v1/projects/{PROJECT}/decisions/{decision_id}/answer", json={"option": "granted"}, headers=hub["owner"]
+    )
+    assert response.status_code == 200, response.text
+
+
+def ready_pair(client, hub, hub_db) -> tuple[int, int]:
+    studio, _, _, parent = led_desk(client, hub)
+    ops_on(hub_db)
+    run_pass(client)
+    first = asked(client, studio, parent, REACH)
+    second = asked(client, studio, parent, {**REACH, "question": "Grant the run the staging metrics reader role?"})
+    assert run_pass(client)["queued"] == 2
+    due(hub_db)
+    assert close_only(client) == {"ready": 1, "empty": 0}
+    assert [(state, pending) for _, state, pending, _ in batches(hub_db)] == [("ready", 2)]
+    assert ops_threads_of(hub_db) == []
+    return first, second
+
+
+def test_a_decision_answered_while_its_batch_is_ready_opens_no_thread(client, hub, hub_db):
+    first, second = ready_pair(client, hub, hub_db)
+    owner_answers(client, hub, first)
+    owner_answers(client, hub, second)
+    assert threads_pass(client)["emptied"] == 1
+    assert [(state, pending) for _, state, pending, _ in batches(hub_db)] == [("empty", 0)]
+    assert ops_threads_of(hub_db) == []
+
+
+def test_a_batch_ready_with_one_answered_and_one_open_decision_shows_the_open_one(client, hub, hub_db):
+    first, second = ready_pair(client, hub, hub_db)
+    owner_answers(client, hub, first)
+    assert threads_pass(client)["opened"] == 1
+    (thread,) = ops_threads_of(hub_db)
+    root = root_of(hub_db, thread)
+    assert f"decision #{second}" in root and f"decision #{first}" not in root, root
+    assert "1 items of" in root, root
+    i = tables.ops_items
+    pending = sql(hub_db, select(i.c.decision_id).where(i.c.state == "pending"))
+    assert pending == [(second,)]
+    assert sql(hub_db, select(i.c.handled_by).where(i.c.decision_id == first)) == [("answered",)]
+
+
 def test_orchestrator_answers_and_owner_reverses(client, hub, hub_db):
     studio, _, lead, parent = led_desk(client, hub)
     ops_on(hub_db)
@@ -133,8 +218,8 @@ def test_orchestrator_answers_and_owner_reverses(client, hub, hub_db):
     run_id = thread["orchestrator_run_id"]
     lead_claims(client, lead, run_id)
 
-    refused = ops(client, lead, run_id, "answer-decision", {"decision_id": scope, "option": "skip", "reason": "r"}, 409)
-    assert "the owner's to make" in refused["message"], refused
+    refused = ops(client, lead, run_id, "answer-decision", {"decision_id": scope, "option": "skip", "reason": "r"}, 404)
+    assert "is no item of this thread's batch" in refused["message"], refused
     ops(client, lead, run_id, "answer-decision", {"decision_id": reach, "reason": "r"}, 422)
     ops(client, lead, run_id, "answer-decision", {"decision_id": reach, "option": "nope", "reason": "r"}, 422)
     reason = "granted the log reader role with the owner's account"
