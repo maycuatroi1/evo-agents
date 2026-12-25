@@ -55,6 +55,7 @@ class Choice:
     how: str | None
     rotation: float | None = None
     note: str | None = None
+    skipped: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)

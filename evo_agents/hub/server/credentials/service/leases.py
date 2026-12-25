@@ -88,6 +88,7 @@ async def _lease_secrets(conn: AsyncConnection, survey: Survey, worker_id: int, 
         survey.secrets,  # pyright: ignore[reportArgumentType]
         {secret_id for secret_id, _ in held},
         survey.ended,
+        survey.off_charter,
     )
     chosen: list[tuple[LeaseSecret, str]] = [(secret, secret.env_var) for secret in survey.env]  # pyright: ignore[reportAssignmentType]
     for secret in dict.fromkeys(survey.git.values()):

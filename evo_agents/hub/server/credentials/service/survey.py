@@ -154,6 +154,7 @@ class Survey:
     withheld: list[str] = field(default_factory=list)
     refused: list[Refusal] = field(default_factory=list)
     leased: dict[int, LeaseSecret] = field(default_factory=dict)
+    off_charter: dict[str, list[int]] = field(default_factory=dict)
 
     def reusable(self) -> bool:
         if self.read_only:
@@ -244,6 +245,7 @@ async def survey_of(
         shared, refused = await shared_secrets(conn, run, worker_id, lock=lock, refreshable=refreshable)
         rows += shared
     allowed = allowed_secrets(run.curator)
+    off_charter = off_charter_accounts(allowed, rows)
     rows = [row for row in rows if leasable(run, allowed, row)]
     if run.curator is None and not run.release:
         held = {row.id for row in rows}
@@ -321,6 +323,7 @@ async def survey_of(
     origins = {repo: places[repo].origin if repo in places else None for repo in run.repos}
     survey = Survey(run, origins, secrets, tokens, places, k7=k7, refused=refused)
     survey.withheld = [f"env:{row.name}" for row in withheld]
+    survey.off_charter = off_charter
     survey.ended = tuple(sorted(claimed - {row.env_var for row in accounts if not row.ended}))
     choose(survey)
     for repo in run.reads:  # a repo the plan run only reads gets a GitHub token that reads, never one that writes
@@ -339,6 +342,16 @@ def allowed_secrets(policy: CuratorPolicy | None) -> set[tuple[str, str]] | None
     allowed = {("env", name) for name in policy.env_secrets}
     allowed |= {("git", name) for name in policy.git_secrets}
     return allowed
+
+
+def off_charter_accounts(allowed: set[tuple[str, str]] | None, rows) -> dict[str, list[int]]:
+    if allowed is None:
+        return {}
+    left: dict[str, list[int]] = {}
+    for row in rows:
+        if row.kind == "env" and row.env_var in MODEL_ENV_VARS and ("env", row.name) not in allowed:
+            left.setdefault(row.env_var, []).append(row.id)
+    return {env_var: sorted(ids) for env_var, ids in left.items()}
 
 
 def leasable(run: LeaseRun, allowed: set[tuple[str, str]] | None, row) -> bool:

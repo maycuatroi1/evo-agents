@@ -364,7 +364,9 @@ take the same turn:
      more. It applies to env accounts and to provider accounts reached through the gateway alike;
    an account its owner paused, or one cooling down until `cooldown_until`, is skipped;
 3. when every account left cools down, the one whose cooldown ends first, and a `system` event of the run says so;
-   when every one is paused, none, and an event says that. An event names the account by its secret's id, never by
+   when none is left to take, none, and an event names each account it skipped and why: paused, disabled, weight 0,
+   lent and cooling until a time, or, for a run of the Curator, left out by its charter's `env_secrets` (with its own
+   state). An account whose cooldown has ended is ready again. An event names the account by its secret's id, never by
    name or value.
 
 Round-robin and weighted round-robin are one stride scheduler (`evo_agents/hub/accounts.py`, `pick`): each account
