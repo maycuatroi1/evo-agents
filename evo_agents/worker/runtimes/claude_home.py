@@ -42,10 +42,12 @@ REFRESH_BEFORE_SECONDS = 3600.0
 REFRESH_TIMEOUT = 30.0
 REFRESH_LOCK = "claude-refresh.lock"
 REFUSAL = (
-    "a run under an agent profile that is not its project's default runs Claude Code with a config dir of its own, "
-    f"and this machine has no login to give it: no {OAUTH_TOKEN} leased to the run, no {CREDENTIALS_FILE} in the "
-    f"owner's Claude Code config dir, no keychain item {KEYCHAIN_ITEM}. Sign Claude Code in on the worker, or give "
-    f"the run a lease of {OAUTH_TOKEN} made by `claude setup-token`"
+    "a run under an agent profile that is not its project's default runs Claude Code with a config dir of its own "
+    f"and needs a login: the hub leased it no {OAUTH_TOKEN}, because no account of the owner for it was free (each is "
+    "busy, cooling down, paused or limited, or none is set up: the run's events say which), and this machine has no "
+    f"login to fall back on (no {CREDENTIALS_FILE} in the owner's Claude Code config dir, no keychain item "
+    f"{KEYCHAIN_ITEM}). Free or add an account for {OAUTH_TOKEN} (made by `claude setup-token`), or sign Claude Code "
+    "in on the worker"
 )
 POOL_REFUSAL = (
     "this agent runs in pool mode, whose run takes its model account from the agent's account pool alone, and the "

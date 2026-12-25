@@ -164,10 +164,11 @@ def curator_login_refusal(context: RunContext, *, keychain: Callable[[], bool] |
         return None
     return (
         "a run of the Curator on Claude Code uses the Claude subscription login alone, never ANTHROPIC_API_KEY (plan "
-        f"decision 14), and this machine has none for it: no {OAUTH_TOKEN} in the run's environment, no "
-        f"{CREDENTIALS_FILE} in Claude Code's configuration directory, no keychain item {KEYCHAIN_ITEM}. Sign Claude "
-        f"Code in with the subscription on the worker, or give the charter's env_secrets a secret {OAUTH_TOKEN} made "
-        "by `claude setup-token`"
+        f"decision 14), and has none: the hub leased it no {OAUTH_TOKEN}, because no account of the charter's owner for "
+        "it was free (each is busy, cooling down, paused or limited, or none is set up: the run's events say which), "
+        f"and this machine has no login to fall back on (no {CREDENTIALS_FILE} in Claude Code's configuration "
+        f"directory, no keychain item {KEYCHAIN_ITEM}). Free or add an account for {OAUTH_TOKEN} (a secret made by "
+        "`claude setup-token`), or sign Claude Code in with the subscription on the worker"
     )
 
 
