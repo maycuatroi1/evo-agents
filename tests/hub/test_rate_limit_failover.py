@@ -8,7 +8,7 @@ from tests.hub import pg
 if not pg.DSN:
     pytest.skip(pg.SKIP_REASON, allow_module_level=True)
 
-from sqlalchemy import select
+from sqlalchemy import func, insert, select, update
 
 from evo_agents.hub.accounts import DEFAULT_COOLDOWN_SECONDS, DEFAULT_MAX_FAILOVERS
 from evo_agents.hub.server.accounts.models.choice import DISABLED_SPAN
@@ -421,3 +421,40 @@ def test_a_disabled_report_after_another_report_sets_the_disabled_reason(client,
     until, reason, _, _ = account_row(hub_db, "claude-a")
     assert reason.startswith("Claude Code access disabled")
     assert until > datetime.now(UTC) + DISABLED_SPAN - timedelta(seconds=10)
+
+
+OLD_DISABLED_REASON = (
+    "Claude Code access disabled, reported by run 7: a payment or organization policy; "
+    "ask the admin to re-enable it, or it cools down and retries"
+)
+NEW_DISABLED_REASON = (
+    "Claude Code access disabled, reported by run 7: a payment or organization policy; "
+    "ask the admin to re-enable it, then resume the account"
+)
+
+
+def disabled_since(hub_db, name: str, reason: str, minutes_left: int) -> None:
+    a, s = tables.accounts, tables.secrets
+    (secret_id,) = sql(hub_db, select(s.c.id).where(s.c.name == name))[0]
+    values = {"cooldown_until": func.now() + timedelta(minutes=minutes_left), "cooldown_reason": reason}
+    if sql(hub_db, select(a.c.secret_id).where(a.c.secret_id == secret_id)):
+        sql(hub_db, update(a).values(**values).where(a.c.secret_id == secret_id))
+    else:
+        sql(hub_db, insert(a).values(secret_id=secret_id, **values))
+
+
+@pytest.mark.parametrize("reason", [OLD_DISABLED_REASON, NEW_DISABLED_REASON], ids=["old", "new"])
+@pytest.mark.parametrize("minutes_left", [60, 0, -60], ids=["before", "at", "after"])
+def test_a_resumed_disabled_account_is_selected_whatever_its_deadline(client, hub, hub_db, reason, minutes_left):
+    owner = hub["owner"]
+    three(client, owner)
+    worker = worker_of(client, owner, "mac-mini", slots=1)
+    for name in ("claude-b", "claude-c"):
+        assert change(client, owner, name, paused=True).status_code == 200
+    disabled_since(hub_db, "claude-a", reason, minutes_left)
+    resumed = client.patch("/v1/accounts/claude-a", json={"paused": False}, headers=owner)
+    assert resumed.status_code == 200 and resumed.json()["state"] == "ready"
+    until, kept, _, _ = account_row(hub_db, "claude-a")
+    assert until is None and kept is None
+    run_id = run_on(client, owner, worker, "evo-agents")
+    assert account_of(client, worker, run_id) == "claude-a"

@@ -53,7 +53,7 @@ async def account_states(conn: AsyncConnection, ids: list[int], *, lock: bool = 
             rotation=row.rotation,
             five_hour=window_of(usages[row.secret_id], FIVE_HOUR),
             seven_day=window_of(usages[row.secret_id], SEVEN_DAY),
-            disabled=(row.cooldown_reason or "").startswith(DISABLED_REASON),
+            disabled=bool(row.cooling) and (row.cooldown_reason or "").startswith(DISABLED_REASON),
         )
         for row in rows
     }

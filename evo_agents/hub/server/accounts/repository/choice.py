@@ -6,7 +6,7 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from sqlalchemy import case, func, not_, null, or_, select, update
+from sqlalchemy import and_, case, func, not_, null, or_, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncConnection
 
@@ -135,7 +135,14 @@ async def cool(conn: AsyncConnection, secret_id: int, until: datetime, reason: s
         .values(
             cooldown_until=func.greatest(func.coalesce(a.c.cooldown_until, until), until),
             cooldown_reason=case(
-                (a.c.cooldown_reason.startswith(DISABLED_REASON, autoescape=True), a.c.cooldown_reason), else_=reason
+                (
+                    and_(
+                        a.c.cooldown_until > func.now(),
+                        a.c.cooldown_reason.startswith(DISABLED_REASON, autoescape=True),
+                    ),
+                    a.c.cooldown_reason,
+                ),
+                else_=reason,
             ),
             updated_at=func.now(),
         )
@@ -159,7 +166,10 @@ async def end_cooldown(conn: AsyncConnection, secret_id: int) -> bool:
         update(a)
         .where(
             a.c.secret_id == secret_id,
-            a.c.cooldown_until > func.now(),
+            or_(
+                a.c.cooldown_until > func.now(),
+                a.c.cooldown_reason.startswith(DISABLED_REASON, autoescape=True),
+            ),
             or_(a.c.cooldown_reason.is_(None), not_(a.c.cooldown_reason.startswith(RELOGIN_REASON, autoescape=True))),
         )
         .values(cooldown_until=None, cooldown_reason=None, last_usage=null(), last_usage_at=None, updated_at=func.now())
