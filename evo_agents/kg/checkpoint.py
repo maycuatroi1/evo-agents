@@ -72,7 +72,7 @@ class Checkpoint:
                 writer.dump((FORMAT, self.key))
                 _write_parts(writer, parts)
             os.replace(tmp, path)
-        except OSError as exc:
+        except Exception as exc:  # noqa: BLE001
             log.warning("kg checkpoint not kept", extra={"checkpoint": name, "error": f"{type(exc).__name__}: {exc}"})
         finally:
             tmp.unlink(missing_ok=True)

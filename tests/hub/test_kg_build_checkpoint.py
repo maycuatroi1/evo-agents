@@ -1,4 +1,5 @@
 import sys
+import threading
 from dataclasses import dataclass, field
 
 import pytest
@@ -39,6 +40,13 @@ def test_a_checkpoint_reads_back_what_was_kept_under_its_key_only(tmp_path, monk
     other = Checkpoint(tmp_path, "sha256:b")
     assert other.load("rows") is None and other.loaded == []
     assert not (tmp_path / f"rows{kg_checkpoint.SUFFIX}").exists()
+
+
+def test_a_value_that_cannot_be_kept_leaves_no_checkpoint_and_no_failure(tmp_path):
+    kept = Checkpoint(tmp_path, "sha256:a")
+    kept.save("rows", {"rows": Rows("graph"), "lock": threading.Lock()})
+    assert kept.load("rows") is None
+    assert list(tmp_path.iterdir()) == []
 
 
 @dataclass(frozen=True)
