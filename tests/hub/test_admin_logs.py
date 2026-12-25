@@ -11,6 +11,7 @@ from tests.hub import live
 
 LOGS = "/v1/admin/logs"
 HUB_TOKEN = "evh_" + "a1" * 20
+HOOK = "/v1/hooks/lumen-relay/webhook/hook-secret-9"
 
 
 def container(monkeypatch, root, host: str, **limits) -> logging.Logger:
@@ -43,6 +44,7 @@ def test_only_hub_admins_read_logs(client, hub_db, tmp_path):
     (folder / "api-host-1-20261204T000000000000Z.log").write_text(
         '{"ts": "2001-01-01T00:00:00.000+00:00", "msg": "called long ago"}\n'
         f'{{"ts": "{time.strftime("%Y-%m-%dT%H:%M:%S", time.gmtime())}.000+00:00", "msg": "called with {HUB_TOKEN}"}}\n'
+        f'{{"ts": "{time.strftime("%Y-%m-%dT%H:%M:%S", time.gmtime())}.000+00:00", "msg": "request", "path": "{HOOK}"}}\n'
     )
     admin = live.bearer(live.insert_token(hub_db, live.ADMIN))
     member = live.bearer(live.insert_token(hub_db, "member"))
@@ -55,13 +57,17 @@ def test_only_hub_admins_read_logs(client, hub_db, tmp_path):
     assert [line["process"] for line in lines] == ["api-host-1"], "the line older than since is left out"
     assert HUB_TOKEN not in lines[0]["text"] and "evh_***" in lines[0]["text"]
     assert client.get(LOGS, params={"service": "api", "grep": HUB_TOKEN}, headers=admin).json()["lines"] == []
+    (hooked,) = client.get(LOGS, params={"service": "api", "grep": "lumen-relay"}, headers=admin).json()["lines"]
+    assert HOOK not in hooked["text"] and '"path": "/v1/hooks/lumen-relay/***"' in hooked["text"]
+    assert client.get(LOGS, params={"service": "api", "grep": HOOK}, headers=admin).json()["lines"] == []
     assert client.get(LOGS, params={"service": "api", "since": "15d"}, headers=admin).status_code == 422
 
     audit = tables.audit
     rows = live.sql(hub_db, select(audit.c.target).where(audit.c.action == "logs.read").order_by(audit.c.id))
     targets = [target for (target,) in rows]
     assert targets[0] == 'service=api since=72h grep="CALLED"'
-    assert len(targets) == 2 and HUB_TOKEN not in targets[1], "the 422 wrote none, the secret searched for is masked"
+    assert len(targets) == 4 and HUB_TOKEN not in targets[1], "the 422 wrote none, the secret searched for is masked"
+    assert HOOK not in targets[3]
 
 
 def test_logs_survive_a_new_container(monkeypatch, tmp_path):

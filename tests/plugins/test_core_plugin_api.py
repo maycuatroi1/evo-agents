@@ -3,6 +3,7 @@ from __future__ import annotations
 import asyncio
 import dataclasses
 import importlib
+import json
 import logging
 import secrets
 from functools import partial
@@ -25,6 +26,8 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from sqlalchemy import func, insert, select, update
 
+from evo_agents.hub import db as hub_engine
+from evo_agents.hub.log import MASK, JsonFormatter
 from evo_agents.hub.openapi import document
 from evo_agents.hub.plugin import calls as plugin_calls
 from evo_agents.hub.plugin import events as plugin_events
@@ -293,6 +296,40 @@ def test_the_webhook_is_public_under_its_plugins_prefix_and_a_wrong_secret_is_40
     assert hook(client, text("/agents"), secret="not-the-secret").status_code == 404
     assert client.post(f"{HOOK}/{SECRET}", content=b"not json").json() == {"outcome": "ignored"}
     assert said(client, text("hello")) == "help"
+
+
+def test_a_webhooks_secret_stays_out_of_every_log_line_which_still_names_the_route(northwind, monkeypatch, caplog):
+    client = northwind.client
+    server = importlib.import_module("northwind_chat.server")
+
+    async def failing(self, update):
+        raise RuntimeError(f"cannot take the update of {self.request.url}")
+
+    monkeypatch.setattr(hub_engine, "HOLD_LOG_SECONDS", 0)
+    with caplog.at_level(logging.INFO):
+        assert said(client, text("hello")) == "help"
+        assert hook(client, text("hello"), secret=f"{SECRET}x").status_code == 404
+        for path in (f"{HOOK}/{SECRET}/cut", f"/v1/hooks/{SECRET}", f"{ORIGIN}/{HOOK}/%20{SECRET}"):
+            assert client.post(path, json={}).status_code == 404
+        monkeypatch.setattr(server.Updates, "handle", failing)
+        with pytest.raises(RuntimeError):
+            hook(client, text("hello"))
+    lines = [JsonFormatter().format(record) for record in caplog.records]
+    assert SECRET in caplog.text and not [line for line in lines if SECRET in line]
+    entries = [json.loads(line) for line in lines]
+    masked = f"/v1/hooks/{PLUGIN}/{MASK}"
+    requests = [(entry["path"], entry["route"], entry["status"]) for entry in entries if entry["msg"] == "request"]
+    assert requests == [
+        (masked, "webhook", 200),
+        (masked, "webhook", 404),
+        (masked, None, 404),
+        (f"/v1/hooks/{MASK}", None, 404),
+        (f"/{masked}", None, 404),
+        (masked, "webhook", 500),
+    ]
+    (failed,) = [entry for entry in entries if entry["msg"] == "unhandled error"]
+    assert (failed["path"], failed["route"]) == (masked, "webhook") and masked in failed["exc"]
+    assert f"POST {masked}" in {entry["holder"] for entry in entries if "holder" in entry}
 
 
 def sent_decision(northwind) -> SimpleNamespace:
