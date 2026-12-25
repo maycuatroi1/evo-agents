@@ -15,7 +15,9 @@ import { EntitiesEmpty } from "./entity-empty";
 const api = vi.hoisted(() => ({
   setup: null as null | Record<string, unknown>,
   posted: null as null | Record<string, unknown>,
+  saved: null as null | Record<string, unknown>,
   seen: [] as Request[],
+  bodies: [] as Record<string, unknown>[],
 }));
 
 vi.mock("@/lib/api/browser", () => ({
@@ -25,11 +27,37 @@ vi.mock("@/lib/api/browser", () => ({
       fetch: async (request) => {
         api.seen.push(request);
         if (request.url.endsWith("/v1/auth/web/csrf")) return Response.json({ csrf: "csrf-1", header: "X-Evo-CSRF" });
-        if (request.method === "POST") return Response.json(api.posted, { status: 202 });
+        if (request.method === "POST") {
+          api.bodies.push(await request.clone().json());
+          return Response.json(api.posted, { status: 202 });
+        }
+        if (request.method === "PUT") {
+          api.bodies.push(await request.clone().json());
+          return Response.json(api.saved ?? api.setup);
+        }
         return Response.json(api.setup);
       },
     }),
 }));
+
+const PRESETS = [
+  {
+    model: "deepseek/deepseek-v4.1-flash",
+    label: "DeepSeek V4.1 Flash",
+    url: "https://openrouter.ai/api/v1",
+    key_env: "OPENROUTER_API_KEY",
+    price_in: 0.05,
+    price_out: 0.24,
+  },
+  {
+    model: "deepseek/deepseek-v4.1-flash-1214",
+    label: "DeepSeek V4.1 Flash 1214",
+    url: "https://openrouter.ai/api/v1",
+    key_env: "OPENROUTER_API_KEY",
+    price_in: 0.02,
+    price_out: 0.1,
+  },
+];
 
 const build = (id: number, status: "queued" | "running") => ({
   id,
@@ -60,6 +88,14 @@ const OFF: EntitySetup = {
   sink_problem: null,
   can_change: true,
   building: null,
+  model: "deepseek/deepseek-v4.1-flash",
+  url: "https://openrouter.ai/api/v1",
+  key_env: "OPENROUTER_API_KEY",
+  price_in: 0.05,
+  price_out: 0.24,
+  max_cost: 5,
+  manual: true,
+  presets: PRESETS,
 };
 
 function renderEmpty(setup: EntitySetup) {
@@ -76,19 +112,30 @@ function renderEmpty(setup: EntitySetup) {
 
 beforeEach(() => {
   api.seen = [];
+  api.bodies = [];
   api.posted = null;
+  api.saved = null;
 });
 
 describe("EntitiesEmpty", () => {
-  it("turns the step on and queues a build in one click, then says the build is under way", async () => {
+  it("lets a writer pick a cheap preset, save without building, or trigger a manual build", async () => {
     const user = userEvent.setup();
-    api.posted = { ...OFF, strategy: "entity-graph-api", step_on: true, building: build(19944, "queued"), queued: true };
+    api.saved = { ...OFF, model: "deepseek/deepseek-v4.1-flash-1214", price_in: 0.02, price_out: 0.1 };
+    api.posted = { ...api.saved, strategy: "entity-graph-api", step_on: true, building: build(19944, "queued"), queued: true };
     renderEmpty(OFF);
     const empty = await screen.findByTestId("kg-entities-empty");
     expect(within(empty).getByTestId("kg-entities-estimate").textContent).toContain("1.000");
+
+    await user.selectOptions(within(empty).getByTestId("kg-entity-preset"), "deepseek/deepseek-v4.1-flash-1214");
+    expect((within(empty).getByTestId("kg-entity-model-input") as HTMLInputElement).value).toBe("deepseek/deepseek-v4.1-flash-1214");
+    await user.click(within(empty).getByTestId("kg-entities-save"));
+    await waitFor(() => expect(api.seen.some((r) => r.method === "PUT" && r.url.endsWith("/v1/kg/demo/entities/setup"))).toBe(true));
+    expect(api.bodies[0]).toMatchObject({ model: "deepseek/deepseek-v4.1-flash-1214", price_in: 0.02, price_out: 0.1, manual: true });
+
     await user.click(within(empty).getByTestId("kg-entities-build"));
     await waitFor(() => expect(api.seen.some((r) => r.method === "POST" && r.url.endsWith("/v1/kg/demo/entities/setup"))).toBe(true));
     expect(api.seen.find((r) => r.method === "POST")!.headers.get("X-Evo-CSRF")).toBe("csrf-1");
+    expect(api.bodies[1]).toMatchObject({ model: "deepseek/deepseek-v4.1-flash-1214", manual: true });
     await waitFor(() => expect(screen.getByTestId("kg-entities-reason").textContent).toContain("#19944"));
     expect(screen.queryByTestId("kg-entities-build")).toBeNull();
   });
@@ -108,6 +155,7 @@ describe("EntitiesEmpty", () => {
     renderEmpty({ ...OFF, can_change: false });
     expect(await screen.findByTestId("kg-entities-ask")).toBeTruthy();
     expect(screen.queryByTestId("kg-entities-build")).toBeNull();
+    expect(screen.queryByTestId("kg-entity-model-form")).toBeNull();
   });
 
   it("reads the graph again once the build in flight is done", async () => {

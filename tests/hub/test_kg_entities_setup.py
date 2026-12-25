@@ -13,7 +13,6 @@ if not pg.DSN:
 from fastapi.testclient import TestClient
 
 from evo_agents.hub.server.app import create_app
-from evo_agents.kg import strategy
 from tests.hub.s3 import fake_s3
 from tests.hub.test_kg import InProcessHub, make_config
 
@@ -64,8 +63,26 @@ def test_the_click_turns_the_step_on_once_the_sink_is_declared(hub):
     state = seen.json()
     assert state["step_on"] is False and state["turns_on"] == "entity-graph-api" and state["can_change"] is False
     assert state["sink"] == "llm" and "not declared" in state["sink_problem"]
+    assert state["manual"] is True and state["model"] == "deepseek/deepseek-v4.1-flash"
+    assert any(preset["model"] == "deepseek/deepseek-v4.1-flash" for preset in state["presets"])
 
     assert hub.client.post(PATH, json={}, headers=hub.ivan).status_code == 403, "a reader cannot click"
+    assert hub.client.put(PATH, json={"model": "qwen/qwen3.7-flash"}, headers=hub.ivan).status_code == 403
+
+    bad = hub.client.put(PATH, json={"model": "bad model with spaces"}, headers=hub.wendy)
+    assert bad.status_code == 422
+
+    saved = hub.client.put(
+        PATH,
+        json={"model": "deepseek/deepseek-v4.1-flash-1214", "max_cost": 1.5, "manual": True},
+        headers=hub.wendy,
+    )
+    assert saved.status_code == 200, saved.text
+    saved_state = saved.json()
+    assert saved_state["model"] == "deepseek/deepseek-v4.1-flash-1214"
+    assert saved_state["price_in"] == pytest.approx(0.02) and saved_state["price_out"] == pytest.approx(0.1)
+    assert saved_state["max_cost"] == pytest.approx(1.5) and saved_state["manual"] is True
+    assert saved_state["building"] == state["building"], "saving config does not queue a new build"
 
     refused = hub.client.post(PATH, json={}, headers=hub.wendy)
     assert refused.status_code == 409 and "knowledge.yaml" in refused.json()["message"]
@@ -82,8 +99,8 @@ def test_the_click_turns_the_step_on_once_the_sink_is_declared(hub):
     assert state["step_on"] is True and state["strategy"] == "entity-graph-api" and state["sink_problem"] is None
     assert state["building"]["status"] == "queued"
     after = settings(hub)
-    carried = strategy.builtins()["entity-graph-api"].settings["entities"]
-    assert after["values"]["entities"]["model"] == carried["model"]
+    assert after["values"]["entities"]["model"] == "deepseek/deepseek-v4.1-flash-1214"
+    assert after["values"]["entities"]["manual"] is True
     assert after["changes"][0]["reason"] == "entity graph view" and after["changes"][0]["changed_by"] == "wendy"
 
     again = hub.client.post(PATH, json={}, headers=hub.wendy)

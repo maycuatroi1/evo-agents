@@ -4,14 +4,12 @@
 # build opens from a member's secret (evo_agents.hub.server.kg.repository.entity_key) and never writes down. The text leaves for
 # OpenRouter, so the project's policy must declare the llm-backend sink `llm` (a project made from an upload has it);
 # an item whose label that sink does not clear is not sent, and without the sink every item is refused with a reason.
-# Model: claude-haiku-5.5, the model multi-hop asks through Claude Code, at OpenRouter's price of 2026-11-05 (USD 0.10
-# a million tokens in, 0.50 out); the ceilings are multi-hop's.
+# Model defaults to a low-cost OpenRouter model (deepseek/deepseek-v4.1-flash) and manual-only hub builds.
 version: 1
 name: multi-hop-api
 description: Prose where an answer joins facts stated in different passages, as multi-hop, with the entities and
-  relations read by the build itself through an OpenAI-compatible endpoint (OpenRouter, anthropic/claude-haiku-5.5,
-  key from a hub secret or OPENROUTER_API_KEY, through the llm-backend sink llm), so a build on the hub needs no run of
-  an agent pool. The strategy to start prose with on the hub.
+  relations read by the build itself through an OpenAI-compatible endpoint (OpenRouter, deepseek/deepseek-v4.1-flash by
+  default, key from a hub secret or OPENROUTER_API_KEY, through the llm-backend sink llm), manual-only on the hub.
 suits: [prose]
 knowledge:
   ontology:
@@ -40,13 +38,14 @@ settings:
   semantic_mode: index
   walk: {}
   entities:
-    model: anthropic/claude-haiku-5.5
+    model: deepseek/deepseek-v4.1-flash
     url: https://openrouter.ai/api/v1
     key_env: OPENROUTER_API_KEY
     sink: llm
+    manual: true
     node_kinds: [Concept, Actor, Organization, Place, Event, Work]
     relations: [is_a, has_part, located_in, belongs_to, created_by, leads, occurred_in, causes, uses, related_to]
-    price: {input: 0.1, output: 0.5}
+    price: {input: 0.05, output: 0.24}
     max_cost: 5.0
     jobs: 4
     synonym_threshold: 0.8

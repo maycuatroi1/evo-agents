@@ -27,6 +27,7 @@ import { nodeHref } from "@/lib/kg/routes";
 import { cn } from "@/lib/utils";
 
 import { EntitiesEmpty } from "./entity-empty";
+import { EntityExtractionTrigger } from "./entity-extraction";
 import { type EntityActions, EntityInspector, RelationInspector } from "./entity-inspector";
 import { EntitySearch, EntityStats, ExpandedEntities, IsolatedList, TypeDot, TypeFilter } from "./entity-rail";
 import { Trail, Workspace } from "./explorer-frame";
@@ -216,6 +217,7 @@ export function EntityView({
         {t("codeToggle")}
         {withCode && base.status === "success" ? <span className="text-fg-subtle tabular-nums">{format.number(codeShown)}</span> : null}
       </button>
+      <EntityExtractionTrigger project={project} documents={documents} />
       {codeLeftOut > 0 ? (
         <span className="text-xs text-muted-foreground" data-testid="kg-entity-code-left-out">
           {t("codeLeftOut", { count: codeLeftOut })}

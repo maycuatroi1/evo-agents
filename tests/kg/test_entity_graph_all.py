@@ -39,6 +39,8 @@ def test_the_strategy_runs_both_steps_over_every_text_class_with_the_digest_of_e
     classes = {class_of(kind) for kind in mapping_of("entity-graph-all")["items"]}
     assert classes == {"prose", "structured", "conversation", "history"}, "code is the map's, binaries hold no text"
     mine, api = mapping_of("entity-graph-all"), mapping_of("entity-graph-api")
+    assert mine["manual"] is True and api["manual"] is True
+    assert mine["model"] == "deepseek/deepseek-v4.1-flash" and api["model"] == "deepseek/deepseek-v4.1-flash"
     assert config_digest(mine, mine["node_kinds"], mine["relations"]) == config_digest(
         api, api["node_kinds"], api["relations"]
     ), "a project moving from entity-graph-api keeps the answers its memo holds"

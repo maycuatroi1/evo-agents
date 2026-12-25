@@ -231,11 +231,13 @@ def build_graph(
     entity_outbox: list | None = None,
     entity_keys: dict | None = None,
     whole: Callable[[], StoreRows | None] | None = None,
+    offline_entities: bool = False,
+    extract_entities: bool = False,
 ) -> tuple[StoreRows, BuildReport]:
     from evo_agents.kg.build import build_rows, unchanged_rows
     from evo_agents.kg.snapshot.core import rows_clusters
 
-    current = unchanged_rows(project, previous)
+    current = unchanged_rows(project, previous, extract_entities=extract_entities)
     if current is not None and previous is not None:
         kept = whole() if whole is not None else previous
         if kept is not None and kept.content_hash == previous.content_hash:
@@ -246,6 +248,7 @@ def build_graph(
         entity_outbox=entity_outbox,
         entity_inbox=entity_inbox,
         entity_keys=entity_keys,
+        offline_entities=offline_entities,
     )
     if not report.ok or rows is None:
         shown = "; ".join(report.errors[:5])
@@ -279,20 +282,32 @@ class BuildInputs:
     key_from: str | None = None
     vector_cache: kg_semantic.HubCache | None = None
     whole: Callable[[], StoreRows | None] | None = None
+    extract_entities: bool = False
+    entities_offline: bool = False
 
     @property
     def semantic(self) -> kg_semantic.semantic.Settings | None:
         return self.tuning.semantic_settings() if self.tuning is not None else None
 
     @classmethod
-    async def read(cls, context, project_id: int, project: str, config: dict, ingests: list[Ingest]) -> BuildInputs:
+    async def read(
+        cls,
+        context,
+        project_id: int,
+        project: str,
+        config: dict,
+        ingests: list[Ingest],
+        *,
+        extract_entities: bool = False,
+    ) -> BuildInputs:
         engine, loop, knowledge = context.engine, asyncio.get_running_loop(), config["knowledge"]
         async with engine.connect() as conn:
             sources = await kg_sources.read_sources(conn, engine, context.config, project_id, project, knowledge)
             learned = await kg_asked.read(conn, project_id, project, knowledge)
             tuning = await kg_settings.read(conn, project_id)
             uploads = await kg_upload_sources.latest(conn, project_id)
-            keys, key_from = await _entity_key(conn, context, project_id, tuning)
+            entities_offline = _entities_offline(tuning, extract_entities)
+            keys, key_from = ({}, None) if entities_offline else await _entity_key(conn, context, project_id, tuning)
             previous = await GraphStore(conn, project_id).head()
             answers = await kg_entity_relay.answer_hashes(conn, project_id)
             maps = await kg_entity_maps.map_hashes(conn, project_id)
@@ -312,6 +327,8 @@ class BuildInputs:
             key_from,
             kg_semantic.HubCache(engine, loop, project_id),
             whole_graph(engine, loop, project_id),
+            extract_entities,
+            entities_offline,
         )
 
 
@@ -348,6 +365,8 @@ class HubBuild:
                 entity_outbox=outbox,
                 entity_keys=inputs.keys,
                 whole=inputs.whole,
+                offline_entities=inputs.entities_offline,
+                extract_entities=inputs.extract_entities,
             )
         give_back()
         requests = kg_entity_relay.write_requests(project.root, outbox) if not report.skipped else None
@@ -596,10 +615,12 @@ async def _stopped(
         await conn.execute(_failed_build(build_id, digest, runs, error, stages))
 
 
-async def _go_on(engine, manager, project_id: int, project: str, coverage: dict | None) -> None:
+async def _go_on(
+    engine, manager, project_id: int, project: str, coverage: dict | None, *, manual: bool = False
+) -> None:
     from evo_agents.kg.entities.mapping import goes_on
 
-    if manager is None or not goes_on(coverage):
+    if manager is None or manual or not goes_on(coverage):
         return
     try:
         async with engine.begin() as conn:
@@ -608,6 +629,17 @@ async def _go_on(engine, manager, project_id: int, project: str, coverage: dict 
         log.warning(
             "kg build to go on with the entities step not queued: the queue was busy", extra={"project": project}
         )
+
+
+def _entities_manual(tuning) -> bool:
+    from evo_agents.kg.entities import core as entities
+
+    mapping = entities.enabled(tuning) if tuning is not None else None
+    return mapping is not None and entities.is_manual(mapping)
+
+
+def _entities_offline(tuning, extract_entities: bool) -> bool:
+    return not extract_entities and _entities_manual(tuning)
 
 
 async def _entity_key(conn: AsyncConnection, context, project_id: int, tuning) -> tuple[dict, str | None]:
@@ -640,17 +672,32 @@ async def _ingests(conn: AsyncConnection, project_id: int) -> list[Ingest]:
     return [Ingest(**row._mapping) for row in rows]
 
 
-async def run_build(context, project: str, build_id: int | None, job_id: int | None, manager=None) -> dict:
+async def run_build(
+    context,
+    project: str,
+    build_id: int | None,
+    job_id: int | None,
+    manager=None,
+    *,
+    extract_entities: bool = False,
+) -> dict:
     clock = StageClock()
     token = CLOCK.set(clock)
     try:
-        return await _run_build(context, clock, project, build_id, job_id, manager)
+        return await _run_build(context, clock, project, build_id, job_id, manager, extract_entities=extract_entities)
     finally:
         CLOCK.reset(token)
 
 
 async def _run_build(
-    context, clock: StageClock, project: str, build_id: int | None, job_id: int | None, manager
+    context,
+    clock: StageClock,
+    project: str,
+    build_id: int | None,
+    job_id: int | None,
+    manager,
+    *,
+    extract_entities: bool = False,
 ) -> dict:
     engine = context.engine
     configs = tables.kg_configs
@@ -678,12 +725,14 @@ async def _run_build(
             )
         config = {"knowledge": found[1], "ontology": found[2]}
         with stage("inputs"):
-            inputs = await BuildInputs.read(context, project_id, project, config, ingests)
+            inputs = await BuildInputs.read(
+                context, project_id, project, config, ingests, extract_entities=extract_entities
+            )
         build = HubBuild(context.blobs, context.data_dir, project, inputs)
         built = await asyncio.to_thread(build.in_cache)
         with stage("record"):
             await build.record(engine, build_id, digest, built)
-        await _go_on(engine, manager, project_id, project, built.coverage)
+        await _go_on(engine, manager, project_id, project, built.coverage, manual=_entities_manual(inputs.tuning))
     except asyncio.CancelledError:
         stages = clock.read()
         stopped = _stopped(engine, digest, len(ingests), build_id, project_id, project, manager, stages)

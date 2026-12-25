@@ -9,9 +9,9 @@
 version: 1
 name: entity-graph-all
 description: Every text of a project (documents, plans, hub records, chat messages, emails, memories, commits and pull
-  requests) as one graph of entities and relations read by the build through OpenRouter (anthropic/claude-haiku-5.5,
-  as entity-graph-api), with the entity maps an agent run posts (as entity-graph-agent) tying entities to the code
-  that implements them. The hub queues builds until every item is read.
+  requests) as one graph of entities and relations read by the build through OpenRouter (deepseek/deepseek-v4.1-flash
+  by default, manual-only on the hub, as entity-graph-api), with the entity maps an agent run posts (as
+  entity-graph-agent) tying entities to the code that implements them.
 suits: [prose, conversation, structured, history]
 knowledge:
   ontology:
@@ -39,11 +39,12 @@ settings:
   semantic_mode: index
   walk: {}
   entities:
-    model: anthropic/claude-haiku-5.5
+    model: deepseek/deepseek-v4.1-flash
     url: https://openrouter.ai/api/v1
     key_env: OPENROUTER_API_KEY
     sink: llm
     style: lightrag
+    manual: true
     reasoning: {enabled: false}
     # The prose kinds, plans and records, chat messages, emails and memories, commits and pull requests: every class
     # of the data profile that holds text, but code (read by the map's agent) and binaries.
@@ -52,7 +53,7 @@ settings:
     node_kinds: [Actor, Creature, Organization, Place, Event, Concept, Method, Content, Data, Artifact, NaturalObject,
       Other]
     relations: [relates_to]
-    price: {input: 0.1, output: 0.5}
+    price: {input: 0.05, output: 0.24}
     max_calls: 1000
     max_tokens: 3000000
     max_cost: 5.0

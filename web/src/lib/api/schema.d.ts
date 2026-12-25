@@ -2162,13 +2162,17 @@ export interface paths {
         };
         /**
          * Get Setup
-         * @description Whether the project's builds read entities, and what a click would do.
+         * @description Whether the project's builds read entities, which model is configured, and what a click would do.
          */
         get: operations["get_setup_v1_kg__project__entities_setup_get"];
-        put?: never;
+        /**
+         * Put Setup
+         * @description Save entity extraction model, pricing, cost ceiling or manual mode without queueing a build.
+         */
+        put: operations["put_setup_v1_kg__project__entities_setup_put"];
         /**
          * Post Setup
-         * @description Turn the entities step on when it is off, then queue a build that reads the entities.
+         * @description Apply any model settings, turn the entities step on when off, and queue one manual extraction build.
          */
         post: operations["post_setup_v1_kg__project__entities_setup_post"];
         delete?: never;
@@ -28007,6 +28011,39 @@ export interface components {
             /** Runs */
             runs: components["schemas"]["EntityMapRun"][];
         };
+        /** EntityModelPreset */
+        EntityModelPreset: {
+            /**
+             * Model
+             * @description model id sent to the endpoint
+             */
+            model: string;
+            /**
+             * Label
+             * @description short human label
+             */
+            label: string;
+            /**
+             * Url
+             * @description OpenAI-compatible endpoint base URL
+             */
+            url: string;
+            /**
+             * Key Env
+             * @description environment variable or hub secret name for the endpoint key
+             */
+            key_env: string;
+            /**
+             * Price In
+             * @description input price in USD per million tokens
+             */
+            price_in: number;
+            /**
+             * Price Out
+             * @description output price in USD per million tokens
+             */
+            price_out: number;
+        };
         /** EntityNeighbourhood */
         EntityNeighbourhood: {
             graph: components["schemas"]["GraphRef"];
@@ -51152,6 +51189,81 @@ export interface components {
         };
         /** SetupBody */
         SetupBody: {
+            /**
+             * Model
+             * @description model id for entity extraction
+             */
+            model?: string | null;
+            /**
+             * Url
+             * @description OpenAI-compatible endpoint base URL
+             */
+            url?: string | null;
+            /**
+             * Key Env
+             * @description env var or hub secret holding the API key
+             */
+            key_env?: string | null;
+            /**
+             * Price In
+             * @description input price in USD per million tokens
+             */
+            price_in?: number | null;
+            /**
+             * Price Out
+             * @description output price in USD per million tokens
+             */
+            price_out?: number | null;
+            /**
+             * Max Cost
+             * @description USD ceiling per manual extraction build
+             */
+            max_cost?: number | null;
+            /**
+             * Manual
+             * @description true keeps automatic builds memo-only; false runs extraction on every build
+             */
+            manual?: boolean | null;
+            /** Reason */
+            reason?: string | null;
+        };
+        /** SetupConfigBody */
+        SetupConfigBody: {
+            /**
+             * Model
+             * @description model id for entity extraction
+             */
+            model?: string | null;
+            /**
+             * Url
+             * @description OpenAI-compatible endpoint base URL
+             */
+            url?: string | null;
+            /**
+             * Key Env
+             * @description env var or hub secret holding the API key
+             */
+            key_env?: string | null;
+            /**
+             * Price In
+             * @description input price in USD per million tokens
+             */
+            price_in?: number | null;
+            /**
+             * Price Out
+             * @description output price in USD per million tokens
+             */
+            price_out?: number | null;
+            /**
+             * Max Cost
+             * @description USD ceiling per manual extraction build
+             */
+            max_cost?: number | null;
+            /**
+             * Manual
+             * @description true keeps automatic builds memo-only; false runs extraction on every build
+             */
+            manual?: boolean | null;
             /** Reason */
             reason?: string | null;
         };
@@ -51184,7 +51296,7 @@ export interface components {
             sink_problem: string | null;
             /**
              * Can Change
-             * @description whether the reader may turn the step on and queue a build (the writer role)
+             * @description whether the reader may configure and trigger entity extraction (writer role)
              */
             can_change: boolean;
             /** @description the newest build queued or running */
@@ -51194,6 +51306,47 @@ export interface components {
              * @description POST only: false when a build was waiting already
              */
             queued?: boolean | null;
+            /**
+             * Model
+             * @description configured entity extraction model, or the default when unset
+             */
+            model?: string | null;
+            /**
+             * Url
+             * @description configured OpenAI-compatible endpoint URL; null for command models
+             */
+            url?: string | null;
+            /**
+             * Key Env
+             * @description configured key env var name; null when none
+             */
+            key_env?: string | null;
+            /**
+             * Price In
+             * @description input price in USD per million tokens
+             */
+            price_in?: number | null;
+            /**
+             * Price Out
+             * @description output price in USD per million tokens
+             */
+            price_out?: number | null;
+            /**
+             * Max Cost
+             * @description USD ceiling per manual extraction build
+             */
+            max_cost?: number | null;
+            /**
+             * Manual
+             * @description true when automatic builds reuse memo only and wait for a manual trigger
+             * @default true
+             */
+            manual: boolean;
+            /**
+             * Presets
+             * @description suggested low-cost OpenRouter models for entity extraction
+             */
+            presets?: components["schemas"]["EntityModelPreset"][];
         };
         /** ShapeRow */
         ShapeRow: {
@@ -66944,6 +67097,77 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SetupOut"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    put_setup_v1_kg__project__entities_setup_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetupConfigBody"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {

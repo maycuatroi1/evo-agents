@@ -143,9 +143,17 @@ async def keep_pending(engine: AsyncEngine, user, project: str, project_id: int,
     return RunState(run_id=str(run_id), status="pending", log_sha256=found["sha256"], blobs=len(blobs), missing=missing)
 
 
-async def queue(jobs, conn: AsyncConnection, project_id: int, project: str, requested_by: int | None):
+async def queue(
+    jobs,
+    conn: AsyncConnection,
+    project_id: int,
+    project: str,
+    requested_by: int | None,
+    *,
+    extract_entities: bool = False,
+):
     try:
-        return await queue_build(jobs, conn, project_id, project, requested_by)
+        return await queue_build(jobs, conn, project_id, project, requested_by, extract_entities=extract_entities)
     except QueueBusy as exc:
         raise HTTPException(503, str(exc)) from None
 

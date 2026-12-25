@@ -12,14 +12,63 @@ import { renderVi } from "@/test/render";
 
 import { EntityView } from "./entity-view";
 
+const setupMock = vi.hoisted(() => ({
+  calls: [] as { method: string; url: string; body?: Record<string, unknown> }[],
+  state: {
+    strategy: "entity-graph-all",
+    step_on: true,
+    turns_on: "entity-graph-api",
+    sink: "llm",
+    sink_problem: null,
+    can_change: true,
+    building: null,
+    model: "deepseek/deepseek-v4.1-flash",
+    url: "https://openrouter.ai/api/v1",
+    key_env: "OPENROUTER_API_KEY",
+    price_in: 0.05,
+    price_out: 0.24,
+    max_cost: 5,
+    manual: true,
+    presets: [
+      {
+        model: "deepseek/deepseek-v4.1-flash",
+        label: "DeepSeek V4.1 Flash",
+        url: "https://openrouter.ai/api/v1",
+        key_env: "OPENROUTER_API_KEY",
+        price_in: 0.05,
+        price_out: 0.24,
+      },
+      {
+        model: "qwen/qwen3.7-flash",
+        label: "Qwen 3.7 Flash",
+        url: "https://openrouter.ai/api/v1",
+        key_env: "OPENROUTER_API_KEY",
+        price_in: 0.03,
+        price_out: 0.13,
+      },
+    ],
+  },
+}));
+
 vi.mock("@/lib/api/browser", () => ({
   browserApi: () =>
     createApiClient({
       baseUrl: "http://hub.test",
-      fetch: async (request) =>
-        request.url.endsWith("/entities/setup")
-          ? Response.json({ strategy: null, step_on: false, turns_on: "entity-graph-api", sink: "llm", sink_problem: null, can_change: true, building: null })
-          : Response.json({ error: "not_found", message: "not in this test" }, { status: 404 }),
+      fetch: async (request) => {
+        if (request.url.endsWith("/v1/auth/web/csrf")) return Response.json({ csrf: "csrf-1", header: "X-Evo-CSRF" });
+        if (request.url.endsWith("/entities/setup")) {
+          if (request.method === "PUT" || request.method === "POST") {
+            const body = (await request.clone().json()) as Record<string, unknown>;
+            setupMock.calls.push({ method: request.method, url: request.url, body });
+            return Response.json(
+              { ...setupMock.state, ...body },
+              { status: request.method === "POST" ? 202 : 200 },
+            );
+          }
+          return Response.json(setupMock.state);
+        }
+        return Response.json({ error: "not_found", message: "not in this test" }, { status: 404 });
+      },
     }),
 }));
 
@@ -172,5 +221,28 @@ describe("EntityView", () => {
     expect(within(empty).getByTestId("kg-entities-estimate").textContent).toContain("1.000");
     expect(within(empty).getByTestId("kg-entities-reason").textContent).toContain("entities");
     expect(screen.queryByTestId("kg-entity-legend")).toBeNull();
+  });
+
+  it("configures the extraction model and triggers a manual build directly from the Entities toolbar", async () => {
+    setupMock.calls = [];
+    const user = userEvent.setup();
+    renderView(ENTITIES, 500);
+    await screen.findByTestId("kg-entity-canvas");
+    const trigger = await screen.findByTestId("kg-entity-config-open");
+    await user.click(trigger);
+    const dialog = await screen.findByTestId("kg-entity-config-dialog");
+    await user.selectOptions(within(dialog).getByTestId("kg-entity-preset"), "qwen/qwen3.7-flash");
+    await user.click(within(dialog).getByTestId("kg-entity-save"));
+    expect(setupMock.calls.find((call) => call.method === "PUT")?.body).toMatchObject({
+      model: "qwen/qwen3.7-flash",
+      price_in: 0.03,
+      price_out: 0.13,
+      manual: true,
+    });
+    await user.click(within(dialog).getByTestId("kg-entity-extract"));
+    expect(setupMock.calls.find((call) => call.method === "POST")?.body).toMatchObject({
+      model: "qwen/qwen3.7-flash",
+      manual: true,
+    });
   });
 });

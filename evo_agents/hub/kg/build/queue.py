@@ -4,7 +4,8 @@ from __future__ import annotations
 
 import logging
 
-from sqlalchemy import delete, exists, func, insert, or_, select, update
+from sqlalchemy import delete, exists, func, insert, literal, or_, select, update
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from evo_agents.hub.jobs import KG_BUILD, JobQueue, kg_lock, procrastinate_jobs
@@ -56,14 +57,28 @@ def project_id_query(name: str):
 
 
 async def queue_build(
-    job_queue: JobQueue, conn: AsyncConnection, project_id: int, project: str, requested_by: int | None
+    job_queue: JobQueue,
+    conn: AsyncConnection,
+    project_id: int,
+    project: str,
+    requested_by: int | None,
+    *,
+    extract_entities: bool = False,
 ) -> tuple[int | None, bool]:
-    build_id, outcome = await queue_outcome(job_queue, conn, project_id, project, requested_by)
+    build_id, outcome = await queue_outcome(
+        job_queue, conn, project_id, project, requested_by, extract_entities=extract_entities
+    )
     return build_id, outcome == CREATED
 
 
 async def queue_outcome(
-    job_queue: JobQueue, conn: AsyncConnection, project_id: int, project: str, requested_by: int | None
+    job_queue: JobQueue,
+    conn: AsyncConnection,
+    project_id: int,
+    project: str,
+    requested_by: int | None,
+    *,
+    extract_entities: bool = False,
 ) -> tuple[int | None, str]:
     p = tables.projects
     if await conn.scalar(select(p.c.archived_at).where(p.c.id == project_id)) is not None:
@@ -71,6 +86,7 @@ async def queue_outcome(
         return None, NOT_QUEUED
     key = kg_lock(project)
     builds, jobs = tables.kg_builds, procrastinate_jobs
+    extra = {"extract_entities": True} if extract_entities else {}
     for _ in range(QUEUE_ATTEMPTS):
         build_id = (
             await conn.execute(
@@ -79,7 +95,9 @@ async def queue_outcome(
                 .returning(builds.c.id)
             )
         ).scalar_one()
-        job_id = await job_queue.defer_kg(KG_BUILD, project, connection=conn, project=project, build_id=build_id)
+        job_id = await job_queue.defer_kg(
+            KG_BUILD, project, connection=conn, project=project, build_id=build_id, **extra
+        )
         if job_id is not None:
             await conn.execute(update(builds).values(job_id=job_id).where(builds.c.id == build_id))
             return build_id, CREATED
@@ -93,6 +111,12 @@ async def queue_outcome(
             )
         ).first()
         if waiting is not None:
+            if extract_entities:
+                await conn.execute(
+                    update(jobs)
+                    .values(args=jobs.c.args.op("||")(literal({"extract_entities": True}, JSONB)))
+                    .where(jobs.c.id == waiting.job_id, jobs.c.status == "todo")
+                )
             return waiting.build_id, REUSED
         # The waiting job started in between: queue another, which will see this transaction's rows.
     raise QueueBusy(f"a build of project {project} could not be queued; try again shortly")
