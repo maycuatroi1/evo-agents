@@ -190,14 +190,17 @@ async def decide(
     return Decisions(states, choices, policies)
 
 
+def _state_word(state: AccountState) -> str:
+    if state.disabled:
+        return "disabled"
+    if state.paused:
+        return "paused"
+    return "cooling down" if state.cooling_until else "ready"
+
+
 async def _off_charter(conn: AsyncConnection, ids: list[int]) -> list[str]:
     states = await account_states(conn, ids, lock=False)
-    off = []
-    for secret_id in ids:
-        state = states[secret_id]
-        now = "paused" if state.paused else "cooling down" if state.cooling_until else "ready"
-        off.append(f"secret {secret_id} is {now} but not in the charter's env_secrets")
-    return off
+    return [f"secret {i} is {_state_word(states[i])} but not in the charter's env_secrets" for i in ids]
 
 
 async def choose_accounts(

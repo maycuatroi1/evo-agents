@@ -356,3 +356,13 @@ def test_an_account_whose_cooldown_ended_is_picked_and_one_still_cooling_is_the_
     assert choice._decide(VAR_NAME, [], {}, None, set(), context).note == (
         f"no account for {VAR_NAME} is ready, the run gets none"
     )
+
+
+def test_an_account_the_charter_leaves_out_is_named_by_its_state():
+    from evo_agents.hub.server.accounts.models.choice import NEW_ACCOUNT
+
+    later = datetime.now(UTC) + timedelta(hours=1)
+    assert choice._state_word(replace(NEW_ACCOUNT, cooling_until=later, disabled=True)) == "disabled"
+    assert choice._state_word(replace(NEW_ACCOUNT, paused=True)) == "paused"
+    assert choice._state_word(replace(NEW_ACCOUNT, cooling_until=later)) == "cooling down"
+    assert choice._state_word(NEW_ACCOUNT) == "ready"
