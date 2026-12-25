@@ -18,6 +18,7 @@ from evo_agents.hub.accounts import (
     window_of,
 )
 from evo_agents.hub.server.accounts.models.choice import (
+    DISABLED_REASON,
     NEW_ACCOUNT,
     RELOGIN_REASON,
     RELOGIN_SPAN,
@@ -52,6 +53,7 @@ async def account_states(conn: AsyncConnection, ids: list[int], *, lock: bool = 
             rotation=row.rotation,
             five_hour=window_of(usages[row.secret_id], FIVE_HOUR),
             seven_day=window_of(usages[row.secret_id], SEVEN_DAY),
+            disabled=bool(row.cooling) and (row.cooldown_reason or "").startswith(DISABLED_REASON),
         )
         for row in rows
     }
@@ -104,6 +106,7 @@ def _decide(
 ) -> Choice:
     policy, curator = context
     strategy = policy["strategy"]
+    secrets = [secret for secret in secrets if not states[secret.id].disabled]
     by_id = {secret.id: secret for secret in secrets}
     given = _given_for_run(secrets)
     if given is not None:
@@ -234,7 +237,7 @@ async def fail_over(
     )
     until = await repository.cool(conn, current, until, reason)
     taken, how, failovers = await repository.taken(conn, run.id, env_var)
-    others = [s for s in own if s.id != current]
+    others = [s for s in own if s.id != current and not states[s.id].disabled]
     if failovers and taken != current and taken in {s.id for s in others}:
         return Failover(next(s for s in others if s.id == taken), failovers, until)
     why = _why_not(how, policy, failovers, _whose(held) if owned else "its owner's")

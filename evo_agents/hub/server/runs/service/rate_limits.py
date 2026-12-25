@@ -11,7 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
 from evo_agents.hub.runs import core as runs
 from evo_agents.hub.server import audit
-from evo_agents.hub.server.accounts.models.choice import Failover
+from evo_agents.hub.server.accounts.models.choice import DISABLED_REASON, DISABLED_SPAN, Failover
 from evo_agents.hub.server.accounts.service.choice import fail_over
 from evo_agents.hub.server.base.unit_of_work import UnitOfWork
 from evo_agents.hub.server.credentials.service.survey import survey_run
@@ -34,7 +34,12 @@ def _note(env_var: str, current: int, moved: Failover, status: str) -> str:
     what = {"unauthorized": "failed to authenticate", "disabled": "had its Claude Code access disabled"}.get(
         status, "hit its usage limit"
     )
-    limited = f"account secret {current} for {env_var} {what}; it cools down until {moved.cooling_until.isoformat()}"
+    until = (
+        "it is left out until its owner resumes it"
+        if status == "disabled"
+        else f"it cools down until {moved.cooling_until.isoformat()}"
+    )
+    limited = f"account secret {current} for {env_var} {what}; {until}"
     if moved.secret is not None:
         return f"{limited}: the run goes on with secret {moved.secret.id} (failover {moved.failovers})"
     ready = moved.ready_at.isoformat() if moved.ready_at else "unknown"
@@ -65,8 +70,9 @@ def _cooldown(report: RateLimitReport, run_id: int) -> tuple[datetime | None, st
         return None, f"authentication failed, reported by run {run_id}: log in again with evo-agents hub account login"
     if report.status == "disabled":
         return (
-            None,
-            f"Claude Code access disabled, reported by run {run_id}: a payment or organization policy; ask the admin to re-enable it, or it cools down and retries",
+            datetime.now(UTC) + DISABLED_SPAN,
+            f"{DISABLED_REASON}, reported by run {run_id}: a payment or organization policy; ask the admin to "
+            "re-enable it, then resume the account",
         )
     return report.resets_at, f"usage limit {report.rate_limit_type or 'reached'}, reported by run {run_id}"
 

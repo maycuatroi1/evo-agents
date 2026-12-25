@@ -12,6 +12,8 @@ from evo_agents.hub.accounts import Window
 
 RELOGIN_REASON = "needs-relogin: the OAuth refresh token was refused; run evo-agents hub account oauth-login again"
 RELOGIN_SPAN = timedelta(days=3650)
+DISABLED_REASON = "Claude Code access disabled"
+DISABLED_SPAN = RELOGIN_SPAN
 
 
 class Secret(Protocol):
@@ -41,6 +43,7 @@ class AccountState:
     rotation: float
     five_hour: Window | None = None
     seven_day: Window | None = None
+    disabled: bool = False
 
 
 NEW_ACCOUNT = AccountState(weight=1, priority=0, paused=False, cooling_until=None, rotation=0.0)

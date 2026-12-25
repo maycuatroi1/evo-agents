@@ -8,13 +8,14 @@ from tests.hub import pg
 if not pg.DSN:
     pytest.skip(pg.SKIP_REASON, allow_module_level=True)
 
-from sqlalchemy import select
+from sqlalchemy import func, insert, select, update
 
 from evo_agents.hub.accounts import DEFAULT_COOLDOWN_SECONDS, DEFAULT_MAX_FAILOVERS
+from evo_agents.hub.server.accounts.models.choice import DISABLED_SPAN
 from evo_agents.hub.tables import core as tables
 from tests.hub import test_credentials_api as credentials_api
 from tests.hub.live import sql
-from tests.hub.test_accounts_api import VAR, account_of, cool, events, run_on, set_policy, three
+from tests.hub.test_accounts_api import VAR, account_of, change, cool, events, run_on, set_policy, three
 from tests.hub.test_credentials_api import (
     account_pool,
     audit_rows,
@@ -321,11 +322,10 @@ def test_an_account_whose_claude_access_is_disabled_cools_down_and_the_run_fails
     b_id = int(secret_ids(hub_db, "claude-b"))
     assert (answer["action"], answer["secret_id"], answer["failovers"]) == ("failover", b_id, 1)
     until, reason, usage, _ = account_row(hub_db, "claude-a")
-    cooldown = timedelta(seconds=DEFAULT_COOLDOWN_SECONDS)
-    assert before + cooldown - timedelta(seconds=10) < until < datetime.now(UTC) + cooldown + timedelta(seconds=10)
+    assert before + DISABLED_SPAN - timedelta(seconds=10) < until < datetime.now(UTC) + DISABLED_SPAN
     assert reason == (
         f"Claude Code access disabled, reported by run {run_id}: a payment or organization policy; "
-        "ask the admin to re-enable it, or it cools down and retries"
+        "ask the admin to re-enable it, then resume the account"
     )
     assert usage is None
     assert revoked(hub_db, lease_id) and run_account(hub_db, run_id) == ("claude-b", "worker", 1)
@@ -333,11 +333,13 @@ def test_an_account_whose_claude_access_is_disabled_cools_down_and_the_run_fails
     (event,) = events(hub_db, run_id)
     assert event["account_event"] == "failover" and event["secret_id"] == a_id
     assert event["text"].startswith(
-        f"account secret {a_id} for {VAR} had its Claude Code access disabled; it cools down"
+        f"account secret {a_id} for {VAR} had its Claude Code access disabled; it is left out until its owner resumes it"
     )
     no_names_or_values([json.dumps(answer), json.dumps(event)], values)
     state = client.get("/v1/accounts/claude-a", headers=hub["owner"]).json()
     assert (state["state"], state["cooldown_reason"]) == ("cooling", reason)
+    resumed = client.patch("/v1/accounts/claude-a", json={"paused": False}, headers=hub["owner"])
+    assert resumed.status_code == 200 and resumed.json()["state"] == "ready"
 
 
 def test_an_account_whose_claude_access_is_disabled_with_none_ready_stops_the_run(client, hub, hub_db):
@@ -371,3 +373,88 @@ def test_a_lease_that_is_not_the_runs_is_404_and_a_daemon_without_the_protocol_4
     response = client.post(f"/v1/worker/runs/{run_id}/rate-limit", json=body, headers=without)
     assert response.status_code == 426
     assert account_row(hub_db, "claude-a")[0] is None and not revoked(hub_db, lease_id)
+
+
+def first_run_reports(client, hub, hub_db, first: str, second_leases: bool):
+    owner = hub["owner"]
+    three(client, owner)
+    worker = worker_of(client, owner, "mac-mini", slots=2)
+    for name in ("claude-b", "claude-c"):
+        assert change(client, owner, name, paused=True).status_code == 200
+    first_run = run_on(client, owner, worker, "evo-agents")
+    second_run = run_on(client, owner, worker, "lumen-kb-docs")
+    assert account_of(client, worker, first_run) == "claude-a"
+    second_lease = None
+    if second_leases:
+        assert account_of(client, worker, second_run) == "claude-a"
+        second_lease = lease_of(client, worker, second_run)
+    answer_of(client, worker, first_run, lease_of(client, worker, first_run), first)
+    return worker, second_run, second_lease
+
+
+def test_a_disabled_account_is_not_given_to_a_run_that_has_not_leased_yet(client, hub, hub_db):
+    worker, second_run, _ = first_run_reports(client, hub, hub_db, "disabled", second_leases=False)
+    assert account_of(client, worker, second_run) is None
+    assert account_row(hub_db, "claude-a")[1].startswith("Claude Code access disabled")
+
+
+def test_a_disabled_account_is_not_kept_by_a_run_that_already_holds_it(client, hub, hub_db):
+    worker, second_run, _ = first_run_reports(client, hub, hub_db, "disabled", second_leases=True)
+    assert account_of(client, worker, second_run) != "claude-a"
+    assert account_row(hub_db, "claude-a")[1].startswith("Claude Code access disabled")
+
+
+@pytest.mark.parametrize("second", ["rejected", "unauthorized"])
+def test_a_later_report_does_not_replace_the_disabled_reason_of_the_account(client, hub, hub_db, second):
+    worker, second_run, second_lease = first_run_reports(client, hub, hub_db, "disabled", second_leases=True)
+    before = datetime.now(UTC)
+    answer_of(client, worker, second_run, second_lease, second)
+    until, reason, _, _ = account_row(hub_db, "claude-a")
+    assert reason.startswith("Claude Code access disabled")
+    assert until > before + DISABLED_SPAN - timedelta(seconds=10)
+
+
+@pytest.mark.parametrize("first", ["rejected", "unauthorized"])
+def test_a_disabled_report_after_another_report_sets_the_disabled_reason(client, hub, hub_db, first):
+    worker, second_run, second_lease = first_run_reports(client, hub, hub_db, first, second_leases=True)
+    answer_of(client, worker, second_run, second_lease, "disabled")
+    until, reason, _, _ = account_row(hub_db, "claude-a")
+    assert reason.startswith("Claude Code access disabled")
+    assert until > datetime.now(UTC) + DISABLED_SPAN - timedelta(seconds=10)
+
+
+OLD_DISABLED_REASON = (
+    "Claude Code access disabled, reported by run 7: a payment or organization policy; "
+    "ask the admin to re-enable it, or it cools down and retries"
+)
+NEW_DISABLED_REASON = (
+    "Claude Code access disabled, reported by run 7: a payment or organization policy; "
+    "ask the admin to re-enable it, then resume the account"
+)
+
+
+def disabled_since(hub_db, name: str, reason: str, minutes_left: int) -> None:
+    a, s = tables.accounts, tables.secrets
+    (secret_id,) = sql(hub_db, select(s.c.id).where(s.c.name == name))[0]
+    values = {"cooldown_until": func.now() + timedelta(minutes=minutes_left), "cooldown_reason": reason}
+    if sql(hub_db, select(a.c.secret_id).where(a.c.secret_id == secret_id)):
+        sql(hub_db, update(a).values(**values).where(a.c.secret_id == secret_id))
+    else:
+        sql(hub_db, insert(a).values(secret_id=secret_id, **values))
+
+
+@pytest.mark.parametrize("reason", [OLD_DISABLED_REASON, NEW_DISABLED_REASON], ids=["old", "new"])
+@pytest.mark.parametrize("minutes_left", [60, 0, -60], ids=["before", "at", "after"])
+def test_a_resumed_disabled_account_is_selected_whatever_its_deadline(client, hub, hub_db, reason, minutes_left):
+    owner = hub["owner"]
+    three(client, owner)
+    worker = worker_of(client, owner, "mac-mini", slots=1)
+    for name in ("claude-b", "claude-c"):
+        assert change(client, owner, name, paused=True).status_code == 200
+    disabled_since(hub_db, "claude-a", reason, minutes_left)
+    resumed = client.patch("/v1/accounts/claude-a", json={"paused": False}, headers=owner)
+    assert resumed.status_code == 200 and resumed.json()["state"] == "ready"
+    until, kept, _, _ = account_row(hub_db, "claude-a")
+    assert until is None and kept is None
+    run_id = run_on(client, owner, worker, "evo-agents")
+    assert account_of(client, worker, run_id) == "claude-a"
