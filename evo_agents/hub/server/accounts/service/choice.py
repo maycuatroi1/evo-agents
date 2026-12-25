@@ -77,14 +77,31 @@ def _tiers(secrets: list[Secret], curator: bool) -> list[tuple[str, list[Secret]
     ]
 
 
-def _fallback(env_var: str, secrets: list[Secret], states: dict[int, AccountState], strategy: str) -> Choice:
-    secrets = [s for s in secrets if s.share_id is None]
-    if not secrets:
-        return Choice(None, None, note=f"no account for {env_var} is ready: the run gets none")
-    allowed = {c.id for c in usable([_candidate(s, states[s.id]) for s in secrets], strategy)}
-    cooling = [s for s in secrets if s.id in allowed and not states[s.id].paused and states[s.id].cooling_until]
+def _why_skipped(secret: Secret, state: AccountState, allowed: set[int]) -> str:
+    if state.disabled:
+        return f"secret {secret.id} is disabled"
+    if state.paused:
+        return f"secret {secret.id} is paused"
+    lent = ", lent by another member," if secret.share_id is not None else ""
+    if state.cooling_until is not None:
+        return f"secret {secret.id}{lent} cools down until {state.cooling_until.isoformat()}"
+    if secret.id not in allowed:
+        return f"secret {secret.id}{lent} has weight 0"
+    return f"secret {secret.id}{lent} is not ready"
+
+
+def none_note(env_var: str, skipped: list[str]) -> str:
+    why = f": {'; '.join(skipped)}" if skipped else ""
+    return f"no account for {env_var} is ready, the run gets none{why}"
+
+
+def _fallback(env_var: str, every: list[Secret], states: dict[int, AccountState], strategy: str) -> Choice:
+    allowed = {c.id for c in usable([_candidate(s, states[s.id]) for s in every], strategy)}
+    own = [s for s in every if s.share_id is None and not states[s.id].disabled]
+    cooling = [s for s in own if s.id in allowed and not states[s.id].paused and states[s.id].cooling_until]
     if not cooling:
-        return Choice(None, None, note=f"every account for {env_var} is paused: the run gets none")
+        skipped = tuple(_why_skipped(s, states[s.id], allowed) for s in sorted(every, key=lambda s: s.id))
+        return Choice(None, None, note=none_note(env_var, list(skipped)), skipped=skipped)
     secret = min(cooling, key=lambda s: (states[s.id].cooling_until, s.id))  # pyright: ignore[reportArgumentType]
     until = states[secret.id].cooling_until.isoformat()  # pyright: ignore[reportOptionalMemberAccess]
     note = f"every account for {env_var} is cooling down: the run took secret {secret.id}, ready first, at {until}"
@@ -106,6 +123,7 @@ def _decide(
 ) -> Choice:
     policy, curator = context
     strategy = policy["strategy"]
+    every = secrets
     secrets = [secret for secret in secrets if not states[secret.id].disabled]
     by_id = {secret.id: secret for secret in secrets}
     given = _given_for_run(secrets)
@@ -124,7 +142,7 @@ def _decide(
         if found is not None:
             rotation = found[1] if strategy != "fill-first" else None
             return Choice(by_id[found[0].id], how, rotation)
-    return _fallback(env_var, secrets, states, strategy)
+    return _fallback(env_var, every, states, strategy)
 
 
 async def _ended_event(conn: AsyncConnection, run: Run, env_var: str) -> None:
@@ -172,25 +190,42 @@ async def decide(
     return Decisions(states, choices, policies)
 
 
+async def _off_charter(conn: AsyncConnection, ids: list[int]) -> list[str]:
+    states = await account_states(conn, ids, lock=False)
+    off = []
+    for secret_id in ids:
+        state = states[secret_id]
+        now = "paused" if state.paused else "cooling down" if state.cooling_until else "ready"
+        off.append(f"secret {secret_id} is {now} but not in the charter's env_secrets")
+    return off
+
+
 async def choose_accounts(
-    conn: AsyncConnection, run: Run, secrets: list[Secret], held: set[int], ended: tuple[str, ...] = ()
+    conn: AsyncConnection,
+    run: Run,
+    secrets: list[Secret],
+    held: set[int],
+    ended: tuple[str, ...] = (),
+    off_charter: dict[str, list[int]] | None = None,
 ) -> list[Secret]:
+    from evo_agents.hub.server.runs.service.state import write_event
+
+    off_charter = off_charter or {}
     by_var = by_env_var(secrets)
-    if not by_var and not ended:
+    if not by_var and not ended and not off_charter:
         return []
     choices = (await decide(conn, run, by_var, held)).choices
     chosen: list[Secret] = []
-    for env_var in sorted(set(by_var) | set(ended)):
-        if env_var not in by_var:
+    for env_var in sorted(set(by_var) | set(ended) | set(off_charter)):
+        if env_var in ended and env_var not in by_var:
             await _ended_event(conn, run, env_var)
             continue
-        choice = choices[env_var]
-        if choice.note is not None:
-            from evo_agents.hub.server.runs.service.state import (
-                write_event,
-            )
-
-            await write_event(conn, run.id, {"text": choice.note, "env_var": env_var, "secret_id": _id(choice)})
+        choice = choices.get(env_var, Choice(None, None))
+        note = choice.note
+        if choice.secret is None and env_var in off_charter:
+            note = none_note(env_var, [*choice.skipped, *await _off_charter(conn, off_charter[env_var])])
+        if note is not None:
+            await write_event(conn, run.id, {"text": note, "env_var": env_var, "secret_id": _id(choice)})
         if choice.secret is None:
             continue
         if choice.how is not None:
