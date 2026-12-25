@@ -89,12 +89,14 @@ class KgEval(KgCommand):
                 raise Failed(f"no question of type {', '.join(args.type)}", 2)
         methods = [m for m in ev.METHODS if m in args.method] if args.method else list(ev.METHODS)
         left_out: Counter[str] = Counter()
+        default = args.project
         if any(m != "grep" for m in methods):
-            questions, left_out = in_run_project(questions, args.project)
+            questions, left_out, run_project = in_run_project(questions, args.project)
+            default = args.project or run_project
         report = ev.evaluate(
             questions,
-            session_for=lambda project: open_session(args.backend, project or args.project, args.sink),
-            checkouts_for=lambda project: ev.project_checkouts(project or args.project, overrides),
+            session_for=lambda project: open_session(args.backend, project or default, args.sink),
+            checkouts_for=lambda project: ev.project_checkouts(project or default, overrides),
             methods=methods,
             limit=args.limit,
             budget_tokens=args.budget_tokens,
@@ -114,13 +116,15 @@ class KgEval(KgCommand):
         return shown(ctx, report.to_json() if args.json else None, text, 1 if broken else 0)
 
 
-def in_run_project(questions: list[ev.Question], default: str | None) -> tuple[list[ev.Question], Counter[str]]:
+def in_run_project(
+    questions: list[ev.Question], default: str | None
+) -> tuple[list[ev.Question], Counter[str], str | None]:
     from evo_agents.hub.kg.client.remote import hub_name
     from evo_agents.hub.mcp.proxy import run_credentials
 
     run = run_credentials()
     if run is None:
-        return questions, Counter()
+        return questions, Counter(), None
     # The hub answers a run's session for the run's project only, whatever project a question names.
     run_project = os.environ.get(RUN_PROJECT_VARIABLE, "").strip()
     if not run_project:
@@ -153,7 +157,7 @@ def in_run_project(questions: list[ev.Question], default: str | None) -> tuple[l
             f" run {run.run}'s session; left out: {describe(left_out)}",
             2,
         )
-    return kept, left_out
+    return kept, left_out, run_project
 
 
 def describe(left_out: Counter[str]) -> str:

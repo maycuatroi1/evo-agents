@@ -7,6 +7,7 @@ from evo_agents.hub.client import CONNECTIONS, Credentials
 from evo_agents.hub.kg.client import remote
 from evo_agents.hub.mcp import proxy
 from evo_agents.hub.mcp.tools import PROJECT_HEADER, RUN_HEADER
+from evo_agents.kg.sync import sync_project
 from tests.kg.projects import commit, git, write
 
 RUN = 41
@@ -149,3 +150,25 @@ def test_outside_a_run_every_project_is_asked_in_its_own_session(kg_env, tmp_pat
     data = json.loads(capsys.readouterr().out)
     assert "left_out" not in data
     assert sorted(project for project, _ in opened) == ["lumen-a", "lumen-b"]
+
+
+def test_a_question_naming_no_project_is_read_in_the_runs_project_not_the_ambient_one(
+    hub, kg_env, tmp_path, monkeypatch, capsys
+):
+    from tests.kg.projects import make_project
+
+    mine = make_project(tmp_path, kg_env, "lumen-a")
+    other = make_project(tmp_path, kg_env, "lumen-z")
+    write(tmp_path / "lumen-z-app" / "app/search.py", "def zebra_needle():\n    return 1\n")
+    commit(tmp_path / "lumen-z-app", "needle")
+    for project in (mine, other):
+        sync_project(project)
+    monkeypatch.setenv("EVO_KG_PROJECT", other.name)
+    entry = {"id": "u", "question": "zebra_needle", "type": "words", "files": ["app/search.py"]}
+    foreign = {**entry, "id": "f", "project": "lumen-z"}
+    questions = write_set(tmp_path, json.dumps(entry), json.dumps(foreign))
+    assert main(["kg", "eval", questions, "--method", "kg_search", "--method", "grep", "--json"]) == 0
+    data = json.loads(capsys.readouterr().out)
+    assert data["left_out"] == {"question_project": 1}
+    grep = {r["id"]: r for r in data["results"] if r["method"] == "grep"}
+    assert list(grep) == ["u"] and 1 not in grep["u"]["ranks"]
