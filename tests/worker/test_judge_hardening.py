@@ -600,3 +600,16 @@ def test_curator_starts_on_a_valid_machine_login_without_a_lease(tmp_path):
     env = {"HOME": "/x", "CLAUDE_CODE_OAUTH_TOKEN": "t"}
     leased = RunContext(run={"curator": {}}, worktree=tmp_path, prompt="", env=env)
     assert claude_code.curator_login_refusal(leased, keychain=never) is None
+
+
+@pytest.mark.parametrize("role", ["reviewer", "history", "judge", "replay", "probe", "evolve"])
+def test_every_curator_role_is_refused_an_expired_machine_login_without_a_lease(tmp_path, role):
+    never = lambda: False  # noqa: E731
+    run = {"curator": {"role": role, "history": {"batch_turns": 4}} if role == "history" else {"role": role}}
+    context = RunContext(run=run, worktree=tmp_path, prompt="", env={"HOME": str(tmp_path)})
+    _login_file(tmp_path, accessToken="a", expiresAt=1_000)
+    refusal = claude_code.curator_login_refusal(context, keychain=never)
+    assert "leased it no CLAUDE_CODE_OAUTH_TOKEN" in refusal and "this machine's login is dead" in refusal
+    future = int((time.time() + 86400) * 1000)
+    _login_file(tmp_path, accessToken="a", expiresAt=future)
+    assert claude_code.curator_login_refusal(context, keychain=never) is None
