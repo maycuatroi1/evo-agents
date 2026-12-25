@@ -11,6 +11,7 @@ if not pg.DSN:
 from sqlalchemy import select
 
 from evo_agents.hub.accounts import DEFAULT_COOLDOWN_SECONDS, DEFAULT_MAX_FAILOVERS
+from evo_agents.hub.server.accounts.models.choice import DISABLED_SPAN
 from evo_agents.hub.tables import core as tables
 from tests.hub import test_credentials_api as credentials_api
 from tests.hub.live import sql
@@ -321,11 +322,10 @@ def test_an_account_whose_claude_access_is_disabled_cools_down_and_the_run_fails
     b_id = int(secret_ids(hub_db, "claude-b"))
     assert (answer["action"], answer["secret_id"], answer["failovers"]) == ("failover", b_id, 1)
     until, reason, usage, _ = account_row(hub_db, "claude-a")
-    cooldown = timedelta(seconds=DEFAULT_COOLDOWN_SECONDS)
-    assert before + cooldown - timedelta(seconds=10) < until < datetime.now(UTC) + cooldown + timedelta(seconds=10)
+    assert before + DISABLED_SPAN - timedelta(seconds=10) < until < datetime.now(UTC) + DISABLED_SPAN
     assert reason == (
         f"Claude Code access disabled, reported by run {run_id}: a payment or organization policy; "
-        "ask the admin to re-enable it, or it cools down and retries"
+        "ask the admin to re-enable it, then resume the account"
     )
     assert usage is None
     assert revoked(hub_db, lease_id) and run_account(hub_db, run_id) == ("claude-b", "worker", 1)
@@ -333,11 +333,13 @@ def test_an_account_whose_claude_access_is_disabled_cools_down_and_the_run_fails
     (event,) = events(hub_db, run_id)
     assert event["account_event"] == "failover" and event["secret_id"] == a_id
     assert event["text"].startswith(
-        f"account secret {a_id} for {VAR} had its Claude Code access disabled; it cools down"
+        f"account secret {a_id} for {VAR} had its Claude Code access disabled; it is left out until its owner resumes it"
     )
     no_names_or_values([json.dumps(answer), json.dumps(event)], values)
     state = client.get("/v1/accounts/claude-a", headers=hub["owner"]).json()
     assert (state["state"], state["cooldown_reason"]) == ("cooling", reason)
+    resumed = client.patch("/v1/accounts/claude-a", json={"paused": False}, headers=hub["owner"])
+    assert resumed.status_code == 200 and resumed.json()["state"] == "ready"
 
 
 def test_an_account_whose_claude_access_is_disabled_with_none_ready_stops_the_run(client, hub, hub_db):

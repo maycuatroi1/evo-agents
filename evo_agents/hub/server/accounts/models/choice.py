@@ -12,6 +12,7 @@ from evo_agents.hub.accounts import Window
 
 RELOGIN_REASON = "needs-relogin: the OAuth refresh token was refused; run evo-agents hub account oauth-login again"
 RELOGIN_SPAN = timedelta(days=3650)
+DISABLED_SPAN = RELOGIN_SPAN
 
 
 class Secret(Protocol):

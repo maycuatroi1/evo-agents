@@ -37,7 +37,7 @@ DISABLED_STATUS = "disabled"
 DISABLED_FAILOVER_PROMPT = FAILOVER_PROMPT.replace("hit its usage limit", "had its Claude Code access disabled")
 ASK_ADMIN = (
     "the account's Claude Code access is off (a payment or organization policy): ask the admin to re-enable it; the "
-    "hub cools the account down and retries on its own"
+    "hub leaves the account out until its owner resumes it (`evo-agents hub account resume NAME`)"
 )
 WHAT = {"account_auth": "failed to authenticate", "account_disabled": "had its Claude Code access disabled"}
 FAILOVER_PROMPTS = {"account_auth": AUTH_FAILOVER_PROMPT, "account_disabled": DISABLED_FAILOVER_PROMPT}

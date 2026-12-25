@@ -426,6 +426,11 @@ account down for the policy's `cooldown_seconds` with the reason "authentication
 with evo-agents hub account login", and moves the run or stops it by the same rules; a run it stops fails with cause
 `account_auth`. For a setup-token account there is no state for a token that needs a new login: the account shows as
 cooling, with that reason, and a token renewed with `evo-agents hub account login` is taken once the cooldown ends.
+An account whose Claude Code access an organization or payment policy turned off (status `disabled`, run cause
+`account_disabled`) is left out until its owner resumes it: the hub cools it for ten years with the reason "Claude Code
+access disabled ... then resume the account", since an hour of cooldown only fails the next runs again and opens a
+triage thread each time. The run moves or stops by the same rules, and `evo-agents hub account resume NAME` puts the
+account back once the admin re-enabled it.
 An OAuth account whose refresh token the endpoint refuses has the state `needs-relogin` (see "Adding and renewing an
 OAuth account").
 
