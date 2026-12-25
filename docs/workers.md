@@ -1629,7 +1629,7 @@ run ends, and the agent may have no sign-in of `gh` or a merge GitHub refuses, s
 with its GitHub App, or finds the one open, and opens a wait of the run on it, `--on github.pull_request --contains
 repo=OWNER/NAME --contains number=N --contains moment=merged`: the run parks and holds no worker, no decision asks the
 owner, the step stays as it is and is not dispatched again, and the merge wakes the same session with a message naming
-the wait. A branch with no commit its base lacks gets no pull request and no wait, and the command says to go on.
+the wait. A branch with no commit its base lacks gets no pull request and no wait, and the command says to go on. A chat run asked for a plan step (`--ref plan:ID/step:KEY`) runs the same command for that step: the pull request is of the run's own branch, and the wait is a wait of the chat run, with no step of the plan on its decision.
 
 Nobody else merges that pull request, so the hub does (`evo_agents.hub.server.runs.service.pull_merges`, on the reaper's
 pass that reads the waited pull requests): once GitHub says it is open, no draft and mergeable, with no check of its head
