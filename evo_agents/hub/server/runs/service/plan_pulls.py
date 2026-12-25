@@ -4,6 +4,7 @@ merge (POST /v1/worker/runs/{id}/pull) and the hub merges it (``pull_merges``), 
 from __future__ import annotations
 
 import logging
+from types import SimpleNamespace
 
 from fastapi import HTTPException
 from sqlalchemy.ext.asyncio import AsyncEngine
@@ -25,6 +26,7 @@ from evo_agents.hub.server.runs.service import run_waits
 from evo_agents.hub.server.runs.service.plan_runs import held_plan_run
 from evo_agents.hub.server.runs.service.state import write_event
 from evo_agents.hub.server.security import Principal
+from evo_agents.hub.server.systems.service import traces
 
 log = logging.getLogger(__name__)
 
@@ -34,12 +36,25 @@ PULL_TEXT = (
 )
 
 
+async def _step_run(conn, row, run_id: int, key: str):
+    if row.kind != "chat":
+        return row
+    named = [plan for project_id, plan, step in await traces.plan_work(conn, run_id) if step == key]
+    if len(named) != 1 or row.plan_id not in (None, named[0]):
+        raise HTTPException(
+            422, f"chat run {run_id} was asked for no plan step {key!r}: only a run asked for a step waits on its merge"
+        )
+    return SimpleNamespace(**{**row._mapping, "plan_id": named[0]})
+
+
 async def _branch_of(conn, row, repo: str) -> tuple[str, tuple[str, str], str | None]:
     entry = next((item for item in runs.work_repos(row.repos) if item.get("repo") == repo), None)
     if entry is None:
         raise HTTPException(422, f"the run has no repo {repo} it may write")
     branch = entry.get("branch")
     if not isinstance(branch, str) or not branch:
+        if row.kind == "chat":
+            raise HTTPException(422, f"chat run has no branch of its own in {repo}: it waits on no other branch")
         branch = merge_gate.plan_branch(await queue.plan_body(conn, row.project_id, row.plan_id), repo)
     if not branch:
         raise HTTPException(422, f"the plan names no branch of {repo}")
@@ -70,7 +85,8 @@ async def open_and_wait(engine: AsyncEngine, app, user: Principal, run_id: int, 
     if app is None:
         raise HTTPException(503, "the hub has no GitHub App of its workers: it opens no pull request")
     async with UnitOfWork(engine) as conn:
-        _, row = await held_plan_run(conn, user, run_id)
+        _, row = await held_plan_run(conn, user, run_id, kinds=("plan", "chat"))
+        row = await _step_run(conn, row, run_id, body.step_key)
         branch, target, default = await _branch_of(conn, row, body.repo)
         await asks.step_of_run(conn, run_id, row, body.step_key)
         text = PULL_TEXT.format(run=run_id, plan=row.plan_id, step=body.step_key, base=default or "the default branch")
@@ -89,7 +105,7 @@ async def open_and_wait(engine: AsyncEngine, app, user: Principal, run_id: int, 
         reason=_reason(pull, body.repo, body.step_key, body.reason),
         on=hub_events.PULL_REQUEST,
         contains=contains,
-        step_key=body.step_key,
+        step_key=None if row.kind == "chat" else body.step_key,
     )
     found.wait = await run_waits.wait(engine, app, user, run_id, ask, merges=body.repo)
     async with UnitOfWork(engine) as conn:
