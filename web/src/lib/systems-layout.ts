@@ -1,6 +1,6 @@
 import dagre from "@dagrejs/dagre";
 
-import type { NodeKind, Position, Spec, SpecNode } from "./systems";
+import type { EdgeKind, NodeKind, Position, Spec, SpecNode } from "./systems";
 
 export const SLOT_WIDTH = 220;
 export const SLOT_HEIGHT = 76;
@@ -11,6 +11,7 @@ export const NODE_SIZE: Record<NodeKind, { width: number; height: number }> = {
   orchestrator: { width: 68, height: 68 },
   kg: { width: 208, height: 56 },
   curator: { width: 52, height: 52 },
+  service: { width: 208, height: 56 },
 };
 
 export const ROUND_KINDS: ReadonlySet<NodeKind> = new Set<NodeKind>(["agent", "orchestrator"]);
@@ -25,6 +26,7 @@ export function slotOf(kind: NodeKind, drawn: Position): Position {
   return { x: drawn.x - (SLOT_WIDTH - size.width) / 2, y: drawn.y - (SLOT_HEIGHT - size.height) / 2 };
 }
 
+const FLOW_EDGES: ReadonlySet<EdgeKind> = new Set<EdgeKind>(["interacts", "feeds", "delivers"]);
 const RANK_GAP = 110;
 const ROW_GAP = 84;
 const ABOVE = 170;
@@ -46,13 +48,13 @@ function spread(wishes: readonly { id: string; x: number }[]): Map<string, numbe
 }
 
 export function autoLayout(spec: Spec): Map<string, Position> {
-  const flow = spec.nodes.filter((node) => node.kind === "entry" || node.kind === "agent");
+  const flow = spec.nodes.filter((node) => node.kind === "entry" || node.kind === "agent" || node.kind === "service");
   const graph = new dagre.graphlib.Graph({ multigraph: true });
   graph.setGraph({ rankdir: "LR", nodesep: ROW_GAP, ranksep: RANK_GAP, marginx: 0, marginy: 0 });
   graph.setDefaultEdgeLabel(() => ({}));
   for (const node of flow) graph.setNode(node.id, { width: SLOT_WIDTH, height: SLOT_HEIGHT });
   spec.edges.forEach((edge, index) => {
-    if (edge.kind !== "interacts" || !graph.hasNode(edge.from) || !graph.hasNode(edge.to)) return;
+    if (!FLOW_EDGES.has(edge.kind) || !graph.hasNode(edge.from) || !graph.hasNode(edge.to)) return;
     graph.setEdge(edge.from, edge.to, { weight: 2, minlen: 1 }, `e${index}`);
   });
   dagre.layout(graph);

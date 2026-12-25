@@ -74,6 +74,12 @@ class TaskIn(StrictModel):
         "into; the run fails when a repo's origin lacks it",
     )
 
+    follows: int | None = Field(
+        None,
+        ge=1,
+        description="the task run of the project this one goes on from: the run joins its trace in the agent system",
+    )
+
     def repo_names(self) -> list[str] | None:
         if self.repos is None:
             return None

@@ -12,8 +12,9 @@ import yaml
 from evo_agents.hub.profiles import HANDLE_PATTERN
 
 SCHEMA = "evo-agent-system/1"
-NODE_KINDS = ("entry", "agent", "kg", "curator", "orchestrator")
+NODE_KINDS = ("entry", "agent", "kg", "curator", "orchestrator", "service")
 PINNED_KINDS = ("agent", "orchestrator")
+SERVICES = ("app", "feed", "schedule")
 SINGLE_KINDS = ("entry", "curator", "orchestrator")
 EDGE_ENDS = {
     "interacts": (("entry", "agent"), ("agent",)),
@@ -21,6 +22,8 @@ EDGE_ENDS = {
     "optimizes": (("curator",), ("agent", "kg")),
     "orchestrates": (("orchestrator",), ("agent",)),
     "escalates": (("agent",), ("orchestrator",)),
+    "feeds": (("service",), ("service", "agent")),
+    "delivers": (("agent",), ("service",)),
 }
 EDGE_KINDS = tuple(EDGE_ENDS)
 SLUG_PATTERN = r"^[a-z0-9][a-z0-9-]{0,62}$"
@@ -60,7 +63,7 @@ OPS_KEYS = (
 )
 OPS_FILLED = ("debounce_minutes", "max_items")
 TOP_KEYS = ("schema", "slug", "name", "purpose", "limits", "ops", "nodes", "edges")
-NODE_KEYS = ("id", "kind", "label", "position", "profile", "version", "graph")
+NODE_KEYS = ("id", "kind", "label", "position", "profile", "version", "graph", "service", "detail")
 EDGE_KEYS = ("from", "to", "kind", "description")
 ERROR, WARNING = "error", "warning"
 
@@ -249,7 +252,16 @@ def _ref_fields(c: _Checker, given: dict, kind: str, path: str, node: str | None
         if not isinstance(graph, str) or not _GRAPH.match(graph):
             c.add(f"{path}.graph", "names a named graph of the project, or default", node=node)
         found["graph"] = graph if isinstance(graph, str) else ""
-    for key in ("profile", "version", "graph"):
+    elif kind == "service":
+        service = given.get("service", SERVICES[0])
+        if service not in SERVICES:
+            c.add(f"{path}.service", f"is one of {', '.join(SERVICES)}", node=node)
+            service = SERVICES[0]
+        found["service"] = service
+        detail = c.text(given.get("detail"), f"{path}.detail", MAX_LABEL_CHARS, node=node)
+        if detail:
+            found["detail"] = detail
+    for key in ("profile", "version", "graph", "service", "detail"):
         if key in given and key not in found:
             c.add(f"{path}.{key}", f"is not a field of a {kind} node", node=node)
     return found

@@ -67,6 +67,11 @@ def entry_node(spec: dict) -> str | None:
     return next((n["id"] for n in spec.get("nodes") or () if n["kind"] == ENTRY), None)
 
 
+def feeder_node(spec: dict, handle: str) -> str | None:
+    node = node_of(spec, handle)
+    return next((e["from"] for e in _edges(spec, "feeds", end=node)), None) if node is not None else None
+
+
 def external_node(handle: str) -> str:
     return f"@{handle}"
 

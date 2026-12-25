@@ -1055,6 +1055,7 @@ A node has an `id`, a `kind`, an optional `label` and a canvas `position` `{x, y
 | `kg` | a named graph of the project (`graph`), `default` for every source | any |
 | `curator` | the Curator of the project | at most one |
 | `orchestrator` | a profile of the project, pinned like an agent | at most one |
+| `service` | code outside the agents: its `service` is `app` (the default), `feed` or `schedule`, and `detail` a short line the canvas shows under its label | any |
 
 An edge has `from`, `to`, a `kind` and a `description`; its kind fixes the kinds of its ends:
 
@@ -1065,6 +1066,8 @@ An edge has `from`, `to`, a `kind` and a `description`; its kind fixes the kinds
 | `optimizes` | curator | agent or kg |
 | `orchestrates` | orchestrator | agent |
 | `escalates` | agent | orchestrator |
+| `feeds` | service | service or agent |
+| `delivers` | agent | service |
 
 The agent the entry interacts with is the system's entry agent: at most one per system, and a profile is the entry
 agent of at most one system (a partial unique index holds it). `limits` holds the budgets of the system:
@@ -1273,6 +1276,11 @@ the project's default as before. A run finds its system through its trace, then 
 through the latest trace of its chat; a profile in several systems takes the system of the running chat.
 
 ### Traces
+
+A task run a plugin dispatches opens a trace too, when a `feeds` edge of the system leads to its agent: the trace has no
+chat, takes the run's title, and its first span comes from that service. A dispatch whose `follows` names an earlier task run
+of the same plugin in the project joins the trace of that run instead, from that run's agent. An agent no service feeds runs
+its tasks without a trace.
 
 A person's message that wakes a system's entry agent opens a trace, in any chat, a Home direct chat included
 (`evo_agents/hub/server/systems/service/traces.py`, tables `system_traces`, `system_spans` and `agent_ask_briefs` of migration

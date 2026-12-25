@@ -46,6 +46,7 @@ from evo_agents.hub.server.runs.service.claims import worker_of
 from evo_agents.hub.server.runs.service.dispatch import insert_run
 from evo_agents.hub.server.runs.service.state import notify_queued, write_event
 from evo_agents.hub.server.security import holds
+from evo_agents.hub.server.systems.service import traces as system_traces
 from evo_agents.hub.tasks import runs as task_runs
 
 log = logging.getLogger("evo_agents.hub.server.runs.routes.task_dispatch")
@@ -213,7 +214,16 @@ async def _queue(
     named = {body.repo: body.branch} if body.repo and body.branch else {}
     repos = [_entry(name, named.get(name, branch), body.base_of(name)) for name in names]
     await repository.set_branches(conn, run_id, branch, repos)
+    follows = await _own_earlier(conn, enabled, body.follows)
+    await system_traces.join_task(conn, run_id, row.run_as_id, values["title"], follows)
     await notify_queued(conn, run_id)
+    return run_id
+
+
+async def _own_earlier(conn: AsyncConnection, enabled, run_id: int | None) -> int | None:
+    found = None if run_id is None else await repository.task_type_of(conn, run_id)
+    if found is None or (found.project_id, found.plugin_id) != (enabled.project_id, enabled.id):
+        return None
     return run_id
 
 
@@ -302,6 +312,7 @@ async def hand_again(conn: AsyncConnection, run_id: int, why: str, worker_id: in
     if problem is not None:
         return None, problem
     new_id = await repository.queue_attempt(conn, run_id, max(left, 0.0), worker_id)
+    await system_traces.join(conn, new_id, previous_id=run_id)
     await write_event(conn, new_id, {"text": f"the hub hands task run #{run_id} again: {why}", "again_of": run_id})
     await notify_queued(conn, new_id)
     await _audited(conn, enabled, row, new_id)
