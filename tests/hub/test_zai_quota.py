@@ -61,7 +61,10 @@ def test_an_answer_without_a_window_is_none():
 MONTH_RESET = datetime(2026, 12, 25, 0, 0, tzinfo=UTC)
 
 
-def usages(five: float, month: float, *, five_reset: datetime = FIVE_RESET) -> dict:
+def usages(
+    five: float, month: float, *, five_reset: datetime = FIVE_RESET, month_reset: datetime = MONTH_RESET
+) -> dict:
+    month_at = month_reset.isoformat().replace("+00:00", "Z")
     return {
         "limits": [
             {
@@ -71,8 +74,8 @@ def usages(five: float, month: float, *, five_reset: datetime = FIVE_RESET) -> d
         ],
         "usages": {
             "limit_5h": {"used_ratio": five, "reset_time": five_reset.isoformat().replace("+00:00", "Z")},
-            "limit_month_total": {"used_ratio": month, "reset_time": "2026-12-25T00:00:00Z"},
-            "limit_month_code": {"used_ratio": month / 10, "reset_time": "2026-12-25T00:00:00Z"},
+            "limit_month_total": {"used_ratio": month, "reset_time": month_at},
+            "limit_month_code": {"used_ratio": month / 10, "reset_time": month_at},
         },
     }
 
@@ -250,10 +253,11 @@ def test_a_kimi_code_account_is_read_with_its_key_in_x_api_key_and_cools_on_its_
     request = endpoint.seen[-1]
     assert (request.url.host, request.url.path, request.headers["host"]) == (PUBLIC, KIMI_PATH, "api.kimi.com")
     assert request.headers["x-api-key"] == key and "authorization" not in request.headers
-    endpoint.answers[key] = usages(0.25, 1.0)
+    month_reset = (datetime.now(UTC) + timedelta(days=20)).replace(microsecond=0)
+    endpoint.answers[key] = usages(0.25, 1.0, month_reset=month_reset)
     assert quota(client, hub["owner"], "kimi-main").json()["usage"]["rate_limit_type"] == "monthly"
     _, _, cooldown_until, reason = account_row(hub_db, secret_id)
-    assert cooldown_until == MONTH_RESET and reason.startswith("quota used up, as Kimi Code reported")
+    assert cooldown_until == month_reset and reason.startswith("quota used up, as Kimi Code reported")
     endpoint.answers[key] = usages(0.1, 0.2)
     assert quota(client, hub["owner"], "kimi-main").json()["usage"]["status"] == "allowed"
     assert account_row(hub_db, secret_id)[2:] == (None, None)

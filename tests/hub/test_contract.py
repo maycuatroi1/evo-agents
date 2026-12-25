@@ -79,7 +79,7 @@ def golden() -> dict:
 
 
 CORE_PLUGINS_PACKAGE = "evo_core_plugins"
-ITS_PLUGINS = {"chats", "crm", "editorial", "jev", "marketing", "okr", "pm", "telegram"}
+ITS_PLUGINS = {"chats", "crm", "editorial", "jev", "marketing", "okr", "ops", "pm", "telegram"}
 
 
 def needs_core_plugins() -> None:
