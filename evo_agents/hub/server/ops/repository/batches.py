@@ -15,6 +15,7 @@ from evo_agents.hub.account_providers import MODEL_ENV_VARS
 from evo_agents.hub.credentials.core import PROVIDER_KIND
 from evo_agents.hub.gateway_runs import GATEWAY_RUNTIMES, PICK_PREFIX
 from evo_agents.hub.machines import LOGGED_IN
+from evo_agents.hub.server.ops.models.threads import WAITS_ACCOUNT
 from evo_agents.hub.system import spec as system_spec
 from evo_agents.hub.tables import core as tables
 
@@ -128,7 +129,8 @@ async def cause_of(conn: AsyncConnection, event: hub_events.HubEvent, project_id
     if kind == hub_events.RUN_QUEUED_LONG:
         worker_id = payload.get("worker_id")
         subject = f"worker:{worker_id}" if worker_id is not None else "-"
-        return Cause(kind, "queued", subject, run_id=payload.get("run_id"), worker_id=worker_id)
+        cause = WAITS_ACCOUNT if payload.get("waits") == WAITS_ACCOUNT else "queued"
+        return Cause(kind, cause, subject, run_id=payload.get("run_id"), worker_id=worker_id)
     if kind == hub_events.RUN_STUCK:
         worker_id = payload.get("worker_id")
         subject = f"worker:{worker_id}" if worker_id is not None else "-"

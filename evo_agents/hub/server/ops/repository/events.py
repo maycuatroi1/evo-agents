@@ -10,6 +10,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from evo_agents.hub import hub_events, machines
+from evo_agents.hub.server.ops.models.threads import WAITS_ACCOUNT, WAITS_SLOT
 from evo_agents.hub.tables import core as tables
 
 ENDED_STATES = ("failed", "lost")
@@ -80,10 +81,18 @@ async def plan_stalled(
 
 
 async def run_queued_long(
-    conn: AsyncConnection, *, project_id: int, run_id: int, worker_id: int | None, priority: str
+    conn: AsyncConnection,
+    *,
+    project_id: int,
+    run_id: int,
+    worker_id: int | None,
+    priority: str,
+    waits: str = WAITS_SLOT,
 ) -> int:
     payload = {"v": VERSION, "run_id": run_id, "run_kind": "chat", "state": "queued", "worker_id": worker_id}
-    return await hub_events.record(conn, "run.queued_long", project_id, {**payload, "priority": priority})
+    return await hub_events.record(
+        conn, "run.queued_long", project_id, {**payload, "priority": priority, "waits": waits}
+    )
 
 
 STUCK_REASONS = ("no_worker", "no_decision")
@@ -210,6 +219,8 @@ async def worker_health(conn: AsyncConnection, worker_id: int, before: dict | No
 __all__ = [
     "ENDED_STATES",
     "STUCK_REASONS",
+    "WAITS_ACCOUNT",
+    "WAITS_SLOT",
     "curator_paused",
     "decision_opened",
     "health_state",

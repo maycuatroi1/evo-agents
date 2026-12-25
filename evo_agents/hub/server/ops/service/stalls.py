@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 
 from evo_agents.hub import hub_events
 from evo_agents.hub.runs import core as runs
+from evo_agents.hub.server.accounts.repository import pool_runs
 from evo_agents.hub.server.ops.repository import batches as ops_queue
 from evo_agents.hub.server.ops.repository import events as ops_events
 from evo_agents.hub.system import context as system_context
@@ -120,7 +121,8 @@ async def _queued_long(conn: AsyncConnection, project_id: int, cutoff, quiet_wor
         e.c.kind == hub_events.RUN_QUEUED_LONG,
         e.c.payload["run_id"].as_integer() == r.c.id,
     )
-    query = select(r.c.id, r.c.pinned_worker_id, r.c.priority).where(
+    account_wait = (~pool_runs.claim_gate()).label("account_wait")
+    query = select(r.c.id, r.c.pinned_worker_id, r.c.priority, account_wait).where(
         r.c.project_id == project_id, r.c.kind == "chat", r.c.state == "queued", r.c.queued_at < cutoff, ~told
     )
     if quiet_workers:
@@ -129,7 +131,12 @@ async def _queued_long(conn: AsyncConnection, project_id: int, cutoff, quiet_wor
     rows = (await conn.execute(query)).all()
     for row in rows:
         await ops_events.run_queued_long(
-            conn, project_id=project_id, run_id=row.id, worker_id=row.pinned_worker_id, priority=row.priority
+            conn,
+            project_id=project_id,
+            run_id=row.id,
+            worker_id=row.pinned_worker_id,
+            priority=row.priority,
+            waits=ops_events.WAITS_ACCOUNT if row.account_wait else ops_events.WAITS_SLOT,
         )
     return len(rows)
 
