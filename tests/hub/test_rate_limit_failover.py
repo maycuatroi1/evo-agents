@@ -15,7 +15,7 @@ from evo_agents.hub.server.accounts.models.choice import DISABLED_SPAN
 from evo_agents.hub.tables import core as tables
 from tests.hub import test_credentials_api as credentials_api
 from tests.hub.live import sql
-from tests.hub.test_accounts_api import VAR, account_of, cool, events, run_on, set_policy, three
+from tests.hub.test_accounts_api import VAR, account_of, change, cool, events, run_on, set_policy, three
 from tests.hub.test_credentials_api import (
     account_pool,
     audit_rows,
@@ -373,3 +373,51 @@ def test_a_lease_that_is_not_the_runs_is_404_and_a_daemon_without_the_protocol_4
     response = client.post(f"/v1/worker/runs/{run_id}/rate-limit", json=body, headers=without)
     assert response.status_code == 426
     assert account_row(hub_db, "claude-a")[0] is None and not revoked(hub_db, lease_id)
+
+
+def first_run_reports(client, hub, hub_db, first: str, second_leases: bool):
+    owner = hub["owner"]
+    three(client, owner)
+    worker = worker_of(client, owner, "mac-mini", slots=2)
+    for name in ("claude-b", "claude-c"):
+        assert change(client, owner, name, paused=True).status_code == 200
+    first_run = run_on(client, owner, worker, "evo-agents")
+    second_run = run_on(client, owner, worker, "lumen-kb-docs")
+    assert account_of(client, worker, first_run) == "claude-a"
+    second_lease = None
+    if second_leases:
+        assert account_of(client, worker, second_run) == "claude-a"
+        second_lease = lease_of(client, worker, second_run)
+    answer_of(client, worker, first_run, lease_of(client, worker, first_run), first)
+    return worker, second_run, second_lease
+
+
+def test_a_disabled_account_is_not_given_to_a_run_that_has_not_leased_yet(client, hub, hub_db):
+    worker, second_run, _ = first_run_reports(client, hub, hub_db, "disabled", second_leases=False)
+    assert account_of(client, worker, second_run) is None
+    assert account_row(hub_db, "claude-a")[1].startswith("Claude Code access disabled")
+
+
+def test_a_disabled_account_is_not_kept_by_a_run_that_already_holds_it(client, hub, hub_db):
+    worker, second_run, _ = first_run_reports(client, hub, hub_db, "disabled", second_leases=True)
+    assert account_of(client, worker, second_run) != "claude-a"
+    assert account_row(hub_db, "claude-a")[1].startswith("Claude Code access disabled")
+
+
+@pytest.mark.parametrize("second", ["rejected", "unauthorized"])
+def test_a_later_report_does_not_replace_the_disabled_reason_of_the_account(client, hub, hub_db, second):
+    worker, second_run, second_lease = first_run_reports(client, hub, hub_db, "disabled", second_leases=True)
+    before = datetime.now(UTC)
+    answer_of(client, worker, second_run, second_lease, second)
+    until, reason, _, _ = account_row(hub_db, "claude-a")
+    assert reason.startswith("Claude Code access disabled")
+    assert until > before + DISABLED_SPAN - timedelta(seconds=10)
+
+
+@pytest.mark.parametrize("first", ["rejected", "unauthorized"])
+def test_a_disabled_report_after_another_report_sets_the_disabled_reason(client, hub, hub_db, first):
+    worker, second_run, second_lease = first_run_reports(client, hub, hub_db, first, second_leases=True)
+    answer_of(client, worker, second_run, second_lease, "disabled")
+    until, reason, _, _ = account_row(hub_db, "claude-a")
+    assert reason.startswith("Claude Code access disabled")
+    assert until > datetime.now(UTC) + DISABLED_SPAN - timedelta(seconds=10)

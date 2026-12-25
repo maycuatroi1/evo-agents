@@ -141,6 +141,7 @@ def test_access_check_decides_as_choose_accounts_without_locking_or_inserting_an
             rotation=0.0,
             cooling=True,
             cooldown_until=cooling,
+            cooldown_reason="usage limit",
             last_usage=None,
         )
     ]

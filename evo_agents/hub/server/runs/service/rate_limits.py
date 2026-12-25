@@ -11,7 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
 from evo_agents.hub.runs import core as runs
 from evo_agents.hub.server import audit
-from evo_agents.hub.server.accounts.models.choice import DISABLED_SPAN, Failover
+from evo_agents.hub.server.accounts.models.choice import DISABLED_REASON, DISABLED_SPAN, Failover
 from evo_agents.hub.server.accounts.service.choice import fail_over
 from evo_agents.hub.server.base.unit_of_work import UnitOfWork
 from evo_agents.hub.server.credentials.service.survey import survey_run
@@ -71,7 +71,7 @@ def _cooldown(report: RateLimitReport, run_id: int) -> tuple[datetime | None, st
     if report.status == "disabled":
         return (
             datetime.now(UTC) + DISABLED_SPAN,
-            f"Claude Code access disabled, reported by run {run_id}: a payment or organization policy; ask the admin to "
+            f"{DISABLED_REASON}, reported by run {run_id}: a payment or organization policy; ask the admin to "
             "re-enable it, then resume the account",
         )
     return report.resets_at, f"usage limit {report.rate_limit_type or 'reached'}, reported by run {run_id}"

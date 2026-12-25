@@ -6,12 +6,12 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from sqlalchemy import func, not_, null, or_, select, update
+from sqlalchemy import case, func, not_, null, or_, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from evo_agents.hub.accounts import DEFAULT_POLICY
-from evo_agents.hub.server.accounts.models.choice import RELOGIN_REASON, Choice
+from evo_agents.hub.server.accounts.models.choice import DISABLED_REASON, RELOGIN_REASON, Choice
 from evo_agents.hub.tables import core as tables
 
 
@@ -46,6 +46,7 @@ def _accounts_of(ordered: list[int]):
             a.c.rotation,
             (a.c.cooldown_until > func.now()).label("cooling"),
             a.c.cooldown_until,
+            a.c.cooldown_reason,
             a.c.last_usage,
         )
         .where(a.c.secret_id.in_(ordered))
@@ -133,7 +134,9 @@ async def cool(conn: AsyncConnection, secret_id: int, until: datetime, reason: s
         .where(a.c.secret_id == secret_id)
         .values(
             cooldown_until=func.greatest(func.coalesce(a.c.cooldown_until, until), until),
-            cooldown_reason=reason,
+            cooldown_reason=case(
+                (a.c.cooldown_reason.startswith(DISABLED_REASON, autoescape=True), a.c.cooldown_reason), else_=reason
+            ),
             updated_at=func.now(),
         )
         .returning(a.c.cooldown_until)
