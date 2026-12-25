@@ -16,6 +16,7 @@ from evo_agents.kg import clusters as kg_clusters
 from evo_agents.kg import review as kg_review
 from evo_agents.kg import search as text_search
 from evo_agents.kg.assembly import Facts, assemble
+from evo_agents.kg.checkpoint import Checkpoint
 from evo_agents.kg.corpus import Corpus
 from evo_agents.kg.entities import core as entities
 from evo_agents.kg.entities import map as entity_map
@@ -49,6 +50,7 @@ from evo_agents.schema.policy import Label, Policy
 STRUCTURED_KINDS = {"manifest", "contracts", "plan", "code", "markdown", "config", "commit", "pr"}
 DEFINITION_SAMPLES = 15
 UNSEARCHED_ITEMS = ("code", "plan", "markup")
+PIPELINE = "pipeline"
 CODE_TEXT_ITEMS = ("code", "markup")
 
 
@@ -494,17 +496,30 @@ def _assemble(
     entity_keys: dict | None,
     *,
     offline_entities: bool = False,
+    checkpoint: Checkpoint | None = None,
 ) -> tuple[Graph, dict, Clusters | None] | None:
-    graph, coverage, errors, issues = run_pipeline(
-        project,
-        corpus,
-        memo,
-        offline=offline_entities,
-        entity_outbox=entity_outbox,
-        entity_inbox=entity_inbox,
-        entity_keys=entity_keys,
-    )
-    add_reads(coverage, corpus)
+    held = checkpoint.load(PIPELINE) if checkpoint is not None else None
+    if held is not None:
+        graph, coverage, errors, issues = held["graph"], held["coverage"], held["errors"], held["issues"]
+        if entity_outbox is not None:
+            entity_outbox.extend(held["outbox"])
+    else:
+        asked = len(entity_outbox) if entity_outbox is not None else 0
+        graph, coverage, errors, issues = run_pipeline(
+            project,
+            corpus,
+            memo,
+            offline=offline_entities,
+            entity_outbox=entity_outbox,
+            entity_inbox=entity_inbox,
+            entity_keys=entity_keys,
+        )
+        add_reads(coverage, corpus)
+        if checkpoint is not None and not errors:
+            outbox = entity_outbox[asked:] if entity_outbox is not None else []
+            parts = {"graph": graph, "coverage": coverage, "errors": errors, "issues": issues, "outbox": outbox}
+            with stage("checkpoint"):
+                checkpoint.save(PIPELINE, parts)
     memo.commit()
     report.memo = memo.stats()
     report.issues = issues[:50]
@@ -531,6 +546,7 @@ def build_rows(
     entity_keys: dict | None = None,
     memo: Memo | None = None,
     offline_entities: bool = False,
+    checkpoint: Checkpoint | None = None,
 ) -> tuple[BuildReport, StoreRows | None]:
     from evo_agents.kg.graph.rows import graph_rows
 
@@ -555,6 +571,7 @@ def build_rows(
             entity_inbox,
             entity_keys,
             offline_entities=offline_entities,
+            checkpoint=checkpoint,
         )
         if found is not None:
             graph, coverage, warm = found
