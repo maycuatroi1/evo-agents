@@ -200,6 +200,7 @@ export function HomeRail({ agents, agent, onPick, task, onOpen, onNewTask, foot 
   const now = useMinuteClock();
   const [query, setQuery] = useState("");
   const [older, setOlder] = useState(false);
+  const [allGroups, setAllGroups] = useState(false);
   const list = useQuery({
     ...chatsQuery(browserApi),
     refetchInterval: LIST_LIVE_MS,
@@ -302,9 +303,21 @@ export function HomeRail({ agents, agent, onPick, task, onOpen, onNewTask, foot 
             ) : null}
             {rail.groups.length > 0 ? (
               <Section id={`${ids}-groups`} title={t("groups")} testId="home-rail-groups">
-                {rail.groups.slice(0, GROUPS_SHOWN).map((chat) => (
+                {(allGroups ? rail.groups : rail.groups.slice(0, GROUPS_SHOWN)).map((chat) => (
                   <GroupRow key={chat.id} chat={chat} href={homeHref(agent.handle, chat.id)} active={task === chat.id} onOpen={() => onOpen(chat.id)} />
                 ))}
+                {!allGroups && rail.groups.length > GROUPS_SHOWN ? (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    className="mt-1 justify-start text-muted-foreground max-md:min-h-11"
+                    onClick={() => setAllGroups(true)}
+                    data-testid="home-rail-more-groups"
+                  >
+                    {t("moreGroups", { count: rail.groups.length - GROUPS_SHOWN })}
+                  </Button>
+                ) : null}
               </Section>
             ) : null}
           </>

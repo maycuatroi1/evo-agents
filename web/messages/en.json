@@ -807,6 +807,7 @@
         "earlier": "Earlier"
       },
       "older": "Show older tasks",
+      "moreGroups": "Show {count, plural, one {# more group chat} other {# more group chats}}",
       "groups": "Group chats",
       "empty": "No task with {name} yet. Ask in the direct chat and the work shows here.",
       "noMatch": "No task matches “{query}”",
