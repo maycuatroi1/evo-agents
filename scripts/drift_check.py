@@ -27,6 +27,7 @@ WORKER_MB = 1536
 RESERVED_MB = 1500
 GOLDEN = "tests/hub/golden/cli-contract.json"
 PINNED = "deploy/hub/core-plugins.txt"
+SCRIPT_PATHS = ("scripts/drift_check.py", "scripts/drift_skips.py")
 GATE_MARKERS = "not structure and not wall_clock"
 GLOBAL_TESTS = (
     "tests/hub/test_contract.py",
@@ -98,8 +99,7 @@ def imports_of(path: Path) -> list[tuple[str, str | None, int]]:
 
 
 def script_of(path: str) -> str | None:
-    parts = Path(path).parts
-    return Path(path).stem if len(parts) == 2 and parts[0] == "scripts" and path.endswith(".py") else None
+    return Path(path).stem if path in SCRIPT_PATHS else None
 
 
 def script_imports_of(path: Path) -> set[str]:
@@ -113,6 +113,8 @@ def script_imports_of(path: Path) -> set[str]:
 
 
 def script_importers(scripts: set[str]) -> list[str]:
+    if not scripts:
+        return []
     return [path.relative_to(ROOT).as_posix() for path in test_files() if scripts & script_imports_of(path)]
 
 
