@@ -39,6 +39,7 @@ FIELDS = {
     "style",
     "reasoning",
     "merge",
+    "manual",
 }
 _INTS = ("max_calls", "max_tokens", "max_chars", "jobs")
 _NAME = re.compile(r"^[A-Za-z][A-Za-z0-9_.:/-]{0,79}$")
@@ -141,6 +142,8 @@ def _check_tuning(out: dict) -> None:
             raise EntitiesError("entities.price must be {input, output}: cost per million tokens")
     if "merge" in out and not isinstance(out["merge"], bool):
         raise EntitiesError("entities.merge must be true or false")
+    if "manual" in out and not isinstance(out["manual"], bool):
+        raise EntitiesError("entities.manual must be true or false")
     if "synonym_threshold" in out:
         t = out["synonym_threshold"]
         if isinstance(t, bool) or not isinstance(t, (int, float)) or not 0 < t <= 1:
@@ -153,6 +156,14 @@ def enabled(tuning, harness_root=None) -> dict | None:
     if not tuning.entities or "entities" not in strategy.steps_of(tuning.strategy, harness_root):
         return None
     return tuning.entities
+
+
+def is_manual(config: dict | None) -> bool:
+    if not isinstance(config, dict):
+        return False
+    if "manual" in config:
+        return bool(config["manual"])
+    return "url" in config and urlparse(config.get("url") or "").hostname not in LOCAL_HOSTS
 
 
 class Spend:

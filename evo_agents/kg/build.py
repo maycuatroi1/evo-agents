@@ -492,9 +492,17 @@ def _assemble(
     entity_outbox: list | None,
     entity_inbox: dict | None,
     entity_keys: dict | None,
+    *,
+    offline_entities: bool = False,
 ) -> tuple[Graph, dict, Clusters | None] | None:
     graph, coverage, errors, issues = run_pipeline(
-        project, corpus, memo, entity_outbox=entity_outbox, entity_inbox=entity_inbox, entity_keys=entity_keys
+        project,
+        corpus,
+        memo,
+        offline=offline_entities,
+        entity_outbox=entity_outbox,
+        entity_inbox=entity_inbox,
+        entity_keys=entity_keys,
     )
     add_reads(coverage, corpus)
     memo.commit()
@@ -522,6 +530,7 @@ def build_rows(
     entity_inbox: dict | None = None,
     entity_keys: dict | None = None,
     memo: Memo | None = None,
+    offline_entities: bool = False,
 ) -> tuple[BuildReport, StoreRows | None]:
     from evo_agents.kg.graph.rows import graph_rows
 
@@ -536,7 +545,17 @@ def build_rows(
         path.parent.mkdir(parents=True, exist_ok=True)
         memo = Memo(path)
     try:
-        found = _assemble(project, report, corpus, memo, lambda: warm, entity_outbox, entity_inbox, entity_keys)
+        found = _assemble(
+            project,
+            report,
+            corpus,
+            memo,
+            lambda: warm,
+            entity_outbox,
+            entity_inbox,
+            entity_keys,
+            offline_entities=offline_entities,
+        )
         if found is not None:
             graph, coverage, warm = found
             stats = {
@@ -563,8 +582,11 @@ def build_rows(
     return report, rows
 
 
-def unchanged_rows(project: Project, rows: StoreRows | None) -> BuildReport | None:
+def unchanged_rows(project: Project, rows: StoreRows | None, *, extract_entities: bool = False) -> BuildReport | None:
     if rows is None or not rows.summary.get("ready"):
+        return None
+    harness_root = getattr(getattr(project, "harness", None), "root", None)
+    if extract_entities and entities.enabled(tuning_of(project), harness_root) is not None:
         return None
     stats, coverage = rows.summary.get("stats") or {}, rows.summary.get("coverage") or {}
     corpus = project.corpus()

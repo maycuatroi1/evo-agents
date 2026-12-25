@@ -18,10 +18,14 @@ class KgBuild(Job):
     queue = jobs.KG_QUEUE
     retried_at_shutdown = False  # run_build records the stop and queues the next build of the project itself
 
-    async def run(self, context: JobContext, project: str, build_id: int | None = None) -> dict:
+    async def run(
+        self, context: JobContext, project: str, build_id: int | None = None, extract_entities: bool = False
+    ) -> dict:
         from evo_agents.hub.kg.build.build import run_build
 
-        return await run_build(hub(context), project, build_id, context.job.id, context.app.job_manager)
+        return await run_build(
+            hub(context), project, build_id, context.job.id, context.app.job_manager, extract_entities=extract_entities
+        )
 
 
 class KgPack(Job):

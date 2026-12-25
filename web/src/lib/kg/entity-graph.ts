@@ -19,6 +19,7 @@ export type CodeNode = Schemas["CodeNode"];
 export type CodeEdge = Schemas["CodeEdge"];
 export type CodeLink = Schemas["CodeLink"];
 export type EntitySetup = Schemas["SetupOut"];
+export type EntityModelPreset = Schemas["EntityModelPreset"];
 
 export { DEFAULT_LIMIT, DEPTHS, type Depth, EXPAND_LIMIT, LIMITS, parseDepth, parseLimit } from "./entity-params";
 
@@ -264,9 +265,13 @@ export function matchEntities(nodes: readonly EntityGraphNode[], query: string, 
     .map(({ node }) => node);
 }
 
-export const COST_MODEL = { model: "anthropic/claude-haiku-5.5", tokensIn: 2_000, tokensOut: 1_274, priceIn: 0.1, priceOut: 0.5, ceiling: 5 };
+export const COST_MODEL = { model: "deepseek/deepseek-v4.1-flash", tokensIn: 2_000, tokensOut: 1_274, priceIn: 0.05, priceOut: 0.24, ceiling: 5 };
 
-export function estimateCost(documents: number): { perDocument: number; total: number } {
-  const perDocument = (COST_MODEL.tokensIn * COST_MODEL.priceIn + COST_MODEL.tokensOut * COST_MODEL.priceOut) / 1e6;
+export function estimateCost(
+  documents: number,
+  priceIn = COST_MODEL.priceIn,
+  priceOut = COST_MODEL.priceOut,
+): { perDocument: number; total: number } {
+  const perDocument = (COST_MODEL.tokensIn * priceIn + COST_MODEL.tokensOut * priceOut) / 1e6;
   return { perDocument, total: Math.max(documents, 0) * perDocument };
 }

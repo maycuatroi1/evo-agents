@@ -90,7 +90,7 @@ def test_a_hub_build_calls_the_endpoint_with_the_key_in_memory_and_writes_it_now
     cov = report.coverage["entities"]
     assert cov["calls"] == 3 == len(endpoint.prompts) and endpoint.keys == [KEY] * 3
     assert cov["sink"] == "llm" and cov["local"] is False and cov["skipped"] == 0
-    assert cov["tokens_in"] == 3000 and cov["cost"] == pytest.approx(3 * (1000 * 0.1 + 200 * 0.5) / 1e6)
+    assert cov["tokens_in"] == 3000 and cov["cost"] == pytest.approx(3 * (1000 * 0.05 + 200 * 0.24) / 1e6)
     assert {r[0] for r in rows.nodes if r[0].startswith("entity:")} >= {
         "entity:Concept:search",
         "entity:Concept:server",
@@ -142,6 +142,35 @@ def test_the_ceilings_of_a_build_hold_for_the_url_model(tmp_path, kg_env, monkey
     _, report = kg_build.build_graph(project, entity_keys={ENV: KEY})
     cov = report.coverage["entities"]
     assert cov["calls"] == 1 == len(endpoint.prompts) and cov["skipped"] == 2 and why in cov["stopped"]
+
+
+def test_manual_mode_skips_endpoint_on_offline_build_and_reuses_memo(tmp_path, kg_env, monkeypatch):
+    endpoint = Endpoint()
+    monkeypatch.setattr(entities, "CLIENT_FACTORY", endpoint.client)
+    project = url_project(tmp_path, kg_env, manual=True)
+    assert entities.is_manual(kg_settings.read(project.root).entities) is True
+
+    rows_offline, report_offline = kg_build.build_graph(project, entity_keys={}, offline_entities=True)
+    assert report_offline.ok and endpoint.prompts == []
+    cov_offline = report_offline.coverage["entities"]
+    assert cov_offline["offline"] is True and cov_offline["calls"] == 0 and cov_offline["skipped"] == 3
+    assert not entities.unfinished(report_offline.coverage)
+
+    rows_manual, report_manual = kg_build.build_graph(
+        project, previous=rows_offline, entity_keys={ENV: KEY}, offline_entities=False, extract_entities=True
+    )
+    assert report_manual.ok and not report_manual.skipped
+    assert report_manual.coverage["entities"]["calls"] == 3
+
+    rows_after, report_after = kg_build.build_graph(
+        project, previous=rows_manual, entity_keys={}, offline_entities=True
+    )
+    assert report_after.ok
+    assert {r[0] for r in rows_after.nodes if r[0].startswith("entity:")} >= {
+        "entity:Concept:search",
+        "entity:Concept:server",
+    }
+    assert len(endpoint.prompts) == 3, "memoized entities stay in the graph with zero extra calls"
 
 
 def test_multi_hop_api_reaches_openrouter_through_the_sink_llm_with_the_ceilings_of_multi_hop():
@@ -301,6 +330,19 @@ def test_a_project_made_by_upload_runs_its_entities_in_the_hub_build_with_its_cr
         creator = sql(hub_db, select(tables.users.c.id).where(tables.users.c.login == live.ADMIN))[0][0]
         secret = put_secret(hub_db, sealer, creator, "openrouter", KEY)
         assert extract(hub) == {"extracted": 1}
+        test_kg.run_jobs(hub.db, hub.s3, hub.worker_dir)
+        b = tables.kg_builds
+        auto_rows = sql(
+            hub_db, select(b.c.status, b.c.coverage, b.c.error).where(b.c.project_id == project).order_by(b.c.id)
+        )
+        auto_status, auto_cov, auto_err = auto_rows[-1]
+        assert auto_status == "succeeded", auto_err
+        assert auto_cov["entities"]["calls"] == 0 and auto_cov["entities"]["skipped"] >= 1
+        assert "key_from" not in auto_cov["entities"]
+        assert endpoint.keys == [], "automatic build skips OpenRouter when manual is on"
+
+        trigger = hub.client.post(f"/v1/kg/{NEW}/entities/setup", json={}, headers=hub.admin)
+        assert trigger.status_code == 202, trigger.text
         test_kg.run_jobs(hub.db, hub.s3, hub.worker_dir)
     finally:
         client.__exit__(None, None, None)

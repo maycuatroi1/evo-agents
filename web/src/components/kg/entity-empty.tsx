@@ -1,65 +1,50 @@
 "use client";
 
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { Hammer, TriangleAlert, Waypoints } from "lucide-react";
 import Link from "next/link";
 import { useFormatter, useTranslations } from "next-intl";
-import { useEffect, useRef } from "react";
 
-import { notify } from "@/components/feedback/toast";
 import { StatePanel } from "@/components/states/states";
 import { Button } from "@/components/ui/button";
 import { browserApi } from "@/lib/api/browser";
-import { call } from "@/lib/api/client";
-import { csrfHeaders } from "@/lib/api/csrf";
-import { isApiError } from "@/lib/api/errors";
 import { COST_MODEL, type EntitySetup, estimateCost } from "@/lib/kg/entity-graph";
-import { entityKeys, entitySetupQuery } from "@/lib/kg/entity-queries";
+import { entitySetupQuery } from "@/lib/kg/entity-queries";
 import { buildsHref } from "@/lib/kg/routes";
+
+import { EntityModelForm } from "./entity-extraction";
+import { useEntitySetupActions } from "./use-entity-setup";
 
 export function EntitiesEmpty({ project, documents }: { project: string; documents: number | null }) {
   const t = useTranslations("kg.explorer.entities.empty");
+  const tExtract = useTranslations("kg.explorer.entities.extraction");
   const format = useFormatter();
-  const client = useQueryClient();
   const setup = useQuery(entitySetupQuery(browserApi, project));
   const state = setup.data ?? null;
-  const building = state?.building?.id ?? null;
-  const seen = useRef<number | null>(null);
-  useEffect(() => {
-    // The build that was in flight is done: its graph may hold entities now.
-    if (seen.current !== null && building === null) void client.invalidateQueries({ queryKey: ["kg", project] });
-    seen.current = building;
-  }, [building, client, project]);
-  const start = useMutation({
-    mutationFn: async () =>
-      call(
-        browserApi().POST("/v1/kg/{project}/entities/setup", {
-          params: { path: { project } },
-          body: {},
-          headers: await csrfHeaders(browserApi()),
-        }),
-      ),
-    onSuccess: (next) => {
-      client.setQueryData(entityKeys.setup(project), next);
-      if (next.building) notify({ tone: "success", text: t("queued", { id: next.building.id }) });
-    },
-    onError: (error) =>
-      notify({
-        tone: "error",
-        text: t("failed"),
-        detail: isApiError(error) ? error.info.message : null,
-        requestId: isApiError(error) ? error.info.requestId : null,
-      }),
-  });
+  const { draft, payload, update, pickPreset, save, extract } = useEntitySetupActions(project, state);
   const usd = (value: number) =>
     format.number(value, { style: "currency", currency: "USD", maximumFractionDigits: value < 1 ? 3 : 2, minimumFractionDigits: 2 });
-  const cost = estimateCost(documents ?? 0);
+  const priceIn = Number.isFinite(Number(draft.priceIn)) && draft.priceIn.trim() !== "" ? Number(draft.priceIn) : COST_MODEL.priceIn;
+  const priceOut = Number.isFinite(Number(draft.priceOut)) && draft.priceOut.trim() !== "" ? Number(draft.priceOut) : COST_MODEL.priceOut;
+  const ceiling = Number.isFinite(Number(draft.maxCost)) && draft.maxCost.trim() !== "" ? Number(draft.maxCost) : COST_MODEL.ceiling;
+  const cost = estimateCost(documents ?? 0, priceIn, priceOut);
+  const presets = state?.presets ?? [];
+
   return (
     <StatePanel icon={Waypoints} title={t("title")} testId="kg-entities-empty" className="max-w-xl">
       <div className="flex w-full flex-col gap-4 text-left text-[13px] leading-5">
         <p className="text-center text-muted-foreground" data-testid="kg-entities-reason">
           {reasonOf(state, t)}
         </p>
+        {state?.can_change ? (
+          <EntityModelForm
+            draft={draft}
+            presets={presets}
+            disabled={save.isPending || extract.isPending || state.building !== null}
+            onChange={update}
+            onPickPreset={pickPreset}
+          />
+        ) : null}
         <dl className="grid grid-cols-2 divide-x rounded-md border" data-testid="kg-entities-estimate">
           <div className="flex min-w-0 flex-col gap-0.5 px-3 py-2">
             <dt className="text-xs text-muted-foreground">{t("documents")}</dt>
@@ -73,9 +58,9 @@ export function EntitiesEmpty({ project, documents }: { project: string; documen
         <p className="text-xs text-muted-foreground">
           {t("basis", {
             perDocument: usd(cost.perDocument),
-            model: COST_MODEL.model,
+            model: draft.model.trim() || COST_MODEL.model,
             tokensOut: format.number(COST_MODEL.tokensOut),
-            ceiling: usd(COST_MODEL.ceiling),
+            ceiling: usd(ceiling),
           })}
         </p>
         {state?.sink_problem ? (
@@ -89,15 +74,28 @@ export function EntitiesEmpty({ project, documents }: { project: string; documen
         ) : null}
         <div className="flex flex-col items-center gap-2">
           {state === null || state.building ? null : state.can_change ? (
-            <Button
-              onClick={() => start.mutate()}
-              busy={start.isPending}
-              disabled={state.sink_problem !== null}
-              data-testid="kg-entities-build"
-            >
-              <Hammer aria-hidden="true" />
-              {state.step_on ? t("buildNow") : t("turnOn")}
-            </Button>
+            <div className="flex flex-wrap items-center justify-center gap-2">
+              <Button
+                type="button"
+                variant="secondary"
+                onClick={() => payload && save.mutate(payload)}
+                busy={save.isPending}
+                disabled={!payload || extract.isPending}
+                data-testid="kg-entities-save"
+              >
+                {save.isPending ? tExtract("saving") : tExtract("save")}
+              </Button>
+              <Button
+                type="button"
+                onClick={() => extract.mutate(payload ?? {})}
+                busy={extract.isPending}
+                disabled={!payload || state.sink_problem !== null || save.isPending}
+                data-testid="kg-entities-build"
+              >
+                <Hammer aria-hidden="true" />
+                {state.step_on ? t("buildNow") : t("turnOn")}
+              </Button>
+            </div>
           ) : (
             <p className="text-center text-xs text-muted-foreground" data-testid="kg-entities-ask">
               {t("askWriter")}

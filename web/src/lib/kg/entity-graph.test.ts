@@ -174,8 +174,9 @@ describe("search and neighbours", () => {
 describe("the empty state's estimate", () => {
   it("prices one model call a document at the strategy's measured tokens", () => {
     const { perDocument, total } = estimateCost(1000);
-    expect(perDocument).toBeCloseTo((2000 * 0.1 + 1274 * 0.5) / 1e6, 10);
+    expect(perDocument).toBeCloseTo((2000 * 0.05 + 1274 * 0.24) / 1e6, 10);
     expect(total).toBeCloseTo(perDocument * 1000, 10);
+    expect(estimateCost(1000, 0.02, 0.1).perDocument).toBeCloseTo((2000 * 0.02 + 1274 * 0.1) / 1e6, 10);
     expect(estimateCost(-3).total).toBe(0);
   });
 });

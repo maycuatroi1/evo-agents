@@ -10,7 +10,7 @@ from procrastinate.manager import JobManager
 from procrastinate.tasks import configure_task
 from psycopg_pool import AsyncConnectionPool
 from sqlalchemy import column, table
-from sqlalchemy.dialects.postgresql import ENUM
+from sqlalchemy.dialects.postgresql import ENUM, JSONB
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from evo_agents.hub.db import driver
@@ -33,7 +33,12 @@ JOB_STATUS = ENUM(
     create_type=False,
 )
 procrastinate_jobs = table(
-    "procrastinate_jobs", column("id"), column("status", JOB_STATUS), column("lock"), column("queueing_lock")
+    "procrastinate_jobs",
+    column("id"),
+    column("status", JOB_STATUS),
+    column("lock"),
+    column("queueing_lock"),
+    column("args", JSONB),
 )
 
 PING = "hub.ping"

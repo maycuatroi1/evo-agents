@@ -25,6 +25,7 @@ from evo_agents.kg.entities.mapping import (
     check,
     enabled,
     estimate,
+    is_manual,
     parse_answer,
     prompt,
     quote_line,
@@ -872,4 +873,4 @@ def not_enabled(tuning) -> dict:
     }
 
 
-__all__ = ["BudgetStop", "EntitiesError", "check", "enabled", "run", "unfinished"]
+__all__ = ["BudgetStop", "EntitiesError", "check", "enabled", "is_manual", "run", "unfinished"]

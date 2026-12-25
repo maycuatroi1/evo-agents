@@ -4,15 +4,14 @@
 # from a member's secret (evo_agents.hub.server.kg.repository.entity_key) and never writes down. The text leaves for OpenRouter,
 # so the project's policy must declare the llm-backend sink `llm` (a project made from an upload has it); an item whose
 # label that sink does not clear is not sent, and without the sink every item is refused with a reason.
-# Model and ceilings are multi-hop-api's: claude-haiku-5.5 at OpenRouter's price of 2026-11-05. Its reasoning is off:
-# on 40 MuSiQue paragraphs (seed 7, 2026-11-05) it took 2,414 tokens out a paragraph with reasoning and 1,274 without,
-# for 8.9 and 7.2 entities (multi-hop-api, whose reasoning is on: 2,232).
+# Model and ceilings default to a low-cost OpenRouter model (deepseek/deepseek-v4.1-flash) with manual-only
+# hub builds, so background syncs reuse the memo without calling the endpoint until triggered from the Entities view.
 version: 1
 name: entity-graph-api
 description: Prose to look at as a graph of entities and relations, as entity-graph, with the entities and relations
-  read by the build itself through an OpenAI-compatible endpoint (OpenRouter, anthropic/claude-haiku-5.5, key from a
-  hub secret or OPENROUTER_API_KEY, through the llm-backend sink llm), so a build on the hub needs no run of an agent
-  pool. The strategy to start prose with on the hub.
+  read by the build itself through an OpenAI-compatible endpoint (OpenRouter, deepseek/deepseek-v4.1-flash by default,
+  key from a hub secret or OPENROUTER_API_KEY, through the llm-backend sink llm), manual-only on the hub so automatic
+  builds reuse the memo without spending.
 suits: [prose]
 knowledge:
   ontology:
@@ -38,16 +37,17 @@ settings:
   semantic_mode: index
   walk: {}
   entities:
-    model: anthropic/claude-haiku-5.5
+    model: deepseek/deepseek-v4.1-flash
     url: https://openrouter.ai/api/v1
     key_env: OPENROUTER_API_KEY
     sink: llm
     style: lightrag
+    manual: true
     reasoning: {enabled: false}
     node_kinds: [Actor, Creature, Organization, Place, Event, Concept, Method, Content, Data, Artifact, NaturalObject,
       Other]
     relations: [relates_to]
-    price: {input: 0.1, output: 0.5}
+    price: {input: 0.05, output: 0.24}
     max_cost: 5.0
     jobs: 4
     synonym_threshold: 0.8
