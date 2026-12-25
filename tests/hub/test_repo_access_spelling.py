@@ -6,6 +6,7 @@ import pytest
 
 pytest.importorskip("httpx")
 pytest.importorskip("cryptography")
+pytest.importorskip("sqlalchemy", reason="needs the hub-server extra, evo-ak[hub-server]")
 
 from evo_agents.hub.server.credentials.service import repo_access as service
 from evo_agents.hub.server.forge.client.github_app import GitHubApp

@@ -201,6 +201,7 @@ def test_the_json_keeps_the_raw_error_and_the_queue_keeps_its_names(monkeypatch)
     build = _build(error=messages.HALTED, stages={"seconds": {}, "ended_in": "record"})
     result, _ = _table(monkeypatch, [build])
     assert result.data["builds"][0]["error"] == messages.HALTED
+    pytest.importorskip("sqlalchemy", reason="needs the hub-server extra, evo-ak[hub-server]")
     from evo_agents.hub.kg.build import queue
 
     assert (queue.STOPPED, queue.STALLED, queue.ORPHANED, queue.HALTED, queue.DIED_IN_A_ROW) == (

@@ -491,7 +491,9 @@ def test_curator_login_where_claude_code_keeps_a_subscription_login(tmp_path):
         claude_code.subscription_login({"HOME": str(tmp_path), "CLAUDE_CONFIG_DIR": str(other)}, keychain=never) is None
     )
     empty = {"HOME": str(tmp_path)}
-    assert "subscription login alone" in claude_code.curator_login_refusal(context(empty), keychain=never)
+    refusal = claude_code.curator_login_refusal(context(empty), keychain=never)
+    assert "subscription login alone" in refusal and "leased it no CLAUDE_CODE_OAUTH_TOKEN" in refusal
+    assert "no account of the charter's owner for it was free" in refusal and "no login to fall back on" in refusal
     assert claude_code.curator_login_refusal(context(empty, {"kind": "plan"}), keychain=never) is None
     curator_context = context({"ANTHROPIC_API_KEY": "k" * 30, "HOME": str(home)})
     assert claude_code.drops_api_key(curator_context) and "ANTHROPIC_API_KEY" in claude_code.dropped_env(
