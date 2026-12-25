@@ -510,7 +510,9 @@ counts. A Builder's watchdog does not stop on a file
 its proposal lists, once the owner accepted that proposal at tier 3 knowing the path, when a glob naming that one file
 (no wildcard) protects it: `repo:path` is left out, and `path` alone is scoped to each other repo of the project. A glob
 with a wildcard stays whole, and so does every glob of a proposal accepted below tier 3. The Judge and the merge gate still show the touch. A protected file changed, or a cap passed, stops the run, which fails, and its owner gets the notice `run_failed`. On Claude Code a run of the Curator uses
-the Claude subscription login alone, never an API key.
+the Claude subscription login alone, never an API key. With no leased `CLAUDE_CODE_OAUTH_TOKEN`, it falls back on the
+machine's login only when that is usable: a `.credentials.json` whose access token expired and that holds no refresh
+token is dead, and the run fails at claim naming the missing lease, not the machine.
 
 ### The lens product
 

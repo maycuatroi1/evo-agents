@@ -146,14 +146,34 @@ def _keychain_item() -> bool:
     return done.returncode == 0
 
 
-def subscription_login(env: Mapping[str, str], *, keychain: Callable[[], bool] | None = None) -> str | None:
-    if env.get(OAUTH_TOKEN):
-        return f"{OAUTH_TOKEN} in the run's environment"
+def _credentials_path(env: Mapping[str, str]) -> Path:
     configured = env.get("CLAUDE_CONFIG_DIR") or ""
     home = env.get("HOME") or os.path.expanduser("~")
     directory = Path(configured) if os.path.isabs(configured) else Path(home) / ".claude"
-    if (directory / CREDENTIALS_FILE).is_file():
-        return str(directory / CREDENTIALS_FILE)
+    return directory / CREDENTIALS_FILE
+
+
+def dead_login(path: Path, now: float | None = None) -> str | None:
+    try:
+        oauth = json.loads(path.read_text(encoding="utf-8")).get("claudeAiOauth")
+    except (OSError, ValueError, AttributeError):
+        return None
+    if not isinstance(oauth, dict) or oauth.get("refreshToken"):
+        return None
+    expires = oauth.get("expiresAt")
+    if isinstance(expires, bool) or not isinstance(expires, int | float):
+        return None
+    if expires / 1000.0 > (time.time() if now is None else now):
+        return None
+    return f"{path} holds an access token that expired and no refresh token"
+
+
+def subscription_login(env: Mapping[str, str], *, keychain: Callable[[], bool] | None = None) -> str | None:
+    if env.get(OAUTH_TOKEN):
+        return f"{OAUTH_TOKEN} in the run's environment"
+    path = _credentials_path(env)
+    if path.is_file() and dead_login(path) is None:
+        return str(path)
     if (keychain or _keychain_item)():
         return f"the keychain item {KEYCHAIN_ITEM}"
     return None
@@ -162,12 +182,18 @@ def subscription_login(env: Mapping[str, str], *, keychain: Callable[[], bool] |
 def curator_login_refusal(context: RunContext, *, keychain: Callable[[], bool] | None = None) -> str | None:
     if not curator_run(context) or subscription_login(context.env, keychain=keychain) is not None:
         return None
+    dead = dead_login(_credentials_path(context.env))
+    fallback = (
+        f"and this machine's login is dead: {dead}"
+        if dead
+        else f"and this machine has no login to fall back on (no {CREDENTIALS_FILE} in Claude Code's configuration "
+        f"directory, no keychain item {KEYCHAIN_ITEM})"
+    )
     return (
         "a run of the Curator on Claude Code uses the Claude subscription login alone, never ANTHROPIC_API_KEY (plan "
         f"decision 14), and has none: the hub leased it no {OAUTH_TOKEN}, because no account of the charter's owner for "
         "it was free (each is busy, cooling down, paused or limited, or none is set up: the run's events say which), "
-        f"and this machine has no login to fall back on (no {CREDENTIALS_FILE} in Claude Code's configuration "
-        f"directory, no keychain item {KEYCHAIN_ITEM}). Free or add an account for {OAUTH_TOKEN} (a secret made by "
+        f"{fallback}. Free or add an account for {OAUTH_TOKEN} (a secret made by "
         "`claude setup-token`), or sign Claude Code in with the subscription on the worker"
     )
 
