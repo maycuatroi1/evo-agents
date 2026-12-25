@@ -6324,8 +6324,10 @@ probes the ready route, with a `start_period` of 300 s for the start and the war
 marked unhealthy while it still answers from its cache. Point uptime monitoring at `/v1/health`.
 
 **Logs.** The api and the worker write JSON lines to stderr. The api writes one access line per request, with its
-id and without the query string, and one line per MCP tool call with its name and outcome but not its arguments.
-Tokens, worker pairing codes, DSN passwords, S3 keys and presigned signatures are masked before a line is written.
+id, the name of the route that took it (`route`, null when none did) and without the query string, and one line per
+MCP tool call with its name and outcome but not its arguments.
+Tokens, worker pairing codes, DSN passwords, S3 keys and presigned signatures are masked before a line is written, and
+so is everything after the plugin's id in a webhook's path, where its secret can be: `/v1/hooks/<plugin>/***`.
 With `EVO_HUB_LOG_DIR` set, the api, worker, worker-kg, deliver and plugins services write the same lines to files
 under `<dir>/<service>/` as well, one file per process (`<host>-<pid>-<time>.log`), so the lines of a container
 outlive it on the volume. A file ends at 64 MB or at the end of its UTC day; each service keeps 14 days of files and

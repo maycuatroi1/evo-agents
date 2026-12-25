@@ -53,6 +53,14 @@ _PATTERNS = (
     ),
 )
 
+_SLASH = r"(?:\\?/|%2[Ff])"
+_HOOK_PATHS_PAST_PLUGIN = (
+    re.compile(r"(?P<head>\A(?:[A-Z]+ |https?://[^/]+)?/+v1/+hooks/+(?:[^/]+/+)?).+", re.S),
+    re.compile(
+        rf"(?P<head>{_SLASH}v1{_SLASH}+hooks{_SLASH}+(?:[^\s\"'<>\\/%]+{_SLASH}+)?)(?:\\/|[^\s\"'<>\\])+",
+    ),
+)
+
 QUIET_LOGGERS = {
     "alembic.runtime.plugins": logging.WARNING,
     # httpx logs every outbound URL, query string included, at INFO.
@@ -121,16 +129,22 @@ def scrub(text: str) -> str:
     return text
 
 
+def scrub_log(text: str) -> str:
+    for pattern in _HOOK_PATHS_PAST_PLUGIN:
+        text = pattern.sub(r"\g<head>" + MASK, text)
+    return scrub(text)
+
+
 def scrub_data(value):
     if isinstance(value, str):
-        return scrub(value)
+        return scrub_log(value)
     if isinstance(value, bool | int | float) or value is None:
         return value
     if isinstance(value, dict):
         return {str(k): scrub_data(v) for k, v in value.items()}
     if isinstance(value, list | tuple | set | frozenset):
         return [scrub_data(v) for v in value]
-    return scrub(str(value))
+    return scrub_log(str(value))
 
 
 def dsn_password(dsn: str) -> str | None:
@@ -172,15 +186,15 @@ class JsonFormatter(logging.Formatter):
             "ts": datetime.fromtimestamp(record.created, UTC).isoformat(timespec="milliseconds"),
             "level": record.levelname.lower(),
             "logger": record.name,
-            "msg": scrub(record.getMessage()),
+            "msg": scrub_log(record.getMessage()),
         }
         for key, value in record.__dict__.items():
             if key not in _RECORD_ATTRS and not key.startswith("_") and key not in entry:
                 entry[key] = scrub_data(value)
         if record.exc_info:
-            entry["exc"] = scrub(self.formatException(record.exc_info))
+            entry["exc"] = scrub_log(self.formatException(record.exc_info))
         if record.stack_info:
-            entry["stack"] = scrub(self.formatStack(record.stack_info))
+            entry["stack"] = scrub_log(self.formatStack(record.stack_info))
         return json.dumps(entry, ensure_ascii=False, default=str)
 
 

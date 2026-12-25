@@ -105,6 +105,7 @@ class RequestContext:
                 extra={
                     "method": scope["method"],
                     "path": scope["path"],
+                    "route": errors.route_name(scope),
                     "status": status,
                     "duration_ms": round((time.perf_counter() - started) * 1000, 1),
                     "request_id": request_id,

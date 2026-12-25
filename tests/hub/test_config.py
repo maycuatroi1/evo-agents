@@ -675,6 +675,13 @@ def test_sentry_gets_no_request_body_query_string_or_pairing_code(monkeypatch, t
     assert sent["request"] == {"url": "https://hub.test/v1/worker/join", "method": "POST"}
     assert sent["message"] == "join failed for ***"
     assert kwargs["before_breadcrumb"]({"message": "code ABCD-EF12"}, {}) == {"message": "code ***"}
+    prefix = "https://hub.test/v1/hooks/lumen-relay/"
+    hook = {"request": {"url": f"{prefix}webhook/hook secret-9", "method": "POST"}}
+    assert kwargs["before_send"](hook, {})["request"]["url"] == f"{prefix}***"
+    for url in (f"{prefix}webhook/hook-secret-9", quote(f"{prefix}webhook/hook-secret-9", safe="")):
+        for told in (f"set-webhook url={url} failed", json.dumps({"url": url}).replace("/", "\\/") + " failed"):
+            sent = kwargs["before_send"]({"message": told}, {})["message"]
+            assert "hook-secret-9" not in sent and "lumen-relay" in sent and "***" in sent and "failed" in sent
 
 
 def test_load_dsn_prefers_the_flag():

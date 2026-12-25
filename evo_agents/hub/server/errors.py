@@ -74,12 +74,21 @@ async def validation_error(request: Request, exc: RequestValidationError) -> JSO
     return error_response(request, 422, "the request does not match the API", detail=detail)
 
 
+def route_name(scope) -> str | None:
+    return getattr(scope.get("route"), "name", None)
+
+
 async def internal_error(request: Request, exc: Exception) -> JSONResponse:
     request_id = getattr(request.state, "request_id", None)
     log.error(
         "unhandled error",
         exc_info=exc,
-        extra={"method": request.method, "path": request.url.path, "request_id": request_id},
+        extra={
+            "method": request.method,
+            "path": request.url.path,
+            "route": route_name(request.scope),
+            "request_id": request_id,
+        },
     )
     return error_response(request, 500, "internal server error; quote the request_id when reporting it")
 
