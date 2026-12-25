@@ -177,3 +177,87 @@ def test_points_line_reaches_a_pipe_after_the_scope_line_and_before_pytest(repo)
     scope = next(i for i, line in enumerate(lines) if "test files against main" in line)
     points = next(i for i, line in enumerate(lines) if "comparison points" in line and head in line)
     assert scope < points < lines.index("pytest output")
+
+
+SCRIPT_TESTS = {"alpha": "tests/test_alpha.py", "beta": "tests/test_beta.py"}
+
+
+@pytest.fixture
+def scripts(repo):
+    (repo / "scripts").mkdir()
+    for name, test in SCRIPT_TESTS.items():
+        (repo / "scripts" / f"{name}.py").write_text("", encoding="utf-8")
+        (repo / test).write_text(f"import {name}\n", encoding="utf-8")
+    (repo / "scripts" / "gamma.py").write_text("", encoding="utf-8")
+    (repo / "tests" / "test_other.py").write_text("import json\nTEXT = 'import gamma'\n", encoding="utf-8")
+    (repo / "tests" / "test_from.py").write_text("from alpha import run\n", encoding="utf-8")
+    run_git(repo, "add", "-A")
+    run_git(repo, "commit", "-q", "-m", "base")
+    run_git(repo, "checkout", "-q", "-b", "topic")
+    return repo
+
+
+def chosen(base: str = "main") -> list[str]:
+    return [t for t in drift_check.selection(base)[0] if t not in drift_check.GLOBAL_TESTS]
+
+
+def touch(repo: Path, name: str) -> None:
+    (repo / "scripts" / f"{name}.py").write_text("# changed\n", encoding="utf-8")
+
+
+def test_changed_script_selects_the_tests_importing_it(scripts):
+    touch(scripts, "alpha")
+    assert chosen() == ["tests/test_alpha.py", "tests/test_from.py"]
+
+
+def test_two_scripts_select_both_sets_without_duplicates(scripts):
+    touch(scripts, "alpha")
+    touch(scripts, "beta")
+    assert chosen() == ["tests/test_alpha.py", "tests/test_beta.py", "tests/test_from.py"]
+
+
+def test_test_already_selected_appears_once(scripts):
+    touch(scripts, "alpha")
+    (scripts / "tests" / "test_alpha.py").write_text("import alpha\n# changed\n", encoding="utf-8")
+    assert chosen().count("tests/test_alpha.py") == 1
+
+
+def test_unrelated_script_selects_no_test(scripts):
+    touch(scripts, "gamma")
+    assert chosen() == []
+
+
+def test_deleted_script_selects_the_tests_importing_it(scripts):
+    (scripts / "scripts" / "beta.py").unlink()
+    assert chosen() == ["tests/test_beta.py"]
+
+
+def test_script_selection_keeps_the_package_selection(scripts):
+    package = scripts / "evo_agents"
+    package.mkdir()
+    (package / "thing.py").write_text("", encoding="utf-8")
+    (scripts / "tests" / "test_thing.py").write_text("import evo_agents.thing\n", encoding="utf-8")
+    run_git(scripts, "add", "-A")
+    run_git(scripts, "commit", "-q", "-m", "thing")
+    (package / "thing.py").write_text("# changed\n", encoding="utf-8")
+    touch(scripts, "beta")
+    assert chosen() == ["tests/test_beta.py", "tests/test_thing.py"]
+
+
+def test_base_read_error_falls_back_to_the_global_tests(scripts, capsys):
+    touch(scripts, "alpha")
+    assert drift_check.main(["--base", "no-such-ref"]) == 0
+    captured = capsys.readouterr()
+    assert "running the global tests only" in captured.err
+    assert f"{len(drift_check.GLOBAL_TESTS)} test files against" in captured.out
+
+
+def test_skip_report_stays_scoped_to_the_changed_tests(scripts, monkeypatch):
+    touch(scripts, "alpha")
+    scoped = []
+    real = drift_check.drift_skips.summarize_changed
+    monkeypatch.setattr(
+        drift_check.drift_skips, "summarize_changed", lambda report, own: scoped.append(own) or real(report, own)
+    )
+    assert drift_check.main(["--base", "main"]) == 0
+    assert scoped == [set()]

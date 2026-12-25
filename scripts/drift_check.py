@@ -97,6 +97,25 @@ def imports_of(path: Path) -> list[tuple[str, str | None, int]]:
     return found
 
 
+def script_of(path: str) -> str | None:
+    parts = Path(path).parts
+    return Path(path).stem if len(parts) == 2 and parts[0] == "scripts" and path.endswith(".py") else None
+
+
+def script_imports_of(path: Path) -> set[str]:
+    found: set[str] = set()
+    for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+        if isinstance(node, ast.Import):
+            found |= {a.name for a in node.names}
+        elif isinstance(node, ast.ImportFrom) and node.level == 0 and node.module:
+            found.add(node.module)
+    return found
+
+
+def script_importers(scripts: set[str]) -> list[str]:
+    return [path.relative_to(ROOT).as_posix() for path in test_files() if scripts & script_imports_of(path)]
+
+
 def test_files() -> list[Path]:
     return sorted(p for p in TESTS.rglob("test_*.py") if "fixtures" not in p.relative_to(TESTS).parts)
 
@@ -121,7 +140,7 @@ def changed_tests(files: list[str]) -> list[str]:
 def selection(base: str, origin: str | None = None) -> tuple[list[str], list[str]]:
     files = changed_files(base, origin)
     modules = {m for f in files if (m := module_of(f))}
-    chosen = [*GLOBAL_TESTS, *changed_tests(files)]
+    chosen = [*GLOBAL_TESTS, *changed_tests(files), *script_importers({s for f in files if (s := script_of(f))})]
     for module, tests in sorted(importers(modules).items()):
         if len(tests) > WIDE_IMPORTERS:
             print(f"drift_check: {module} is wide ({len(tests)} test files import it); the release tag runs them")
