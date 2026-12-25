@@ -158,6 +158,22 @@ def test_an_invalid_checkpoint_that_cannot_be_removed_is_a_cache_miss(tmp_path, 
     assert checkpoint.load("rows") is None and checkpoint.loaded == []
 
 
+def test_a_checkpoint_that_cannot_be_checked_for_a_file_is_a_cache_miss(tmp_path, monkeypatch):
+    Checkpoint(tmp_path, "sha256:a").save("rows", {"rows": Rows("graph")})
+    monkeypatch.setattr(Path, "is_file", _denied())
+    checkpoint = Checkpoint(tmp_path, "sha256:a")
+    assert checkpoint.load("rows") is None and checkpoint.loaded == []
+
+
+def test_a_checkpoint_error_that_is_not_a_file_error_is_raised(tmp_path, monkeypatch):
+    def broken(self, *args, **kwargs):
+        raise RuntimeError("not a file error")
+
+    monkeypatch.setattr(Path, "is_file", broken)
+    with pytest.raises(RuntimeError, match="not a file error"):
+        Checkpoint(tmp_path, "sha256:a").load("rows")
+
+
 def test_a_pipeline_error_is_raised_whatever_the_checkpoint_does(fake_project, monkeypatch):
     project, fake = fake_project
     fake.set(items=[doc("guide", "# Guide\n\nHow the app works.\n")])

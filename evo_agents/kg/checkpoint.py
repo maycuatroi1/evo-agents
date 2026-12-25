@@ -45,9 +45,9 @@ class Checkpoint:
 
     def load(self, name: str) -> dict | None:
         path = self._path(name)
-        if not path.is_file():
-            return None
         try:
+            if not path.is_file():
+                return None
             with gzip.open(path, "rb") as handle:
                 if pickle.load(handle) != (FORMAT, self.key):
                     raise ValueError("another build's checkpoint")
