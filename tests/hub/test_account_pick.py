@@ -17,6 +17,7 @@ from evo_agents.hub.server.credentials.service.access_check import POOL_ONLY, PO
 from evo_agents.hub.tables import core as tables
 from tests.hub import pg
 
+VAR_NAME = "CLAUDE_CODE_OAUTH_TOKEN"
 needs_pg = pytest.mark.skipif(not pg.DSN, reason=pg.SKIP_REASON)
 if pg.DSN:
     from tests.hub.live import sql
@@ -315,3 +316,53 @@ def test_access_check_asks_what_dispatch_asks_and_tells_an_agent_with_no_pool_wh
     )
     refused = check(client, hub["other"], env_var=VAR)
     assert refused.status_code == 403 and "writer role" in refused.json()["message"]
+
+
+def test_with_no_account_ready_the_choice_names_each_account_it_skipped_and_why():
+    from evo_agents.hub.server.accounts.models.choice import NEW_ACCOUNT
+
+    later = datetime.now(UTC) + timedelta(hours=1)
+
+    def secret(secret_id: int, share_id: int | None = None):
+        return SimpleNamespace(id=secret_id, name=f"claude-{secret_id}", on_worker=False, share_id=share_id)
+
+    states = {
+        1: replace(NEW_ACCOUNT, paused=True),
+        2: replace(NEW_ACCOUNT, weight=0),
+        3: replace(NEW_ACCOUNT, cooling_until=later),
+        4: replace(NEW_ACCOUNT, cooling_until=later, disabled=True),
+    }
+    secrets = [secret(4), secret(1), secret(2), secret(3, share_id=9)]
+    context = ({**DEFAULT_POLICY, "strategy": "weighted-round-robin"}, False)
+    found = choice._decide(VAR_NAME, secrets, states, None, set(), context)
+    assert found.secret is None
+    assert found.note == (
+        f"no account for {VAR_NAME} is ready, the run gets none: secret 1 is paused; secret 2 has weight 0; "
+        f"secret 3, lent by another member, cools down until {later.isoformat()}; secret 4 is disabled"
+    )
+
+
+def test_an_account_whose_cooldown_ended_is_picked_and_one_still_cooling_is_the_fallback():
+    from evo_agents.hub.server.accounts.models.choice import NEW_ACCOUNT
+
+    later = datetime.now(UTC) + timedelta(hours=1)
+    secrets = [SimpleNamespace(id=i, name=f"claude-{i}", on_worker=False, share_id=None) for i in (1, 2)]
+    context = (dict(DEFAULT_POLICY), False)
+    ended = {1: replace(NEW_ACCOUNT, paused=True), 2: NEW_ACCOUNT}
+    assert choice._decide(VAR_NAME, secrets, ended, None, set(), context).secret.id == 2
+    cooling = {1: replace(NEW_ACCOUNT, paused=True), 2: replace(NEW_ACCOUNT, cooling_until=later)}
+    found = choice._decide(VAR_NAME, secrets, cooling, None, set(), context)
+    assert (found.secret.id, found.how) == (2, "cooling")
+    assert choice._decide(VAR_NAME, [], {}, None, set(), context).note == (
+        f"no account for {VAR_NAME} is ready, the run gets none"
+    )
+
+
+def test_an_account_the_charter_leaves_out_is_named_by_its_state():
+    from evo_agents.hub.server.accounts.models.choice import NEW_ACCOUNT
+
+    later = datetime.now(UTC) + timedelta(hours=1)
+    assert choice._state_word(replace(NEW_ACCOUNT, cooling_until=later, disabled=True)) == "disabled"
+    assert choice._state_word(replace(NEW_ACCOUNT, paused=True)) == "paused"
+    assert choice._state_word(replace(NEW_ACCOUNT, cooling_until=later)) == "cooling down"
+    assert choice._state_word(NEW_ACCOUNT) == "ready"
