@@ -10,11 +10,12 @@ from sqlalchemy import and_, case, delete, exists, func, insert, literal_column,
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import hub_events, machines, triage_rules
+from evo_agents.hub import decision_asks, hub_events, machines, triage_rules
 from evo_agents.hub.account_providers import MODEL_ENV_VARS
 from evo_agents.hub.credentials.core import PROVIDER_KIND
 from evo_agents.hub.gateway_runs import GATEWAY_RUNTIMES, PICK_PREFIX
 from evo_agents.hub.machines import LOGGED_IN
+from evo_agents.hub.runs.core import WAIT_DECISION_CATEGORY
 from evo_agents.hub.system import spec as system_spec
 from evo_agents.hub.tables import core as tables
 
@@ -114,7 +115,7 @@ async def cause_of(conn: AsyncConnection, event: hub_events.HubEvent, project_id
         return Cause(kind, cause, subject, run_id=run_id, worker_id=payload.get("worker_id"))
     if kind == hub_events.DECISION_OPENED:
         run_id = payload.get("run_id")
-        if await person_drives(conn, run_id):
+        if await person_drives(conn, run_id) or not await orchestrator_acts(conn, payload.get("decision_id")):
             return None
         plan_id = await _plan_of(conn, run_id)
         subject = f"plan:{plan_id}" if plan_id else f"user:{payload.get('asked_of')}"
@@ -179,6 +180,21 @@ async def ops_run(conn: AsyncConnection, run_id) -> bool:
         .limit(1)
     )
     return await conn.scalar(query) is not None
+
+
+async def orchestrator_acts(conn: AsyncConnection, decision_id) -> bool:
+    if not isinstance(decision_id, int):
+        return True
+    d = tables.decisions
+    query = select(d.c.state, d.c.category, d.c.owner_only, d.c.credential_request).where(d.c.id == decision_id)
+    row = (await conn.execute(query)).first()
+    if row is None:
+        return True
+    if row.state != "open":
+        return False
+    return row.category == WAIT_DECISION_CATEGORY or decision_asks.for_orchestrator(
+        row.owner_only, row.credential_request
+    )
 
 
 async def person_drives(conn: AsyncConnection, run_id) -> bool:
@@ -406,7 +422,26 @@ async def _recovered(conn: AsyncConnection, batch_id: int) -> int:
         .values(state="handled", handled_by="recovered", handled_at=func.now())
         .where(i.c.batch_id == batch_id, i.c.state == "pending", i.c.kind == hub_events.RUN_ENDED, back)
     )
-    return (done.rowcount or 0) + await _leased_since(conn, batch_id)
+    return (done.rowcount or 0) + await _leased_since(conn, batch_id) + await _answered(conn, batch_id)
+
+
+async def _answered(conn: AsyncConnection, batch_id: int) -> int:
+    i, d = tables.ops_items, tables.decisions
+    settled = exists().where(d.c.id == i.c.decision_id, d.c.state != "open")
+    done = await conn.execute(
+        update(i)
+        .values(state="handled", handled_by="answered", handled_at=func.now())
+        .where(i.c.batch_id == batch_id, i.c.state == "pending", i.c.kind == hub_events.DECISION_OPENED, settled)
+    )
+    return done.rowcount or 0
+
+
+async def settle_ready(conn: AsyncConnection, batch_id: int) -> bool:
+    b, i = tables.ops_batches, tables.ops_items
+    await _answered(conn, batch_id)
+    left = select(func.count()).where(i.c.batch_id == batch_id, i.c.state == "pending").scalar_subquery()
+    emptied = update(b).values(state="empty").where(b.c.id == batch_id, b.c.state == "ready", left == 0)
+    return bool((await conn.execute(emptied)).rowcount)
 
 
 async def _leased_since(conn: AsyncConnection, batch_id: int) -> int:
@@ -558,6 +593,8 @@ __all__ = [
     "health_causes",
     "holds_decisions",
     "idle_logins",
+    "orchestrator_acts",
+    "settle_ready",
     "lease_runtimes",
     "leasable_runtimes",
     "leased_runtimes",

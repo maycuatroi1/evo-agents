@@ -1098,7 +1098,10 @@ environment, else the plan; a worker's `disk_low` alone keys by its machine, `ho
 one machine share its drive); a batch closes `debounce_minutes` after it opened or once it holds `max_items`, and one
 whose items tier 0 all handled closes empty, with no run. A `decision.opened` of a run a person drives (a local
 session, or a run in `interactive` mode) is no item: the person asked answers it live, and the hub tells them as it
-tells any decision. `evo-agents hub system ops show|pause|resume|batches SLUG
+tells any decision. Nor is a decision the Orchestrator cannot act on (one that is no decision of reach, credential
+request or wait: a scope, product or money question is the owner's alone, and the owner is told at once), nor one
+already answered when the pass reads its event; an item whose decision is answered before its batch closes is
+handled (`answered`), so a batch left with none closes empty, with no thread. `evo-agents hub system ops show|pause|resume|batches SLUG
 --project P` reads the ops of a system and its batches; pausing (admin) holds closed batches, and the queue still
 gathers. A `decision.opened` with a `run_id` takes the cause `asked` and its run in its key
 (`decision.opened|asked|<subject>|run:<id>`) whatever its category, so the questions one run asks at once are one batch,
