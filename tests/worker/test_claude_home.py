@@ -237,7 +237,9 @@ def test_own_home_agent_without_a_login_fails_before_it_starts_with_cause_creden
     with pytest.raises(RunFailed) as failed:
         asyncio.run(own.prepare_home(own.context("go", None)))
     assert failed.value.fields["cause"] == "credentials"
-    assert "no login to give it" in str(failed.value)
+    assert "no account of the owner for it was free" in str(failed.value) and "no login to fall back on" in str(
+        failed.value
+    )
     assert own.run.note[-1][1] == {"cause": "credentials"}
 
 
