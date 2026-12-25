@@ -18,6 +18,7 @@ ITEMS_SHOWN = 30
 STEPS_SHOWN = 10
 DIAGNOSIS_CHARS = 300
 KEY = "ops:batch:{id}"
+WAITS_SLOT, WAITS_ACCOUNT = "slot", "account"
 ACTIONS_LINE = (
     "Act with `evo-agents worker ops rerun|redeliver|answer-wait|answer-decision|curator-resume|read|finding|priority|"
     "plan-dispatch` (on the hub runtime, the tool ops_action), give work to an agent with `evo-agents worker triage "
@@ -139,6 +140,16 @@ def stalled_line(row, trace) -> str:
 def queued_line(row, ahead: str) -> str:
     agent = f", @{row.handle}" if row.handle else ""
     node = "any node of its pool" if row.worker_id is None else f"node #{row.worker_id} ({row.worker or 'gone'})"
+    if row.cause == WAITS_ACCOUNT:
+        what = (
+            f"run #{row.run_id} (chat{agent}) {row.run_state or 'gone'} for an account of its agent's account pool, "
+            f"not for a slot of {node}: no account it may take is ready (paused, cooling down, or the one picked by "
+            f"hand is), priority {row.priority or runs.DEFAULT_PRIORITY}"
+        )
+        return (
+            f"- {row.kind}, cause {row.cause}: {what}. Next: `evo-agents hub account-pool list`, then resume or add "
+            "an account; a priority does not move it"
+        )
     what = (
         f"run #{row.run_id} (chat{agent}) {row.run_state or 'gone'} for a slot of {node}, {ahead} runs ahead of it, "
         f"priority {row.priority or runs.DEFAULT_PRIORITY}"
