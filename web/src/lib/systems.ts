@@ -12,16 +12,20 @@ export type TraceOut = Schemas["TraceOut"];
 export type TraceSpan = Schemas["SpanOut"];
 
 export const SCHEMA = "evo-agent-system/1";
-export const NODE_KINDS = ["entry", "agent", "kg", "curator", "orchestrator"] as const;
+export const NODE_KINDS = ["entry", "agent", "kg", "curator", "orchestrator", "service"] as const;
 export type NodeKind = (typeof NODE_KINDS)[number];
 export const PINNED_KINDS: readonly NodeKind[] = ["agent", "orchestrator"];
 export const SINGLE_KINDS: readonly NodeKind[] = ["entry", "curator", "orchestrator"];
+export const SERVICES = ["app", "feed", "schedule"] as const;
+export type Service = (typeof SERVICES)[number];
 export const EDGE_ENDS = {
   interacts: [["entry", "agent"], ["agent"]],
   uses_kg: [["agent"], ["kg"]],
   optimizes: [["curator"], ["agent", "kg"]],
   orchestrates: [["orchestrator"], ["agent"]],
   escalates: [["agent"], ["orchestrator"]],
+  feeds: [["service"], ["service", "agent"]],
+  delivers: [["agent"], ["service"]],
 } as const satisfies Record<string, readonly [readonly NodeKind[], readonly NodeKind[]]>;
 export type EdgeKind = keyof typeof EDGE_ENDS;
 export const EDGE_KINDS = Object.keys(EDGE_ENDS) as EdgeKind[];
@@ -43,6 +47,8 @@ export type SpecNode = {
   profile?: string;
   version?: number | null;
   graph?: string;
+  service?: Service;
+  detail?: string;
 };
 export type SpecEdge = { from: string; to: string; kind: EdgeKind; description: string };
 export const UNLIMITED_RUNS = 0;
@@ -83,6 +89,8 @@ export function specOf(raw: unknown): Spec {
       if (typeof node.profile === "string") out.profile = node.profile;
       if (typeof node.version === "number") out.version = node.version;
       if (typeof node.graph === "string") out.graph = node.graph;
+      if ((SERVICES as readonly string[]).includes(String(node.service))) out.service = node.service as Service;
+      if (typeof node.detail === "string" && node.detail) out.detail = node.detail;
       return out;
     }),
     edges: edges.map((edge) => ({
@@ -108,6 +116,7 @@ export function specBody(spec: Spec): Record<string, unknown> {
       position: { x: Math.round(node.position.x), y: Math.round(node.position.y) },
       ...(PINNED_KINDS.includes(node.kind) ? { profile: node.profile ?? "", ...(node.version ? { version: node.version } : {}) } : {}),
       ...(node.kind === "kg" ? { graph: node.graph ?? "default" } : {}),
+      ...(node.kind === "service" ? { service: node.service ?? "app", ...(node.detail?.trim() ? { detail: node.detail.trim() } : {}) } : {}),
     })),
     edges: spec.edges.map((edge) => ({ from: edge.from, to: edge.to, kind: edge.kind, description: edge.description.trim() })),
   };

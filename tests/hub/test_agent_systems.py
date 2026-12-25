@@ -25,6 +25,7 @@ SPEC = {
         {"id": "docs", "kind": "kg", "graph": "docs"},
         {"id": "curator", "kind": "curator"},
         {"id": "lead", "kind": "orchestrator", "profile": "lumen-lead"},
+        {"id": "mail", "kind": "service", "service": "feed", "label": "Mailbox", "detail": "every 5 minutes"},
     ],
     "edges": [
         {"from": "in", "to": "triage", "kind": "interacts", "description": "every question"},
@@ -33,6 +34,8 @@ SPEC = {
         {"from": "curator", "to": "docs", "kind": "optimizes", "description": ""},
         {"from": "lead", "to": "billing", "kind": "orchestrates", "description": ""},
         {"from": "billing", "to": "lead", "kind": "escalates", "description": "refunds over 100 USD"},
+        {"from": "mail", "to": "triage", "kind": "feeds", "description": "each new mail"},
+        {"from": "billing", "to": "mail", "kind": "delivers", "description": "the reply"},
     ],
 }
 PROFILES = {
@@ -83,6 +86,11 @@ def test_an_edge_whose_ends_do_not_fit_its_kind_is_an_error_on_that_edge(edge):
     assert errors_of(with_edge(edge)) == [(f"edges[{len(SPEC['edges'])}]", None, len(SPEC["edges"]))]
 
 
+def test_a_service_is_an_app_a_feed_or_a_schedule():
+    spec = {**SPEC, "nodes": [*SPEC["nodes"][:6], {**SPEC["nodes"][6], "service": "robot"}]}
+    assert errors_of(spec) == [("nodes[6].service", "mail", None)]
+
+
 def test_a_system_has_exactly_one_entry():
     without = {**SPEC, "nodes": SPEC["nodes"][1:], "edges": SPEC["edges"][1:]}
     assert ("nodes", None, None) in errors_of(without)
@@ -98,14 +106,14 @@ def test_a_second_curator_an_unknown_key_and_a_dangling_edge_are_errors_on_their
         "edges": [*SPEC["edges"], {"from": "triage", "to": "nowhere", "kind": "interacts"}],
     }
     assert sorted(errors_of(spec), key=str) == sorted(
-        [("colour", None, None), ("nodes[6].shape", "c2", None), ("nodes", "c2", None), ("edges[6].to", None, 6)],
+        [("colour", None, None), ("nodes[7].shape", "c2", None), ("nodes", "c2", None), ("edges[8].to", None, 8)],
         key=str,
     )
 
 
 def test_the_entry_interacts_with_one_agent_and_none_is_a_warning():
     two = with_edge({"from": "in", "to": "billing", "kind": "interacts"})
-    assert errors_of(two) == [("edges[6]", None, 6)]
+    assert errors_of(two) == [("edges[8]", None, 8)]
     alone = {**SPEC, "edges": SPEC["edges"][1:]}
     assert errors_of(alone) == []
     assert [(p.level, p.node) for p in problems_of(alone)] == [("warning", "in")]
@@ -367,8 +375,8 @@ def test_a_spec_with_errors_is_422_with_its_problems_and_nothing_is_written(clie
     bad = with_edge({"from": "docs", "to": "triage", "kind": "uses_kg"})
     refused = client.put(systems_path(hub, "support"), json={"spec": bad}, headers=hub["owner"])
     assert refused.status_code == 422
-    assert [(p["path"], p["edge"]) for p in refused.json()["detail"]] == [("edges[6]", 6)]
-    missing = {**SPEC, "nodes": [*SPEC["nodes"][:5], {**SPEC["nodes"][5], "profile": "lumen-nobody"}]}
+    assert [(p["path"], p["edge"]) for p in refused.json()["detail"]] == [("edges[8]", 8)]
+    missing = {**SPEC, "nodes": [*SPEC["nodes"][:5], {**SPEC["nodes"][5], "profile": "lumen-nobody"}, SPEC["nodes"][6]]}
     refused = client.put(systems_path(hub, "support"), json={"spec": missing}, headers=hub["owner"])
     assert refused.status_code == 422 and refused.json()["detail"][0]["node"] == "lead"
     assert client.get(systems_path(hub), headers=hub["owner"]).json() == []

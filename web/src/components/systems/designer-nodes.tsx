@@ -1,13 +1,13 @@
 "use client";
 
 import { Handle, type Node, type NodeProps, Position } from "@xyflow/react";
-import { ArrowUpCircle, Bot, CircleAlert, createLucideIcon, type LucideIcon, MessageCircle, MoonStar, Network, TriangleAlert } from "lucide-react";
+import { AppWindow, ArrowUpCircle, Bot, CalendarClock, CircleAlert, createLucideIcon, type LucideIcon, MessageCircle, MoonStar, Network, Rss, TriangleAlert } from "lucide-react";
 import { useTranslations } from "next-intl";
 import type { ReactNode } from "react";
 
 import { AgentAvatar } from "@/components/data/agent-avatar";
 import type { Agent } from "@/lib/agents";
-import type { EdgeKind, NodeKind, SpecNode, SystemProblem } from "@/lib/systems";
+import type { EdgeKind, NodeKind, Service, SpecNode, SystemProblem } from "@/lib/systems";
 import type { NodeState } from "@/lib/systems-observe";
 import type { Ghost } from "@/lib/system-diff";
 import { NODE_SIZE, ROUND_KINDS } from "@/lib/systems-layout";
@@ -24,7 +24,8 @@ export const KnowledgeGraph = createLucideIcon("knowledge-graph", [
   ["path", { d: "M6.5 6h11", key: "left-right" }],
 ]);
 
-export const KIND_ICONS: Record<NodeKind, LucideIcon> = { entry: MessageCircle, agent: Bot, kg: KnowledgeGraph, curator: MoonStar, orchestrator: Network };
+export const KIND_ICONS: Record<NodeKind, LucideIcon> = { entry: MessageCircle, agent: Bot, kg: KnowledgeGraph, curator: MoonStar, orchestrator: Network, service: AppWindow };
+const SERVICE_ICONS: Record<Service, LucideIcon> = { app: AppWindow, feed: Rss, schedule: CalendarClock };
 
 export type NodeFace = Pick<Agent, "name" | "handle" | "color" | "icon_url">;
 
@@ -135,7 +136,9 @@ function Detail({ data, className }: { data: SystemNodeData; className?: string 
         ? node.version
           ? t("pinned", { handle: node.profile, version: node.version })
           : `@${node.profile}`
-        : t(`kindHint.${node.kind}`);
+        : node.kind === "service"
+          ? (node.detail ?? t(`services.${node.service ?? "app"}`))
+          : t(`kindHint.${node.kind}`);
   return (
     <span className={cn("flex min-w-0 max-w-full items-center gap-1.5", className)}>
       <span className={cn("truncate font-mono text-[11px]", missing ? "text-danger" : "text-muted-foreground")}>{missing ? t("missing") : detail}</span>
@@ -162,7 +165,7 @@ function Detail({ data, className }: { data: SystemNodeData; className?: string 
 
 function Words({ data, centred, withState }: { data: SystemNodeData; centred: boolean; withState: boolean }) {
   const t = useTranslations("systems.designer");
-  const { title, observed, ghost = null } = data;
+  const { node, title, observed, ghost = null } = data;
   return (
     <>
       <span className={cn("max-w-full truncate text-[13px] leading-snug font-medium text-foreground", ghost === "removed" && "line-through")} title={title}>
@@ -172,7 +175,7 @@ function Words({ data, centred, withState }: { data: SystemNodeData; centred: bo
         <>
           {withState ? <NodeStateBadge state={observed.state} /> : null}
           <span className="max-w-full truncate text-[11px] text-muted-foreground tabular-nums" data-testid="system-node-numbers">
-            {observed.ghost ? t("notInDesign") : observed.numbers}
+            {observed.ghost ? t("notInDesign") : node.kind === "service" ? (node.detail ?? t(`services.${node.service ?? "app"}`)) : observed.numbers}
           </span>
         </>
       ) : (
@@ -241,6 +244,22 @@ function GraphShape({ data }: { data: SystemNodeData }) {
   );
 }
 
+function ServiceShape({ data }: { data: SystemNodeData }) {
+  const { node, observed, level } = data;
+  const Icon = SERVICE_ICONS[node.service ?? "app"];
+  return (
+    <div className={cn("flex size-full items-center gap-2.5 rounded-md border bg-card px-2.5", shapeLook(data))}>
+      <span className="grid size-8 shrink-0 place-items-center rounded-md bg-chart-2/12 text-chart-2" aria-hidden="true">
+        <Icon className="size-[18px]" />
+      </span>
+      <span className="flex min-w-0 flex-1 flex-col">
+        <Words data={data} centred={false} withState={false} />
+      </span>
+      {level && !observed ? <ProblemMark level={level} /> : null}
+    </div>
+  );
+}
+
 function EntryShape({ data }: { data: SystemNodeData }) {
   const { observed, level } = data;
   return (
@@ -279,6 +298,7 @@ const SHAPES: Record<NodeKind, (props: { data: SystemNodeData }) => ReactNode> =
   kg: GraphShape,
   entry: EntryShape,
   curator: CuratorShape,
+  service: ServiceShape,
 };
 
 export function SystemNode({ data }: NodeProps<SystemFlowNode>) {

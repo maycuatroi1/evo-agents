@@ -14,6 +14,8 @@ import {
   MAX_LABEL_CHARS,
   outdated,
   PINNED_KINDS,
+  type Service,
+  SERVICES,
   type SpecEdge,
   type SpecNode,
   type SystemProblem,
@@ -57,6 +59,29 @@ function LabelField({ node, disabled, onCommit }: { node: SpecNode; disabled: bo
   );
 }
 
+function ServiceFields({ node, disabled, onChange }: { node: SpecNode; disabled: boolean; onChange: (patch: Partial<SpecNode>) => void }) {
+  const t = useTranslations("systems.designer");
+  const [detail, setDetail] = useState(node.detail ?? "");
+  return (
+    <>
+      <label className="flex flex-col gap-1.5 text-sm font-medium">
+        {t("service")}
+        <NativeSelect value={node.service ?? "app"} onChange={(event) => onChange({ service: event.target.value as Service })} disabled={disabled} className="w-full" data-testid="system-node-service">
+          {SERVICES.map((service) => (
+            <NativeSelectOption key={service} value={service}>
+              {t(`services.${service}`)}
+            </NativeSelectOption>
+          ))}
+        </NativeSelect>
+      </label>
+      <label className="flex flex-col gap-1.5 text-sm font-medium">
+        {t("detail")}
+        <Input value={detail} maxLength={MAX_LABEL_CHARS} onChange={(event) => setDetail(event.target.value)} onBlur={() => onChange({ detail: detail.trim() || undefined })} disabled={disabled} data-testid="system-node-detail" />
+      </label>
+    </>
+  );
+}
+
 export function NodePanel({ project, node, problems, designer, canChange, slots, onAddGraph }: Props) {
   const t = useTranslations("systems.designer");
   const { spec, change, select, pin, latest } = designer;
@@ -94,6 +119,7 @@ export function NodePanel({ project, node, problems, designer, canChange, slots,
       </div>
       <ProblemList problems={problems} />
       <LabelField key={node.id} node={node} disabled={!canChange} onCommit={(label) => (label === (node.label ?? "") ? undefined : change(withNode(spec, node.id, { label: label || undefined })))} />
+      {node.kind === "service" ? <ServiceFields key={`service-${node.id}`} node={node} disabled={!canChange} onChange={(patch) => change(withNode(spec, node.id, patch))} /> : null}
 
       {PINNED_KINDS.includes(node.kind) ? (
         <section className="flex flex-col gap-2 rounded-md border bg-surface-sunken p-3" aria-label={t("pin")} data-testid="system-node-pin">
