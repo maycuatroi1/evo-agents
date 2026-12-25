@@ -4801,6 +4801,18 @@ and `not_queued`; `--json` keeps the error as recorded. A build whose worker was
 being stopped (its stall found later) records none. The worker-kg log says the same in the `stages` of its lines
 `kg build succeeded`, `kg build failed` and `kg build stopped with the worker`.
 
+**A build that takes over a stopped one.** The work of each unit (map, link, the entities step) is memoized in the
+worker's cache as it goes, and two stage results are kept there too, under `checkpoints/` of the project's cache
+directory: the pipeline's graph once `graph/assemble` ended, and the rows once `graph/rows` ended. Each is keyed by the
+build's inputs: the corpus state, the inputs `kg build` compares to skip an unchanged corpus (code versions, knowledge,
+ontology, cursors), the project's knowledge settings, the head graph, the entity answers and maps, the names of the
+entity keys and the entities flags. A build with the same key, such as the waiting build that takes over one whose
+worker stopped or was killed with no new run pushed in between, reads them instead of running those stages again
+(`graph/checkpoint` counts the seconds of writing them, and its coverage lists `checkpoints_reused`), and runs the
+rest: clusters and review after the pipeline's checkpoint, the passes and the record after the rows'. A build whose
+inputs differ reads neither and deletes them; a build that succeeds deletes them. A code change that changes what a
+stage gives raises the version `kg build` compares, as it does for an unchanged corpus.
+
 **The state of a source.** At ingest the hub reads from each run's log what a sync needs of it and keeps it in
 `kg_ingests` (schema 0252): the run's status (`ok` or `failed`, from its `run_end`), lineage and epoch, start and end
 times, and the cursor of its last state message. A run whose `run_end` does not say when it ended (`finished_at`, which

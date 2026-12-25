@@ -1762,6 +1762,99 @@ def test_a_build_the_worker_stops_records_the_stage_it_was_in(hub, tmp_path, mon
     assert "record" not in stopped["stages"]["seconds"]
 
 
+class WorkerKilled(BaseException):
+    pass
+
+
+class StopInPass:
+    name = "stop"
+
+    def __init__(self, building, stopped_build):
+        self.building, self.stopped_build = building, stopped_build
+
+    def apply(self, passed, inputs):
+        self.building.set()
+        self.stopped_build.wait(60)
+        raise WorkerKilled
+
+
+@pytest.mark.parametrize("killed_in", ["graph/review", "passes"])
+def test_the_build_that_takes_over_a_stopped_one_reuses_what_it_finished(hub, tmp_path, monkeypatch, killed_in):
+    from evo_agents.hub.db import open_pool
+    from evo_agents.hub.jobs import JobQueue
+    from evo_agents.hub.kg.build.build import run_build
+    from evo_agents.hub.kg.build.queue import STOPPED
+    from evo_agents.hub.kg.store.rows import GraphStore
+
+    laptop = Machine(tmp_path, "laptop")
+    laptop.sync("docs", doc("guide", "How the app works, see setup."), doc("setup", "Run it."))
+    assert push(hub, laptop).ok
+    run_jobs(hub.db, hub.s3, hub.worker_dir)
+    clean = latest(hub)
+    assert clean["status"] == "succeeded", clean["error"]
+
+    async def no_head(self):
+        return None
+
+    monkeypatch.setattr(GraphStore, "head", no_head)
+    building, stopped_build = threading.Event(), threading.Event()
+    if killed_in == "passes":
+        monkeypatch.setattr(hub_kg_build, "ROW_PASSES", (StopInPass(building, stopped_build), *hub_kg_build.ROW_PASSES))
+    else:
+        original_review = kg_build_module.add_review
+
+        def review_until_killed(*args, **kwargs):
+            building.set()
+            stopped_build.wait(60)
+            raise WorkerKilled
+
+        monkeypatch.setattr(kg_build_module, "add_review", review_until_killed)
+
+    async def kill_during_the_build():
+        config = make_config(hub.db, hub.worker_dir, hub.s3)
+        pool = await open_pool(config)
+        store = BlobStore.from_config(config)
+        try:
+            job_queue = await JobQueue.open(pool)
+            context = HubContext(config, pool, store, config.data_dir)
+            task = asyncio.ensure_future(run_build(context, PROJECT, None, None, job_queue._manager))
+            assert await asyncio.to_thread(building.wait, 60)
+            task.cancel()
+            with pytest.raises(asyncio.CancelledError):
+                await task
+        finally:
+            stopped_build.set()
+            await pool.close()
+            store.close()
+
+    asyncio.run(kill_during_the_build())
+    killed, waiting = build_rows(hub)[1], build_rows(hub)[0]
+    assert (killed["status"], killed["error"], killed["stages"]["ended_in"]) == ("failed", STOPPED, killed_in)
+    assert waiting["status"] == "queued"
+    if killed_in == "passes":
+        monkeypatch.setattr(hub_kg_build, "ROW_PASSES", hub_kg_build.ROW_PASSES[1:])
+    else:
+        monkeypatch.setattr(kg_build_module, "add_review", original_review)
+    mapped = []
+    original_map = kg_build_module.map_items
+
+    def counted_map(*args, **kwargs):
+        mapped.append(1)
+        return original_map(*args, **kwargs)
+
+    monkeypatch.setattr(kg_build_module, "map_items", counted_map)
+    run_jobs(hub.db, hub.s3, hub.worker_dir)
+    took_over = latest(hub)
+    assert took_over["id"] == waiting["id"] and took_over["status"] == "succeeded", took_over["error"]
+    assert mapped == []
+    assert took_over["content_hash"] == clean["content_hash"]
+    if killed_in == "passes":
+        assert "graph/review" not in took_over["stages"]["seconds"]
+    else:
+        assert "graph/review" in took_over["stages"]["seconds"]
+    assert not (worker_project(hub.worker_dir, PROJECT).root / hub_kg_build.CHECKPOINTS).exists()
+
+
 def test_a_build_whose_entities_step_stopped_at_its_ceiling_queues_the_next(hub, tmp_path, monkeypatch):
     from evo_agents.hub.db import open_pool
     from evo_agents.hub.jobs import JobQueue

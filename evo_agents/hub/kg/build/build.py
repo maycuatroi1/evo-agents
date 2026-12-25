@@ -51,8 +51,10 @@ from evo_agents.hub.kg.store.rows import GraphStore
 from evo_agents.hub.kg.store.source_state import fill_run_facts
 from evo_agents.hub.tables import core as tables
 from evo_agents.kg import health as graph_health
+from evo_agents.kg import protocol as kg_protocol
 from evo_agents.kg import settings
 from evo_agents.kg import strategy as kg_strategy
+from evo_agents.kg.checkpoint import Checkpoint
 from evo_agents.kg.corpus import Corpus
 from evo_agents.kg.graph import rows as graph_rows
 from evo_agents.kg.project import Project, load_project_at
@@ -67,6 +69,8 @@ log = logging.getLogger(__name__)
 ARTIFACT_KIND = "kg-graph"
 ERROR_CHARS = 2000
 HARNESS_YAML = "name: {name}\nknowledge_file: knowledge.yaml\nrepos: []\n"
+CHECKPOINTS = "checkpoints"
+ROWS = "rows"
 
 
 class BuildFailure(Exception):
@@ -227,6 +231,7 @@ def build_graph(
     project: Project,
     *,
     previous: StoreRows | None = None,
+    checkpoint: Checkpoint | None = None,
     entity_inbox: dict | None = None,
     entity_outbox: list | None = None,
     entity_keys: dict | None = None,
@@ -249,6 +254,7 @@ def build_graph(
         entity_inbox=entity_inbox,
         entity_keys=entity_keys,
         offline_entities=offline_entities,
+        checkpoint=checkpoint,
     )
     if not report.ok or rows is None:
         shown = "; ".join(report.errors[:5])
@@ -332,9 +338,36 @@ class BuildInputs:
         )
 
 
+def build_checkpoint(project: Project, inputs: BuildInputs) -> Checkpoint | None:
+    from evo_agents.kg.build import build_inputs
+
+    corpus = project.corpus()
+    try:
+        state, built_from = corpus.state_digest(), build_inputs(project, corpus)
+    finally:
+        corpus.close()
+    if built_from is None:
+        return None
+    previous = inputs.previous
+    key = {
+        "state": state,
+        "inputs": built_from,
+        "tuning": inputs.tuning.overrides() if inputs.tuning is not None else None,
+        "previous": previous.content_hash if previous is not None else None,
+        "answers": sorted(inputs.answers),
+        "maps": sorted(inputs.maps),
+        "keys": sorted(inputs.keys or {}),
+        "key_from": inputs.key_from,
+        "offline_entities": inputs.entities_offline,
+        "extract_entities": inputs.extract_entities,
+    }
+    return Checkpoint(project.root / CHECKPOINTS, kg_protocol.sha256(kg_protocol.canonical_json(key)))
+
+
 class HubBuild:
     def __init__(self, store: BlobStore, data_dir: Path, project: str, inputs: BuildInputs) -> None:
         self.store, self.data_dir, self.project, self.inputs = store, data_dir, project, inputs
+        self.checkpoint: Checkpoint | None = None
 
     def in_cache(self) -> Built:
         give_back()
@@ -357,17 +390,27 @@ class HubBuild:
         inbox = kg_entity_relay.read_answers(store, inputs.answers) if inputs.answers else {}
         outbox: list[dict] = []
         previous = inputs.previous
+        self.checkpoint = checkpoint = build_checkpoint(project, inputs)
         with stage("graph"):
-            rows, report = build_graph(
-                project,
-                previous=previous,
-                entity_inbox=inbox,
-                entity_outbox=outbox,
-                entity_keys=inputs.keys,
-                whole=inputs.whole,
-                offline_entities=inputs.entities_offline,
-                extract_entities=inputs.extract_entities,
-            )
+            held = checkpoint.load(ROWS) if checkpoint is not None else None
+            if held is not None:
+                rows, report = held["rows"], held["report"]
+                outbox.extend(held["outbox"])
+            else:
+                rows, report = build_graph(
+                    project,
+                    previous=previous,
+                    entity_inbox=inbox,
+                    entity_outbox=outbox,
+                    entity_keys=inputs.keys,
+                    whole=inputs.whole,
+                    offline_entities=inputs.entities_offline,
+                    extract_entities=inputs.extract_entities,
+                    checkpoint=checkpoint,
+                )
+                if checkpoint is not None and not report.skipped:
+                    with stage("checkpoint"):
+                        checkpoint.save(ROWS, {"rows": rows, "report": report, "outbox": outbox})
         give_back()
         requests = kg_entity_relay.write_requests(project.root, outbox) if not report.skipped else None
         passed = Passed(rows, str(rows.summary["content_hash"]))
@@ -389,6 +432,8 @@ class HubBuild:
         entities_coverage = coverage.get("entities")
         if inputs.key_from is not None and isinstance(entities_coverage, dict):
             entities_coverage["key_from"] = inputs.key_from
+        if checkpoint is not None and checkpoint.loaded:
+            coverage["checkpoints_reused"] = list(checkpoint.loaded)
         return Built(
             passed.rows,
             passed.content_hash,
@@ -438,6 +483,8 @@ class HubBuild:
             await after_build(Kept(engine, conn, project_id, self.project, build_id, built), in_record=True)
         await fill_run_facts(engine, kg_home_dir(self.data_dir) / self.project / "log", project_id)
         await after_build(Kept(engine, None, project_id, self.project, build_id, built), in_record=False)
+        if self.checkpoint is not None:
+            await asyncio.to_thread(self.checkpoint.clear)
 
 
 def _corpus_items(project: Project) -> list:

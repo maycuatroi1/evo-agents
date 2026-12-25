@@ -625,7 +625,9 @@ the ready gate, so one mechanism, not two, decides when an api takes traffic, an
 
 What it does not cover: a client whose own timeout is shorter than the gap fails on its side (Cloudflare closes a
 proxied request at 100 s); a websocket or a stream open on the old api is closed, and the web terminal and a
-worker's stream connect again; a build longer than the grace starts over.
+worker's stream connect again; a build longer than the grace is taken over by the project's waiting build, which
+reuses the stages it finished when no new run came in between (docs/hub.md, section Memories, skills and knowledge
+graphs) and runs the rest.
 
 Measure a deploy with `scripts/deploy_probe.py`, started before it: it probes `/v1/health/live` and an authenticated
 read route every second and prints the 5xx, connection errors, lost claims and switch time as JSON.
