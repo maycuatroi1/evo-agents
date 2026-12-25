@@ -7,8 +7,12 @@ from tests.hub import pg
 if not pg.DSN:
     pytest.skip(pg.SKIP_REASON, allow_module_level=True)
 
+from sqlalchemy import update
+
 from evo_agents.hub import hub_events
 from evo_agents.hub.runs import core as runs
+from evo_agents.hub.tables import core as tables
+from tests.hub.live import sql
 from tests.hub.test_chat_runs import app_key, chat_worker, claim, client, hub, moved  # noqa: F401
 from tests.hub.test_credentials_api import config, install  # noqa: F401
 from tests.hub.test_decisions import decision
@@ -60,4 +64,19 @@ def test_a_chat_run_asked_for_no_plan_step_waits_on_no_merge(client, hub, github
     fixer, run_id = step_run(client, hub, github, [])
     response = ask_pull(client, fixer, run_id)
     assert response.status_code == 422 and "asked for no plan step '1'" in response.text
+    assert github.pull_of(MINE, "evo-agents", f"chat/{run_id}") is None
+
+
+def test_a_chat_run_without_the_repo_entry_waits_on_no_merge(client, hub, github):
+    fixer, run_id = step_run(client, hub, github, [step_ref(1)])
+    response = ask_pull(client, fixer, run_id, repo="other")
+    assert response.status_code == 422 and "no repo other" in response.text
+    assert github.pull_of(MINE, "evo-agents", f"chat/{run_id}") is None
+
+
+def test_a_chat_run_whose_entry_has_no_branch_waits_on_no_merge(client, hub, github):
+    fixer, run_id = step_run(client, hub, github, [step_ref(1)])
+    sql(client.db, update(tables.runs).where(tables.runs.c.id == run_id).values(repos=[{"repo": "evo-agents"}]))
+    response = ask_pull(client, fixer, run_id)
+    assert response.status_code == 422 and "no branch of its own" in response.text
     assert github.pull_of(MINE, "evo-agents", f"chat/{run_id}") is None

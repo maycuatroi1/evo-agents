@@ -49,10 +49,12 @@ async def _step_run(conn, row, run_id: int, key: str):
 
 async def _branch_of(conn, row, repo: str) -> tuple[str, tuple[str, str], str | None]:
     entry = next((item for item in runs.work_repos(row.repos) if item.get("repo") == repo), None)
-    if entry is None and row.kind != "chat":
+    if entry is None:
         raise HTTPException(422, f"the run has no repo {repo} it may write")
-    branch = entry.get("branch") if entry else None
+    branch = entry.get("branch")
     if not isinstance(branch, str) or not branch:
+        if row.kind == "chat":
+            raise HTTPException(422, f"chat run has no branch of its own in {repo}: it waits on no other branch")
         branch = merge_gate.plan_branch(await queue.plan_body(conn, row.project_id, row.plan_id), repo)
     if not branch:
         raise HTTPException(422, f"the plan names no branch of {repo}")
