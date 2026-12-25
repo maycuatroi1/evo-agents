@@ -54,19 +54,19 @@ class Checkpoint:
                 parts = _read_parts(handle)
         except UNREADABLE as exc:
             log.info("kg checkpoint not reused", extra={"checkpoint": name, "reason": f"{type(exc).__name__}: {exc}"})
-            path.unlink(missing_ok=True)
+            _discard(path)
             return None
         self.loaded.append(name)
         log.info("kg checkpoint reused", extra={"checkpoint": name})
         return parts
 
     def save(self, name: str, parts: dict) -> None:
-        self.root.mkdir(parents=True, exist_ok=True)
         path = self._path(name)
-        for stale in self.root.glob(f".{path.name}.*.tmp"):
-            stale.unlink(missing_ok=True)
         tmp = path.with_name(f".{path.name}.{uuid.uuid4().hex}.tmp")
         try:
+            self.root.mkdir(parents=True, exist_ok=True)
+            for stale in self.root.glob(f".{path.name}.*.tmp"):
+                stale.unlink(missing_ok=True)
             with gzip.open(tmp, "wb", compresslevel=LEVEL) as handle:
                 writer = pickle.Pickler(handle, pickle.HIGHEST_PROTOCOL)
                 writer.dump((FORMAT, self.key))
@@ -75,10 +75,17 @@ class Checkpoint:
         except Exception as exc:  # noqa: BLE001
             log.warning("kg checkpoint not kept", extra={"checkpoint": name, "error": f"{type(exc).__name__}: {exc}"})
         finally:
-            tmp.unlink(missing_ok=True)
+            _discard(tmp)
 
     def clear(self) -> None:
         shutil.rmtree(self.root, ignore_errors=True)
+
+
+def _discard(path: Path) -> None:
+    try:
+        path.unlink(missing_ok=True)
+    except OSError as exc:
+        log.warning("kg checkpoint file not removed", extra={"path": path.name, "error": f"{type(exc).__name__}: {exc}"})
 
 
 def _dump(writer: pickle.Pickler, value) -> None:

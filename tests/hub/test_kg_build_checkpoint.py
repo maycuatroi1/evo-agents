@@ -1,5 +1,7 @@
+import errno
 import sys
 import threading
+from pathlib import Path
 from dataclasses import dataclass, field
 
 import pytest
@@ -118,3 +120,53 @@ def test_the_key_of_a_checkpoint_follows_every_input_of_the_graph(fake_project):
         kg_build.BuildInputs(1, project.name, {}, [], keys={"ENTITY_KEY": "never in the key"}),
     ):
         assert kg_build.build_checkpoint(project, changed).key != key
+
+
+def _denied():
+    def fail(self, *args, **kwargs):
+        raise OSError(errno.EACCES, "denied")
+
+    return fail
+
+
+def test_a_checkpoint_directory_that_cannot_be_made_does_not_fail_the_save(tmp_path, monkeypatch):
+    def full(self, *args, **kwargs):
+        raise OSError(errno.ENOSPC, "no space left")
+
+    monkeypatch.setattr(Path, "mkdir", full)
+    Checkpoint(tmp_path / "cache", "sha256:a").save("rows", {"rows": Rows("graph")})
+    assert not (tmp_path / "cache").exists()
+
+
+def test_a_stale_temp_file_that_cannot_be_removed_does_not_fail_the_save(tmp_path, monkeypatch):
+    (tmp_path / f".rows{kg_checkpoint.SUFFIX}.old.tmp").write_bytes(b"x")
+    monkeypatch.setattr(Path, "unlink", _denied())
+    Checkpoint(tmp_path, "sha256:a").save("rows", {"rows": Rows("graph")})
+    monkeypatch.undo()
+    assert Checkpoint(tmp_path, "sha256:a").load("rows") is None
+
+
+def test_a_failed_write_whose_cleanup_is_denied_does_not_fail_the_save(tmp_path, monkeypatch):
+    monkeypatch.setattr(Path, "unlink", _denied())
+    Checkpoint(tmp_path, "sha256:a").save("rows", {"rows": Rows("graph"), "lock": threading.Lock()})
+
+
+def test_an_invalid_checkpoint_that_cannot_be_removed_is_a_cache_miss(tmp_path, monkeypatch):
+    (tmp_path / f"rows{kg_checkpoint.SUFFIX}").write_bytes(b"not gzip")
+    monkeypatch.setattr(Path, "unlink", _denied())
+    checkpoint = Checkpoint(tmp_path, "sha256:a")
+    assert checkpoint.load("rows") is None and checkpoint.loaded == []
+
+
+def test_a_pipeline_error_is_raised_whatever_the_checkpoint_does(fake_project, monkeypatch):
+    project, fake = fake_project
+    fake.set(items=[doc("guide", "# Guide\n\nHow the app works.\n")])
+    assert all(r.ok for r in sync_project(project))
+    checkpoint = kg_build.build_checkpoint(project, kg_build.BuildInputs(1, project.name, {}, []))
+
+    def broken(*args, **kwargs):
+        raise RuntimeError("pipeline failed")
+
+    monkeypatch.setattr(kg_build_module, "run_pipeline", broken)
+    with pytest.raises(RuntimeError, match="pipeline failed"):
+        kg_build.build_graph(project, checkpoint=checkpoint)
