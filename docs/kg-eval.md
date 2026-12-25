@@ -43,6 +43,14 @@ One JSON object a line:
 A question needs at least one answer, and each entry of `files` and `nodes` is one answer; the files of `lines` are answer files too. Other keys are left for
 whoever wrote the set. A bad line stops the command before anything runs; the error names the bad lines, the first 20 of them.
 
+In a worker run the hub answers the run's session for the run's project alone (`EVO_RUN_PROJECT`), so when
+`kg_search` or `kg_context` is among the methods, a question is asked only when its project (its own, else
+`--project`, else the run's) is the run's. The others are left out of every method, grep too, so the methods compare on
+the same questions; the table's last line and `--json` (`settings.left_out`: `question_project` for questions naming
+another project, `default_project` for those whose `--project` is another) count them without naming them. When no
+question is left, or the run does not say its project, the command fails with status 2 instead of scoring. Grep alone,
+and a session outside a run, ask every question in its own project as before.
+
 The first line may be a header instead of a question, `{"set": "evo-agents", "version": 3}`: the set's name and
 version, which the report names below the table and in `--json` (`settings.set`, `settings.version`).
 
