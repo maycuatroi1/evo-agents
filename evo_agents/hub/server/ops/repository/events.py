@@ -52,6 +52,7 @@ async def decision_opened(
     category: str,
     run_id: int,
     asked_of: int | None,
+    held: bool,
 ) -> int | None:
     if project_id is None:
         return None
@@ -61,6 +62,7 @@ async def decision_opened(
         "category": category,
         "run_id": run_id,
         "asked_of": asked_of,
+        "held": held,
     }
     return await hub_events.record(conn, hub_events.DECISION_OPENED, project_id, payload)
 

@@ -147,7 +147,8 @@ async def store_decision(
     decision_id = await repository.insert_decision(conn, values)
     await link_decision(conn, run_id, decision_id, body.output_ids)
     if wake is None and not quiet and rule is None and primary is None and precedent is None:
-        if not await _held_for_ops(conn, row.project_id, run_id, body):
+        held = await _held_for_ops(conn, row.project_id, run_id, body)
+        if not held:
             await _notify_asked(conn, row, run_id, decision_id, key, body, asked)
         await ops_events.decision_opened(
             conn,
@@ -156,6 +157,7 @@ async def store_decision(
             category=body.category,
             run_id=run_id,
             asked_of=asked,
+            held=held,
         )
     shown = f"decision #{decision_id} asked ({body.category}): {NOTIFIER.one_line(body.question)}"
     said = {"id": decision_id, "category": body.category, "step": key}

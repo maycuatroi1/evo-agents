@@ -309,6 +309,17 @@ def a_local_run(client, db) -> int:
     return client.portal.call(made)
 
 
+def test_a_decision_the_owner_was_told_at_once_is_no_item_and_a_held_one_is(client, hub, hub_db):
+    system(hub_db, {"enabled": True})
+    run_pass(client)
+    for decision_id, held in ((1, False), (2, True)):
+        asked = {"decision_id": decision_id, "category": "scope", "run_id": 341, "asked_of": 1, "held": held}
+        record(client, hub_db, hub_events.DECISION_OPENED, **asked)
+    assert run_pass(client)["queued"] == 1
+    i = tables.ops_items
+    assert sql(hub_db, select(i.c.decision_id)) == [(2,)]
+
+
 def test_a_decision_of_a_session_the_owner_drives_is_no_item(client, hub, hub_db):
     system(hub_db, {"enabled": True})
     run_pass(client)

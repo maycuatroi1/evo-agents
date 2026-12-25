@@ -236,6 +236,7 @@ def test_ops_events_tell_of_a_decision_asked_a_run_parked_failed_and_lost_with_i
         "category": "architecture",
         "run_id": run["id"],
         "asked_of": owner,
+        "held": False,
     }
     assert parked == {"v": 1, "run_id": run["id"], "run_kind": "plan", "state": "parked", "worker_id": worker["id"]}
     assert failed == {

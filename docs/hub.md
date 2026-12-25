@@ -1095,7 +1095,9 @@ environment, else the plan; a worker's `disk_low` alone keys by its machine, `ho
 one machine share its drive); a batch closes `debounce_minutes` after it opened or once it holds `max_items`, and one
 whose items tier 0 all handled closes empty, with no run. A `decision.opened` of a run a person drives (a local
 session, or a run in `interactive` mode) is no item: the person asked answers it live, and the hub tells them as it
-tells any decision. `evo-agents hub system ops show|pause|resume|batches SLUG
+tells any decision. Nor is one the hub told its owner at once (its payload's `held` is false: any reason but reach,
+and no credential request, see Decisions of reach): the Orchestrator can answer none of them, so its batch would page
+it for a question the owner already has. `evo-agents hub system ops show|pause|resume|batches SLUG
 --project P` reads the ops of a system and its batches; pausing (admin) holds closed batches, and the queue still
 gathers. A `decision.opened` with a `run_id` takes the cause `asked` and its run in its key
 (`decision.opened|asked|<subject>|run:<id>`) whatever its category, so the questions one run asks at once are one batch,
@@ -1154,7 +1156,8 @@ item waits in a batch. The Orchestrator does the step with the owner's rights wh
 reverses it as it does the autopilot's. What it cannot do goes into its one `triage ask-owner` of the batch, and the
 hub then notifies the owner of each held decision still open; the same happens when the batch settles. A decision of
 another reason never waits for the Orchestrator (`answer-decision` refuses it, 409), nor does a decision of an ops
-run, nor any decision of a project whose ops are off or paused: the owner is notified at once, as before.
+run, nor any decision of a project whose ops are off or paused: the owner is notified at once, as before, and the
+decision is no item of the ops queue.
 
 Cap, breaker and digest. `limits.ops_daily_usd` caps what the runs of the ops threads spend in 24 hours. At the cap
 the hub opens no thread: the batch stays `ready`, and the project's owner gets one `ops_cap` notice a day. When the
@@ -1562,8 +1565,8 @@ deleted), with no backfill. Going back drops them.
 The hub writes five kinds into a project's `hub_events` (`evo_agents/hub/server/ops/repository/events.py`, plan hub-steward), each in the
 transaction that made what it tells of: `run.ended` when a run of the project comes to be failed or lost
 (`run_id`, `run_kind`, `state`, `failure_cause`, `worker_id`), `run.parked` when one is parked, `decision.opened` when
-a run asks a person a decision (`decision_id`, `category`, `run_id`, `asked_of`; a run that only waits, and a quiet
-credential request, write none), `curator.paused` when the circuit breaker pauses the night shift (`reason`,
+a run asks a person a decision (`decision_id`, `category`, `run_id`, `asked_of`, `held`, true when the ops queue
+holds its notice to the owner; a run that only waits, and a quiet credential request, write none), `curator.paused` when the circuit breaker pauses the night shift (`reason`,
 `cause_class`, `schedule_ids`, `run_ids`, `reverts`), and `worker.health` when the health a worker's heartbeat reports
 changes state (`worker_id`, `disk` low under the reserve its daemon says, 20 GB free when it says none, and ok again
 only over the reserve and its headroom, the `headroom_gb` it says or else the larger of 5 GB and a quarter of the
