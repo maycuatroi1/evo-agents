@@ -101,7 +101,9 @@ export function nodeStates(spec: Spec, spans: readonly TraceSpan[], now: number)
     if (spec.nodes.find((node) => node.id === crossing.to)?.kind === "kg" && litAt(crossing, now)) out.set(crossing.to, "working");
   }
   const entry = spec.nodes.find((node) => node.kind === "entry");
-  if (entry && runs.some((span) => span.status === "running")) out.set(entry.id, "working");
+  const services = new Set(spec.nodes.filter((node) => node.kind === "service").map((node) => node.id));
+  const live = runs.filter((span) => span.status === "running");
+  if (entry && live.length && !live.every((span) => span.from_node && services.has(span.from_node))) out.set(entry.id, "working");
   return out;
 }
 

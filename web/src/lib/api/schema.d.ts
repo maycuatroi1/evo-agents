@@ -54677,6 +54677,11 @@ export interface components {
              * @description a branch of origin each worktree of the run starts from instead of the repo's default branch, unless its item of repos names a base of its own, which the draft pull request of each branch it pushes goes into; the run fails when a repo's origin lacks it
              */
             base?: string | null;
+            /**
+             * Follows
+             * @description the task run of the project this one goes on from: the run joins its trace in the agent system
+             */
+            follows?: number | null;
         };
         /**
          * TaskInput

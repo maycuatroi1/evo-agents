@@ -17,7 +17,9 @@ function changed(saved: SpecNode, proposed: SpecNode): boolean {
     (saved.label ?? "") !== (proposed.label ?? "") ||
     (saved.profile ?? "") !== (proposed.profile ?? "") ||
     (saved.version ?? null) !== (proposed.version ?? null) ||
-    (saved.graph ?? "") !== (proposed.graph ?? "")
+    (saved.graph ?? "") !== (proposed.graph ?? "") ||
+    (saved.service ?? "") !== (proposed.service ?? "") ||
+    (saved.detail ?? "") !== (proposed.detail ?? "")
   );
 }
 

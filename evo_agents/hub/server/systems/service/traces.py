@@ -131,7 +131,12 @@ def pinned_version(spec: dict, handle: str) -> int | None:
 
 
 async def _open(
-    conn: AsyncConnection, held: SystemRef, chat_id: int | None, message_id: int | None, user_id: int
+    conn: AsyncConnection,
+    held: SystemRef,
+    chat_id: int | None,
+    message_id: int | None,
+    user_id: int,
+    title: str | None = None,
 ) -> int:
     values = {
         "project_id": held.project_id,
@@ -141,6 +146,7 @@ async def _open(
         "chat_id": chat_id,
         "message_id": message_id,
         "opened_by": user_id,
+        "title": title,
     }
     return await rows.open_trace(conn, values)
 
@@ -229,6 +235,41 @@ async def join(conn: AsyncConnection, run_id: int, *, previous_id: int | None = 
 
         await orchestrator.check_loop(conn, run_id)
     return trace_id
+
+
+async def join_task(conn: AsyncConnection, run_id: int, user_id: int, title: str, follows: int | None = None) -> None:
+    row = await rows.run_row(conn, run_id)
+    if row is None:
+        return
+    before = await _span_of(conn, follows)
+    if before is not None:
+        held = await _trace_system(conn, before.trace_id)
+        node = system_context.node_of(held.spec, row.handle)
+        trace_id, parent, from_node = before.trace_id, before.id, before.node
+        off = not system_context.on_design(held.spec, from_node, node)
+    else:
+        found = await system_for(conn, row.project_id, row.profile_id, row.handle, None)
+        from_node = None if found is None else system_context.feeder_node(found.spec, row.handle)
+        if found is None or from_node is None:
+            return
+        held, node, parent, off = found, system_context.node_of(found.spec, row.handle), None, False
+        trace_id = await _open(conn, held, None, None, user_id, title)
+    values = {
+        "trace_id": trace_id,
+        "parent_id": parent,
+        "run_id": run_id,
+        "project_id": row.project_id,
+        "name": system_context.INVOKE,
+        "agent": row.handle,
+        "node": node or system_context.external_node(row.handle),
+        "from_node": from_node,
+        "runtime": row.runtime,
+        "status": "running",
+        "off_design": off,
+        "attributes": {"gen_ai.operation.name": system_context.INVOKE, "gen_ai.agent.name": row.handle},
+    }
+    await rows.add_span(conn, values)
+    await touch(conn, trace_id)
 
 
 async def mark_reason(conn: AsyncConnection, run_id: int, reason: str | None) -> None:

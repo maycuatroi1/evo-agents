@@ -4657,21 +4657,25 @@
         "agent": "A profile of the project, pinned to a version.",
         "kg": "A knowledge graph the agents read.",
         "curator": "Reviews the agents and graphs and proposes changes.",
-        "orchestrator": "Takes what an agent escalates and directs the agents."
+        "orchestrator": "Takes what an agent escalates and directs the agents.",
+        "service": "Code outside the agents: a crawler, a schedule, an app."
       },
       "kinds": {
         "entry": "Entry",
         "agent": "Agent",
         "kg": "Knowledge graph",
         "curator": "Curator",
-        "orchestrator": "Orchestrator"
+        "orchestrator": "Orchestrator",
+        "service": "Service"
       },
       "edgeKinds": {
         "interacts": "Talks to",
         "uses_kg": "Reads",
         "optimizes": "Optimizes",
         "orchestrates": "Orchestrates",
-        "escalates": "Escalates to"
+        "escalates": "Escalates to",
+        "feeds": "Feeds",
+        "delivers": "Delivers to"
       },
       "hasErrors": "Has errors",
       "hasWarnings": "Has warnings",
@@ -4726,7 +4730,9 @@
         "uses_kg": "The agent searches this graph.",
         "optimizes": "The curator reviews and proposes changes to it.",
         "orchestrates": "The orchestrator directs this agent.",
-        "escalates": "The agent hands what it cannot finish to the orchestrator."
+        "escalates": "The agent hands what it cannot finish to the orchestrator.",
+        "feeds": "The service starts the agent or hands on what it collected.",
+        "delivers": "The agent gives its result to the service."
       },
       "reverse": "Reverse",
       "removeEdge": "Remove edge",
@@ -4740,7 +4746,14 @@
       "notInDesign": "Not in the design",
       "offDesignEdge": "Off design",
       "showOptimizes": "Draw the Curator's lines",
-      "optimizedBadge": "The Curator optimizes it"
+      "optimizedBadge": "The Curator optimizes it",
+      "services": {
+        "app": "App",
+        "feed": "Feed",
+        "schedule": "Schedule"
+      },
+      "service": "Service",
+      "detail": "Detail"
     },
     "add": {
       "existing": "Profile",
