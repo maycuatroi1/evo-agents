@@ -16,6 +16,8 @@ export const EDGE_LOOK: Record<EdgeKind, { colour: string; dash?: string }> = {
   escalates: { colour: "var(--chart-4)", dash: "1.5 4" },
   uses_kg: { colour: "var(--chart-3)", dash: "6 4" },
   optimizes: { colour: "var(--neutral-solid)", dash: "2 4" },
+  feeds: { colour: "var(--chart-2)" },
+  delivers: { colour: "var(--chart-2)", dash: "6 4" },
 };
 
 export type SystemEdgeData = {

@@ -4657,21 +4657,25 @@
         "agent": "Một hồ sơ của dự án, ghim vào một phiên bản.",
         "kg": "Knowledge graph mà các agent đọc.",
         "curator": "Xem xét agent và graph rồi đề xuất thay đổi.",
-        "orchestrator": "Nhận việc agent chuyển lên và điều phối các agent."
+        "orchestrator": "Nhận việc agent chuyển lên và điều phối các agent.",
+        "service": "Mã chạy ngoài agent: thu dữ liệu, lịch chạy, ứng dụng."
       },
       "kinds": {
         "entry": "Lối vào",
         "agent": "Agent",
         "kg": "Knowledge graph",
         "curator": "Curator",
-        "orchestrator": "Orchestrator"
+        "orchestrator": "Orchestrator",
+        "service": "Dịch vụ"
       },
       "edgeKinds": {
         "interacts": "Trao đổi với",
         "uses_kg": "Đọc",
         "optimizes": "Tối ưu",
         "orchestrates": "Điều phối",
-        "escalates": "Chuyển lên"
+        "escalates": "Chuyển lên",
+        "feeds": "Cấp việc",
+        "delivers": "Giao kết quả"
       },
       "hasErrors": "Có lỗi",
       "hasWarnings": "Có cảnh báo",
@@ -4726,7 +4730,9 @@
         "uses_kg": "Agent tìm trong graph này.",
         "optimizes": "Curator xem xét và đề xuất thay đổi cho nó.",
         "orchestrates": "Orchestrator điều phối agent này.",
-        "escalates": "Agent chuyển việc không làm xong lên orchestrator."
+        "escalates": "Agent chuyển việc không làm xong lên orchestrator.",
+        "feeds": "Dịch vụ khởi động agent hoặc chuyển dữ liệu đã thu.",
+        "delivers": "Agent giao kết quả cho dịch vụ."
       },
       "reverse": "Đảo chiều",
       "removeEdge": "Xoá cạnh",
@@ -4740,7 +4746,14 @@
       "notInDesign": "Không có trong thiết kế",
       "offDesignEdge": "Ngoài thiết kế",
       "showOptimizes": "Vẽ các đường của Curator",
-      "optimizedBadge": "Curator tối ưu nút này"
+      "optimizedBadge": "Curator tối ưu nút này",
+      "services": {
+        "app": "Ứng dụng",
+        "feed": "Nguồn tin",
+        "schedule": "Lịch chạy"
+      },
+      "service": "Dịch vụ",
+      "detail": "Chi tiết"
     },
     "add": {
       "existing": "Hồ sơ",

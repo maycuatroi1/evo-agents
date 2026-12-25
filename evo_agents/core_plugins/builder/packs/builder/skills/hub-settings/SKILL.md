@@ -77,9 +77,11 @@ the thread with its number and tells the members who may approve it. It applies 
   YAML of `evo-agents hub system export <slug> --project <project>` as JSON, without `slug`: `schema`
   (`evo-agent-system/1`), `name`, `purpose`, `limits`, `nodes` and `edges`. A node is `{"id", "kind", "label",
   "position": {"x", "y"}}` with `profile` (a handle) for `agent` and `orchestrator`, `graph` for `kg`; kinds `entry`
-  (exactly one), `agent`, `kg`, `curator`, `orchestrator`. An edge is `{"from", "to", "kind", "description"}`:
+  (exactly one), `agent`, `kg`, `curator`, `orchestrator`, `service` (code outside the agents, with `service` `app`,
+  `feed` or `schedule` and a short `detail`). An edge is `{"from", "to", "kind", "description"}`:
   `interacts` (entry or agent to agent), `uses_kg` (agent to kg), `optimizes` (curator to agent or kg),
-  `orchestrates` (orchestrator to agent), `escalates` (agent to orchestrator). Leave `version` out to pin the latest.
+  `orchestrates` (orchestrator to agent), `escalates` (agent to orchestrator), `feeds`
+  (service to service or agent), `delivers` (agent to service). Leave `version` out to pin the latest.
   `agents` lists the profiles the spec names that no agent of the hub has yet, each `{"handle", "name",
   "description", "instructions", "runs_on"}`; `graphs` the named graphs it names that the project lacks, each
   `{"name", "description", "sources"}`. The hub checks the spec as `evo-agents hub system validate` does, counting

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  NODE_KINDS,
   canAdd,
   freeId,
   historyOf,
@@ -201,7 +202,7 @@ describe("layout", () => {
   });
 
   it("keeps a node's shape in the middle of its slot", () => {
-    for (const kind of ["entry", "agent", "kg", "curator", "orchestrator"] as const) {
+    for (const kind of NODE_KINDS) {
       const slot = { x: 40, y: -12 };
       expect(slotOf(kind, drawnAt(kind, slot))).toEqual(slot);
     }
