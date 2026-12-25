@@ -358,6 +358,7 @@ def test_canvas_srs_tasks_and_docs_are_features_the_store_leaves_out_and_enablin
 
 
 def test_the_features_the_gate_keeps_between_requests_are_dropped_by_a_write_to_any_table_their_query_reads():
+    pytest.importorskip("sqlalchemy", reason="needs the hub-server extra, evo-ak[hub-server]")
     from sqlalchemy import Table
     from sqlalchemy.sql import util as sql_util
 

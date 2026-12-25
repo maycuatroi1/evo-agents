@@ -3,21 +3,25 @@ from contextlib import asynccontextmanager
 from types import SimpleNamespace
 
 import pytest
-from fastapi import FastAPI
-from starlette.requests import Request
 
-from evo_agents.hub.mcp import tools as hub_tools
-from evo_agents.hub.runs import core as runs
-from evo_agents.hub.server import kg
-from evo_agents.hub.server.hub_runtime import tools as runtime_tools
-from evo_agents.hub.server.kg.service.tools import agent_arguments
-from evo_agents.hub.server.mcp import core as mcp_core
-from evo_agents.hub.server.security import Principal, RunScope
-from evo_agents.kg import settings as kg_settings
-from evo_agents.kg.eval.core import HIT_K
-from evo_agents.kg.serve.core import TOOLS as serve_tools
-from evo_agents.kg.serve.search import MAX_RESULTS
-from evo_agents.schema import errors, validate
+pytest.importorskip("fastapi", reason="needs the hub-server extra, evo-ak[hub-server]")
+pytest.importorskip("sqlalchemy", reason="needs the hub-server extra, evo-ak[hub-server]")
+
+from fastapi import FastAPI  # noqa: E402
+from starlette.requests import Request  # noqa: E402
+
+from evo_agents.hub.mcp import tools as hub_tools  # noqa: E402
+from evo_agents.hub.runs import core as runs  # noqa: E402
+from evo_agents.hub.server import kg  # noqa: E402
+from evo_agents.hub.server.hub_runtime import tools as runtime_tools  # noqa: E402
+from evo_agents.hub.server.kg.service.tools import agent_arguments  # noqa: E402
+from evo_agents.hub.server.mcp import core as mcp_core  # noqa: E402
+from evo_agents.hub.server.security import Principal, RunScope  # noqa: E402
+from evo_agents.kg import settings as kg_settings  # noqa: E402
+from evo_agents.kg.eval.core import HIT_K  # noqa: E402
+from evo_agents.kg.serve.core import TOOLS as serve_tools  # noqa: E402
+from evo_agents.kg.serve.search import MAX_RESULTS  # noqa: E402
+from evo_agents.schema import errors, validate  # noqa: E402
 
 
 def principal(*, run_id: int | None, kind: str | None = None) -> Principal:
