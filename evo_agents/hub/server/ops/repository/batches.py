@@ -436,6 +436,14 @@ async def _answered(conn: AsyncConnection, batch_id: int) -> int:
     return done.rowcount or 0
 
 
+async def settle_ready(conn: AsyncConnection, batch_id: int) -> bool:
+    b, i = tables.ops_batches, tables.ops_items
+    await _answered(conn, batch_id)
+    left = select(func.count()).where(i.c.batch_id == batch_id, i.c.state == "pending").scalar_subquery()
+    emptied = update(b).values(state="empty").where(b.c.id == batch_id, b.c.state == "ready", left == 0)
+    return bool((await conn.execute(emptied)).rowcount)
+
+
 async def _leased_since(conn: AsyncConnection, batch_id: int) -> int:
     i = tables.ops_items
     pending = await conn.execute(
@@ -586,6 +594,7 @@ __all__ = [
     "holds_decisions",
     "idle_logins",
     "orchestrator_acts",
+    "settle_ready",
     "lease_runtimes",
     "leasable_runtimes",
     "leased_runtimes",

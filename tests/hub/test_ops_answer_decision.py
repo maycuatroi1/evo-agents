@@ -15,6 +15,7 @@ from evo_agents.hub import hub_events
 from evo_agents.hub.credentials import requests as credential_requests
 from evo_agents.hub.credentials.core import HUB_TOKEN_ENV
 from evo_agents.hub.server.decisions.service import reminders
+from evo_agents.hub.server.ops.repository import batches as ops_queue
 from evo_agents.hub.server.runs.service import access as run_access
 from evo_agents.hub.tables import core as tables
 from tests.hub import test_credentials_api as credentials_api
@@ -156,6 +157,58 @@ def test_a_decision_answered_before_its_batch_closes_opens_no_thread(client, hub
     assert ops_threads_of(hub_db) == []
     i = tables.ops_items
     assert sql(hub_db, select(i.c.decision_id, i.c.handled_by)) == [(reach, "answered")]
+
+
+def close_only(client) -> dict:
+    async def close() -> dict:
+        async with client.app.state.engine.begin() as conn:
+            return await ops_queue.close_due(conn)
+
+    return client.portal.call(close)
+
+
+def owner_answers(client, hub, decision_id: int) -> None:
+    response = client.post(
+        f"/v1/projects/{PROJECT}/decisions/{decision_id}/answer", json={"option": "granted"}, headers=hub["owner"]
+    )
+    assert response.status_code == 200, response.text
+
+
+def ready_pair(client, hub, hub_db) -> tuple[int, int]:
+    studio, _, _, parent = led_desk(client, hub)
+    ops_on(hub_db)
+    run_pass(client)
+    first = asked(client, studio, parent, REACH)
+    second = asked(client, studio, parent, {**REACH, "question": "Grant the run the staging metrics reader role?"})
+    assert run_pass(client)["queued"] == 2
+    due(hub_db)
+    assert close_only(client) == {"ready": 1, "empty": 0}
+    assert [(state, pending) for _, state, pending, _ in batches(hub_db)] == [("ready", 2)]
+    assert ops_threads_of(hub_db) == []
+    return first, second
+
+
+def test_a_decision_answered_while_its_batch_is_ready_opens_no_thread(client, hub, hub_db):
+    first, second = ready_pair(client, hub, hub_db)
+    owner_answers(client, hub, first)
+    owner_answers(client, hub, second)
+    assert threads_pass(client)["emptied"] == 1
+    assert [(state, pending) for _, state, pending, _ in batches(hub_db)] == [("empty", 0)]
+    assert ops_threads_of(hub_db) == []
+
+
+def test_a_batch_ready_with_one_answered_and_one_open_decision_shows_the_open_one(client, hub, hub_db):
+    first, second = ready_pair(client, hub, hub_db)
+    owner_answers(client, hub, first)
+    assert threads_pass(client)["opened"] == 1
+    (thread,) = ops_threads_of(hub_db)
+    root = root_of(hub_db, thread)
+    assert f"decision #{second}" in root and f"decision #{first}" not in root, root
+    assert "1 items of" in root, root
+    i = tables.ops_items
+    pending = sql(hub_db, select(i.c.decision_id).where(i.c.state == "pending"))
+    assert pending == [(second,)]
+    assert sql(hub_db, select(i.c.handled_by).where(i.c.decision_id == first)) == [("answered",)]
 
 
 def test_orchestrator_answers_and_owner_reverses(client, hub, hub_db):
