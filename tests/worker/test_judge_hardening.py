@@ -4,6 +4,7 @@ import asyncio
 import json
 import secrets
 import sys
+import time
 
 import pytest
 
@@ -571,3 +572,31 @@ def test_judge_run_security_pass_with_no_findings_object_fails_the_dimension(mac
     security = sent["security"]
     assert security["verdict"] == "fail" and "no findings object" in security["reason"] and security["turns"] == 1
     assert [item["path"] for item in security["findings"]] == [None]
+
+
+def _login_file(home, **oauth):
+    (home / ".claude").mkdir(parents=True, exist_ok=True)
+    (home / ".claude" / ".credentials.json").write_text(json.dumps({"claudeAiOauth": oauth}), encoding="utf-8")
+
+
+def test_curator_does_not_start_on_an_expired_machine_login_without_a_lease(tmp_path):
+    never = lambda: False  # noqa: E731
+    context = RunContext(run={"curator": {"role": "judge"}}, worktree=tmp_path, prompt="", env={"HOME": str(tmp_path)})
+    _login_file(tmp_path, accessToken="a", expiresAt=1_000)
+    assert claude_code.subscription_login({"HOME": str(tmp_path)}, keychain=never) is None
+    refusal = claude_code.curator_login_refusal(context, keychain=never)
+    assert "leased it no CLAUDE_CODE_OAUTH_TOKEN" in refusal and "this machine's login is dead" in refusal
+    assert "expired and no refresh token" in refusal and "no login to fall back on" not in refusal
+
+
+def test_curator_starts_on_a_valid_machine_login_without_a_lease(tmp_path):
+    never = lambda: False  # noqa: E731
+    context = RunContext(run={"curator": {"role": "judge"}}, worktree=tmp_path, prompt="", env={"HOME": str(tmp_path)})
+    future = int((time.time() + 86400) * 1000)
+    _login_file(tmp_path, accessToken="a", expiresAt=future)
+    assert claude_code.curator_login_refusal(context, keychain=never) is None
+    _login_file(tmp_path, accessToken="a", expiresAt=1_000, refreshToken="r")
+    assert claude_code.curator_login_refusal(context, keychain=never) is None
+    env = {"HOME": "/x", "CLAUDE_CODE_OAUTH_TOKEN": "t"}
+    leased = RunContext(run={"curator": {}}, worktree=tmp_path, prompt="", env=env)
+    assert claude_code.curator_login_refusal(leased, keychain=never) is None
