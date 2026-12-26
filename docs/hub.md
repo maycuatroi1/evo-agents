@@ -5635,11 +5635,13 @@ minute and doubles up to an hour; the eighth try fails it, and so does turning o
 keeps the last status and the error's kind, never the receiver's body, and is dropped 14 days after it ended.
 
 The admin sends a failed delivery again with `POST .../webhooks/{id}/deliveries/{delivery_id}/redeliver`: it is
-pending once more, with the same id, event and body, its tries back at 0 and due now, so it gets eight tries again on
-the same backoff; the answer is the delivery, and the audit log writes `webhook.redeliver`. The route answers 409 for a
+pending once more, with the same id, event and body, its tries back at 0 and due now, and its last status, error and
+delivery time cleared, so it gets eight tries again on the same backoff; the answer is the delivery, and the audit log
+writes `webhook.redeliver`. Pending means queued again, not received: each try goes to the webhook's URL and is signed
+with its secret as they are at that try, and a receiver may still get the same `X-Evo-Delivery` more than once. The route answers 409 for a
 delivery that is pending or delivered, or a webhook turned off (turn it on first), and 404 for a delivery of another
 webhook or project, or a deleted webhook. Of two calls at once, one makes it pending and the other answers 409, so it
-is sent once.
+is queued once.
 
 A webhook's URL names a host on the public internet, with no user or password: create and `PATCH` answer 422 for an
 address or a name of a private network (loopback, RFC 1918, link-local and the metadata address, `localhost`, a name

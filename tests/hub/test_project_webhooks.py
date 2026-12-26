@@ -321,10 +321,21 @@ def test_a_pass_claims_one_delivery_at_a_time_for_longer_than_a_try(client, hub,
 
 def failed_delivery(client, hub, admin, hub_db) -> tuple[dict, int]:  # noqa: F811
     hook, _ = run_state_delivery(client, hub, admin)
+    fail_every_attempt(client, hub_db)
     d = tables.webhook_deliveries
-    sql(hub_db, update(d).values(state="failed", attempts=webhook_events.MAX_ATTEMPTS, last_status=500))
+    failed = (d.c.state, d.c.attempts, d.c.last_status, d.c.last_error)
+    assert sql(hub_db, select(*failed)) == [("failed", webhook_events.MAX_ATTEMPTS, 500, "answered HTTP 500")]
     ((delivery_id,),) = sql(hub_db, select(d.c.id))
     return hook, delivery_id
+
+
+def fail_every_attempt(client, db) -> Receiver:  # noqa: F811
+    receiver = Receiver(status=500)
+    for _ in range(webhook_events.MAX_ATTEMPTS):
+        due_now(db)
+        deliver(client, receiver)
+    assert len(receiver.got) == webhook_events.MAX_ATTEMPTS
+    return receiver
 
 
 def redeliveries(db) -> list[tuple]:
@@ -341,7 +352,11 @@ def test_an_admin_sends_a_failed_delivery_again_and_the_loop_delivers_it(client,
     before = sql(hub_db, select(d.c.id, d.c.event, d.c.payload, d.c.created_at))
     sent = client.post(redeliver_path(hook["id"], delivery_id), headers=admin)
     assert sent.status_code == 200, sent.text
-    assert (sent.json()["id"], sent.json()["state"], sent.json()["attempts"]) == (delivery_id, "pending", 0)
+    clean = (delivery_id, "pending", 0, None, None, None)
+    fields = ("id", "state", "attempts", "last_status", "last_error", "delivered_at")
+    assert tuple(sent.json()[name] for name in fields) == clean
+    listed = client.get(f"/v1/projects/{PROJECT}/webhooks/{hook['id']}/deliveries", headers=admin).json()
+    assert [tuple(item[name] for name in fields) for item in listed] == [clean]
     assert sql(hub_db, select(d.c.id, d.c.event, d.c.payload, d.c.created_at)) == before
     ((due,),) = sql(hub_db, select(d.c.next_at <= func.now()))
     assert due
@@ -396,3 +411,27 @@ def test_two_redeliveries_at_once_send_the_delivery_once(client, hub, admin, hub
     assert deliver(client, receiver) == {"delivered": 1, "retry": 0, "failed": 0}
     assert deliver(client, receiver) == {"delivered": 0, "retry": 0, "failed": 0}
     assert len(receiver.got) == 1
+
+
+def test_a_redelivered_delivery_that_fails_again_keeps_the_backoff_and_stops_at_the_last_attempt(
+    client,  # noqa: F811
+    hub,  # noqa: F811
+    admin,
+    hub_db,
+):
+    hook, delivery_id = failed_delivery(client, hub, admin, hub_db)
+    assert client.post(redeliver_path(hook["id"], delivery_id), headers=admin).status_code == 200
+    receiver = Receiver(status=500)
+    assert deliver(client, receiver) == {"delivered": 0, "retry": 1, "failed": 0}
+    d = tables.webhook_deliveries
+    ahead = d.c.next_at - func.now()
+    ((state, attempts, status, error, wait),) = sql(
+        hub_db, select(d.c.state, d.c.attempts, d.c.last_status, d.c.last_error, ahead)
+    )
+    assert (state, attempts, status, error) == ("pending", 1, 500, "answered HTTP 500")
+    assert webhook_events.backoff(1) - timedelta(seconds=5) < wait <= webhook_events.backoff(1)
+    for _ in range(webhook_events.MAX_ATTEMPTS - 1):
+        due_now(hub_db)
+        deliver(client, receiver)
+    assert sql(hub_db, select(d.c.state, d.c.attempts)) == [("failed", webhook_events.MAX_ATTEMPTS)]
+    assert len(receiver.got) == webhook_events.MAX_ATTEMPTS

@@ -95,7 +95,7 @@ async def redeliver(conn: AsyncConnection, webhook_id: int, delivery_id: int):
     active = select(h.c.id).where(h.c.id == webhook_id, h.c.active)
     query = (
         update(d)
-        .values(state="pending", attempts=0, next_at=func.now())
+        .values(state="pending", attempts=0, next_at=func.now(), last_status=None, last_error=None, delivered_at=None)
         .where(d.c.id == delivery_id, d.c.webhook_id.in_(active), d.c.state == "failed")
         .returning(*(d.c[name] for name in WebhookDelivery.model_fields))
     )
