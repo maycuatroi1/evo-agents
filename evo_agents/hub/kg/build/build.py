@@ -434,6 +434,8 @@ class HubBuild:
             entities_coverage["key_from"] = inputs.key_from
         if checkpoint is not None and checkpoint.loaded:
             coverage["checkpoints_reused"] = list(checkpoint.loaded)
+        if checkpoint is not None and checkpoint.reads:
+            coverage["checkpoint_reads"] = dict(checkpoint.reads)
         return Built(
             passed.rows,
             passed.content_hash,
