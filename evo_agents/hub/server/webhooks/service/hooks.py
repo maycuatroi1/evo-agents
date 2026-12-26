@@ -8,7 +8,7 @@ import secrets
 from fastapi import HTTPException
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from evo_agents.hub import webhook_events
+from evo_agents.hub import jobs, webhook_events
 from evo_agents.hub.config.core import HubConfig
 from evo_agents.hub.server import audit
 from evo_agents.hub.server.credentials.models.sealing import Sealer
@@ -61,13 +61,15 @@ async def _one(conn: AsyncConnection, access: ProjectAccess, webhook_id: int) ->
     return _view(row)
 
 
-async def _audit(conn: AsyncConnection, user: Principal, access: ProjectAccess, action: str, webhook_id: int) -> None:
+async def _audit(
+    conn: AsyncConnection, user: Principal, access: ProjectAccess, action: str, webhook_id: int, extra: str = ""
+) -> None:
     await audit.record(
         conn,
         actor_id=user.user_id,
         token_id=user.token_id,
         action=action,
-        target=f"{access.name} webhook={webhook_id}",
+        target=f"{access.name} webhook={webhook_id}{extra}",
         project_id=access.project_id,
     )
 
@@ -149,3 +151,25 @@ async def list_deliveries(engine, user: Principal, project: str, webhook_id: int
         await _one(conn, access, webhook_id)
         rows = await repository.deliveries(conn, webhook_id)
     return [WebhookDelivery(**row._mapping) for row in rows]
+
+
+async def redeliver(engine, user: Principal, project: str, webhook_id: int, delivery_id: int) -> WebhookDelivery:
+    async with engine.begin() as conn:
+        access = await _admin_access(conn, user, project)
+        hook = await _one(conn, access, webhook_id)
+        row = await repository.redeliver(conn, webhook_id, delivery_id) if hook.active else None
+        if row is None:
+            state = await repository.delivery_state(conn, webhook_id, delivery_id)
+            if state is not None and (not hook.active or state == "failed"):
+                raise HTTPException(
+                    409, f"webhook {webhook_id} is turned off: turn it on before sending a delivery again"
+                )
+            if state is None:
+                raise HTTPException(404, f"webhook {webhook_id} of project {project} has no delivery {delivery_id}")
+            raise HTTPException(409, f"delivery {delivery_id} is {state}: only a failed delivery is sent again")
+        await _audit(conn, user, access, audit.WEBHOOK_REDELIVER, webhook_id, f" delivery={delivery_id}")
+        await jobs.soon(jobs.DELIVER_WEBHOOKS, conn)
+    log.info(
+        "webhook delivery sent again", extra={"project": project, "webhook_id": webhook_id, "delivery_id": delivery_id}
+    )
+    return WebhookDelivery(**row._mapping)
