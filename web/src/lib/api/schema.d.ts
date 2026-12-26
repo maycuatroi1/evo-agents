@@ -5796,6 +5796,8 @@ export interface paths {
         /**
          * List Deliveries
          * @description A webhook's latest deliveries, newest first: their state, tries, last HTTP status and kind of error.
+         *
+         *     `state` keeps only the deliveries in that state, e.g. `failed`.
          */
         get: operations["list_deliveries_v1_projects__project__webhooks__webhook_id__deliveries_get"];
         put?: never;
@@ -80672,7 +80674,9 @@ export interface operations {
     };
     list_deliveries_v1_projects__project__webhooks__webhook_id__deliveries_get: {
         parameters: {
-            query?: never;
+            query?: {
+                state?: ("pending" | "delivered" | "failed") | null;
+            };
             header?: never;
             path: {
                 project: string;
