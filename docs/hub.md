@@ -4809,7 +4809,12 @@ ontology, cursors), the project's knowledge settings, the head graph, the entity
 entity keys and the entities flags. A build with the same key, such as the waiting build that takes over one whose
 worker stopped or was killed with no new run pushed in between, reads them instead of running those stages again
 (`graph/checkpoint` counts the seconds of writing them, and its coverage lists `checkpoints_reused`), and runs the
-rest: clusters and review after the pipeline's checkpoint, the passes and the record after the rows'. A build whose
+rest: clusters and review after the pipeline's checkpoint, the passes and the record after the rows'. The coverage of a
+build that succeeds says, in `checkpoint_reads`, how each checkpoint it tried to read went, by stage (`rows`, then
+`pipeline`, which a build that read its rows does not try): `not_found` (no file), `header_mismatch` (another key or
+an older format), `unreadable` (cut short, not gzip or not a pickle) or `loaded`. A read that failed for another
+reason, such as a class whose fields changed, is left out, and so is the whole field when the build kept no checkpoint;
+`kg health --json` shows it with the rest of the coverage. A build whose
 inputs differ reads neither and deletes them; a build that succeeds deletes them. A code change that changes what a
 stage gives raises the version `kg build` compares, as it does for an unchanged corpus.
 

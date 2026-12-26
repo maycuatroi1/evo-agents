@@ -33,30 +33,42 @@ UNREADABLE = (
     zlib.error,
     pickle.UnpicklingError,
 )
+BROKEN = (EOFError, gzip.BadGzipFile, zlib.error, pickle.UnpicklingError)
+NOT_FOUND, HEADER_MISMATCH, BROKEN_FILE, LOADED = "not_found", "header_mismatch", "unreadable", "loaded"
 
 
 class Checkpoint:
     def __init__(self, root: Path, key: str) -> None:
         self.root, self.key = root, key
         self.loaded: list[str] = []
+        self.reads: dict[str, str] = {}
 
     def _path(self, name: str) -> Path:
         return self.root / f"{name}{SUFFIX}"
 
     def load(self, name: str) -> dict | None:
         path = self._path(name)
+        self.reads.pop(name, None)
+        mismatch = False
         try:
             if not path.is_file():
+                self.reads[name] = NOT_FOUND
                 return None
             with gzip.open(path, "rb") as handle:
                 if pickle.load(handle) != (FORMAT, self.key):
+                    mismatch = True
                     raise ValueError("another build's checkpoint")
                 parts = _read_parts(handle)
         except UNREADABLE as exc:
             log.info("kg checkpoint not reused", extra={"checkpoint": name, "reason": f"{type(exc).__name__}: {exc}"})
+            if mismatch:
+                self.reads[name] = HEADER_MISMATCH
+            elif isinstance(exc, BROKEN):
+                self.reads[name] = BROKEN_FILE
             _discard(path)
             return None
         self.loaded.append(name)
+        self.reads[name] = LOADED
         log.info("kg checkpoint reused", extra={"checkpoint": name})
         return parts
 
@@ -85,7 +97,9 @@ def _discard(path: Path) -> None:
     try:
         path.unlink(missing_ok=True)
     except OSError as exc:
-        log.warning("kg checkpoint file not removed", extra={"path": path.name, "error": f"{type(exc).__name__}: {exc}"})
+        log.warning(
+            "kg checkpoint file not removed", extra={"path": path.name, "error": f"{type(exc).__name__}: {exc}"}
+        )
 
 
 def _dump(writer: pickle.Pickler, value) -> None:
