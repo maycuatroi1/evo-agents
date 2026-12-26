@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import hashlib
+from collections.abc import Callable
 from typing import TYPE_CHECKING
 
 from evo_agents.worker import gitops
@@ -32,11 +33,20 @@ class Reports:
         self.run = run
         self.lock = asyncio.Lock()
 
-    async def report(self, state: str, *, only_from: tuple[str, ...] | None = None, **fields) -> dict:
+    async def report(
+        self,
+        state: str,
+        *,
+        only_from: tuple[str, ...] | None = None,
+        still: Callable[[], bool] | None = None,
+        **fields,
+    ) -> dict:
         run = self.run
         body = report_body(state, fields)
         async with self.lock:
             if only_from is not None and run.state not in only_from:
+                return {}
+            if still is not None and not still():
                 return {}
             backoff = Backoff()
             stripped = False
@@ -83,13 +93,17 @@ class Reports:
             raise RunGone(f"the daemon stopped before the hub took the report of {state}") from None
 
     async def report_running(self, only_from: tuple[str, ...]) -> None:
-        adapter = self.run.agent.adapter
-        await self.report_session("running", only_from, adapter.session_id if adapter is not None else None)
+        agent = self.run.agent
+        session_id = agent.adapter.session_id if agent.adapter is not None else None
+        await self.report_session("running", only_from, session_id, still=lambda: agent.running)
 
-    async def report_session(self, state: str, only_from: tuple[str, ...], session_id: str | None) -> None:
+    async def report_session(
+        self, state: str, only_from: tuple[str, ...], session_id: str | None, still: Callable[[], bool] | None = None
+    ) -> None:
         run = self.run
         try:
-            await self.report(state, only_from=only_from, session_id=session_id, **run.agent.model_fields())
+            fields = run.agent.model_fields()
+            await self.report(state, only_from=only_from, still=still, session_id=session_id, **fields)
             run.agent.session_reported = session_id
         except RunGone as exc:
             log.warning("run is not this worker's any more", extra={"run_id": run.id, "error": str(exc)})
