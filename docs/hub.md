@@ -416,7 +416,8 @@ below means that. The actions and their targets:
 - Projects: `grant.put`, `grant.delete`, `project.register`, `project.update`, `project.archive`, `project.unarchive`
   (the project); `project.self_managed`, `<project> self_managed=true owners=<owners>` or `self_managed=false`;
   `project.network`, `<project> network=<name> kind=<create|update|delete> targets=<n>`; `dlp.policy`, `<project>
-  mode=<m> kinds=<n> keywords=<n>`; `webhook.create|update|delete`, `<project> webhook=<id>`.
+  mode=<m> kinds=<n> keywords=<n>`; `webhook.create|update|delete`, `<project> webhook=<id>`;
+  `webhook.redeliver`, `<project> webhook=<id> delivery=<id>`.
 - Sandbox: `sandbox.set`, `sandbox.clear`, the project, `<project>/@<handle> v<n>`, `<project> system=<slug>`,
   `<project> docs=<slug>` or `seat:<id>`; `docs.archive`, `docs.unarchive`, `<project> docs=<slug>`.
 - Invite links: `invite.create`, `invite.accept`, `invite.revoke`, `invite:<id> kind=<kind> [project=<p> role=<r>
@@ -5603,7 +5604,8 @@ project changed state), `task.result` (a task run ended), `chat.message` (a mess
 `curator.proposal` (the Curator proposed a change). The routes are admin-only:
 
 - `GET /v1/projects/{p}/webhooks`, `POST` to create one, `PATCH .../webhooks/{id}` (url, events, active), `DELETE`;
-- `POST .../webhooks/{id}/rotate-secret`, and `GET .../webhooks/{id}/deliveries` for the last tries.
+- `POST .../webhooks/{id}/rotate-secret`, and `GET .../webhooks/{id}/deliveries` for the last tries;
+- `POST .../webhooks/{id}/deliveries/{delivery_id}/redeliver` sends one failed delivery again (below).
 
 The create and rotate answers alone carry the signing secret (`evx_...`, with `Cache-Control: no-store`); the hub
 stores it sealed under `EVO_HUB_SECRETS_KEY` and answers 503 without that key. The audit log names the webhook's id,
@@ -5631,6 +5633,15 @@ def valid(secret: str, timestamp: str, body: bytes, header: str) -> bool:
 A 2xx answer delivers it. Any other answer, or none in 10 seconds, is tried again after a backoff that starts at a
 minute and doubles up to an hour; the eighth try fails it, and so does turning off or deleting its webhook. A delivery
 keeps the last status and the error's kind, never the receiver's body, and is dropped 14 days after it ended.
+
+The admin sends a failed delivery again with `POST .../webhooks/{id}/deliveries/{delivery_id}/redeliver`: it is
+pending once more, with the same id, event and body, its tries back at 0 and due now, and its last status, error and
+delivery time cleared, so it gets eight tries again on the same backoff; the answer is the delivery, and the audit log
+writes `webhook.redeliver`. Pending means queued again, not received: each try goes to the webhook's URL and is signed
+with its secret as they are at that try, and a receiver may still get the same `X-Evo-Delivery` more than once. The route answers 409 for a
+delivery that is pending or delivered, or a webhook turned off (turn it on first), and 404 for a delivery of another
+webhook or project, or a deleted webhook. Of two calls at once, one makes it pending and the other answers 409, so it
+is queued once.
 
 A webhook's URL names a host on the public internet, with no user or password: create and `PATCH` answer 422 for an
 address or a name of a private network (loopback, RFC 1918, link-local and the metadata address, `localhost`, a name

@@ -84,6 +84,24 @@ async def deliveries(conn: AsyncConnection, webhook_id: int) -> list:
     return list((await conn.execute(query)).all())
 
 
+async def delivery_state(conn: AsyncConnection, webhook_id: int, delivery_id: int) -> str | None:
+    d = tables.webhook_deliveries
+    query = select(d.c.state).where(d.c.id == delivery_id, d.c.webhook_id == webhook_id)
+    return (await conn.execute(query)).scalar()
+
+
+async def redeliver(conn: AsyncConnection, webhook_id: int, delivery_id: int):
+    d, h = tables.webhook_deliveries, tables.project_webhooks
+    active = select(h.c.id).where(h.c.id == webhook_id, h.c.active)
+    query = (
+        update(d)
+        .values(state="pending", attempts=0, next_at=func.now(), last_status=None, last_error=None, delivered_at=None)
+        .where(d.c.id == delivery_id, d.c.webhook_id.in_(active), d.c.state == "failed")
+        .returning(*(d.c[name] for name in WebhookDelivery.model_fields))
+    )
+    return (await conn.execute(query)).first()
+
+
 async def claim(conn: AsyncConnection):
     d, h, p = tables.webhook_deliveries, tables.project_webhooks, tables.projects
     due = (

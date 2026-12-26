@@ -97,3 +97,15 @@ async def list_deliveries(
 ) -> list[WebhookDelivery]:
     """A webhook's latest deliveries, newest first: their state, tries, last HTTP status and kind of error."""
     return await hooks.list_deliveries(request.app.state.engine, user, project, webhook_id)
+
+
+@router.post(
+    "/{project}/webhooks/{webhook_id}/deliveries/{delivery_id}/redeliver",
+    responses={403: {"model": ErrorBody}, 404: {"model": ErrorBody}, 409: {"model": ErrorBody}},
+    dependencies=[route_autonomy.K8],
+)
+async def redeliver(
+    request: Request, project: ProjectName, webhook_id: int, delivery_id: int, user: CurrentUser
+) -> WebhookDelivery:
+    """Send a failed delivery again: it is pending once more, with its id, event and body, and a fresh set of tries."""
+    return await hooks.redeliver(request.app.state.engine, user, project, webhook_id, delivery_id)
