@@ -346,6 +346,30 @@ def redeliver_path(hook_id: int, delivery_id: int) -> str:
     return f"/v1/projects/{PROJECT}/webhooks/{hook_id}/deliveries/{delivery_id}/redeliver"
 
 
+def test_an_admin_lists_only_the_deliveries_in_one_state(client, hub, admin, hub_db):  # noqa: F811
+    hook, failed_id = failed_delivery(client, hub, admin, hub_db)
+    d = tables.webhook_deliveries
+    ((event, payload),) = sql(hub_db, select(d.c.event, d.c.payload))
+    row = {"webhook_id": hook["id"], "event": event, "payload": payload}
+    sql(hub_db, insert(d).values(**row, state="pending"))
+    sql(hub_db, insert(d).values(**row, state="delivered", delivered_at=func.now()))
+    path = f"/v1/projects/{PROJECT}/webhooks/{hook['id']}/deliveries"
+
+    def states(**params) -> list[tuple]:
+        listed = client.get(path, params=params, headers=admin)
+        assert listed.status_code == 200, listed.text
+        return [(item["id"], item["state"]) for item in listed.json()]
+
+    assert [state for _, state in states()] == ["delivered", "pending", "failed"]
+    assert states(state="failed") == [(failed_id, "failed")]
+    assert [state for _, state in states(state="pending")] == ["pending"]
+    assert [state for _, state in states(state="delivered")] == ["delivered"]
+    assert client.get(path, params={"state": "bogus"}, headers=admin).status_code == 422
+    other = client.get(f"/v1/projects/{PROJECT}/webhooks/{hook['id'] + 1}/deliveries?state=failed", headers=admin)
+    assert other.status_code == 404
+    assert client.get(f"{path}?state=failed").status_code == 401
+
+
 def test_an_admin_sends_a_failed_delivery_again_and_the_loop_delivers_it(client, hub, admin, hub_db):  # noqa: F811
     hook, delivery_id = failed_delivery(client, hub, admin, hub_db)
     d = tables.webhook_deliveries

@@ -73,14 +73,12 @@ async def remove(conn: AsyncConnection, project_id: int, webhook_id: int) -> Non
     await conn.execute(delete(h).where(h.c.id == webhook_id, h.c.project_id == project_id))
 
 
-async def deliveries(conn: AsyncConnection, webhook_id: int) -> list:
+async def deliveries(conn: AsyncConnection, webhook_id: int, state: str | None = None) -> list:
     d = tables.webhook_deliveries
-    query = (
-        select(*(d.c[name] for name in WebhookDelivery.model_fields))
-        .where(d.c.webhook_id == webhook_id)
-        .order_by(d.c.id.desc())
-        .limit(MAX_DELIVERIES_SHOWN)
-    )
+    query = select(*(d.c[name] for name in WebhookDelivery.model_fields)).where(d.c.webhook_id == webhook_id)
+    if state is not None:
+        query = query.where(d.c.state == state)
+    query = query.order_by(d.c.id.desc()).limit(MAX_DELIVERIES_SHOWN)
     return list((await conn.execute(query)).all())
 
 

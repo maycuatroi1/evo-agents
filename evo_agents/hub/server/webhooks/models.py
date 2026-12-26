@@ -23,6 +23,7 @@ PASS_SECONDS = 40.0
 BATCH = 200
 
 Event = Literal["run.state", "task.result", "chat.message", "curator.proposal"]
+DeliveryState = Literal["pending", "delivered", "failed"]
 Events = Annotated[list[Event], Field(min_length=1, max_length=len(webhook_events.EVENTS))]
 Url = Annotated[str, Field(min_length=9, max_length=webhook_events.MAX_URL_CHARS)]
 
@@ -89,7 +90,7 @@ class WebhookSecret(BaseModel):
 class WebhookDelivery(BaseModel):
     id: int
     event: Event
-    state: Literal["pending", "delivered", "failed"]
+    state: DeliveryState
     attempts: int
     last_status: int | None
     last_error: str | None

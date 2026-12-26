@@ -5604,7 +5604,8 @@ project changed state), `task.result` (a task run ended), `chat.message` (a mess
 `curator.proposal` (the Curator proposed a change). The routes are admin-only:
 
 - `GET /v1/projects/{p}/webhooks`, `POST` to create one, `PATCH .../webhooks/{id}` (url, events, active), `DELETE`;
-- `POST .../webhooks/{id}/rotate-secret`, and `GET .../webhooks/{id}/deliveries` for the last tries;
+- `POST .../webhooks/{id}/rotate-secret`, and `GET .../webhooks/{id}/deliveries` for the last tries (`?state=failed`, `pending` or `delivered` keeps only
+  the deliveries in that state; another value is a 422);
 - `POST .../webhooks/{id}/deliveries/{delivery_id}/redeliver` sends one failed delivery again (below).
 
 The create and rotate answers alone carry the signing secret (`evx_...`, with `Cache-Control: no-store`); the hub
