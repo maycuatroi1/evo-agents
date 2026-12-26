@@ -3,8 +3,10 @@ and edge."""
 
 from __future__ import annotations
 
+import gc
 from collections import defaultdict
-from collections.abc import Iterable
+from collections.abc import Iterable, Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 
 from evo_agents.kg.graph.model import Graph, edge_id, key_conflicts
@@ -170,11 +172,23 @@ def assemble(graph: Graph, facts: Facts, unit_labels: dict[str, Label]) -> int:
         _merge_edges(facts, merged)
     with stage("drop"):
         dangling = _drop_dangling(merged)
-    with stage("write"):
+    with stage("write"), _cyclic_gc_paused():
         _write_labelled(graph, facts, merged, unit_labels)
     with stage("keys"):
         facts.errors.extend(_key_errors(graph))
     return dangling
+
+
+# the write only adds acyclic dicts and lists, yet each of them counts towards a collection that scans the whole heap
+@contextmanager
+def _cyclic_gc_paused() -> Iterator[None]:
+    enabled = gc.isenabled()
+    gc.disable()
+    try:
+        yield
+    finally:
+        if enabled:
+            gc.enable()
 
 
 def _merge_nodes(facts: Facts, deprecations) -> Merged:
@@ -232,36 +246,88 @@ def _drop_dangling(merged: Merged) -> int:
 
 def _write_labelled(graph: Graph, facts: Facts, merged: Merged, unit_labels: dict[str, Label]) -> None:
     derivs = facts.derivs
-    node_policy: dict[str, PolicyDNF] = {}
+    policies = _Policies(unit_labels)
+    node_policy = policies.node_policy
+    node_derivs = {}
     for nid in merged.nodes:
-        node_policy[nid] = _element_policy(_dedupe(derivs[nid]), unit_labels, node_policy)
+        node_derivs[nid] = _dedupe(derivs[nid])
+        node_policy[nid] = policies.element(node_derivs[nid])
     for item_id, found in facts.item_mentions.items():
         graph.mentions.setdefault(merged.remap(item_id), found)
     for nid, n in merged.nodes.items():
-        branches = [(_deriv_policy(d, unit_labels, node_policy), p) for d, p in facts.props_of[nid]]
+        branches = [(policies.deriv(d), p) for d, p in facts.props_of[nid]]
         labelled = _labelled(n, node_policy[nid], branches)
-        graph.nodes[nid] = {**labelled, "aliases": sorted(merged.aliases.get(nid, []))}
-        graph.derivations[nid] = _dedupe(derivs[nid])
+        labelled["aliases"] = sorted(merged.aliases.get(nid, []))
+        graph.nodes[nid] = labelled
+        graph.derivations[nid] = node_derivs[nid]
         graph.where[nid] = sorted(facts.where[nid])
     for (src, rel, dst), e in merged.edges.items():
         eid = edge_id(src, rel, dst)
         ds = _dedupe(merged.edge_derivs[(src, rel, dst)])
         branches = [
-            (_deriv_policy(d, unit_labels, node_policy), p)
+            (policies.deriv(d), p)
             for d, p in merged.edge_props[(src, rel, dst)]
             if all(n in node_policy for n in d["needs"])
         ]
-        labelled = _labelled(e, _element_policy(ds, unit_labels, node_policy), branches)
+        labelled = _labelled(e, policies.element(ds), branches)
         graph.edges[eid] = {"src": src, "rel": rel, "dst": dst, **labelled}
         graph.derivations[eid] = ds
         graph.where[eid] = sorted(merged.edge_where[(src, rel, dst)])
+
+
+# a node's policy never changes once set, so a memo keyed on interned policies never goes stale
+class _Policies:
+    def __init__(self, unit_labels: dict[str, Label]):
+        self.unit_labels = unit_labels
+        self.node_policy: dict[str, PolicyDNF] = {}
+        self._interned: dict[PolicyDNF, PolicyDNF] = {}
+        self._never = self._intern(PolicyDNF.never())
+        self._of_units: dict[tuple, PolicyDNF | None] = {}
+        self._conjoined: dict[tuple[int, int], PolicyDNF] = {}
+        self._disjoined: dict[tuple[int, int], PolicyDNF] = {}
+
+    def _intern(self, policy: PolicyDNF) -> PolicyDNF:
+        return self._interned.setdefault(policy, policy)
+
+    def _units(self, units: list[str]) -> PolicyDNF | None:
+        key = tuple(units)
+        if key not in self._of_units:
+            label = join_all(self.unit_labels[u] for u in units if u in self.unit_labels)
+            self._of_units[key] = self._intern(PolicyDNF.of(label)) if label is not None else None
+        return self._of_units[key]
+
+    def deriv(self, d: dict) -> PolicyDNF:
+        units = self._units(d["units"])
+        node_policy = self.node_policy
+        needs = [node_policy[n] for n in d["needs"] if n in node_policy]
+        assert units is not None or needs, f"a derivation without a labelled unit or node: {d}"
+        found = units if units is not None else needs.pop(0)
+        for policy in needs:
+            key = (id(found), id(policy))
+            if key not in self._conjoined:
+                self._conjoined[key] = self._intern(found.conjoin(policy))
+            found = self._conjoined[key]
+        return found
+
+    def element(self, ds: list[dict]) -> PolicyDNF:
+        found = self._never
+        for d in ds:
+            policy = self.deriv(d)
+            key = (id(found), id(policy))
+            if key not in self._disjoined:
+                self._disjoined[key] = self._intern(found.disjoin(policy))
+            found = self._disjoined[key]
+        assert found.atoms, "an element without a derivation"
+        return found
 
 
 def _labelled(x: dict, policy: PolicyDNF, branches: list[tuple[PolicyDNF, dict]]) -> dict:
     guards = [(atom, next((p for d, p in branches if d.admits(atom)), {})) for atom in policy]
     out = {**x, "props": guards[0][1], "label": guards[0][0]}
     out.pop("guards", None)
-    return {**out, "guards": guards} if len(guards) > 1 else out
+    if len(guards) > 1:
+        out["guards"] = guards
+    return out
 
 
 def _key_errors(graph: Graph) -> list[str]:
@@ -288,26 +354,10 @@ def _strongest(current: dict, new: dict) -> None:
 
 
 def _dedupe(ds: list[dict]) -> list[dict]:
+    if len(ds) == 1:
+        return [{"units": sorted(ds[0]["units"]), "needs": sorted(ds[0]["needs"])}]
     seen = {}
     for d in ds:
         key = (tuple(sorted(d["units"])), tuple(sorted(d["needs"])))
         seen.setdefault(key, {"units": list(key[0]), "needs": list(key[1])})
     return [seen[k] for k in sorted(seen)]
-
-
-def _deriv_policy(d: dict, unit_labels: dict[str, Label], node_policy: dict[str, PolicyDNF]) -> PolicyDNF:
-    units = join_all(unit_labels[u] for u in d["units"] if u in unit_labels)
-    needs = [node_policy[n] for n in d["needs"] if n in node_policy]
-    assert units is not None or needs, f"a derivation without a labelled unit or node: {d}"
-    found = PolicyDNF.of(units) if units is not None else needs.pop(0)
-    for policy in needs:
-        found = found.conjoin(policy)
-    return found
-
-
-def _element_policy(ds: list[dict], unit_labels: dict[str, Label], node_policy: dict[str, PolicyDNF]) -> PolicyDNF:
-    found = PolicyDNF.never()
-    for d in ds:
-        found = found.disjoin(_deriv_policy(d, unit_labels, node_policy))
-    assert found.atoms, "an element without a derivation"
-    return found
