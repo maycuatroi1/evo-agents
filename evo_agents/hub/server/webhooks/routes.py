@@ -10,6 +10,7 @@ from evo_agents.hub.server.errors import ErrorBody
 from evo_agents.hub.server.security import CurrentUser
 from evo_agents.hub.server.webhooks.models import (
     NO_STORE,
+    DeliveryState,
     Webhook,
     WebhookCreate,
     WebhookCreated,
@@ -93,10 +94,13 @@ async def delete_webhook(request: Request, project: ProjectName, webhook_id: int
     "/{project}/webhooks/{webhook_id}/deliveries", responses={403: {"model": ErrorBody}, 404: {"model": ErrorBody}}
 )
 async def list_deliveries(
-    request: Request, project: ProjectName, webhook_id: int, user: CurrentUser
+    request: Request, project: ProjectName, webhook_id: int, user: CurrentUser, state: DeliveryState | None = None
 ) -> list[WebhookDelivery]:
-    """A webhook's latest deliveries, newest first: their state, tries, last HTTP status and kind of error."""
-    return await hooks.list_deliveries(request.app.state.engine, user, project, webhook_id)
+    """A webhook's latest deliveries, newest first: their state, tries, last HTTP status and kind of error.
+
+    `state` keeps only the deliveries in that state, e.g. `failed`.
+    """
+    return await hooks.list_deliveries(request.app.state.engine, user, project, webhook_id, state)
 
 
 @router.post(
