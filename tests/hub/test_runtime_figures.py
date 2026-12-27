@@ -40,6 +40,25 @@ HEAVY = "0199a3c1-0000-7000-8000-00000000e001"
 LIGHT = "0199a3c1-0000-7000-8000-00000000e002"
 STOP = "evo-agents hub hook stop"
 MCP_TOOL = "mcp__plugin_evo-hub_evo-hub__plan_show"
+PLANLESS = {
+    "kind": "browser",
+    "repo": None,
+    "step_key": None,
+    "repos": [{"repo": "evo-agents", "branch": "main"}],
+    "browser": True,
+}
+LOCAL = {
+    "kind": "local",
+    "repo": None,
+    "step_key": None,
+    "worker_id": None,
+    "leased_at": None,
+    "state": "ended",
+    "machine": "mac",
+    "cwd": "/work/evo",
+    "claude_email": "a@example.com",
+    "last_activity_at": func.now(),
+}
 
 
 def buckets(*pairs: tuple[int, int]) -> list[int]:
@@ -113,7 +132,9 @@ def add_facet(db, **values) -> None:
     sql(db, insert(tables.session_facets).values(**base, **values))
 
 
-def ended_run(review, plan_id: str, usage: dict, body: dict | None = None, *, hours: int = 1) -> int:
+def ended_run(
+    review, plan_id: str | None, usage: dict, body: dict | None = None, *, hours: int = 1, kind: str = "step", **fields
+) -> int:
     db, r = review.db, tables.runs
     revision = sql(
         db, select(func.max(tables.plan_revisions.c.revision)).where(tables.plan_revisions.c.plan_id == plan_id)
@@ -126,7 +147,7 @@ def ended_run(review, plan_id: str, usage: dict, body: dict | None = None, *, ho
         "plan_revision": revision[0][0],
         "step_key": "2",
         "repo": "evo-agents",
-        "kind": "step",
+        "kind": kind,
         "dispatched_by": user_id(db, OWNER),
         "requested_runtime": "claude-code",
         "runtime": "claude-code",
@@ -138,7 +159,7 @@ def ended_run(review, plan_id: str, usage: dict, body: dict | None = None, *, ho
         "started_at": func.now() - timedelta(hours=hours + 1),
         "finished_at": func.now() - timedelta(hours=hours),
     }
-    run_id = sql(db, insert(r).values(**values, event_seq=1).returning(r.c.id))[0][0]
+    run_id = sql(db, insert(r).values(**{**values, **fields}, event_seq=1).returning(r.c.id))[0][0]
     sql(db, insert(tables.run_events).values(run_id=run_id, seq=1, kind="system", body={"text": "queued"}))
     if body is not None:
         add_facet(db, kind="run", run_id=run_id, source="events", body=body)
@@ -214,6 +235,7 @@ def test_the_nights_figures_hold_the_runtime_and_the_harness_of_the_sessions_and
     assert merged["entries"][0]["plan_id"] == SHIPPED and merged["entries"][0]["prs"][0]["pr"] == 41, (
         "the repo that merged a month ago is out of the span"
     )
+    assert runtime["unattributed"] == {"runs": 0, "priced_runs": 0, "cost_usd": 0.0, "share": 0.0}
     assert runtime["hook_ms"] == 3600
     stop = runtime["hooks"][0]
     assert (stop["hook"], stop["command"], stop["timed"], stop["p95_ms"], stop["sessions"]) == (
@@ -385,3 +407,20 @@ def test_a_run_resumed_in_its_session_counts_only_its_run_spend_in_every_figure(
     assert [entry["run"] for entry in runs["heaviest"]] == [f"run:{first}", f"run:{resumed}", f"run:{busy.shipped_run}"]
     assert {entry["kind"]: entry["cost_usd"] for entry in runs["by_kind"]} == {"step": runs["cost_usd"]}
     assert (merged["runs"], merged["cost_usd"], merged["cost_per_pr"]) == (4, 191.24, 191.24)
+
+
+def test_the_runs_that_led_to_no_merged_pull_request_are_counted_apart_once(busy):
+    db, owner = busy.db, busy.headers["owner"]
+    push(busy.client, owner, fleet_body("explored"))
+    ended_run(busy, "explored", {"total_cost_usd": 0.4, "input_tokens": 1}, hours=2)
+    ended_run(busy, "explored", {"total_cost_usd": 5.0, "input_tokens": 1}, hours=24 * 10)
+    ended_run(busy, None, {"total_cost_usd": 0.25, "input_tokens": 1}, hours=3, **PLANLESS)
+    ended_run(busy, None, {"input_tokens": 1}, hours=3, **PLANLESS)
+    ended_run(busy, SHIPPED, {"total_cost_usd": 2.0, "input_tokens": 1}, hours=4, session_id="local-a", **LOCAL)
+    ended_run(busy, None, {"total_cost_usd": 3.0, "input_tokens": 1}, hours=4, session_id="local-b", **LOCAL)
+    held_review(busy)
+    ((figures,),) = sql(db, select(tables.curator_figures.c.figures))
+    merged, unattributed = figures["runtime"]["merged_prs"], figures["runtime"]["unattributed"]
+    assert (merged["runs"], merged["cost_usd"], merged["cost_per_pr"]) == (2, 0.9, 0.9)
+    assert unattributed == {"runs": 3, "priced_runs": 2, "cost_usd": 0.65, "share": round(0.65 / 1.55, 4)}
+    assert round(merged["cost_usd"] + unattributed["cost_usd"], 4) == 1.55

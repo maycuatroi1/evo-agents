@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections import defaultdict
 from datetime import datetime
 
-from sqlalchemy import func, select
+from sqlalchemy import false, func, select
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from evo_agents.hub import runtime_metrics
@@ -83,7 +83,9 @@ def _pr(value) -> str | int | None:
     return str(value)[:MAX_PR_CHARS] if value else None
 
 
-async def _merged(conn: AsyncConnection, project_id: int, plans: list[str], since: datetime, until: datetime) -> dict:
+async def _merged(
+    conn: AsyncConnection, project_id: int, plans: list[str], since: datetime, until: datetime
+) -> tuple[dict, dict]:
     p, c, r = tables.plans, tables.curator_changes, tables.runs
     found: dict[tuple, dict] = {}
     rows = await conn.execute(
@@ -117,24 +119,28 @@ async def _merged(conn: AsyncConnection, project_id: int, plans: list[str], sinc
         )
     merged = [{**entry, "merged_at": entry["merged_at"].isoformat()} for entry in found.values()]
     costs: dict[str, dict] = defaultdict(lambda: {"runs": 0, "priced": 0, "cost_usd": 0.0})
-    named = sorted({entry["plan_id"] for entry in merged})
-    if named:
-        own = _own_spend()
-        ran = await conn.execute(
-            select(r.c.plan_id, r.c.usage, own.c.own_usd)
-            .select_from(r.outerjoin(own, own.c.run_id == r.c.id))
-            .where(r.c.project_id == project_id, r.c.plan_id.in_(named), r.c.kind != "local")
-            .where(r.c.finished_at.is_not(None), r.c.finished_at < until)
-            .order_by(r.c.id)
-        )
-        for row in ran:
-            own_usd = None if row.own_usd is None else float(row.own_usd)
-            cost = own_usd if own_usd is not None else runtime_metrics.run_cost(row.usage)
-            entry = costs[row.plan_id]
-            entry["runs"] += 1
-            entry["priced"] += 1 if cost is not None else 0
-            entry["cost_usd"] += cost or 0.0
-    return runtime_metrics.merged_prs(merged, costs)
+    rest = {"runs": 0, "priced": 0, "cost_usd": 0.0}
+    named = {entry["plan_id"] for entry in merged}
+    own = _own_spend()
+    attributed = r.c.plan_id.in_(sorted(named)) if named else false()
+    ran = await conn.execute(
+        select(r.c.plan_id, r.c.usage, own.c.own_usd)
+        .select_from(r.outerjoin(own, own.c.run_id == r.c.id))
+        .where(r.c.project_id == project_id, r.c.kind != "local")
+        .where(r.c.finished_at.is_not(None), r.c.finished_at < until)
+        .where(r.c.plan_id.is_(None) | r.c.plan_id.in_(plans))
+        .where(attributed | (r.c.finished_at >= since))
+        .order_by(r.c.id)
+    )
+    for row in ran:
+        own_usd = None if row.own_usd is None else float(row.own_usd)
+        cost = own_usd if own_usd is not None else runtime_metrics.run_cost(row.usage)
+        entry = costs[row.plan_id] if row.plan_id in named else rest
+        entry["runs"] += 1
+        entry["priced"] += 1 if cost is not None else 0
+        entry["cost_usd"] += cost or 0.0
+    prs = runtime_metrics.merged_prs(merged, costs)
+    return prs, runtime_metrics.unattributed_cost(rest, prs["cost_usd"])
 
 
 async def _repos(conn: AsyncConnection, project_id: int) -> list[str]:
@@ -177,7 +183,7 @@ async def figures(
 ) -> tuple[dict, dict]:
     items = [_session_item(session) for session in sessions]
     runs = await _runs(conn, ended)
-    merged = await _merged(conn, access.project_id, plans, since, until)
-    found = runtime_metrics.runtime(items, runs, merged)
+    merged, unattributed = await _merged(conn, access.project_id, plans, since, until)
+    found = runtime_metrics.runtime(items, runs, merged, unattributed)
     repos = await _repos(conn, access.project_id)
     return found, runtime_metrics.harness(items, repos, await _spool(conn, access, since, until))
