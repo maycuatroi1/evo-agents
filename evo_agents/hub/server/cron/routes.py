@@ -147,14 +147,17 @@ async def cron_hook_delivery(
     ] = None,
 ) -> CronHookFired:
     """A signed delivery fires the job as run now does; every bad, stale or replayed delivery gets the same 401."""
+    too_large = HTTPException(413, f"a delivery takes at most {hooks.MAX_BODY_BYTES} bytes")
     length = request.headers.get("content-length", "")
     if length.isdigit() and int(length) > hooks.MAX_BODY_BYTES:
-        raise HTTPException(413, f"a delivery takes at most {hooks.MAX_BODY_BYTES} bytes")
-    body = await request.body()
-    if len(body) > hooks.MAX_BODY_BYTES:
-        raise HTTPException(413, f"a delivery takes at most {hooks.MAX_BODY_BYTES} bytes")
+        raise too_large
+    body = bytearray()
+    async for chunk in request.stream():
+        body += chunk
+        if len(body) > hooks.MAX_BODY_BYTES:
+            raise too_large
     state = request.app.state
-    return await hooks.deliver(state.engine, state.sealer, hook_id, timestamp, delivery, signature, body)
+    return await hooks.deliver(state.engine, state.sealer, hook_id, timestamp, delivery, signature, bytes(body))
 
 
 @router.delete("/{project}/cron-jobs/{name}", response_model=CronJobDeleted, responses=REFUSALS)

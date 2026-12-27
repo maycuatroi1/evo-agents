@@ -46,10 +46,13 @@ async def remove(conn: AsyncConnection, job_id: int) -> bool:
     return (await conn.execute(delete(h).where(h.c.job_id == job_id).returning(h.c.job_id))).first() is not None
 
 
-async def take_delivery(conn: AsyncConnection, job_id: int, delivery: str, forget_before: datetime) -> bool:
+async def take_delivery(
+    conn: AsyncConnection, job_id: int, signature: str, delivery: str, forget_before: datetime
+) -> bool:
     d = tables.cron_hook_deliveries
     await conn.execute(delete(d).where(d.c.job_id == job_id, d.c.received_at < forget_before))
-    query = pg_insert(d).values(job_id=job_id, delivery=delivery).on_conflict_do_nothing().returning(d.c.job_id)
+    row = {"job_id": job_id, "signature": signature, "delivery": delivery}
+    query = pg_insert(d).values(row).on_conflict_do_nothing().returning(d.c.job_id)
     return (await conn.execute(query)).first() is not None
 
 

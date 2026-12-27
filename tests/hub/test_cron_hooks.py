@@ -145,6 +145,7 @@ def test_bad_missing_replayed_or_stale_deliveries_get_the_same_401_and_fire_noth
     first = signed(secret, delivery="delivery-1")
     assert deliver(client, hook, first).status_code == 202
     assert refusal(deliver(client, hook, first)) == answers[0]
+    assert refusal(deliver(client, hook, {**first, "X-Evo-Delivery": "delivery-2"})) == answers[0]
     retried = signed(secret, delivery="delivery-1")
     assert refusal(deliver(client, hook, retried)) == answers[0]
     assert len(fires_of(client, jid)) == 1
@@ -157,7 +158,7 @@ def test_a_delivery_fires_through_the_cron_pass_as_run_now_does(client, hub):
     jid = job_id(client, hub["project"], "triage")
     accepted = deliver(client, hook, signed(hook["secret"]))
     assert accepted.status_code == 202, accepted.text
-    pending = deliver(client, hook, signed(hook["secret"]))
+    pending = deliver(client, hook, signed(hook["secret"], body=b'{"n": 2}'), b'{"n": 2}')
     assert pending.status_code == 409 and "next pass" in pending.json()["message"]
     assert fired(client, datetime.now(UTC)) == [{"started": 1}]
     ((_, manual, outcome, _, run_id),) = fires_of(client, jid)
@@ -165,7 +166,7 @@ def test_a_delivery_fires_through_the_cron_pass_as_run_now_does(client, hub):
     assert runs_of(client, jid) == [(run_id, "chat", "queued", "owner", "machine")]
     (fire,) = client.get(f"{path(hub, 'triage')}/fires", headers=hub["reader"]).json()
     assert (fire["hook"], fire["actor"], fire["id"]) == (True, None, accepted.json()["fire_id"])
-    assert deliver(client, hook, signed(hook["secret"])).status_code == 202
+    assert deliver(client, hook, signed(hook["secret"], body=b'{"n": 3}'), b'{"n": 3}').status_code == 202
     assert fired(client, datetime.now(UTC)) == [{"busy": 1}], "the run of the fire before is still queued"
 
 
@@ -239,3 +240,18 @@ def test_a_core_plugin_named_cron_takes_no_hook_path():
     other = APIRouter()
     other.add_api_route("/v1/hooks/lumen/in", lambda: None, methods=["POST"])
     assert stray_hooks("lumen", other, "") == []
+
+
+@needs_pg
+def test_a_body_over_one_mebibyte_is_refused_with_or_without_its_length(client, hub):
+    hook = turned_on(client, hub)
+    big = b"x" * (1024 * 1024 + 1)
+    assert deliver(client, hook, signed(hook["secret"], body=big), big).status_code == 413
+
+    def chunks():
+        for _ in range(17):
+            yield b"x" * 65536
+
+    streamed = client.post(hook["path"], content=chunks(), headers=signed(hook["secret"]))
+    assert streamed.status_code == 413 and "content-length" not in streamed.request.headers
+    assert fires_of(client, job_id(client, hub["project"], "triage")) == []

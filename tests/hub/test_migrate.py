@@ -7606,7 +7606,7 @@ def test_0320_adds_cron_hooks_and_keeps_every_fire_as_it_was_both_ways(hub_db):
     with live.connect(hub_db) as conn:
         hook = {"job_id": job_id, "hook_id": "h" * 32, "sealed_secret": {"v": 1}, "created_by": ids["user"]}
         conn.execute(insert(hub_tables.cron_hooks).values(hook))
-        conn.execute(insert(hub_tables.cron_hook_deliveries).values(job_id=job_id, delivery="d-1"))
+        conn.execute(insert(hub_tables.cron_hook_deliveries).values(job_id=job_id, signature="sha256=0", delivery="d-1"))
     move_to(hub_db, "0319", down=True)
     assert not {"cron_hooks", "cron_hook_deliveries"} & tables(hub_db)
     assert "hook" not in columns(hub_db, "cron_fires")

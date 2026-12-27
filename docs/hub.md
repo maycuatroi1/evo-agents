@@ -1940,12 +1940,13 @@ webhooks:
 - `X-Evo-Signature`: `sha256=` and the hex HMAC-SHA256, keyed with the secret, of the timestamp, a `.` and the body.
 
 The hub checks the signature in constant time, with a stand-in secret when the path names no webhook, and records each
-delivery id per job for 10 minutes, so a delivery sent twice fires once. A wrong, missing or replayed signature, a stale
-timestamp, a bad delivery id or an unknown path all get the same 401, which does not say which check failed, and fire
+signature and delivery id per job for 10 minutes, so a delivery sent twice fires once, even with a new delivery id,
+since the id is not signed. Two deliveries of the same body in the same second therefore count as one. A wrong,
+missing or replayed signature, a stale timestamp, a bad or reused delivery id or an unknown path all get the same 401, which does not say which check failed, and fire
 nothing. A valid delivery adds a fire due at that moment, marked `manual` and `hook` with no actor, which the next pass
 handles as a "run now" press: the owner's checks, `busy`, the breaker and the job's history apply as to any fire, and
 `hub cron fires` shows `webhook` as who fired it. The answer is 202 with the fire's id. A paused job, or one with a fire
-that still waits for the hub's pass, answers 409, and that delivery id may be sent again. The body only proves the
+that still waits for the hub's pass, answers 409, and the same delivery may be sent again. The body only proves the
 signature: the agent gets the job's prompt, not the payload. GitHub's own webhooks send no timestamp, so they do not
 fit this scheme; sign from a workflow step instead. For example:
 

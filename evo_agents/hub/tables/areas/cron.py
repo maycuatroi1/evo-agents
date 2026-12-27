@@ -153,10 +153,12 @@ def _hook_deliveries(metadata: MetaData) -> Table:
         name,
         metadata,
         Column("job_id", BigInteger, nullable=False),
+        Column("signature", Text, nullable=False),
         Column("delivery", Text, nullable=False),
         stamp("received_at"),
         fkey(name, "job_id", "cron_jobs", ondelete="CASCADE"),
-        PrimaryKeyConstraint("job_id", "delivery", name=f"{name}_pkey"),
+        PrimaryKeyConstraint("job_id", "signature", name=f"{name}_pkey"),
+        UniqueConstraint("job_id", "delivery", name=f"{name}_job_id_delivery_key"),
     )
     Index(f"{name}_received_idx", table.c.job_id, table.c.received_at)
     return table

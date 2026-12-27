@@ -131,14 +131,16 @@ async def deliver(
     matches = hmac.compare_digest(expected.encode(), (signature or "").encode())
     valid = matches & (secret is not None) & _fresh(timestamp or "", time.time())
     valid &= DELIVERY.fullmatch(delivery or "") is not None
-    if not valid or hook is None or delivery is None:
+    if not valid or hook is None or delivery is None or signature is None:
         raise _refused()
     now = datetime.now(UTC)
     async with UnitOfWork(engine) as conn:
         job = await cron_store.by_id(conn, hook.job_id, lock=True)
         if job is None or job.kind != "agent":
             raise _refused()
-        if not await store.take_delivery(conn, job.id, delivery, now - timedelta(seconds=2 * TOLERANCE_SECONDS)):
+        # the delivery id is not signed, so a replay with a new id is caught by its signature
+        forget_before = now - timedelta(seconds=2 * TOLERANCE_SECONDS)
+        if not await store.take_delivery(conn, job.id, signature, delivery, forget_before):
             raise _refused()
         if job.paused_at is not None:
             raise Conflict(f"cron job {job.name} is paused: resume it to take deliveries")

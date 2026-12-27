@@ -28,9 +28,11 @@ def upgrade() -> None:
     op.create_table(
         "cron_hook_deliveries",
         sa.Column("job_id", sa.BigInteger(), nullable=False),
+        sa.Column("signature", sa.Text(), nullable=False),
         sa.Column("delivery", sa.Text(), nullable=False),
         sa.Column("received_at", sa.DateTime(timezone=True), server_default=sa.func.now(), nullable=False),
-        sa.PrimaryKeyConstraint("job_id", "delivery", name="cron_hook_deliveries_pkey"),
+        sa.PrimaryKeyConstraint("job_id", "signature", name="cron_hook_deliveries_pkey"),
+        sa.UniqueConstraint("job_id", "delivery", name="cron_hook_deliveries_job_id_delivery_key"),
         sa.ForeignKeyConstraint(
             ["job_id"], ["cron_jobs.id"], ondelete="CASCADE", name="cron_hook_deliveries_job_id_fkey"
         ),
