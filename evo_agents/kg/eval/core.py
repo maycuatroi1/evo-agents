@@ -677,7 +677,9 @@ def line_row(ran: list[Outcome]) -> dict:
     return row
 
 
-def summarize(outcomes: list[Outcome], kind: str, method: str, extended: bool = False) -> dict:
+def summarize(
+    outcomes: list[Outcome], kind: str, method: str, extended: bool = False, slow_ms: float | None = None
+) -> dict:
     ran = [o for o in outcomes if o.skipped is None]
     n = len(ran)
     tokens = sum(o.tokens for o in ran)
@@ -697,17 +699,22 @@ def summarize(outcomes: list[Outcome], kind: str, method: str, extended: bool = 
     row["tokens_per_hit"] = round(mean / hit, 1) if hit else None
     row["tokens_per_file"] = round(mean / recall, 1) if recall else None
     row["p95_ms"] = round(p95([o.ms for o in ran]), 1)
+    if slow_ms is not None:
+        row["slow"] = sum(1 for o in ran if round(o.ms, 1) >= slow_ms)
+        row["slow_ms"] = slow_ms
     return {**row, **line_row(ran)} if extended else row
 
 
-def report_rows(outcomes: list[Outcome], methods: Iterable[str], extended: bool = False) -> list[dict]:
+def report_rows(
+    outcomes: list[Outcome], methods: Iterable[str], extended: bool = False, slow_ms: float | None = None
+) -> list[dict]:
     types = list(dict.fromkeys(o.question.type for o in outcomes))
     rows = []
     for kind in [*types, ALL_TYPES]:
         for method in methods:
             picked = [o for o in outcomes if o.method == method and kind in (ALL_TYPES, o.question.type)]
             if picked:
-                rows.append(summarize(picked, kind, method, extended))
+                rows.append(summarize(picked, kind, method, extended, slow_ms))
     return rows
 
 
@@ -725,6 +732,7 @@ def evaluate(
     line_budget: int = LINE_BUDGET,
     acc: bool = False,
     scope: str = "all",
+    slow_ms: float | None = None,
 ) -> Report:
     methods = tuple(methods)
     extended = acc or any(q.lines for q in questions)
@@ -762,7 +770,7 @@ def evaluate(
         "split": split or ALL_TYPES,
         **({"line_budget": line_budget} if extended else {}),
     }
-    return Report(settings, report_rows(outcomes, methods, extended), outcomes)
+    return Report(settings, report_rows(outcomes, methods, extended, slow_ms), outcomes)
 
 
 def length_reader(checkouts: dict[str, Path], ref: str | None, cache: dict, project: str | None):

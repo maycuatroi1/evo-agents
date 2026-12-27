@@ -311,6 +311,7 @@ def score(
     series: bool = False,
     remapped: int = 0,
     limit: int = DEFAULT_LIMIT,
+    slow_ms: float | None = None,
 ) -> dict:
     methods: dict = {}
     per_question: dict = {}
@@ -319,10 +320,12 @@ def score(
     holdout = set(holdout)
     if questions:
         report = evaluate(
-            questions, session_for=lambda _: session, checkouts_for=lambda _: {}, methods=METHODS, limit=limit
+            questions, session_for=lambda _: session, checkouts_for=lambda _: {}, methods=METHODS, limit=limit, slow_ms=slow_ms
         )
         for row in report.rows:
             numbers = {key: row.get(key) for key in SCORE_KEYS}
+            if "slow" in row:
+                numbers.update(slow=row["slow"], slow_ms=row["slow_ms"])
             if row["type"] == ALL_TYPES:
                 methods[row["method"]] = numbers
             else:

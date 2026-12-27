@@ -694,6 +694,7 @@ def test_the_optimize_measure_by_meaning_records_the_embed_and_vector_scans_per_
                 with call_timing.phase("vectors"):
                     pass
         row = {"n": 1, "hit@5": 1.0, "tokens_per_hit": 10.0, "tokens_per_file": 10.0, "p95_ms": 5.0}
+        assert (kw.get("slow_ms") is not None) == session.semantic
         return {"methods": {"kg_search": row}}
 
     monkeypatch.setattr(optimize.kg_health_eval, "score", score)
@@ -1076,3 +1077,17 @@ def test_the_signal_row_is_the_holdout_row_and_never_the_all_questions_row_of_a_
     no_holdout_asked = {"holdout": None, "methods": methods, "set": {"holdout_asked": 0}}
     assert kg_health_eval.signal_row(no_holdout_asked) == methods_row
     assert kg_health_eval.signal_row({"methods": methods}) == methods_row
+
+
+def test_the_slow_count_takes_the_questions_of_n_and_p95_and_only_when_asked():
+    from evo_agents.kg.eval.core import Outcome
+
+    def asked(qid: str, ms: float, **kw):
+        question = kg_health_eval.Question(qid, "where", "where", "demo", "app", (("app", "a.py"),))
+        return Outcome(question, "kg_search", ranks=[1], count=1, tokens=10, ms=ms, **kw)
+
+    outcomes = [asked("a", 999.96), asked("b", 999.94), asked("c", 5000.0, error="boom"), asked("d", 9000.0, skipped="x")]
+    row = kg_health_eval.summarize(outcomes, kg_health_eval.ALL_TYPES, "kg_search", slow_ms=1000.0)
+    assert (row["n"], row["skipped"], row["slow"], row["slow_ms"]) == (3, 1, 2, 1000.0)
+    plain = kg_health_eval.summarize(outcomes, kg_health_eval.ALL_TYPES, "kg_search")
+    assert "slow" not in plain and "slow_ms" not in plain
