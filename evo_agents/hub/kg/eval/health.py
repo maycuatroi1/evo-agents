@@ -320,7 +320,12 @@ def score(
     holdout = set(holdout)
     if questions:
         report = evaluate(
-            questions, session_for=lambda _: session, checkouts_for=lambda _: {}, methods=METHODS, limit=limit, slow_ms=slow_ms
+            questions,
+            session_for=lambda _: session,
+            checkouts_for=lambda _: {},
+            methods=METHODS,
+            limit=limit,
+            slow_ms=slow_ms,
         )
         for row in report.rows:
             numbers = {key: row.get(key) for key in SCORE_KEYS}

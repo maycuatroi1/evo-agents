@@ -1086,7 +1086,12 @@ def test_the_slow_count_takes_the_questions_of_n_and_p95_and_only_when_asked():
         question = kg_health_eval.Question(qid, "where", "where", "demo", "app", (("app", "a.py"),))
         return Outcome(question, "kg_search", ranks=[1], count=1, tokens=10, ms=ms, **kw)
 
-    outcomes = [asked("a", 999.96), asked("b", 999.94), asked("c", 5000.0, error="boom"), asked("d", 9000.0, skipped="x")]
+    outcomes = [
+        asked("a", 999.96),
+        asked("b", 999.94),
+        asked("c", 5000.0, error="boom"),
+        asked("d", 9000.0, skipped="x"),
+    ]
     row = kg_health_eval.summarize(outcomes, kg_health_eval.ALL_TYPES, "kg_search", slow_ms=1000.0)
     assert (row["n"], row["skipped"], row["slow"], row["slow_ms"]) == (3, 1, 2, 1000.0)
     plain = kg_health_eval.summarize(outcomes, kg_health_eval.ALL_TYPES, "kg_search")
