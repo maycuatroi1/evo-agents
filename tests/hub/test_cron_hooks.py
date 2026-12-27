@@ -1,0 +1,241 @@
+from __future__ import annotations
+
+import logging
+import secrets
+import time
+import uuid
+from datetime import UTC, datetime
+
+import pytest
+
+pytest.importorskip("sqlalchemy", reason="the hub tables need the hub-server extra, evo-ak[hub-server]")
+pytest.importorskip("croniter", reason="the cron helper needs the hub-server extra, evo-ak[hub-server]")
+
+from evo_agents.hub import webhook_events
+from tests.hub import pg
+from tests.hub.test_cron_jobs import AGENT, agent_job, agent_worker, fired, fires_of, path, runs_of
+
+needs_pg = pytest.mark.skipif(not pg.DSN, reason=pg.SKIP_REASON)
+OTHER_PROJECT = "lumen-ops"
+BODY = b'{"action":"completed","workflow":"nightly"}'
+
+
+@pytest.fixture
+def client(hub_db, tmp_path, github, s3):
+    from fastapi.testclient import TestClient
+
+    from evo_agents.hub.server.app import create_app
+    from tests.hub import live
+
+    config = live.hub_config(
+        hub_db, tmp_path, github, secrets_key=secrets.token_bytes(32), public_url="https://hub.test", **s3.config()
+    )
+    with TestClient(create_app(config), base_url="https://hub.test") as found:
+        yield found
+
+
+@pytest.fixture
+def hub(client, github):
+    from tests.hub.test_runs import PROJECT, STRANGER, members
+
+    headers = members(client, github)
+    grant = {"role": "admin", "max_level": "internal"}
+    granted = client.put(f"/v1/admin/projects/{PROJECT}/grants/{STRANGER}", json=grant, headers=headers["admin"])
+    assert granted.status_code == 200, granted.text
+    admin = headers["stranger"]
+    made = client.post(f"/v1/projects/{PROJECT}/agents", json={"handle": AGENT, "name": AGENT}, headers=admin)
+    assert made.status_code in (200, 201), made.text
+    return {**headers, "admin": admin, "hub_admin": headers["admin"], "project": PROJECT}
+
+
+def job_id(client, project: str, name: str) -> int:
+    from sqlalchemy import select
+
+    from evo_agents.hub.tables import core as tables
+    from tests.hub import live
+    from tests.hub.live import sql
+
+    j, p = tables.cron_jobs, tables.projects
+    query = select(j.c.id).join(p, p.c.id == j.c.project_id).where(p.c.name == project, j.c.name == name)
+    return sql(live.database_of(client), query)[0][0]
+
+
+def turned_on(client, hub, name: str = "triage", headers: str = "owner", agent: str = AGENT) -> dict:
+    made = client.put(path(hub, name), json={**agent_job(), "agent": agent}, headers=hub[headers])
+    assert made.status_code == 200, made.text
+    on = client.post(f"{path(hub, name)}/hook", headers=hub[headers])
+    assert on.status_code == 200, on.text
+    return on.json()
+
+
+def signed(secret: str, *, at: int | None = None, delivery: str | None = None, body: bytes = BODY) -> dict:
+    timestamp = str(int(time.time()) if at is None else at)
+    return {
+        "X-Evo-Timestamp": timestamp,
+        "X-Evo-Delivery": delivery or uuid.uuid4().hex,
+        "X-Evo-Signature": webhook_events.signature(secret, timestamp, body),
+        "Content-Type": "application/json",
+    }
+
+
+def deliver(client, hook: dict, headers: dict, body: bytes = BODY):
+    return client.post(hook["path"], content=body, headers=headers)
+
+
+def refusal(response) -> dict:
+    assert response.status_code == 401, response.text
+    return {key: value for key, value in response.json().items() if key != "request_id"}
+
+
+@needs_pg
+def test_hook_is_off_until_the_owner_turns_it_on_shows_its_secret_once_and_rotates(client, hub, hub_db):
+    from sqlalchemy import select
+
+    from evo_agents.hub.tables import core as tables
+    from tests.hub.live import sql
+    from tests.hub.test_runs import audit_rows
+
+    made = client.put(path(hub, "triage"), json=agent_job(), headers=hub["owner"])
+    assert made.status_code == 200 and made.json()["hook"] is False
+    for who in ("other", "reader", "admin"):
+        assert client.post(f"{path(hub, 'triage')}/hook", headers=hub[who]).status_code == 403, who
+    on = client.post(f"{path(hub, 'triage')}/hook", headers=hub["owner"])
+    assert on.status_code == 200, on.text
+    hook = on.json()
+    assert hook["rotated"] is False and hook["secret"].startswith("evx_")
+    assert hook["path"].startswith("/v1/hooks/cron/") and hook["url"] == f"https://hub.test{hook['path']}"
+    shown = client.get(path(hub, "triage"), headers=hub["owner"])
+    assert shown.json()["hook"] is True and hook["secret"] not in shown.text
+    assert hook["secret"] not in client.get(path(hub), headers=hub["admin"]).text
+    again = client.post(f"{path(hub, 'triage')}/hook", headers=hub["owner"]).json()
+    assert again["rotated"] is True and again["path"] == hook["path"] and again["secret"] != hook["secret"]
+    refusal(deliver(client, hook, signed(hook["secret"])))
+    assert deliver(client, again, signed(again["secret"])).status_code == 202
+    command = {"cron": "*/5 * * * *", "kind": "command", "command": "make test"}
+    assert client.put(path(hub, "tests"), json=command, headers=hub["owner"]).status_code == 200
+    assert client.post(f"{path(hub, 'tests')}/hook", headers=hub["owner"]).status_code == 422
+    assert {"cron.hook-on", "cron.hook-rotate"} <= {row[0] for row in audit_rows(hub_db, "cron")}
+    a = tables.audit
+    fires = sql(hub_db, select(a.c.actor_id, a.c.target).where(a.c.action == "cron.hook-fire"))
+    assert fires == [(None, f"{hub['project']} cron=triage")]
+
+
+@needs_pg
+def test_bad_missing_replayed_or_stale_deliveries_get_the_same_401_and_fire_nothing(client, hub):
+    hook = turned_on(client, hub)
+    secret = hook["secret"]
+    stale = int(time.time()) - 301
+    cases = {
+        "missing": {"Content-Type": "application/json"},
+        "no signature": {k: v for k, v in signed(secret).items() if k != "X-Evo-Signature"},
+        "no delivery id": {k: v for k, v in signed(secret).items() if k != "X-Evo-Delivery"},
+        "wrong secret": signed("evx_" + "A" * 43),
+        "stale": signed(secret, at=stale),
+        "future": signed(secret, at=int(time.time()) + 301),
+        "body changed": signed(secret, body=b"{}"),
+        "bad timestamp": {**signed(secret), "X-Evo-Timestamp": "soon"},
+    }
+    answers = [refusal(deliver(client, hook, headers)) for headers in cases.values()]
+    unknown = {**hook, "path": "/v1/hooks/cron/" + "x" * 32}
+    answers.append(refusal(deliver(client, unknown, signed(secret))))
+    assert all(answer == answers[0] for answer in answers), answers
+    assert "signature" in answers[0]["message"] and "timestamp" in answers[0]["message"]
+    jid = job_id(client, hub["project"], "triage")
+    assert fires_of(client, jid) == []
+    first = signed(secret, delivery="delivery-1")
+    assert deliver(client, hook, first).status_code == 202
+    assert refusal(deliver(client, hook, first)) == answers[0]
+    retried = signed(secret, delivery="delivery-1")
+    assert refusal(deliver(client, hook, retried)) == answers[0]
+    assert len(fires_of(client, jid)) == 1
+
+
+@needs_pg
+def test_a_delivery_fires_through_the_cron_pass_as_run_now_does(client, hub):
+    agent_worker(client, hub)
+    hook = turned_on(client, hub)
+    jid = job_id(client, hub["project"], "triage")
+    accepted = deliver(client, hook, signed(hook["secret"]))
+    assert accepted.status_code == 202, accepted.text
+    pending = deliver(client, hook, signed(hook["secret"]))
+    assert pending.status_code == 409 and "next pass" in pending.json()["message"]
+    assert fired(client, datetime.now(UTC)) == [{"started": 1}]
+    ((_, manual, outcome, _, run_id),) = fires_of(client, jid)
+    assert (manual, outcome) == (True, "started")
+    assert runs_of(client, jid) == [(run_id, "chat", "queued", "owner", "machine")]
+    (fire,) = client.get(f"{path(hub, 'triage')}/fires", headers=hub["reader"]).json()
+    assert (fire["hook"], fire["actor"], fire["id"]) == (True, None, accepted.json()["fire_id"])
+    assert deliver(client, hook, signed(hook["secret"])).status_code == 202
+    assert fired(client, datetime.now(UTC)) == [{"busy": 1}], "the run of the fire before is still queued"
+
+
+@needs_pg
+def test_a_paused_job_a_hook_turned_off_or_a_deleted_job_fires_nothing(client, hub):
+    hook = turned_on(client, hub)
+    jid = job_id(client, hub["project"], "triage")
+    assert client.post(f"{path(hub, 'triage')}/pause", json={}, headers=hub["owner"]).status_code == 200
+    paused = deliver(client, hook, signed(hook["secret"], delivery="d-1"))
+    assert paused.status_code == 409 and "paused" in paused.json()["message"]
+    assert client.post(f"{path(hub, 'triage')}/resume", json={}, headers=hub["owner"]).status_code == 200
+    assert deliver(client, hook, signed(hook["secret"], delivery="d-1")).status_code == 202, "a refusal keeps no id"
+    assert client.delete(f"{path(hub, 'triage')}/hook", headers=hub["reader"]).status_code == 403
+    off = client.delete(f"{path(hub, 'triage')}/hook", headers=hub["admin"])
+    assert off.status_code == 200 and off.json()["hook"] is False
+    refusal(deliver(client, hook, signed(hook["secret"])))
+    assert len(fires_of(client, jid)) == 1
+    again = turned_on(client, hub, "nightly")
+    assert client.delete(path(hub, "nightly"), headers=hub["owner"]).status_code == 200
+    refusal(deliver(client, again, signed(again["secret"])))
+
+
+@needs_pg
+def test_a_job_of_another_project_neither_takes_this_jobs_secret_nor_lets_its_writers_turn_it_on(client, hub):
+    from tests.hub.test_runs import OTHER, STRANGER, WRITER, registration
+
+    admin = hub["hub_admin"]
+    assert client.put(f"/v1/projects/{OTHER_PROJECT}", json=registration(), headers=admin).status_code == 200
+    for login, grant in ((OTHER, WRITER), (STRANGER, {"role": "admin", "max_level": "internal"})):
+        granted = client.put(f"/v1/admin/projects/{OTHER_PROJECT}/grants/{login}", json=grant, headers=admin)
+        assert granted.status_code == 200, granted.text
+    agent = {"handle": "lumen-ops-pm", "name": "lumen-ops-pm"}
+    made = client.post(f"/v1/projects/{OTHER_PROJECT}/agents", json=agent, headers=hub["admin"])
+    assert made.status_code in (200, 201), made.text
+    ours = turned_on(client, hub)
+    theirs = turned_on(client, {**hub, "project": OTHER_PROJECT}, headers="other", agent="lumen-ops-pm")
+    assert ours["path"] != theirs["path"]
+    refusal(deliver(client, ours, signed(theirs["secret"])))
+    refusal(deliver(client, theirs, signed(ours["secret"])))
+    assert client.post(f"/v1/projects/{OTHER_PROJECT}/cron-jobs/triage/hook", headers=hub["owner"]).status_code in (
+        403,
+        404,
+    )
+    assert fires_of(client, job_id(client, hub["project"], "triage")) == []
+    assert deliver(client, theirs, signed(theirs["secret"])).status_code == 202
+    assert len(fires_of(client, job_id(client, OTHER_PROJECT, "triage"))) == 1
+
+
+@needs_pg
+def test_the_secret_never_reaches_a_log_and_the_hook_path_is_masked(client, hub, caplog):
+    from evo_agents.hub.log import scrub_log
+
+    caplog.set_level(logging.DEBUG)
+    hook = turned_on(client, hub)
+    deliver(client, hook, signed(hook["secret"]))
+    deliver(client, hook, signed("evx_" + "B" * 43))
+    hook_id = hook["path"].rsplit("/", 1)[1]
+    logged = caplog.text + "".join(str(record.__dict__) for record in caplog.records)
+    assert hook["secret"] not in logged
+    assert hook_id not in scrub_log(f"POST {hook['path']} 202") and hook_id not in scrub_log(hook["url"])
+
+
+def test_a_core_plugin_named_cron_takes_no_hook_path():
+    from fastapi import APIRouter
+
+    from evo_agents.hub.server.plugins.service.extension import stray_hooks
+
+    router = APIRouter()
+    router.add_api_route("/v1/hooks/cron/{hook_id}", lambda: None, methods=["POST"])
+    assert stray_hooks("cron", router, "") == ["/v1/hooks/cron/{hook_id}"]
+    other = APIRouter()
+    other.add_api_route("/v1/hooks/lumen/in", lambda: None, methods=["POST"])
+    assert stray_hooks("lumen", other, "") == []

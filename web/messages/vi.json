@@ -11113,6 +11113,7 @@
       },
       "manual": "Run now bởi {login}",
       "scheduled": "Theo lịch",
+      "webhook": "Webhook",
       "empty": "Job chưa fire lần nào.",
       "work": "Khởi chạy",
       "schedule": "Lịch",

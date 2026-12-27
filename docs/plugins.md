@@ -895,7 +895,8 @@ caller's role and highest level).
 **Webhooks.** A service outside the hub calls a core plugin's webhook without a credential of the hub, under the public
 prefix `/v1/hooks/<its id>/`, and the route checks the service's secret itself, compared in constant time, before it
 reads the body (404 otherwise). The hub mounts a router of a core plugin only when every path it has under
-`/v1/hooks/` is under its own plugin's id; another router is left out and logged. Telegram's `/v1/telegram/webhook` is
+`/v1/hooks/` is under its own plugin's id; another router is left out and logged. The id `cron` is the hub's own
+(`/v1/hooks/cron/`, the inbound webhooks of cron jobs), so a plugin of that id mounts no webhook. Telegram's `/v1/telegram/webhook` is
 the one named exception. A route there has no caller: one that asks for `WebSession` gets 401. A plugin a hub installs
 for itself sets `include_in_schema=False` on its routers, so the hub's OpenAPI document, and the web's types made from
 it, stay the same with it or without it.

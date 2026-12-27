@@ -322,6 +322,7 @@ def members() -> Routers:
         agent_systems.router,
         system_ops.router,
         cron_jobs.router,
+        cron_jobs.hooks_router,
         agent_accounts.router,
         account_pools.router,
         agent_provider_accounts.router,

@@ -6299,6 +6299,7 @@
           "id",
           "scheduled_for",
           "manual",
+          "hook",
           "actor",
           "outcome",
           "reason",
@@ -6307,6 +6308,90 @@
           "handled_at"
         ],
         "schema": "CronFireOut"
+      }
+    },
+    "hub cron hook": {
+      "positionals": [
+        {
+          "name": "name",
+          "metavar": "NAME",
+          "value": "string",
+          "required": true,
+          "repeatable": false
+        }
+      ],
+      "options": [
+        {
+          "flags": [
+            "--project"
+          ],
+          "value": "string",
+          "required": false,
+          "repeatable": false
+        },
+        {
+          "flags": [
+            "--off"
+          ],
+          "value": null,
+          "required": false,
+          "repeatable": false
+        },
+        {
+          "flags": [
+            "--json"
+          ],
+          "value": null,
+          "required": false,
+          "repeatable": false
+        }
+      ],
+      "json": {
+        "kind": "object",
+        "keys": [
+          "project",
+          "name",
+          "path",
+          "url",
+          "secret",
+          "rotated"
+        ],
+        "schema": "CronHookSecret",
+        "with": {
+          "--off": {
+            "kind": "object",
+            "keys": [
+              "project",
+              "name",
+              "cron",
+              "timezone",
+              "kind",
+              "agent",
+              "chat_id",
+              "prompt",
+              "plan",
+              "command",
+              "repo",
+              "timeout_minutes",
+              "owner",
+              "revision",
+              "paused",
+              "paused_at",
+              "paused_by",
+              "paused_reason",
+              "next_fire_at",
+              "last_fire",
+              "cost_24h_usd",
+              "hook",
+              "can_change",
+              "can_manage",
+              "created_at",
+              "updated_at",
+              "updated_by"
+            ],
+            "schema": "CronJobOut"
+          }
+        }
       }
     },
     "hub cron list": {
@@ -6353,6 +6438,7 @@
           "next_fire_at",
           "last_fire",
           "cost_24h_usd",
+          "hook",
           "can_change",
           "can_manage",
           "created_at",
@@ -6422,6 +6508,7 @@
           "next_fire_at",
           "last_fire",
           "cost_24h_usd",
+          "hook",
           "can_change",
           "can_manage",
           "created_at",
@@ -6483,6 +6570,7 @@
           "next_fire_at",
           "last_fire",
           "cost_24h_usd",
+          "hook",
           "can_change",
           "can_manage",
           "created_at",
@@ -6526,6 +6614,7 @@
           "id",
           "scheduled_for",
           "manual",
+          "hook",
           "actor",
           "outcome",
           "reason",
@@ -6668,6 +6757,7 @@
           "next_fire_at",
           "last_fire",
           "cost_24h_usd",
+          "hook",
           "can_change",
           "can_manage",
           "created_at",
@@ -6731,6 +6821,7 @@
           "next_fire_at",
           "last_fire",
           "cost_24h_usd",
+          "hook",
           "can_change",
           "can_manage",
           "created_at",
@@ -101028,6 +101119,320 @@
           }
         }
       },
+      "/v1/projects/{project}/cron-jobs/{name}/hook": {
+        "post": {
+          "tags": [
+            "cron-jobs"
+          ],
+          "summary": "Enable Cron Hook",
+          "description": "Turn on the signed inbound webhook of an agent cron job, or rotate its secret: the secret is shown this once.",
+          "operationId": "enable_cron_hook_v1_projects__project__cron_jobs__name__hook_post",
+          "parameters": [
+            {
+              "name": "project",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "pattern": "^[a-z0-9][a-z0-9-]{0,99}$",
+                "title": "Project"
+              }
+            },
+            {
+              "name": "name",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 63,
+                "pattern": "^[a-z0-9][a-z0-9-]{0,62}$",
+                "description": "the job's name",
+                "title": "Name"
+              },
+              "description": "the job's name"
+            }
+          ],
+          "responses": {
+            "200": {
+              "description": "Successful Response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/CronHookSecret"
+                  }
+                }
+              }
+            },
+            "401": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Unauthorized"
+            },
+            "403": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Forbidden"
+            },
+            "404": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Not Found"
+            },
+            "409": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/CronJobConflict"
+                  }
+                }
+              },
+              "description": "Conflict"
+            },
+            "422": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Unprocessable Entity"
+            }
+          }
+        },
+        "delete": {
+          "tags": [
+            "cron-jobs"
+          ],
+          "summary": "Disable Cron Hook",
+          "description": "Turn off the job's inbound webhook and forget its secret; its owner or an admin may.",
+          "operationId": "disable_cron_hook_v1_projects__project__cron_jobs__name__hook_delete",
+          "parameters": [
+            {
+              "name": "project",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "pattern": "^[a-z0-9][a-z0-9-]{0,99}$",
+                "title": "Project"
+              }
+            },
+            {
+              "name": "name",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 63,
+                "pattern": "^[a-z0-9][a-z0-9-]{0,62}$",
+                "description": "the job's name",
+                "title": "Name"
+              },
+              "description": "the job's name"
+            }
+          ],
+          "responses": {
+            "200": {
+              "description": "Successful Response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/CronJobOut"
+                  }
+                }
+              }
+            },
+            "401": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Unauthorized"
+            },
+            "403": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Forbidden"
+            },
+            "404": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Not Found"
+            },
+            "422": {
+              "description": "Validation Error",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/HTTPValidationError"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "/v1/hooks/cron/{hook_id}": {
+        "post": {
+          "tags": [
+            "cron-jobs"
+          ],
+          "summary": "Cron Hook Delivery",
+          "description": "A signed delivery fires the job as run now does; every bad, stale or replayed delivery gets the same 401.",
+          "operationId": "cron_hook_delivery_v1_hooks_cron__hook_id__post",
+          "parameters": [
+            {
+              "name": "hook_id",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_-]{32}$",
+                "description": "the webhook's id, as turning it on gave it",
+                "title": "Hook Id"
+              },
+              "description": "the webhook's id, as turning it on gave it"
+            },
+            {
+              "name": "X-Evo-Timestamp",
+              "in": "header",
+              "required": false,
+              "schema": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "unix seconds",
+                "title": "X-Evo-Timestamp"
+              },
+              "description": "unix seconds"
+            },
+            {
+              "name": "X-Evo-Delivery",
+              "in": "header",
+              "required": false,
+              "schema": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "unique per delivery",
+                "title": "X-Evo-Delivery"
+              },
+              "description": "unique per delivery"
+            },
+            {
+              "name": "X-Evo-Signature",
+              "in": "header",
+              "required": false,
+              "schema": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "sha256=<hex HMAC-SHA256 of timestamp.body>",
+                "title": "X-Evo-Signature"
+              },
+              "description": "sha256=<hex HMAC-SHA256 of timestamp.body>"
+            }
+          ],
+          "responses": {
+            "202": {
+              "description": "Successful Response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/CronHookFired"
+                  }
+                }
+              }
+            },
+            "401": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Unauthorized"
+            },
+            "409": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Conflict"
+            },
+            "413": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Request Entity Too Large"
+            },
+            "422": {
+              "description": "Validation Error",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/HTTPValidationError"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
       "/v1/projects/{project}/agents/{handle}/accounts/{name}": {
         "put": {
           "tags": [
@@ -148104,7 +148509,13 @@
             "manual": {
               "type": "boolean",
               "title": "Manual",
-              "description": "someone pressed run now"
+              "description": "someone pressed run now, or its webhook fired it"
+            },
+            "hook": {
+              "type": "boolean",
+              "title": "Hook",
+              "description": "its signed inbound webhook fired it",
+              "default": false
             },
             "actor": {
               "anyOf": [
@@ -148116,7 +148527,7 @@
                 }
               ],
               "title": "Actor",
-              "description": "who pressed run now; null for a fire of the schedule"
+              "description": "who pressed run now; null for a fire of the schedule or of the webhook"
             },
             "outcome": {
               "anyOf": [
@@ -148191,6 +148602,76 @@
             "handled_at"
           ],
           "title": "CronFireOut"
+        },
+        "CronHookFired": {
+          "properties": {
+            "fire_id": {
+              "type": "integer",
+              "title": "Fire Id"
+            },
+            "scheduled_for": {
+              "type": "string",
+              "format": "date-time",
+              "title": "Scheduled For"
+            }
+          },
+          "type": "object",
+          "required": [
+            "fire_id",
+            "scheduled_for"
+          ],
+          "title": "CronHookFired",
+          "description": "A delivery the webhook took: the fire it added, which the hub handles at its next pass as any fire."
+        },
+        "CronHookSecret": {
+          "properties": {
+            "project": {
+              "type": "string",
+              "title": "Project"
+            },
+            "name": {
+              "type": "string",
+              "title": "Name"
+            },
+            "path": {
+              "type": "string",
+              "title": "Path",
+              "description": "the path a sender posts to, under the hub's URL; it does not change on rotation"
+            },
+            "url": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Url",
+              "description": "the full URL, when the hub knows its public URL"
+            },
+            "secret": {
+              "type": "string",
+              "title": "Secret",
+              "description": "the HMAC-SHA256 key that signs each delivery; shown once"
+            },
+            "rotated": {
+              "type": "boolean",
+              "title": "Rotated",
+              "description": "the webhook was on already: this secret replaces the one before"
+            }
+          },
+          "type": "object",
+          "required": [
+            "project",
+            "name",
+            "path",
+            "url",
+            "secret",
+            "rotated"
+          ],
+          "title": "CronHookSecret",
+          "description": "The job's inbound webhook, with its secret: the hub shows the secret this once and keeps it sealed."
         },
         "CronJobConflict": {
           "properties": {
@@ -148454,6 +148935,12 @@
               "type": "number",
               "title": "Cost 24H Usd",
               "description": "what the runs of its fires cost in the last 24 hours"
+            },
+            "hook": {
+              "type": "boolean",
+              "title": "Hook",
+              "description": "kind agent: its signed inbound webhook is on",
+              "default": false
             },
             "can_change": {
               "type": "boolean",
@@ -148853,6 +149340,12 @@
               "type": "number",
               "title": "Cost 24H Usd",
               "description": "what the runs of its fires cost in the last 24 hours"
+            },
+            "hook": {
+              "type": "boolean",
+              "title": "Hook",
+              "description": "kind agent: its signed inbound webhook is on",
+              "default": false
             },
             "can_change": {
               "type": "boolean",

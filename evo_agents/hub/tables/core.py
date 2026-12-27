@@ -886,4 +886,5 @@ release_schedules, release_cycles, release_runs, release_tags, release_checks = 
 )
 ops_cursors, ops_batches, ops_items = tables_ops.ops_tables(metadata)
 cron_jobs, cron_fires, cron_offers = tables_cron.cron_tables(metadata)
+cron_hooks, cron_hook_deliveries = tables_cron.cron_hook_tables(metadata)
 tables_cron.cron_columns(runs)

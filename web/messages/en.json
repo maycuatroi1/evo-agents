@@ -11113,6 +11113,7 @@
       },
       "manual": "Run now by {login}",
       "scheduled": "Scheduled",
+      "webhook": "Webhook",
       "empty": "The job has not fired yet.",
       "work": "Starts",
       "schedule": "Schedule",

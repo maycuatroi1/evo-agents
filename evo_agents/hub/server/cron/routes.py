@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Path, Query, Request
+from fastapi import APIRouter, Header, HTTPException, Path, Query, Request
 from fastapi.responses import JSONResponse
 
 from evo_agents.hub.server.base.models import ProjectName
@@ -16,6 +16,8 @@ from evo_agents.hub.server.cron.models import (
     CronCreated,
     CronCreateIn,
     CronFireOut,
+    CronHookFired,
+    CronHookSecret,
     CronJobConflict,
     CronJobDeleted,
     CronJobOut,
@@ -24,8 +26,8 @@ from evo_agents.hub.server.cron.models import (
     CronJobWritten,
     CronOfferDismiss,
 )
+from evo_agents.hub.server.cron.service import hooks, offers
 from evo_agents.hub.server.cron.service import jobs as service
-from evo_agents.hub.server.cron.service import offers
 from evo_agents.hub.server.errors import ErrorBody
 from evo_agents.hub.server.runs.models import MAX_ID, RunId
 from evo_agents.hub.server.security import CurrentUser
@@ -34,6 +36,8 @@ from evo_agents.hub.tables.areas.cron import NAME_PATTERN
 router = APIRouter(prefix="/v1/projects", tags=["cron-jobs"], responses={401: {"model": ErrorBody}})
 worker_router = APIRouter(prefix="/v1/worker", tags=["worker protocol"], responses={401: {"model": ErrorBody}})
 chats_router = APIRouter(prefix="/v1/chats", tags=["cron-jobs"], responses={401: {"model": ErrorBody}})
+hooks_router = APIRouter(prefix=hooks.PATH, tags=["cron-jobs"], responses={401: {"model": ErrorBody}})
+HookId = Annotated[str, Path(pattern=hooks.HOOK_ID, description="the webhook's id, as turning it on gave it")]
 OfferId = Annotated[int, Path(ge=1, le=MAX_ID, description="the offer's id")]
 Name = Annotated[str, Path(min_length=1, max_length=63, pattern=NAME_PATTERN, description="the job's name")]
 WRITE_REFUSALS: dict[int | str, dict[str, Any]] = {
@@ -112,6 +116,45 @@ async def run_cron_job(request: Request, project: ProjectName, name: Name, user:
     """Fire a cron job now: a fire due at this moment, which the hub handles as any fire."""
     fire = await service.fire_now(request.app.state.engine, user, project, name)
     return service.fired(project, name, fire)
+
+
+@router.post("/{project}/cron-jobs/{name}/hook", response_model=CronHookSecret, responses=WRITE_REFUSALS)
+async def enable_cron_hook(request: Request, project: ProjectName, name: Name, user: CurrentUser) -> CronHookSecret:
+    """Turn on the signed inbound webhook of an agent cron job, or rotate its secret: the secret is shown this once."""
+    state = request.app.state
+    return await hooks.enable(state.engine, state.sealer, state.config, user, project, name)
+
+
+@router.delete("/{project}/cron-jobs/{name}/hook", response_model=CronJobOut, responses=REFUSALS)
+async def disable_cron_hook(request: Request, project: ProjectName, name: Name, user: CurrentUser) -> CronJobOut:
+    """Turn off the job's inbound webhook and forget its secret; its owner or an admin may."""
+    return await hooks.disable(request.app.state.engine, user, project, name)
+
+
+@hooks_router.post(
+    "/{hook_id}",
+    response_model=CronHookFired,
+    status_code=202,
+    responses={409: {"model": ErrorBody}, 413: {"model": ErrorBody}},
+)
+async def cron_hook_delivery(
+    request: Request,
+    hook_id: HookId,
+    timestamp: Annotated[str | None, Header(alias="X-Evo-Timestamp", description="unix seconds")] = None,
+    delivery: Annotated[str | None, Header(alias="X-Evo-Delivery", description="unique per delivery")] = None,
+    signature: Annotated[
+        str | None, Header(alias="X-Evo-Signature", description="sha256=<hex HMAC-SHA256 of timestamp.body>")
+    ] = None,
+) -> CronHookFired:
+    """A signed delivery fires the job as run now does; every bad, stale or replayed delivery gets the same 401."""
+    length = request.headers.get("content-length", "")
+    if length.isdigit() and int(length) > hooks.MAX_BODY_BYTES:
+        raise HTTPException(413, f"a delivery takes at most {hooks.MAX_BODY_BYTES} bytes")
+    body = await request.body()
+    if len(body) > hooks.MAX_BODY_BYTES:
+        raise HTTPException(413, f"a delivery takes at most {hooks.MAX_BODY_BYTES} bytes")
+    state = request.app.state
+    return await hooks.deliver(state.engine, state.sealer, hook_id, timestamp, delivery, signature, body)
 
 
 @router.delete("/{project}/cron-jobs/{name}", response_model=CronJobDeleted, responses=REFUSALS)

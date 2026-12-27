@@ -14,7 +14,7 @@ from sqlalchemy.orm import aliased
 from evo_agents.hub.tables import core as tables
 
 WORK = ("profile_id", "chat_id", "prompt", "plan_id", "command", "repo", "timeout_minutes")
-FIRE_KEYS = ("id", "scheduled_for", "manual", "outcome", "reason", "run_id", "created_at", "handled_at")
+FIRE_KEYS = ("id", "scheduled_for", "manual", "hook", "outcome", "reason", "run_id", "created_at", "handled_at")
 
 
 @dataclass(frozen=True)
@@ -44,13 +44,14 @@ class Job:
     paused_by: str | None
     paused_reason: str | None
     resumed_at: datetime | None
+    hook: bool = False
 
     def work(self) -> dict:
         return {key: getattr(self, key) for key in WORK}
 
 
 def _select() -> Select:
-    j, p, ap = tables.cron_jobs, tables.projects, tables.agent_profiles
+    j, p, ap, h = tables.cron_jobs, tables.projects, tables.agent_profiles, tables.cron_hooks
     owner, changer, pauser = aliased(tables.users), aliased(tables.users), aliased(tables.users)
     return (
         select(
@@ -79,12 +80,14 @@ def _select() -> Select:
             pauser.c.login.label("paused_by"),
             j.c.paused_reason,
             j.c.resumed_at,
+            h.c.job_id.is_not(None).label("hook"),
         )
         .join_from(j, p, p.c.id == j.c.project_id)
         .join(owner, owner.c.id == j.c.owner_id)
         .outerjoin(ap, ap.c.id == j.c.profile_id)
         .outerjoin(changer, changer.c.id == j.c.updated_by)
         .outerjoin(pauser, pauser.c.id == j.c.paused_by)
+        .outerjoin(h, h.c.job_id == j.c.id)
     )
 
 
@@ -95,6 +98,15 @@ def _job(row) -> Job:
 async def one(conn: AsyncConnection, project_id: int, name: str, *, lock: bool = False) -> Job | None:
     j = tables.cron_jobs
     query = _select().where(j.c.project_id == project_id, j.c.name == name)
+    if lock:
+        query = query.with_for_update(of=j)
+    row = (await conn.execute(query)).one_or_none()
+    return None if row is None else _job(row)
+
+
+async def by_id(conn: AsyncConnection, job_id: int, *, lock: bool = False) -> Job | None:
+    j = tables.cron_jobs
+    query = _select().where(j.c.id == job_id)
     if lock:
         query = query.with_for_update(of=j)
     row = (await conn.execute(query)).one_or_none()
@@ -154,12 +166,18 @@ def _fire_select() -> Select:
 
 
 async def add_fire(
-    conn: AsyncConnection, job_id: int, scheduled_for: datetime, *, manual: bool = False, actor_id: int | None = None
+    conn: AsyncConnection,
+    job_id: int,
+    scheduled_for: datetime,
+    *,
+    manual: bool = False,
+    actor_id: int | None = None,
+    hook: bool = False,
 ) -> dict | None:
     f = tables.cron_fires
     query = (
         pg_insert(f)
-        .values(job_id=job_id, scheduled_for=scheduled_for, manual=manual, actor_id=actor_id)
+        .values(job_id=job_id, scheduled_for=scheduled_for, manual=manual, actor_id=actor_id, hook=hook)
         .on_conflict_do_nothing(constraint="cron_fires_job_id_scheduled_for_key")
         .returning(f.c.id)
     )
