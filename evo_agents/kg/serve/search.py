@@ -132,7 +132,7 @@ def braced(lines: list[str]) -> list[str]:
     return out
 
 
-def numbered(lines: list[str]) -> list[str]:
+def stemmed(lines: list[str]) -> list[str]:
     out: list[str] = []
     before = None
     for line in lines:
@@ -142,12 +142,12 @@ def numbered(lines: list[str]) -> list[str]:
             out.append(line)
             continue
         mark, ref, rest = found.groups()
-        stem, _, number = ref.rpartition(":")
-        if not (stem and number.isdigit()):
+        stem = file_part(ref).rpartition(":")[0]
+        if not stem or stem.endswith(":"):
             before = None
             out.append(line)
             continue
-        out.append(f"{mark}[:{number}]{rest}" if before == (mark, stem) else line)
+        out.append(f"{mark}[{ref[len(stem) :]}]{rest}" if before == (mark, stem) else line)
         before = (mark, stem)
     return out
 
@@ -405,7 +405,7 @@ class KgSearch(Tool):
                 line = mark + self.text.line(n, shared, (m or {}).get("lines"), status, query)
                 own = [line + (f" entity {stood[n['id']]}" if n["id"] in stood else "")]
                 shown.append((source, own + ([f"    > {m['snippet']}"] if m and m.get("snippet") else [])))
-        return lines + numbered(braced(grouped([readable(n["id"]) for n in results], shown)))
+        return lines + stemmed(braced(grouped([readable(n["id"]) for n in results], shown)))
 
     def _plain_search(self, store: SnapshotView, query: str, kinds: list | None, limit: int) -> tuple[str, dict]:
         if self.session.plain_files:
