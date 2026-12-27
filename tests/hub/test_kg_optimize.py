@@ -19,6 +19,16 @@ def test_figures_take_hit_at_five_in_percent_and_leave_out_an_empty_row():
     assert model.figures({"n": 0}) is None and model.figures(None) is None
 
 
+def test_figures_and_text_carry_the_slow_count_only_when_it_was_recorded():
+    row = {"n": 20, "hit@5": 0.5, "tokens_per_hit": 1.0, "tokens_per_file": 2.0, "p95_ms": 31.0}
+    assert "slow" not in model.figures(row)
+    assert "slow" not in model.figures({**row, "slow": 3}) and "slow" not in model.figures({**row, "slow_ms": 1000.0})
+    kept = model.figures({**row, "slow": 0, "slow_ms": 1000.0})
+    assert (kept["slow"], kept["slow_ms"]) == (0, 1000.0)
+    assert "0/20 at >= 1000 ms" in model._figure_text(kept)
+    assert "at >=" not in model._figure_text(model.figures(row))
+
+
 def test_the_noise_comes_from_the_questions_asked_with_a_floor():
     assert model.hit_noise(found(50.0, n=100)) == 10.0
     assert model.hit_noise(found(99.9, n=100000)) == model.NOISE_FLOOR_POINTS

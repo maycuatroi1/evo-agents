@@ -33,12 +33,15 @@ def figures(row: Mapping | None) -> dict | None:
             return None
         return round(float(value) * scale, 4)
 
+    slow = row.get("slow")
+    counted = isinstance(slow, int) and not isinstance(slow, bool) and slow >= 0 and number("slow_ms") is not None
     return {
         "n": row["n"],
         "hit@5": number("hit@5", 100.0),
         "tokens_per_hit": number("tokens_per_hit"),
         "tokens_per_file": number("tokens_per_file"),
         "p95_ms": number("p95_ms"),
+        **({"slow": slow, "slow_ms": number("slow_ms")} if counted else {}),
     }
 
 
@@ -246,6 +249,9 @@ def _figure_text(found: Mapping | None) -> str:
         return "not measured"
     parts = [f"hit@5 {found.get('hit@5')}%", f"tokens per hit {found.get('tokens_per_hit')}"]
     parts += [f"tokens per answer file {found.get('tokens_per_file')}", f"p95 {found.get('p95_ms')} ms"]
+    slow, at = found.get("slow"), found.get("slow_ms")
+    if isinstance(slow, int) and not isinstance(slow, bool) and isinstance(at, (int, float)):
+        parts.append(f"{slow}/{found.get('n')} at >= {at:g} ms")
     return ", ".join(parts) + f" ({found.get('n')} questions)"
 
 

@@ -91,7 +91,14 @@ def _measure_graph(
             session.semantic = meaning
             with call_timing.timing(samples=meaning) as timed:
                 found = kg_health_eval.score(
-                    questions, [], 0, session, plan_steps=0, sink=sink, series=kept is not None
+                    questions,
+                    [],
+                    0,
+                    session,
+                    plan_steps=0,
+                    sink=sink,
+                    series=kept is not None,
+                    slow_ms=model.SEMANTIC_P95_MS if meaning else None,
                 )
             if kept is not None:
                 kept[f"{at:g}"] = (found.get("series") or {}).get("kg_search")

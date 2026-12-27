@@ -1093,7 +1093,10 @@ that run (200; a new run answers 201). `--status` (or `GET`) lists the runs with
    split at each weight of the asked column (0, 0.5, 1, 2), with the open items of the review queue, the build's
    coverage, and what real sessions got from `kg_search` since the last run (`click_rate`, the new labels).
    The figures by meaning carry `spans`: the number of questions and, for the query embedding (`embed`) and the
-   vector scan (`vectors`), the calls, total, p50 and p95 in ms per call, so a slow measure names its cost.
+   vector scan (`vectors`), the calls, total, p50 and p95 in ms per call, so a slow measure names its cost. They also
+   carry `slow` and `slow_ms`: how many of the `n` questions took `round(ms, 1) >= slow_ms` (the gate's p95 limit), over
+   the same questions as `n` and `p95_ms`; the report shows it as `k/n at >= 1000 ms`. A figure without them (an older
+   run, a measure by words) shows nothing.
 2. **Advise on the hub.** Search by meaning is judged by the gate of criterion a12: hit@5 by meaning at least 5 points
    above words alone, tokens per answer file not higher, p95 under 1 s. The loop only records the advice. It does not
    change the mode: the Curator's next kg_init run decides (see "The kg_init run"). The weight of the asked column that
