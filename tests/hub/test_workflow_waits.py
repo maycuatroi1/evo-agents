@@ -377,6 +377,63 @@ def test_two_reaper_rounds_of_several_waits_mint_one_token_and_a_rate_limit_stop
     assert [item["run_id"] for item in events(hub_db)] == [runs[2].id], "polling resumes after the reset"
 
 
+def pause_runs(github, hub_db, client, hub):
+    install(github, "evo-agents", permissions=READ_PULLS)
+    github.add_repo(MINE, "evo-agents")
+    pulls = []
+    for number in (41, 42):
+        head = f"{number}" * 20
+        pull = FakePull(number, MINE, "evo-agents", f"fix/{number}", head, "main")
+        github.pulls[(MINE.lower(), "evo-agents", number)] = pull
+        github.ci(head, runs=[{"name": "ci / test", "status": "in_progress", "conclusion": None}])
+        pulls.append(pull)
+    runs = [ci_run(github, jobs=running(TEST_JOB)) for _ in range(2)]
+    worker, run_id = a_running_plan_run(client, hub, github)
+    return worker, run_id, pulls, runs
+
+
+@pytest.mark.parametrize("kind", ["pull_request", "workflow_run"])
+def test_a_rate_limit_with_no_time_stops_the_round_and_pauses_the_polls_for_sixty_seconds(
+    client, hub, github, hub_db, kind
+):
+    worker, run_id, pulls, runs = pause_runs(github, hub_db, client, hub)
+    if kind == "pull_request":
+        wait = ask_pull_wait(client, worker, run_id, {"repo": "evo-agents", "number": 41})
+        assert wait.status_code == 201, wait.text
+        assert moved(client, worker, run_id, "waiting")["state"] == "waiting"
+        more_waits(hub_db, wait.json()["id"], [{"repo": f"{MINE}/evo-agents", "number": 42}])
+    else:
+        wait = waited(client, worker, run_id, {"repo": "evo-agents", "run_id": runs[0].id})
+        more_waits(hub_db, wait["id"], [{"repo": f"{MINE}/evo-agents", "run_id": runs[1].id}])
+    github.requests.clear()
+    github.limit = (429, {})
+    reap(client)
+    assert len(github.requests) == 1, "the first limited answer stops the round"
+    github.limit = None
+    if kind == "pull_request":
+        pulls[0].state, pulls[0].merged = "closed", True
+    else:
+        github.attempt(runs[0].id, status="in_progress", conclusion=None, jobs=[failed(WINDOWS_JOB)])
+
+    app = client.app.state.github_app
+    now = app._now
+    started = now()
+    try:
+        for offset, calls_made in ((1, 1), (59, 1)):
+            app._now = lambda offset=offset: started + offset
+            reap(client)
+            assert len(github.requests) == calls_made, f"no call at second {offset}"
+        assert pull_events(hub_db) == [] and events(hub_db) == []
+        app._now = lambda: started + 60
+        reap(client)
+        assert len(github.requests) > 1, "a call at second 60"
+        reap(client)
+    finally:
+        app._now = now
+    found = pull_events(hub_db) if kind == "pull_request" else events(hub_db)
+    assert len(found) == 1, "the event is delivered exactly once"
+
+
 def test_waits_on_pull_requests_share_one_kept_token_across_rounds_and_still_wake(client, hub, github, hub_db):
     install(github, "evo-agents", permissions=READ_PULLS)
     github.add_repo(MINE, "evo-agents")

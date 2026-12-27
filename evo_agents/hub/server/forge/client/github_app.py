@@ -40,6 +40,7 @@ INSTALLATION_CACHE_SECONDS = 600
 PERMISSION_CACHE_SECONDS = 300
 KEPT_TOKEN_MARGIN_SECONDS = 300
 MAX_LIMIT_PAUSE_SECONDS = 3600
+NO_HINT_PAUSE_SECONDS = 60
 PUSH_PERMISSIONS = frozenset({"write", "maintain", "admin"})
 PERMISSIONS_TEXT = ", ".join(f"{name}: {level}" for name, level in GITHUB_PERMISSIONS.items())
 
@@ -185,7 +186,7 @@ class GitHubApp(GitHubClient):
         now = self._now()
         until = now + exc.retry_after if exc.retry_after is not None else exc.reset
         if until is None or until <= now:
-            return
+            until = now + NO_HINT_PAUSE_SECONDS
         until = min(until, now + MAX_LIMIT_PAUSE_SECONDS)
         if until > self._limited_until:
             self._limited_until = until
