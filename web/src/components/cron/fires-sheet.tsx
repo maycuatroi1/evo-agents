@@ -5,13 +5,14 @@ import { useTranslations } from "next-intl";
 import { useMemo } from "react";
 
 import { CellMain, DataTable, dataTableColumns } from "@/components/data/data-table";
-import { Fact, Facts, useMoney } from "@/components/data/facts";
+import { Fact, Facts } from "@/components/data/facts";
 import { QueryView, useHubQuery } from "@/components/states/query-view";
 import { TableSkeleton } from "@/components/states/states";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetClose, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { browserApi } from "@/lib/api/browser";
 
+import { useCronCost } from "./hooks";
 import { FireOutcomeBadge, KindTag, PausedBadge, Relative, RunLink, ScheduleLine, workText } from "./parts";
 import { type CronFire, cronFiresQuery, type CronJob, cronRunHref } from "./queries";
 
@@ -83,9 +84,9 @@ export function FiresTable({ project, job, fires }: { project: string; job: Cron
   );
 }
 
-function JobFacts({ job }: { job: CronJob }) {
+export function JobFacts({ job }: { job: CronJob }) {
   const t = useTranslations("cron.fires");
-  const money = useMoney();
+  const money = useCronCost();
   return (
     <Facts>
       <Fact label={t("work")}>
@@ -115,7 +116,12 @@ function JobFacts({ job }: { job: CronJob }) {
         )}
       </Fact>
       <Fact label={t("cost")}>
-        <span className="tabular-nums">{money(job.cost_24h_usd)}</span>
+        <span className="flex flex-col gap-0.5">
+          <span className="tabular-nums" data-testid="cron-sheet-cost">
+            {money(job.cost_24h_usd)}
+          </span>
+          <span className="text-xs text-muted-foreground">{t("costScope")}</span>
+        </span>
       </Fact>
     </Facts>
   );

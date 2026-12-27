@@ -10967,7 +10967,7 @@
         "schedule": "Schedule",
         "next": "Next fire",
         "last": "Last fire",
-        "cost": "Cost 24h",
+        "cost": "Direct run cost, 24h",
         "actions": "Actions"
       },
       "paused": "Paused",
@@ -11121,7 +11121,8 @@
       "next": "Next fire",
       "pausedBy": "Paused by {login}",
       "pausedByHub": "Paused by the hub",
-      "cost": "Cost 24h"
+      "cost": "Direct run cost, 24h",
+      "costScope": "Runs this job started in the last 24 hours, counted from when they were queued. Child runs are not included."
     },
     "card": {
       "createdTitle": "Created cron job",

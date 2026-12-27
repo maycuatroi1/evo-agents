@@ -10967,7 +10967,7 @@
         "schedule": "Lịch",
         "next": "Lần fire tới",
         "last": "Lần fire trước",
-        "cost": "Chi phí 24h",
+        "cost": "Chi phí run trực tiếp 24h",
         "actions": "Thao tác"
       },
       "paused": "Paused",
@@ -11121,7 +11121,8 @@
       "next": "Lần fire tới",
       "pausedBy": "{login} đã tạm dừng",
       "pausedByHub": "Hub đã tạm dừng",
-      "cost": "Chi phí 24h"
+      "cost": "Chi phí run trực tiếp, 24h",
+      "costScope": "Các run do job này tạo trong 24 giờ qua, tính từ lúc xếp hàng. Không gồm run con."
     },
     "card": {
       "createdTitle": "Đã tạo cron job",

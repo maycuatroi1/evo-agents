@@ -1,6 +1,7 @@
 "use client";
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useFormatter } from "next-intl";
 import { useCallback, useState } from "react";
 
 import { useWriteFailure, type WriteFailure } from "@/components/feedback/notice";
@@ -45,4 +46,9 @@ export function useCronWrite<T>(project: string) {
   );
   const clear = useCallback(() => setRefused(null), []);
   return { busy, refused, run, clear };
+}
+
+export function useCronCost() {
+  const format = useFormatter();
+  return (value: number) => format.number(value, { style: "currency", currency: "USD", minimumFractionDigits: 2, maximumFractionDigits: 4 });
 }
