@@ -35,8 +35,7 @@ def plugins_dir(env: Mapping[str, str]) -> Path | None:
     value = env.get(PLUGIN_CACHE_DIR)
     if value and value.strip():
         path = _expanded(value)
-        if path is not None:
-            return path if path.is_absolute() else None
+        return path if path is not None and path.is_absolute() else None
     root = config_dir(env)
     return None if root is None else root / "plugins"
 
