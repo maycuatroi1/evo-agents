@@ -19,7 +19,7 @@ from evo_agents.hub.credentials.core import GITHUB_CI_READ_PERMISSIONS, GITHUB_P
 from evo_agents.hub.log import JsonFormatter
 from evo_agents.hub.server.forge.client import github_app
 from evo_agents.hub.server.forge.client.github_app import AppTokens, GitHubApp, Installation, Pusher
-from evo_agents.hub.server.forge.models.github import GitHubRefused, GitHubUnavailable
+from evo_agents.hub.server.forge.models.github import GitHubRateLimited, GitHubRefused, GitHubUnavailable
 from evo_agents.hub.server.merge.service import pulls
 from evo_agents.hub.server.releases.service import actions
 from tests.hub import fake_github
@@ -682,14 +682,21 @@ def test_a_kept_token_github_refuses_is_replaced_once(fake, app_key, caplog):
         (403, {"x-ratelimit-remaining": "0", "x-ratelimit-reset": "RESET"}, 120),
         (403, {"retry-after": "30"}, 30),
         (429, {"retry-after": "999999"}, github_app.MAX_LIMIT_PAUSE_SECONDS),
-        (429, {}, 0),
-        (403, {"x-ratelimit-remaining": "0"}, 0),
+        (429, {"retry-after": "120"}, 120),
+        (429, {"retry-after": "3601"}, github_app.MAX_LIMIT_PAUSE_SECONDS),
+        (429, {}, github_app.NO_HINT_PAUSE_SECONDS),
+        (429, {"retry-after": ""}, github_app.NO_HINT_PAUSE_SECONDS),
+        (429, {"retry-after": "soon"}, github_app.NO_HINT_PAUSE_SECONDS),
+        (429, {"retry-after": "0"}, github_app.NO_HINT_PAUSE_SECONDS),
+        (403, {"x-ratelimit-remaining": "0"}, github_app.NO_HINT_PAUSE_SECONDS),
+        (403, {"x-ratelimit-remaining": "0", "x-ratelimit-reset": "PAST"}, github_app.NO_HINT_PAUSE_SECONDS),
     ],
 )
 def test_a_rate_limit_with_its_reset_pauses_the_polls_until_then(fake, app_key, status, headers, paused):
     run_id = kept_setup(fake)
     now = [1_900_000_000.0]
-    fake.limit = (status, {k: str(int(now[0]) + 120) if v == "RESET" else v for k, v in headers.items()})
+    stamps = {"RESET": int(now[0]) + 120, "PAST": int(now[0]) - 120}
+    fake.limit = (status, {k: str(stamps[v]) if v in stamps else v for k, v in headers.items()})
 
     async def body(app: GitHubApp):
         assert not app.limited()
@@ -699,5 +706,38 @@ def test_a_rate_limit_with_its_reset_pauses_the_polls_until_then(fake, app_key, 
         assert app.limited() is (paused > 1)
         now[0] += 2
         assert not app.limited()
+
+    with_app(config(fake, app_key), body, now=lambda: now[0])
+
+
+@pytest.mark.parametrize(
+    ("status", "headers"), [(403, {}), (403, {"x-ratelimit-remaining": "4999"}), (500, {}), (503, {})]
+)
+def test_an_answer_that_is_no_rate_limit_pauses_nothing(fake, app_key, status, headers):
+    run_id = kept_setup(fake)
+    fake.limit = (status, headers)
+
+    async def body(app: GitHubApp):
+        try:
+            await read_run(app, run_id)
+        except GitHubUnavailable:
+            pass
+        assert not app.limited()
+
+    with_app(config(fake, app_key), body)
+
+
+def test_a_rate_limit_with_no_time_never_shortens_a_longer_pause(fake, app_key):
+    now = [1_900_000_000.0]
+
+    async def body(app: GitHubApp):
+        app._pause(GitHubRateLimited("limited", retry_after=600))
+        until = app._limited_until
+        app._pause(GitHubRateLimited("limited"))
+        assert app._limited_until == until
+        now[0] += 601
+        assert not app.limited()
+        app._pause(GitHubRateLimited("limited"))
+        assert app._limited_until == now[0] + github_app.NO_HINT_PAUSE_SECONDS
 
     with_app(config(fake, app_key), body, now=lambda: now[0])
