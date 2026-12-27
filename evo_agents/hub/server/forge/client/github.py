@@ -14,6 +14,7 @@ from evo_agents.hub.config.core import LOGIN, HubConfig
 from evo_agents.hub.server.forge.models.github import (
     API_HEADERS,
     CONFIG_ERRORS,
+    GitHubRateLimited,
     GitHubRefused,
     GitHubUnavailable,
     GitHubUser,
@@ -22,6 +23,14 @@ from evo_agents.hub.server.forge.models.github import (
 log = logging.getLogger(__name__)
 
 _ERROR_CODE = re.compile(r"[a-z_]{1,64}")
+
+
+def _seconds(value: str | None) -> float | None:
+    try:
+        found = float(value) if value is not None else None
+    except ValueError:
+        return None
+    return found if found is not None and found >= 0 else None
 
 
 def _error_code(value) -> str:
@@ -58,8 +67,15 @@ class GitHubClient:
         status = response.status_code
         duration = round((time.perf_counter() - started) * 1000, 1)
         log.info("github call", extra={"method": method, "path": path, "status": status, "duration_ms": duration})
-        limited = status == 429 or (status == 403 and response.headers.get("x-ratelimit-remaining") == "0")
-        if status >= 500 or limited:
+        headers = response.headers
+        spent = headers.get("x-ratelimit-remaining") == "0" or "retry-after" in headers
+        if status == 429 or (status == 403 and spent):
+            raise GitHubRateLimited(
+                f"GitHub answered {status} while {doing}; try again shortly",
+                _seconds(headers.get("retry-after")),
+                _seconds(headers.get("x-ratelimit-reset")),
+            )
+        if status >= 500:
             raise GitHubUnavailable(f"GitHub answered {status} while {doing}; try again shortly")
         if 300 <= status < 400 and not redirect:
             raise GitHubUnavailable(f"GitHub answered {status} with a redirect while {doing}: check the GitHub URLs")

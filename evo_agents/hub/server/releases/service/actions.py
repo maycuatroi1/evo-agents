@@ -28,14 +28,16 @@ log = logging.getLogger(__name__)
 T = TypeVar("T")
 
 
-async def with_actions(app: GitHubApp, owner: str, repo: str, use: str, call: Callable[[str], Awaitable[T]]) -> T:
+async def with_actions(
+    app: GitHubApp, owner: str, repo: str, use: str, call: Callable[[str], Awaitable[T]], *, kept: bool = False
+) -> T:
     installation = await app.installation(owner, repo)
     if installation is None:
         raise GitHubRefused(not_installed(owner, repo))
     level = pulls.SERVER_PERMISSIONS[use]["actions"]
     if not installation.holds({"actions": level}):
         raise NoActions(actions_problem(owner, repo, level))
-    return await pulls.with_token(app, owner, repo, use, call)
+    return await (pulls.with_kept_token if kept else pulls.with_token)(app, owner, repo, use, call)
 
 
 def _path(*parts: str | int) -> str:

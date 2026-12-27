@@ -142,6 +142,7 @@ class FakeGitHub:
     interval: int = 0
     browser_account: Account | None = None
     status: int | None = None
+    limit: tuple[int, dict] | None = None
     delay: float = 0.0
     requests: list[Recorded] = field(default_factory=list)
     tokens: dict = field(default_factory=dict)
@@ -1082,6 +1083,8 @@ class FakeGitHub:
             time.sleep(self.delay)
         if self.status is not None:
             return self.status, {"message": "unavailable"}
+        if self.limit is not None:
+            return self.limit[0], {"message": "API rate limit exceeded"}, self.limit[1]
         form = {k: v[0] for k, v in parse_qs(body).items()} if method == "POST" else {}
         if method == "POST" and path == "/login/device/code":
             return self._device_code(form)

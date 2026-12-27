@@ -322,9 +322,11 @@ async def poll(engine: AsyncEngine, app: GitHubApp | None, batch: int) -> int:
         looked = await _looked(conn, watched)
     recorded = 0
     for item in watched:
+        if app.limited():
+            break
         typical = (item.project_id, f"{item.owner}/{item.repo}", item.run_id) not in looked
         try:
-            read = await with_actions(app, item.owner, item.repo, "ci", partial(_read, app, item, typical))
+            read = await with_actions(app, item.owner, item.repo, "ci", partial(_read, app, item, typical), kept=True)
         except (GitHubUnavailable, GitHubRefused) as exc:
             log.info("workflow run of a wait not read", extra={"run_id": item.run_id, "why": str(exc)})
             continue
@@ -501,8 +503,10 @@ async def poll_pulls(engine: AsyncEngine, app: GitHubApp | None, batch: int) -> 
         watched = await _watched_pulls(conn, batch)
     recorded = 0
     for item in watched:
+        if app.limited():
+            break
         try:
-            data, ci, failed = await pulls.with_token(
+            data, ci, failed = await pulls.with_kept_token(
                 app, item.owner, item.repo, "read", partial(_read_pull, app, item)
             )
         except (GitHubUnavailable, GitHubRefused) as exc:

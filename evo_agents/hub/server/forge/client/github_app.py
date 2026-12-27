@@ -8,7 +8,7 @@ import logging
 import time
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import UTC, datetime, timedelta
 from urllib.parse import quote
 
 import httpx
@@ -26,13 +26,20 @@ from evo_agents.hub.credentials.core import (
     GITHUB_WORKFLOW_PERMISSIONS,
 )
 from evo_agents.hub.server.forge.client.github import GitHubClient
-from evo_agents.hub.server.forge.models.github import API_HEADERS, GitHubRefused, GitHubUnavailable
+from evo_agents.hub.server.forge.models.github import (
+    API_HEADERS,
+    GitHubRateLimited,
+    GitHubRefused,
+    GitHubUnavailable,
+)
 
 JWT_BACKDATE_SECONDS = 60  # iat this far back, for a hub clock ahead of GitHub's
 JWT_LIFETIME_SECONDS = 9 * 60  # exp this far ahead; GitHub refuses a JWT ending more than 10 minutes from its now
 JWT_HEADER = {"alg": "RS256", "typ": "JWT"}
 INSTALLATION_CACHE_SECONDS = 600
 PERMISSION_CACHE_SECONDS = 300
+KEPT_TOKEN_MARGIN_SECONDS = 300
+MAX_LIMIT_PAUSE_SECONDS = 3600
 PUSH_PERMISSIONS = frozenset({"write", "maintain", "admin"})
 PERMISSIONS_TEXT = ", ".join(f"{name}: {level}" for name, level in GITHUB_PERMISSIONS.items())
 
@@ -139,6 +146,8 @@ class GitHubApp(GitHubClient):
         self._clock, self._now = clock, now
         self._installations: dict[tuple[str, str], tuple[float, Installation]] = {}
         self._pushers: dict[tuple[str, int | None, str, str], float] = {}
+        self._kept: dict[tuple[int, str, tuple[tuple[str, str], ...]], InstallationToken] = {}
+        self._limited_until = 0.0
         super().__init__(config, transport)
 
     @property
@@ -162,6 +171,45 @@ class GitHubApp(GitHubClient):
         signature = self._key.sign(signing_input.encode(), padding.PKCS1v15(), hashes.SHA256())
         return f"{signing_input}.{_b64(signature)}"
 
+    async def _call(self, method: str, url: str, doing: str, **kwargs) -> httpx.Response:
+        try:
+            response = await super()._call(method, url, doing, **kwargs)
+        except GitHubRateLimited as exc:
+            self._pause(exc)
+            raise
+        if response.status_code == 401:
+            self._drop_kept((kwargs.get("headers") or {}).get("Authorization"))
+        return response
+
+    def _pause(self, exc: GitHubRateLimited) -> None:
+        now = self._now()
+        until = now + exc.retry_after if exc.retry_after is not None else exc.reset
+        if until is None or until <= now:
+            return
+        until = min(until, now + MAX_LIMIT_PAUSE_SECONDS)
+        if until > self._limited_until:
+            self._limited_until = until
+            log.warning("github rate limit: polls pause", extra={"seconds": round(until - now)})
+
+    def limited(self) -> bool:
+        return self._limited_until > self._now()
+
+    async def kept_token(self, installation: Installation, repo: str, permissions: dict[str, str]) -> InstallationToken:
+        key = (installation.id, repo.lower(), tuple(sorted(permissions.items())))
+        fresh_after = datetime.fromtimestamp(self._now(), UTC) + timedelta(seconds=KEPT_TOKEN_MARGIN_SECONDS)
+        self._kept = {k: token for k, token in self._kept.items() if token.expires_at > fresh_after}
+        found = self._kept.get(key)
+        if found is None:
+            found = self._kept[key] = await self.create_token(installation, [repo], permissions)
+        return found
+
+    def keeps(self, token: InstallationToken) -> bool:
+        return any(found is token for found in self._kept.values())
+
+    def _drop_kept(self, authorization: str | None) -> None:
+        if authorization:
+            self._kept = {k: t for k, t in self._kept.items() if f"Bearer {t.token}" != authorization}
+
     def _app_headers(self) -> dict:
         return {**API_HEADERS, "Authorization": f"Bearer {self.app_jwt()}"}
 
@@ -177,6 +225,7 @@ class GitHubApp(GitHubClient):
         for key, (_, found) in list(self._installations.items()):
             if found.id == installation_id:
                 del self._installations[key]
+        self._kept = {key: token for key, token in self._kept.items() if key[0] != installation_id}
 
     async def installation(self, owner: str, repo: str) -> Installation | None:
         key = (owner.lower(), repo.lower())

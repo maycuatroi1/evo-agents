@@ -20,6 +20,9 @@ from evo_agents.hub.log import JsonFormatter
 from evo_agents.hub.server.forge.client import github_app
 from evo_agents.hub.server.forge.client.github_app import AppTokens, GitHubApp, Installation, Pusher
 from evo_agents.hub.server.forge.models.github import GitHubRefused, GitHubUnavailable
+from evo_agents.hub.server.merge.service import pulls
+from evo_agents.hub.server.releases.service import actions
+from tests.hub import fake_github
 from tests.hub.fake_github import Account, _unb64
 
 OWNER, THEIRS = "maycuatroi1", "heron-team"
@@ -601,3 +604,100 @@ def test_one_log_line_per_call_and_no_token_or_jwt_in_any(fake, app_key, caplog)
     )
     for value in secrets | {app_key[0], *app_key[0].splitlines()[1:-1]}:
         assert value not in everything, "a token, a JWT or the App's key reached a log record"
+
+
+READ_RUNS = {"actions": "read", "metadata": "read"}
+
+
+def kept_setup(fake) -> int:
+    fake.install(OWNER, "evo-agents", permissions={**GITHUB_PERMISSIONS, **READ_RUNS})
+    fake.add_repo(OWNER, "evo-agents")
+    return fake.workflow_run(OWNER, "evo-agents", workflow="ci.yml", sha="c" * 40, tag="main").id
+
+
+def read_run(app: GitHubApp, run_id: int):
+    return actions.with_actions(
+        app,
+        OWNER,
+        "evo-agents",
+        "ci",
+        lambda token: actions.run_by_id(app, token, OWNER, "evo-agents", run_id),
+        kept=True,
+    )
+
+
+def test_a_kept_token_serves_every_read_until_five_minutes_before_it_ends(fake, app_key, monkeypatch):
+    monkeypatch.setattr(fake_github, "APP_TOKEN_SECONDS", github_app.KEPT_TOKEN_MARGIN_SECONDS + 30)
+    run_id = kept_setup(fake)
+    ahead = [0.0]
+
+    async def body(app: GitHubApp):
+        for _ in range(4):
+            assert (await read_run(app, run_id))["id"] == run_id
+        assert len(calls(fake, "/app/installations/")) == 1 and calls(fake, "/installation/token") == []
+        (first,) = fake.app_tokens
+        ahead[0] = 20
+        await read_run(app, run_id)
+        assert len(calls(fake, "/app/installations/")) == 1
+        ahead[0] = 40
+        await read_run(app, run_id)
+        assert len(calls(fake, "/app/installations/")) == 2, "a token near its end is replaced, not reused"
+        reads = calls(fake, f"/repos/{OWNER}/evo-agents/actions/runs/{run_id}")
+        assert reads[-1].headers["authorization"] != f"Bearer {first}"
+
+    with_app(config(fake, app_key), body, now=lambda: time.time() + ahead[0])
+
+
+def test_a_kept_token_github_refuses_is_replaced_once(fake, app_key, caplog):
+    caplog.set_level(logging.DEBUG)
+    run_id = kept_setup(fake)
+
+    async def body(app: GitHubApp):
+        await read_run(app, run_id)
+        (first,) = fake.app_tokens
+        fake.app_tokens[first].revoked = True
+        assert (await read_run(app, run_id))["id"] == run_id
+        assert len(calls(fake, "/app/installations/")) == 2
+
+        async def refused_each(token: str):
+            fake.app_tokens[token].revoked = True
+            return await actions.run_by_id(app, token, OWNER, "evo-agents", run_id)
+
+        with pytest.raises(GitHubRefused):
+            await pulls.with_kept_token(app, OWNER, "evo-agents", "ci", refused_each)
+        assert len(calls(fake, "/app/installations/")) == 3, "one more token for a refusal, never a loop"
+
+    with_app(config(fake, app_key), body)
+    statuses = [r.status for r in caplog.records if r.getMessage() == "github call"]
+    assert statuses.count(401) == 3
+    everything = caplog.text + "\n".join(repr(vars(r)) for r in caplog.records)
+    for value in fake.secrets():
+        assert value not in everything, "a token reached a log record"
+
+
+@pytest.mark.parametrize(
+    ("status", "headers", "paused"),
+    [
+        (429, {"retry-after": "60"}, 60),
+        (403, {"x-ratelimit-remaining": "0", "x-ratelimit-reset": "RESET"}, 120),
+        (403, {"retry-after": "30"}, 30),
+        (429, {"retry-after": "999999"}, github_app.MAX_LIMIT_PAUSE_SECONDS),
+        (429, {}, 0),
+        (403, {"x-ratelimit-remaining": "0"}, 0),
+    ],
+)
+def test_a_rate_limit_with_its_reset_pauses_the_polls_until_then(fake, app_key, status, headers, paused):
+    run_id = kept_setup(fake)
+    now = [1_900_000_000.0]
+    fake.limit = (status, {k: str(int(now[0]) + 120) if v == "RESET" else v for k, v in headers.items()})
+
+    async def body(app: GitHubApp):
+        assert not app.limited()
+        with pytest.raises(GitHubUnavailable, match=f"GitHub answered {status}"):
+            await read_run(app, run_id)
+        now[0] += paused - 1
+        assert app.limited() is (paused > 1)
+        now[0] += 2
+        assert not app.limited()
+
+    with_app(config(fake, app_key), body, now=lambda: now[0])

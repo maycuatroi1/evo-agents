@@ -1672,6 +1672,12 @@ only the pull requests an open wait names, at each pass of the reaper (`workflow
 moment once per head commit as an event `github.pull_request` (`repo`, `number`, `moment`, `state`, `merged`,
 `head_sha`, `ci`, `url`), and a wait whose `--contains` match it wakes. Leave `moment` out to wake on the first of them.
 
+Both polls read GitHub with one installation token per repo and use, kept on the hub's GitHub App across passes of the
+reaper (`GitHubApp.kept_token`): a token is asked for again once it is within 5 minutes of its end, or once GitHub
+answers 401 to it, then once only. While GitHub says a rate limit holds (403 or 429 with `retry-after` or
+`x-ratelimit-reset`), both polls make no call to GitHub until that time, at most an hour; a limit without either header
+pauses nothing.
+
 It refuses the checks of every package of a JavaScript workspace too (`evo_agents.worker.guards.workspace_checks`), in the
 foreground or the background: `turbo run TASK` without `--filter` or `--affected`, `pnpm -r` of a script or of a
 typecheck or test tool without `--filter`, `npm` with `--workspaces`, `yarn workspaces foreach`, `nx run-many`,

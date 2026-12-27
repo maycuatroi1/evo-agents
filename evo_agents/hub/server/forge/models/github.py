@@ -19,6 +19,12 @@ class GitHubUnavailable(Exception):
     pass
 
 
+class GitHubRateLimited(GitHubUnavailable):
+    def __init__(self, message: str, retry_after: float | None = None, reset: float | None = None):
+        super().__init__(message)
+        self.retry_after, self.reset = retry_after, reset
+
+
 @dataclass(frozen=True)
 class GitHubUser:
     login: str
