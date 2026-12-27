@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import time
+
 import pytest
 
 from tests.hub import pg
@@ -320,3 +322,90 @@ def test_pull_request_wait_wakes(client, hub, github, hub_db):
     assert [item["moment"] for item in pull_events(hub_db)][-1] == "merged"
     woke = decision(client, hub["owner"], merge_wait["id"])
     assert woke["state"] == "answered" and '"moment": "merged"' in woke["answer_text"]
+
+
+def more_waits(db, wait_id: int, contains: list[dict]) -> None:
+    d = tables.decisions
+    (row,) = sql(db, select(d).where(d.c.id == wait_id))
+    base = {key: value for key, value in zip(d.c.keys(), row, strict=True) if key != "id"}
+    for found in contains:
+        sql(db, d.insert().values(**{**base, "wake_on": {**base["wake_on"], "contains": found}}))
+
+
+def github_calls(github) -> dict[str, int]:
+    paths = [r.path for r in github.requests]
+    return {
+        "minted": sum(path.endswith("/access_tokens") for path in paths),
+        "revoked": paths.count("/installation/token"),
+        "reads": sum(path.startswith(f"/repos/{MINE}/evo-agents/") and "installation" not in path for path in paths),
+        "all": len(paths),
+    }
+
+
+def test_two_reaper_rounds_of_several_waits_mint_one_token_and_a_rate_limit_stops_the_polls_until_its_reset(
+    client, hub, github, hub_db
+):
+    install(github, "evo-agents", permissions=READ_ACTIONS)
+    runs = [ci_run(github, jobs=running(TEST_JOB)) for _ in range(4)]
+    worker, run_id = a_running_plan_run(client, hub, github)
+    wait = waited(client, worker, run_id, {"repo": "evo-agents", "run_id": runs[0].id})
+    more_waits(hub_db, wait["id"], [{"repo": f"{MINE}/evo-agents", "run_id": run.id} for run in runs[1:]])
+    github.requests.clear()
+    reap(client)
+    reap(client)
+    counted = github_calls(github)
+    assert (counted["minted"], counted["revoked"]) == (1, 0), counted
+
+    github.requests.clear()
+    github.limit = (403, {"x-ratelimit-remaining": "0", "x-ratelimit-reset": str(int(time.time()) + 600)})
+    reap(client)
+    assert len(github.requests) == 1, "the first limited answer stops the round"
+    github.limit = None
+    reap(client)
+    reap(client)
+    assert len(github.requests) == 1, "no call to GitHub while the limit holds"
+
+    app = client.app.state.github_app
+    now = app._now
+    app._now = lambda: now() + 601
+    try:
+        github.attempt(runs[2].id, status="in_progress", conclusion=None, jobs=[failed(WINDOWS_JOB)])
+        reap(client)
+    finally:
+        app._now = now
+    assert len(github.requests) > 1
+    assert [item["run_id"] for item in events(hub_db)] == [runs[2].id], "polling resumes after the reset"
+
+
+def test_waits_on_pull_requests_share_one_kept_token_across_rounds_and_still_wake(client, hub, github, hub_db):
+    install(github, "evo-agents", permissions=READ_PULLS)
+    github.add_repo(MINE, "evo-agents")
+    for number in (41, 42, 43):
+        head = f"{number}" * 20
+        github.pulls[(MINE.lower(), "evo-agents", number)] = FakePull(
+            number, MINE, "evo-agents", f"fix/{number}", head, "main"
+        )
+        github.ci(head, runs=[{"name": "ci / test", "status": "in_progress", "conclusion": None}])
+    worker, run_id = a_running_plan_run(client, hub, github)
+    response = ask_pull_wait(client, worker, run_id, {"repo": "evo-agents", "number": 41})
+    assert response.status_code == 201, response.text
+    assert moved(client, worker, run_id, "waiting")["state"] == "waiting"
+    more_waits(hub_db, response.json()["id"], [{"repo": f"{MINE}/evo-agents", "number": n} for n in (42, 43)])
+    github.requests.clear()
+    reap(client)
+    reap(client)
+    counted = github_calls(github)
+    assert (counted["minted"], counted["revoked"]) == (1, 0), counted
+    assert pull_events(hub_db) == []
+
+    github.pulls[(MINE.lower(), "evo-agents", 42)].state = "closed"
+    pull = github.pulls[(MINE.lower(), "evo-agents", 43)]
+    pull.state, pull.merged = "closed", True
+    github.ci("41" * 20, runs=[{"name": "ci / test", "status": "completed", "conclusion": "success"}])
+    reap(client)
+    assert sorted((item["number"], item["moment"]) for item in pull_events(hub_db)) == [
+        (41, "ci_finished"),
+        (42, "closed"),
+        (43, "merged"),
+    ]
+    assert github_calls(github)["minted"] == 1

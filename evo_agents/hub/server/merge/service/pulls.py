@@ -64,6 +64,24 @@ async def with_token(app: GitHubApp, owner: str, repo: str, use: str, call: Call
             log.warning("a server token of the hub is left to expire", extra={"why": str(exc)})
 
 
+async def with_kept_token(app: GitHubApp, owner: str, repo: str, use: str, call: Callable[[str], Awaitable[T]]) -> T:
+    installation = await app.installation(owner, repo)
+    if installation is None:
+        raise GitHubRefused(not_installed(owner, repo))
+    made = await app.kept_token(installation, repo, SERVER_PERMISSIONS[use])
+    try:
+        result = await call(made.token)
+    except GitHubRefused:
+        if app.keeps(made):
+            raise
+    else:
+        if app.keeps(made):
+            return result
+    log.info("a kept server token of the hub was refused; asking for another", extra={"use": use})
+    made = await app.kept_token(installation, repo, SERVER_PERMISSIONS[use])
+    return await call(made.token)
+
+
 async def _api(app: GitHubApp, token: str, method: str, path: str, doing: str, **kwargs):
     headers = {**API_HEADERS, "Authorization": f"Bearer {token}"}
     return await app._call(method, f"{app.config.github_api_url}/{path}", doing, headers=headers, **kwargs)
