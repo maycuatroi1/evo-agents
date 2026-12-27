@@ -4,6 +4,7 @@ files whose code holds its words, and the passages they matched."""
 
 from __future__ import annotations
 
+import re
 from collections import Counter
 
 from evo_agents.kg.call_timing import phase
@@ -42,6 +43,9 @@ TERM_KINDS = ["File"]
 TERM_PREFIX = 6
 UNCOVERED_SHOWN = 5
 ENTITY_NAMES_SHOWN = 3
+BARE_REF = re.compile(r"(|  -> )\[([^\]]+)\]")
+NOT_IN_LEAF = frozenset("/:#{},")
+LEADING_REF = re.compile(r"(|  -> )\[([^\]]+)\](.*)")
 
 
 def in_repo(node: dict, repo: str | None) -> bool:
@@ -88,6 +92,64 @@ def grouped(refs: list[str], shown: list[tuple[str, list[str]]]) -> list[str]:
             blocks[key] += [own[0].replace(f"[{ref}]", f"  [{tail}]", 1), *own[1:]]
         current = key
     return [line for block in blocks.values() for line in block]
+
+
+def _stem_leaf(line: str, anchored: bool) -> tuple[str, str, str] | None:
+    bare = None if anchored else BARE_REF.fullmatch(line)
+    if bare is None:
+        return None
+    mark, ref = bare.groups()
+    cut = max(ref.rfind(":"), ref.rfind("/")) + 1
+    stem, leaf = ref[:cut], ref[cut:]
+    if not stem or not leaf or stem.endswith("::") or NOT_IN_LEAF & set(leaf):
+        return None
+    return mark, stem, leaf
+
+
+def braced(lines: list[str]) -> list[str]:
+    out: list[str] = []
+    run: list[tuple[str, str, str]] = []
+
+    def close() -> None:
+        if run:
+            mark, stem, _ = run[0]
+            leaves = [leaf for _, _, leaf in run]
+            out.append(f"{mark}[{stem}{leaves[0] if len(leaves) == 1 else '{' + ','.join(leaves) + '}'}]")
+            run.clear()
+
+    for i, line in enumerate(lines):
+        anchored = i + 1 < len(lines) and lines[i + 1].startswith("  [")
+        found = _stem_leaf(line, anchored)
+        if found is not None and run and found[:2] == run[0][:2]:
+            run.append(found)
+            continue
+        close()
+        if found is not None:
+            run.append(found)
+        else:
+            out.append(line)
+    close()
+    return out
+
+
+def numbered(lines: list[str]) -> list[str]:
+    out: list[str] = []
+    before = None
+    for line in lines:
+        found = LEADING_REF.fullmatch(line)
+        if found is None:
+            before = None
+            out.append(line)
+            continue
+        mark, ref, rest = found.groups()
+        stem, _, number = ref.rpartition(":")
+        if not (stem and number.isdigit()):
+            before = None
+            out.append(line)
+            continue
+        out.append(f"{mark}[:{number}]{rest}" if before == (mark, stem) else line)
+        before = (mark, stem)
+    return out
 
 
 def spread_files(results: list[dict]) -> list[dict]:
@@ -343,7 +405,7 @@ class KgSearch(Tool):
                 line = mark + self.text.line(n, shared, (m or {}).get("lines"), status, query)
                 own = [line + (f" entity {stood[n['id']]}" if n["id"] in stood else "")]
                 shown.append((source, own + ([f"    > {m['snippet']}"] if m and m.get("snippet") else [])))
-        return lines + grouped([readable(n["id"]) for n in results], shown)
+        return lines + numbered(braced(grouped([readable(n["id"]) for n in results], shown)))
 
     def _plain_search(self, store: SnapshotView, query: str, kinds: list | None, limit: int) -> tuple[str, dict]:
         if self.session.plain_files:

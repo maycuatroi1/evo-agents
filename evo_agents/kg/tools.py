@@ -45,7 +45,9 @@ TOOLS = [
             "Find nodes by name, id, path, code or words, best first; a plan step, section or document is followed by "
             "the files, symbols and documents it mentions. Files whose code or templates hold an identifier of the "
             "query, or every word of a short one, follow the first two results with the lines that hold them. Past "
-            "the first 5, a result shows its id alone. Returns ids to pass to kg_node or kg_context."
+            "the first 5, a result shows its id alone; ids in a row that differ only after their last : or / print the stem "
+            "once, as stem{a,b}, and a numbered id after one of the same stem reads [:N]. Returns ids to pass to "
+            "kg_node or kg_context."
         ),
         "inputSchema": {
             "type": "object",

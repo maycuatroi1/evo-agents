@@ -18,7 +18,15 @@ from evo_agents.kg.serve import core as serve
 from evo_agents.kg.serve import impact as serve_impact
 from evo_agents.kg.serve import walk as serve_walk
 from evo_agents.kg.serve.core import handle
-from evo_agents.kg.serve.search import CHAT_LEAD, FULL_LINES, in_repo, names_step, spread_files
+from evo_agents.kg.serve.search import (
+    CHAT_LEAD,
+    FULL_LINES,
+    braced,
+    in_repo,
+    names_step,
+    numbered,
+    spread_files,
+)
 from evo_agents.kg.serve.text import NodeText
 from evo_agents.kg.serve.walk import CHAIN_RELS
 from evo_agents.kg.sessions import READ_META, labels_in
@@ -1065,3 +1073,62 @@ def test_the_stored_text_of_a_body_is_its_text_without_the_camel_case_parts_the_
 
     for text in ("The FTX trial\n\nSam Bankman-Fried testified.", "getHTTPResponse reads the đường", "one line"):
         assert search.stored_text(search.index_text(text)) == search.fold(text)
+
+
+def test_ids_in_a_row_that_differ_in_their_last_part_print_their_stem_once():
+    lines = [
+        "[plan:p/step:1] done",
+        "  -> [app:docs/a.md]",
+        "  -> [app:docs/b.md]",
+        "  -> [app:src/c.py]",
+        "[app:src/mod.py::run] L4-9",
+        "[plugin.chats:message:12]",
+        "[plugin.chats:message:7]",
+        "[plugin.chats:message:300]",
+        "[app:src/x.py]",
+        "[app:src/y.py]",
+        "  [::Y]",
+        "[app:docs/one, two.md]",
+        "[app:docs/three.md]",
+        "[app:src/m.py::f]",
+        "[app:src/m.py::g]",
+    ]
+    assert braced(lines) == [
+        "[plan:p/step:1] done",
+        "  -> [app:docs/{a.md,b.md}]",
+        "  -> [app:src/c.py]",
+        "[app:src/mod.py::run] L4-9",
+        "[plugin.chats:message:{12,7,300}]",
+        "[app:src/x.py]",
+        "[app:src/y.py]",
+        "  [::Y]",
+        "[app:docs/one, two.md]",
+        "[app:docs/three.md]",
+        "[app:src/m.py::f]",
+        "[app:src/m.py::g]",
+    ]
+
+
+def test_a_numbered_id_after_one_of_the_same_stem_is_written_from_its_last_colon():
+    lines = [
+        "[plugin.chats:message:94] '@a 2026-10-20T17:21:17Z' (internal,U audience chat:13) thread=90",
+        "[plugin.chats:message:4263] '@b 2026-11-12T07:51:32Z' thread=4247",
+        "[plugin.chats:message:{5,6}]",
+        "[plugin.chats:message:7] '@c'",
+        "[plan:p/step:1] done",
+        "  -> [plugin.chats:message:8]",
+        "  -> [plugin.chats:message:9]",
+        "[plugin.chats:message:10]",
+        "[app:src/a.py] L3",
+    ]
+    assert numbered(lines) == [
+        "[plugin.chats:message:94] '@a 2026-10-20T17:21:17Z' (internal,U audience chat:13) thread=90",
+        "[:4263] '@b 2026-11-12T07:51:32Z' thread=4247",
+        "[plugin.chats:message:{5,6}]",
+        "[plugin.chats:message:7] '@c'",
+        "[plan:p/step:1] done",
+        "  -> [plugin.chats:message:8]",
+        "  -> [:9]",
+        "[plugin.chats:message:10]",
+        "[app:src/a.py] L3",
+    ]
