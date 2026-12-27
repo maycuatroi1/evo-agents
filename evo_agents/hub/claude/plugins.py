@@ -10,6 +10,7 @@ from pathlib import Path
 from evo_agents.infra.files import JsonFile
 
 PLUGIN_ROOT = "CLAUDE_PLUGIN_ROOT"
+PLUGIN_CACHE_DIR = "CLAUDE_CODE_PLUGIN_CACHE_DIR"
 SETTINGS = ("settings.json", "settings.local.json")
 
 
@@ -18,11 +19,20 @@ def config_dir(env: Mapping[str, str]) -> Path:
     return Path(value).expanduser() if value else Path.home() / ".claude"
 
 
+def plugins_dir(env: Mapping[str, str]) -> Path | None:
+    value = env.get(PLUGIN_CACHE_DIR)
+    if not value or not value.strip():
+        return config_dir(env) / "plugins"
+    path = Path(value).expanduser()
+    return path if path.is_absolute() else None
+
+
 def _installed_plugin(root: str | None, env: Mapping[str, str]) -> bool:
-    if not root:
+    directory = plugins_dir(env)
+    if not root or directory is None:
         return False
     try:
-        return Path(root).expanduser().resolve().is_relative_to((config_dir(env) / "plugins").resolve())
+        return Path(root).expanduser().resolve().is_relative_to(directory.resolve())
     except (OSError, RuntimeError, ValueError):
         return False
 
@@ -50,7 +60,8 @@ def session_has(plugin: str, env: Mapping[str, str] | None = None, cwd: Path | N
 
 def plugin_on(plugin: str, env: Mapping[str, str], cwd: Path | None = None) -> bool:
     keys = [key for key, on in enabled_plugins(env, cwd).items() if on is True and key.startswith(f"{plugin}@")]
-    if not keys:
+    directory = plugins_dir(env)
+    if not keys or directory is None:
         return False
-    installed = _object(config_dir(env) / "plugins" / "installed_plugins.json").get("plugins")
+    installed = _object(directory / "installed_plugins.json").get("plugins")
     return isinstance(installed, dict) and any(installed.get(key) for key in keys)
