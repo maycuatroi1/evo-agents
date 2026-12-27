@@ -138,6 +138,8 @@ async def deliver(
         job = await cron_store.by_id(conn, hook.job_id, lock=True)
         if job is None or job.kind != "agent":
             raise _refused()
+        if await store.by_hook_id(conn, hook_id) != hook:
+            raise _refused()
         # the delivery id is not signed, so a replay with a new id is caught by its signature
         forget_before = now - timedelta(seconds=2 * TOLERANCE_SECONDS)
         if not await store.take_delivery(conn, job.id, signature, delivery, forget_before):

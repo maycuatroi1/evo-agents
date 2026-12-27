@@ -189,6 +189,65 @@ def test_a_paused_job_a_hook_turned_off_or_a_deleted_job_fires_nothing(client, h
     refusal(deliver(client, again, signed(again["secret"])))
 
 
+def deliveries_of(client, job_id: int) -> list[tuple]:
+    from sqlalchemy import select
+
+    from evo_agents.hub.tables import core as tables
+    from tests.hub import live
+    from tests.hub.live import sql
+
+    d = tables.cron_hook_deliveries
+    return sql(live.database_of(client), select(d.c.delivery).where(d.c.job_id == job_id))
+
+
+def changed_before_the_lock(monkeypatch, change) -> None:
+    import asyncio
+
+    from evo_agents.hub.server.cron.repository import store as cron_store
+
+    original = cron_store.by_id
+    pending = [change]
+
+    async def by_id(conn, job_id, *, lock=False):
+        if lock and pending:
+            assert (await asyncio.to_thread(pending.pop())).status_code == 200
+        return await original(conn, job_id, lock=lock)
+
+    monkeypatch.setattr(cron_store, "by_id", by_id)
+
+
+@needs_pg
+@pytest.mark.parametrize("how", ["off", "rotated"])
+def test_a_hook_turned_off_or_rotated_before_the_job_lock_fires_nothing_with_its_old_secret(
+    client, hub, monkeypatch, how
+):
+    hook = turned_on(client, hub)
+    jid = job_id(client, hub["project"], "triage")
+    generic = refusal(deliver(client, hook, signed("evx_" + "A" * 43)))
+    rotated = {}
+
+    def change():
+        if how == "off":
+            return client.delete(f"{path(hub, 'triage')}/hook", headers=hub["admin"])
+        answer = client.post(f"{path(hub, 'triage')}/hook", headers=hub["owner"])
+        rotated.update(answer.json())
+        return answer
+
+    changed_before_the_lock(monkeypatch, change)
+    stale = signed(hook["secret"], delivery="d-1")
+    assert refusal(deliver(client, hook, stale)) == generic
+    assert deliveries_of(client, jid) == [] and fires_of(client, jid) == []
+    assert refusal(deliver(client, hook, signed(hook["secret"], delivery="d-2"))) == generic
+    if how == "off":
+        assert client.get(path(hub, "triage"), headers=hub["owner"]).json()["hook"] is False
+        return
+    assert rotated["rotated"] is True and rotated["path"] == hook["path"]
+    fresh = signed(rotated["secret"], delivery="d-3")
+    assert deliver(client, hook, fresh).status_code == 202
+    assert refusal(deliver(client, hook, fresh)) == generic
+    assert deliveries_of(client, jid) == [("d-3",)] and len(fires_of(client, jid)) == 1
+
+
 @needs_pg
 def test_a_job_of_another_project_neither_takes_this_jobs_secret_nor_lets_its_writers_turn_it_on(client, hub):
     from tests.hub.test_runs import OTHER, STRANGER, WRITER, registration
