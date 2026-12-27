@@ -18,6 +18,7 @@ from sqlalchemy import (
     UniqueConstraint,
     false,
 )
+from sqlalchemy.dialects.postgresql import JSONB
 
 from evo_agents.hub.tables.columns import fkey, stamp, when
 
@@ -75,6 +76,7 @@ def _fires(metadata: MetaData) -> Table:
         Column("scheduled_for", DateTime(timezone=True), nullable=False),
         Column("manual", Boolean, nullable=False, server_default=false()),
         Column("actor_id", BigInteger),
+        Column("hook", Boolean, nullable=False, server_default=false()),
         Column("outcome", Text),
         Column("reason", Text),
         Column("run_id", BigInteger),
@@ -127,8 +129,47 @@ def _offers(metadata: MetaData) -> Table:
     return table
 
 
+def _hooks(metadata: MetaData) -> Table:
+    name = "cron_hooks"
+    return Table(
+        name,
+        metadata,
+        Column("job_id", BigInteger, nullable=False),
+        Column("hook_id", Text, nullable=False),
+        Column("sealed_secret", JSONB, nullable=False),
+        Column("created_by", BigInteger),
+        stamp("created_at"),
+        stamp("rotated_at"),
+        fkey(name, "job_id", "cron_jobs", ondelete="CASCADE"),
+        fkey(name, "created_by", "users", ondelete="SET NULL"),
+        PrimaryKeyConstraint("job_id", name=f"{name}_pkey"),
+        UniqueConstraint("hook_id", name=f"{name}_hook_id_key"),
+    )
+
+
+def _hook_deliveries(metadata: MetaData) -> Table:
+    name = "cron_hook_deliveries"
+    table = Table(
+        name,
+        metadata,
+        Column("job_id", BigInteger, nullable=False),
+        Column("signature", Text, nullable=False),
+        Column("delivery", Text, nullable=False),
+        stamp("received_at"),
+        fkey(name, "job_id", "cron_jobs", ondelete="CASCADE"),
+        PrimaryKeyConstraint("job_id", "signature", name=f"{name}_pkey"),
+        UniqueConstraint("job_id", "delivery", name=f"{name}_job_id_delivery_key"),
+    )
+    Index(f"{name}_received_idx", table.c.job_id, table.c.received_at)
+    return table
+
+
 def cron_tables(metadata: MetaData) -> tuple[Table, Table, Table]:
     return _jobs(metadata), _fires(metadata), _offers(metadata)
+
+
+def cron_hook_tables(metadata: MetaData) -> tuple[Table, Table]:
+    return _hooks(metadata), _hook_deliveries(metadata)
 
 
 def cron_columns(runs: Table) -> None:

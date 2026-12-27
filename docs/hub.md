@@ -90,7 +90,8 @@ webhook (its secret header is the credential), what a browser needs to subscribe
 the hub's branding, which the sign-in page shows (`GET /v1/branding`, `/v1/branding/logo`, `/v1/branding/favicon`),
 the files of a plugin's page under `/v1/plugin-ui/`, whose ticket
 in the path is the credential, and the webhooks of core plugins under `/v1/hooks/<plugin>/`, which check a secret of
-their plugin's (`docs/plugins.md`, The core plugin API), answer without one. A route added later needs a credential unless it is added to
+their plugin's (`docs/plugins.md`, The core plugin API), and the signed inbound webhooks of cron jobs under
+`/v1/hooks/cron/` (Cron jobs, Inbound webhook), answer without one. A route added later needs a credential unless it is added to
 `PUBLIC_PATHS` or `PUBLIC_PREFIXES` in `evo_agents/hub/server/security.py`. Postgres keeps only the SHA-256 of a token. A token nobody uses for 90 days
 expires, and each use moves the expiry forward. The join is public, so it is limited: 10 refused pairing codes from one
 client address within 10 minutes, and that address gets 429 with `Retry-After` (see `EVO_HUB_FORWARDED_ALLOW_IPS`
@@ -486,7 +487,8 @@ below means that. The actions and their targets:
   (`agent.placement` is no longer written); `agent-type.enable`, `agent-type.disable`, `<project>/plugin:<name>
   agent-type:<type>`, then ` @<handle> run-as=<login> workers=<names> daily-usd=<cap>` or ` run:<id>`.
 - Cron jobs: `cron.create`, `cron.update`, `cron.delete`, `cron.pause`, `cron.resume`, `cron.run`, `cron.offer`,
-  `cron.dismiss`, `<project> cron=<name> revision=<n>`.
+  `cron.dismiss`, `<project> cron=<name> revision=<n>`; `cron.hook-on`, `cron.hook-rotate`, `cron.hook-off`,
+  `cron.hook-fire` (no actor: a signed delivery fired it), `<project> cron=<name>`.
 - Guard: `guard-term.add|remove`, `<project> guard-term:<id>`; `guard-target.add|remove|set`, `<project>
   guard-target:<id>[ language=<code>]`; never the term.
 - Browsers: `browser_identity.create|delete|save|lease|login|disable|enable|default|needs_login`, `<project>
@@ -1904,13 +1906,63 @@ replaces that revision, or the hub returns 409 `revision_conflict` with the job 
 hub already holds adds no revision (`changed: false`). Pause and resume leave the revision as it is. `hub cron set`
 reads the job first, keeps the flags you do not pass and sends the revision it read. The list gives each job's next
 fire, in UTC, computed in the job's time zone. The audit rows `cron.create`, `cron.update`, `cron.delete`,
-`cron.pause`, `cron.resume` and `cron.run` name `<project> cron=<name> revision=<n>`. For example:
+`cron.pause`, `cron.resume` and `cron.run` name `<project> cron=<name> revision=<n>`; `cron.hook-on`,
+`cron.hook-rotate`, `cron.hook-off` and `cron.hook-fire` (below) name `<project> cron=<name>`. For example:
 
 ```sh
 evo-agents hub cron set standup --project northwind --cron '0 9 * * 1-5' --tz Asia/Ho_Chi_Minh --agent lumen-pm --prompt 'Post the standup summary'
 evo-agents hub cron set nightly-tests --project northwind --cron '30 2 * * *' --command 'make test' --repo lumen-api
 evo-agents hub cron pause nightly-tests --project northwind --reason 'flaky runner'
 evo-agents hub cron fires standup --project northwind
+```
+
+### Inbound webhook
+
+A job of kind `agent` can take a signed inbound webhook, so that CI, GitHub Actions or an alerting tool fires it
+without a user's token. It is off until the job's owner, a writer of the project, turns it on (`cron_hooks`, migration
+0320). Turning it on returns the webhook's path, its URL under `EVO_HUB_PUBLIC_URL`, and a secret (`evx_...`) that the
+hub shows this once: it keeps the secret sealed with `EVO_HUB_SECRETS_KEY` (without that key the hub answers 503), never
+returns it again and never logs it. Turning it on again rotates the secret and keeps the URL; the old secret stops
+working at once. The owner or an admin of the project turns it off, which forgets the secret; deleting the job does too.
+A job shows `hook: true` while its webhook is on. A delivery checks the webhook again under the job's lock, the one
+turning it off or rotating it takes, so one checked against a secret that was turned off or rotated meanwhile fires
+nothing and gets the same 401.
+
+| Route | Command | Who |
+| --- | --- | --- |
+| `POST /v1/projects/{p}/cron-jobs/{name}/hook`, the secret shown once | `hub cron hook NAME` | its owner |
+| `DELETE /v1/projects/{p}/cron-jobs/{name}/hook` | `hub cron hook NAME --off` | its owner, or an admin |
+| `POST /v1/hooks/cron/{hook_id}`, signed as below | | whoever holds the secret |
+
+A delivery is a `POST` of any body up to 1 MiB (larger is 413) with three headers, the scheme of the hub's outbound
+webhooks:
+
+- `X-Evo-Timestamp`: the time of sending, in Unix seconds, within 5 minutes of the hub's clock;
+- `X-Evo-Delivery`: an id unique to this delivery, 1 to 200 printable ASCII characters without spaces;
+- `X-Evo-Signature`: `sha256=` and the hex HMAC-SHA256, keyed with the secret, of the timestamp, a `.` and the body.
+
+The hub checks the signature in constant time, with a stand-in secret when the path names no webhook, and records each
+signature and delivery id per job for 10 minutes, so a delivery sent twice fires once, even with a new delivery id,
+since the id is not signed. Two deliveries of the same body in the same second therefore count as one. A wrong,
+missing or replayed signature, a stale timestamp, a bad or reused delivery id or an unknown path all get the same 401, which does not say which check failed, and fire
+nothing. A valid delivery adds a fire due at that moment, marked `manual` and `hook` with no actor, which the next pass
+handles as a "run now" press: the owner's checks, `busy`, the breaker and the job's history apply as to any fire, and
+`hub cron fires` shows `webhook` as who fired it. The answer is 202 with the fire's id. A paused job, or one with a fire
+that still waits for the hub's pass, answers 409, and the same delivery may be sent again. The body only proves the
+signature: the agent gets the job's prompt, not the payload. GitHub's own webhooks send no timestamp, so they do not
+fit this scheme; sign from a workflow step instead. For example:
+
+```sh
+evo-agents hub cron hook triage --project northwind
+```
+
+```sh
+body='{"source": "ci"}'
+ts=$(date +%s)
+sig=$(printf '%s.%s' "$ts" "$body" | openssl dgst -sha256 -hmac "$CRON_HOOK_SECRET" | sed 's/^.* //')
+curl -fsS -X POST "$CRON_HOOK_URL" \
+  -H "X-Evo-Timestamp: $ts" -H "X-Evo-Delivery: $(uuidgen)" -H "X-Evo-Signature: sha256=$sig" \
+  -H 'Content-Type: application/json' --data "$body"
 ```
 
 ### Jobs an agent sets up from a chat

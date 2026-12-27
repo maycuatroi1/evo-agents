@@ -44,6 +44,7 @@ const job: CronJob = {
   owner: "ana",
   revision: 3,
   paused: false,
+  hook: false,
   paused_at: null,
   paused_by: null,
   paused_reason: null,

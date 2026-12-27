@@ -11596,6 +11596,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/projects/{project}/cron-jobs/{name}/hook": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Enable Cron Hook
+         * @description Turn on the signed inbound webhook of an agent cron job, or rotate its secret: the secret is shown this once.
+         */
+        post: operations["enable_cron_hook_v1_projects__project__cron_jobs__name__hook_post"];
+        /**
+         * Disable Cron Hook
+         * @description Turn off the job's inbound webhook and forget its secret; its owner or an admin may.
+         */
+        delete: operations["disable_cron_hook_v1_projects__project__cron_jobs__name__hook_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/hooks/cron/{hook_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cron Hook Delivery
+         * @description A signed delivery fires the job as run now does; every bad, stale or replayed delivery gets the same 401.
+         */
+        post: operations["cron_hook_delivery_v1_hooks_cron__hook_id__post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/projects/{project}/agents/{handle}/accounts/{name}": {
         parameters: {
             query?: never;
@@ -24988,12 +25032,18 @@ export interface components {
             scheduled_for: string;
             /**
              * Manual
-             * @description someone pressed run now
+             * @description someone pressed run now, or its webhook fired it
              */
             manual: boolean;
             /**
+             * Hook
+             * @description its signed inbound webhook fired it
+             * @default false
+             */
+            hook: boolean;
+            /**
              * Actor
-             * @description who pressed run now; null for a fire of the schedule
+             * @description who pressed run now; null for a fire of the schedule or of the webhook
              */
             actor: string | null;
             /**
@@ -25015,6 +25065,49 @@ export interface components {
             created_at: string;
             /** Handled At */
             handled_at: string | null;
+        };
+        /**
+         * CronHookFired
+         * @description A delivery the webhook took: the fire it added, which the hub handles at its next pass as any fire.
+         */
+        CronHookFired: {
+            /** Fire Id */
+            fire_id: number;
+            /**
+             * Scheduled For
+             * Format: date-time
+             */
+            scheduled_for: string;
+        };
+        /**
+         * CronHookSecret
+         * @description The job's inbound webhook, with its secret: the hub shows the secret this once and keeps it sealed.
+         */
+        CronHookSecret: {
+            /** Project */
+            project: string;
+            /** Name */
+            name: string;
+            /**
+             * Path
+             * @description the path a sender posts to, under the hub's URL; it does not change on rotation
+             */
+            path: string;
+            /**
+             * Url
+             * @description the full URL, when the hub knows its public URL
+             */
+            url: string | null;
+            /**
+             * Secret
+             * @description the HMAC-SHA256 key that signs each delivery; shown once
+             */
+            secret: string;
+            /**
+             * Rotated
+             * @description the webhook was on already: this secret replaces the one before
+             */
+            rotated: boolean;
         };
         /** CronJobConflict */
         CronJobConflict: {
@@ -25124,6 +25217,12 @@ export interface components {
              * @description what the runs of its fires cost in the last 24 hours
              */
             cost_24h_usd: number;
+            /**
+             * Hook
+             * @description kind agent: its signed inbound webhook is on
+             * @default false
+             */
+            hook: boolean;
             /**
              * Can Change
              * @description the caller may change what it starts: its owner, holding writer
@@ -25300,6 +25399,12 @@ export interface components {
              * @description what the runs of its fires cost in the last 24 hours
              */
             cost_24h_usd: number;
+            /**
+             * Hook
+             * @description kind agent: its signed inbound webhook is on
+             * @default false
+             */
+            hook: boolean;
             /**
              * Can Change
              * @description the caller may change what it starts: its owner, holding writer
@@ -103065,6 +103170,201 @@ export interface operations {
             };
             /** @description Not Found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    enable_cron_hook_v1_projects__project__cron_jobs__name__hook_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project: string;
+                /** @description the job's name */
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CronHookSecret"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CronJobConflict"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    disable_cron_hook_v1_projects__project__cron_jobs__name__hook_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project: string;
+                /** @description the job's name */
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CronJobOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    cron_hook_delivery_v1_hooks_cron__hook_id__post: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description unix seconds */
+                "X-Evo-Timestamp"?: string | null;
+                /** @description unique per delivery */
+                "X-Evo-Delivery"?: string | null;
+                /** @description sha256=<hex HMAC-SHA256 of timestamp.body> */
+                "X-Evo-Signature"?: string | null;
+            };
+            path: {
+                /** @description the webhook's id, as turning it on gave it */
+                hook_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CronHookFired"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Request Entity Too Large */
+            413: {
                 headers: {
                     [name: string]: unknown;
                 };

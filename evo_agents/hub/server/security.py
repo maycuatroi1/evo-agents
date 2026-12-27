@@ -79,6 +79,7 @@ PUBLIC_PATHS = frozenset(
     }
 )
 HOOKS_PREFIX = "/v1/hooks/"
+CORE_HOOKS = frozenset({"cron"})
 SELLER_PREFIX = "/v1/seller-api/"
 # Paths under these prefixes check their own credential (a ticket, a plugin token, a hook secret, an order's secret).
 PUBLIC_PREFIXES = ("/v1/plugin-ui/", "/v1/plugin-api/", HOOKS_PREFIX, SELLER_PREFIX)

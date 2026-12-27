@@ -21,7 +21,8 @@ export function FiresTable({ project, job, fires }: { project: string; job: Cron
   const list = useTranslations("cron.list");
   const columns = useMemo(() => {
     const helper = dataTableColumns<CronFire>();
-    const who = (fire: CronFire) => (fire.manual ? t("manual", { login: fire.actor ?? "-" }) : t("scheduled"));
+    const who = (fire: CronFire) =>
+      fire.hook ? t("webhook") : fire.manual ? t("manual", { login: fire.actor ?? "-" }) : t("scheduled");
     return helper.columns([
       helper.display({
         id: "due",

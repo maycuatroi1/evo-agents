@@ -110,6 +110,7 @@ def _out(access, user, job: cron_store.Job, last: dict | None, cost: float) -> C
         next_fire_at=_next(job),
         last_fire=_fire(last),
         cost_24h_usd=round(cost, 4),
+        hook=job.hook,
         can_change=can_change(access, user, job),
         can_manage=can_manage(access, user, job),
         created_at=job.created_at,
@@ -128,6 +129,9 @@ async def _shown(conn, access, user, job: cron_store.Job) -> CronJobOut:
     last = await cron_store.last_fires(conn, [job.id])
     cost = await _costs(conn, [job.id])
     return _out(access, user, job, last.get(job.id), cost.get(job.id, 0.0))
+
+
+shown = _shown
 
 
 async def _record(conn, user: Principal, access: ProjectAccess, action: str, job_name: str, revision: int) -> None:
@@ -289,6 +293,9 @@ async def _managed(conn: AsyncConnection, user: Principal, project: str, name: s
         raise _not_found(access, name)
     _manager(access, user, job, doing)
     return access, job
+
+
+managed = _managed
 
 
 async def _change(

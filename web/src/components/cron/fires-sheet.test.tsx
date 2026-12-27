@@ -13,7 +13,7 @@ import type { CronFire, CronJob } from "./queries";
 const SAME_TIME = "2026-12-19T01:00:00Z";
 
 function fire(id: number, outcome: CronFire["outcome"], run_id: number | null): CronFire {
-  return { id, scheduled_for: SAME_TIME, manual: false, actor: null, outcome, reason: null, run_id, created_at: SAME_TIME, handled_at: SAME_TIME };
+  return { id, scheduled_for: SAME_TIME, manual: false, hook: false, actor: null, outcome, reason: null, run_id, created_at: SAME_TIME, handled_at: SAME_TIME };
 }
 
 const fires: CronFire[] = [
@@ -89,4 +89,18 @@ describe.each([
     expect(screen.getAllByRole("link")).toHaveLength(2);
     for (const row of screen.getAllByRole("row")) expect(row.querySelectorAll("a a")).toHaveLength(0);
   });
+});
+
+it("names a fire of the job's webhook as Webhook, not a run now press", () => {
+  screenWidth(false);
+  render(
+    <NextIntlClientProvider locale="en" messages={en} timeZone="UTC">
+      <TooltipProvider>
+        <FiresTable project="northwind" job={job} fires={[{ ...fire(6, "started", 43), manual: true, hook: true }, fire(7, null, null)]} />
+      </TooltipProvider>
+    </NextIntlClientProvider>,
+  );
+  expect(screen.getByText("Webhook")).toBeInTheDocument();
+  expect(screen.queryByText(/Run now by/)).toBeNull();
+  expect(screen.getByText("Scheduled")).toBeInTheDocument();
 });

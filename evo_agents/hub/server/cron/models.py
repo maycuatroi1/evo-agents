@@ -20,8 +20,9 @@ assert set(OFFER_STATES) == {"open", "created", "dismissed", "expired"}
 class CronFireOut(BaseModel):
     id: int
     scheduled_for: datetime = Field(description="the minute it was due; for run now, the moment it was pressed")
-    manual: bool = Field(description="someone pressed run now")
-    actor: str | None = Field(description="who pressed run now; null for a fire of the schedule")
+    manual: bool = Field(description="someone pressed run now, or its webhook fired it")
+    hook: bool = Field(False, description="its signed inbound webhook fired it")
+    actor: str | None = Field(description="who pressed run now; null for a fire of the schedule or of the webhook")
     outcome: Literal["started", "busy", "missed", "refused", "quiet"] | None = Field(
         description="started a run; busy: the run of a fire before was still queued or running; missed: the hub was "
         "down at its minute; refused, with the reason; quiet: its run ended with NO_REPLY and posted nothing; null "
@@ -55,6 +56,7 @@ class CronJobOut(BaseModel):
     next_fire_at: datetime | None = Field(description="its next minute, in UTC; null while paused")
     last_fire: CronFireOut | None
     cost_24h_usd: float = Field(description="what the runs of its fires cost in the last 24 hours")
+    hook: bool = Field(False, description="kind agent: its signed inbound webhook is on")
     can_change: bool = Field(description="the caller may change what it starts: its owner, holding writer")
     can_manage: bool = Field(description="the caller may pause, resume, fire and delete it: its owner, or an admin")
     created_at: datetime
@@ -90,6 +92,24 @@ class CronJobPause(BaseModel):
 class CronJobDeleted(BaseModel):
     project: str
     deleted: str
+
+
+class CronHookSecret(BaseModel):
+    """The job's inbound webhook, with its secret: the hub shows the secret this once and keeps it sealed."""
+
+    project: str
+    name: str
+    path: str = Field(description="the path a sender posts to, under the hub's URL; it does not change on rotation")
+    url: str | None = Field(description="the full URL, when the hub knows its public URL")
+    secret: str = Field(description="the HMAC-SHA256 key that signs each delivery; shown once")
+    rotated: bool = Field(description="the webhook was on already: this secret replaces the one before")
+
+
+class CronHookFired(BaseModel):
+    """A delivery the webhook took: the fire it added, which the hub handles at its next pass as any fire."""
+
+    fire_id: int
+    scheduled_for: datetime
 
 
 class CronJobConflict(ErrorBody):

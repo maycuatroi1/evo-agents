@@ -10,7 +10,18 @@ from evo_agents.clikit import Arg, Group, Result, Table, Text, UsageError, retur
 from evo_agents.hub.cli.base import PROJECT, HubCommand, HubContext, ProjectResource, call_object, when
 from evo_agents.hub.client import HubError
 
-FIRE_KEYS = ("id", "scheduled_for", "manual", "actor", "outcome", "reason", "run_id", "created_at", "handled_at")
+FIRE_KEYS = (
+    "id",
+    "scheduled_for",
+    "manual",
+    "hook",
+    "actor",
+    "outcome",
+    "reason",
+    "run_id",
+    "created_at",
+    "handled_at",
+)
 JOB_KEYS = (
     "project",
     "name",
@@ -33,6 +44,7 @@ JOB_KEYS = (
     "next_fire_at",
     "last_fire",
     "cost_24h_usd",
+    "hook",
     "can_change",
     "can_manage",
     "created_at",
@@ -78,6 +90,9 @@ class CronJobs(ProjectResource):
 
     def delete(self, name: str) -> dict:
         return self.object("DELETE", name)
+
+    def hook(self, name: str, on: bool) -> dict:
+        return self.object("POST" if on else "DELETE", name, "hook", body={} if on else None)
 
 
 def work_text(job: dict) -> str:
@@ -302,11 +317,43 @@ class CronFires(HubCommand):
             str(fire["id"]),
             when(fire["scheduled_for"]),
             handled_at(fire.get("handled_at")),
-            fire["actor"] or "schedule",
+            fire["actor"] or ("webhook" if fire.get("hook") else "schedule"),
             fire.get("outcome") or "pending",
             str(fire["run_id"]) if fire.get("run_id") else "-",
             fire.get("reason") or "",
         )
+
+
+class CronHook(HubCommand):
+    name = "hook"
+    help = "turn on the signed inbound webhook of an agent cron job, rotate its secret, or turn it off"
+    parser_options = {
+        "description": "Prints the webhook's URL and its secret once: the hub keeps the secret sealed and never shows "
+        "it again. Run it again to rotate the secret; the URL stays. A sender signs each delivery as docs/hub.md, "
+        "Cron jobs, says."
+    }
+    arguments = (NAME, PROJECT, Arg("--off", action="store_true", help="turn the webhook off and forget its secret"))
+    output = returns_object(
+        "project",
+        "name",
+        "path",
+        "url",
+        "secret",
+        "rotated",
+        schema="CronHookSecret",
+        variants=(("--off", returns_object(*JOB_KEYS, schema="CronJobOut")),),
+    )
+
+    def run(self, ctx: HubContext) -> Result:
+        args, jobs = ctx.args, CronJobs.of(ctx)
+        if args.off:
+            found = jobs.hook(args.name, on=False)
+            return Result(found, Text(f"the webhook of cron job {args.name} is off"))
+        found = jobs.hook(args.name, on=True)
+        where = found["url"] or f"<hub URL>{found['path']}"
+        done = "rotated the secret of" if found["rotated"] else "turned on"
+        said = f"{done} the webhook of cron job {args.name}\nURL: {where}\nsecret (shown once): {found['secret']}"
+        return Result(found, Text(said))
 
 
 class CronDelete(HubCommand):
@@ -322,8 +369,8 @@ class CronDelete(HubCommand):
 
 CRON = Group(
     "cron",
-    "list, show, set, pause, resume, run, fires or delete the cron jobs of a project",
-    [CronList(), CronShow(), CronSet(), CronPause(), CronResume(), CronRun(), CronFires(), CronDelete()],
+    "list, show, set, pause, resume, run, fires, hook or delete the cron jobs of a project",
+    [CronList(), CronShow(), CronSet(), CronPause(), CronResume(), CronRun(), CronFires(), CronHook(), CronDelete()],
     description="A cron job fires on five cron fields in a time zone and starts a message to an agent, a plan run "
     "or a shell command as its owner. Members read them; writers make and manage their own; admins pause, "
     "resume, fire and delete anyone's.",

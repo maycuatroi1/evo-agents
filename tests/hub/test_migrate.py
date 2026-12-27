@@ -204,6 +204,7 @@ TABLES |= {"rule_loads"}
 TABLES |= {"project_notification_defaults"}
 TABLES |= {"finding_fixes", "finding_fix_reads"}
 TABLES |= {"oauth_grants", "oauth_secrets"}
+TABLES |= {"cron_hooks", "cron_hook_deliveries"}
 ALL = revisions()
 HEAD = ALL[-1]
 INFO_TABLES = table("tables", column("table_schema", Text), column("table_name", Text), schema="information_schema")
@@ -284,8 +285,8 @@ def plugin_tables(db, *names: str) -> SimpleNamespace:
     return SimpleNamespace(**metadata.tables)
 
 
-def test_a_fresh_database_gets_the_two_hundred_and_eighty_eight_tables(hub_db):
-    assert len(TABLES) == 288
+def test_a_fresh_database_gets_the_two_hundred_and_ninety_tables(hub_db):
+    assert len(TABLES) == 290
     result = migrate(hub_db.dsn)
     assert result.before == ()
     assert result.applied == ALL and result.after == (head_revision(),) == (HEAD,)
@@ -7582,6 +7583,37 @@ def test_0317_keeps_oauth_grants_and_their_secrets_and_goes_back_only_once_no_oa
     move_to(hub_db, "0316", down=True)
     assert not {"oauth_grants", "oauth_secrets"} & tables(hub_db)
     assert pg.migrate_in_steps(hub_db) == ALL[ALL.index("0317") :]
+
+
+def test_0320_adds_cron_hooks_and_keeps_every_fire_as_it_was_both_ways(hub_db):
+    move_to(hub_db, "0319")
+    keys = ("id", "project_id", "name", "cron", "timezone", "kind", "prompt", "owner_id")
+    jobs = table("cron_jobs", *map(column, keys))
+    fires = table("cron_fires", *map(column, ("job_id", "scheduled_for", "outcome")))
+    with live.connect(hub_db) as conn:
+        ids = seed(conn)
+        job = {"project_id": ids["project"], "name": "triage", "cron": "0 9 * * *", "timezone": "UTC"}
+        job_id = one(
+            conn,
+            insert(jobs).values(**job, kind="agent", prompt="Triage", owner_id=ids["user"]).returning(jobs.c.id),
+        )
+        moment = datetime(2026, 11, 10, 9, tzinfo=UTC)
+        conn.execute(insert(fires).values(job_id=job_id, scheduled_for=moment, outcome="started"))
+    move_to(hub_db, "0320")
+    assert {"cron_hooks", "cron_hook_deliveries"} <= tables(hub_db)
+    f = hub_tables.cron_fires
+    assert query(hub_db, select(f.c.scheduled_for, f.c.outcome, f.c.hook)) == [(moment, "started", False)]
+    with live.connect(hub_db) as conn:
+        hook = {"job_id": job_id, "hook_id": "h" * 32, "sealed_secret": {"v": 1}, "created_by": ids["user"]}
+        conn.execute(insert(hub_tables.cron_hooks).values(hook))
+        conn.execute(
+            insert(hub_tables.cron_hook_deliveries).values(job_id=job_id, signature="sha256=0", delivery="d-1")
+        )
+    move_to(hub_db, "0319", down=True)
+    assert not {"cron_hooks", "cron_hook_deliveries"} & tables(hub_db)
+    assert "hook" not in columns(hub_db, "cron_fires")
+    assert query(hub_db, select(fires.c.scheduled_for, fires.c.outcome)) == [(moment, "started")]
+    assert pg.migrate_in_steps(hub_db) == ALL[ALL.index("0320") :]
 
 
 VERSIONS = Path(hub_migrate.__file__).parent / "migrations" / "versions"

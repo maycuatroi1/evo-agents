@@ -36,7 +36,7 @@ from evo_agents.hub.server.plugins.models.extension import (
 from evo_agents.hub.server.plugins.service.delegation import mint
 from evo_agents.hub.server.project_registry.models.projects import ProjectAccess, not_found
 from evo_agents.hub.server.project_registry.service.access import project_access
-from evo_agents.hub.server.security import HOOKS_PREFIX, Principal
+from evo_agents.hub.server.security import CORE_HOOKS, HOOKS_PREFIX, Principal
 
 log = logging.getLogger(__name__)
 
@@ -89,6 +89,8 @@ def stray_hooks(plugin: str, router: APIRouter, prefix: str) -> list[str]:
     own = f"{HOOKS_PREFIX}{plugin}/"
     paths = route_paths(router, prefix)
     hooks = [path for path in paths if path.startswith(HOOKS_PREFIX) or path == HOOKS_PREFIX.rstrip("/")]
+    if plugin in CORE_HOOKS:
+        return hooks
     return [path for path in hooks if not path.startswith(own)]
 
 
