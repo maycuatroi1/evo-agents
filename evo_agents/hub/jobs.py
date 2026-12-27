@@ -100,7 +100,7 @@ SECRET_SCRUB_SCAN = "hub.secret_scrub_scan"
 
 
 LEASE = "lease"
-LEASE_JOBS = frozenset({RECOVER_RUNS, DELIVER_NOTIFICATIONS, RELEASE_SCHEDULES})
+LEASE_JOBS = frozenset({RECOVER_RUNS, DELIVER_NOTIFICATIONS, RELEASE_SCHEDULES, CRON_JOBS})
 
 
 def queue_of(task: str) -> str:

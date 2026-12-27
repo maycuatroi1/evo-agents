@@ -127,6 +127,7 @@ class ReleaseSchedules(Job):
 
 class CronJobs(Job):
     name = jobs.CRON_JOBS
+    queue = jobs.LEASE
     cron = "* * * * *"
     locked = True
 

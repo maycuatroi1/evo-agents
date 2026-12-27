@@ -5834,8 +5834,8 @@ The api defers jobs through `JobQueue` (`evo_agents/hub/jobs.py`) over its own p
 App per process and that one is the worker's. A kg job of project P takes lock and queueing lock `kg:P`: the lock runs
 them one after the other, the queueing lock keeps at most one waiting (procrastinate's queueing lock alone still lets
 several run at once). A job deferred on the caller's connection runs inside a savepoint, so a defer refused because
-one waits already leaves the caller's transaction usable. Queues: `lease` for the jobs that keep runs, notifications
-and release cycles moving, `hub` for the turns of the hub runtime, `deliveries` for the deliveries to plugins and
+one waits already leaves the caller's transaction usable. Queues: `lease` for the jobs that keep runs, notifications,
+release cycles and cron jobs moving, `hub` for the turns of the hub runtime, `deliveries` for the deliveries to plugins and
 webhooks, `kg` for builds (on workers of their own, `hub worker --queue kg`), `default` for the rest; a worker of the
 default queue also runs one worker each on `lease`, `hub` and `deliveries`, so a long job never holds them back. A job
 that delivers what a transaction stored is queued in that transaction under the task's own queueing lock, so it runs
@@ -5958,7 +5958,9 @@ once the transaction commits. Jobs:
   recovery of runs, so a long job on the default queue (a `curator.collect` measuring the graphs) does not hold back
   the close of a cycle whose CI is done.
 - `hub.cron_jobs`, every minute, one pass at a time: fires the cron jobs that are due (Cron jobs, above). The `hub
-  worker` command hands the server's cron pass to the job runner (`HubContext.cron_pass`).
+  worker` command hands the server's cron pass to the job runner (`HubContext.cron_pass`). It goes to the queue
+  `lease` too: behind a `curator.collect` of half an hour on the default queue, the fires due meanwhile were recorded
+  missed.
 - `hub.loop_ticks`, every 5 minutes: a `hub.loop_tick` for each project whose Loop is on (`loop.enabled` of its
   autonomy policy), which each event of such a project also queues in its own transaction; one tick of a project runs
   at a time and at most one waits (lock `loop:<project id>`). A tick reads the events past the project's cursor, its
