@@ -339,12 +339,24 @@ def merged_prs(merged: Iterable[Mapping], plan_costs: Mapping[str, Mapping]) -> 
     }
 
 
-def runtime(sessions: list[Item], runs: list[Item], merged: Mapping) -> dict:
+def unattributed_cost(cost: Mapping, attributed_usd: float) -> dict:
+    spent = round(_number(cost.get("cost_usd")) or 0.0, 4)
+    total = spent + attributed_usd
+    return {
+        "runs": count(cost.get("runs")) or 0,
+        "priced_runs": count(cost.get("priced")) or 0,
+        "cost_usd": spent,
+        "share": round(spent / total, 4) if total else None,
+    }
+
+
+def runtime(sessions: list[Item], runs: list[Item], merged: Mapping, unattributed: Mapping) -> dict:
     hooks, tools, hook_ms = _timings(sessions, runs)
     return {
         "sessions": _sessions(sessions),
         "runs": _runs(runs),
         "merged_prs": dict(merged),
+        "unattributed": dict(unattributed),
         "hook_ms": hook_ms,
         "hooks": hooks,
         "tools": tools,

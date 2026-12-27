@@ -3420,7 +3420,10 @@ heaviest with their evidence (sessions by cache reads, runs by cost); for the ru
 of each read from the cache and wrote to it (`first_request_*` of a run's `usage`, `cold` when it read nothing and
 wrote); `merged_prs`, the pull requests that merged in the span (a repo of a plan the reader may read with status
 `merged` and its `merged_at` in the span, and the Curator's changes that merged, each plan and repo once), the cost of
-the runs of their plans and that cost per pull request; and per hook and per tool the calls timed, the mean, the median
+the runs of their plans and that cost per pull request; `unattributed`, the runs that led to no pull request merged in
+the span (those that ended in the span, apart from the runs of those plans, with no plan or a plan the reader may read,
+local runs left out): how many, how many name a cost, their cost and its share of their cost and that of `merged_prs`
+(null when both are 0), so the two costs add up to that of every such run, each counted once; and per hook and per tool the calls timed, the mean, the median
 and the 95th percentile, read from the buckets of the facets (the bound of the bucket each falls in, at most the
 longest call when the facet knows it), the slowest 15. A session or a run whose source said no tokens is left out of
 the sums rather than counted as 0. `harness`: over the Claude Code sessions whose transcripts the hub read, per source

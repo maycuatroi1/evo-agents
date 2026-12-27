@@ -237,7 +237,9 @@ RUNS = [
 
 
 def test_the_runtime_of_the_sessions_holds_their_tokens_cache_cost_context_and_heaviest():
-    found = runtime_metrics.runtime(SESSIONS, RUNS, runtime_metrics.merged_prs([], {}))["sessions"]
+    found = runtime_metrics.runtime(
+        SESSIONS, RUNS, runtime_metrics.merged_prs([], {}), runtime_metrics.unattributed_cost({}, 0.0)
+    )["sessions"]
     assert found["counted"] == 2, "a session whose source said no tokens is not counted as 0"
     assert found["tokens"] == {"input": 150, "output": 600, "cache_write": 1500, "cache_read": 10_000, "total": 12_250}
     assert (found["cache_read_share"], found["cache_write_share"]) == (0.8584, 0.1288)
@@ -264,7 +266,9 @@ def test_the_runtime_of_the_sessions_holds_their_tokens_cache_cost_context_and_h
 
 
 def test_the_runtime_of_the_runs_holds_their_cost_by_kind_and_what_their_first_request_wrote():
-    found = runtime_metrics.runtime(SESSIONS, RUNS, runtime_metrics.merged_prs([], {}))["runs"]
+    found = runtime_metrics.runtime(
+        SESSIONS, RUNS, runtime_metrics.merged_prs([], {}), runtime_metrics.unattributed_cost({}, 0.0)
+    )["runs"]
     assert found["counted"] == 2 and found["tokens"] == {
         "input": 310,
         "output": 60,
@@ -358,7 +362,9 @@ def test_each_hook_and_tool_has_its_mean_median_and_95th_percentile_over_session
             {"tools": [{"gen_ai.tool.name": "Bash", "timed": 1, "ms": 40_000, "buckets": timed((40_000, 1))}]},
         )
     ]
-    found = runtime_metrics.runtime(sessions, runs, runtime_metrics.merged_prs([], {}))
+    found = runtime_metrics.runtime(
+        sessions, runs, runtime_metrics.merged_prs([], {}), runtime_metrics.unattributed_cost({}, 0.0)
+    )
     assert found["hooks"] == [
         {
             "hook": "Stop",
@@ -550,3 +556,9 @@ def test_a_level_compares_as_it_is_a_count_per_session_or_run_and_a_cost_from_ha
     assert ledger.worse_evidence(longer, worse_harness) == ["session:s-fixed"]
     assert ledger.compare("session_cost_usd", 0.1, 10, 0.4, 10) == "same"
     assert ledger.compare("session_cost_usd", 1.0, 10, 2.0, 10) == "worse"
+
+
+def test_the_cost_of_no_merged_pull_request_takes_its_share_of_all_the_cost():
+    found = runtime_metrics.unattributed_cost({"runs": 3, "priced": 2, "cost_usd": 0.65}, 0.9)
+    assert found == {"runs": 3, "priced_runs": 2, "cost_usd": 0.65, "share": 0.4194}
+    assert runtime_metrics.unattributed_cost({}, 0.0) == {"runs": 0, "priced_runs": 0, "cost_usd": 0.0, "share": None}
