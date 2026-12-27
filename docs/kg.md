@@ -570,7 +570,13 @@ the build's in-RAM snapshot (`SnapshotView.search`: `evo_agents/kg/snapshot/text
   structured result keeps every node whole. A symbol or section of a file an earlier line names goes under that
   file's lines, its id written from `::` or `#` on (`  [::Search.run] L4-9`; the file itself after its symbol
   keeps its whole id), so a path is printed once; the structured result keeps the ranked order. A hub ranker plugin
-  that reorders the results leaves such a grouped text, and the data with it, in the search's order.
+  that reorders the results leaves such a grouped text, and the data with it, in the search's order. Ids alone in a
+  row whose only difference is their last part, after the last `:` or `/`, print that stem once
+  (`[plugin.chats:message:{12,7,300}]`, `  -> [app:docs/{a.md,b.md}]`, in rank order; `braced`): a symbol, a section,
+  a file with grouped lines under it, and a last part holding `,`, `{` or `}` keep their own line. A line whose id
+  ends in a number after the same stem as the line above, with the same mark, writes its id from that last `:` on
+  (`[:4263] '@ea-lead ...'` after `[plugin.chats:message:94] ...`; `numbered`). On build 72277 of the hub's
+  evo-agents questions, at the agents' limit of 5, the two cut the mean answer by about 5% with the same results.
 - `repo` keeps the results to one repo: a source of the project or the git repo it reads (`django` or
   `northwind-django`), any case. The ranking reads 12 candidates per result asked instead of 4, since most are of
   other repos, and drops what a hit mentions in another repo. Nothing matched says so and points at `kg_status`.
