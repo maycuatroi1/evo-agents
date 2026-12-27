@@ -14,17 +14,31 @@ PLUGIN_CACHE_DIR = "CLAUDE_CODE_PLUGIN_CACHE_DIR"
 SETTINGS = ("settings.json", "settings.local.json")
 
 
-def config_dir(env: Mapping[str, str]) -> Path:
+def _expanded(value: str) -> Path | None:
+    try:
+        return Path(value).expanduser()
+    except RuntimeError:
+        return None
+
+
+def config_dir(env: Mapping[str, str]) -> Path | None:
     value = env.get("CLAUDE_CONFIG_DIR")
-    return Path(value).expanduser() if value else Path.home() / ".claude"
+    if value:
+        return _expanded(value)
+    try:
+        return Path.home() / ".claude"
+    except RuntimeError:
+        return None
 
 
 def plugins_dir(env: Mapping[str, str]) -> Path | None:
     value = env.get(PLUGIN_CACHE_DIR)
-    if not value or not value.strip():
-        return config_dir(env) / "plugins"
-    path = Path(value).expanduser()
-    return path if path.is_absolute() else None
+    if value and value.strip():
+        path = _expanded(value)
+        if path is not None:
+            return path if path.is_absolute() else None
+    root = config_dir(env)
+    return None if root is None else root / "plugins"
 
 
 def _installed_plugin(root: str | None, env: Mapping[str, str]) -> bool:
@@ -44,7 +58,9 @@ def _object(path: Path) -> dict:
 def enabled_plugins(env: Mapping[str, str], cwd: Path | None = None) -> dict:
     project = Path(env.get("CLAUDE_PROJECT_DIR") or cwd or Path.cwd())
     merged: dict = {}
-    for path in (config_dir(env) / "settings.json", *(project / ".claude" / name for name in SETTINGS)):
+    user = config_dir(env)
+    paths = [] if user is None else [user / "settings.json"]
+    for path in (*paths, *(project / ".claude" / name for name in SETTINGS)):
         found = _object(path).get("enabledPlugins")
         if isinstance(found, dict):
             merged.update(found)

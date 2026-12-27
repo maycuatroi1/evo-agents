@@ -179,7 +179,7 @@ history, below): `history_sessions`, `history_search`, `transcript_lines`, `hist
 whole (Group chats, In the knowledge graph); they follow the same rules as the REST routes. `tools/list` shows the
 agent of a run only the tools it may call: a judge run the `kg_*` tools and `hub_projects`, a replay run and a history
 run none, any other run all but `ask_member`, which only a local session can call. In a Claude Code session that has the evo-kg
-plugin as well (its `enabledPlugins` and the installed plugins of Claude Code's configuration say so; the plugin directory is `CLAUDE_CODE_PLUGIN_CACHE_DIR` when it is set to an absolute path, used as is, else `plugins` under the configuration directory, and a relative value, whose meaning for Claude Code is not verified, counts as no evo-kg), the proxy drops
+plugin as well (its `enabledPlugins` and the installed plugins of Claude Code's configuration say so; the plugin directory is `CLAUDE_CODE_PLUGIN_CACHE_DIR` when it is set to an absolute path, used as is, else `plugins` under the configuration directory, and a relative value, whose meaning for Claude Code is not verified, counts as no evo-kg; a value whose `~user` home cannot be found is ignored, so the default applies), the proxy drops
 the `kg_*` tools from the list and the graph's paragraph from the instructions, those of `initialize` and those of
 `server/discover`, where a client of MCP 2026-07-28 such as Claude Code 2.1.296 reads them, so the session sees each
 `kg_*` tool and that paragraph once, from evo-kg; without evo-kg it serves them from the hub's graph. While the hub

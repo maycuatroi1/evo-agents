@@ -122,3 +122,31 @@ def test_the_process_environment_is_read_when_none_is_given(tmp_path, monkeypatc
     for name, value in {**session, PLUGIN_CACHE_DIR: str(plugins)}.items():
         monkeypatch.setenv(name, value)
     assert session_has("evo-kg")
+
+
+def test_an_unresolvable_cache_directory_is_no_alternative_and_the_default_records_still_count(tmp_path, monkeypatch):
+    session, plugins = layout(tmp_path, installed=True, enabled=True)
+    monkeypatch.delenv("HOME", raising=False)
+    session[PLUGIN_CACHE_DIR] = "~evo-no-such-user/plugins"
+    assert plugins_dir(session) == plugins
+    assert session_has("evo-kg", session)
+    assert plugin_on("evo-kg", session)
+
+
+def test_without_a_home_no_plugin_is_found_and_nothing_raises(tmp_path, monkeypatch):
+    session, _ = layout(tmp_path, installed=True, enabled=True)
+    del session["CLAUDE_CONFIG_DIR"]
+    monkeypatch.delenv("HOME", raising=False)
+
+    def no_home():
+        raise RuntimeError("Could not determine home directory.")
+
+    monkeypatch.setattr(Path, "home", staticmethod(no_home))
+    session[PLUGIN_CACHE_DIR] = "~evo-no-such-user/plugins"
+    assert plugins_dir(session) is None
+    assert not plugin_on("evo-kg", session)
+    assert not session_has("evo-kg", session)
+    del session[PLUGIN_CACHE_DIR]
+    assert plugins_dir(session) is None
+    assert not plugin_on("evo-kg", session)
+    assert not session_has("evo-kg", session)
