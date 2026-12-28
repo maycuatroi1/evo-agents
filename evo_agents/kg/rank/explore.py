@@ -14,6 +14,8 @@ POOL = 20
 MARK = "explored: rank {rank}, p={p:.6g}, [{ref}]"
 MARKED = re.compile(r"^explored: rank (\d+), p=([0-9.eE+-]+), \[([^\[\]\s]+)\]\s*$", re.M)
 
+ENDS_MARKED = re.compile(r"explored: rank \d+, p=[0-9.eE+-]+, \[.*\]\s*")
+
 
 @dataclass
 class Explorer:
@@ -41,3 +43,7 @@ def marked(text: str) -> tuple[int, float, str] | None:
         return int(found.group(1)), float(found.group(2)), found.group(3)
     except ValueError:
         return None
+
+
+def ends_marked(text: str) -> bool:
+    return ENDS_MARKED.fullmatch(str(text or "").rsplit("\n", 1)[-1]) is not None
