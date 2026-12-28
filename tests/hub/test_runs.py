@@ -1741,3 +1741,22 @@ def test_merged_work_names_the_ended_runs_of_the_worker_whose_plan_or_merge_requ
     assert merged_of(client, worker, [run_id]) == [], "a parked run keeps its worktrees"
     member = {**hub["owner"], **PROTOCOL}
     assert client.post("/v1/worker/merged", json={"runs": [run_id]}, headers=member).status_code == 403
+
+
+def test_a_step_that_uses_merge_check_is_refused_at_dispatch_and_rerun_pointing_to_the_plan_run(client, hub, hub_db):
+    held = plan(client, hub["owner"])
+    body = held["body"]
+    body["steps"][3]["what"] = "merge the pull request via `evo-agents worker merge-check`"
+    pushed = client.put(
+        f"/v1/projects/{PROJECT}/plans/{PLAN}",
+        json={"body": body, "if_revision": held["revision"]},
+        headers=hub["owner"],
+    )
+    assert pushed.status_code == 200, pushed.text
+    refused = dispatch(client, hub["owner"], [4])
+    assert refused.status_code == 409, refused.text
+    message = refused.json()["message"]
+    assert "step 4 of plan rollout uses `evo-agents worker merge-check`" in message
+    assert "dispatch the plan" in message and message.endswith("nothing was dispatched")
+    assert count_runs(hub_db) == [(0,)]
+    assert dispatched(client, hub["owner"], [5])[0]["step_key"] == "5"

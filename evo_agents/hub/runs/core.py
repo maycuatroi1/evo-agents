@@ -653,6 +653,13 @@ def steps_to_go(body: dict) -> list[str]:
     ]
 
 
+PLAN_RUN_ONLY_COMMAND = "worker merge-check"
+
+
+def needs_plan_run(step) -> bool:
+    return isinstance(step, dict) and PLAN_RUN_ONLY_COMMAND in text_of(step)
+
+
 def verify_of(step) -> list[str]:
     verify = step.get("verify") if isinstance(step, dict) else None
     return [verify.strip()] if isinstance(verify, str) and verify.strip() else []
