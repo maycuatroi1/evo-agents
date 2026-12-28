@@ -13,6 +13,7 @@ from sqlalchemy.dialects.postgresql import ENUM, JSONB
 
 from evo_agents.hub import jobs
 from evo_agents.hub.jobs import JOB_STATUS
+from evo_agents.hub.runs import core as runs
 from evo_agents.hub.server.runs.service import reaper as run_reaper
 from tests.hub.live import sql
 from tests.hub.test_runs import (  # noqa: F401 (the fixtures client and hub)
@@ -22,6 +23,7 @@ from tests.hub.test_runs import (  # noqa: F401 (the fixtures client and hub)
     client,
     control,
     dispatched,
+    expire,
     hub,
     moved,
     moves,
@@ -164,3 +166,61 @@ def test_health_fails_when_the_hub_worker_queued_the_reaper_and_no_pass_ever_suc
     status, body = health(client)
     assert (status, body["reaper_last_pass_at"]) == (503, None)
     assert "reaper" in body["failed"]
+
+
+def held_by(client, hub, hub_db, worker: dict, steps=(2, 4, 5)) -> list[int]:
+    ids = [item["id"] for item in dispatched(client, hub["owner"], list(steps))]
+    for run_id in ids:
+        assert claim(client, worker)["id"] == run_id
+        moved(client, worker, run_id, "running")
+        beat(client, worker, runs_held=ids, free_slots=0)
+    return ids
+
+
+def outage_of(db, minutes: float, ids: list[int]) -> None:
+    reaper_job(db, "succeeded", minutes)
+    for run_id in ids:
+        set_run(db, run_id, lease_expires_at=func.now() - timedelta(minutes=minutes - runs.LEASE_SECONDS / 60))
+
+
+def test_a_hub_outage_longer_than_the_lease_ends_no_run_whose_worker_is_alive(client, hub, hub_db):
+    worker = add_worker(client, hub["owner"], "mac-mini", slots=3)
+    first, last = held_by(client, hub, hub_db, worker, steps=(2, 4))
+    set_run(hub_db, last, attempt=runs.MAX_ATTEMPTS, parent_run_id=first)
+    outage_of(hub_db, 8, [first, last])
+    assert recover(client) == {"lost": 0, "failed": 0, "cancelled": 0, "parked": 0}
+    assert [state_of(hub_db, run_id) for run_id in (first, last)] == ["running"] * 2
+    assert of_run(hub_db, last, "failure_cause", "error") == [(None, None)]
+    answer = beat(client, worker, runs_held=[first, last], free_slots=1)
+    assert [(item["held"], item["cancel"]) for item in answer["runs"]] == [(True, False)] * 2
+    waiting = dispatched(client, hub["owner"], [5])[0]["id"]
+    assert claim(client, worker)["id"] == waiting, "the worker is not quarantined"
+    reaper_job(hub_db, "succeeded", 0)
+    assert recover(client)["lost"] == 0
+    assert [state_of(hub_db, run_id) for run_id in (first, last)] == ["running"] * 2
+
+
+def test_a_worker_silent_past_the_grace_after_an_outage_is_reaped_as_before(client, hub, hub_db):
+    worker = add_worker(client, hub["owner"], "mac-mini", slots=2)
+    first, last = held_by(client, hub, hub_db, worker, steps=(2, 4))
+    set_run(hub_db, last, attempt=runs.MAX_ATTEMPTS, parent_run_id=first)
+    outage_of(hub_db, 8, [first, last])
+    assert recover(client)["lost"] == 0
+    reaper_job(hub_db, "succeeded", 0)
+    for run_id in (first, last):
+        expire(hub_db, run_id)
+    assert recover(client) == {"lost": 1, "failed": 1, "cancelled": 0, "parked": 0}
+    assert of_run(hub_db, first, "state") == [("lost",)]
+    assert of_run(hub_db, last, "state", "failure_cause") == [("failed", "lease_lost")]
+
+
+def test_a_pass_after_a_short_gap_or_a_run_asked_to_cancel_ends_an_expired_lease_as_before(client, hub, hub_db):
+    worker = add_worker(client, hub["owner"], "mac-mini", slots=2)
+    first, cancelled = held_by(client, hub, hub_db, worker, steps=(2, 4))
+    reaper_job(hub_db, "succeeded", 1)
+    expire(hub_db, first)
+    assert recover(client)["lost"] == 1
+    outage_of(hub_db, 8, [cancelled])
+    set_run(hub_db, cancelled, cancel_requested_at=func.now())
+    assert recover(client)["cancelled"] == 1
+    assert of_run(hub_db, cancelled, "state") == [("cancelled",)]
