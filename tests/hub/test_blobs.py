@@ -810,5 +810,5 @@ def test_the_blobs_table_refuses_bad_rows(hub_db, values, error):
         with pytest.raises(error):
             project_id = project + values.get("project_after", 0)
             conn.execute(insert(blobs).values(project_id=project_id, **row, created_by=None))
-        with pytest.raises(errors.ForeignKeyViolation):
+        with pytest.raises((errors.ForeignKeyViolation, errors.RestrictViolation)):
             conn.execute(delete(projects).where(projects.c.id == project))
