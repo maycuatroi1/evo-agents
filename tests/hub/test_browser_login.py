@@ -238,8 +238,17 @@ def test_login_decision_of_a_plan_run_is_open_once_with_done_and_skip_and_the_li
     assert asked.status_code == 201, asked.text
     first = asked.json()
     assert first["outcome"] == "asked" and first["identity_id"] == identity["id"] and first["decision_id"]
+    assert first["covered"] is True and "outside the domains" not in first["message"]
     again = browser_login_ask(stored, box, run_id, str(identity["id"]))
     assert again.json()["decision_id"] == first["decision_id"]
+    elsewhere = browser_login_ask(stored, box, run_id, "northwind-admin", url="https://sso.lumen-auth.example/in")
+    assert elsewhere.json()["decision_id"] == first["decision_id"] and elsewhere.json()["covered"] is False
+    assert (
+        "sso.lumen-auth.example is outside the domains of browser identity northwind-admin"
+        in elsewhere.json()["message"]
+    )
+    b = tables.browser_identities
+    assert sql(db, select(b.c.domains).where(b.c.id == identity["id"])) == [(["northwind.example"],)]
 
     d = tables.decisions
     row = sql(db, select(d.c.category, d.c.state, d.c.options, d.c.context).where(d.c.run_id == run_id))

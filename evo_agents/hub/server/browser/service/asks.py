@@ -57,19 +57,28 @@ async def ask_login(engine: AsyncEngine, user: Principal, run_id: int, body: Bro
             raise Unprocessable(f"run {run_id} is a login session: a person is logging in already")
         found = await usable_identity(conn, user, run_id, await _identity_id(conn, run_id, body.identity))
         name = found.identity.name
+        covered = browser_login.holds_host(list(found.identity.domains), body.url)
+        outside = "" if covered else browser_login.OUTSIDE.format(host=browser_login.host_of(body.url), name=name)
         if row.kind not in runs.RESUME_KINDS:
             await set_needs_login(conn, user, found, "asked_by_run")
             message = browser_login.STEP_REFUSAL.format(run=run_id, kind=row.kind, name=name, project=row.name)
             await move_run(conn, run_id, row.state, "failed", "worker", reason="browser login needed", error=message)
             log.info("run failed for a login", extra={"run_id": run_id, "browser_identity": found.identity.id})
-            return BrowserLoginAsked(outcome="failed", decision_id=None, identity_id=found.identity.id, message=message)
+            return BrowserLoginAsked(
+                outcome="failed",
+                decision_id=None,
+                identity_id=found.identity.id,
+                covered=covered,
+                message=message + outside,
+            )
         existing = await repository.open_decision(conn, run_id, browser_login.CATEGORY)
         if existing is not None:
             return BrowserLoginAsked(
                 outcome="asked",
                 decision_id=existing,
                 identity_id=found.identity.id,
-                message=f"login decision #{existing} is open already",
+                covered=covered,
+                message=f"login decision #{existing} is open already{outside}",
             )
         view = await store_decision(conn, run_id, row, _ask(name, run_id, row.name, body, list(found.identity.domains)))
         await repository.keep_login(conn, view.id, found.identity.id, body.url)
@@ -78,5 +87,6 @@ async def ask_login(engine: AsyncEngine, user: Principal, run_id: int, body: Bro
             outcome="asked",
             decision_id=view.id,
             identity_id=found.identity.id,
-            message=f"login decision #{view.id} is open",
+            covered=covered,
+            message=f"login decision #{view.id} is open{outside}",
         )

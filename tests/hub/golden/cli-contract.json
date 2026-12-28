@@ -137687,6 +137687,12 @@
               "title": "Identity Id",
               "description": "the browser identity the login is for"
             },
+            "covered": {
+              "type": "boolean",
+              "title": "Covered",
+              "description": "the identity's domains cover the login page; false: saving adds its host",
+              "default": true
+            },
             "message": {
               "type": "string",
               "title": "Message",

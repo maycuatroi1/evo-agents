@@ -73,6 +73,11 @@ def holds_host(domains: list[str] | tuple[str, ...], url: str) -> bool:
     return any(host == domain or host.endswith("." + domain) for domain in domains)
 
 
+OUTSIDE = (
+    " Note: {host} is outside the domains of browser identity {name}, so no earlier sign-in of the identity carries "
+    "over to it; saving this login adds {host} to the identity."
+)
+
 UNSAVED = (
     "Not saved: no signed-in cookie of {host} is in the browser. Sign in on {host} in this view, then press Save "
     "again; the identity stays at its version and the decision stays open."

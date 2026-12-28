@@ -30,4 +30,5 @@ class BrowserLoginAsked(BaseModel):
     outcome: Annotated[Literal["asked", "failed"], Field(description="asked: a decision is open; failed: the run ends")]
     decision_id: int | None = Field(description="the login decision, for outcome asked")
     identity_id: int = Field(description="the browser identity the login is for")
+    covered: bool = Field(True, description="the identity's domains cover the login page; false: saving adds its host")
     message: str = Field(description="what the agent is told")
