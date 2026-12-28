@@ -261,6 +261,8 @@ def checked_write(sealer: Sealer, user: Principal, name: str, body: SecretWrite)
 async def put(
     engine: AsyncEngine, sealer: Sealer, user: Principal, name: str, body: SecretWrite, write: Checked
 ) -> SecretWritten:
+    from evo_agents.hub.server.triage.service import ready
+
     async with UnitOfWork(engine) as conn:
         env_var, url_prefix, username = write.target
         sealed = write.sealed
@@ -300,6 +302,8 @@ async def put(
             await drop_tokens(conn, secret_id)
         target = audit_target(secret_id)
         await audit.record(conn, actor_id=user.user_id, token_id=user.token_id, action=audit.SECRET_PUT, target=target)
+        if body.kind == "env":
+            await ready.close_waiting(conn, user.user_id, env_var)
         (secret,) = await owned_secrets(conn, user.user_id, name)
         extra = {
             "secret": name,
@@ -341,6 +345,8 @@ def binding_text(secret: Secret) -> str:
 
 
 async def rebind(engine: AsyncEngine, user: Principal, name: str, change: Rebinding) -> Secret:
+    from evo_agents.hub.server.triage.service import ready
+
     async with UnitOfWork(engine) as conn:
         row = await repository.live_secret(conn, user.user_id, name)
         if row is None:
@@ -362,6 +368,8 @@ async def rebind(engine: AsyncEngine, user: Principal, name: str, change: Rebind
         else:
             project_ids = await writable_projects(conn, user, change.projects, row.kind)
         await repository.bind_secret(conn, row.id, project_ids, worker_ids, pool_ids)
+        if row.kind == "env":
+            await ready.close_waiting(conn, user.user_id, row.env_var)
         (secret,) = await owned_secrets(conn, user.user_id, name)
         target = f"{audit_target(row.id)} {binding_text(secret)}"
         await audit.record(

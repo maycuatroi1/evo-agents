@@ -6,9 +6,10 @@ from __future__ import annotations
 
 from datetime import timedelta
 
-from sqlalchemy import case, exists, func, insert, select
+from sqlalchemy import case, exists, func, insert, or_, select
 from sqlalchemy.ext.asyncio import AsyncConnection
 
+from evo_agents.hub import triage_rules
 from evo_agents.hub.runs import core as runs
 from evo_agents.hub.server.triage.models.threads import KINDS, STALE_MINUTES, STALE_STATES
 from evo_agents.hub.tables import core as tables
@@ -93,7 +94,7 @@ async def account_rows(conn: AsyncConnection, owner_id: int, project_id: int, en
     s, a, b = tables.secrets, tables.accounts, tables.secret_bindings
     bound = exists().where(b.c.secret_id == s.c.id, b.c.project_id == project_id)
     query = (
-        select(s.c.expires_at, a.c.oauth_sealed, a.c.paused_at, a.c.cooldown_until)
+        select(s.c.name, s.c.expires_at, a.c.oauth_sealed, a.c.paused_at, a.c.cooldown_until)
         .outerjoin_from(s, a, a.c.secret_id == s.c.id)
         .where(
             s.c.owner_id == owner_id,
@@ -102,6 +103,34 @@ async def account_rows(conn: AsyncConnection, owner_id: int, project_id: int, en
             s.c.deleted_at.is_(None),
             bound,
         )
+    )
+    return list((await conn.execute(query)).all())
+
+
+async def waiting_for_account(conn: AsyncConnection, owner_id: int) -> list:
+    d, f, rt, ot = tables.decisions, tables.runs, tables.run_triage, tables.orchestrator_threads
+    triaged = select(rt.c.agent_run_id.label("asker"), rt.c.run_id.label("failed")).where(
+        rt.c.agent_run_id.is_not(None)
+    )
+    led = select(ot.c.orchestrator_run_id.label("asker"), ot.c.subject_run_id.label("failed")).where(
+        ot.c.rule == triage_rules.FAILED, ot.c.orchestrator_run_id.is_not(None), ot.c.subject_run_id.is_not(None)
+    )
+    link = triaged.union(led).subquery("link")
+    query = (
+        select(d.c.id, d.c.project_id, d.c.plan_id, f.c.id.label("failed_id"), f.c.project_id.label("failed_project"))
+        .select_from(d.join(link, link.c.asker == d.c.run_id).join(f, f.c.id == link.c.failed))
+        .where(
+            d.c.state == "open",
+            d.c.credential_request.is_(None),
+            d.c.approval.is_(None),
+            d.c.category.not_in(runs.HUB_DECISION_CATEGORIES),
+            or_(d.c.owner_only.is_(None), d.c.owner_only == "reach"),
+            or_(d.c.asked_of.is_(None), d.c.asked_of == owner_id),
+            f.c.dispatched_by == owner_id,
+            f.c.state == "failed",
+            f.c.failure_cause.in_(triage_rules.NEW_ACCOUNT),
+        )
+        .order_by(d.c.id)
     )
     return list((await conn.execute(query)).all())
 

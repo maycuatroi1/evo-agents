@@ -61,24 +61,26 @@ def head_lines(found: RunStep, inferred: bool, *, stale: bool = False) -> list[s
     return lines
 
 
+def row_state(row, now: datetime) -> str:
+    expires = None if row.oauth_sealed is not None else row.expires_at
+    return account_state(row.paused_at, row.cooldown_until, expires, now)
+
+
+async def ready_account(conn: AsyncConnection, owner_id: int, project_id: int, env_var: str) -> str | None:
+    now = datetime.now(UTC)
+    for row in await store.account_rows(conn, owner_id, project_id, env_var):
+        if row_state(row, now) == "ready":
+            return row.name
+    return None
+
+
 async def no_account(conn: AsyncConnection, found: RunStep) -> str | None:
     if found.failure_cause not in triage_rules.NEW_ACCOUNT:
         return None
     now = datetime.now(UTC)
     for env_var in await store.stopped_env_vars(conn, found.run_id):
         rows = await store.account_rows(conn, found.dispatcher_id, found.project_id, env_var)  # pyright: ignore[reportArgumentType]
-        states = [
-            (
-                account_state(
-                    r.paused_at,
-                    r.cooldown_until,
-                    None if r.oauth_sealed is not None else r.expires_at,
-                    now,
-                ),
-                r.cooldown_until,
-            )
-            for r in rows
-        ]
+        states = [(row_state(r, now), r.cooldown_until) for r in rows]
         if not states or any(state == "ready" for state, _ in states):
             continue
         cooling = [until for state, until in states if state == "cooling"]

@@ -172,6 +172,8 @@ async def list_shared(engine: AsyncEngine, user: Principal, seen: dict | None) -
 
 
 async def change(engine: AsyncEngine, user: Principal, name: str, body: AccountChange, seen: dict | None) -> Account:
+    from evo_agents.hub.server.triage.service import ready
+
     async with UnitOfWork(engine) as conn:
         row = await repository.account(conn, user.user_id, name)
         if row is None:
@@ -190,6 +192,8 @@ async def change(engine: AsyncEngine, user: Principal, name: str, body: AccountC
         values |= body.model_dump(include={"weekly_budget_usd", "weekly_reset_at"} & body.model_fields_set)
         await repository.write_account(conn, row.id, values, body.paused)
         cooled = body.paused is False and await end_cooldown(conn, row.id)
+        if body.paused is False or cooled:
+            await ready.close_waiting(conn, user.user_id, row.env_var)
         figures = await account_figures(conn, user.user_id, [row.id])
         shares = await shares_of(conn, [row.id])
         found = _account(
