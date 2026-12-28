@@ -527,6 +527,15 @@ def test_hub_mcp_started_by_the_evo_hub_plugin_leaves_the_kg_tools_to_evo_kg(tmp
         alone = session(env)
         assert alone[1]["result"]["instructions"] == mcp_tools.INSTRUCTIONS
         assert [t["name"] for t in alone[2]["result"]["tools"]] == [t["name"] for t in mcp_tools.TOOLS]
+        cache = tmp_path / "cache-dir"
+        cache.mkdir()
+        (cache / "installed_plugins.json").write_text(
+            (Path(plugin["CLAUDE_CONFIG_DIR"]) / "plugins" / "installed_plugins.json").read_text()
+        )
+        moved = {**env, "CLAUDE_CODE_PLUGIN_CACHE_DIR": str(cache), "CLAUDE_PLUGIN_ROOT": plugin["CLAUDE_PLUGIN_ROOT"]}
+        assert [t["name"] for t in session(moved)[2]["result"]["tools"]] == [t["name"] for t in mcp_tools.TOOLS]
+        moved["CLAUDE_PLUGIN_ROOT"] = str(cache / "cache")
+        assert [t["name"] for t in session(moved)[2]["result"]["tools"]] == HUB_TOOL_NAMES
     finally:
         hub.stop()
 
