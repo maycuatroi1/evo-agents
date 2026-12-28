@@ -17,6 +17,7 @@ from evo_agents.hub.access import ProjectRules
 from evo_agents.hub.plugin import calls as plugin_calls
 from evo_agents.hub.plugin.calls import CoreContext
 from evo_agents.hub.redact import redact
+from evo_agents.kg.rank.explore import ends_marked
 from evo_agents.kg.serve.search import braced, stemmed, unbraced, unstemmed
 
 log = logging.getLogger(__name__)
@@ -232,7 +233,7 @@ async def rerank_kg(state: Any, access: Any, query: str, result: dict, found: li
     if len(items) < 2:
         return result
     text = result["content"][0].get("text") if result.get("content") else None
-    if not isinstance(text, str) or _grouped(text):
+    if not isinstance(text, str) or _grouped(text) or ends_marked(text):
         return result
     matched = data.get("matched") if isinstance(data.get("matched"), dict) else {}
     hits = [RankHit(str(node.get("id")), _kg_text(node, matched.get(node.get("id"))), "kg") for node in items]

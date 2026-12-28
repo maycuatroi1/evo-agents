@@ -1270,3 +1270,58 @@ def test_the_stems_and_braces_of_kg_search_ids_undo_to_one_whole_id_a_line():
         "  -> [:src/c.py]",
     ]
     assert unbraced(unstemmed(short)) == lines
+
+
+def test_a_plugin_ranker_leaves_an_explored_kg_search_as_it_was_and_reorders_an_unmarked_one(
+    tmp_path, kg_env, monkeypatch
+):
+    import asyncio
+    from types import SimpleNamespace
+
+    from evo_agents.hub.server import rankers
+
+    project = built(tmp_path, kg_env)
+    asked = []
+
+    async def reverse(state, found, query, source, hits, cleared):
+        asked.append([hit.id for hit in hits])
+        return [hit.id for hit in reversed(hits)]
+
+    monkeypatch.setattr(rankers, "rerank", reverse)
+    access = SimpleNamespace(rules=SimpleNamespace(), name="p", project_id=1)
+    ranker = rankers.Ranker("p", "r", "sink", lambda *a: None, "proj", 1)
+    monkeypatch.setattr(rankers, "clears", lambda *a: True)
+
+    def reranked(session, args):
+        result = session.call("kg_search", args)
+        return result, asyncio.run(rankers.rerank_kg(None, access, args["query"], result, [ranker]))
+
+    for query in ("search", "KB-01"):
+        for rng in (Always(), random.Random(7)):
+            exploring = hub_session(project, "agent")
+            exploring.explorer = Explorer(rate=1.0, rng=rng)
+            before, after = reranked(exploring, {"query": query, "limit": 5})
+            text = before["content"][0]["text"]
+            if not explore.marked(text):
+                continue
+            assert after["structuredContent"]["reranked"] is False
+            assert after["content"] == before["content"]
+            assert after["structuredContent"]["results"] == before["structuredContent"]["results"]
+            lines = after["content"][0]["text"].splitlines()
+            rank, _, ref = explore.marked(lines[-1])
+            assert readable(after["structuredContent"]["results"][rank - 1]["id"]) == ref
+    assert not asked
+
+    plain = hub_session(project, "agent")
+    before, after = reranked(plain, {"query": "search", "limit": 5})
+    assert "explored:" not in before["content"][0]["text"]
+    ids = [r["id"] for r in before["structuredContent"]["results"]]
+    assert after["structuredContent"]["reranked"] is True
+    assert [r["id"] for r in after["structuredContent"]["results"]] == ids[::-1]
+
+
+def test_a_marker_line_is_told_from_a_result_line_even_when_the_name_has_spaces():
+    marked = explore.MARK.format(rank=4, p=0.0125, ref="app:docs/a b.md#some heading")
+    assert explore.ends_marked("2 results\n  [a]\n  [b]\n" + marked)
+    assert not explore.ends_marked("2 results\n  [a]\n  explored: rank 4, p=0.01, [x]\n  [b]")
+    assert not explore.ends_marked("2 results\n  [a]\n  [b]")
