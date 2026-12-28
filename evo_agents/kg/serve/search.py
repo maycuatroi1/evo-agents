@@ -330,10 +330,13 @@ class KgSearch(Tool):
             background=store.tuning.terms_background,
         )
         found = store.nodes(ids)
+        skip_assets = store.tuning.terms_skip_assets
         extra: list[dict] = []
         for nid in ids:
             n = found.get(nid)
             if n is None or not self.visibility.seen(n) or not in_repo(n, repo) or file_of(n) in files:
+                continue
+            if skip_assets and (n.get("props") or {}).get("item_kind") == "asset":
                 continue
             files.add(file_of(n))
             extra.append(n)

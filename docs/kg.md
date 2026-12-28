@@ -528,6 +528,13 @@ the build's in-RAM snapshot (`SnapshotView.search`: `evo_agents/kg/snapshot/text
   0.800 to 0.811, took tokens per answer file from 196.8 to 191.1, and lost no question; measure it on the hub with
   `evo-agents hub kg measure --project P --settings candidate.json` (`{"terms_background": true}`, on against off,
   same build) for tune and holdout before setting it.
+- The setting `terms_skip_assets` (off by default; a query key, so no rebuild) keeps an asset out of those 2 places: a
+  file the build holds with no text (item kind `asset`, such as a harness's exported copy of a repo, a JSON file or a
+  log), whose path alone repeats the query's words, no longer takes the place of a source file. On a local build of
+  the evo-agents project with its harness and an exported copy of the repo, the 647 tune questions, it lifted
+  concept-code hit@5 from 33 to 35 of 52 and all from 0.2535 to 0.2566, took tokens per answer file from 1177.9 to
+  1141.3, and lost no question; measure it on the hub as `terms_background` (`{"terms_skip_assets": true}`) for tune
+  and holdout before setting it.
 - The setting `query_english` (`off` by default, or `append`) adds an English rendering to a query that holds a letter
   outside ASCII (`evo_agents/kg/serve/english.py`). With `off`, `kg_search` answers as above and asks no model. With
   `append`, the query is ranked as the original followed by its rendering, which the model of the project's `entities`
