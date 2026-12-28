@@ -18,6 +18,7 @@ from evo_agents.hub.mcp import tools as mcp_tools
 from evo_agents.hub.plugin import calls as plugin_calls
 from evo_agents.hub.server import rankers
 from evo_agents.hub.tables import core as tables
+from evo_agents.kg.serve.search import braced, stemmed, unbraced, unstemmed
 from evo_agents.plugins import core
 from evo_agents.plugins.core import ENTRY_POINT_GROUP
 from tests.hub.conftest import github, hub_db, hub_template, pg_server, s3  # noqa: F401 (fixtures)
@@ -354,7 +355,8 @@ def test_ranker_puts_the_results_of_kg_search_in_the_plugins_order_in_data_and_t
     assert [node["id"] for node in data["results"]] == expected
     lines = found["content"][0]["text"].split("\n")
     assert lines[:1] == plain["content"][0]["text"].split("\n")[:1]
-    assert [line.split("]")[0].removeprefix("[") for line in lines[1:]] == expected
+    assert [line.split("]")[0].removeprefix("[") for line in unbraced(unstemmed(lines[1:]))] == expected
+    assert lines[1:] == stemmed(braced(unbraced(unstemmed(lines[1:]))))
     calls = len(installed.CALLS)
     sql(
         graph.db,

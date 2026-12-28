@@ -17,6 +17,7 @@ from evo_agents.hub.access import ProjectRules
 from evo_agents.hub.plugin import calls as plugin_calls
 from evo_agents.hub.plugin.calls import CoreContext
 from evo_agents.hub.redact import redact
+from evo_agents.kg.serve.search import braced, stemmed, unbraced, unstemmed
 
 log = logging.getLogger(__name__)
 
@@ -202,7 +203,7 @@ def _grouped(text: str) -> bool:
 def _reordered_text(text: str, count: int, order: Sequence[int]) -> str | None:
     if _grouped(text):
         return None
-    lines = text.split("\n")
+    lines = unbraced(unstemmed(text.split("\n")))
     starts = [i for i, line in enumerate(lines) if not line.startswith("    >")]
     if len(starts) < count + 1 or count < 1:
         return None
@@ -213,7 +214,7 @@ def _reordered_text(text: str, count: int, order: Sequence[int]) -> str | None:
         lines[a:b]
         for a, b in zip([*starts[len(starts) - count :]], [*starts[len(starts) - count + 1 :], len(lines)], strict=True)
     ]
-    return "\n".join([*lines[:first], *(line for index in order for line in blocks[index])])
+    return "\n".join([*lines[:first], *stemmed(braced([line for index in order for line in blocks[index]]))])
 
 
 async def rerank_kg(state: Any, access: Any, query: str, result: dict, found: list[Ranker] | None = None) -> dict:
