@@ -38,6 +38,7 @@ MAX_BODY_BYTES = 1024 * 1024
 DELIVERY = re.compile(r"[\x21-\x7e]{1,200}")
 REFUSED = "the signature, timestamp or delivery id of this request is not valid for any webhook of this hub"
 GITHUB_BODIES = (b"{", b"payload=")
+GITHUB_PING = "ping"
 _DECOY = SECRET_PREFIX + "0" * 43
 
 
@@ -145,18 +146,27 @@ async def deliver(
 
 
 async def deliver_github(
-    engine: AsyncEngine, sealer: Sealer | None, hook_id: str, delivery: str | None, signature: str | None, body: bytes
-) -> CronHookFired:
+    engine: AsyncEngine,
+    sealer: Sealer | None,
+    hook_id: str,
+    event: str | None,
+    delivery: str | None,
+    signature: str | None,
+    body: bytes,
+) -> CronHookFired | None:
     hook, secret = await _hook(engine, sealer, hook_id)
     expected = webhook_events.body_signature(secret or _DECOY, body)
     valid = _matches(expected, signature) & (secret is not None) & body.startswith(GITHUB_BODIES)
     valid &= DELIVERY.fullmatch(delivery or "") is not None
     if not valid or hook is None or delivery is None or signature is None:
         raise _refused()
-    return await _fire(engine, hook, hook_id, store.GITHUB + signature, store.GITHUB + delivery)
+    ping = event == GITHUB_PING
+    return await _fire(engine, hook, hook_id, store.GITHUB + signature, store.GITHUB + delivery, fires=not ping)
 
 
-async def _fire(engine: AsyncEngine, hook: store.Hook, hook_id: str, signature: str, delivery: str) -> CronHookFired:
+async def _fire(
+    engine: AsyncEngine, hook: store.Hook, hook_id: str, signature: str, delivery: str, *, fires: bool = True
+) -> CronHookFired | None:
     now = datetime.now(UTC)
     async with UnitOfWork(engine) as conn:
         job = await cron_store.by_id(conn, hook.job_id, lock=True)
@@ -168,6 +178,8 @@ async def _fire(engine: AsyncEngine, hook: store.Hook, hook_id: str, signature: 
         forget_before = now - timedelta(seconds=2 * TOLERANCE_SECONDS)
         if not await store.take_delivery(conn, job.id, signature, delivery, forget_before):
             raise _refused()
+        if not fires:
+            return None
         if job.paused_at is not None:
             raise Conflict(f"cron job {job.name} is paused: resume it to take deliveries")
         if await store.pending(conn, job.id):

@@ -405,3 +405,57 @@ def test_github_and_evo_deliveries_share_the_cap_the_pause_and_the_rotation(clie
     rotated = client.post(f"{path(hub, 'triage')}/hook", headers=hub["owner"]).json()
     assert rotated["rotated"] is True and deliveries_of(client, jid) == []
     assert len(fires_of(client, jid)) == 1
+
+
+@needs_pg
+def test_a_github_ping_is_verified_answered_204_and_fires_nothing(client, hub):
+    hook = turned_on(client, hub)
+    jid = job_id(client, hub["project"], "triage")
+    before = client.get(path(hub, "triage"), headers=hub["reader"]).json()
+    ping = {**github_signed(hook["secret"]), "X-GitHub-Event": "ping"}
+    answered = deliver(client, hook, ping)
+    assert answered.status_code == 204, answered.text
+    assert answered.content == b""
+    assert fires_of(client, jid) == []
+    assert client.get(path(hub, "triage"), headers=hub["reader"]).json() == before
+    assert deliveries_of(client, jid) == [("github:" + ping["X-GitHub-Delivery"],)]
+    generic = refusal(deliver(client, hook, signed("evx_" + "A" * 43)))
+    assert refusal(deliver(client, hook, {**ping, "X-GitHub-Event": "push"})) == generic
+    assert refusal(deliver(client, hook, {**ping, "X-GitHub-Delivery": str(uuid.uuid4())})) == generic
+    assert fires_of(client, jid) == []
+
+
+@needs_pg
+def test_a_ping_with_a_bad_or_missing_signature_gets_the_same_401(client, hub):
+    hook = turned_on(client, hub)
+    generic = refusal(deliver(client, hook, signed("evx_" + "A" * 43)))
+    good = {**github_signed(hook["secret"]), "X-GitHub-Event": "ping"}
+    cases = {
+        "wrong secret": {**github_signed("evx_" + "A" * 43), "X-GitHub-Event": "ping"},
+        "no signature": {k: v for k, v in good.items() if k != "X-Hub-Signature-256"},
+        "no delivery id": {k: v for k, v in good.items() if k != "X-GitHub-Delivery"},
+        "delivery id too long": {**good, "X-GitHub-Delivery": "d" * 201},
+    }
+    for name, headers in cases.items():
+        assert refusal(deliver(client, hook, headers)) == generic, name
+    unknown = {**hook, "path": "/v1/hooks/cron/" + "x" * 32}
+    assert refusal(deliver(client, unknown, good)) == generic
+    assert fires_of(client, job_id(client, hub["project"], "triage")) == []
+
+
+@needs_pg
+def test_any_other_github_event_or_none_still_fires_and_a_paused_job_takes_a_ping(client, hub):
+    hook = turned_on(client, hub)
+    jid = job_id(client, hub["project"], "triage")
+    assert client.post(f"{path(hub, 'triage')}/pause", json={}, headers=hub["owner"]).status_code == 200
+    ping = {**github_signed(hook["secret"]), "X-GitHub-Event": "ping"}
+    assert deliver(client, hook, ping).status_code == 204
+    assert client.post(f"{path(hub, 'triage')}/resume", json={}, headers=hub["owner"]).status_code == 200
+    pushed = b'{"ref":"refs/heads/main"}'
+    push = {**github_signed(hook["secret"], body=pushed), "X-GitHub-Event": "push"}
+    assert deliver(client, hook, push, pushed).status_code == 202
+    assert len(fires_of(client, jid)) == 1
+    other = turned_on(client, hub, "nightly")
+    unnamed = {k: v for k, v in github_signed(other["secret"]).items() if k != "X-GitHub-Event"}
+    assert deliver(client, other, unnamed).status_code == 202
+    assert len(fires_of(client, job_id(client, hub["project"], "nightly"))) == 1

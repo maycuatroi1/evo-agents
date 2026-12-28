@@ -101484,7 +101484,7 @@
             "cron-jobs"
           ],
           "summary": "Cron Hook Delivery",
-          "description": "A signed delivery fires the job as run now does; every bad, stale or replayed delivery gets the same 401.\n\nIt is signed with the X-Evo-* headers or, when it sends no X-Evo-Signature, as GitHub signs its webhooks.",
+          "description": "A signed delivery fires the job as run now does; every bad, stale or replayed delivery gets the same 401.\n\nIt is signed with the X-Evo-* headers or, when it sends no X-Evo-Signature, as GitHub signs its webhooks; a\nGitHub ping is checked the same way and answered 204 with no fire.",
           "operationId": "cron_hook_delivery_v1_hooks_cron__hook_id__post",
           "parameters": [
             {
@@ -101554,6 +101554,24 @@
               "description": "sha256=<hex HMAC-SHA256 of timestamp.body>"
             },
             {
+              "name": "X-GitHub-Event",
+              "in": "header",
+              "required": false,
+              "schema": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "GitHub's event name: a ping fires nothing",
+                "title": "X-Github-Event"
+              },
+              "description": "GitHub's event name: a ping fires nothing"
+            },
+            {
               "name": "X-GitHub-Delivery",
               "in": "header",
               "required": false,
@@ -101610,6 +101628,9 @@
                 }
               },
               "description": "Unauthorized"
+            },
+            "204": {
+              "description": "a GitHub ping: verified and its id kept, it fires nothing"
             },
             "409": {
               "content": {

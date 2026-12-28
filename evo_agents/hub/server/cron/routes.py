@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Header, HTTPException, Path, Query, Request
+from fastapi import APIRouter, Header, HTTPException, Path, Query, Request, Response
 from fastapi.responses import JSONResponse
 
 from evo_agents.hub.server.base.models import ProjectName
@@ -135,7 +135,11 @@ async def disable_cron_hook(request: Request, project: ProjectName, name: Name, 
     "/{hook_id}",
     response_model=CronHookFired,
     status_code=202,
-    responses={409: {"model": ErrorBody}, 413: {"model": ErrorBody}},
+    responses={
+        204: {"description": "a GitHub ping: verified and its id kept, it fires nothing"},
+        409: {"model": ErrorBody},
+        413: {"model": ErrorBody},
+    },
 )
 async def cron_hook_delivery(
     request: Request,
@@ -145,6 +149,9 @@ async def cron_hook_delivery(
     signature: Annotated[
         str | None, Header(alias="X-Evo-Signature", description="sha256=<hex HMAC-SHA256 of timestamp.body>")
     ] = None,
+    github_event: Annotated[
+        str | None, Header(alias="X-GitHub-Event", description="GitHub's event name: a ping fires nothing")
+    ] = None,
     github_delivery: Annotated[
         str | None, Header(alias="X-GitHub-Delivery", description="GitHub's id of the delivery, without X-Evo-*")
     ] = None,
@@ -152,10 +159,11 @@ async def cron_hook_delivery(
         str | None,
         Header(alias="X-Hub-Signature-256", description="GitHub's sha256=<hex HMAC-SHA256 of body>, without X-Evo-*"),
     ] = None,
-) -> CronHookFired:
+) -> CronHookFired | Response:
     """A signed delivery fires the job as run now does; every bad, stale or replayed delivery gets the same 401.
 
-    It is signed with the X-Evo-* headers or, when it sends no X-Evo-Signature, as GitHub signs its webhooks."""
+    It is signed with the X-Evo-* headers or, when it sends no X-Evo-Signature, as GitHub signs its webhooks; a
+    GitHub ping is checked the same way and answered 204 with no fire."""
     too_large = HTTPException(413, f"a delivery takes at most {hooks.MAX_BODY_BYTES} bytes")
     length = request.headers.get("content-length", "")
     if length.isdigit() and int(length) > hooks.MAX_BODY_BYTES:
@@ -167,9 +175,10 @@ async def cron_hook_delivery(
             raise too_large
     state = request.app.state
     if signature is None and github_signature is not None:
-        return await hooks.deliver_github(
-            state.engine, state.sealer, hook_id, github_delivery, github_signature, bytes(body)
+        fired = await hooks.deliver_github(
+            state.engine, state.sealer, hook_id, github_event, github_delivery, github_signature, bytes(body)
         )
+        return Response(status_code=204) if fired is None else fired
     return await hooks.deliver(state.engine, state.sealer, hook_id, timestamp, delivery, signature, bytes(body))
 
 
