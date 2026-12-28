@@ -23,6 +23,7 @@ from evo_agents.hub.server.core_plugin_api.repository import decision as plugin_
 from evo_agents.hub.server.curator.service.shift import owner_access
 from evo_agents.hub.server.history import repository as history_rows
 from evo_agents.hub.sessions.facets import core as facets
+from evo_agents.hub.sessions.facets import job as facet_job
 from evo_agents.hub.sessions.facets.job import analyze_facets, coverage, fingerprint
 from evo_agents.hub.tables import core as tables
 from evo_agents.hub.worker import queue
@@ -202,6 +203,31 @@ def test_a_blob_store_that_does_not_answer_fails_the_attempt_and_the_job_tries_a
     assert analyzed(hub.client, later(hub.db)) == {"failed": 1}
     kept = session_facet_of(hub.db)
     assert kept["body"] == found["body"] and kept["attempts"] == 1, "the facet made before stays"
+
+
+def test_a_transcript_that_holds_nul_gets_a_facet_with_a_stand_in(hub):
+    path = transcript(hub.tmp_path, [*session_lines(), said("grep found con\0figure here", 15)])
+    assert statuses(send(hub, "owner", parts_of(hub, path))) == ["stored"]
+    assert analyzed(hub.client, later(hub.db)) == {"transcript": 1}
+    assert "con\ufffdfigure" in json.dumps(session_facet_of(hub.db)["body"], ensure_ascii=False)
+
+
+def test_a_facet_the_database_refuses_leaves_the_other_sessions_analyzed(hub, monkeypatch):
+    for session in (SESSION, LOCAL):
+        path = transcript(hub.tmp_path, name=f"{session}.jsonl")
+        assert statuses(send(hub, "owner", parts_of(hub, path, session=session))) == ["stored"]
+    store_facet, calls = facet_job.store_facet, []
+
+    async def refused(engine, item, made, now):
+        calls.append(item.session_id)
+        if len(calls) == 1:
+            raise ValueError("refused: con\0figure")
+        await store_facet(engine, item, made, now)
+
+    monkeypatch.setattr(facet_job, "store_facet", refused)
+    assert analyzed(hub.client, later(hub.db)) == {"failed": 1, "transcript": 1}
+    kept = session_facet_of(hub.db, calls[0])
+    assert (kept["error"], kept["attempts"]) == ("ValueError: refused: con\ufffdfigure", 1)
 
 
 def test_the_job_holds_no_lock_on_the_tables_it_reads_while_it_reads_the_blobs(hub, monkeypatch):

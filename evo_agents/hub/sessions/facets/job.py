@@ -386,7 +386,7 @@ def _upsert(item: Todo, values: dict, updated: tuple[str, ...]):
 
 
 async def store_facet(engine: AsyncEngine, item: Todo, made: Made, now: datetime) -> None:
-    body, labels = kg_labels.split(made.body)
+    body, labels = kg_labels.split(runs.without_nul(made.body))  # pyright: ignore[reportArgumentType]
     values = {
         "source": made.source,
         "fingerprint": made.fingerprint,
@@ -424,7 +424,8 @@ async def failed(engine: AsyncEngine, item: Todo, error: str, now: datetime) -> 
     async with engine.begin() as conn:
         attempts = (await conn.execute(select(f.c.attempts).where(_key(f, item)))).scalar_one_or_none() or 0
         retry_at = now + min(RETRY_FIRST * 2**attempts, RETRY_MAX)
-        values = {"attempts": attempts + 1, "error": facets.cut(error, ERROR_CHARS), "retry_at": retry_at}
+        kept = runs.text_without_nul(facets.cut(error, ERROR_CHARS))
+        values = {"attempts": attempts + 1, "error": kept, "retry_at": retry_at}
         await conn.execute(_upsert(item, values, ("attempts", "error", "retry_at")))
     return retry_at
 
@@ -451,6 +452,8 @@ async def analyze_facets(
             break
         try:
             made = await make(engine, store, item, scratch)
+            if made is not None:
+                await store_facet(engine, item, made, moment)
         except Exception as exc:
             if not isinstance(exc, Unavailable):
                 log.exception("a facet could not be made", extra={"kind": item.kind, "run_id": item.run_id})
@@ -463,7 +466,6 @@ async def analyze_facets(
         if made is None:
             outcomes["gone"] += 1
             continue
-        await store_facet(engine, item, made, moment)
         outcomes[made.source] += 1
     if items:
         log.info("facets analyzed", extra=dict(outcomes))

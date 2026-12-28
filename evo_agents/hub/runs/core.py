@@ -550,6 +550,10 @@ def _mended(body: dict, bad: re.Pattern, stand_in: str) -> dict:
     return copy
 
 
+def text_without_nul(text: str) -> str:
+    return NUL.sub(NUL_STAND_IN, text)
+
+
 def without_nul(body: dict | list) -> dict | list:
     if "\\u0000" not in json.dumps(body):
         return body
