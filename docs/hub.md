@@ -1949,8 +1949,7 @@ nothing. A valid delivery adds a fire due at that moment, marked `manual` and `h
 handles as a "run now" press: the owner's checks, `busy`, the breaker and the job's history apply as to any fire, and
 `hub cron fires` shows `webhook` as who fired it. The answer is 202 with the fire's id. A paused job, or one with a fire
 that still waits for the hub's pass, answers 409, and the same delivery may be sent again. The body only proves the
-signature: the agent gets the job's prompt, not the payload. GitHub's own webhooks send no timestamp, so they do not
-fit this scheme; sign from a workflow step instead. For example:
+signature: the agent gets the job's prompt, not the payload. For example:
 
 ```sh
 evo-agents hub cron hook triage --project northwind
@@ -1964,6 +1963,19 @@ curl -fsS -X POST "$CRON_HOOK_URL" \
   -H "X-Evo-Timestamp: $ts" -H "X-Evo-Delivery: $(uuidgen)" -H "X-Evo-Signature: sha256=$sig" \
   -H 'Content-Type: application/json' --data "$body"
 ```
+
+A delivery that sends no `X-Evo-Signature` may be signed the way GitHub signs its webhooks, so a GitHub webhook with
+the job's URL as payload URL and its secret as secret fires the job with no workflow step:
+
+- `X-Hub-Signature-256`: `sha256=` and the hex HMAC-SHA256, keyed with the secret, of the body alone;
+- `X-GitHub-Delivery`: the delivery's id, 1 to 200 printable ASCII characters without spaces.
+
+GitHub signs no timestamp, so its deliveries are not checked for freshness. Instead the hub keeps each GitHub
+signature and delivery id of the job until its secret is rotated or its webhook turned off, not for 10 minutes: the
+same delivery, or the same body under a new id, fires once however late it comes back. A redelivery from GitHub's
+settings therefore fires only when the first attempt got no 202, as after a 409. The body must be GitHub's, JSON or `payload=` form data, so an `X-Evo-*` delivery cannot be replayed
+as a GitHub one. A wrong or missing signature or delivery id gets the same 401 as above; the 1 MiB cap, the 409 of a
+paused job and the `X-Evo-*` scheme are unchanged. When both signatures are sent, `X-Evo-Signature` is the one checked.
 
 ### Jobs an agent sets up from a chat
 

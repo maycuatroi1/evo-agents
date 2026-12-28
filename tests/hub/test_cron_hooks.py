@@ -4,7 +4,7 @@ import logging
 import secrets
 import time
 import uuid
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 import pytest
 
@@ -314,3 +314,94 @@ def test_a_body_over_one_mebibyte_is_refused_with_or_without_its_length(client, 
     streamed = client.post(hook["path"], content=chunks(), headers=signed(hook["secret"]))
     assert streamed.status_code == 413 and "content-length" not in streamed.request.headers
     assert fires_of(client, job_id(client, hub["project"], "triage")) == []
+
+
+def github_signed(secret: str, *, delivery: str | None = None, body: bytes = BODY) -> dict:
+    return {
+        "X-GitHub-Event": "workflow_run",
+        "X-GitHub-Delivery": delivery or str(uuid.uuid4()),
+        "X-Hub-Signature-256": webhook_events.body_signature(secret, body),
+        "Content-Type": "application/json",
+    }
+
+
+def aged(client, job_id: int) -> None:
+    from sqlalchemy import update
+
+    from evo_agents.hub.tables import core as tables
+    from tests.hub import live
+    from tests.hub.live import sql
+
+    d = tables.cron_hook_deliveries
+    earlier = datetime.now(UTC) - timedelta(hours=1)
+    sql(live.database_of(client), update(d).where(d.c.job_id == job_id).values(received_at=earlier))
+
+
+@needs_pg
+def test_a_github_signed_delivery_fires_once_and_its_id_is_never_taken_again(client, hub):
+    hook = turned_on(client, hub)
+    jid = job_id(client, hub["project"], "triage")
+    first = github_signed(hook["secret"], delivery="72d3162e-cc78-11e3-81ab-4c9367dc0958")
+    accepted = deliver(client, hook, first)
+    assert accepted.status_code == 202, accepted.text
+    (fire,) = client.get(f"{path(hub, 'triage')}/fires", headers=hub["reader"]).json()
+    assert (fire["hook"], fire["actor"], fire["id"]) == (True, None, accepted.json()["fire_id"])
+    generic = refusal(deliver(client, hook, signed("evx_" + "A" * 43)))
+    assert refusal(deliver(client, hook, first)) == generic
+    assert refusal(deliver(client, hook, {**first, "X-GitHub-Delivery": str(uuid.uuid4())})) == generic
+    aged(client, jid)
+    assert refusal(deliver(client, hook, first)) == generic
+    assert refusal(deliver(client, hook, {**first, "X-GitHub-Delivery": str(uuid.uuid4())})) == generic
+    other = b'{"action":"requested"}'
+    reused = github_signed(hook["secret"], delivery=first["X-GitHub-Delivery"], body=other)
+    assert refusal(deliver(client, hook, reused, other)) == generic
+    assert len(fires_of(client, jid)) == 1
+    assert deliveries_of(client, jid) == [("github:" + first["X-GitHub-Delivery"],)]
+
+
+@needs_pg
+def test_bad_or_missing_github_headers_get_the_same_401_and_fire_nothing(client, hub):
+    hook = turned_on(client, hub)
+    secret = hook["secret"]
+    generic = refusal(deliver(client, hook, signed("evx_" + "A" * 43)))
+    good = github_signed(secret)
+    evo = signed(secret)
+    as_github = evo["X-Evo-Timestamp"].encode() + b"." + BODY
+    cases = {
+        "wrong secret": github_signed("evx_" + "A" * 43),
+        "body changed": github_signed(secret, body=b"{}"),
+        "no signature": {k: v for k, v in good.items() if k != "X-Hub-Signature-256"},
+        "no delivery id": {k: v for k, v in good.items() if k != "X-GitHub-Delivery"},
+        "delivery id with a space": {**good, "X-GitHub-Delivery": "72d3162e cc78"},
+        "delivery id too long": {**good, "X-GitHub-Delivery": "d" * 201},
+        "empty signature": {**good, "X-Hub-Signature-256": ""},
+        "sha1 signature": {**good, "X-Hub-Signature-256": good["X-Hub-Signature-256"].replace("sha256=", "sha1=")},
+    }
+    for name, headers in cases.items():
+        assert refusal(deliver(client, hook, headers)) == generic, name
+    replayed = {"X-GitHub-Delivery": str(uuid.uuid4()), "X-Hub-Signature-256": evo["X-Evo-Signature"]}
+    assert refusal(deliver(client, hook, replayed, as_github)) == generic
+    unknown = {**hook, "path": "/v1/hooks/cron/" + "x" * 32}
+    assert refusal(deliver(client, unknown, good)) == generic
+    assert fires_of(client, job_id(client, hub["project"], "triage")) == []
+
+
+@needs_pg
+def test_github_and_evo_deliveries_share_the_cap_the_pause_and_the_rotation(client, hub):
+    hook = turned_on(client, hub)
+    jid = job_id(client, hub["project"], "triage")
+    big = b"{" + b"x" * (1024 * 1024)
+    assert deliver(client, hook, github_signed(hook["secret"], body=big), big).status_code == 413
+    assert client.post(f"{path(hub, 'triage')}/pause", json={}, headers=hub["owner"]).status_code == 200
+    first = github_signed(hook["secret"])
+    paused = deliver(client, hook, first)
+    assert paused.status_code == 409 and "paused" in paused.json()["message"]
+    assert client.post(f"{path(hub, 'triage')}/resume", json={}, headers=hub["owner"]).status_code == 200
+    assert deliver(client, hook, first).status_code == 202, "a refusal keeps no id"
+    evo = signed(hook["secret"], body=b'{"n": 2}')
+    assert deliver(client, hook, evo, b'{"n": 2}').status_code == 409, "the GitHub fire still waits"
+    both = {**signed(hook["secret"], body=b'{"n": 3}'), **github_signed("evx_" + "A" * 43, body=b'{"n": 3}')}
+    assert deliver(client, hook, both, b'{"n": 3}').status_code == 409, "X-Evo-Signature wins over GitHub's"
+    rotated = client.post(f"{path(hub, 'triage')}/hook", headers=hub["owner"]).json()
+    assert rotated["rotated"] is True and deliveries_of(client, jid) == []
+    assert len(fires_of(client, jid)) == 1

@@ -11,6 +11,9 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 
 from evo_agents.hub.tables import core as tables
 
+# GitHub signs no timestamp, so its deliveries are kept until the secret rotates or the hook goes off
+GITHUB = "github:"
+
 
 @dataclass(frozen=True)
 class Hook:
@@ -36,7 +39,8 @@ async def put(conn: AsyncConnection, job_id: int, hook_id: str, sealed: dict, us
 
 
 async def reseal(conn: AsyncConnection, job_id: int, sealed: dict) -> None:
-    h = tables.cron_hooks
+    h, d = tables.cron_hooks, tables.cron_hook_deliveries
+    await conn.execute(delete(d).where(d.c.job_id == job_id))
     await conn.execute(update(h).where(h.c.job_id == job_id).values(sealed_secret=sealed, rotated_at=func.now()))
 
 
@@ -50,7 +54,8 @@ async def take_delivery(
     conn: AsyncConnection, job_id: int, signature: str, delivery: str, forget_before: datetime
 ) -> bool:
     d = tables.cron_hook_deliveries
-    await conn.execute(delete(d).where(d.c.job_id == job_id, d.c.received_at < forget_before))
+    stale = d.c.received_at < forget_before, ~d.c.signature.startswith(GITHUB, autoescape=True)
+    await conn.execute(delete(d).where(d.c.job_id == job_id, *stale))
     row = {"job_id": job_id, "signature": signature, "delivery": delivery}
     query = pg_insert(d).values(row).on_conflict_do_nothing().returning(d.c.job_id)
     return (await conn.execute(query)).first() is not None

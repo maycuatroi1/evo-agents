@@ -101484,7 +101484,7 @@
             "cron-jobs"
           ],
           "summary": "Cron Hook Delivery",
-          "description": "A signed delivery fires the job as run now does; every bad, stale or replayed delivery gets the same 401.",
+          "description": "A signed delivery fires the job as run now does; every bad, stale or replayed delivery gets the same 401.\n\nIt is signed with the X-Evo-* headers or, when it sends no X-Evo-Signature, as GitHub signs its webhooks.",
           "operationId": "cron_hook_delivery_v1_hooks_cron__hook_id__post",
           "parameters": [
             {
@@ -101552,6 +101552,42 @@
                 "title": "X-Evo-Signature"
               },
               "description": "sha256=<hex HMAC-SHA256 of timestamp.body>"
+            },
+            {
+              "name": "X-GitHub-Delivery",
+              "in": "header",
+              "required": false,
+              "schema": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "GitHub's id of the delivery, without X-Evo-*",
+                "title": "X-Github-Delivery"
+              },
+              "description": "GitHub's id of the delivery, without X-Evo-*"
+            },
+            {
+              "name": "X-Hub-Signature-256",
+              "in": "header",
+              "required": false,
+              "schema": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "GitHub's sha256=<hex HMAC-SHA256 of body>, without X-Evo-*",
+                "title": "X-Hub-Signature-256"
+              },
+              "description": "GitHub's sha256=<hex HMAC-SHA256 of body>, without X-Evo-*"
             }
           ],
           "responses": {
