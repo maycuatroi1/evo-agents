@@ -9,7 +9,7 @@ from evo_agents.kg.cli.base import KgCommand, KgContext
 
 class KgServe(KgCommand):
     name = "serve"
-    help = "MCP server over stdio, bound to one project"
+    help = "MCP server over stdio (bound to one project, or project-less with project per call)"
     arguments = (
         Arg("--project", help="project name or harness path (default: from the session directory)"),
         Arg("--sink", default="claude-code@anthropic", help="sink profile whose clearance applies"),
@@ -26,7 +26,8 @@ class KgServe(KgCommand):
         from evo_agents.kg.serve.core import serve_stdio
 
         args = ctx.args
-        return Result(None, status=serve_stdio(session=open_session(args.backend, args.project, args.sink)) or 0)
+        session = open_session(args.backend, args.project, args.sink, allow_projectless=True)
+        return Result(None, status=serve_stdio(session=session) or 0)
 
 
 SERVE = KgServe()

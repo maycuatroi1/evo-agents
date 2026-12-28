@@ -22,6 +22,10 @@ class KgResource(KgCollection):
 class KgTools(KgResource):
     collection = "tools"
 
+    def invoke(self, tool: str, arguments: dict | None = None, sink: str | None = None) -> dict:
+        body = {"arguments": arguments or {}, **({"sink": sink} if sink else {})}
+        return self.object("POST", tool, body=body)
+
     def status(self, sink: str | None = None) -> tuple[dict, str | None]:
         body = {"arguments": {}, **({"sink": sink} if sink else {})}
         found = self.call("POST", "kg_status", body=body)

@@ -126,7 +126,7 @@ class KgServer(Kind):
         from evo_agents.hub.kg.client.remote import open_session
         from evo_agents.kg.serve.core import serve_stdio
 
-        session = open_session(args.backend, args.project, args.sink)
+        session = open_session(args.backend, args.project, args.sink, allow_projectless=True)
         return serve_stdio(session, io.TextIOWrapper(reader, encoding="utf-8"), TextOut(writer)) or 0
 
 

@@ -3,6 +3,7 @@ projects a push sends."""
 
 from __future__ import annotations
 
+import os
 from collections.abc import Callable
 from typing import TYPE_CHECKING
 
@@ -47,12 +48,25 @@ def push_json(reports: list[PushReport]) -> dict:
 
 
 class RemoteSession:
-    def __init__(self, hub: Hub, project: str | None, sink: str, run: int | None = None, timeout: float | None = None):
+    def __init__(
+        self,
+        hub: Hub,
+        project: str | None,
+        sink: str,
+        run: int | None = None,
+        timeout: float | None = None,
+        unbound_reason: str | None = None,
+    ):
         self.hub = hub
         self.project = project
         self.sink = sink
         self.run = run
         self.timeout = timeout
+        self.unbound_reason = unbound_reason
+
+    @property
+    def projectless(self) -> bool:
+        return self.project is None and self.run is None
 
     def call(self, name: str, args: dict) -> dict:
         from evo_agents.hub.mcp.proxy import McpClient
@@ -60,6 +74,15 @@ class RemoteSession:
 
         if name not in {tool["name"] for tool in TOOLS}:
             return error_result(f"unknown tool {name!r}")
+        if self.projectless and name != "kg_more":
+            chosen = (args or {}).get("project")
+            if not isinstance(chosen, str) or not chosen.strip():
+                why = f" ({self.unbound_reason})" if self.unbound_reason else ""
+                return error_result(
+                    f"this session has no bound project{why}: pass project on this call "
+                    "(from harness.yaml hub.project, knowledge.yaml project, or hub_projects), "
+                    "or start with --project / EVO_KG_PROJECT"
+                )
         try:
             client = McpClient(self.hub.url, self.hub.token or "", self.project, self.sink, run=self.run)
             if self.timeout is not None:
@@ -69,7 +92,14 @@ class RemoteSession:
             return error_result(f"{exc} (hub {self.hub.url})")
 
 
-def open_session(backend: str, project: str | None, sink: str, timeout: float | None = None):
+def open_session(
+    backend: str,
+    project: str | None,
+    sink: str,
+    timeout: float | None = None,
+    *,
+    allow_projectless: bool = False,
+):
     from evo_agents.hub.mcp.proxy import run_credentials, session_credentials
     from evo_agents.kg.project import ProjectError, resolve_project
     from evo_agents.kg.serve.core import Session
@@ -77,17 +107,23 @@ def open_session(backend: str, project: str | None, sink: str, timeout: float | 
     run = run_credentials()
     if run is not None:
         return RemoteSession(Hub(run.url, run.token), project, sink, run=run.run, timeout=timeout)
+    unbound: str | None = None
     try:
-        name = resolve_project(project).name
+        name: str | None = resolve_project(project).name
     except ProjectError as exc:
+        explicit = project or os.environ.get("EVO_KG_PROJECT")
         name = project if project and "/" not in project and project not in (".", "..") else None
         if name is None:
-            return Session(None, sink, error=f"{exc}. Start the server with --project or set EVO_KG_PROJECT.")
+            if explicit or not allow_projectless:
+                return Session(None, sink, error=f"{exc}. Start the server with --project or set EVO_KG_PROJECT.")
+            unbound = str(exc)
     try:
         credentials = session_credentials()  # never a run's token of the hub, which /mcp does not take
     except HubError as exc:
+        if unbound is not None:
+            return Session(None, sink, error=f"{unbound}. Start the server with --project or set EVO_KG_PROJECT.")
         return Session(None, sink, error=f"the hub: {exc}")
-    return RemoteSession(Hub(credentials.url, credentials.token), name, sink, timeout=timeout)
+    return RemoteSession(Hub(credentials.url, credentials.token), name, sink, timeout=timeout, unbound_reason=unbound)
 
 
 def hub_name(project: str | None) -> str:

@@ -244,6 +244,83 @@ def test_unbound_server_explains_how_to_bind(tmp_path, kg_env, monkeypatch):
     session = open_session("hub", None, "agent")
     result = session.call("kg_search", {"query": "x"})
     assert result["isError"] and "--project" in result["content"][0]["text"]
+    serve_signed_out = open_session("hub", None, "agent", allow_projectless=True)
+    result = serve_signed_out.call("kg_search", {"query": "x"})
+    assert result["isError"] and "--project" in result["content"][0]["text"]
+
+
+def test_projectless_kg_serve_exposes_project_argument_and_forwards_to_hub(tmp_path, kg_env, monkeypatch):
+    from evo_agents.hub.kg.client.remote import RemoteSession
+    from evo_agents.kg.tools import PROJECTLESS_INSTRUCTIONS, PROJECTLESS_TOOLS
+    from tests.hub.test_mcp import FakeHub, mcp_reply
+
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.delenv("CLAUDE_PROJECT_DIR", raising=False)
+    monkeypatch.delenv("EVO_KG_PROJECT", raising=False)
+    hub_dir = tmp_path / "hub-login"
+    hub_dir.mkdir(parents=True)
+    fake = FakeHub(mcp_reply)
+    try:
+        (hub_dir / "token").write_text("evh_" + "x" * 43 + "\n", encoding="utf-8")
+        (hub_dir / "config.json").write_text(json.dumps({"url": fake.url, "login": "alice"}), encoding="utf-8")
+        monkeypatch.setenv("EVO_HUB_HOME", str(hub_dir))
+
+        session = open_session("hub", None, "agent", allow_projectless=True)
+        assert isinstance(session, RemoteSession) and session.project is None and session.projectless
+
+        hello = handle(session, {"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {}})
+        assert hello["result"]["instructions"] == PROJECTLESS_INSTRUCTIONS
+        listed = handle(session, {"jsonrpc": "2.0", "id": 2, "method": "tools/list", "params": {}})
+        assert listed["result"]["tools"] == PROJECTLESS_TOOLS
+        by_name = {tool["name"]: tool["inputSchema"] for tool in listed["result"]["tools"]}
+        assert all("project" in schema["properties"] for schema in by_name.values())
+        assert [name for name, schema in by_name.items() if "project" in schema.get("required", [])] == [
+            name for name in by_name if name != "kg_more"
+        ]
+
+        missing = handle(
+            session,
+            {
+                "jsonrpc": "2.0",
+                "id": 3,
+                "method": "tools/call",
+                "params": {"name": "kg_impact", "arguments": {"id": "a"}},
+            },
+        )["result"]
+        assert missing["isError"] and "pass project" in missing["content"][0]["text"]
+        assert "no project contains" in missing["content"][0]["text"]
+
+        called = handle(
+            session,
+            {
+                "jsonrpc": "2.0",
+                "id": 4,
+                "method": "tools/call",
+                "params": {"name": "kg_impact", "arguments": {"id": "app:a.py", "project": "alpha"}},
+            },
+        )["result"]
+        assert not called.get("isError") and called["content"][0]["text"] == "called kg_impact"
+
+        continued = handle(
+            session,
+            {
+                "jsonrpc": "2.0",
+                "id": 5,
+                "method": "tools/call",
+                "params": {"name": "kg_more", "arguments": {"handle": "h1"}},
+            },
+        )["result"]
+        assert not continued.get("isError") and continued["content"][0]["text"] == "called kg_more"
+
+        bad_explicit = open_session("hub", str(tmp_path / "missing"), "agent", allow_projectless=True)
+        assert not isinstance(bad_explicit, RemoteSession)
+        assert bad_explicit.call("kg_status", {})["isError"]
+    finally:
+        fake.stop()
+    assert len(fake.requests) == 2
+    assert all("x-evo-project" not in headers for headers, _ in fake.requests)
+    assert fake.requests[0][1]["params"]["arguments"] == {"id": "app:a.py", "project": "alpha"}
+    assert fake.requests[1][1]["params"]["arguments"] == {"handle": "h1"}
 
 
 def test_impact_by_id_walks_back_to_dependents_and_groups_documents(tmp_path, kg_env):
