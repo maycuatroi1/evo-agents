@@ -26,6 +26,8 @@ from evo_agents.kg.serve.search import (
     names_step,
     spread_files,
     stemmed,
+    unbraced,
+    unstemmed,
 )
 from evo_agents.kg.serve.text import NodeText
 from evo_agents.kg.serve.walk import CHAIN_RELS
@@ -1236,3 +1238,35 @@ def test_an_id_after_one_of_the_same_stem_is_written_from_the_last_colon_of_its_
         "[app]",
         "[app:x]",
     ]
+
+
+def test_the_stems_and_braces_of_kg_search_ids_undo_to_one_whole_id_a_line():
+    lines = [
+        "[plugin.chats:message:94] '@a'",
+        "[plugin.chats:message:4263] '@b'",
+        "[plugin.chats:message:5]",
+        "[plugin.chats:message:6]",
+        "[plugin.chats:message:7] '@c'",
+        "[plan:p/step:1] done",
+        "  -> [app:docs/a.md]",
+        "  -> [app:docs/b.md]",
+        "  -> [app:src/c.py]",
+        "[app:src/mod.py::run] L4-9",
+        "    > a passage",
+        "[app:src/x.py]",
+        "[app:src/y.py]",
+        "  [::Y]",
+        "[app:docs/one, two.md]",
+        "[app:docs/three.md]",
+        "[app:src/m.py::f]",
+        "[app:src/m.py::g]",
+        "[repo:app] Repo",
+        "[app]",
+        "[app:x]",
+    ]
+    short = stemmed(braced(lines))
+    assert short[1:3] == ["[:4263] '@b'", "[:{5,6}]"] and short[5:7] == [
+        "  -> [app:docs/{a.md,b.md}]",
+        "  -> [:src/c.py]",
+    ]
+    assert unbraced(unstemmed(short)) == lines

@@ -46,6 +46,7 @@ ENTITY_NAMES_SHOWN = 3
 BARE_REF = re.compile(r"(|  -> )\[([^\]]+)\]")
 NOT_IN_LEAF = frozenset("/:#{},")
 LEADING_REF = re.compile(r"(|  -> )\[([^\]]+)\](.*)")
+BRACED_REF = re.compile(r"(|  -> )\[([^\]{}]*[:/])\{([^\]{}]+)\}\]")
 
 
 def in_repo(node: dict, repo: str | None) -> bool:
@@ -149,6 +150,37 @@ def stemmed(lines: list[str]) -> list[str]:
             continue
         out.append(f"{mark}[{ref[len(stem) :]}]{rest}" if before == (mark, stem) else line)
         before = (mark, stem)
+    return out
+
+
+def unstemmed(lines: list[str]) -> list[str]:
+    out: list[str] = []
+    before = None
+    for line in lines:
+        found = LEADING_REF.fullmatch(line)
+        if found is None:
+            before = None
+            out.append(line)
+            continue
+        mark, ref, rest = found.groups()
+        if ref.startswith(":") and before is not None and before[0] == mark:
+            ref = before[1] + ref
+            line = f"{mark}[{ref}]{rest}"
+        stem = file_part(ref).rpartition(":")[0]
+        before = None if not stem or stem.endswith(":") else (mark, stem)
+        out.append(line)
+    return out
+
+
+def unbraced(lines: list[str]) -> list[str]:
+    out: list[str] = []
+    for line in lines:
+        found = BRACED_REF.fullmatch(line)
+        if found is None:
+            out.append(line)
+            continue
+        mark, stem, leaves = found.groups()
+        out += [f"{mark}[{stem}{leaf}]" for leaf in leaves.split(",")]
     return out
 
 
