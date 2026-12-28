@@ -25,6 +25,13 @@ async def mark_handled(conn: AsyncConnection, batch_id: int, **where) -> int:
     return (await conn.execute(query)).rowcount or 0
 
 
+async def handle_decision_items(conn: AsyncConnection, decision_id: int, by: str) -> int:
+    i = tables.ops_items
+    query = update(i).values(state="handled", handled_by=by, handled_at=func.now())
+    query = query.where(i.c.decision_id == decision_id, i.c.state == "pending")
+    return (await conn.execute(query)).rowcount or 0
+
+
 async def has_item(conn: AsyncConnection, batch_id: int, column: str, value: int) -> bool:
     i = tables.ops_items
     query = select(i.c.id).where(i.c.batch_id == batch_id, i.c[column] == value).limit(1)

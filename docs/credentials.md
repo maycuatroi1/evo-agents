@@ -788,6 +788,12 @@ project the agent's project axis lets it run in:
   does as it does when all of a member's accounts for a variable are unusable: with every account cooling it waits on
   the one ready first, with every one paused or ended it is leased none for that variable, and an event of the run says
   why, naming accounts by id.
+- **A decision waited for an account**: when an account of the owner for that variable becomes ready (a secret put or
+  rebound, an account unpaused, or a cooldown cleared), the hub closes each open decision of that owner whose asking
+  run met a failed run of cause `rate_limit`, `account_auth` or `account_disabled` that stopped on that variable. It
+  answers by no option, `answered_via` `account_ready`, resumes the parked run and marks the decision's ops items
+  handled. Decisions of other causes, variables or owners, `owner_only` ones, and ones where every account is still
+  cooling or paused stay open; a second event closes nothing more. A cooldown that only lapses with time raises no event.
 - **P has no account for the variable on W** (or none on W at all): the run is leased the dispatcher's secret for it
   through the credential axis, as before.
 

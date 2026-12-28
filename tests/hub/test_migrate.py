@@ -7616,6 +7616,19 @@ def test_0320_adds_cron_hooks_and_keeps_every_fire_as_it_was_both_ways(hub_db):
     assert pg.migrate_in_steps(hub_db) == ALL[ALL.index("0320") :]
 
 
+def test_0321_lets_the_hub_close_a_decision_for_a_ready_account_and_going_back_puts_0305s_check_back(hub_db):
+    move_to(hub_db, "0320")
+    assert "account_ready" not in _constraint(hub_db, "decisions_answerer_check")
+    move_to(hub_db, "0321")
+    held = _constraint(hub_db, "decisions_answerer_check")
+    words = ("autopilot", "rule", "precedent", "orchestrator", "account_ready", "wait", "credential")
+    assert all(word in held for word in words), held
+    move_to(hub_db, "0320", down=True)
+    held = _constraint(hub_db, "decisions_answerer_check")
+    assert "account_ready" not in held and "orchestrator" in held, held
+    assert pg.migrate_in_steps(hub_db) == ALL[ALL.index("0321") :]
+
+
 VERSIONS = Path(hub_migrate.__file__).parent / "migrations" / "versions"
 EXPAND_ONLY_MARK = "EXPAND_ONLY_EXCEPTION"
 GRANDFATHERED = {"0063", "0072", "0176", "0194"}
