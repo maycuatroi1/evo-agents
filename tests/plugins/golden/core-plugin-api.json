@@ -1,7 +1,7 @@
 {
   "api_version": [
     1,
-    13
+    14
   ],
   "names": {
     "ANSWER_EVENT": {
@@ -243,6 +243,27 @@
         }
       ]
     },
+    "BridgeMention": {
+      "kind": "dataclass",
+      "frozen": true,
+      "fields": [
+        {
+          "name": "name",
+          "annotation": "str",
+          "default": null
+        },
+        {
+          "name": "kind",
+          "annotation": "Literal['person', 'agent']",
+          "default": null
+        },
+        {
+          "name": "handed",
+          "annotation": "bool",
+          "default": "False"
+        }
+      ]
+    },
     "BridgeMessage": {
       "kind": "dataclass",
       "frozen": true,
@@ -310,6 +331,11 @@
         {
           "name": "files",
           "annotation": "tuple[BridgeFile, ...]",
+          "default": "()"
+        },
+        {
+          "name": "mentions",
+          "annotation": "tuple[BridgeMention, ...]",
           "default": "()"
         }
       ]

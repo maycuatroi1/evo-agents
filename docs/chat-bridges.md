@@ -84,7 +84,10 @@ Its `files` are what its author attached to the message (id, name, media type, s
 under the same checks again: None once the message does not go out or for a file that is not its own, 503 without a
 blob store. A run's outputs never go out this way, so neither does a file a tool read. `reply_to` is the group's
 message its thread started from, so replies thread in the group too; `bridge_sent` records the group's id of what went
-out. `bridged_to` on each message of the chat names the bridges that carried it.
+out. `mentions` (API 1.14) names the people and agents the message mentions, and `handed` marks the agent that an
+agent's message hands work to (`evo-agents worker chat mention`), so a plugin can keep what agents say to each other off
+a group of people; an answer that only names an agent, or one its run asked, carries no `handed`. `bridged_to` on each
+message of the chat names the bridges that carried it.
 
 A chat run that a message carried by the bridge started sends its state as `what: progress`, and an emoji put on or
 taken off a message the bridge carried as `what: reaction`, with who did it: `by_kind` (`person`, `agent` or `hub`)

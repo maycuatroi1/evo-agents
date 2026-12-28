@@ -29,6 +29,7 @@ from evo_agents.hub.server.chats.service.runs import hub_access
 from evo_agents.hub.server.core_plugin_api.models.types import (
     Bridge,
     BridgeFile,
+    BridgeMention,
     BridgeMessage,
     LinkCode,
     Member,
@@ -211,6 +212,8 @@ async def _going_out(conn: AsyncConnection, plugin: Plugin, bridge_id: int, mess
     reply_to = None if root is None else await bridge_store.group_message(conn, row.id, root)
     attached = (await attachment_store.of_messages(conn, [message.id])).get(message.id, [])
     files = tuple(BridgeFile(f.id, f.name, f.media_type, f.size) for f in attached)
+    named = await bridge_store.mentions(conn, message.id)
+    by_agent = author_kind == "agent"
     read = BridgeMessage(
         id=message.id,
         chat_id=message.chat_id,
@@ -225,6 +228,7 @@ async def _going_out(conn: AsyncConnection, plugin: Plugin, bridge_id: int, mess
         link=chats.chat_link(message.chat_id, message.id),
         created_at=message.created_at,
         files=files,
+        mentions=tuple(BridgeMention(m.name, m.kind, by_agent and m.kind == "agent" and m.handed) for m in named),
     )
     return read, attached
 
@@ -239,7 +243,8 @@ async def bridge_message(
     (``chats.service.secrets``), and what else the hub's redaction finds is masked. ``files`` are the files its author
     attached to it, which ``bridge_file`` reads under
     the same checks; a run's outputs never go this way, so neither does a tool's source. ``reply_to`` is the group's
-    message its thread started from, when the bridge carried that one."""
+    message its thread started from, when the bridge carried that one. ``mentions`` (1.14) are the people and agents it
+    names; one that is ``handed`` marks an agent's message to another agent, which a plugin may keep off its group."""
     found = await _going_out(conn, plugin, bridge_id, message_id)
     return None if found is None else found[0]
 

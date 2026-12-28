@@ -6,7 +6,7 @@ from __future__ import annotations
 
 from datetime import datetime, timedelta
 
-from sqlalchemy import and_, delete, exists, func, insert, select, update
+from sqlalchemy import and_, case, delete, exists, false, func, insert, select, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncConnection
 
@@ -178,6 +178,24 @@ async def group_message(conn: AsyncConnection, bridge_id: int, message_id: int) 
         .limit(1)
     )
     return (await conn.execute(query)).scalar_one_or_none()
+
+
+async def mentions(conn: AsyncConnection, message_id: int) -> list:
+    cn, r = tables.chat_mentions, tables.runs
+    started_here = r.c.chat_message_id == cn.c.message_id
+    asked_before = r.c.spawned_by_run_id.is_not(None)
+    handed = cn.c.refusal.is_not(None) | (cn.c.run_id.is_not(None) & (started_here | ~asked_before))
+    query = (
+        select(
+            cn.c.name,
+            case((cn.c.profile_id.is_not(None), "agent"), else_="person").label("kind"),
+            func.coalesce(handed, false()).label("handed"),
+        )
+        .select_from(cn.outerjoin(r, r.c.id == cn.c.run_id))
+        .where(cn.c.message_id == message_id)
+        .order_by(cn.c.ordinal)
+    )
+    return list((await conn.execute(query)).all())
 
 
 async def has_bridge(conn: AsyncConnection, chat_id: int, bridge_id: int) -> bool:

@@ -627,3 +627,48 @@ def test_a_guest_of_a_bridged_group_comes_in_as_data_and_hands_no_one_work(bridg
         return await chat_prompt(conn, run_id, None, [])
 
     assert rules.guest("Ana Vale") in core.on_hub(client, prompt)
+
+
+@on_pg
+def test_a_bridge_tells_the_message_that_hands_an_agent_work_from_one_that_only_names_it(bridged):
+    from tests.hub import test_chat_runs as chat_runs
+    from tests.hub.account_pool_setup import give_account_pool
+
+    client, headers = bridged.client, bridged.headers["owner"]
+    for handle in ("reviewer", "fixer"):
+        agent(client, headers, handle)
+        give_account_pool(bridged.db, PROJECT, handle, OWNER)
+    worker = chat_runs.chat_worker(client, headers, "studio", slots=3)
+    chat_runs.chat_worker(client, headers, "fixer-node", pool="fixer")
+    chat = created(client, headers, title="Handed on", agents=["reviewer", "fixer"])
+    made = bridge_code(client, chat["id"], bridged.session.write)
+    assert core.said(client, text(f"/bridge {made.json()['code']}", group_id="room-9")) == "bridged"
+    root, spec = chat_runs.started(client, bridged.headers, worker, chat)
+
+    def handed(handle: str, body: str) -> dict:
+        response = chat_runs.in_chats(client, worker, spec["id"], "chat/mentions", {"handle": handle, "body": body})
+        assert response.status_code == 201, response.text
+        return response.json()
+
+    taken, refused = handed("fixer", "fix the retry loop"), handed("reviewer", "me again")
+    assert taken["run_id"] and refused["refusal"]
+    chat_runs.reply(client, worker, spec["id"], f"@fixer has the retry loop now, @{OWNER}.")
+    asked = sent(client, headers, chat["id"], "@fixer is it done?")
+    said = next(m for m in chat_runs.thread(client, headers, chat["id"], root["id"]) if "has the retry" in m["body"])
+    b, cn, r = tables.chat_bridges, tables.chat_mentions, tables.runs
+    ((bridge_id,),) = sql(bridged.db, select(b.c.id).where(b.c.external_id == "room-9"))
+    asked_run = {"run_id": taken["run_id"]}
+    sql(bridged.db, update(cn).values(**asked_run).where(cn.c.message_id == said["id"], cn.c.name == "fixer"))
+    sql(bridged.db, update(r).values(spawned_by_run_id=spec["id"]).where(r.c.id == taken["run_id"]))
+
+    async def read(conn):
+        plugin = api.plugin("northwind_chat.server")
+        ids = (taken["message"]["id"], refused["message"]["id"], said["id"], asked["id"])
+        return [(await api.bridge_message(conn, plugin, bridge_id, i)).mentions for i in ids]
+
+    assert core.on_hub(client, read) == [
+        (api.BridgeMention("fixer", "agent", True),),
+        (api.BridgeMention("reviewer", "agent", True),),
+        (api.BridgeMention("fixer", "agent"), api.BridgeMention(OWNER, "person")),
+        (api.BridgeMention("fixer", "agent"),),
+    ]
