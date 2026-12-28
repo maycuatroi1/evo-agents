@@ -62,7 +62,9 @@ admins do not see them. Deleting the profile retires its identities (409 while a
    domains when it is missing, keeps the profile as the next version and answers the decision Done as the person who
    saved, which resumes the run on the new version. With no unexpired cookie of that host in the browser, Save is
    refused: the session stays open with a notice naming the host, the decision stays open and the version stays.
-   Done and Skip on the decision, and Done on the run page while its Chromium runs, work as before.
+   Done and Skip on the decision, and Done on the run page while its Chromium runs, work as before. Before it opens the
+   decision, the ask checks the URL's host against the identity's domains: the answer carries `covered` and, when the
+   host is outside them, a note that no earlier sign-in carries over and that Save adds the host.
 
 A host is added by hand with `evo-agents hub browser identity edit NAME --add-domain HOST` (and dropped with
 `--remove-domain HOST`); the cookies already saved stay until the next save.
