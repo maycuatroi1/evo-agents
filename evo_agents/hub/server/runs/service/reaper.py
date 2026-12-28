@@ -12,6 +12,7 @@ from sqlalchemy import and_, delete, exists, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
 from evo_agents.hub.runs import core as runs
+from evo_agents.hub.server.hub_admin.repository import reaper_pass
 from evo_agents.hub.server.runs.repository.retry import next_attempt
 from evo_agents.hub.server.runs.service.state import move_run, notify_queued, past_timeout
 from evo_agents.hub.server.workers.repository import quarantine
@@ -26,6 +27,8 @@ if TYPE_CHECKING:
 log = logging.getLogger("evo_agents.hub.server.runs.service.state")
 
 RECOVER_BATCH = 500
+REAPER_GAP = timedelta(seconds=runs.REAPER_GAP_SECONDS)
+LEASE = timedelta(seconds=runs.LEASE_SECONDS)
 DECISION_WAIT = timedelta(seconds=runs.DECISION_WAIT_SECONDS)
 PARKED_FOR = timedelta(days=runs.PARKED_DAYS)
 
@@ -298,6 +301,22 @@ async def open_threads(engine: AsyncEngine, github_app: GitHubApp | None) -> Non
     await draft_pulls.settle_pass(engine, github_app, orchestrator.on_draft)
 
 
+async def renew_after_gap(engine: AsyncEngine) -> int:
+    r = tables.runs
+    async with engine.begin() as conn:
+        silent = await reaper_pass.silent_for(conn)
+        if silent is None or silent <= REAPER_GAP:
+            return 0
+        held = (r.c.state.in_(runs.HELD_STATES), r.c.kind != "local", r.c.cancel_requested_at.is_(None))
+        renewed = await conn.execute(
+            update(r)
+            .where(*held, r.c.lease_expires_at < func.now() + LEASE)
+            .values(lease_expires_at=func.now() + LEASE)
+        )
+    log.warning("the reaper did not pass for a while: held runs got a new lease", extra={"runs": renewed.rowcount})
+    return renewed.rowcount
+
+
 async def end_lease_expired(engine: AsyncEngine, batch: int, ended: Counter) -> Sequence[int]:
     r, w = tables.runs, tables.workers
     lapsed = (r.c.state.in_(runs.HELD_STATES), r.c.kind != "local", r.c.lease_expires_at < func.now())
@@ -349,6 +368,7 @@ async def recover_runs(
     r, w = tables.runs, tables.workers
     ended: Counter[str] = Counter()
     await end_timed_out(engine, batch, ended)
+    await renew_after_gap(engine)
     expired = await end_lease_expired(engine, batch, ended)
     from evo_agents.hub.server import workflow_waits
     from evo_agents.hub.server.runs.service import run_waits

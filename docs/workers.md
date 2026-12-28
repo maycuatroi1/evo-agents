@@ -652,6 +652,14 @@ pinned to it, since no other worker may claim either. Each of these moves writes
 `reaper`. Cancelling a held run sets `cancel_requested_at`; the next heartbeat tells the worker, which stops the agent
 and reports `cancelled`.
 
+A hub that was down is not a worker that stopped. When a pass finds that no `hub.recover_runs` job succeeded in the last
+150 seconds (`runs.REAPER_GAP_SECONDS`, half a lease: the hub was down, or its worker stopped), it gives every held run
+whose lease ends within a lease a new lease of 300 seconds from now, before it looks for lapsed leases, and logs how
+many. A worker that beats within that grace keeps its runs, and no run is lost or failed, no worker quarantined, for an
+outage the worker did not cause; a worker that stays silent through it is reaped as above, one lease later than it
+would have been. A run whose cancel was asked is not renewed, and a hub whose worker never ran the reaper (no job
+record) renews nothing.
+
 The next attempt of a lost run goes back to the worker that lost it only once that worker is steady: its heartbeats
 have come for 120 seconds (`runs.STEADY_SECONDS`), none more than 30 seconds after the one before
 (`runs.STEADY_GAP_SECONDS`). A laptop that slept, or woke for a moment in the night (macOS's DarkWake), lost its run
