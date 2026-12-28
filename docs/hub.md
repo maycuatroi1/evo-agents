@@ -1977,6 +1977,11 @@ settings therefore fires only when the first attempt got no 202, as after a 409.
 as a GitHub one. A wrong or missing signature or delivery id gets the same 401 as above; the 1 MiB cap, the 409 of a
 paused job and the `X-Evo-*` scheme are unchanged. When both signatures are sent, `X-Evo-Signature` is the one checked.
 
+GitHub sends a `ping` (`X-GitHub-Event: ping`) when the webhook is made and from its settings. A ping is checked as
+any GitHub delivery and gets the same 401 when it fails, but a valid one is answered 204 and fires nothing, even for a
+paused job. Its signature and id are kept as a fire's are, since `X-GitHub-Event` is not signed: the same ping sent
+again under another event name gets the 401 instead of a fire. Every other event, or none, fires the job as above.
+
 ### Jobs an agent sets up from a chat
 
 An agent asks for a job in the thread it answers, as `evo-agents worker cron create --name N --cron C [--timezone Z]
