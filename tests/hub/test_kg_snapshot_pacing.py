@@ -3,6 +3,7 @@ from __future__ import annotations
 import asyncio
 import threading
 import time
+import types
 
 from evo_agents.kg import pacing
 from evo_agents.kg.snapshot.core import StoreRows
@@ -28,11 +29,17 @@ def graph_rows(n: int) -> StoreRows:
     return StoreRows("northwind", nodes, edges, keyed, {}, ((1, 0), frozenset()))
 
 
+def fake_time(monkeypatch, **replaced):
+    module = types.SimpleNamespace(**{name: getattr(time, name) for name in ("sleep", "perf_counter", "monotonic")})
+    vars(module).update(replaced)
+    monkeypatch.setattr(pacing, "time", module)
+    return module
+
+
 def test_paced_gives_every_item_and_the_gil_up_as_time_goes_by(monkeypatch):
     slept, clock = [], iter(range(100))
     monkeypatch.setattr(pacing, "YIELD_SECONDS", 3)
-    monkeypatch.setattr(pacing.time, "perf_counter", lambda: next(clock))
-    monkeypatch.setattr(pacing.time, "sleep", slept.append)
+    fake_time(monkeypatch, perf_counter=lambda: next(clock), sleep=slept.append)
     with pacing.pacing():
         assert list(pacing.paced(range(10))) == list(range(10))
     assert slept == [pacing.PAUSE_SECONDS] * 3
@@ -50,7 +57,7 @@ def test_paced_sorted_sorts_as_sorted_does_equal_items_in_their_order(monkeypatc
 
 def test_a_build_paces_only_within_pacing(monkeypatch):
     slept = []
-    sleep = pacing.time.sleep
+    sleep = time.sleep
 
     def counted(seconds):
         if threading.current_thread().name == "kg-free-aside":
@@ -59,7 +66,7 @@ def test_a_build_paces_only_within_pacing(monkeypatch):
             slept.append(seconds)
 
     monkeypatch.setattr(pacing, "YIELD_SECONDS", 0)
-    monkeypatch.setattr(pacing.time, "sleep", counted)
+    fake_time(monkeypatch, sleep=counted)
     assert list(pacing.paced(range(3))) == [0, 1, 2] and pacing.paced_sorted([2, 1]) == [1, 2]
     assert slept == []
 
@@ -126,7 +133,7 @@ def test_a_part_that_raises_as_it_is_taken_apart_does_not_stop_the_thread_freein
 
 
 def _sleeps(monkeypatch, into: list) -> None:
-    sleep = pacing.time.sleep
+    sleep = time.sleep
 
     def counted(seconds):
         if threading.current_thread().name == "kg-free-aside":
@@ -135,7 +142,7 @@ def _sleeps(monkeypatch, into: list) -> None:
             into.append(seconds)
 
     monkeypatch.setattr(pacing, "YIELD_SECONDS", 0)
-    monkeypatch.setattr(pacing.time, "sleep", counted)
+    fake_time(monkeypatch, sleep=counted)
 
 
 def test_paced_sleeps_longer_while_requests_wait_but_never_in_the_thread_of_the_loop(monkeypatch):
@@ -182,7 +189,7 @@ def test_paced_sleeps_longer_while_a_kg_read_runs_on_the_kg_pool(monkeypatch):
 
 def test_the_thread_freeing_aside_paces_slowly_while_requests_wait(monkeypatch):
     slept = []
-    sleep = pacing.time.sleep
+    sleep = time.sleep
 
     def counted(seconds):
         if threading.current_thread().name == "kg-free-aside":
@@ -190,7 +197,7 @@ def test_the_thread_freeing_aside_paces_slowly_while_requests_wait(monkeypatch):
         sleep(min(seconds, 0.001))
 
     monkeypatch.setattr(pacing, "YIELD_SECONDS", 0)
-    monkeypatch.setattr(pacing.time, "sleep", counted)
+    fake_time(monkeypatch, sleep=counted)
     monkeypatch.setattr(pacing, "_aside", None)
     pacing.free_aside(lambda: True)
     pacing.give_aside([[[object()] * 3 for _ in range(3 * pacing.CHUNK)]])
@@ -216,3 +223,15 @@ def test_the_maps_and_tables_the_end_of_a_snapshot_is_made_of_are_built_a_step_a
     with pacing.pacing():
         Snapshot.from_stored(rows)
     assert len(sleeps) >= 4 * keys
+
+
+def test_a_fake_clock_is_seen_by_pacing_only_not_by_other_callers_of_time(monkeypatch):
+    real_sleep, real_perf_counter = time.sleep, time.perf_counter
+    fake_time(monkeypatch, sleep=lambda seconds: None, perf_counter=lambda: 0.0)
+    seen = {}
+    other = threading.Thread(target=lambda: seen.update(sleep=time.sleep, perf_counter=time.perf_counter))
+    other.start()
+    other.join()
+    assert (time.sleep, time.perf_counter) == (real_sleep, real_perf_counter)
+    assert (seen["sleep"], seen["perf_counter"]) == (real_sleep, real_perf_counter)
+    assert pacing.time.sleep is not real_sleep and pacing.time.perf_counter is not real_perf_counter
