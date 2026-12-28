@@ -512,12 +512,31 @@ class TextReads:
         return self.ranker.search_scored(query, limit=limit, **kw)
 
     def search_any(
-        self, words: list[str], *, limit: int, kinds: list[str], deprecated: bool = True, prefix: int = 0
+        self,
+        words: list[str],
+        *,
+        limit: int,
+        kinds: list[str],
+        deprecated: bool = True,
+        prefix: int = 0,
+        background: bool = False,
     ) -> list[str]:
         fts_query = text_search.any_query(words, prefix)
         if fts_query is None:
             return []
-        ids = [node_id for node_id, _, _ in self.ranker.ranked(fts_query, limit, kinds)]
+        if not background:
+            ids = [node_id for node_id, _, _ in self.ranker.ranked(fts_query, limit, kinds)]
+        else:
+            wanted = text_search.asked(" ".join(words))
+            found = self.ranker.ranked(fts_query, max(limit, text_search.RERANK_POOL), kinds)
+            weighed = sorted(
+                (
+                    (node_id, score * text_search.weight(node_id, kind, name, path, [], wanted, False))
+                    for node_id, score, (kind, name, path) in found
+                ),
+                key=lambda x: (x[1], x[0]),
+            )
+            ids = [node_id for node_id, _ in weighed[:limit]]
         if not deprecated:
             gone = self.deprecated(ids)
             ids = [i for i in ids if i not in gone]

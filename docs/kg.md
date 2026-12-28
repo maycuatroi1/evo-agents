@@ -520,6 +520,14 @@ the build's in-RAM snapshot (`SnapshotView.search`: `evo_agents/kg/snapshot/text
   results and the order of the rest stay the search's own. On the 240 tune questions mapped to `main` this lifted hit@5
   from 0.725 to 0.796 (concept-code questions, Vietnamese for an English docstring, 0.294 to 0.627) at about 2 ms more a
   search (`terms` phase).
+- The setting `terms_background` (off by default; a query key, so no rebuild) weighs those 2 files as the main search
+  weighs its results: a test, migration, fixture, generated file, report or history file counts 0.6 of its score (an
+  image 0.25) unless the query asks for that kind (`kg.search.weight`), so a migration or a test that repeats the
+  feature's words no longer takes the place of its source file. On a local build of the evo-agents project, the 180
+  tune questions whose answer files the build holds, it lifted concept-code hit@5 from 32 to 34 of 52 and all from
+  0.800 to 0.811, took tokens per answer file from 196.8 to 191.1, and lost no question; measure it on the hub with
+  `evo-agents hub kg measure --project P --settings candidate.json` (`{"terms_background": true}`, on against off,
+  same build) for tune and holdout before setting it.
 - The setting `query_english` (`off` by default, or `append`) adds an English rendering to a query that holds a letter
   outside ASCII (`evo_agents/kg/serve/english.py`). With `off`, `kg_search` answers as above and asks no model. With
   `append`, the query is ranked as the original followed by its rendering, which the model of the project's `entities`

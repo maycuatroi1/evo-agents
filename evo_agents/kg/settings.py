@@ -32,6 +32,7 @@ class Tuning:
     walk: dict | None = None
     entity_code: bool = False
     entity_words: bool = False
+    terms_background: bool = False
     query_english: str = "off"
     agent_search_limit: int = 5
 
@@ -136,6 +137,7 @@ _CHECKS = {
     "strategy": _strategy,
     "entity_code": _flag("entity_code"),
     "entity_words": _flag("entity_words"),
+    "terms_background": _flag("terms_background"),
     "query_english": _query_english,
 }
 
