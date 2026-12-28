@@ -464,6 +464,20 @@ async def queue_run(
     return run_id
 
 
+def refuse_plan_run_step(body: dict, key: str, plan_id: str) -> None:
+    try:
+        step = body["steps"][step_index(body, key)]
+    except PlanProblem:
+        return
+    if runs.needs_plan_run(step):
+        raise HTTPException(
+            409,
+            f"step {key} of plan {plan_id} uses `evo-agents {runs.PLAN_RUN_ONLY_COMMAND}`, which only the agent of a "
+            "plan run may use, and a run of one step would end verify_failed: dispatch the plan "
+            f"(POST /v1/projects/PROJECT/plan-runs with plan_id {plan_id}) instead; nothing was dispatched",
+        )
+
+
 async def refuse_curator_plan(conn: AsyncConnection, access: ProjectAccess, plan_id: str) -> None:
     from evo_agents.hub.server.changes.service.policy import (
         refuse_manual_dispatch,
@@ -524,6 +538,7 @@ async def dispatch_steps(engine, user: Principal, project: str, body: Dispatch) 
         no_plan_run(activity, body.plan_id)
         queued = []
         for key in keys:
+            refuse_plan_run_step(held.body, key, held.plan_id)
             run_id = await queue_run(
                 conn,
                 access,

@@ -27,6 +27,7 @@ from evo_agents.hub.server.runs.service.dispatch import (
     no_plan_run,
     queue_run,
     refuse_curator_plan,
+    refuse_plan_run_step,
     worker_as_pinned,
 )
 from evo_agents.hub.server.runs.service.profiles import Asked, rerun_choice
@@ -287,6 +288,7 @@ async def rerun_in(
     await lock_plan(conn, access.project_id, plan_id)
     activity = await plan_activity(conn, access.project_id, plan_id)
     no_plan_run(activity, plan_id)
+    refuse_plan_run_step(held.body, key, plan_id)
     browser, identities, holder = await browsers.rerun_browser(conn, user, run_id, body)
     worker = None if holder is None else await worker_as_pinned(conn, holder)
     as_owner = await _rerun_as_owner(conn, run_id, body, behalf)
