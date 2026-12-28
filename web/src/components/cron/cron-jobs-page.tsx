@@ -7,7 +7,6 @@ import { useMemo, useState } from "react";
 
 import { DataCard } from "@/components/data/data-card";
 import { CellMain, DataTable, dataTableColumns } from "@/components/data/data-table";
-import { useMoney } from "@/components/data/facts";
 import { PageHeader } from "@/components/shell/page-header";
 import { QueryView, useHubQuery } from "@/components/states/query-view";
 import { EmptyState, TableSkeleton } from "@/components/states/states";
@@ -16,7 +15,7 @@ import { browserApi } from "@/lib/api/browser";
 import type { ApiErrorInfo } from "@/lib/api/errors";
 
 import { FiresSheet } from "./fires-sheet";
-import { useCronWriter } from "./hooks";
+import { useCronCost, useCronWriter } from "./hooks";
 import { type CronAction, DeleteDialog, JobMenu, PauseDialog, useQuickActions } from "./job-actions";
 import { CronJobDialog } from "./job-dialog";
 import { KindTag, LastFire, PausedBadge, Relative, ScheduleLine, workText } from "./parts";
@@ -42,7 +41,7 @@ function NextFire({ job }: { job: CronJob }) {
 
 function JobsTable({ project, jobs, onAction }: { project: string; jobs: CronJob[]; onAction: (job: CronJob, action: CronAction) => void }) {
   const t = useTranslations("cron.list");
-  const money = useMoney();
+  const money = useCronCost();
   const columns = useMemo(() => {
     const helper = dataTableColumns<CronJob>();
     return helper.columns([
