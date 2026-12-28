@@ -36,6 +36,10 @@ def signature(secret: str, timestamp: str, body: bytes) -> str:
     return "sha256=" + hmac.new(secret.encode(), timestamp.encode() + b"." + body, hashlib.sha256).hexdigest()
 
 
+def body_signature(secret: str, body: bytes) -> str:
+    return "sha256=" + hmac.new(secret.encode(), body, hashlib.sha256).hexdigest()
+
+
 async def enqueue(conn: AsyncConnection, event: str, project_id: int | None, payload: dict) -> int:
     if project_id is None or event not in EVENTS:
         return 0

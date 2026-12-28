@@ -37,6 +37,7 @@ TOLERANCE_SECONDS = 300
 MAX_BODY_BYTES = 1024 * 1024
 DELIVERY = re.compile(r"[\x21-\x7e]{1,200}")
 REFUSED = "the signature, timestamp or delivery id of this request is not valid for any webhook of this hub"
+GITHUB_BODIES = (b"{", b"payload=")
 _DECOY = SECRET_PREFIX + "0" * 43
 
 
@@ -115,6 +116,16 @@ def _refused() -> HTTPException:
     return HTTPException(401, REFUSED)
 
 
+async def _hook(engine: AsyncEngine, sealer: Sealer | None, hook_id: str) -> tuple[store.Hook | None, str | None]:
+    async with engine.connect() as conn:
+        hook = await store.by_hook_id(conn, hook_id)
+    return hook, _open(sealer, hook)
+
+
+def _matches(expected: str, signature: str | None) -> bool:
+    return hmac.compare_digest(expected.encode(), (signature or "").encode())
+
+
 async def deliver(
     engine: AsyncEngine,
     sealer: Sealer | None,
@@ -124,15 +135,28 @@ async def deliver(
     signature: str | None,
     body: bytes,
 ) -> CronHookFired:
-    async with engine.connect() as conn:
-        hook = await store.by_hook_id(conn, hook_id)
-    secret = _open(sealer, hook)
+    hook, secret = await _hook(engine, sealer, hook_id)
     expected = webhook_events.signature(secret or _DECOY, timestamp or "", body)
-    matches = hmac.compare_digest(expected.encode(), (signature or "").encode())
-    valid = matches & (secret is not None) & _fresh(timestamp or "", time.time())
+    valid = _matches(expected, signature) & (secret is not None) & _fresh(timestamp or "", time.time())
     valid &= DELIVERY.fullmatch(delivery or "") is not None
     if not valid or hook is None or delivery is None or signature is None:
         raise _refused()
+    return await _fire(engine, hook, hook_id, signature, delivery)
+
+
+async def deliver_github(
+    engine: AsyncEngine, sealer: Sealer | None, hook_id: str, delivery: str | None, signature: str | None, body: bytes
+) -> CronHookFired:
+    hook, secret = await _hook(engine, sealer, hook_id)
+    expected = webhook_events.body_signature(secret or _DECOY, body)
+    valid = _matches(expected, signature) & (secret is not None) & body.startswith(GITHUB_BODIES)
+    valid &= DELIVERY.fullmatch(delivery or "") is not None
+    if not valid or hook is None or delivery is None or signature is None:
+        raise _refused()
+    return await _fire(engine, hook, hook_id, store.GITHUB + signature, store.GITHUB + delivery)
+
+
+async def _fire(engine: AsyncEngine, hook: store.Hook, hook_id: str, signature: str, delivery: str) -> CronHookFired:
     now = datetime.now(UTC)
     async with UnitOfWork(engine) as conn:
         job = await cron_store.by_id(conn, hook.job_id, lock=True)

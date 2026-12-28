@@ -145,8 +145,17 @@ async def cron_hook_delivery(
     signature: Annotated[
         str | None, Header(alias="X-Evo-Signature", description="sha256=<hex HMAC-SHA256 of timestamp.body>")
     ] = None,
+    github_delivery: Annotated[
+        str | None, Header(alias="X-GitHub-Delivery", description="GitHub's id of the delivery, without X-Evo-*")
+    ] = None,
+    github_signature: Annotated[
+        str | None,
+        Header(alias="X-Hub-Signature-256", description="GitHub's sha256=<hex HMAC-SHA256 of body>, without X-Evo-*"),
+    ] = None,
 ) -> CronHookFired:
-    """A signed delivery fires the job as run now does; every bad, stale or replayed delivery gets the same 401."""
+    """A signed delivery fires the job as run now does; every bad, stale or replayed delivery gets the same 401.
+
+    It is signed with the X-Evo-* headers or, when it sends no X-Evo-Signature, as GitHub signs its webhooks."""
     too_large = HTTPException(413, f"a delivery takes at most {hooks.MAX_BODY_BYTES} bytes")
     length = request.headers.get("content-length", "")
     if length.isdigit() and int(length) > hooks.MAX_BODY_BYTES:
@@ -157,6 +166,10 @@ async def cron_hook_delivery(
         if len(body) > hooks.MAX_BODY_BYTES:
             raise too_large
     state = request.app.state
+    if signature is None and github_signature is not None:
+        return await hooks.deliver_github(
+            state.engine, state.sealer, hook_id, github_delivery, github_signature, bytes(body)
+        )
     return await hooks.deliver(state.engine, state.sealer, hook_id, timestamp, delivery, signature, bytes(body))
 
 
