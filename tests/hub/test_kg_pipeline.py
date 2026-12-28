@@ -392,7 +392,7 @@ def test_upload_waits_until_ready_and_exits_0_and_a_failed_phase_exits_1(world, 
         reads.append(1)
         set_build(world, world.build_id, status="succeeded", nodes=4, edges=6, coverage={"sources": 1})
 
-    monkeypatch.setattr(kg_upload_cli.time, "sleep", ready_after_a_poll)
+    monkeypatch.setattr(kg_upload_cli, "follow", partial(kg_upload_cli.follow, sleep=ready_after_a_poll))
     archive = tmp_path / "handbook.zip"
     archive.write_bytes(b"x" * 10)
     args = dict(file=str(archive), project=PROJECT, new_project=None, source=None, label=None)

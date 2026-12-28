@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import sys
-import time  # noqa: F401  tests slow the follow down through upload.time.sleep
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
