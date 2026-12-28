@@ -46,8 +46,8 @@ TOOLS = [
             "the files, symbols and documents it mentions. Files whose code or templates hold an identifier of the "
             "query, or every word of a short one, follow the first two results with the lines that hold them. Past "
             "the first 5, a result shows its id alone; ids in a row that differ only after their last : or / print the stem "
-            "once, as stem{a,b}, and a numbered id after one of the same stem reads [:N]. Returns ids to pass to "
-            "kg_node or kg_context."
+            "once, as stem{a,b}, and an id after one of the same repo or stem, up to the last : before any :: or #, "
+            "reads [:rest]. Returns ids to pass to kg_node or kg_context."
         ),
         "inputSchema": {
             "type": "object",

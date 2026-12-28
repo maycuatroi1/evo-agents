@@ -24,8 +24,8 @@ from evo_agents.kg.serve.search import (
     braced,
     in_repo,
     names_step,
-    numbered,
     spread_files,
+    stemmed,
 )
 from evo_agents.kg.serve.text import NodeText
 from evo_agents.kg.serve.walk import CHAIN_RELS
@@ -644,14 +644,21 @@ def test_search_follows_a_step_or_a_section_to_the_code_it_mentions(tmp_path, kg
 def result_lines(text: list[str]) -> dict[str, str]:
     out: dict[str, str] = {}
     file = ""
+    before = None
     for line in text:
+        mark = line.startswith("  -> ")
         body = line.strip().removeprefix("-> ")
         if not body.startswith("["):
+            before = None
             continue
         ref = body[1:].split("]", 1)[0]
         if ref.startswith(("::", "#")):
             ref, body = file + ref, f"[{file}{body[1:]}"
+        elif ref.startswith(":"):
+            assert before is not None and before[0] == mark, line
+            ref, body = before[1] + ref, f"[{before[1]}{body[1:]}"
         file = re.split(r"::|#", ref, maxsplit=1)[0]
+        before = None if line.startswith("  [") else (mark, file.rpartition(":")[0])
         out[ref] = body
     return out
 
@@ -1109,7 +1116,7 @@ def test_ids_in_a_row_that_differ_in_their_last_part_print_their_stem_once():
     ]
 
 
-def test_a_numbered_id_after_one_of_the_same_stem_is_written_from_its_last_colon():
+def test_an_id_after_one_of_the_same_stem_is_written_from_the_last_colon_of_its_file_part():
     lines = [
         "[plugin.chats:message:94] '@a 2026-10-20T17:21:17Z' (internal,U audience chat:13) thread=90",
         "[plugin.chats:message:4263] '@b 2026-11-12T07:51:32Z' thread=4247",
@@ -1120,15 +1127,35 @@ def test_a_numbered_id_after_one_of_the_same_stem_is_written_from_its_last_colon
         "  -> [plugin.chats:message:9]",
         "[plugin.chats:message:10]",
         "[app:src/a.py] L3",
+        "[app:src/b.py::run] L4-9",
+        "  [#notes] L2",
+        "[app:docs/{c.md,d.md}]",
+        "[app:docs/e.md#intro] L1",
+        "  -> [app:src/f.py]",
+        "    > a passage",
+        "[app:src/a.py::g]",
+        "[repo:app] Repo",
+        "[app]",
+        "[app:x]",
     ]
-    assert numbered(lines) == [
+    assert stemmed(lines) == [
         "[plugin.chats:message:94] '@a 2026-10-20T17:21:17Z' (internal,U audience chat:13) thread=90",
         "[:4263] '@b 2026-11-12T07:51:32Z' thread=4247",
-        "[plugin.chats:message:{5,6}]",
-        "[plugin.chats:message:7] '@c'",
+        "[:{5,6}]",
+        "[:7] '@c'",
         "[plan:p/step:1] done",
         "  -> [plugin.chats:message:8]",
         "  -> [:9]",
         "[plugin.chats:message:10]",
         "[app:src/a.py] L3",
+        "[:src/b.py::run] L4-9",
+        "  [#notes] L2",
+        "[app:docs/{c.md,d.md}]",
+        "[:docs/e.md#intro] L1",
+        "  -> [app:src/f.py]",
+        "    > a passage",
+        "[app:src/a.py::g]",
+        "[repo:app] Repo",
+        "[app]",
+        "[app:x]",
     ]
