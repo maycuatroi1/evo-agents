@@ -918,7 +918,7 @@ def test_continuation_concurrent_passes_and_a_run_now_press_stay_busy(client, hu
     assert sum(count.get("busy", 0) for count in counts) == 1 and not any("started" in count for count in counts)
     pressed = client.post(f"{path(hub, 'standup')}/run", json={}, headers=hub["owner"])
     assert pressed.status_code == 200, pressed.text
-    (counts,) = fired(client, datetime.now(UTC))
+    (counts,) = fired(client, next_day(1) + timedelta(minutes=30))
     assert counts.get("busy") == 1 and "started" not in counts, counts
     (press,) = [fire for fire in fires_of(client, job) if fire[1]]
     assert press[2] == "busy" and f"run #{second} " in press[3]
