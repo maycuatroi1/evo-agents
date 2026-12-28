@@ -34,6 +34,7 @@ class Tuning:
     entity_words: bool = False
     terms_background: bool = False
     terms_skip_assets: bool = False
+    chat_dates: bool = False
     query_english: str = "off"
     agent_search_limit: int = 5
 
@@ -140,6 +141,7 @@ _CHECKS = {
     "entity_words": _flag("entity_words"),
     "terms_background": _flag("terms_background"),
     "terms_skip_assets": _flag("terms_skip_assets"),
+    "chat_dates": _flag("chat_dates"),
     "query_english": _query_english,
 }
 

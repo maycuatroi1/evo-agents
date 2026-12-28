@@ -47,6 +47,7 @@ BARE_REF = re.compile(r"(|  -> )\[([^\]]+)\]")
 NOT_IN_LEAF = frozenset("/:#{},")
 LEADING_REF = re.compile(r"(|  -> )\[([^\]]+)\](.*)")
 BRACED_REF = re.compile(r"(|  -> )\[([^\]{}]*[:/])\{([^\]{}]+)\}\]")
+SENT_TIME = re.compile(r"(\d{4}-\d\d-\d\d)T\d\d:\d\d(?::\d\d(?:\.\d+)?)?Z")
 
 
 def in_repo(node: dict, repo: str | None) -> bool:
@@ -201,6 +202,12 @@ def spread_files(results: list[dict]) -> list[dict]:
     return head + later
 
 
+def chat_dated(n: dict) -> dict:
+    if n["kind"] != "ChatMessage" or not isinstance(n["name"], str):
+        return n
+    return {**n, "name": SENT_TIME.sub(r"\1", n["name"], count=1)}
+
+
 def names_step(results: list[dict], query: str) -> bool:
     return bool(results) and results[0]["kind"] == "PlanStep" and same_words(results[0]["name"] or "", query)
 
@@ -281,8 +288,9 @@ class KgSearch(Tool):
             self.session.saw(reached["label"])
         stood = {nid: why for nid, why in stood.items() if nid in listed}
         uncovered = self._uncovered(store, original, results, code)
+        shown = [chat_dated(n) for n in results] if store.tuning.chat_dates else results
         lines = self._search_lines(
-            original, results, via, matched, code, repo, self._stood_names(store, stood), limit, uncovered
+            original, shown, via, matched, code, repo, self._stood_names(store, stood), limit, uncovered
         )
         if explored is not None:
             lines.append(MARK.format(rank=explored[0], p=explored[1], ref=readable(results[explored[0] - 1]["id"])))

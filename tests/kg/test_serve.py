@@ -22,6 +22,7 @@ from evo_agents.kg.serve.search import (
     CHAT_LEAD,
     FULL_LINES,
     braced,
+    chat_dated,
     in_repo,
     names_step,
     spread_files,
@@ -694,6 +695,13 @@ def test_a_chat_message_line_names_its_chat_and_thread_and_never_its_text(tmp_pa
     assert NodeText(session).line(root, shared=shared, status="parsed") == (
         "[plugin.chats:message:40] 'bob 2026-10-19T07:00:00Z'"
     )
+    assert NodeText(session).line(chat_dated(said), shared=shared, status="parsed") == (
+        "[plugin.chats:message:41] '#7 alice 2026-10-19' thread=40"
+    )
+    assert chat_dated({**said, "name": "#7 alice 2026-10-19T08:00:00.125Z"})["name"] == "#7 alice 2026-10-19"
+    assert said["name"] == "#7 alice 2026-10-19T08:00:00Z"
+    other_kind = {**said, "kind": "Document"}
+    assert chat_dated(other_kind) is other_kind
     elsewhere = {**said, "label": (1, 0, "U", frozenset({"chat:6"}))}
     assert NodeText(session).line(elsewhere, shared=shared, status="parsed").endswith(" chat=5 thread=40")
     other = {**said, "id": "docs:doc:minutes", "kind": "Document", "name": "minutes", "label": (1, 0, "U")}
