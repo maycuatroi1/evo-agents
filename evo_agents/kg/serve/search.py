@@ -327,6 +327,7 @@ class KgSearch(Tool):
             kinds=TERM_KINDS,
             deprecated=self.visibility.deprecated,
             prefix=TERM_PREFIX,
+            background=store.tuning.terms_background,
         )
         found = store.nodes(ids)
         extra: list[dict] = []
