@@ -407,18 +407,18 @@ def test_a_rate_limit_with_no_time_stops_the_round_and_pauses_the_polls_for_sixt
         more_waits(hub_db, wait["id"], [{"repo": f"{MINE}/evo-agents", "run_id": runs[1].id}])
     github.requests.clear()
     github.limit = (429, {})
-    reap(client)
-    assert len(github.requests) == 1, "the first limited answer stops the round"
-    github.limit = None
-    if kind == "pull_request":
-        pulls[0].state, pulls[0].merged = "closed", True
-    else:
-        github.attempt(runs[0].id, status="in_progress", conclusion=None, jobs=[failed(WINDOWS_JOB)])
-
     app = client.app.state.github_app
     now = app._now
     started = now()
     try:
+        app._now = lambda: started
+        reap(client)
+        assert len(github.requests) == 1, "the first limited answer stops the round"
+        github.limit = None
+        if kind == "pull_request":
+            pulls[0].state, pulls[0].merged = "closed", True
+        else:
+            github.attempt(runs[0].id, status="in_progress", conclusion=None, jobs=[failed(WINDOWS_JOB)])
         for offset, calls_made in ((1, 1), (59, 1)):
             app._now = lambda offset=offset: started + offset
             reap(client)
