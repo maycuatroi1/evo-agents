@@ -20158,6 +20158,12 @@ export interface components {
              */
             identity_id: number;
             /**
+             * Covered
+             * @description the identity's domains cover the login page; false: saving adds its host
+             * @default true
+             */
+            covered: boolean;
+            /**
              * Message
              * @description what the agent is told
              */
