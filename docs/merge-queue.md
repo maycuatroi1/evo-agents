@@ -363,6 +363,9 @@ the run parks and holds no worker slot, and the verdict comes back as the messag
 verdict never came wakes after 24 hours; asking again reads where the check stands. A repo that leaves `merge_check`
 off keeps its behaviour, and the command answers 409 there.
 
+A plan step whose text names `worker merge-check` must run as a plan run: dispatching it alone (`POST /v1/projects/{p}/runs`)
+or rerunning its step run answers 409 and queues nothing, since a run of one step cannot use the command.
+
 The job `hub.merge_queue` queues the judge run, the same run the queue's gates 4 to 7 use: on a node of the default agent's pool, on Claude Code with a model other than the Builder's, one judge run active a project, and
 tried again up to three times when a run ends without a verdict. Its worker:
 
