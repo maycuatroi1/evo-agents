@@ -4,6 +4,14 @@ from __future__ import annotations
 
 IMPACT_LIMIT = 20
 IMPACT_MAX_LIMIT = 500
+PROJECT_NAME_PATTERN = r"^[a-z0-9][a-z0-9-]{0,99}$"
+PROJECT_PARAM = {
+    "type": "string",
+    "pattern": PROJECT_NAME_PATTERN,
+    "description": (
+        "project on the hub this call is about (from harness.yaml hub.project, knowledge.yaml project, or hub_projects)"
+    ),
+}
 GRAPH = {
     "type": "string",
     "description": (
@@ -181,3 +189,21 @@ SIGNATURES = {
     )
     for tool in TOOLS
 }
+
+PROJECTLESS_INSTRUCTIONS = (
+    "This session has no bound project: pass project on every kg_* tool except kg_more "
+    "(from harness.yaml hub.project, knowledge.yaml project, or hub_projects). " + INSTRUCTIONS
+)
+
+
+def _with_project(tool: dict) -> dict:
+    schema = tool["inputSchema"]
+    properties = schema.get("properties") or {}
+    if "project" in properties:
+        return tool
+    required = [*schema.get("required", []), "project"] if tool["name"] != "kg_more" else schema.get("required")
+    widened = {**schema, "type": "object", "properties": {**properties, "project": PROJECT_PARAM}}
+    return {**tool, "inputSchema": {**widened, "required": required} if required else widened}
+
+
+PROJECTLESS_TOOLS = [_with_project(tool) for tool in TOOLS]

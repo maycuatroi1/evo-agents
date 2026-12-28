@@ -25,6 +25,7 @@ from evo_agents.hub.cli.kg import (
     optimize,
     pack,
     profile,
+    query,
     review,
     semantic,
     settings,
@@ -533,7 +534,7 @@ KG_SCRUB = KgScrub()
 
 KG = Group(
     "kg",
-    "knowledge graphs on the hub: push runs, list and queue builds, their health, clusters, prune old graphs",
+    "knowledge graphs on the hub: push runs, list and queue builds, query and impact, health, clusters, prune",
     (
         KG_PUSH,
         KG_BUILDS,
@@ -550,6 +551,7 @@ KG = Group(
         *optimize.NODES,
         init.KG_INIT,
         *profile.NODES,
+        *query.NODES,
         *semantic.NODES,
         *settings.NODES,
         upload.KG_UPLOAD,

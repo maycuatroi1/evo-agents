@@ -20,7 +20,7 @@ from evo_agents.kg.serve.view import ANSWERS_NOTHING, SessionView, ToolError
 from evo_agents.kg.serve.walk import KgContext, KgPath
 from evo_agents.kg.sessions import READ_META, labels_in
 from evo_agents.kg.snapshot.core import SnapshotView
-from evo_agents.kg.tools import INSTRUCTIONS, TOOLS
+from evo_agents.kg.tools import INSTRUCTIONS, PROJECTLESS_INSTRUCTIONS, PROJECTLESS_TOOLS, TOOLS
 from evo_agents.schema.policy import Label, audience_below
 
 SUPPORTED_VERSIONS = ["2024-11-05", "2025-03-26", "2025-06-18", "2025-11-25", "2026-07-28"]
@@ -294,6 +294,7 @@ def handle(session: Session, message) -> dict | None:
     params = message.get("params") or {}
     if not isinstance(params, dict):
         return _rpc_error(mid, -32602, "invalid params: params is an object")
+    projectless = bool(getattr(session, "projectless", False))
     if method == "initialize":
         requested = params.get("protocolVersion")
         version = requested if requested in SUPPORTED_VERSIONS else SUPPORTED_VERSIONS[-1]
@@ -301,12 +302,12 @@ def handle(session: Session, message) -> dict | None:
             "protocolVersion": version,
             "capabilities": {"tools": {"listChanged": False}},
             "serverInfo": {"name": "evo-kg", "version": __version__},
-            "instructions": INSTRUCTIONS,
+            "instructions": PROJECTLESS_INSTRUCTIONS if projectless else INSTRUCTIONS,
         }
     elif method == "ping":
         result = {}
     elif method == "tools/list":
-        result = {"tools": TOOLS}
+        result = {"tools": PROJECTLESS_TOOLS if projectless else TOOLS}
     elif method == "tools/call":
         name, args = params.get("name", ""), params.get("arguments") or {}
         if not isinstance(name, str) or not isinstance(args, dict):

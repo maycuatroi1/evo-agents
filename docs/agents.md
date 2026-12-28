@@ -25,7 +25,12 @@ claude plugin install evo-kg@evo-agents
 The plugin registers the MCP server `evo-kg`, a `using-project-graph` skill, and three hooks. The
 server binds to the project of the session directory; pass `--project` in `.mcp.json` to pin one, or
 run `evo-agents kg bind --project NAME DIR` once to tie a directory and everything below it to a project
-(`kg bind --list` and `kg bind --remove DIR` manage those bindings). When the machine is signed in to a
+(`kg bind --list` and `kg bind --remove DIR` manage those bindings). When `kg serve` starts outside any
+project directory (or in a directory shared by several projects) and the machine is signed in to a hub,
+it serves a project-less session instead of failing: every `kg_*` tool except `kg_more` takes a `project`
+argument naming the hub project (from `harness.yaml`, `knowledge.yaml` or `hub_projects`). From the shell,
+`evo-agents hub kg impact` and `evo-agents hub kg query` call the same tools on the hub (`--project` defaults
+to `hub.project` in `harness.yaml`). When the machine is signed in to a
 hub, the server answers from the hub's graph of the project with the same tools (`kg serve`; `--backend auto`, the
 default, is `hub`, kept for older `.mcp.json` files). Graphs are built and read on the hub only: a graph store left on
 this machine is never read, and a machine signed out gets an error result that says so. Inside a run of

@@ -370,3 +370,113 @@ def test_auto_and_hub_both_ask_the_hub_and_never_a_graph_left_on_this_machine(ma
     named = open_session("hub", "beta", "hub")
     assert isinstance(named, RemoteSession) and named.project == "beta"
     assert isinstance(Hub(dead).url, str)
+
+
+class ToolHub:
+    url = "https://hub.test"
+
+    def __init__(self, reply: dict | None = None):
+        self.calls: list[tuple[str, str, dict | None]] = []
+        self.reply = reply or {"content": [{"type": "text", "text": "ok"}], "structuredContent": {"hits": 1}}
+
+    def call(self, method, path, body=None, *, timeout=None):
+        self.calls.append((method, path, body))
+        return self.reply
+
+
+def test_hub_kg_impact_calls_kg_impact_with_targets_paths_diff_and_options(tmp_path, monkeypatch, capsys):
+    from evo_agents.hub.cli import base as cli_base
+
+    hub = ToolHub({"content": [{"type": "text", "text": "impacted: app:b.py"}], "structuredContent": {"impacted": [1]}})
+    monkeypatch.setattr(cli_base, "signed_in", lambda: (hub, None))
+    diff_file = tmp_path / "change.diff"
+    diff_file.write_text("diff --git a/a.py b/a.py\n", encoding="utf-8")
+
+    code = main(
+        [
+            "hub",
+            "kg",
+            "impact",
+            "app:a.py::fn",
+            "--path",
+            "app:b.py",
+            "--diff",
+            str(diff_file),
+            "--depth",
+            "3",
+            "--limit",
+            "50",
+            "--graph",
+            "core",
+            "--branch",
+            "draft",
+            "--deprecated",
+            "--sink",
+            "cli",
+            "--project",
+            "alpha",
+        ]
+    )
+    assert code == 0
+    assert capsys.readouterr().out.strip() == "impacted: app:b.py"
+    assert hub.calls == [
+        (
+            "POST",
+            "/v1/kg/alpha/tools/kg_impact",
+            {
+                "arguments": {
+                    "depth": 3,
+                    "limit": 50,
+                    "ids": ["app:a.py::fn"],
+                    "paths": ["app:b.py"],
+                    "diff": "diff --git a/a.py b/a.py\n",
+                    "graph": "core",
+                    "branch": "draft",
+                    "deprecated": True,
+                },
+                "sink": "cli",
+            },
+        )
+    ]
+
+    hub.calls.clear()
+    assert main(["hub", "kg", "impact", "app:a.py", "--project", "alpha", "--json"]) == 0
+    assert json.loads(capsys.readouterr().out) == {"impacted": [1]}
+
+    assert main(["hub", "kg", "impact", "--project", "alpha"]) == 2
+    assert "give one or more" in capsys.readouterr().err
+
+    hub.reply = {"content": [{"type": "text", "text": "error: nothing visible matches"}], "isError": True}
+    assert main(["hub", "kg", "impact", "app:missing.py", "--project", "alpha"]) == 1
+    assert "nothing visible matches" in capsys.readouterr().out
+
+
+def test_hub_kg_query_resolves_short_names_bare_search_and_extra_args(monkeypatch, capsys):
+    from evo_agents.hub.cli import base as cli_base
+
+    hub = ToolHub({"content": [{"type": "text", "text": "found"}], "structuredContent": {"results": []}})
+    monkeypatch.setattr(cli_base, "signed_in", lambda: (hub, None))
+
+    assert main(["hub", "kg", "query", "impact", "app:a.py", "--project", "alpha", "--arg", "depth=3"]) == 0
+    assert capsys.readouterr().out.strip() == "found"
+    assert hub.calls[-1] == (
+        "POST",
+        "/v1/kg/alpha/tools/kg_impact",
+        {"arguments": {"id": "app:a.py", "depth": 3}},
+    )
+
+    assert main(["hub", "kg", "query", "SnapshotCoordinator", "--project", "alpha", "--graph", "core", "--json"]) == 0
+    assert json.loads(capsys.readouterr().out) == {"results": []}
+    assert hub.calls[-1] == (
+        "POST",
+        "/v1/kg/alpha/tools/kg_search",
+        {"arguments": {"query": "SnapshotCoordinator", "graph": "core"}},
+    )
+
+    assert main(["hub", "kg", "query", "status", "--project", "alpha"]) == 0
+    assert hub.calls[-1] == ("POST", "/v1/kg/alpha/tools/kg_status", {"arguments": {}})
+
+    assert main(["hub", "kg", "query", "nope", "x", "--project", "alpha"]) == 2
+    assert "unknown tool" in capsys.readouterr().err
+    assert main(["hub", "kg", "query", "search", "x", "--project", "alpha", "--arg", "badarg"]) == 2
+    assert "KEY=VALUE" in capsys.readouterr().err

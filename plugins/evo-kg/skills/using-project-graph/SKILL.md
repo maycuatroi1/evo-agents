@@ -5,9 +5,13 @@ description: Project knowledge graph (MCP server evo-kg). Call kg_impact before 
 
 # Using the project graph
 
-The `evo-kg` MCP server is bound to one project for the whole session. Its graph is built from the
-sources the harness declares in `knowledge.yaml` (git repos, the harness itself, wikis), and every
-node and edge carries a status, a sensitivity label and evidence: source item, revision, span, URI.
+The `evo-kg` MCP server binds to the project of the session directory; when started outside a project
+directory (such as a global plugin session), it serves a project-less session where every `kg_*` tool
+except `kg_more` takes `project` (from `harness.yaml`, `knowledge.yaml` or `hub_projects`). From the
+shell, `evo-agents hub kg impact` and `evo-agents hub kg query` call the same tools on the hub. Its
+graph is built from the sources the harness declares in `knowledge.yaml` (git repos, the harness
+itself, wikis), and every node and edge carries a status, a sensitivity label and evidence: source
+item, revision, span, URI.
 
 ## When to call it
 
