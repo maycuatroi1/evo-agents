@@ -535,6 +535,13 @@ the build's in-RAM snapshot (`SnapshotView.search`: `evo_agents/kg/snapshot/text
   concept-code hit@5 from 33 to 35 of 52 and all from 0.2535 to 0.2566, took tokens per answer file from 1177.9 to
   1141.3, and lost no question; measure it on the hub as `terms_background` (`{"terms_skip_assets": true}`) for tune
   and holdout before setting it.
+- The setting `chat_dates` (off by default; a query key, so no rebuild) writes a chat message's line in `kg_search`
+  with the day it was sent instead of its second (`'alice 2026-10-19'`, not `'alice 2026-10-19T08:00:00Z'`); the
+  structured result keeps the whole name. The sent time is the largest part of a chat message's line after its id:
+  on the hub's evo-agents set at limit 5 it was 8.9% of the bytes `kg_search` wrote, and the day alone took the mean
+  tokens of an answer from 126.0 to 120.6 on 200 tune questions and from 124.8 to 119.1 on the 255 holdout questions
+  (concept-code 132.0 to 123.1), with the ranking unchanged; measure it on the hub as `terms_background`
+  (`{"chat_dates": true}`) for tune and holdout before setting it.
 - The setting `query_english` (`off` by default, or `append`) adds an English rendering to a query that holds a letter
   outside ASCII (`evo_agents/kg/serve/english.py`). With `off`, `kg_search` answers as above and asks no model. With
   `append`, the query is ranked as the original followed by its rendering, which the model of the project's `entities`

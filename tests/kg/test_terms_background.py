@@ -39,7 +39,7 @@ def first_five(project, query: str) -> list[str]:
     return [r["id"] for r in found["results"]][:5]
 
 
-@pytest.mark.parametrize("key", ["terms_background", "terms_skip_assets"])
+@pytest.mark.parametrize("key", ["terms_background", "terms_skip_assets", "chat_dates"])
 def test_the_terms_flags_are_query_keys_off_by_default(key):
     assert getattr(kg_settings.DEFAULT, key) is False and key in kg_settings.KEYS
     on = kg_settings.of({key: True})
