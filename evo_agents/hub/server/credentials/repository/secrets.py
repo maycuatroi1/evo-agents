@@ -138,7 +138,7 @@ async def bound_targets(conn: AsyncConnection, secret_id: int) -> tuple[list[int
 async def live_secret(conn: AsyncConnection, owner_id: int, name: str):
     s = tables.secrets
     found = (
-        select(s.c.id, s.c.kind)
+        select(s.c.id, s.c.kind, s.c.env_var)
         .where(s.c.owner_id == owner_id, s.c.name == name, s.c.deleted_at.is_(None))
         .with_for_update()
     )
