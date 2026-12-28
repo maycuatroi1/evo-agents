@@ -459,3 +459,33 @@ def test_any_other_github_event_or_none_still_fires_and_a_paused_job_takes_a_pin
     unnamed = {k: v for k, v in github_signed(other["secret"]).items() if k != "X-GitHub-Event"}
     assert deliver(client, other, unnamed).status_code == 202
     assert len(fires_of(client, job_id(client, hub["project"], "nightly"))) == 1
+
+
+@needs_pg
+def test_only_the_newest_github_deliveries_are_kept_and_they_still_refuse_a_replay(client, hub, monkeypatch):
+    from evo_agents.hub.server.cron.repository import hooks as store
+
+    monkeypatch.setattr(store, "GITHUB_KEPT", 3)
+    hook = turned_on(client, hub)
+    other = turned_on(client, hub, "nightly")
+    jid, oid = job_id(client, hub["project"], "triage"), job_id(client, hub["project"], "nightly")
+    elsewhere = {**github_signed(other["secret"]), "X-GitHub-Event": "ping"}
+    assert deliver(client, other, elsewhere).status_code == 204
+    evo = signed(hook["secret"], body=b'{"n": 0}')
+    assert deliver(client, hook, evo, b'{"n": 0}').status_code == 202
+    pings = []
+    for n in range(5):
+        body = b'{"zen": %d}' % n
+        pings.append(({**github_signed(hook["secret"], body=body), "X-GitHub-Event": "ping"}, body))
+        assert deliver(client, hook, *pings[-1]).status_code == 204
+    github = sorted(d for (d,) in deliveries_of(client, jid) if d.startswith("github:"))
+    assert github == sorted("github:" + h["X-GitHub-Delivery"] for h, _ in pings[2:])
+    assert (evo["X-Evo-Delivery"],) in deliveries_of(client, jid)
+    assert deliveries_of(client, oid) == [("github:" + elsewhere["X-GitHub-Delivery"],)]
+    generic = refusal(deliver(client, hook, signed("evx_" + "A" * 43)))
+    recent, body = pings[2]
+    assert refusal(deliver(client, hook, {**recent, "X-GitHub-Event": "push"}, body)) == generic
+    assert refusal(deliver(client, hook, {**recent, "X-GitHub-Delivery": str(uuid.uuid4())}, body)) == generic
+    assert len(fires_of(client, jid)) == 1
+    assert deliver(client, hook, *pings[0]).status_code == 204, "a delivery past the bound is forgotten"
+    assert len([d for (d,) in deliveries_of(client, jid) if d.startswith("github:")]) == 3

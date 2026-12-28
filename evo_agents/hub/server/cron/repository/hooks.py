@@ -11,8 +11,9 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 
 from evo_agents.hub.tables import core as tables
 
-# GitHub signs no timestamp, so its deliveries are kept until the secret rotates or the hook goes off
+# GitHub signs no timestamp, so the newest of its deliveries are kept, not those of a time window
 GITHUB = "github:"
+GITHUB_KEPT = 1000
 
 
 @dataclass(frozen=True)
@@ -58,7 +59,18 @@ async def take_delivery(
     await conn.execute(delete(d).where(d.c.job_id == job_id, *stale))
     row = {"job_id": job_id, "signature": signature, "delivery": delivery}
     query = pg_insert(d).values(row).on_conflict_do_nothing().returning(d.c.job_id)
-    return (await conn.execute(query)).first() is not None
+    taken = (await conn.execute(query)).first() is not None
+    if taken and signature.startswith(GITHUB):
+        await _forget_oldest_github(conn, job_id)
+    return taken
+
+
+async def _forget_oldest_github(conn: AsyncConnection, job_id: int) -> None:
+    d = tables.cron_hook_deliveries
+    github = d.c.job_id == job_id, d.c.signature.startswith(GITHUB, autoescape=True)
+    newest = d.c.received_at.desc(), d.c.signature.desc()
+    kept = select(d.c.signature).where(*github).order_by(*newest).limit(GITHUB_KEPT)
+    await conn.execute(delete(d).where(*github, d.c.signature.not_in(kept)))
 
 
 async def pending(conn: AsyncConnection, job_id: int) -> bool:

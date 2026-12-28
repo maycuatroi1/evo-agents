@@ -1970,10 +1970,14 @@ the job's URL as payload URL and its secret as secret fires the job with no work
 - `X-Hub-Signature-256`: `sha256=` and the hex HMAC-SHA256, keyed with the secret, of the body alone;
 - `X-GitHub-Delivery`: the delivery's id, 1 to 200 printable ASCII characters without spaces.
 
-GitHub signs no timestamp, so its deliveries are not checked for freshness. Instead the hub keeps each GitHub
-signature and delivery id of the job until its secret is rotated or its webhook turned off, not for 10 minutes: the
-same delivery, or the same body under a new id, fires once however late it comes back. A redelivery from GitHub's
-settings therefore fires only when the first attempt got no 202, as after a 409. The body must be GitHub's, JSON or `payload=` form data, so an `X-Evo-*` delivery cannot be replayed
+GitHub signs no timestamp, so its deliveries are not checked for freshness. Instead the hub keeps the signature and
+delivery id of the job's newest 1000 GitHub deliveries (pings included), not those of the last 10 minutes, and drops
+them all when the secret is rotated or the webhook turned off: the same delivery, or the same body under a new id,
+fires once however late it comes back while it is among them. A redelivery from GitHub's settings therefore fires
+only when the first attempt got no 202, as after a 409. The bound keeps the list from growing for ever; its price is
+that a delivery someone captured, older than the job's last 1000 GitHub deliveries, would fire the job once more. A
+kept row is a fire or a ping signed with the secret, so pushing a delivery out takes 1000 later ones from GitHub
+itself; rotate the secret when a body and its signature may have leaked. The body must be GitHub's, JSON or `payload=` form data, so an `X-Evo-*` delivery cannot be replayed
 as a GitHub one. A wrong or missing signature or delivery id gets the same 401 as above; the 1 MiB cap, the 409 of a
 paused job and the `X-Evo-*` scheme are unchanged. When both signatures are sent, `X-Evo-Signature` is the one checked.
 
