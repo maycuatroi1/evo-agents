@@ -1000,7 +1000,9 @@ def test_tools_list_names_the_forty_eight_tools_and_initialize_names_the_hub(hub
     result = hello.json()["result"]
     assert result["serverInfo"]["name"] == "evo-hub" and result["protocolVersion"] == "2025-06-18"
     assert "memory_search" in result["instructions"] and result["capabilities"]["tools"]
+    assert "extensions" not in result["capabilities"] and "experimental" not in result["capabilities"]
     assert rpc(hub, "alice", request(3, "ping")).json()["result"] == {}
+    assert rpc(hub, "alice", request(4, "skills/list")).json()["error"]["code"] == -32601
 
 
 @needs_pg
@@ -1880,6 +1882,9 @@ def test_a_worker_token_opens_mcp_only_with_x_evo_run_naming_a_run_its_worker_ho
     assert opened.status_code == 200, opened.text
     listed = [t["name"] for t in opened.json()["result"]["tools"]]
     assert listed == [t["name"] for t in mcp_tools.TOOLS if t["name"] != "ask_member"]
+    hello = agent(hub, mine, run_id, request(2, "initialize", HELLO)).json()["result"]
+    assert "extensions" not in hello["capabilities"] and "experimental" not in hello["capabilities"]
+    assert agent(hub, mine, run_id, request(3, "skills/list")).json()["error"]["code"] == -32601
 
     bare = agent(hub, mine, None, LISTING)
     assert bare.status_code == 403 and bare.json()["error"] == "forbidden" and "X-Evo-Run" in bare.json()["message"]

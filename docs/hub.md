@@ -168,7 +168,8 @@ project, an OAuth one or a machine token without `X-Evo-Project`, serves every p
 `kg_*` tool and each plugin tool takes a `project` parameter (one `hub_projects` lists; `kg_more` needs none, its
 handle names the result), `tools/list` holds the plugin tools of all those projects, each name once with the schema of the first
 project that has it, a call runs the plugin of the project it names, and the instructions tell the model to pick a
-project with `hub_projects`. A session with `X-Evo-Project` sees the same names and schemas as before. Its 48 tools are the seven `kg_*` tools of `evo-agents kg serve`
+project with `hub_projects`. An OAuth session also gets the hub's skills over the MCP Skills extension (section
+Connecting from claude.ai); other tokens do not. A session with `X-Evo-Project` sees the same names and schemas as before. Its 48 tools are the seven `kg_*` tools of `evo-agents kg serve`
 plus `memory_search`, `memory_get`, `memory_write`, `plan_list`, `plan_show`, `plan_handoff`, `plan_step`,
 `problem_list`, `problem_show` and `problem_evidence` (the project's problems and their evidence), `rule_list`, `rule_show` and `rule_propose` (the rules the caller sees, and a rule proposed from a correction, section Rules), `opportunity_list`, `opportunity_show` and `opportunity_evidence` (its opportunities and their evidence, `docs/opportunities.md`), `intake_list` and `intake_show` (its intakes, `docs/problems.md`), `ask_member` (a question of a local session,
 `docs/notifications.md`), `skill_list`, `hub_projects`, `run_tool_stats`,
@@ -628,6 +629,19 @@ A grant shows in `evo-agents hub token list` as kind `oauth` with the client's n
 `evo-agents hub token revoke <id>` ends its access and refresh tokens at once. Approving writes `oauth.grant`; a reused
 code or refresh token writes `oauth.code_reuse` or `oauth.refresh_reuse`; a revoke writes `token.revoke`. There is no
 dynamic client registration and no static client secret.
+
+An OAuth session also reads the hub's skills through the MCP Skills extension (`io.modelcontextprotocol/skills`),
+which `server/discover` declares under `capabilities.extensions` and the 2025-11-25 `initialize`, whose schema has no
+such field, under `capabilities.experimental`. `skills/list` lists the skills `skill_list` would show the member: the
+global ones its audience lets them see and those of every project they hold a grant on. Each entry is the URI of its
+`SKILL.md`, its parsed frontmatter and a manifest of its files with `digest` (`sha256:<hex>`) and `size`; `skills/get`
+`{"uri"}` gives one entry by its `SKILL.md` URI. A skill's files read with `resources/read` at
+`skill://global/<name>/<path>` or `skill://project/<project>/<name>/<path>` (the path percent-encoded), as text when
+they are UTF-8 and base64 otherwise. Results carry `ttlMs` 300000 and `cacheScope` `private`, and a new version
+changes the digests on the next list. A URI the member may not read answers -32602 just as one that does not exist,
+and a blob store or database that does not answer gives -32603 to those calls alone. A skill whose bundle cannot be
+read is logged and left out of `skills/list`, and reading it gives -32603. A machine token or the token of
+a run sees neither the declaration nor the methods: `skills/list` and `skills/get` answer -32601.
 
 ### Invite links
 

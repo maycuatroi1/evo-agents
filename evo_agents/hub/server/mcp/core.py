@@ -54,6 +54,7 @@ from evo_agents.hub.server.intake import service as intake
 from evo_agents.hub.server.kg.routes import optimize as kg_optimize
 from evo_agents.hub.server.kg.service import audience as kg_audience
 from evo_agents.hub.server.kg_decisions import service as kg_decisions
+from evo_agents.hub.server.mcp import skills as skill_extension
 from evo_agents.hub.server.mcp.gate import CURRENT, MAX_BODY, SESSION, McpGate, http_detail, transport_security
 from evo_agents.hub.server.mcp.run import MOUNT
 from evo_agents.hub.server.mcp.text import (
@@ -111,6 +112,7 @@ SHOWN_PROBLEMS = 5
 ASK_WAIT_SECONDS = 20  # ask_member holds this long for an answer, well inside the proxy's 120 s and a tool's deadline
 ASK_EXTRAS = ("recommended_reason", "reversible", "undo", "evidence")
 PLAN_WIDTH = 110
+EXTENSIONS_FIELD_BEFORE_2026_07_28 = "experimental"
 NO_PROJECT = (
     "this session has no project: pass project, one of the projects hub_projects lists (`evo-agents hub mcp` started "
     "in a directory of a project or with --project binds its session to that project)"
@@ -167,6 +169,7 @@ class HubMcp(MCPServer):
         root.setLevel(level)
         self._instructed_per_session()
         self.hub = hub
+        self.skills = skill_extension.SkillsExtension(hub, self._lowlevel_server)
         self._tools = [McpTool.model_validate(tool) for tool in TOOLS]
         self._projectless_tools = [McpTool.model_validate(projectless(tool)) for tool in TOOLS]
         self._hub_tools = {
@@ -214,11 +217,23 @@ class HubMcp(MCPServer):
             session = CURRENT.get()
             return PROJECTLESS_INSTRUCTIONS if session is not None and session.project is None else INSTRUCTIONS
 
+        def capabilities(declared, field: str):
+            session = CURRENT.get()
+            if session is None or not session.oauth:
+                return declared
+            return declared.model_copy(
+                update={field: {**(getattr(declared, field) or {}), skill_extension.EXTENSION: {}}}
+            )
+
         def initialized(*args, **kwargs):
-            return initialization(*args, **kwargs).model_copy(update={"instructions": instructions()})
+            options = initialization(*args, **kwargs)
+            declared = capabilities(options.capabilities, EXTENSIONS_FIELD_BEFORE_2026_07_28)
+            return options.model_copy(update={"instructions": instructions(), "capabilities": declared})
 
         async def discovered(ctx, params):
-            return (await discover(ctx, params)).model_copy(update={"instructions": instructions()})
+            found = await discover(ctx, params)
+            declared = capabilities(found.capabilities, "extensions")
+            return found.model_copy(update={"instructions": instructions(), "capabilities": declared})
 
         low.create_initialization_options = initialized
         low.add_request_handler("server/discover", RequestParams, discovered)
