@@ -48,6 +48,7 @@ def test_health_reports_version_schema_and_db(client, tmp_path):
     assert response.status_code == 200
     body = response.json()
     assert set(body.pop("pools")) == {"api", "heartbeat"}
+    assert body.pop("disk_free_gb") > 0
     built = {key: body.pop(key) for key in ("commit", "nightly", "behind_nightly", "behind_nightly_since")}
     assert built == dict.fromkeys(built)
     assert body == {
@@ -76,7 +77,7 @@ def test_health_is_503_with_a_json_body_while_postgres_is_down(client, hub_db):
         assert time.monotonic() - started < 10
         assert response.status_code == 503 and is_json(response)
         body = response.json()
-        body.pop("pools")
+        body.pop("pools"), body.pop("disk_free_gb")
         assert body == {
             "status": "unavailable",
             "version": __version__,

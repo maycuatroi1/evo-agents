@@ -354,6 +354,16 @@ def test_compose_passes_the_library_variables_to_api_and_worker_and_semantic_sti
     assert semantic.BACKEND_ENV == "EVO_KG_EMBEDDINGS" and '"OPENROUTER_API_KEY"' in source
 
 
+def test_compose_starts_every_service_beside_an_api_that_is_not_healthy():
+    waits = {
+        name: service["depends_on"]["api"]["condition"]
+        for name, service in compose()["services"].items()
+        if "api" in service.get("depends_on", {})
+    }
+    assert {"worker", "worker-kg", "plugins"} <= set(waits)
+    assert set(waits.values()) == {"service_started"}, "a service left created never starts by itself"
+
+
 def test_compose_runs_the_kg_builds_on_workers_of_their_own_and_the_rest_on_the_worker():
     data = compose()
     services = data["services"]

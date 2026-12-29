@@ -4,7 +4,8 @@ name: deploy
 # main and runs deploy/hub/docker-compose.yml with `up -d --build`, so the panel builds api, worker and web from the
 # source and no image goes through GHCR. Api and worker migrate when they start: when this commit carries a migration
 # the running hub has not applied, the job runs the Postgres backup on Dokploy first and deploys only once it succeeds.
-# Then it waits for the deployment and for /v1/health to report status ok and this commit's schema.
+# Then it waits for the deployment and for /v1/health to report status ok and this commit's schema. A build that fills
+# the server's drive takes Postgres down with it, so the job stops first when the hub says too little is free.
 #
 # Dokploy deploys whatever main is when it clones, so a run whose commit is no longer the tip of main stops before
 # anything: the run of the newer push deploys it. workflow_dispatch from main deploys main by hand.
@@ -51,6 +52,7 @@ jobs:
       BACKUP_ID: ${{ vars.DOKPLOY_BACKUP_ID }}
       HUB_URL: ${{ vars.EVO_HUB_URL }}
       SHA: ${{ github.sha }}
+      MIN_FREE_GB: 10
     steps:
       - uses: actions/checkout@v4
 
@@ -81,10 +83,17 @@ jobs:
           versions=evo_agents/hub/migrations/versions
           head=$(find "$versions" -maxdepth 1 -name '[0-9][0-9][0-9][0-9]_*.py' -printf '%f\n' | cut -c1-4 | sort | tail -1)
           # /v1/health answers 503 with the same body when R2 or Postgres fails; no schema then means unknown.
-          running=$(curl -sS --max-time 20 "$HUB_URL/v1/health" | jq -r '.schema // empty' 2>/dev/null || true)
+          health=$(curl -sS --max-time 20 "$HUB_URL/v1/health" || true)
+          running=$(jq -r '.schema // empty' <<<"$health" 2>/dev/null || true)
+          free=$(jq -r '.disk_free_gb // empty' <<<"$health" 2>/dev/null || true)
           echo "this commit migrates to $head; the hub runs schema ${running:-unknown}"
           if [ -n "$running" ] && ! compgen -G "$versions/${running}_*.py" >/dev/null; then
             echo "::error::the hub runs schema $running, which this commit does not know; api and worker would refuse it"
+            exit 1
+          fi
+          echo "the hub's drive has ${free:-an unknown number of} GiB free"
+          if [ -n "$free" ] && jq -en --argjson free "$free" --argjson min "$MIN_FREE_GB" '$free < $min' >/dev/null; then
+            echo "::error::the hub's drive has $free GiB free and a build needs $MIN_FREE_GB; free some, then run this again"
             exit 1
           fi
           echo "head=$head" >> "$GITHUB_OUTPUT"
@@ -111,11 +120,16 @@ jobs:
             curl -fsS -G --max-time 30 "$DOKPLOY_URL/api/trpc/deployment.allByCompose" -H "x-api-key: $DOKPLOY_API_KEY" \
               --data-urlencode "input=$(jq -nc --arg id "$COMPOSE_ID" '{json: {composeId: $id}}')"
           }
-          before=$(deployments | jq -c '[.result.data.json[].deploymentId]')
+          known() { deployments | jq -ce '[.result.data.json[].deploymentId]'; }
           # Dokploy titles a deployment of a git source with the commit it cloned ("Commit: <sha>" as description).
-          body=$(jq -nc --arg id "$COMPOSE_ID" '{json: {composeId: $id}}')
-          curl -fsS --max-time 60 -X POST "$DOKPLOY_URL/api/trpc/compose.deploy" \
-            -H "x-api-key: $DOKPLOY_API_KEY" -H 'Content-Type: application/json' -d "$body" >/dev/null
+          ask() {
+            curl -fsS --max-time 60 -X POST "$DOKPLOY_URL/api/trpc/compose.deploy" \
+              -H "x-api-key: $DOKPLOY_API_KEY" -H 'Content-Type: application/json' \
+              -d "$(jq -nc --arg id "$COMPOSE_ID" '{json: {composeId: $id}}')" >/dev/null
+          }
+          before=$(known)
+          ask
+          again=true
           # The deployment Dokploy queued is the newest one missing from the list before.
           status=queued
           for _ in $(seq 1 180); do
@@ -127,7 +141,18 @@ jobs:
               "") ;;
               queued | running) ;;
               done) echo "Dokploy finished the deployment"; exit 0 ;;
-              *) echo "::error::the deployment ended $status; its log is on Dokploy"; exit 1 ;;
+              *)
+                if [ "$again" = false ]; then
+                  echo "::error::the deployment ended $status twice; its log is on Dokploy"
+                  exit 1
+                fi
+                # Dokploy or Postgres may be the one that failed: once more, when Dokploy answers.
+                now=$(known) || continue
+                ask || continue
+                before=$now
+                again=false
+                echo "::warning::the deployment ended $status; asked Dokploy once more"
+                ;;
             esac
           done
           echo "::error::the deployment was still $status after 30 minutes"

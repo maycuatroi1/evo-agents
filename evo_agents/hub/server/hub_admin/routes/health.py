@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import shutil
 from datetime import UTC, datetime, timedelta
 from typing import Literal, cast
 
@@ -77,6 +78,7 @@ async def health(request: Request, response: Response):
         failed=failed,
         pools=_pools(state),
         reaper_last_pass_at=last_pass,
+        disk_free_gb=await asyncio.to_thread(_disk_free_gb, config),
         **(await built),
     )
     if failed:
@@ -124,6 +126,16 @@ async def _reaper(engine) -> tuple[datetime | None, bool]:
     if stale:
         log.warning("health check failed: the reaper has not passed lately", extra={"last_pass_at": str(at)})
     return at, stale
+
+
+def _disk_free_gb(config) -> float | None:
+    if config is None:
+        return None
+    try:
+        return round(shutil.disk_usage(config.data_dir).free / 1024**3, 1)
+    except OSError as exc:
+        log.warning("health check: the drive's free space was not read", extra={"error": type(exc).__name__})
+        return None
 
 
 async def _build(engine) -> dict:
