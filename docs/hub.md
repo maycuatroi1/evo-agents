@@ -3525,9 +3525,10 @@ and runs, each with the sessions and the runs it came in; the five sessions whos
 spool the sessions' digests say (`spool_results`, `spool_original_chars`, `spool_reads`), not measured again. The lens
 `runtime` reads the first and `harness` the second; their metrics in the ledger are the sessions' cost, the tokens
 written to the cache, the 95th percentile of the sessions' peak context, the compactions and the time of hooks
-(`runtime`), and the tokens of the always-loaded files, of the fixed sources and of the output of tools in `output`
-(`harness`). A digest or a run says no other source of context, so the shares of sources stay those of the sessions whose
-transcripts the hub read rather than counting its other sources as 0.
+(`runtime`), and the tokens of the always-loaded files, of the fixed sources, of the output of tools over the sessions
+whose transcripts the hub read (`tool_output_tokens`) and of the output of tools in `output`
+(`all_tool_output_tokens`) (`harness`). A digest or a run says no other source of context, so the shares of sources
+stay those of the sessions whose transcripts the hub read rather than counting its other sources as 0.
 The 95th percentile of the peak context and the tokens of the always-loaded files are levels and compare as they are;
 the others compare per session or run, the cost from half a dollar. A revert names the heaviest sessions and runs of
 the worse figures.

@@ -490,8 +490,9 @@ def test_the_harness_counts_the_tool_output_of_runs_apart_from_the_shares_of_sou
         "tool_output": {"chars": 8000, "tokens": 2000},
         "tokens": 3000,
     }
-    assert runtime_metrics.METRICS["tool_output_tokens"][1]({"harness": found}) == 4000.0
-    assert runtime_metrics.METRICS["tool_output_tokens"][1]({"harness": {"sources": alone["sources"]}}) == 3000.0
+    assert ledger.read_metric({"harness": found}, "tool_output_tokens") == 3000.0, "the old metric keeps its meaning"
+    assert ledger.read_metric({"harness": found}, "all_tool_output_tokens") == 4000.0
+    assert ledger.read_metric({"harness": {"sources": alone["sources"]}}, "all_tool_output_tokens") == 0.0
 
 
 def night(activity: int, *, cost: float, write: int, p95: int, loaded: int, fixed: int, hook_ms: int = 0) -> dict:
@@ -532,6 +533,7 @@ def test_the_lenses_runtime_and_harness_have_their_figures_and_metrics_in_the_le
         "always_loaded_tokens",
         "fixed_context_tokens",
         "tool_output_tokens",
+        "all_tool_output_tokens",
         "skill_list_again_tokens",
         "skill_body_tokens",
     )
@@ -546,6 +548,7 @@ def test_the_lenses_runtime_and_harness_have_their_figures_and_metrics_in_the_le
         "always_loaded_tokens": 1300.0,
         "fixed_context_tokens": 6800.0,
         "tool_output_tokens": 500.0,
+        "all_tool_output_tokens": 0.0,
         "skill_list_again_tokens": 0.0,
         "skill_body_tokens": 0.0,
     }
@@ -590,6 +593,7 @@ def test_a_level_compares_as_it_is_a_count_per_session_or_run_and_a_cost_from_ha
         "always_loaded_tokens": "same",
         "fixed_context_tokens": "better",
         "tool_output_tokens": "better",
+        "all_tool_output_tokens": "same",
         "skill_list_again_tokens": "same",
         "skill_body_tokens": "same",
     }

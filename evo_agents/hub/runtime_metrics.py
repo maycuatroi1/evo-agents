@@ -522,13 +522,6 @@ def _both(figures: Mapping | None, *path: str) -> float:
     return _num(_at(figures, "runtime", "sessions", *path)) + _num(_at(figures, "runtime", "runs", *path))
 
 
-def _output_tokens(figures: Mapping | None) -> float:
-    output = _at(figures, "harness", "output")
-    if isinstance(output, Mapping):
-        return _num(output.get("tokens"))
-    return _source_tokens(figures, OUTPUT_SOURCES)
-
-
 def _source_tokens(figures: Mapping | None, names: tuple[str, ...]) -> float:
     listed = _list(_at(figures, "harness", "sources"))
     return float(
@@ -568,8 +561,12 @@ METRICS = {
         lambda figures: _source_tokens(figures, CONTEXT_SOURCES),
     ),
     "tool_output_tokens": (
-        "tokens of the tool output the sessions and runs read, MCP tools included",
-        _output_tokens,
+        "tokens of the tool output the sessions read, MCP tools included",
+        lambda figures: _source_tokens(figures, OUTPUT_SOURCES),
+    ),
+    "all_tool_output_tokens": (
+        "tokens of the tool output the sessions, the sessions known by their digest and the runs read, MCP tools included",
+        lambda figures: _num(_at(figures, "harness", "output", "tokens")),
     ),
     "skill_list_again_tokens": (
         "tokens of whole skill lists that came again into a context that already held one",
@@ -586,6 +583,7 @@ LENS_METRICS = {
         "always_loaded_tokens",
         "fixed_context_tokens",
         "tool_output_tokens",
+        "all_tool_output_tokens",
         "skill_list_again_tokens",
         "skill_body_tokens",
     ),

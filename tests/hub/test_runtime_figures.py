@@ -317,6 +317,7 @@ def test_a_finding_and_a_proposal_of_the_lenses_runtime_and_harness_carry_their_
         "always_loaded_tokens": 1200.0,
         "fixed_context_tokens": 7300.0,
         "tool_output_tokens": 5000.0,
+        "all_tool_output_tokens": 5000.0,
         "skill_list_again_tokens": 1000.0,
         "skill_body_tokens": 500.0,
     }
