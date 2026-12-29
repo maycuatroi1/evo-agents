@@ -102,6 +102,13 @@ An MCP client gets the text alone, which is what its model reads; the structured
 | `ambiguous`, `unmatched`, `not_found` | paths that name several files or none, ids not found or not visible |
 | `summary` | dependents and documents, and seeds cut |
 
+A diff's paths are read as Git writes them: from the `---` and `+++` lines, and from the `diff --git` header when a
+file has no hunk (a binary file, a pure rename, a mode change), `rename to` and `copy to` winning over the header. A
+quoted path such as `"a/\303\251.py"` (non-ASCII under `core.quotePath`, or a quote, backslash, tab or control
+character) has its C escapes turned into bytes and then read as UTF-8, so it names the file Git means. A quoted path
+that cannot be read that way (a broken escape, an unterminated quote, bytes that are not UTF-8) matches no file: it is
+listed in `unmatched` as written, without its `a/` or `b/`, and never matched to another file by its tail.
+
 The text says the same coverage in one line per language, for example
 `coverage of swift seeds: calls across files no (the files of one Swift module ...); inheritance no (...); overrides no (...)`.
 A `no` means callers of that kind are missing from the result: grep for them. A `yes` can still name what it leaves

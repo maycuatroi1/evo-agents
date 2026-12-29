@@ -75,8 +75,9 @@ class KgImpact(Tool):
         found = Impact(store.build, max(1, min(int(depth), 3)), max(1, min(int(limit), IMPACT_MAX_LIMIT)))
         wanted = ([id] if isinstance(id, str) and id else []) + [i for i in ids or [] if isinstance(i, str)]
         paths = [p for p in ([paths] if isinstance(paths, str) else paths or []) if isinstance(p, str) and p]
-        changes = diff_lines(diff) if isinstance(diff, str) else {}
-        if not (wanted or paths or changes):
+        changed = diff_lines(diff if isinstance(diff, str) else "")
+        changes = changed.lines
+        if not (wanted or paths or changes or changed.undecodable):
             raise ToolError("give an id, ids, paths (repo:path) or a unified diff")
         for nid in wanted:
             n = self.session.lookup(store, nid)
@@ -96,6 +97,7 @@ class KgImpact(Tool):
                 found.seeds[n["id"]] = n
             else:
                 found.unmatched.append(path)
+        found.unmatched.extend(changed.undecodable)
         if not found.seeds and not (found.ambiguous or found.unmatched):
             raise ToolError("nothing visible matches; try kg_search")
         with phase("walk"):
