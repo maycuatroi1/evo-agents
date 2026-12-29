@@ -290,6 +290,9 @@ def test_plugin_mcp_tool_is_listed_with_the_installed_description_only_where_ena
     assert len(listed) == 49 and listed[-1]["name"] == "sample__echo"
     assert listed[-1]["description"] == "Echo"
     assert listed[-1]["inputSchema"] == {"type": "object"}
+    assert "title" not in listed[-1] and "annotations" not in listed[-1]
+    write = next(tool for tool in listed if tool["name"] == "memory_write")
+    assert write["title"] and write["annotations"]["readOnlyHint"] is False
     assert tool_names(client, hub["owner"], project=None)[-1] == "sample__echo"
     assert "__" not in "".join(tool_names(client, hub["stranger"]))
 

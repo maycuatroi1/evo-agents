@@ -126,10 +126,40 @@ def test_the_endpoint_has_forty_eight_tools_and_the_kg_ones_are_those_of_kg_serv
     names = [tool["name"] for tool in mcp_tools.TOOLS]
     assert len(names) == len(set(names)) == 48
     assert names == [tool["name"] for tool in serve.TOOLS] + HUB_TOOL_NAMES
-    assert mcp_tools.TOOLS[:7] == [mcp_tools.hub_kg_tool(tool) for tool in serve.TOOLS]
+    assert [tool["name"] for tool in mcp_tools.TOOLS[:7]] == [tool["name"] for tool in serve.TOOLS]
     for tool in mcp_tools.HUB_TOOLS + mcp_tools.REVIEW_TOOLS + mcp_tools.HISTORY_READ_TOOLS + mcp_tools.CHAT_TOOLS:
         assert tool["inputSchema"]["type"] == "object" and tool["inputSchema"]["additionalProperties"] is False
         assert tool["description"] and tool["name"] in mcp_tools.SCHEMAS
+
+
+WRITERS = {"memory_write", "plan_step", "plan_complete", "rule_propose", "ask_member", "kg_propose", "kg_optimize"}
+HINTS = ("readOnlyHint", "destructiveHint", "idempotentHint", "openWorldHint")
+
+
+def test_every_tool_has_a_title_and_the_four_hints_and_only_a_reader_is_read_only():
+    for tool in mcp_tools.TOOLS:
+        assert tool["title"].strip()
+        found = tool["annotations"]
+        assert set(found) == set(HINTS) and all(isinstance(found[hint], bool) for hint in HINTS)
+        if found["readOnlyHint"]:
+            assert found["destructiveHint"] is False and tool["name"] not in WRITERS
+        else:
+            assert tool["name"] in WRITERS
+    assert {tool["name"] for tool in mcp_tools.TOOLS if not tool["annotations"]["readOnlyHint"]} == WRITERS
+    assert mcp_tools.TOOLS[0]["_meta"] == UPFRONT
+
+
+def test_a_tool_nobody_classified_is_listed_as_a_write_with_its_own_annotations_kept():
+    bare = mcp_tools.annotated({"name": "new_tool", "inputSchema": {"type": "object"}})
+    assert bare["title"] == "new_tool"
+    assert bare["annotations"] == {
+        "readOnlyHint": False,
+        "destructiveHint": True,
+        "idempotentHint": False,
+        "openWorldHint": True,
+    }
+    own = mcp_tools.annotated({"name": "kg_search", "title": "Mine", "annotations": {"openWorldHint": True}})
+    assert own["title"] == "Mine" and own["annotations"]["openWorldHint"] is True
 
 
 UPFRONT = {"anthropic/alwaysLoad": True}

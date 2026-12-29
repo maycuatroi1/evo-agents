@@ -9,6 +9,7 @@ from evo_agents.hub.decision_asks import MAX_EVIDENCE, MAX_REASON_CHARS, MAX_REF
 from evo_agents.hub.handoff import DEFAULT_BUDGET_TOKENS, MAX_BUDGET_TOKENS, MIN_BUDGET_TOKENS
 from evo_agents.hub.intakes import REF as INTAKE_REF
 from evo_agents.hub.intakes import STATUSES as INTAKE_STATUSES
+from evo_agents.hub.mcp.annotations import annotated
 from evo_agents.hub.memory.core import MAX_AUDIENCE
 from evo_agents.hub.memory.files import TYPES
 from evo_agents.hub.opportunities import REF as OPPORTUNITY_REF
@@ -986,7 +987,7 @@ CHAT_TOOLS = [
 ]
 HISTORY_READ_NAMES = tuple(tool["name"] for tool in HISTORY_READ_TOOLS)
 
-TOOLS = [*KG_TOOLS, *HUB_TOOLS, *REVIEW_TOOLS, *HISTORY_READ_TOOLS, *CHAT_TOOLS]
+TOOLS = [annotated(tool) for tool in (*KG_TOOLS, *HUB_TOOLS, *REVIEW_TOOLS, *HISTORY_READ_TOOLS, *CHAT_TOOLS)]
 KG_TOOL_NAMES = frozenset(tool["name"] for tool in KG_TOOLS)
 CHAT_TOOL_NAMES = frozenset(tool["name"] for tool in CHAT_TOOLS)
 SCHEMAS = {tool["name"]: tool["inputSchema"] for tool in TOOLS}
