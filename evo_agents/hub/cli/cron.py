@@ -116,6 +116,9 @@ def state_text(job: dict) -> str:
     return "paused" if job["paused"] else when(job.get("next_fire_at"))
 
 
+HOOK_TEXT = {True: "on", False: "off", None: "unknown"}
+
+
 def job_lines(job: dict) -> list[str]:
     lines = [
         f"cron job {job['name']} of project {job['project']}, revision {job['revision']}, owned by {job['owner']}",
@@ -124,6 +127,7 @@ def job_lines(job: dict) -> list[str]:
     ]
     if job["kind"] == "agent":
         lines.append(f"  prompt: {job['prompt']}")
+        lines.append(f"  inbound webhook: {HOOK_TEXT.get(job.get('hook'), 'unknown')}")
     if job["kind"] == "command":
         lines.append(f"  time limit: {job['timeout_minutes']} minutes")
     if job["paused"]:

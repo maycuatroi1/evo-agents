@@ -1938,7 +1938,9 @@ without a user's token. It is off until the job's owner, a writer of the project
 hub shows this once: it keeps the secret sealed with `EVO_HUB_SECRETS_KEY` (without that key the hub answers 503), never
 returns it again and never logs it. Turning it on again rotates the secret and keeps the URL; the old secret stops
 working at once. The owner or an admin of the project turns it off, which forgets the secret; deleting the job does too.
-A job shows `hook: true` while its webhook is on. A delivery checks the webhook again under the job's lock, the one
+A job shows `hook: true` while its webhook is on. `hub cron show NAME` and the job sheet of the web say it for an agent
+job as on, off, or unknown when the answer has no `hook` (an older hub), apart from the paused state; reading it never
+rotates the secret, as `hub cron hook NAME` does. A delivery checks the webhook again under the job's lock, the one
 turning it off or rotating it takes, so one checked against a secret that was turned off or rotated meanwhile fires
 nothing and gets the same 401.
 

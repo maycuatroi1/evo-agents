@@ -11152,7 +11152,11 @@
       "cost": "Direct run cost, 24h",
       "costScope": "Runs this job started in the last 24 hours, counted from when they were queued. Child runs are not included.",
       "unrecorded": "First scheduled minute with no fire recorded",
-      "unrecordedScope": "Within the last 24 hours. Run now and webhook fires do not count; it does not say why."
+      "unrecordedScope": "Within the last 24 hours. Run now and webhook fires do not count; it does not say why.",
+      "hook": "Inbound webhook",
+      "hookOn": "On",
+      "hookOff": "Off",
+      "hookUnknown": "Unknown"
     },
     "card": {
       "createdTitle": "Created cron job",
