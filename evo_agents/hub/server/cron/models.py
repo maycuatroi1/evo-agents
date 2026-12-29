@@ -34,6 +34,26 @@ class CronFireOut(BaseModel):
     handled_at: datetime | None
 
 
+class CronSlotOut(BaseModel):
+    """The first minute of the job's current schedule in the last 24 hours that the hub holds no scheduled fire for."""
+
+    state: Literal["unrecorded", "none", "unknown"] = Field(
+        description="unrecorded: such a minute exists, in slot; none: every minute since `since` has a scheduled "
+        "fire; unknown: the hub cannot tell, see unknown_reason"
+    )
+    slot: datetime | None = Field(description="state unrecorded: the first such minute, in UTC")
+    since: datetime | None = Field(
+        description="the minutes read are after this: the latest of the job's creation, last change, last resume, "
+        "last scheduled fire and 24 hours before the read; null when unknown"
+    )
+    read_at: datetime = Field(description="when the hub read it; minutes from the read's own minute on are not read")
+    unknown_reason: Literal["paused", "archived", "random", "unreadable"] | None = Field(
+        None,
+        description="paused: the job is paused; archived: its project is archived; random: its cron has an R field, "
+        "drawn anew at each read; unreadable: the hub cannot read its cron or time zone",
+    )
+
+
 class CronJobOut(BaseModel):
     project: str
     name: str
@@ -55,6 +75,11 @@ class CronJobOut(BaseModel):
     paused_reason: str | None
     next_fire_at: datetime | None = Field(description="its next minute, in UTC; null while paused")
     last_fire: CronFireOut | None
+    unrecorded_slot: CronSlotOut | None = Field(
+        None,
+        description="the first minute of its current schedule in the last 24 hours with no scheduled fire recorded; "
+        "run now and webhook fires do not fill a minute. It does not say why, nor that a run or worker failed",
+    )
     cost_24h_usd: float = Field(description="what the runs of its fires cost in the last 24 hours")
     hook: bool = Field(False, description="kind agent: its signed inbound webhook is on")
     can_change: bool = Field(description="the caller may change what it starts: its owner, holding writer")

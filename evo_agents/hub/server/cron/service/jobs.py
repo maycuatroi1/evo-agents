@@ -15,7 +15,7 @@ from evo_agents.hub.server import audit
 from evo_agents.hub.server.base.auditor import Auditor
 from evo_agents.hub.server.base.errors import Conflict, Forbidden, NotFound, Unprocessable
 from evo_agents.hub.server.base.unit_of_work import UnitOfWork
-from evo_agents.hub.server.cron.models import CronFireOut, CronJobOut, CronJobPut, CronJobWritten
+from evo_agents.hub.server.cron.models import CronFireOut, CronJobOut, CronJobPut, CronJobWritten, CronSlotOut
 from evo_agents.hub.server.cron.repository import core as store
 from evo_agents.hub.server.cron.repository import store as cron_store
 from evo_agents.hub.server.project_registry.models.projects import ProjectAccess
@@ -29,6 +29,7 @@ MAX_TIMEOUT = 240
 MAX_PROMPT = 20_000
 MAX_COMMAND = 4_000
 COST_WINDOW = timedelta(hours=24)
+SLOT_WINDOW = timedelta(hours=24)
 
 
 class RevisionConflict(Exception):
@@ -87,7 +88,31 @@ def _next(job: cron_store.Job) -> datetime | None:
         return None
 
 
-def _out(access, user, job: cron_store.Job, last: dict | None, cost: float) -> CronJobOut:
+def _unrecorded(job: cron_store.Job, now: datetime) -> CronSlotOut:
+    minute = now.replace(second=0, microsecond=0)
+    reason = (
+        "paused"
+        if job.paused_at is not None
+        else "archived"
+        if job.archived
+        else "random"
+        if cron.is_random(job.cron)
+        else None
+    )
+    if reason is not None:
+        return CronSlotOut(state="unknown", slot=None, since=None, read_at=now, unknown_reason=reason)
+    marks = (job.created_at, job.updated_at, job.resumed_at, job.last_automatic, minute - SLOT_WINDOW)
+    since = max(at for at in marks if at is not None)
+    try:
+        at = cron.next_fire(job.cron, job.timezone, since)
+    except Exception:  # a zone this hub lost, or a cron a newer croniter reads otherwise, as in _next
+        return CronSlotOut(state="unknown", slot=None, since=None, read_at=now, unknown_reason="unreadable")
+    if at < minute:
+        return CronSlotOut(state="unrecorded", slot=at, since=since, read_at=now)
+    return CronSlotOut(state="none", slot=None, since=since, read_at=now)
+
+
+def _out(access, user, job: cron_store.Job, last: dict | None, cost: float, now: datetime) -> CronJobOut:
     return CronJobOut(
         project=job.project,
         name=job.name,
@@ -109,6 +134,7 @@ def _out(access, user, job: cron_store.Job, last: dict | None, cost: float) -> C
         paused_reason=job.paused_reason,
         next_fire_at=_next(job),
         last_fire=_fire(last),
+        unrecorded_slot=_unrecorded(job, now),
         cost_24h_usd=round(cost, 4),
         hook=job.hook,
         can_change=can_change(access, user, job),
@@ -128,7 +154,7 @@ async def _costs(conn, job_ids: list[int]) -> dict[int, float]:
 async def _shown(conn, access, user, job: cron_store.Job) -> CronJobOut:
     last = await cron_store.last_fires(conn, [job.id])
     cost = await _costs(conn, [job.id])
-    return _out(access, user, job, last.get(job.id), cost.get(job.id, 0.0))
+    return _out(access, user, job, last.get(job.id), cost.get(job.id, 0.0), datetime.now(UTC))
 
 
 shown = _shown
@@ -228,7 +254,8 @@ async def listed(conn: AsyncConnection, user: Principal, project: str) -> list[C
     ids = [job.id for job in jobs]
     last = await cron_store.last_fires(conn, ids)
     costs = await _costs(conn, ids)
-    return [_out(access, user, job, last.get(job.id), costs.get(job.id, 0.0)) for job in jobs]
+    now = datetime.now(UTC)
+    return [_out(access, user, job, last.get(job.id), costs.get(job.id, 0.0), now) for job in jobs]
 
 
 async def _readable(conn: AsyncConnection, user: Principal, project: str, name: str):

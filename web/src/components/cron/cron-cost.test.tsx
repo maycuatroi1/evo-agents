@@ -59,6 +59,22 @@ describe.each(["en", "vi"] as const)("cron cost in %s", (locale) => {
   });
 });
 
+describe("unrecorded slot", () => {
+  const base = { kind: "command", command: "make", repo: null, owner: "ana", paused: false, next_fire_at: null, cost_24h_usd: 0, cron: "0 * * * *", timezone: "UTC" };
+
+  it("shows the first unrecorded minute", () => {
+    const slot = { state: "unrecorded", slot: "2026-11-10T09:00:00Z", since: "2026-11-10T08:00:00Z", read_at: "2026-11-10T10:00:00Z", unknown_reason: null };
+    wrap("en", <JobFacts job={{ ...base, unrecorded_slot: slot } as unknown as CronJob} />);
+    expect(screen.getByTestId("cron-sheet-unrecorded")).toBeInTheDocument();
+    expect(screen.getByText(en.cron.fires.unrecordedScope)).toBeInTheDocument();
+  });
+
+  it.each([null, undefined, { state: "none", slot: null, since: null, read_at: "2026-11-10T10:00:00Z", unknown_reason: null }])("shows nothing for %s", (slot) => {
+    wrap("en", <JobFacts job={{ ...base, unrecorded_slot: slot } as unknown as CronJob} />);
+    expect(screen.queryByTestId("cron-sheet-unrecorded")).toBeNull();
+  });
+});
+
 describe("cron cost wording", () => {
   it("column and detail name the scope in both languages", () => {
     expect(en.cron.list.columns.cost).toMatch(/direct run/i);

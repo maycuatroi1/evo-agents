@@ -11122,7 +11122,9 @@
       "pausedBy": "Paused by {login}",
       "pausedByHub": "Paused by the hub",
       "cost": "Direct run cost, 24h",
-      "costScope": "Runs this job started in the last 24 hours, counted from when they were queued. Child runs are not included."
+      "costScope": "Runs this job started in the last 24 hours, counted from when they were queued. Child runs are not included.",
+      "unrecorded": "First scheduled minute with no fire recorded",
+      "unrecordedScope": "Within the last 24 hours. Run now and webhook fires do not count; it does not say why."
     },
     "card": {
       "createdTitle": "Created cron job",

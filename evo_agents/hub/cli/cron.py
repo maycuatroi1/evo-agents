@@ -43,6 +43,7 @@ JOB_KEYS = (
     "paused_reason",
     "next_fire_at",
     "last_fire",
+    "unrecorded_slot",
     "cost_24h_usd",
     "hook",
     "can_change",
@@ -131,6 +132,9 @@ def job_lines(job: dict) -> list[str]:
         lines.append(f"  paused{by} at {when(job['paused_at'])}{why}")
     else:
         lines.append(f"  next fire: {when(job.get('next_fire_at'))} UTC")
+    slot = job.get("unrecorded_slot") or {}
+    if slot.get("state") == "unrecorded":
+        lines.append(f"  first scheduled minute with no fire recorded, in the last 24 hours: {when(slot['slot'])} UTC")
     last = job.get("last_fire")
     if last:
         why = f" ({last['reason']})" if last.get("reason") else ""

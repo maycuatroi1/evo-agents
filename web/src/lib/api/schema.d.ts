@@ -25221,6 +25221,8 @@ export interface components {
              */
             next_fire_at: string | null;
             last_fire: components["schemas"]["CronFireOut"] | null;
+            /** @description the first minute of its current schedule in the last 24 hours with no scheduled fire recorded; run now and webhook fires do not fill a minute. It does not say why, nor that a run or worker failed */
+            unrecorded_slot?: components["schemas"]["CronSlotOut"] | null;
             /**
              * Cost 24H Usd
              * @description what the runs of its fires cost in the last 24 hours
@@ -25403,6 +25405,8 @@ export interface components {
              */
             next_fire_at: string | null;
             last_fire: components["schemas"]["CronFireOut"] | null;
+            /** @description the first minute of its current schedule in the last 24 hours with no scheduled fire recorded; run now and webhook fires do not fill a minute. It does not say why, nor that a run or worker failed */
+            unrecorded_slot?: components["schemas"]["CronSlotOut"] | null;
             /**
              * Cost 24H Usd
              * @description what the runs of its fires cost in the last 24 hours
@@ -25451,6 +25455,39 @@ export interface components {
              * @description the job the reader made from the offer through Edit instead, which the card then links to
              */
             job?: string | null;
+        };
+        /**
+         * CronSlotOut
+         * @description The first minute of the job's current schedule in the last 24 hours that the hub holds no scheduled fire for.
+         */
+        CronSlotOut: {
+            /**
+             * State
+             * @description unrecorded: such a minute exists, in slot; none: every minute since `since` has a scheduled fire; unknown: the hub cannot tell, see unknown_reason
+             * @enum {string}
+             */
+            state: "unrecorded" | "none" | "unknown";
+            /**
+             * Slot
+             * @description state unrecorded: the first such minute, in UTC
+             */
+            slot: string | null;
+            /**
+             * Since
+             * @description the minutes read are after this: the latest of the job's creation, last change, last resume, last scheduled fire and 24 hours before the read; null when unknown
+             */
+            since: string | null;
+            /**
+             * Read At
+             * Format: date-time
+             * @description when the hub read it; minutes from the read's own minute on are not read
+             */
+            read_at: string;
+            /**
+             * Unknown Reason
+             * @description paused: the job is paused; archived: its project is archived; random: its cron has an R field, drawn anew at each read; unreadable: the hub cannot read its cron or time zone
+             */
+            unknown_reason?: ("paused" | "archived" | "random" | "unreadable") | null;
         };
         /** CrossRead */
         CrossRead: {

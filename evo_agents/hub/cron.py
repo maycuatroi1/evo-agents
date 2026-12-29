@@ -4,6 +4,7 @@ The one helper of the hub for them, read by the routes of cron jobs and by the j
 
 from __future__ import annotations
 
+import re
 from datetime import UTC, datetime, timedelta
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
@@ -12,6 +13,7 @@ COMMAND_MINUTES = 5
 MIN_MINUTES = {"agent": AGENT_MINUTES, "plan": AGENT_MINUTES, "command": COMMAND_MINUTES}
 FIELDS = 5
 SAMPLE = 2000
+RANDOM_FIELD = re.compile(r"^r(\(\d+-\d+\))?(/\d+)?$", re.IGNORECASE)
 START = datetime(2024, 1, 1) - timedelta(minutes=1)  # a Monday of a leap year, so 00:00 of it is the first fire read
 
 
@@ -44,6 +46,10 @@ def check_cron(expr: str) -> str:
     except (CroniterBadCronError, CroniterError, ValueError, KeyError) as exc:
         raise CronRefused(f"cron {text!r} does not read: {exc}") from None
     return text
+
+
+def is_random(expr: str) -> bool:
+    return any(RANDOM_FIELD.match(field) for field in expr.split())
 
 
 def zone(name: str) -> ZoneInfo:
