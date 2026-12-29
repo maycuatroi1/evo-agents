@@ -58,7 +58,7 @@ def write_skill(base, name: str, extra: dict[str, bytes]):
     directory = base / name
     directory.mkdir(parents=True)
     text = f"---\nname: {name}\ndescription: Use when testing {name}\nmetadata:\n  owner: lumen\n---\n# {name}\n"
-    (directory / "SKILL.md").write_text(text, encoding="utf-8")
+    (directory / "SKILL.md").write_text(text, encoding="utf-8", newline="\n")
     for path, data in extra.items():
         (directory / path).parent.mkdir(parents=True, exist_ok=True)
         (directory / path).write_bytes(data)
@@ -185,7 +185,9 @@ def test_a_new_version_changes_the_digest_on_the_next_list(client, hub, tmp_path
     before = digest()
     changed = {"references/checklist.md": b"new\n"}
     publish(client, hub["admin"], write_skill(tmp_path / "g3", "house-style", changed), "house-style", None)
-    (tmp_path / "g3" / "house-style" / "SKILL.md").write_text("---\nname: house-style\ndescription: v3\n---\n")
+    (tmp_path / "g3" / "house-style" / "SKILL.md").write_text(
+        "---\nname: house-style\ndescription: v3\n---\n", encoding="utf-8", newline="\n"
+    )
     publish(client, hub["admin"], pack(tmp_path / "g3" / "house-style"), "house-style", None)
     after = digest()
     assert after != before
