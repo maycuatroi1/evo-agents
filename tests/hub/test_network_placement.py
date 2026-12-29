@@ -247,3 +247,44 @@ def test_plan_splits_into_step_runs_when_no_node_covers_all(client, hub):
     by_step = {key: nets(client, run_id) for run_id, key, _ in queued}
     assert by_step == {"2": [], "4": [f"net={VPN}"], "5": [f"net={LAN}"]}
     assert claim(client, vpn_node)["step_key"] in ("2", "4")
+
+
+def split_reach(client, hub, body: dict) -> dict:
+    admin = admin_of_project(client, hub)
+    declare(client, admin, VPN, LAN)
+    assert put_plan(client, admin, body).status_code == 200
+    vpn_node, lan_node = add_worker(client, admin, "lumen-a"), add_worker(client, admin, "lumen-b")
+    reaches(client, vpn_node, VPN)
+    reaches(client, lan_node, LAN)
+    return admin
+
+
+MERGE_STEP = "merge the pull request via `evo-agents worker merge-check`"
+
+
+def test_a_split_plan_holds_back_a_step_that_uses_merge_check(client, hub):
+    body = network_plan({4: [VPN], 5: [LAN]})
+    body["steps"][1]["what"] = MERGE_STEP
+    admin = split_reach(client, hub, body)
+    split = plan_run(client, admin)
+    assert split.status_code == 201, split.text
+    db = live.database_of(client)
+    r, e = tables.runs, tables.run_events
+    query = select(r.c.id, r.c.step_key, r.c.kind).where(r.c.plan_id == REACH, r.c.state == "queued").order_by(r.c.id)
+    queued = sql(db, query)
+    assert [(key, kind) for _, key, kind in queued] == [("4", "step"), ("5", "step")]
+    texts = [row[0].get("text", "") for row in sql(db, select(e.c.body).where(e.c.run_id == queued[0][0]))]
+    assert any("Step 2 uses `evo-agents worker merge-check`" in text for text in texts)
+
+
+def test_a_split_plan_whose_ready_steps_all_use_merge_check_is_refused(client, hub):
+    body = network_plan({4: [VPN], 5: [LAN]})
+    for step in body["steps"]:
+        step["what"] = MERGE_STEP
+    admin = split_reach(client, hub, body)
+    refused = plan_run(client, admin)
+    assert refused.status_code == 409, refused.text
+    message = refused.json()["message"]
+    assert "use `evo-agents worker merge-check`" in message and message.endswith("nothing was dispatched")
+    r = tables.runs
+    assert sql(live.database_of(client), select(r.c.id).where(r.c.plan_id == REACH)) == []

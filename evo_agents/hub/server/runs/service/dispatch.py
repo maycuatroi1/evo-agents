@@ -760,7 +760,28 @@ async def _split_steps(conn: AsyncConnection, access: ProjectAccess, held, chose
     if not await run_networks.uncovered(conn, chosen.profile.id, held.body, also):
         return []
     steps = held.body.get("steps") if isinstance(held.body.get("steps"), list) else []
-    return [step_key(step, index) for index, step in enumerate(steps) if runs.unready_reason(held.body, step) is None]
+    ready = [step_key(step, index) for index, step in enumerate(steps) if runs.unready_reason(held.body, step) is None]
+    held_back = _plan_run_only(held.body)
+    split = [key for key in ready if key not in held_back]
+    if ready and not split:
+        listed = ", ".join(ready)
+        raise HTTPException(
+            409,
+            f"no ready node reaches every network the steps of plan {held.plan_id} need at once, and its ready steps "
+            f"({listed}) use `evo-agents {runs.PLAN_RUN_ONLY_COMMAND}`, which only the agent of a plan run may use: a "
+            "run of one step would end verify_failed; give a node the networks, then dispatch the plan; nothing was "
+            "dispatched",
+        )
+    return split
+
+
+def _plan_run_only(body: dict) -> list[str]:
+    steps = body.get("steps") if isinstance(body.get("steps"), list) else []
+    return [
+        step_key(step, index)
+        for index, step in enumerate(steps)
+        if runs.unready_reason(body, step) is None and runs.needs_plan_run(step)
+    ]
 
 
 async def _split_run(conn, access: ProjectAccess, user: Principal, project: str, held, key: str, activity, step_runs):
@@ -771,6 +792,12 @@ async def _split_run(conn, access: ProjectAccess, user: Principal, project: str,
         f"The hub queued this step run in place of a plan run of plan {held.plan_id}: no ready node of the agent's pool "
         "reaches at once every network its steps not done need, so each step asks its own."
     )
+    held_back = _plan_run_only(held.body)
+    if held_back:
+        text += (
+            f" Step {', '.join(held_back)} uses `evo-agents {runs.PLAN_RUN_ONLY_COMMAND}`, which only a plan run may "
+            "use: it was not queued, and waits for a plan run of the plan."
+        )
     await write_event(conn, run_id, {"text": text, "split_of_plan": held.plan_id})
     target = run_target(project, held.plan_id, key, run_id) + step_runs["chosen"].audit_text()
     await audit_run(conn, user, access, audit.RUN_DISPATCH, target)
