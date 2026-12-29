@@ -18,6 +18,10 @@ a concrete workflow and the first steps. Put command catalogs, protocols, hooks 
   refuses them in runs and sessions too ([docs/guard.md](docs/guard.md)); a refusal names what to rewrite.
 - Write PR titles, PR bodies and commit messages in English: evo-agents declares `language: en`, and the guard
   refuses them with Vietnamese diacritics ([docs/guard.md](docs/guard.md#the-language-a-repo-declares)).
+- A change that fixes a Curator finding puts its own line `Fixes Curator finding #N` (or `Fixes Curator findings #N, #M`)
+  in the PR body: nothing else on the line, no list marker, no code span or fence. The hub records the finding fixed
+  from that line once the PR is merged into the default branch; a subject like `Curator finding #N: ...` or a mention
+  in a sentence does not ([docs/curator.md](docs/curator.md)). Write the line only when the PR fixes the finding.
 - In web copy, add no subtitle, description, hint or intro that restates a title, label or control; the lint refuses
   one outside `web/eslint/copy-baseline.json` unless it carries a constraint, consequence or security fact
   ([web/DESIGN.md](web/DESIGN.md)).

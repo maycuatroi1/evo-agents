@@ -958,14 +958,17 @@ N of that project when its title, its body or one of its commit messages has a r
 nothing but `Fixes`, `Fixed`, `Closes` or `Resolves` (or fix, close, resolve), an optional colon, then `Curator finding
 #N` or `Curator findings #N, #M` and an optional full stop, indented 3 spaces at most. A mention anywhere else fixes
 nothing: in a sentence (`How do I fix Curator finding #N?`), a quote (`> Fixes ...`), inline or fenced code, an indented
-code block, a list item, or with any words after it (`Fixes Curator finding #N, still open`). The job
+code block, a list item, or with any words after it (`Fixes Curator finding #N, still open`). The convention
+is written in `AGENTS.md`, `CONTRIBUTING.md` and `.github/pull_request_template.md`; a subject of the form
+`Curator finding #N: ...` is a mention, not a resolution, so a fix PR needs the line in its body. The job
 `curator.finding_fixes` reads, every 10 minutes with the merge App, the pull requests updated since its last read of
 each repo (`finding_fix_reads`) and records each fix (`finding_fixes`). A fix moves an open or proposed finding to
 `fixed`; a finding already merged, kept, reverted or rejected keeps its status. Either way the finding lists the pull
 requests (`fixed_by`) in `curator earlier`, `curator findings` and the MCP tool `curator_findings`. A pull request
 closed unmerged, merged into another branch, or whose title starts with `Revert`, a number of another project and an
 unknown number change nothing. The first read of a repo starts at that moment: pull requests merged before are not read.
-To read older pull requests, move the repo's `finding_fix_reads.read_until` back to the desired time. The job
+To read older pull requests, move the repo's `finding_fix_reads.read_until` back to the desired time; it records only
+those whose text has a resolution line. The job
 reads up to 50 pages of 100 pull requests each. If all 50 pages are full and still within the time window, the
 job cannot confirm it reached the end, even at exactly 5,000 pull requests. It keeps the cursor and logs a warning.
 The job reads up to 8 repos at once (`READ_CONCURRENCY`), each with its own token, and writes one repo's fixes and
