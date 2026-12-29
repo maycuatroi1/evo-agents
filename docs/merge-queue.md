@@ -365,6 +365,7 @@ off keeps its behaviour, and the command answers 409 there.
 
 A plan step whose text names `worker merge-check` must run as a plan run: dispatching it alone (`POST /v1/projects/{p}/runs`)
 or rerunning its step run answers 409 and queues nothing, since a run of one step cannot use the command.
+A plan run that splits into step runs, because no ready node reaches every network its steps need, queues no run of such a step: the step waits for a plan run of the plan, the event of each step run it queued names it, and when every ready step is one, the plan run answers 409 and queues nothing.
 
 The job `hub.merge_queue` queues the judge run, the same run the queue's gates 4 to 7 use: on a node of the default agent's pool, on Claude Code with a model other than the Builder's, one judge run active a project, and
 tried again up to three times when a run ends without a verdict. Its worker:
