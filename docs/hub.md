@@ -1835,6 +1835,20 @@ what its runs cost in the last 24 hours: for each run queued in that window, the
 over its `run_spend` rows (a real 0 stays 0), or, when none of its rows is priced, its `usage` cost once. The figure counts
 only runs that carry the job's id: not their continuations or the runs they delegated.
 
+A job read (`GET .../cron-jobs/{name}` and the list) also carries `unrecorded_slot`: the first minute of the job's
+current schedule, in the last 24 hours, for which the hub holds no scheduled fire, so "nothing fired since 23:00" reads
+apart from "next fire at 11:15". The hub reads it from the minutes after the latest of the job's creation, last
+change, last resume, last scheduled fire (whatever its outcome: started, busy, quiet, refused, missed, or not yet
+handled) and 24 hours before the read, up to the minute before the read's own (`read_at`), in the job's time zone with
+the daylight saving rules of firing. A "run now" press or a webhook delivery never fills a minute. `state` is
+`unrecorded` with the minute in `slot`, `none` when every such minute has a scheduled fire, or `unknown` with
+`unknown_reason`: `paused`, `archived` (its project), `random` (a croniter `R` field, drawn anew at each read) or
+`unreadable` (a cron or zone this hub no longer reads). The field says only that no fire is recorded: not why, not
+that a run or a worker failed, and not when anything started to go wrong. A pass of the scheduler that runs late can
+show the minute before for a moment. The list reads it in the same query as the jobs (a correlated
+`max(scheduled_for)` over `cron_fires_job_id_scheduled_for_key`), with no query per job; clients that do not know the
+field ignore it.
+
 In the web app, a project's Cron jobs page (`/p/{project}/cron-jobs`, in the Development cycle of the menu) lists the
 jobs with their schedule in words, next fire, last fire and its run, and cost over 24 hours. A writer makes a job there;
 its owner edits it; its owner or an admin of the project runs it now, pauses, resumes or deletes it. A job's fires open

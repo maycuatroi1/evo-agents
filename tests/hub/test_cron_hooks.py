@@ -82,6 +82,10 @@ def deliver(client, hook: dict, headers: dict, body: bytes = BODY):
     return client.post(hook["path"], content=body, headers=headers)
 
 
+def unread(job: dict) -> dict:
+    return {**job, "unrecorded_slot": {**job["unrecorded_slot"], "read_at": None}}
+
+
 def refusal(response) -> dict:
     assert response.status_code == 401, response.text
     return {key: value for key, value in response.json().items() if key != "request_id"}
@@ -411,13 +415,13 @@ def test_github_and_evo_deliveries_share_the_cap_the_pause_and_the_rotation(clie
 def test_a_github_ping_is_verified_answered_204_and_fires_nothing(client, hub):
     hook = turned_on(client, hub)
     jid = job_id(client, hub["project"], "triage")
-    before = client.get(path(hub, "triage"), headers=hub["reader"]).json()
+    before = unread(client.get(path(hub, "triage"), headers=hub["reader"]).json())
     ping = {**github_signed(hook["secret"]), "X-GitHub-Event": "ping"}
     answered = deliver(client, hook, ping)
     assert answered.status_code == 204, answered.text
     assert answered.content == b""
     assert fires_of(client, jid) == []
-    assert client.get(path(hub, "triage"), headers=hub["reader"]).json() == before
+    assert unread(client.get(path(hub, "triage"), headers=hub["reader"]).json()) == before
     assert deliveries_of(client, jid) == [("github:" + ping["X-GitHub-Delivery"],)]
     generic = refusal(deliver(client, hook, signed("evx_" + "A" * 43)))
     assert refusal(deliver(client, hook, {**ping, "X-GitHub-Event": "push"})) == generic

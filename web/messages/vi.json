@@ -11122,7 +11122,9 @@
       "pausedBy": "{login} đã tạm dừng",
       "pausedByHub": "Hub đã tạm dừng",
       "cost": "Chi phí run trực tiếp, 24h",
-      "costScope": "Các run do job này tạo trong 24 giờ qua, tính từ lúc xếp hàng. Không gồm run con."
+      "costScope": "Các run do job này tạo trong 24 giờ qua, tính từ lúc xếp hàng. Không gồm run con.",
+      "unrecorded": "Phút theo lịch đầu tiên chưa ghi lần fire",
+      "unrecordedScope": "Trong 24 giờ qua. Run now và webhook không được tính; không nói lý do."
     },
     "card": {
       "createdTitle": "Đã tạo cron job",

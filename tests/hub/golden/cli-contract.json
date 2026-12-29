@@ -6381,6 +6381,7 @@
               "paused_reason",
               "next_fire_at",
               "last_fire",
+              "unrecorded_slot",
               "cost_24h_usd",
               "hook",
               "can_change",
@@ -6437,6 +6438,7 @@
           "paused_reason",
           "next_fire_at",
           "last_fire",
+          "unrecorded_slot",
           "cost_24h_usd",
           "hook",
           "can_change",
@@ -6507,6 +6509,7 @@
           "paused_reason",
           "next_fire_at",
           "last_fire",
+          "unrecorded_slot",
           "cost_24h_usd",
           "hook",
           "can_change",
@@ -6569,6 +6572,7 @@
           "paused_reason",
           "next_fire_at",
           "last_fire",
+          "unrecorded_slot",
           "cost_24h_usd",
           "hook",
           "can_change",
@@ -6756,6 +6760,7 @@
           "paused_reason",
           "next_fire_at",
           "last_fire",
+          "unrecorded_slot",
           "cost_24h_usd",
           "hook",
           "can_change",
@@ -6820,6 +6825,7 @@
           "paused_reason",
           "next_fire_at",
           "last_fire",
+          "unrecorded_slot",
           "cost_24h_usd",
           "hook",
           "can_change",
@@ -149169,6 +149175,17 @@
                 }
               ]
             },
+            "unrecorded_slot": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/CronSlotOut"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "the first minute of its current schedule in the last 24 hours with no scheduled fire recorded; run now and webhook fires do not fill a minute. It does not say why, nor that a run or worker failed"
+            },
             "cost_24h_usd": {
               "type": "number",
               "title": "Cost 24H Usd",
@@ -149574,6 +149591,17 @@
                 }
               ]
             },
+            "unrecorded_slot": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/CronSlotOut"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "the first minute of its current schedule in the last 24 hours with no scheduled fire recorded; run now and webhook fires do not fill a minute. It does not say why, nor that a run or worker failed"
+            },
             "cost_24h_usd": {
               "type": "number",
               "title": "Cost 24H Usd",
@@ -149679,6 +149707,79 @@
           },
           "type": "object",
           "title": "CronOfferDismiss"
+        },
+        "CronSlotOut": {
+          "properties": {
+            "state": {
+              "type": "string",
+              "enum": [
+                "unrecorded",
+                "none",
+                "unknown"
+              ],
+              "title": "State",
+              "description": "unrecorded: such a minute exists, in slot; none: every minute since `since` has a scheduled fire; unknown: the hub cannot tell, see unknown_reason"
+            },
+            "slot": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Slot",
+              "description": "state unrecorded: the first such minute, in UTC"
+            },
+            "since": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Since",
+              "description": "the minutes read are after this: the latest of the job's creation, last change, last resume, last scheduled fire and 24 hours before the read; null when unknown"
+            },
+            "read_at": {
+              "type": "string",
+              "format": "date-time",
+              "title": "Read At",
+              "description": "when the hub read it; minutes from the read's own minute on are not read"
+            },
+            "unknown_reason": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "enum": [
+                    "paused",
+                    "archived",
+                    "random",
+                    "unreadable"
+                  ]
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Unknown Reason",
+              "description": "paused: the job is paused; archived: its project is archived; random: its cron has an R field, drawn anew at each read; unreadable: the hub cannot read its cron or time zone"
+            }
+          },
+          "type": "object",
+          "required": [
+            "state",
+            "slot",
+            "since",
+            "read_at"
+          ],
+          "title": "CronSlotOut",
+          "description": "The first minute of the job's current schedule in the last 24 hours that the hub holds no scheduled fire for."
         },
         "CrossRead": {
           "properties": {

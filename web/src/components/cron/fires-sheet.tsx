@@ -115,6 +115,14 @@ export function JobFacts({ job }: { job: CronJob }) {
           "-"
         )}
       </Fact>
+      {job.unrecorded_slot?.state === "unrecorded" && job.unrecorded_slot.slot ? (
+        <Fact label={t("unrecorded")} testId="cron-sheet-unrecorded">
+          <span className="flex flex-col gap-0.5">
+            <Relative value={job.unrecorded_slot.slot} />
+            <span className="text-xs text-muted-foreground">{t("unrecordedScope")}</span>
+          </span>
+        </Fact>
+      ) : null}
       <Fact label={t("cost")}>
         <span className="flex flex-col gap-0.5">
           <span className="tabular-nums" data-testid="cron-sheet-cost">

@@ -45,14 +45,21 @@ class Job:
     paused_reason: str | None
     resumed_at: datetime | None
     hook: bool = False
+    archived: bool = False
+    last_automatic: datetime | None = None
 
     def work(self) -> dict:
         return {key: getattr(self, key) for key in WORK}
 
 
-def _select() -> Select:
+def _select(*, read: bool = False) -> Select:
     j, p, ap, h = tables.cron_jobs, tables.projects, tables.agent_profiles, tables.cron_hooks
     owner, changer, pauser = aliased(tables.users), aliased(tables.users), aliased(tables.users)
+    shown = []
+    if read:
+        f = tables.cron_fires
+        automatic = select(func.max(f.c.scheduled_for)).where(f.c.job_id == j.c.id, f.c.manual.is_(False))
+        shown = [p.c.archived_at.is_not(None).label("archived"), automatic.scalar_subquery().label("last_automatic")]
     return (
         select(
             j.c.id,
@@ -81,6 +88,7 @@ def _select() -> Select:
             j.c.paused_reason,
             j.c.resumed_at,
             h.c.job_id.is_not(None).label("hook"),
+            *shown,
         )
         .join_from(j, p, p.c.id == j.c.project_id)
         .join(owner, owner.c.id == j.c.owner_id)
@@ -97,7 +105,7 @@ def _job(row) -> Job:
 
 async def one(conn: AsyncConnection, project_id: int, name: str, *, lock: bool = False) -> Job | None:
     j = tables.cron_jobs
-    query = _select().where(j.c.project_id == project_id, j.c.name == name)
+    query = _select(read=True).where(j.c.project_id == project_id, j.c.name == name)
     if lock:
         query = query.with_for_update(of=j)
     row = (await conn.execute(query)).one_or_none()
@@ -115,7 +123,7 @@ async def by_id(conn: AsyncConnection, job_id: int, *, lock: bool = False) -> Jo
 
 async def listed(conn: AsyncConnection, project_id: int) -> list[Job]:
     j = tables.cron_jobs
-    rows = await conn.execute(_select().where(j.c.project_id == project_id).order_by(j.c.name))
+    rows = await conn.execute(_select(read=True).where(j.c.project_id == project_id).order_by(j.c.name))
     return [_job(row) for row in rows]
 
 
