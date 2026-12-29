@@ -1,10 +1,11 @@
-from datetime import timedelta
+from datetime import datetime, timedelta
 from functools import partial
 from types import SimpleNamespace
 
 import pytest
 
 from evo_agents.hub.kg.runs import optimize as model
+from evo_agents.hub.server.kg.service import optimize as optimize_service
 from tests.hub import pg
 
 
@@ -74,6 +75,21 @@ def test_the_weight_moves_only_beyond_the_noise_with_enough_questions_and_labels
     assert model.best_weight(close, 1.0, 25) == {**model.best_weight(close, 1.0, 25), "weight": 1.0, "changed": False}
 
 
+def test_the_older_graph_note_names_the_measured_build_and_the_newest_one_without_denying_a_success():
+    newest = SimpleNamespace(id=74199, status="queued")
+    note = optimize_service._older_graph_note(74082, newest)
+    assert (
+        note
+        == "measured the graph of build #74082: build #74199, the newest requested after the review run, was queued"
+    )
+    assert "failed" in optimize_service._older_graph_note(7, SimpleNamespace(id=9, status="failed"))
+    assert (
+        optimize_service._older_graph_note(7, None)
+        == "measured the graph of build #7: no build was requested after the review run"
+    )
+    assert optimize_service._older_graph_note(None, None).startswith("measured the latest graph:")
+
+
 def test_the_report_holds_the_figures_the_decisions_and_the_handover():
     body = {
         "before": {"build_id": 3, "holdout": found(60.0), "review_open": 4, "coverage": {"sources": 2},
@@ -130,8 +146,7 @@ def configured(world) -> int:
     return built(db, pid)
 
 
-def built(db, pid: int) -> int:
-    b = tables.kg_builds
+def succeeded() -> dict:
     values = {
         "status": "succeeded",
         "content_hash": "sha256:" + "c" * 64,
@@ -139,8 +154,17 @@ def built(db, pid: int) -> int:
         "edges": 9,
         "started_at": func.now(),
     }
-    values |= {"finished_at": func.now(), "artifact_sha256": "e" * 64, "artifact_size": 10, "coverage": {"sources": 1}}
-    return sql(db, insert(b).values(project_id=pid, **values).returning(b.c.id))[0][0]
+    return values | {
+        "finished_at": func.now(),
+        "artifact_sha256": "e" * 64,
+        "artifact_size": 10,
+        "coverage": {"sources": 1},
+    }
+
+
+def built(db, pid: int) -> int:
+    b = tables.kg_builds
+    return sql(db, insert(b).values(project_id=pid, **succeeded()).returning(b.c.id))[0][0]
 
 
 def optimize_row(db, run_id: int) -> dict:
@@ -251,7 +275,10 @@ def test_an_asked_for_run_measures_reviews_applies_measures_again_and_reports(re
     assert advanced(review, measure, now=later) == {"done": 1}
     row = optimize_row(db, run_id)
     assert row["state"] == "done" and row["ended_at"] is not None and row["body"]["regressions"] == []
-    assert "no new build succeeded" in " ".join(row["body"]["notes"])
+    queued = row["body"]["after_build_queued"]
+    assert row["body"]["notes"] == [
+        f"measured the graph of build #{before}: build #{queued}, the newest requested after the review run, was queued"
+    ]
     n = tables.notifications
     ((user, notice, title, text),) = sql(
         db, select(n.c.user_id, n.c.notice_kind, n.c.title, n.c.body).where(n.c.notice_kind == "kg_optimize")
@@ -270,6 +297,100 @@ def test_an_asked_for_run_measures_reviews_applies_measures_again_and_reports(re
     line = brief.compose(PROJECT, {**_brief_facts(), "kg_optimize": shown}, "UTC")[1]
     assert f"KG optimize run #{run_id} (done): KG optimize of {PROJECT} measured" in line
     assert client.post(OPTIMIZE, headers=owner).status_code == 201
+
+
+def _after_the_review(review, monkeypatch):
+    client, db = review.client, review.db
+    before = configured(review)
+    run_id = client.post(OPTIMIZE, headers=review.headers["owner"]).json()["id"]
+    measure = Measures(db, 60.0, 61.0)
+    assert advanced(review, measure) == {"measured": 1}
+    set_run(db, optimize_row(db, run_id)["agent_run_id"], state="cancelled", finished_at=func.now())
+    applying(monkeypatch, [])
+    assert advanced(review, measure) == {"applied": 1}
+    body = optimize_row(db, run_id)["body"]
+    _kept(db, before)
+    return run_id, measure, before, body["after_build_queued"], datetime.fromisoformat(body["after_queued_at"])
+
+
+def _kept(db, build_id: int) -> int:
+    heads = tables.kg_graph_heads
+    sql(db, heads.delete().where(heads.c.project_id == project_id(db)))
+    sql(
+        db,
+        insert(heads).values(
+            project_id=project_id(db), build_id=build_id, content_hash="sha256:" + "c" * 64, top_label=[0, 0]
+        ),
+    )
+    return build_id
+
+
+def _status(db, build_id: int, status: str) -> None:
+    b = tables.kg_builds
+    values = succeeded() if status == "succeeded" else {"status": status}
+    if status in ("running", "failed"):
+        values["started_at"] = func.now()
+    if status == "failed":
+        values |= {"finished_at": func.now(), "error": "the build broke"}
+    sql(db, update(b).where(b.c.id == build_id).values(**values))
+
+
+@needs_pg
+def test_an_older_graph_measured_with_successful_builds_between_waits_six_hours_then_says_so_truly(review, monkeypatch):
+    db = review.db
+    run_id, measure, _, queued, queued_at = _after_the_review(review, monkeypatch)
+    _status(db, queued, "succeeded")
+    middle = _kept(db, built(db, project_id(db)))
+    b = tables.kg_builds
+    newest = sql(db, insert(b).values(project_id=project_id(db), status="queued").returning(b.c.id))[0][0]
+    assert advanced(review, measure, now=queued_at + timedelta(minutes=359)) == {"waiting": 1}
+    assert optimize_row(db, run_id)["state"] == "after" and len(measure.calls) == 1
+    _status(db, newest, "running")
+    assert advanced(review, measure, now=queued_at + timedelta(minutes=359)) == {"waiting": 1}
+    assert advanced(review, measure, now=queued_at + timedelta(minutes=360)) == {"done": 1}
+    row = optimize_row(db, run_id)
+    assert row["after_build_id"] == middle and len(measure.calls) == 2
+    assert row["body"]["notes"] == [
+        f"measured the graph of build #{middle}: build #{newest}, the newest requested after the review run, was running"
+    ]
+    assert row["body"]["after"]["holdout"]["hit@5"] == 61.0
+
+
+@needs_pg
+def test_a_failed_newest_build_or_none_at_all_is_measured_at_once_and_named(review, monkeypatch):
+    db = review.db
+    run_id, measure, before, queued, queued_at = _after_the_review(review, monkeypatch)
+    _status(db, queued, "failed")
+    assert advanced(review, measure, now=queued_at + timedelta(minutes=1)) == {"done": 1}
+    row = optimize_row(db, run_id)
+    assert row["after_build_id"] == before and len(measure.calls) == 2
+    assert row["body"]["notes"] == [
+        f"measured the graph of build #{before}: build #{queued}, the newest requested after the review run, was failed"
+    ]
+
+
+@needs_pg
+def test_no_build_requested_after_the_review_is_measured_at_once_and_named(review, monkeypatch):
+    db = review.db
+    run_id, measure, before, queued, queued_at = _after_the_review(review, monkeypatch)
+    b = tables.kg_builds
+    sql(db, update(b).where(b.c.id == queued).values(queued_at=queued_at - timedelta(minutes=1)))
+    assert advanced(review, measure, now=queued_at + timedelta(minutes=1)) == {"done": 1}
+    row = optimize_row(db, run_id)
+    assert row["after_build_id"] == before and len(measure.calls) == 2
+    assert row["body"]["notes"] == [
+        f"measured the graph of build #{before}: no build was requested after the review run"
+    ]
+
+
+@needs_pg
+def test_a_graph_caught_up_with_the_newest_build_gives_no_note(review, monkeypatch):
+    db = review.db
+    run_id, measure, _, _, queued_at = _after_the_review(review, monkeypatch)
+    caught = _kept(db, built(db, project_id(db)))
+    assert advanced(review, measure, now=queued_at + timedelta(minutes=1)) == {"done": 1}
+    row = optimize_row(db, run_id)
+    assert row["after_build_id"] == caught and row["body"].get("notes", []) == [] and len(measure.calls) == 2
 
 
 async def _prompt(engine, view) -> str:
