@@ -342,6 +342,10 @@ def compose(project: str, facts: dict, zone: str) -> tuple[str, str]:
         title += ", night shift paused"
     if not pool["ready"]:
         title += f", pool {pool['name']} has no node ready"
+    if facts.get("late"):
+        title += ", sent late"
+    if facts.get("missed"):
+        title += f", {_count(len(facts['missed']), 'day')} with no brief"
     window, pacing = facts.get("window"), facts.get("pacing")
     ended = ", ".join(
         f"{counted[state]} {state}" for state in ("done", "failed", "cancelled", "active") if counted[state]
@@ -361,6 +365,10 @@ def compose(project: str, facts: dict, zone: str) -> tuple[str, str]:
         + (" The night shift is paused." if facts["paused"] else "")
     )
     blocks = [night]
+    if facts.get("late"):
+        blocks.append(f"This brief is late: it was due at {facts['late']['due_at']}, and the hub sent none then.")
+    if facts.get("missed"):
+        blocks.append(f"No brief went out on {', '.join(facts['missed'])}.")
     runs_listed = [
         f"- run #{run['id']} ({run['plan_id'] or run['kind']}): {run['state']}, {curator.money(run['cost_usd'])}"
         for run in counted["listed"]
@@ -479,6 +487,10 @@ def _details(facts: dict) -> dict:
         "open_proposals": facts["proposals"]["open"],
     }
     found.update(pool=pool["name"], pool_nodes=pool["nodes"], pool_ready_nodes=pool["ready"])
+    if facts.get("late"):
+        found["late"] = True
+    if facts.get("missed"):
+        found["missed"] = facts["missed"]
     if loop is not None:
         handed, done, waiting = loop_notices.totals(loop)
         found["loop"] = {"handed_out": handed, "done": done, "waiting": waiting}
@@ -489,19 +501,27 @@ def _details(facts: dict) -> dict:
 
 async def _send(conn: AsyncConnection, due) -> str:
     body = due.body
-    if not curator.brief_due(due.local_now, body["brief_at"]):
+    on_time = curator.brief_due(due.local_now, body["brief_at"])
+    if not on_time and not curator.brief_late(due.local_now, body["brief_at"]):
         return "not_due"
     day = due.local_now.date()
     b = tables.curator_briefs
     sent = select(b.c.id).where(b.c.project_id == due.project_id, b.c.day == day)
     if (await conn.execute(sent)).first() is not None:
-        return "sent"
+        return "sent" if on_time else "not_due"
+    last = await conn.scalar(select(func.max(b.c.day)).where(b.c.project_id == due.project_id, b.c.day < day))
+    if not on_time and last is None:
+        return "not_due"
     access = await owner_access(conn, due.owner_id, due.owner, due.project)
     if access is None or access.role is None:
         log.warning("morning brief skipped: its owner holds no grant", extra={"project": due.project})
         return "owner"
     inside, night = curator.brief_night(body, due.local_now)
     facts = await _facts(conn, due, access, night, inside)
+    if not on_time:
+        facts["late"] = {"due_at": body["brief_at"]}
+    if missed := curator.missed_days(last, day):
+        facts["missed"] = [missed_day.isoformat() for missed_day in missed]
     title, text = compose(due.project, facts, curator.zone_of(body))
     stored = {"title": NOTIFIER.one_line(title), **facts}
     if len(json.dumps(stored, ensure_ascii=False).encode()) > MAX_BRIEF_BYTES:

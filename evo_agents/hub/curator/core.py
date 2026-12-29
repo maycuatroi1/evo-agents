@@ -92,6 +92,7 @@ INFRA_LOOKBACK = timedelta(days=2)
 PROBE_DAY = timedelta(days=1)
 BUDGET_GRACE_SECONDS = 300
 BRIEF_GRACE = timedelta(hours=3)
+MAX_MISSED_BRIEFS = 7
 
 CHARTER_META = ("project", "revision", "updated_by", "updated_at", "schedule_owner")
 BUDGET_KEYS = ("max_usd", "max_turns", "max_seconds")
@@ -202,6 +203,17 @@ def brief_night(charter: Mapping, local_now: datetime) -> tuple[bool, date]:
 def brief_due(local_now: datetime, brief_at: str) -> bool:
     opens = datetime.combine(local_now.date(), parse_time(brief_at))
     return opens <= local_now < opens + BRIEF_GRACE
+
+
+def brief_late(local_now: datetime, brief_at: str) -> bool:
+    return datetime.combine(local_now.date(), parse_time(brief_at)) + BRIEF_GRACE <= local_now
+
+
+def missed_days(last: date | None, today: date) -> list[date]:
+    if last is None:
+        return []
+    first = max(last + timedelta(days=1), today - timedelta(days=MAX_MISSED_BRIEFS))
+    return [first + timedelta(days=offset) for offset in range((today - first).days)]
 
 
 def review_trigger_of(charter: Mapping | None) -> Mapping | None:

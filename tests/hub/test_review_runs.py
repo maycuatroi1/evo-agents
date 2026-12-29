@@ -41,6 +41,7 @@ from tests.hub.test_curator import (
     grant,
     home_node,
     night,  # noqa: F401 (a fixture)
+    paced_body,
     put_charter,
     scheduled,
     set_run,
@@ -362,6 +363,17 @@ def test_the_night_shift_queues_the_review_before_a_plan_run_and_a_worker_withou
     last = status["last_review_run"]
     assert (last["state"], last["night"], last["findings"], last["proposals"]) == ("queued", "2026-10-08", 0, 0)
     assert sql(hub_db, select(func.count()).select_from(r).where(r.c.kind == "review"))[0][0] == 1
+
+
+def test_a_paced_day_whose_hub_was_down_from_its_start_queues_its_review_late_on_the_first_tick(night, hub_db):  # noqa: F811
+    client, headers = night.client, night.headers
+    written(client, headers["owner"], paced_body({"quiet_hours": None}, night_plans=[]))
+    push_digest(client, headers["owner"])
+    taking_reviews(client, night.worker)
+    back = datetime(2026, 10, 9, 9, 38, tzinfo=UTC)
+    assert fire(client, back) == {"review": 1}
+    (run,) = scheduled(hub_db)
+    assert (run["kind"], run["dispatched_via"], run["schedule_night"]) == ("review", "schedule", date(2026, 10, 9))
 
 
 def test_the_review_run_is_claimed_with_its_prompt_and_reports_done_without_verify(review):
