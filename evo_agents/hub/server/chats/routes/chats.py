@@ -23,8 +23,9 @@ from evo_agents.hub.server.chats.models.messages import (
     MessageId,
 )
 from evo_agents.hub.server.chats.models.views import Chat, ChatPage, ChatSummary, GroupMessage, TurnRetry
+from evo_agents.hub.server.chats.models.waits import ThreadWaits
 from evo_agents.hub.server.chats.service import chats as service
-from evo_agents.hub.server.chats.service import retries, summaries
+from evo_agents.hub.server.chats.service import retries, summaries, waits
 from evo_agents.hub.server.errors import ErrorBody
 from evo_agents.hub.server.runs.models import MAX_ID, RunId
 from evo_agents.hub.server.security import CurrentUser
@@ -73,6 +74,12 @@ async def list_messages(
 ) -> ChatPage:
     """The chat and the latest ``limit`` messages before ``before``, or of one thread, oldest first."""
     return await service.list_messages(request.app.state.engine, user, chat_id, before, thread, limit)
+
+
+@router.get("/{chat_id}/threads/{root_id}/waits", response_model=ThreadWaits, responses=REFUSALS)
+async def thread_waits(request: Request, chat_id: ChatId, root_id: MessageId, user: CurrentUser) -> ThreadWaits:
+    """The waits the agents of the thread's runs have open or settled lately: what each waits for, its link on GitHub, its time and its state."""
+    return await waits.thread_waits(request.app.state.engine, user, chat_id, root_id)
 
 
 @router.post("/{chat_id}/messages", status_code=201, response_model=GroupMessage, responses=REFUSALS)

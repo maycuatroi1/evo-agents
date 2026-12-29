@@ -14,6 +14,7 @@ import { ChatComposer } from "./composer";
 import { type Feed, replyCount, threadMessages } from "./feed-model";
 import { runsOn } from "./line-model";
 import { type MessageActions, MessageItem, READING_COLUMN } from "./message-item";
+import { ThreadWaits } from "./thread-waits";
 import { useFollow } from "./use-follow";
 
 type Props = Omit<MessageActions, "onThread"> & {
@@ -94,6 +95,7 @@ export function ThreadPanel({ chat, me, feed, root, highlight, loadThread, onSen
             <X aria-hidden="true" />
           </Button>
         </header>
+        <ThreadWaits chatId={chat.id} root={root} lastSeq={feed.lastSeq} />
         <div className="relative min-h-0 flex-1">
           <div
             ref={region}

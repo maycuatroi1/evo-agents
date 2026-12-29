@@ -2,6 +2,7 @@ import { keepPreviousData, queryOptions } from "@tanstack/react-query";
 
 import { type ApiClient, call } from "@/lib/api/client";
 import { csrfHeaders } from "@/lib/api/csrf";
+import type { components } from "@/lib/api/schema";
 import { chatKeys } from "@/lib/chat-keys";
 import type { Chat, ChatCandidate, ChatCreate, ChatEvents, ChatPage, GroupMessage } from "@/lib/chats";
 import type { ApiSource } from "@/lib/queries";
@@ -123,3 +124,14 @@ export async function removeChatAgent(api: ApiClient, id: number, handle: string
   const headers = await csrfHeaders(api);
   await call(api.DELETE("/v1/chats/{chat_id}/agents/{handle}", { params: { path: { chat_id: id, handle } }, headers }));
 }
+
+export type ThreadWait = components["schemas"]["ThreadWait"];
+export const WAITS_LIVE_MS = 5_000;
+
+export const threadWaitsQuery = (api: ApiSource, id: number, root: number) =>
+  queryOptions({
+    queryKey: chatKeys.waits(id, root),
+    queryFn: ({ signal }): Promise<ThreadWait[]> =>
+      call(api().GET("/v1/chats/{chat_id}/threads/{root_id}/waits", { params: { path: { chat_id: id, root_id: root } }, signal })).then((found) => found.waits),
+    refetchInterval: (query) => (query.state.data?.some((wait) => wait.state === "waiting") ? WAITS_LIVE_MS : false),
+  });
