@@ -32,7 +32,13 @@ SEARCH_LIMIT_DESCRIPTION = (
 )
 
 
+LOAD_UPFRONT = {"anthropic/alwaysLoad": True}
+LOAD_UPFRONT_TOOLS = frozenset({"kg_search", "kg_context"})
+
+
 def hub_kg_tool(tool: dict) -> dict:
+    if tool["name"] in LOAD_UPFRONT_TOOLS:
+        tool = {**tool, "_meta": {**tool.get("_meta", {}), **LOAD_UPFRONT}}
     if tool["name"] != "kg_search":
         return tool
     schema = tool["inputSchema"]
