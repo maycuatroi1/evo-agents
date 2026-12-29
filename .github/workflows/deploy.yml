@@ -177,6 +177,16 @@ jobs:
           echo "::error::/v1/health did not report status ok and schema $HEAD within 10 minutes: $health"
           exit 1
 
+      # A build leaves about 4 GB of cache on the server's drive. Also after a run that failed, such as one that stopped
+      # because too little was free. Never settings.cleanDockerPrune, which prunes the whole system.
+      - name: Drop the build cache
+        if: always() && steps.tip.outputs.deploy == 'true'
+        continue-on-error: true
+        run: |
+          curl -fsS --max-time 180 -X POST "$DOKPLOY_URL/api/trpc/settings.cleanDockerBuilder" \
+            -H "x-api-key: $DOKPLOY_API_KEY" -H 'Content-Type: application/json' -d '{"json": {}}' >/dev/null
+          echo "build cache dropped"
+
   nightly:
     # Only after a deployment /v1/health confirmed: needs fails or skips this job when deploy failed, and the output
     # is empty when the run stopped at "Still the tip of main".
