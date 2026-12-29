@@ -20,7 +20,7 @@ from evo_agents.hub.server.security import Principal, RunScope  # noqa: E402
 from evo_agents.kg import settings as kg_settings  # noqa: E402
 from evo_agents.kg.eval.core import HIT_K  # noqa: E402
 from evo_agents.kg.serve.core import TOOLS as serve_tools  # noqa: E402
-from evo_agents.kg.serve.search import MAX_RESULTS  # noqa: E402
+from evo_agents.kg.serve.search import DEFAULTED_LIMIT, MAX_RESULTS  # noqa: E402
 from evo_agents.schema import errors, validate  # noqa: E402
 
 
@@ -64,8 +64,9 @@ def test_the_setting_is_a_search_key_that_needs_no_rebuild():
 
 def test_the_project_limit_fills_a_search_that_names_none_and_yields_to_one_that_does():
     tuning = kg_settings.Tuning(agent_search_limit=7)
-    assert agent_arguments({"query": "x"}, tuning) == {"query": "x", "limit": 7}
+    assert agent_arguments({"query": "x"}, tuning) == {"query": "x", "limit": 7, DEFAULTED_LIMIT: True}
     assert agent_arguments({"query": "x", "limit": 12}, tuning) == {"query": "x", "limit": 12}
+    assert agent_arguments({"query": "x", "limit": 12, DEFAULTED_LIMIT: True}, tuning) == {"query": "x", "limit": 12}
 
 
 def test_the_mcp_search_of_a_run_is_an_agent_search(seen):

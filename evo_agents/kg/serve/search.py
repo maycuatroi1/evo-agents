@@ -32,6 +32,8 @@ SHARED_STATUS = "parsed"
 FULL_LINES = 5
 MAX_RESULTS = 25
 RANKER_LIMIT = 10
+NAMED_ONCE_LIMIT = 3
+DEFAULTED_LIMIT = "defaulted_limit"
 CHAT_KINDS = frozenset({"ChatMessage", "ChatThread"})
 CHAT_LEAD = 3
 SEARCH_REACH = 2000
@@ -212,6 +214,13 @@ def names_step(results: list[dict], query: str) -> bool:
     return bool(results) and results[0]["kind"] == "PlanStep" and same_words(results[0]["name"] or "", query)
 
 
+def named_once(results: list[dict], query: str) -> bool:
+    query = query.strip()
+    if not results or not query or any(c.isspace() for c in query) or results[0]["name"] != query:
+        return False
+    return all(n["name"] != query for n in results[1:])
+
+
 def code_where(numbers: list[int]) -> str | None:
     if not numbers:
         return None
@@ -227,7 +236,20 @@ def entity_names(names: list[str]) -> str:
 class KgSearch(Tool):
     name = "kg_search"
 
-    def run(self, query: str, kinds: list | None = None, limit: int = 10, repo: str | None = None) -> tuple[str, dict]:
+    def prepare(self, args: dict) -> dict:
+        args = dict(args)
+        defaulted = bool(args.pop(DEFAULTED_LIMIT, False))
+        prepared = super().prepare(args)
+        return {**prepared, "defaulted": True} if defaulted else prepared
+
+    def run(
+        self,
+        query: str,
+        kinds: list | None = None,
+        limit: int = 10,
+        repo: str | None = None,
+        defaulted: bool = False,
+    ) -> tuple[str, dict]:
         store = self.store()
         limit = max(1, min(int(limit), MAX_RESULTS))
         kinds = [kinds] if isinstance(kinds, str) else kinds
@@ -274,6 +296,9 @@ class KgSearch(Tool):
             with phase("search"), phase("terms"):
                 results = self._with_terms(store, query, terms, results, reach, repo)
         results = spread_files(results)[:limit]
+        if defaulted and named_once(results, original):
+            limit = min(limit, NAMED_ONCE_LIMIT)
+            results = results[:limit]
         direct = [n for n in results if n["id"] in direct_ids]
         matched = store.matched(
             [n["id"] for n in direct], query, frozenset(n["id"] for n in direct if n["kind"] in SNIPPET_KINDS)

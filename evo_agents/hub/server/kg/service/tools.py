@@ -33,6 +33,7 @@ from evo_agents.hub.server.systems.service import traces as system_traces
 from evo_agents.kg.call_timing import phase
 from evo_agents.kg.graph.scope import DEFAULT_GRAPH
 from evo_agents.kg.pacing import pacing
+from evo_agents.kg.serve.search import DEFAULTED_LIMIT
 from evo_agents.kg.serve.view import ToolError
 from evo_agents.kg.tools import SIGNATURES
 from evo_agents.schema.policy import Label
@@ -101,7 +102,8 @@ async def on_branch(state, project_id: int, arguments) -> tuple[dict, Held | str
 
 
 def agent_arguments(arguments: dict, tuning) -> dict:
-    return arguments if "limit" in arguments else {**arguments, "limit": tuning.agent_search_limit}
+    given = {key: value for key, value in arguments.items() if key != DEFAULTED_LIMIT}
+    return given if "limit" in given else {**given, "limit": tuning.agent_search_limit, DEFAULTED_LIMIT: True}
 
 
 async def tool_result(

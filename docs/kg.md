@@ -445,9 +445,13 @@ writer role or the token of a run of the project, and each write is audited as `
 
 An agent of a run (the hub runtime's `kg_search` and the MCP `kg_search` of a run's token) that names no `limit` gets
 the project's setting `agent_search_limit` results (5 by default, 1 to 25; a search key, so no rebuild); a Curator run
-(`CURATOR_KINDS`, among them `review` and `judge`) gets 10. `evo-agents hub
-kg measure --settings` scores a candidate of it with that limit, so hit@5 and `tokens_per_file` can be compared before
-and after; the CLI and the other evals keep 10. The eval's hit@5 reads the same top 5.
+(`CURATOR_KINDS`, among them `review` and `judge`) gets 10. When that agent limit is the one applied, a one-word
+query that is the exact name of the first result, and of no other result in the list, gets at most 3 results
+(`NAMED_ONCE_LIMIT` in `evo_agents/kg/serve/search.py`). A name that several results hold (several symbols
+`RESULTS`) keeps the whole list, a query of several words is never cut, and a `limit` the caller passes is honoured
+as it is: passing one gets the longer list. `evo-agents hub kg measure --settings` scores a candidate of the setting
+with that limit, passed as a limit, so without the cut to 3; hit@5 and `tokens_per_file` can be compared before and
+after; the CLI and the other evals keep 10. The eval's hit@5 reads the same top 5.
 
 `kg_search`, the seeds of `kg_context` and the search box of the hub's graph pages all go through the search of
 the build's in-RAM snapshot (`SnapshotView.search`: `evo_agents/kg/snapshot/text.py`, `evo_agents/kg/search.py`):
