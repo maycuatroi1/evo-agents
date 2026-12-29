@@ -6351,12 +6351,22 @@ images there with `docker compose up -d --build`; no image of main goes through 
    deploys it;
 2. reads the schema the hub runs from `/v1/health`, fails when this commit does not know it, and runs the platform's
    Postgres backup first when the newest file under `evo_agents/hub/migrations/versions/` is another revision, or
-   when the hub does not answer, since api and worker migrate as they start;
+   when the hub does not answer, since api and worker migrate as they start. It also fails when `disk_free_gb` of
+   `/v1/health` is under 10: a build that fills the drive takes Postgres, and the hub with it, down;
 3. asks the platform to deploy, waits for the deployment to end `done`, then for `/v1/health` to report `status` ok
-   and this commit's schema.
+   and this commit's schema. A deployment that ends in an error is asked for once more.
 4. moves the tag `nightly` to this commit once `/v1/health` confirmed it: its job `nightly` calls
    `.github/workflows/nightly.yml` with the commit, writes the tag with the repository's token, and holds no secret of
    `production`. The hub reads the tag every minute, so idle workers follow the deployment. A run that stopped at step 1, or failed, leaves `nightly` where it is.
+
+No service waits for the api to be healthy (`depends_on` with `service_started`). Compose stops the old containers
+first, so a wait that fails leaves the new ones created and never started, and `restart: unless-stopped` restarts only a
+container that ran. Started beside an api that is down, each one restarts until Postgres and the api are back.
+
+`.github/workflows/hub-health.yml` reads `/v1/health` from GitHub every 30 minutes, since a hub that is down tells
+nobody. Its run fails when the status is not ok for about 8 minutes, or when `disk_free_gb` is under 15; GitHub mails
+a failed scheduled run to whoever last changed the schedule, if their notification settings allow it. It reads the
+repository variable `EVO_HUB_URL` and is skipped without it.
 
 The environment `production` of the repository, open to main only, holds the secret `DOKPLOY_API_KEY` and the
 variables `DOKPLOY_URL`, `DOKPLOY_COMPOSE_ID`, `DOKPLOY_BACKUP_ID` and `EVO_HUB_URL`. A run of the workflow by hand

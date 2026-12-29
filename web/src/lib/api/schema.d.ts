@@ -11632,6 +11632,9 @@ export interface paths {
         /**
          * Cron Hook Delivery
          * @description A signed delivery fires the job as run now does; every bad, stale or replayed delivery gets the same 401.
+         *
+         *     It is signed with the X-Evo-* headers or, when it sends no X-Evo-Signature, as GitHub signs its webhooks; a
+         *     GitHub ping is checked the same way and answered 204 with no fire.
          */
         post: operations["cron_hook_delivery_v1_hooks_cron__hook_id__post"];
         delete?: never;
@@ -30145,6 +30148,11 @@ export interface components {
              * @description when the newest pass of the reaper (job hub.recover_runs) that succeeded ended; older than 5 minutes fails the status as reaper
              */
             reaper_last_pass_at?: string | null;
+            /**
+             * Disk Free Gb
+             * @description GiB free on the drive of the api's data directory, the host's own where the hub runs in containers; null when it was not read. Fails nothing
+             */
+            disk_free_gb?: number | null;
             /**
              * Commit
              * @description the commit the hub's image was built from, when its build passed EVO_HUB_COMMIT
@@ -103333,6 +103341,12 @@ export interface operations {
                 "X-Evo-Delivery"?: string | null;
                 /** @description sha256=<hex HMAC-SHA256 of timestamp.body> */
                 "X-Evo-Signature"?: string | null;
+                /** @description GitHub's event name: a ping fires nothing */
+                "X-GitHub-Event"?: string | null;
+                /** @description GitHub's id of the delivery, without X-Evo-* */
+                "X-GitHub-Delivery"?: string | null;
+                /** @description GitHub's sha256=<hex HMAC-SHA256 of body>, without X-Evo-* */
+                "X-Hub-Signature-256"?: string | null;
             };
             path: {
                 /** @description the webhook's id, as turning it on gave it */
@@ -103350,6 +103364,13 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["CronHookFired"];
                 };
+            };
+            /** @description a GitHub ping: verified and its id kept, it fires nothing */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Unauthorized */
             401: {

@@ -56,6 +56,11 @@ class Health(BaseModel):
         description="when the newest pass of the reaper (job hub.recover_runs) that succeeded ended; older than 5 "
         "minutes fails the status as reaper",
     )
+    disk_free_gb: float | None = Field(
+        default=None,
+        description="GiB free on the drive of the api's data directory, the host's own where the hub runs in containers; "
+        "null when it was not read. Fails nothing",
+    )
     commit: str | None = Field(
         default=None, description="the commit the hub's image was built from, when its build passed EVO_HUB_COMMIT"
     )

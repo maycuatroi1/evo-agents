@@ -160377,6 +160377,18 @@
               "title": "Reaper Last Pass At",
               "description": "when the newest pass of the reaper (job hub.recover_runs) that succeeded ended; older than 5 minutes fails the status as reaper"
             },
+            "disk_free_gb": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Disk Free Gb",
+              "description": "GiB free on the drive of the api's data directory, the host's own where the hub runs in containers; null when it was not read. Fails nothing"
+            },
             "commit": {
               "anyOf": [
                 {

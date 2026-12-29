@@ -1,0 +1,49 @@
+name: hub-health
+
+# Asks the hub's /v1/health from outside the server, every 30 minutes: the hub cannot tell that it is down itself. The
+# run fails, and GitHub tells whoever last changed the schedule, when the status is not ok for about 8 minutes, longer
+# than a deploy takes, or when the drive is about to be too full for the next deploy (MIN_FREE_GB of deploy.yml).
+#
+# The repository variable EVO_HUB_URL names the hub; without it the job is skipped.
+
+on:
+  schedule:
+    - cron: "7,37 * * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: hub-health
+  cancel-in-progress: true
+
+jobs:
+  health:
+    if: vars.EVO_HUB_URL != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      HUB_URL: ${{ vars.EVO_HUB_URL }}
+      LOW_FREE_GB: 15
+    steps:
+      - name: Health
+        run: |
+          status="" health=""
+          for try in 1 2 3 4; do
+            [ "$try" -eq 1 ] || sleep 150
+            health=$(curl -sS --max-time 30 "$HUB_URL/v1/health" || true)
+            status=$(jq -r '.status // empty' <<<"$health" 2>/dev/null || true)
+            echo "try $try: ${status:-no answer}"
+            [ "$status" = ok ] && break
+          done
+          if [ "$status" != ok ]; then
+            failed=$(jq -r '.failed // [] | join(", ")' <<<"$health" 2>/dev/null || true)
+            echo "::error::the hub is ${status:-not answering}; failed: ${failed:-unknown}"
+            exit 1
+          fi
+          free=$(jq -r '.disk_free_gb // empty' <<<"$health")
+          echo "the hub's drive has ${free:-an unknown number of} GiB free"
+          if [ -n "$free" ] && jq -en --argjson free "$free" --argjson low "$LOW_FREE_GB" '$free < $low' >/dev/null; then
+            echo "::error::the hub's drive has $free GiB free, under $LOW_FREE_GB"
+            exit 1
+          fi

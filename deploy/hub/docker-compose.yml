@@ -210,9 +210,12 @@ services:
       disable: true
     # The worker gives running jobs 25 s after SIGTERM before aborting them.
     stop_grace_period: 40s
+    # Never service_healthy: compose has already stopped the old containers when it waits, and an api that is late or
+    # restarting would leave these created and never started, where the restart policy does not reach. The worker
+    # migrates under the same lock as the api, and the plugins service asks the api again until it answers.
     depends_on:
       api:
-        condition: service_healthy
+        condition: service_started
 
   # Knowledge graph builds, the queue kg alone (evo_agents.hub.jobs.KG_QUEUE): a long build never holds back the merge
   # queue, notifications or schedules of the worker above, and the replicas (EVO_HUB_WORKER_KG_REPLICAS, default two)
@@ -254,7 +257,7 @@ services:
     stop_grace_period: 40s
     depends_on:
       api:
-        condition: service_healthy
+        condition: service_started
 
   # The backends of isolated plugins run here, not in api or worker (docs/plugins.md). This service gets none of the
   # hub's variables (no *hub-environment): no DSN, no EVO_HUB_SECRETS_KEY, no blob store keys. It takes only the shared
@@ -308,7 +311,7 @@ services:
     stop_grace_period: 15s
     depends_on:
       api:
-        condition: service_healthy
+        condition: service_started
 
   # The model gateway, OmniRoute pinned by digest (docs/hub.md, section Model gateway; the version is GATEWAY_VERSION of
   # evo_agents/hub/model/catalog.py). Only the api and the worker call it: it publishes no port, has no domain, and is on
@@ -483,7 +486,7 @@ services:
     stop_grace_period: 30s
     depends_on:
       api:
-        condition: service_healthy
+        condition: service_started
       rabbitmq:
         condition: service_healthy
 
