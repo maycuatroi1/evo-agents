@@ -44,6 +44,9 @@
         "required": [
           "query"
         ]
+      },
+      "_meta": {
+        "anthropic/alwaysLoad": true
       }
     },
     {
@@ -88,6 +91,9 @@
             "description": "also show nodes and edges a decision deprecated"
           }
         }
+      },
+      "_meta": {
+        "anthropic/alwaysLoad": true
       }
     },
     {
