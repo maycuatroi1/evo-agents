@@ -75,6 +75,28 @@ describe("unrecorded slot", () => {
   });
 });
 
+describe.each(["en", "vi"] as const)("inbound webhook in %s", (locale) => {
+  const messages = (locale === "en" ? en : vi_).cron.fires;
+  const base = { kind: "agent", agent: "lumen-pm", owner: "ana", paused: false, next_fire_at: null, cost_24h_usd: 0, cron: "0 * * * *", timezone: "UTC" };
+
+  it.each([
+    [{ hook: true }, messages.hookOn],
+    [{ hook: false }, messages.hookOff],
+    [{}, messages.hookUnknown],
+    [{ hook: true, paused: true, paused_reason: "holiday" }, messages.hookOn],
+  ])("agent job %j reads %s", (extra, text) => {
+    wrap(locale, <JobFacts job={{ ...base, ...extra } as unknown as CronJob} />);
+    expect(screen.getByTestId("cron-sheet-hook").textContent).toContain(text);
+    expect(screen.getByText(messages.hook)).toBeInTheDocument();
+    if ("paused" in extra) expect(screen.getByText("holiday")).toBeInTheDocument();
+  });
+
+  it.each(["command", "plan"])("%s job shows no webhook fact", (kind) => {
+    wrap(locale, <JobFacts job={{ ...base, kind, hook: true } as unknown as CronJob} />);
+    expect(screen.queryByTestId("cron-sheet-hook")).toBeNull();
+  });
+});
+
 describe("cron cost wording", () => {
   it("column and detail name the scope in both languages", () => {
     expect(en.cron.list.columns.cost).toMatch(/direct run/i);

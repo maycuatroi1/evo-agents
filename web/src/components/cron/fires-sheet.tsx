@@ -115,6 +115,11 @@ export function JobFacts({ job }: { job: CronJob }) {
           "-"
         )}
       </Fact>
+      {job.kind === "agent" ? (
+        <Fact label={t("hook")} testId="cron-sheet-hook">
+          {typeof job.hook === "boolean" ? (job.hook ? t("hookOn") : t("hookOff")) : t("hookUnknown")}
+        </Fact>
+      ) : null}
       {job.unrecorded_slot?.state === "unrecorded" && job.unrecorded_slot.slot ? (
         <Fact label={t("unrecorded")} testId="cron-sheet-unrecorded">
           <span className="flex flex-col gap-0.5">

@@ -321,3 +321,24 @@ def test_show_prints_the_unrecorded_minute_only_when_there_is_one(unrecorded, pr
         held["unrecorded_slot"] = unrecorded
     lines = "\n".join(job_lines(held))
     assert ("no fire recorded" in lines) is printed
+
+
+@pytest.mark.parametrize(
+    ("kind", "extra", "line"),
+    [
+        ("agent", {"hook": True}, "  inbound webhook: on"),
+        ("agent", {"hook": False}, "  inbound webhook: off"),
+        ("agent", {}, "  inbound webhook: unknown"),
+        ("agent", {"hook": True, "paused": True, "paused_at": "2026-12-26T09:00:00Z"}, "  inbound webhook: on"),
+        ("command", {"hook": True, "command": "make", "repo": "northwind", "timeout_minutes": 10}, None),
+        ("plan", {"hook": True, "plan": "release"}, None),
+    ],
+)
+def test_show_says_whether_an_agent_jobs_inbound_webhook_is_on(kind, extra, line):
+    from evo_agents.hub.cli.cron import job_lines
+    from tests.hub.test_cron_jobs import kind_job
+
+    lines = job_lines(kind_job(kind, cost_24h_usd=0.0, **extra))
+    assert (line in lines) is (line is not None)
+    assert any(item.strip().startswith("paused") for item in lines) is bool(extra.get("paused"))
+    assert any("inbound webhook" in item for item in lines) is (kind == "agent")
