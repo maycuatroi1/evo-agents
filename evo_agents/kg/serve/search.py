@@ -47,7 +47,8 @@ UNCOVERED_SHOWN = 5
 ENTITY_NAMES_SHOWN = 3
 BARE_REF = re.compile(r"(|  -> )\[([^\]]+)\]")
 NOT_IN_LEAF = frozenset("/:#{},")
-LEADING_REF = re.compile(r"(|  -> )\[([^\]]+)\](.*)")
+LEADING_REF = re.compile(r"(|  -> |  )\[([^\]]+)\](.*)")
+IN_FILE = ("::", "#")
 BRACED_REF = re.compile(r"(|  -> )\[([^\]{}]*[:/])\{([^\]{}]+)\}\]")
 SENT_TIME = re.compile(r"(\d{4}-\d\d-\d\d)T\d\d:\d\d(?::\d\d(?:\.\d+)?)?Z")
 
@@ -142,17 +143,19 @@ def stemmed(lines: list[str]) -> list[str]:
     for line in lines:
         found = LEADING_REF.fullmatch(line)
         if found is None:
-            before = None
             out.append(line)
             continue
         mark, ref, rest = found.groups()
+        if ref.startswith(IN_FILE):
+            out.append(line)
+            continue
         stem = file_part(ref).rpartition(":")[0]
         if not stem or stem.endswith(":"):
             before = None
             out.append(line)
             continue
-        out.append(f"{mark}[{ref[len(stem) :]}]{rest}" if before == (mark, stem) else line)
-        before = (mark, stem)
+        out.append(f"{mark}[{ref[len(stem) :]}]{rest}" if before == stem else line)
+        before = stem
     return out
 
 
@@ -162,15 +165,17 @@ def unstemmed(lines: list[str]) -> list[str]:
     for line in lines:
         found = LEADING_REF.fullmatch(line)
         if found is None:
-            before = None
             out.append(line)
             continue
         mark, ref, rest = found.groups()
-        if ref.startswith(":") and before is not None and before[0] == mark:
-            ref = before[1] + ref
+        if ref.startswith(IN_FILE):
+            out.append(line)
+            continue
+        if ref.startswith(":") and before is not None:
+            ref = before + ref
             line = f"{mark}[{ref}]{rest}"
         stem = file_part(ref).rpartition(":")[0]
-        before = None if not stem or stem.endswith(":") else (mark, stem)
+        before = None if not stem or stem.endswith(":") else stem
         out.append(line)
     return out
 
