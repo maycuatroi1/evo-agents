@@ -1160,8 +1160,10 @@ that run (200; a new run answers 201). `--status` (or `GET`) lists the runs with
    stays an open pull request and goes into the report.
 4. **Apply and rebuild.** The fixes of the review queue become decisions through `POST /v1/kg/{project}/review/apply`
    (origin `kg-optimize`, the review run), and a build is queued.
-5. **Measure again and hand over.** Once a newer build succeeded (or 6 hours passed), the holdout is asked again. The
-   loop undoes nothing and changes no mode. A hit@5 lower than before by more than the eval's noise (two standard
+5. **Measure again and hand over.** Once a newer build succeeded (or 6 hours passed), the holdout is asked again. When
+   the graph measured is older than the newest build requested since the review run, a note names the build measured
+   and that newest build with its state (queued, running or failed), or says no build was requested. The loop undoes
+   nothing and changes no mode. A hit@5 lower than before by more than the eval's noise (two standard
    errors over the questions asked, at least one point), or tokens per hit higher by more than the same share (at least
    5%), is listed as a regression. The run ends `done` with a `handover` in its body: the figures before and after, the
    regressions, the asked weight now and before, the semantic advice, the decisions and the pull requests. The next
