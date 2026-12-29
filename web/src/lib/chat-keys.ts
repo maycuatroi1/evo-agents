@@ -15,6 +15,7 @@ export const chatKeys = {
   list: ["chats", "list"] as const,
   one: (id: number) => ["chats", "one", id] as const,
   page: (id: number) => ["chats", "one", id, "page"] as const,
+  waits: (id: number, root: number) => ["chats", "one", id, "waits", root] as const,
   people: (agents: readonly string[]) => ["chats", "people", ...agents] as const,
   agents: ["chats", "home-agents"] as const,
 };

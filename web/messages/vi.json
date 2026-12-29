@@ -5404,7 +5404,34 @@
       "empty": "Chưa ai trả lời.",
       "latest": "Tới tin mới nhất",
       "composerLabel": "Trả lời trong thread",
-      "placeholder": "Trả lời trong thread"
+      "placeholder": "Trả lời trong thread",
+      "waits": {
+        "title": "Đang chờ",
+        "region": "Việc các agent của thread này đang chờ",
+        "state": {
+          "waiting": "Đang chờ",
+          "done": "Đã xong",
+          "failed": "Lỗi",
+          "expired": "Hết hạn",
+          "stopped": "Đã dừng"
+        },
+        "kind": {
+          "workflow_run": "Workflow run",
+          "pull_request": "Pull request",
+          "plan_step": "Bước plan",
+          "task": "Task",
+          "network": "Mạng",
+          "time": "Hẹn giờ",
+          "event": "Sự kiện"
+        },
+        "workflowRun": "run {id}",
+        "pull": "#{number}",
+        "jobs": "{done}/{total} job",
+        "since": "Từ {time}",
+        "until": "hạn {time}",
+        "ended": "xong {time}",
+        "open": "Mở {name} trên GitHub"
+      }
     },
     "members": {
       "title": "Thành viên",
