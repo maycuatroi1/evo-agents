@@ -395,7 +395,7 @@ def test_impact_reads_changed_lines_from_a_diff():
         "diff --git a/img.png b/img.png\nBinary files a/img.png and b/img.png differ\n"
         "--- a/gone.py\n+++ /dev/null\n@@ -1,2 +0,0 @@\n-a\n-b\n"
     )
-    assert diff_lines(diff) == {"q.sql": {3, 4}, "img.png": set(), "gone.py": {1, 2}}
+    assert diff_lines(diff).lines == {"q.sql": {3, 4}, "img.png": set(), "gone.py": {1, 2}}
 
 
 def test_impact_follows_no_proposed_edge(tmp_path, kg_env):

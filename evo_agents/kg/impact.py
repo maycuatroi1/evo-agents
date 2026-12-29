@@ -55,21 +55,108 @@ def coverage_line(row: dict) -> str:
     return f"coverage of {row['language']} seeds: " + "; ".join(parts)
 
 
-def _diff_path(header: str, prefix: str) -> str | None:
-    path = header.split("\t", 1)[0].strip()
-    if len(path) > 1 and path[0] == path[-1] == '"':
-        path = path[1:-1]
-    if path == "/dev/null":
+GIT_ESCAPES = {"a": 7, "b": 8, "t": 9, "n": 10, "v": 11, "f": 12, "r": 13, '"': 34, "\\": 92}
+
+
+@dataclass(frozen=True)
+class Undecodable:
+    text: str
+
+
+@dataclass
+class ChangedFiles:
+    lines: dict[str, set[int]] = field(default_factory=dict)
+    undecodable: list[str] = field(default_factory=list)
+
+    def note(self, bad: Undecodable) -> None:
+        if bad.text not in self.undecodable:
+            self.undecodable.append(bad.text)
+
+
+def _closing_quote(text: str) -> int:
+    i = 1
+    while i < len(text):
+        if text[i] == "\\":
+            i += 2
+        elif text[i] == '"':
+            return i
+        else:
+            i += 1
+    return -1
+
+
+def _unquote(inner: str) -> str | None:
+    out = bytearray()
+    i = 0
+    while i < len(inner):
+        c = inner[i]
+        if c != "\\":
+            try:
+                out += c.encode()
+            except UnicodeEncodeError:
+                return None
+            i += 1
+            continue
+        nxt = inner[i + 1 : i + 2]
+        if nxt in GIT_ESCAPES:
+            out.append(GIT_ESCAPES[nxt])
+            i += 2
+        elif re.fullmatch(r"[0-3][0-7][0-7]", inner[i + 1 : i + 4]):
+            out.append(int(inner[i + 1 : i + 4], 8))
+            i += 4
+        else:
+            return None
+    try:
+        return out.decode()
+    except UnicodeDecodeError:
         return None
+
+
+def _git_path(text: str, prefix: str) -> str | Undecodable | None:
+    if text.startswith('"'):
+        end = _closing_quote(text)
+        inner = text[1:end] if end > 0 else text[1:]
+        shown = inner[len(prefix) :] if inner.startswith(prefix) else inner
+        path = _unquote(inner) if end > 0 else None
+        if path is None:
+            return Undecodable(f'"{shown}"' if end > 0 else f'"{shown}')
+    else:
+        path, tab, _ = text.partition("\t")
+        if not tab:
+            path = path.rstrip(" ")
+        if path == "/dev/null":
+            return None
     return path[len(prefix) :] if path.startswith(prefix) else path
 
 
-def diff_lines(diff: str) -> dict[str, set[int]]:
-    files: dict[str, set[int]] = {}
-    old_path = None
+def _header_path(rest: str) -> str | Undecodable | None:
+    if rest.startswith('"'):
+        end = _closing_quote(rest)
+        return _git_path(rest[end + 2 :], "b/") if end > 0 else _git_path(rest, "b/")
+    if '"' in rest:
+        return _git_path(rest[rest.index('"') :], "b/")
+    half = (len(rest) - 5) // 2
+    if rest.startswith("a/") and len(rest) == 2 * half + 5 and rest[2 : half + 2] == rest[half + 5 :]:
+        return rest[half + 5 :]
+    return rest[rest.rfind(" b/") + 3 :] if " b/" in rest else None
+
+
+def diff_lines(diff: str) -> ChangedFiles:
+    found = ChangedFiles()
+    files = found.lines
+    old_path: str | Undecodable | None = None
+    header: str | Undecodable | None = None
     current: set[int] | None = None
+    in_header = False
     old = new = old_left = new_left = 0
-    for raw in diff.splitlines():
+
+    def keep_header() -> None:
+        if isinstance(header, Undecodable):
+            found.note(header)
+        elif header:
+            files.setdefault(header, set())
+
+    for raw in diff.split("\n"):
         if current is not None and (old_left > 0 or new_left > 0):
             tag = raw[:1]
             if tag == "-":
@@ -81,21 +168,30 @@ def diff_lines(diff: str) -> dict[str, set[int]]:
             elif tag != "\\":
                 old, new, old_left, new_left = old + 1, new + 1, old_left - 1, new_left - 1
             continue
-        if raw.startswith("diff --git "):
-            rest = raw[len("diff --git ") :]
-            current, old_path = None, None
-            if " b/" in rest:
-                files.setdefault(rest[rest.rfind(" b/") + 3 :], set())
-        elif raw.startswith("--- "):
-            old_path = _diff_path(raw[4:], "a/")
-        elif raw.startswith("+++ "):
-            path = _diff_path(raw[4:], "b/") or old_path
-            current = files.setdefault(path, set()) if path else None
-        elif current is not None and (m := _HUNK.match(raw)):
+        line = raw.removesuffix("\r")
+        if line.startswith("diff --git "):
+            keep_header()
+            current, old_path, in_header = None, None, True
+            header = _header_path(line[len("diff --git ") :])
+        elif in_header and line.startswith(("rename to ", "copy to ")):
+            header = _git_path(line.partition(" to ")[2], "")
+        elif line.startswith("--- "):
+            old_path, in_header = _git_path(line[4:], "a/"), False
+        elif line.startswith("+++ "):
+            path = _git_path(line[4:], "b/") or old_path
+            if header != path:
+                keep_header()
+            header, current, in_header = None, None, False
+            if isinstance(path, Undecodable):
+                found.note(path)
+            elif path:
+                current = files.setdefault(path, set())
+        elif current is not None and (m := _HUNK.match(line)):
             old, new = int(m[1]), int(m[3])
             old_left = int(m[2]) if m[2] is not None else 1
             new_left = int(m[4]) if m[4] is not None else 1
-    return files
+    keep_header()
+    return found
 
 
 def path_candidates(path: str, files: list[dict]) -> list[dict]:
