@@ -6369,6 +6369,8 @@ images there with `docker compose up -d --build`; no image of main goes through 
    `/v1/health` is under 10: a build that fills the drive takes Postgres, and the hub with it, down;
 3. asks the platform to deploy, waits for the deployment to end `done`, then for `/v1/health` to report `status` ok
    and this commit's schema. A deployment that ends in an error is asked for once more.
+   Whatever the outcome, it then has the platform drop Docker's build cache, about 4 GB a build, so the next build
+   starts without one;
 4. moves the tag `nightly` to this commit once `/v1/health` confirmed it: its job `nightly` calls
    `.github/workflows/nightly.yml` with the commit, writes the tag with the repository's token, and holds no secret of
    `production`. The hub reads the tag every minute, so idle workers follow the deployment. A run that stopped at step 1, or failed, leaves `nightly` where it is.
