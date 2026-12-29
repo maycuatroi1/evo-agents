@@ -424,3 +424,24 @@ def test_the_runs_that_led_to_no_merged_pull_request_are_counted_apart_once(busy
     assert (merged["runs"], merged["cost_usd"], merged["cost_per_pr"]) == (2, 0.9, 0.9)
     assert unattributed == {"runs": 3, "priced_runs": 2, "cost_usd": 0.65, "share": round(0.65 / 1.55, 4)}
     assert round(merged["cost_usd"] + unattributed["cost_usd"], 4) == 1.55
+
+
+def test_the_harness_counts_the_tool_output_of_a_worker_run_a_digest_alone_names(busy):
+    tools = [
+        {"gen_ai.tool.name": "Bash", "calls": 2, "output_chars": 6000},
+        {"gen_ai.tool.name": MCP_TOOL, "calls": 1, "output_chars": 2000},
+    ]
+    ended_run(busy, SHIPPED, {"total_cost_usd": 0.2}, {"tools": tools, "hooks": []})
+    twin = ended_run(busy, SHIPPED, {"total_cost_usd": 0.1}, {"tools": tools, "hooks": []})
+    f = tables.session_facets
+    sql(busy.db, f.update().where(f.c.kind == "run", f.c.run_id == twin).values(session_id=HEAVY))
+    held_review(busy)
+    ((figures,),) = sql(busy.db, select(tables.curator_figures.c.figures))
+    harness = figures["harness"]
+    assert harness["sessions"] == 2
+    sources = {entry["source"]: entry for entry in harness["sources"]}
+    assert sources["mcp_output"]["chars"] == 4000 and sources["tool_output"]["chars"] == 16_000
+    assert harness["output"]["runs"] == 1 and harness["output"]["sessions"] == 2, "the run of a held session is out"
+    assert harness["output"]["tool_output"]["chars"] == 22_000 and harness["output"]["mcp_output"]["chars"] == 6000
+    bash = next(entry for entry in harness["tool_output"] if entry["tool"] == "Bash")
+    assert (bash["chars"], bash["sessions"], bash["runs"]) == (22_000, 2, 1)

@@ -43,7 +43,7 @@ async def _runs(conn: AsyncConnection, ended: tuple) -> list[Item]:
     own = _own_spend(tokens=True)
     parts = [f.c.body[name].label(name) for name in RUN_PARTS]
     rows = await conn.execute(
-        select(r.c.id, r.c.kind, r.c.plan_id, r.c.usage, own, *parts)
+        select(r.c.id, r.c.kind, r.c.plan_id, r.c.usage, f.c.session_id, own, *parts)
         .select_from(
             r.outerjoin(f, (f.c.run_id == r.c.id) & (f.c.kind == "run")).outerjoin(own, own.c.run_id == r.c.id)
         )
@@ -59,6 +59,7 @@ async def _runs(conn: AsyncConnection, ended: tuple) -> list[Item]:
             plan_id=row.plan_id,
             usage=row.usage if isinstance(row.usage, dict) else _spent_usage(row),
             own_usd=None if row.own_usd is None else float(row.own_usd),
+            session=row.session_id,
         )
         for row in rows
     ]
@@ -186,4 +187,4 @@ async def figures(
     merged, unattributed = await _merged(conn, access.project_id, plans, since, until)
     found = runtime_metrics.runtime(items, runs, merged, unattributed)
     repos = await _repos(conn, access.project_id)
-    return found, runtime_metrics.harness(items, repos, await _spool(conn, access, since, until))
+    return found, runtime_metrics.harness(items, repos, await _spool(conn, access, since, until), runs)
