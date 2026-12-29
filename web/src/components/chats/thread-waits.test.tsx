@@ -55,31 +55,36 @@ describe("ThreadWaits", () => {
     expect(screen.queryByTestId("thread-waits")).toBeNull();
   });
 
-  it("lists each wait with its reason, state, link to GitHub and the jobs done", async () => {
+  it("pins only the first wait the hub serves, with its reason, state, link to GitHub and the jobs done", async () => {
     show([
       wait({ repo: "maycuatroi1/evo-agents", run_number: 77, url: "https://github.com/maycuatroi1/evo-agents/actions/runs/77", jobs_done: 2, jobs_total: 5 }),
       wait({ decision_id: 2, kind: "pull_request", reason: "Checks of the PR", repo: "maycuatroi1/evo-agents", number: 41, url: "https://github.com/maycuatroi1/evo-agents/pull/41", state: "failed", ended_at: "2026-12-29T08:30:00Z" }),
     ]);
     const items = await screen.findAllByTestId("thread-wait");
-    expect(items).toHaveLength(2);
+    expect(items).toHaveLength(1);
     expect(items[0]).toHaveAttribute("data-state", "waiting");
     expect(within(items[0]).getByTestId("thread-wait-state")).toHaveTextContent("Đang chờ");
     expect(items[0]).toHaveTextContent("Deploy of the hub");
     expect(items[0]).toHaveTextContent("2/5 job");
     expect(within(items[0]).getByTestId("thread-wait-link")).toHaveAttribute("href", "https://github.com/maycuatroi1/evo-agents/actions/runs/77");
-    expect(within(items[1]).getByTestId("thread-wait-state")).toHaveTextContent("Lỗi");
-    expect(within(items[1]).getByTestId("thread-wait-link")).toHaveAttribute("href", "https://github.com/maycuatroi1/evo-agents/pull/41");
-    expect(items[1]).toHaveTextContent("xong");
+    expect(screen.queryByText("Checks of the PR")).toBeNull();
   });
 
-  it("names each settled state and leaves the job count out when the hub has not read the run", async () => {
-    show([
-      wait({ decision_id: 3, state: "done", ended_at: "2026-12-29T08:10:00Z" }),
-      wait({ decision_id: 4, state: "expired", ended_at: "2026-12-29T09:00:00Z" }),
-      wait({ decision_id: 5, state: "stopped", ended_at: "2026-12-29T08:20:00Z" }),
-    ]);
-    const states = await screen.findAllByTestId("thread-wait-state");
-    expect(states.map((node) => node.textContent)).toEqual(["Đã xong", "Hết hạn", "Đã dừng"]);
+  it("names a failed wait with its PR link and end time", async () => {
+    show([wait({ decision_id: 2, kind: "pull_request", reason: "Checks of the PR", repo: "maycuatroi1/evo-agents", number: 41, url: "https://github.com/maycuatroi1/evo-agents/pull/41", state: "failed", ended_at: "2026-12-29T08:30:00Z" })]);
+    const item = await screen.findByTestId("thread-wait");
+    expect(within(item).getByTestId("thread-wait-state")).toHaveTextContent("Lỗi");
+    expect(within(item).getByTestId("thread-wait-link")).toHaveAttribute("href", "https://github.com/maycuatroi1/evo-agents/pull/41");
+    expect(item).toHaveTextContent("xong");
+  });
+
+  it.each([
+    ["done", "Đã xong"],
+    ["expired", "Hết hạn"],
+    ["stopped", "Đã dừng"],
+  ] as const)("names the settled state %s and leaves the job count out when the hub has not read the run", async (state, label) => {
+    show([wait({ decision_id: 3, state, ended_at: "2026-12-29T08:10:00Z" })]);
+    expect(await screen.findByTestId("thread-wait-state")).toHaveTextContent(label);
     expect(screen.queryByText(/job/)).toBeNull();
   });
 });

@@ -30,14 +30,13 @@ export function ThreadWaits({ chatId, root, lastSeq }: { chatId: number; root: n
   useEffect(() => {
     void refetch();
   }, [lastSeq, refetch]);
-  if (!data?.length) return null;
+  const latest = data?.[0];
+  if (!latest) return null;
   return (
-    <section aria-label={t("region")} className="flex max-h-[40%] min-w-0 flex-col gap-1.5 overflow-y-auto border-b bg-muted/40 px-4 py-2.5" data-testid="thread-waits">
+    <section aria-label={t("region")} className="flex min-w-0 flex-col gap-1.5 border-b bg-muted/40 px-4 py-2.5" data-testid="thread-waits">
       <h3 className="text-xs font-medium text-fg-subtle">{t("title")}</h3>
       <ul className="flex flex-col gap-2">
-        {data.map((wait) => (
-          <WaitItem key={wait.decision_id} wait={wait} />
-        ))}
+        <WaitItem key={latest.decision_id} wait={latest} />
       </ul>
     </section>
   );
