@@ -92,6 +92,43 @@ def test_brief_due_from_brief_at_for_three_hours_of_the_local_day():
     assert curator.brief_due(datetime(2026, 10, 9, 0, 0), "00:00")
 
 
+def test_a_brief_is_late_after_its_three_hours_until_the_local_day_ends():
+    at = datetime(2026, 10, 9, 6, 30)
+    assert not curator.brief_late(at + timedelta(hours=2, minutes=59), "06:30")
+    assert curator.brief_late(at + timedelta(hours=3), "06:30") and curator.brief_late(
+        datetime(2026, 10, 9, 23, 59), "06:30"
+    )
+    assert not curator.brief_late(datetime(2026, 10, 10, 0, 0), "06:30")
+
+
+def test_missed_days_are_those_between_the_last_brief_and_today_at_most_a_week():
+    assert curator.missed_days(None, THE_DAY) == [] and curator.missed_days(THE_DAY - timedelta(days=1), THE_DAY) == []
+    assert curator.missed_days(date(2026, 10, 6), THE_DAY) == [date(2026, 10, 7), date(2026, 10, 8)]
+    assert len(curator.missed_days(date(2026, 9, 1), THE_DAY)) == curator.MAX_MISSED_BRIEFS
+
+
+def test_a_brief_the_hub_missed_at_its_hour_goes_out_late_that_day_and_a_missed_day_is_named(night, hub_db):  # noqa: F811
+    client, headers = night.client, night.headers
+    written(client, headers["owner"], charter_body())
+    assert briefed(client, BRIEF + timedelta(hours=3)) == {"not_due": 1}
+    assert briefed(client, BRIEF) == {"brief": 1}
+
+    back = BRIEF + timedelta(days=1, hours=10)
+    assert briefed(client, back) == {"brief": 1}
+    assert briefed(client, back + MINUTE) == {"not_due": 1}
+    late = briefs_of(client, headers["owner"])[0]
+    assert late["title"].endswith(", sent late") and late["details"]["late"] is True
+    assert "This brief is late: it was due at 06:30, and the hub sent none then." in late["body"]
+    assert body_of(hub_db, THE_DAY + timedelta(days=1))["late"] == {"due_at": "06:30"}
+    assert "missed" not in late["details"]
+
+    assert briefed(client, BRIEF + timedelta(days=3)) == {"brief": 1}
+    named = briefs_of(client, headers["owner"])[0]
+    assert named["details"]["missed"] == ["2026-10-11"] and "late" not in named["details"]
+    assert named["title"].endswith(", 1 day with no brief")
+    assert "No brief went out on 2026-10-11." in named["body"]
+
+
 def test_the_brief_goes_out_at_brief_at_in_the_charters_time_zone_once_a_day(night, hub_db):  # noqa: F811
     client, headers = night.client, night.headers
     written(client, headers["owner"], charter_body())

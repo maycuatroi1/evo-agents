@@ -1187,7 +1187,12 @@ its budget, its review run, merges into a default branch, runs waiting for appro
 planned with why each waits, decisions and proposals waiting, the proposals the project's agent answered in the 24
 hours before the brief, with its note and chat run, the pull requests it merged, and the last heartbeat of the worker
 on duty (`curator_briefs`,
-schema 0015). For a project whose Loop is on (plan loop-engine), it has the Loop's part too: the
+schema 0015). The job `curator.brief` sends it within three hours of `brief_at`; when the hub did not run then (down,
+or deploying), a project that has had a brief before gets that day's brief late, as soon as the job runs again that
+local day, with the title ending in `, sent late` and a line saying when it was due (`late`), and a brief that
+follows days with no brief names them, at most the last 7 (`missed`, and `, N days with no brief` in the title), so
+a day the hub missed is reported instead of passing in silence. The night shift catches up by itself: under `pacing`
+its first minute back queues the period's review and history runs, as on any minute of the period. For a project whose Loop is on (plan loop-engine), it has the Loop's part too: the
 runs the Loop handed out and the work items it finished in the 24 hours before the brief, and those waiting for a
 person by reason, with a link to the decision board (`docs/hub.md`, "The decision board"); a project whose Loop is off
 has none, and a project whose Loop is on with no brief of the Curator gets that part alone as the notice `loop_brief`
