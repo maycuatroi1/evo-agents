@@ -17,6 +17,15 @@ const api = vi.hoisted(() => ({ chats: [] as unknown[] }));
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }), usePathname: () => "/", useParams: () => ({}) }));
 vi.mock("@/components/ui/sidebar", () => ({ useSidebar: () => ({ setOpenMobile: vi.fn() }) }));
+vi.mock("./new-chat-dialog", () => ({
+  NewChatDialog: ({ defaultAgents, onCreated }: { defaultAgents?: string[]; onCreated: (chat: { id: number }) => void }) => (
+    <div data-testid="new-chat-dialog" data-agents={(defaultAgents ?? []).join(",")}>
+      <button type="button" onClick={() => onCreated({ id: 77 })}>
+        create
+      </button>
+    </div>
+  ),
+}));
 vi.mock("./agent-picker", () => ({ AgentPicker: () => null }));
 vi.mock("@/components/status/liveness", () => ({ useRunLiveness: () => null }));
 vi.mock("@/lib/api/browser", () => ({
@@ -53,12 +62,12 @@ function group(id: number): Summary {
   } as Summary;
 }
 
-function setup(count: number) {
+function setup(count: number, onOpen = vi.fn(), onNewTask = vi.fn()) {
   api.chats = Array.from({ length: count }, (_, index) => group(index + 1));
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   renderVi(
     <QueryClientProvider client={client}>
-      <HomeRail agents={[]} agent={AGENT as never} onPick={vi.fn()} task={null} onOpen={vi.fn()} onNewTask={vi.fn()} />
+      <HomeRail agents={[]} agent={AGENT as never} onPick={vi.fn()} task={null} onOpen={onOpen} onNewTask={onNewTask} />
     </QueryClientProvider>,
   );
 }
@@ -82,5 +91,29 @@ describe("HomeRail group chats", () => {
     const section = await screen.findByTestId("home-rail-groups");
     expect(within(section).getAllByRole("link")).toHaveLength(GROUPS_SHOWN);
     expect(screen.queryByTestId("home-rail-more-groups")).toBeNull();
+  });
+});
+
+describe("HomeRail new chat", () => {
+  it("opens the dialog with the chosen agent and opens the chat it creates", async () => {
+    const onOpen = vi.fn();
+    const onNewTask = vi.fn();
+    setup(1, onOpen, onNewTask);
+    expect(screen.queryByTestId("new-chat-dialog")).toBeNull();
+    await userEvent.click(screen.getByTestId("home-new-chat"));
+    const dialog = await screen.findByTestId("new-chat-dialog");
+    expect(dialog.getAttribute("data-agents")).toBe("lumen-lead");
+    await userEvent.click(within(dialog).getByRole("button", { name: "create" }));
+    expect(onOpen).toHaveBeenCalledWith(77);
+    expect(onNewTask).not.toHaveBeenCalled();
+  });
+
+  it("keeps New task as the direct chat button", async () => {
+    const onOpen = vi.fn();
+    const onNewTask = vi.fn();
+    setup(1, onOpen, onNewTask);
+    await userEvent.click(screen.getByTestId("home-new-task"));
+    expect(onNewTask).toHaveBeenCalledTimes(1);
+    expect(screen.queryByTestId("new-chat-dialog")).toBeNull();
   });
 });

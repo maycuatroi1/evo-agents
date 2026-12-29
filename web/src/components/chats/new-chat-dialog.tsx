@@ -25,7 +25,14 @@ import { useAddableAgents } from "./use-addable-agents";
 
 const FILTER_FROM = 8;
 
-export function NewChatDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
+type NewChatDialogProps = {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  defaultAgents?: readonly string[];
+  onCreated?: (chat: { id: number }) => void;
+};
+
+export function NewChatDialog({ open, onOpenChange, defaultAgents, onCreated }: NewChatDialogProps) {
   const [pending, setPending] = useState(false);
   const guard = (event: Event) => {
     if (pending) event.preventDefault();
@@ -40,13 +47,23 @@ export function NewChatDialog({ open, onOpenChange }: { open: boolean; onOpenCha
         aria-describedby={undefined}
         data-testid="new-chat-dialog"
       >
-        {open ? <NewChatForm onPending={setPending} onClose={() => onOpenChange(false)} /> : null}
+        {open ? <NewChatForm onPending={setPending} onClose={() => onOpenChange(false)} defaultAgents={defaultAgents} onCreated={onCreated} /> : null}
       </DialogContent>
     </Dialog>
   );
 }
 
-function NewChatForm({ onPending, onClose }: { onPending: (pending: boolean) => void; onClose: () => void }) {
+function NewChatForm({
+  onPending,
+  onClose,
+  defaultAgents = [],
+  onCreated,
+}: {
+  onPending: (pending: boolean) => void;
+  onClose: () => void;
+  defaultAgents?: readonly string[];
+  onCreated?: (chat: { id: number }) => void;
+}) {
   const t = useTranslations("chats.create");
   const ids = useId();
   const router = useRouter();
@@ -55,7 +72,7 @@ function NewChatForm({ onPending, onClose }: { onPending: (pending: boolean) => 
   const me = useMe();
   const addable = useAddableAgents();
   const [title, setTitle] = useState("");
-  const [agents, setAgents] = useState<string[]>([]);
+  const [agents, setAgents] = useState<string[]>([...defaultAgents]);
   const [people, setPeople] = useState<string[]>([]);
   const candidates = useQuery(chatPeopleQuery(browserApi, agents));
   const [filter, setFilter] = useState("");
@@ -75,7 +92,8 @@ function NewChatForm({ onPending, onClose }: { onPending: (pending: boolean) => 
       queryClient.setQueryData(chatKeys.one(chat.id), chat);
       notify({ tone: "success", text: t("created", { title: chat.title }) });
       onClose();
-      router.push(chatHref(chat.id));
+      if (onCreated) onCreated(chat);
+      else router.push(chatHref(chat.id));
     },
   });
 

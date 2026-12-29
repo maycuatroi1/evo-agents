@@ -1,8 +1,9 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { Menu, MessageCircle, Plus, Search } from "lucide-react";
+import { Menu, MessageCircle, MessagesSquare, Plus, Search } from "lucide-react";
 import type { Route } from "next";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { type DateTimeFormatOptions, useFormatter, useTimeZone, useTranslations } from "next-intl";
 import { type MouseEvent, type ReactNode, useId, useState } from "react";
@@ -32,6 +33,8 @@ export function homeHref(handle: string, task: number | null = null): Route {
   if (task !== null) params.set(TASK_PARAM, String(task));
   return `/?${params.toString()}` as Route;
 }
+
+const NewChatDialog = dynamic(() => import("./new-chat-dialog").then((module) => module.NewChatDialog), { ssr: false });
 
 const TIME_STYLE: Record<ListTime, DateTimeFormatOptions> = {
   time: { hour: "numeric", minute: "2-digit" },
@@ -201,6 +204,7 @@ export function HomeRail({ agents, agent, onPick, task, onOpen, onNewTask, foot 
   const [query, setQuery] = useState("");
   const [older, setOlder] = useState(false);
   const [allGroups, setAllGroups] = useState(false);
+  const [creating, setCreating] = useState(false);
   const list = useQuery({
     ...chatsQuery(browserApi),
     refetchInterval: LIST_LIVE_MS,
@@ -222,10 +226,16 @@ export function HomeRail({ agents, agent, onPick, task, onOpen, onNewTask, foot 
           <AgentPicker agents={agents} current={agent} onPick={onPick} className="min-w-0 flex-1" />
           <HubMenuButton />
         </div>
-        <Button type="button" variant="outline" className="w-full justify-start max-md:min-h-11" onClick={onNewTask} data-testid="home-new-task">
-          <Plus aria-hidden="true" />
-          {t("newTask")}
-        </Button>
+        <div className="grid grid-cols-2 gap-2">
+          <Button type="button" variant="outline" className="min-w-0 justify-start max-md:min-h-11" onClick={onNewTask} data-testid="home-new-task">
+            <Plus aria-hidden="true" />
+            <span className="truncate">{t("newTask")}</span>
+          </Button>
+          <Button type="button" variant="outline" className="min-w-0 justify-start max-md:min-h-11" onClick={() => setCreating(true)} data-testid="home-new-chat">
+            <MessagesSquare aria-hidden="true" />
+            <span className="truncate">{t("newChat")}</span>
+          </Button>
+        </div>
         <div className="relative">
           <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-fg-subtle" aria-hidden="true" />
           <Input
@@ -324,6 +334,7 @@ export function HomeRail({ agents, agent, onPick, task, onOpen, onNewTask, foot 
         )}
       </div>
       {foot ? <div className="flex flex-col gap-2 border-t border-sidebar-border p-3">{foot}</div> : null}
+      {creating ? <NewChatDialog open={creating} onOpenChange={setCreating} defaultAgents={[agent.handle]} onCreated={(chat) => onOpen(chat.id)} /> : null}
     </nav>
   );
 }
