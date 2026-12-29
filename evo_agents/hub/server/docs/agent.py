@@ -108,7 +108,10 @@ def _slice(row, wanted: tuple[int, int | None]) -> str:
     end = total if limit is None else min(total, offset + limit)
     note = f"Characters {offset} to {end} of {total}, counted in Unicode code points."
     if end < total:
-        note += f" To go on, read version {row.number} with offset {end}: a page of another version would not follow."
+        note += (
+            f" To go on, read version {row.number} with offset {end} and max_chars {limit}:"
+            " a page of another version would not follow."
+        )
     else:
         note += " That is the end of the version."
     return note + "\n\n" + body[offset:end]

@@ -4451,9 +4451,9 @@ worker, only what that member reads too.
 
 A long document overflows an agent's tool result, so `docs__read` also takes `offset` and `max_chars`, both counted in
 Unicode code points and both only with `document`. The answer keeps its header (title, version, images), then states
-the characters returned, the total length and, when text is left, the version and offset to read next; an `offset` above 0 needs that
+the characters returned, the total length and, when text is left, the version, offset and `max_chars` (the page size just read) to read next; an `offset` above 0 needs that
 `version`, so a save between two pages cannot mix versions; offset 0 may leave it out. Without either parameter a version of 20000 characters or fewer comes back whole, unchanged; a longer one returns its first
-20000 characters with the same range line, naming the version and offset to read on (the hub's HTTP API and web return the whole body). `offset` is 0 or more, `max_chars` 1 or more, and an `offset` past the end is refused.
+20000 characters with the same range line, naming the version, offset and `max_chars` 20000 to read on (the hub's HTTP API and web return the whole body). `offset` is 0 or more, `max_chars` 1 or more, and an `offset` past the end is refused. An `offset` with no `max_chars` reads to the end.
 
 ```sh
 evo-agents hub docs put guide.md --project demo --summary "screenshots of the board"
