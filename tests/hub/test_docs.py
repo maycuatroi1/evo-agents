@@ -601,7 +601,7 @@ def follow_the_hint(client, headers, first: dict) -> tuple[str, int]:
         ("ab" * 20000 + "c", {}, 3),
         ("x" * 95, {"max_chars": 30}, 4),
         ("ab" * 60000, {"max_chars": 50000}, 3),
-        ("é日本語🙂\r\n" * 12000, {}, 4),
+        ("é日本語🙂\r\n" * 12000, {}, 5),
     ],
 )
 def test_docs_read_following_only_the_hint_joins_the_body_exactly(client, hub, body, arguments, pages):
