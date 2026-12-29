@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import hashlib
+import re
 import secrets
 
 import pytest
@@ -576,3 +577,54 @@ def test_a_folder_path_is_names_joined_by_slashes_within_limits(client, hub, fol
     assert refused.status_code == 422, refused.text
     listed = client.get(FOLDERS, params={"folder": folder}, headers=hub["eve"])
     assert listed.status_code == 422, listed.text
+
+
+def follow_the_hint(client, headers, first: dict) -> tuple[str, int]:
+    text, pages = first["content"][0]["text"], 1
+    body = body_of(first)
+    while "That is the end of the version." not in text:
+        found = re.search(r"read version (\d+) with offset (\d+) and max_chars (\d+):", text)
+        assert found, text
+        version, offset, size = map(int, found.groups())
+        answer = page_of(client, headers, version=version, offset=offset, max_chars=size)
+        assert not answer["isError"], answer
+        text = answer["content"][0]["text"]
+        assert len(body_of(answer)) <= size
+        body += body_of(answer)
+        pages += 1
+    return body, pages
+
+
+@pytest.mark.parametrize(
+    ("body", "arguments", "pages"),
+    [
+        ("ab" * 20000 + "c", {}, 3),
+        ("x" * 95, {"max_chars": 30}, 4),
+        ("ab" * 60000, {"max_chars": 50000}, 3),
+        ("é日本語🙂\r\n" * 12000, {}, 4),
+    ],
+)
+def test_docs_read_following_only_the_hint_joins_the_body_exactly(client, hub, body, arguments, pages):
+    saved(client, hub["alice"], body=body)
+    joined, count = follow_the_hint(client, hub["eve"], page_of(client, hub["eve"], **arguments))
+    assert joined == body and count == pages
+
+
+def test_docs_read_hint_names_the_default_page_size_and_the_callers_own(client, hub):
+    saved(client, hub["alice"], body="q" * 50000)
+    default = page_of(client, hub["eve"])["content"][0]["text"]
+    assert f"offset {DEFAULT_PAGE_CHARS} and max_chars {DEFAULT_PAGE_CHARS}:" in default
+    own = page_of(client, hub["eve"], max_chars=7)["content"][0]["text"]
+    assert "offset 7 and max_chars 7:" in own
+    ranged = page_of(client, hub["eve"], version=1, offset=3, max_chars=9)["content"][0]["text"]
+    assert "offset 12 and max_chars 9:" in ranged
+    tail = page_of(client, hub["eve"], version=1, offset=100)
+    assert body_of(tail) == "q" * 49900 and "max_chars" not in tail["content"][0]["text"]
+
+
+def test_docs_read_hint_stays_on_the_old_version_when_a_new_one_is_saved_between_pages(client, hub):
+    saved(client, hub["alice"], body="o" * 45)
+    first = page_of(client, hub["eve"], max_chars=20)
+    saved(client, hub["alice"], body="N" * 90)
+    joined, count = follow_the_hint(client, hub["eve"], first)
+    assert joined == "o" * 45 and count == 3

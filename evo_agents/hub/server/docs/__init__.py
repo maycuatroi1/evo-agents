@@ -37,9 +37,9 @@ TOOLS = Tools(
         "Read a document of the project: without document, the list of documents; with it, a version (the latest unless "
         "version names one) as Markdown with its title, author and the images it shows, each by its name, or the "
         "source of an HTML page. With offset or max_chars it returns that range of the body, "
-        "states the range and the total length, and names the version and offset to read next; an offset above 0 needs version, "
+        "states the range and the total length, and names the version, the offset and the max_chars to read next; an offset above 0 needs version, "
         "so pages never mix versions. Without either, a body of 20000 characters or fewer comes back whole; a longer one "
-        "returns its first 20000 characters, with the version and offset to read on.",
+        "returns its first 20000 characters, with the version, offset and max_chars (20000) to read on.",
         READ_SCHEMA,
     ),
 )
