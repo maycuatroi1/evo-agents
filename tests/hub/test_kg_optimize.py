@@ -4,6 +4,8 @@ from types import SimpleNamespace
 
 import pytest
 
+pytest.importorskip("sqlalchemy", reason="the hub tables need the hub-server extra, evo-ak[hub-server]")
+
 from evo_agents.hub.kg.runs import optimize as model
 from evo_agents.hub.server.kg.service import optimize as optimize_service
 from tests.hub import pg
