@@ -740,3 +740,60 @@ def test_a_continuation_under_another_agent_is_not_shown(client, hub, hub_db):
     (profile,) = sql(hub_db, select(p.c.id).where(p.c.handle == "fixer"))[0]
     continued(hub_db, child, "running", profile_id=profile)
     assert shown(client, hub, wait_id)["run"]["id"] == child
+
+
+def thread_waits(client, headers, chat_id: int, root: int):
+    return client.get(f"/v1/chats/{chat_id}/threads/{root}/waits", headers=headers)
+
+
+def test_a_thread_lists_its_waits_open_then_settled_by_what_came(chat_client, github, hub_db, monkeypatch):
+    from evo_agents.hub.server.runs.service import run_waits
+
+    monkeypatch.setattr(run_waits, "CHECKS", {})
+    client = chat_client
+    hub = chat_tests.chat_project(client, github)
+    worker = chat_tests.chat_worker(client, hub["owner"], "studio")
+    chat = chat_tests.created(client, hub["owner"])
+    mention, spec = chat_tests.started(client, hub, worker, chat, "@reviewer tell me when #41 merges")
+    empty = thread_waits(client, hub["owner"], chat["id"], mention["id"])
+    assert empty.status_code == 200 and empty.json() == {"waits": []}
+
+    pull = {"repo": "maycuatroi1/evo-agents", "number": 41}
+    merged = chat_wait(client, worker, spec["id"], until=soon(5), on=hub_events.PULL_REQUEST, contains=pull).json()
+    flow = {"repo": "maycuatroi1/evo-agents", "run_id": 77}
+    late = chat_wait(client, worker, spec["id"], until=soon(5), on=hub_events.WORKFLOW_RUN, contains=flow).json()
+    plain = chat_wait(client, worker, spec["id"], until=soon(5)).json()
+
+    seen = thread_waits(client, hub["owner"], chat["id"], mention["id"]).json()["waits"]
+    assert [(w["decision_id"], w["state"], w["kind"]) for w in seen] == [
+        (plain["id"], "waiting", "time"),
+        (late["id"], "waiting", "workflow_run"),
+        (merged["id"], "waiting", "pull_request"),
+    ]
+    assert seen[2]["url"] == "https://github.com/maycuatroi1/evo-agents/pull/41" and seen[2]["number"] == 41
+    assert seen[1]["url"] == "https://github.com/maycuatroi1/evo-agents/actions/runs/77"
+    assert seen[0]["reason"] == "the checks of #41" and seen[0]["until"] and seen[0]["ended_at"] is None
+    assert (seen[1]["jobs_done"], seen[1]["jobs_total"]) == (None, None)
+
+    cid = chat_tests.PROJECT
+    p = tables.projects
+    pid = sql(hub_db, select(p.c.id).where(p.c.name == cid))[0][0]
+
+    async def record(kind: str, payload: dict) -> None:
+        async with client.app.state.engine.begin() as conn:
+            await hub_events.record(conn, kind, pid, payload)
+
+    client.portal.call(
+        record, hub_events.PULL_REQUEST, {"repo": pull["repo"], "number": 41, "moment": "ci_finished", "ci": "failure"}
+    )
+    came(hub_db, late["id"])
+    answered(client, hub["owner"], plain["id"], option="stop", text="not needed")
+    recover(client)
+
+    now = {w["decision_id"]: w for w in thread_waits(client, hub["owner"], chat["id"], mention["id"]).json()["waits"]}
+    assert now[merged["id"]]["state"] == "failed" and now[merged["id"]]["ended_at"]
+    assert now[late["id"]]["state"] == "expired"
+    assert now[plain["id"]]["state"] == "stopped"
+
+    other = thread_waits(client, hub["stranger"], chat["id"], mention["id"])
+    assert other.status_code in (403, 404)

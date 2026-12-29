@@ -12837,6 +12837,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/chats/{chat_id}/threads/{root_id}/waits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Thread Waits
+         * @description The waits the agents of the thread's runs have open or settled lately: what each waits for, its link on GitHub, its time and its state.
+         */
+        get: operations["thread_waits_v1_chats__chat_id__threads__root_id__waits_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/chats/{chat_id}/runs/{run_id}/retry": {
         parameters: {
             query?: never;
@@ -56182,6 +56202,86 @@ export interface components {
             last_error_date: string | null;
             /** Last Error Message */
             last_error_message: string | null;
+        };
+        /** ThreadWait */
+        ThreadWait: {
+            /** Decision Id */
+            decision_id: number;
+            /** Run Id */
+            run_id: number;
+            /** Project */
+            project: string;
+            /**
+             * Reason
+             * @description what the agent said it waits for (--reason)
+             */
+            reason: string;
+            /**
+             * Kind
+             * @description what it waits on: a GitHub workflow run or pull request, a plan step, a task, a network, or a time
+             * @enum {string}
+             */
+            kind: "workflow_run" | "pull_request" | "plan_step" | "task" | "network" | "time" | "event";
+            /**
+             * State
+             * @description waiting: still open; done: what it waited for came; failed: it came and failed (a failed job, failed checks, a conflict); expired: its time came first; stopped: a person stopped it
+             * @enum {string}
+             */
+            state: "waiting" | "done" | "failed" | "expired" | "stopped";
+            /**
+             * Repo
+             * @description owner/name of the workflow run or pull request
+             */
+            repo?: string | null;
+            /**
+             * Number
+             * @description the pull request's number
+             */
+            number?: number | null;
+            /**
+             * Run Number
+             * @description the workflow run's id on GitHub
+             */
+            run_number?: number | null;
+            /**
+             * Url
+             * @description the run or pull request on GitHub
+             */
+            url?: string | null;
+            /**
+             * Started At
+             * Format: date-time
+             * @description when the agent began to wait
+             */
+            started_at: string;
+            /**
+             * Until
+             * @description the latest it wakes (--until)
+             */
+            until?: string | null;
+            /**
+             * Ended At
+             * @description when it settled; null while waiting
+             */
+            ended_at?: string | null;
+            /**
+             * Jobs Done
+             * @description jobs of the workflow run that completed; null when not read
+             */
+            jobs_done?: number | null;
+            /**
+             * Jobs Total
+             * @description jobs GitHub lists for the workflow run; null when not read
+             */
+            jobs_total?: number | null;
+        };
+        /** ThreadWaits */
+        ThreadWaits: {
+            /**
+             * Waits
+             * @description open waits first, then the latest settled, newest first
+             */
+            waits: components["schemas"]["ThreadWait"][];
         };
         /** TierChoice */
         TierChoice: {
@@ -108609,6 +108709,74 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["GroupMessage"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    thread_waits_v1_chats__chat_id__threads__root_id__waits_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                chat_id: number;
+                root_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ThreadWaits"];
                 };
             };
             /** @description Unauthorized */

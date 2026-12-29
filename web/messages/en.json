@@ -5404,7 +5404,34 @@
       "empty": "Nobody answered yet.",
       "latest": "Jump to the latest",
       "composerLabel": "Reply in the thread",
-      "placeholder": "Reply in the thread"
+      "placeholder": "Reply in the thread",
+      "waits": {
+        "title": "Waiting on",
+        "region": "What the agents of this thread wait for",
+        "state": {
+          "waiting": "Waiting",
+          "done": "Done",
+          "failed": "Failed",
+          "expired": "Expired",
+          "stopped": "Stopped"
+        },
+        "kind": {
+          "workflow_run": "Workflow run",
+          "pull_request": "Pull request",
+          "plan_step": "Plan step",
+          "task": "Task",
+          "network": "Network",
+          "time": "Time",
+          "event": "Event"
+        },
+        "workflowRun": "run {id}",
+        "pull": "#{number}",
+        "jobs": "{done}/{total} jobs",
+        "since": "Since {time}",
+        "until": "until {time}",
+        "ended": "ended {time}",
+        "open": "Open {name} on GitHub"
+      }
     },
     "members": {
       "title": "Members",

@@ -259,7 +259,7 @@ async def _agent_answers(
     return found
 
 
-async def _workflow_runs(conn: AsyncConnection, waits: dict[int, tuple[int, dict]]) -> dict[int, WorkflowRunWait]:
+async def workflow_runs(conn: AsyncConnection, waits: dict[int, tuple[int, dict]]) -> dict[int, WorkflowRunWait]:
     w = tables.workflow_run_reads
     named = {
         decision_id: (project_id, contains.get("repo"), contains.get("run_id"))
@@ -342,7 +342,7 @@ async def fill(conn: AsyncConnection, decisions: list, plans: Collection[str] | 
     )
     on = {i: (row.project_id, row.wake_on["kind"], _contains(row.wake_on)) for i, row in rows.items() if row.wake_on}
     elsewhere = {i for i, row in rows.items() if row.wake_on and row.wake_on.get("project") is not None}
-    workflows = await _workflow_runs(
+    workflows = await workflow_runs(
         conn, {i: (p, c) for i, (p, kind, c) in on.items() if kind == hub_events.WORKFLOW_RUN}
     )
     steps = await _plan_steps(
