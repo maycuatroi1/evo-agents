@@ -5430,7 +5430,8 @@
         "since": "Since {time}",
         "until": "until {time}",
         "ended": "ended {time}",
-        "open": "Open {name} on GitHub"
+        "open": "Open {name} on GitHub",
+        "dismiss": "Hide until the next wait"
       }
     },
     "members": {

@@ -5430,7 +5430,8 @@
         "since": "Từ {time}",
         "until": "hạn {time}",
         "ended": "xong {time}",
-        "open": "Mở {name} trên GitHub"
+        "open": "Mở {name} trên GitHub",
+        "dismiss": "Ẩn đến lần chờ sau"
       }
     },
     "members": {

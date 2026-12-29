@@ -1,13 +1,13 @@
 // @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { screen, within } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { fireEvent, screen, within } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { createApiClient } from "@/lib/api/client";
 import type { ThreadWait } from "@/lib/chat-queries";
 import { renderVi } from "@/test/render";
 
-import { ThreadWaits } from "./thread-waits";
+import { DISMISSED_WAITS_KEY, ThreadWaits } from "./thread-waits";
 
 const served = vi.hoisted(() => ({ waits: [] as unknown[], calls: 0 }));
 
@@ -48,6 +48,8 @@ function show(waits: ThreadWait[]) {
   );
 }
 
+afterEach(() => window.localStorage.clear());
+
 describe("ThreadWaits", () => {
   it("shows nothing for a thread that waits on nothing", async () => {
     show([]);
@@ -86,5 +88,21 @@ describe("ThreadWaits", () => {
     show([wait({ decision_id: 3, state, ended_at: "2026-12-29T08:10:00Z" })]);
     expect(await screen.findByTestId("thread-wait-state")).toHaveTextContent(label);
     expect(screen.queryByText(/job/)).toBeNull();
+  });
+
+  it("hides the card when its X is pressed and shows it again for a newer wait", async () => {
+    const first = show([wait({ decision_id: 5 })]);
+    fireEvent.click(await screen.findByRole("button", { name: "Ẩn đến lần chờ sau" }));
+    expect(screen.queryByTestId("thread-waits")).toBeNull();
+    expect(JSON.parse(window.localStorage.getItem(DISMISSED_WAITS_KEY) ?? "[]")).toEqual([5]);
+    first.unmount();
+
+    const again = show([wait({ decision_id: 5 })]);
+    await vi.waitFor(() => expect(served.calls).toBeGreaterThan(0));
+    expect(screen.queryByTestId("thread-waits")).toBeNull();
+    again.unmount();
+
+    show([wait({ decision_id: 6, reason: "Deploy again" }), wait({ decision_id: 5 })]);
+    expect(await screen.findByTestId("thread-wait")).toHaveTextContent("Deploy again");
   });
 });
