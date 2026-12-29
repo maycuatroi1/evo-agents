@@ -47,6 +47,13 @@
       },
       "_meta": {
         "anthropic/alwaysLoad": true
+      },
+      "title": "Search the knowledge graph",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
       }
     },
     {
@@ -94,6 +101,13 @@
       },
       "_meta": {
         "anthropic/alwaysLoad": true
+      },
+      "title": "Read a knowledge graph neighbourhood",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
       }
     },
     {
@@ -122,6 +136,13 @@
         "required": [
           "id"
         ]
+      },
+      "title": "Read a knowledge graph node",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
       }
     },
     {
@@ -177,6 +198,13 @@
             "description": "also show nodes and edges a decision deprecated"
           }
         }
+      },
+      "title": "List what a change impacts",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
       }
     },
     {
@@ -214,6 +242,13 @@
         "required": [
           "from"
         ]
+      },
+      "title": "Trace a path in the knowledge graph",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
       }
     },
     {
@@ -222,6 +257,13 @@
       "inputSchema": {
         "type": "object",
         "properties": {}
+      },
+      "title": "Read the knowledge graph status",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
       }
     },
     {
@@ -237,6 +279,13 @@
         "required": [
           "handle"
         ]
+      },
+      "title": "Page through a knowledge graph answer",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
       }
     },
     {
@@ -274,6 +323,13 @@
           "query"
         ],
         "additionalProperties": false
+      },
+      "title": "Search memories",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
       }
     },
     {
@@ -292,6 +348,13 @@
           "id"
         ],
         "additionalProperties": false
+      },
+      "title": "Read a memory",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
       }
     },
     {
@@ -386,6 +449,13 @@
           "body"
         ],
         "additionalProperties": false
+      },
+      "title": "Write a memory",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
       }
     },
     {
@@ -408,6 +478,13 @@
           }
         },
         "additionalProperties": false
+      },
+      "title": "List plans",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
       }
     },
     {
@@ -437,6 +514,13 @@
           "plan_id"
         ],
         "additionalProperties": false
+      },
+      "title": "Read a plan",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
       }
     },
     {
@@ -473,6 +557,13 @@
           "plan_id"
         ],
         "additionalProperties": false
+      },
+      "title": "Build a plan handoff",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
       }
     },
     {
@@ -535,6 +626,13 @@
           "status"
         ],
         "additionalProperties": false
+      },
+      "title": "Set the status of a plan step",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
       }
     },
     {
@@ -563,6 +661,13 @@
           "plan_id"
         ],
         "additionalProperties": false
+      },
+      "title": "Complete a plan",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": false
       }
     },
     {
@@ -586,6 +691,13 @@
           }
         },
         "additionalProperties": false
+      },
+      "title": "List problems",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
       }
     },
     {
@@ -615,6 +727,13 @@
           "code"
         ],
         "additionalProperties": false
+      },
+      "title": "Read a problem",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
       }
     },
     {
@@ -638,6 +757,13 @@
           "code"
         ],
         "additionalProperties": false
+      },
+      "title": "Read the evidence of a problem",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
       }
     },
     {
@@ -669,6 +795,13 @@
           }
         },
         "additionalProperties": false
+      },
+      "title": "List rules",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
       }
     },
     {
@@ -687,6 +820,13 @@
           "code"
         ],
         "additionalProperties": false
+      },
+      "title": "Read a rule",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
       }
     },
     {
@@ -738,6 +878,13 @@
           "evidence"
         ],
         "additionalProperties": false
+      },
+      "title": "Propose a rule",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
       }
     },
     {
@@ -762,6 +909,13 @@
           }
         },
         "additionalProperties": false
+      },
+      "title": "List opportunities",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
       }
     },
     {
@@ -791,6 +945,13 @@
           "code"
         ],
         "additionalProperties": false
+      },
+      "title": "Read an opportunity",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
       }
     },
     {
@@ -814,6 +975,13 @@
           "code"
         ],
         "additionalProperties": false
+      },
+      "title": "Read the evidence of an opportunity",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
       }
     },
     {
@@ -836,6 +1004,13 @@
           }
         },
         "additionalProperties": false
+      },
+      "title": "List intakes",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
       }
     },
     {
@@ -859,6 +1034,13 @@
           "code"
         ],
         "additionalProperties": false
+      },
+      "title": "Read an intake",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
       }
     },
     {
@@ -957,6 +1139,13 @@
           }
         },
         "additionalProperties": false
+      },
+      "title": "Ask the person of the session a question",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": true
       }
     },
     {
@@ -979,6 +1168,13 @@
           }
         },
         "additionalProperties": false
+      },
+      "title": "List skills",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
       }
     },
     {
@@ -988,6 +1184,13 @@
         "type": "object",
         "properties": {},
         "additionalProperties": false
+      },
+      "title": "List hub projects",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
       }
     },
     {
@@ -1030,6 +1233,13 @@
           }
         },
         "additionalProperties": false
+      },
+      "title": "Read tool call statistics of runs",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
       }
     },
     {
@@ -1088,6 +1298,13 @@
           "base_rev"
         ],
         "additionalProperties": false
+      },
+      "title": "Propose a knowledge graph decision",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
       }
     },
     {
@@ -1110,6 +1327,13 @@
           }
         },
         "additionalProperties": false
+      },
+      "title": "Start or read a knowledge graph optimize run",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
       }
     },
     {
@@ -1130,6 +1354,13 @@
           }
         },
         "additionalProperties": false
+      },
+      "title": "Read the Curator's night figures",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
       }
     },
     {
@@ -1168,6 +1399,13 @@
           }
         },
         "additionalProperties": false
+      },
+      "title": "List session digests",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
       }
     },
     {
@@ -1190,6 +1428,13 @@
           "session_id"
         ],
         "additionalProperties": false
+      },
+      "title": "Read a session digest",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
       }
     },
     {
@@ -1244,6 +1489,13 @@
           "run_id"
         ],
         "additionalProperties": false
+      },
+      "title": "Read the events of a run",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
       }
     },
     {
@@ -1283,6 +1535,13 @@
           }
         },
         "additionalProperties": false
+      },
+      "title": "List decisions",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
       }
     },
     {
@@ -1318,6 +1577,13 @@
           }
         },
         "additionalProperties": false
+      },
+      "title": "Read the replay suite",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
       }
     },
     {
@@ -1345,6 +1611,13 @@
           }
         },
         "additionalProperties": false
+      },
+      "title": "Read the weekly probe report",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
       }
     },
     {
@@ -1381,6 +1654,13 @@
           }
         },
         "additionalProperties": false
+      },
+      "title": "Read harness evolutions",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
       }
     },
     {
@@ -1448,6 +1728,13 @@
           }
         },
         "additionalProperties": false
+      },
+      "title": "List sessions and runs",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
       }
     },
     {
@@ -1520,6 +1807,13 @@
           "query"
         ],
         "additionalProperties": false
+      },
+      "title": "Search the project history",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
       }
     },
     {
@@ -1566,6 +1860,13 @@
           "line"
         ],
         "additionalProperties": false
+      },
+      "title": "Read transcript lines",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
       }
     },
     {
@@ -1592,6 +1893,13 @@
           }
         },
         "additionalProperties": false
+      },
+      "title": "List history clusters",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
       }
     },
     {
@@ -1630,6 +1938,13 @@
           }
         },
         "additionalProperties": false
+      },
+      "title": "Read Curator findings",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
       }
     },
     {
@@ -1655,6 +1970,13 @@
           }
         },
         "additionalProperties": false
+      },
+      "title": "Read the Curator playbook",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
       }
     },
     {
@@ -1678,6 +2000,13 @@
           "id"
         ],
         "additionalProperties": false
+      },
+      "title": "Read a chat message",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
       }
     },
     {
@@ -1701,6 +2030,13 @@
           "id"
         ],
         "additionalProperties": false
+      },
+      "title": "Read a chat thread",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
       }
     }
   ]
