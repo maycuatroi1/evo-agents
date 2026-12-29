@@ -364,11 +364,17 @@ async def _pulls(conn: AsyncConnection, agent_run_id: int | None) -> list[dict]:
     ]
 
 
-def _older_graph_note(measured: int | None, newest) -> str:
+def _older_graph_note(measured: int | None, newest, listed: int | None = None) -> str:
     graph = f"the graph of build #{measured}" if measured is not None else "the latest graph"
     if newest is None:
-        return f"measured {graph}: no build was requested after the review run"
-    return f"measured {graph}: build #{newest.id}, the newest requested after the review run, was {newest.status}"
+        found = "no build with queued_at at or after the checkpoint was found"
+        if listed is None:
+            return f"measured {graph}: {found}"
+        return f"measured {graph}: {found}; the build queue returned build #{listed} at the checkpoint"
+    return (
+        f"measured {graph}: build #{newest.id}, the newest with queued_at at or after the checkpoint,"
+        f" was {newest.status}"
+    )
 
 
 async def _after(engine: AsyncEngine, ctx, blobs, data_dir, now: datetime, measure: Measure) -> str:
@@ -386,7 +392,9 @@ async def _after(engine: AsyncEngine, ctx, blobs, data_dir, now: datetime, measu
     if graph.get("why"):
         raise MeasureFailed(graph["why"])
     if not built:
-        body.setdefault("notes", []).append(_older_graph_note(graph.get("build_id"), newest))
+        body.setdefault("notes", []).append(
+            _older_graph_note(graph.get("build_id"), newest, body.get("after_build_queued"))
+        )
     gate = body.get("semantic") or {}
     mode = gate.get("previous") or "off"
     body["after"] = {
