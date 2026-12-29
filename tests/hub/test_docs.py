@@ -17,6 +17,7 @@ from evo_agents.hub import outputs
 from evo_agents.hub.blobs import gc as blob_gc
 from evo_agents.hub.server.app import create_app
 from evo_agents.hub.server.docs import images
+from evo_agents.hub.server.docs.agent import DEFAULT_PAGE_CHARS
 from evo_agents.hub.tables import core as tables
 from tests.hub import live
 from tests.hub.live import ADMIN, bearer, sql
@@ -407,6 +408,34 @@ def test_docs_read_refuses_range_parameters_that_are_not_counts(client, hub, arg
     saved(client, hub["alice"], body="12345")
     answer = page_of(client, hub["eve"], **arguments)
     assert answer["isError"], answer
+
+
+def test_docs_read_without_a_range_returns_a_bounded_first_page_of_a_long_document(client, hub):
+    long = "xy" * DEFAULT_PAGE_CHARS
+    saved(client, hub["alice"], body=long)
+    first = page_of(client, hub["eve"])
+    text = first["content"][0]["text"]
+    assert not first["isError"] and body_of(first) == long[:DEFAULT_PAGE_CHARS]
+    assert f"Characters 0 to {DEFAULT_PAGE_CHARS} of {len(long)}," in text
+    assert f"read version 1 with offset {DEFAULT_PAGE_CHARS}" in text
+    rest = page_of(client, hub["eve"], version=1, offset=DEFAULT_PAGE_CHARS)
+    assert body_of(first) + body_of(rest) == long
+    assert "That is the end of the version." in rest["content"][0]["text"]
+    assert body_of(page_of(client, hub["eve"], max_chars=len(long))) == long
+
+
+def test_docs_read_without_a_range_returns_a_short_document_whole_without_a_continuation_line(client, hub):
+    for body in ("short body", "z" * DEFAULT_PAGE_CHARS):
+        saved(client, hub["alice"], body=body)
+        answer = page_of(client, hub["eve"])
+        assert body_of(answer) == body
+        assert "Characters" not in answer["content"][0]["text"] and "offset" not in answer["content"][0]["text"]
+
+
+def test_docs_http_show_still_returns_the_whole_long_body(client, hub):
+    long = "xy" * DEFAULT_PAGE_CHARS
+    saved(client, hub["alice"], body=long)
+    assert shown(client, hub["eve"])["shown"]["body"] == long
 
 
 def test_docs_read_range_without_a_document_is_refused(client, hub):

@@ -16,6 +16,8 @@ from evo_agents.hub.server.project_registry.models.projects import ProjectAccess
 from evo_agents.hub.server.project_registry.service.access import project_access
 from evo_agents.hub.server.security import Principal, member_principal
 
+DEFAULT_PAGE_CHARS = 20000
+
 
 def _text(text: str, *, error: bool = False) -> dict:
     return {"content": [{"type": "text", "text": text}], "is_error": error}
@@ -127,6 +129,8 @@ async def _document(
         lines.append("An HTML page, which the hub's web shows in a sandboxed frame; its source follows.")
     if row.images:
         lines.append("Images it shows: " + ", ".join(f"{image.name} ({image.media_type})" for image in row.images))
+    if wanted is None and len(row.body or "") > DEFAULT_PAGE_CHARS:
+        wanted = (0, DEFAULT_PAGE_CHARS)
     if wanted is not None:
         return "\n".join([*lines, _slice(row, wanted)])
     return "\n".join([*lines, "", row.body or ""])
