@@ -623,6 +623,11 @@ Each move has its actors (`TRANSITIONS` in `runs.py`); the hub refuses any other
 does not name. The `worker` is the worker that holds the run, the `owner` is the member who dispatched it, and the
 `reaper` is the hub acting on its own.
 
+The reaper moves each run in a transaction of its own. When one move fails with an error that rolled back its
+transaction, the reaper logs it with the run id, leaves that run for the next pass and goes on with the other runs and
+the later steps of the pass; a lost connection, an unknown commit outcome or a cancellation still ends the pass. A run
+whose move for passing its timeout failed is not ended as lost by the lease step of that pass.
+
 | From | To | Who |
 | --- | --- | --- |
 | `queued` | `leased` | worker (claim) |

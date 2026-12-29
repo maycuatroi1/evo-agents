@@ -5,10 +5,12 @@ from __future__ import annotations
 
 import logging
 from collections import Counter
+from contextlib import asynccontextmanager
 from datetime import timedelta
 from typing import TYPE_CHECKING
 
 from sqlalchemy import and_, delete, exists, func, or_, select, update
+from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
 from evo_agents.hub.runs import core as runs
@@ -19,7 +21,7 @@ from evo_agents.hub.server.workers.repository import quarantine
 from evo_agents.hub.tables import core as tables
 
 if TYPE_CHECKING:
-    from collections.abc import Sequence
+    from collections.abc import AsyncIterator, Sequence
 
     from evo_agents.hub.server.credentials.models.sealing import Sealer
     from evo_agents.hub.server.forge.client.github_app import GitHubApp
@@ -146,43 +148,60 @@ async def release_runs(conn: AsyncConnection, worker_id: int, reason: str) -> in
     return moved
 
 
-async def end_timed_out(engine: AsyncEngine, batch: int, ended: Counter) -> None:
+@asynccontextmanager
+async def _row_transaction(
+    engine: AsyncEngine, run_id: int, message: str, failed: set[int]
+) -> AsyncIterator[AsyncConnection]:
+    async with engine.connect() as conn:
+        trans = await conn.begin()
+        try:
+            yield conn
+        except Exception as exc:
+            if conn.invalidated or (isinstance(exc, DBAPIError) and exc.connection_invalidated):
+                raise
+            await trans.rollback()
+            failed.add(run_id)
+            log.exception(message, extra={"run_id": run_id})
+            return
+        await trans.commit()
+
+
+async def end_timed_out(engine: AsyncEngine, batch: int, ended: Counter) -> set[int]:
     r = tables.runs
     late_held = (r.c.state.in_(runs.HELD_STATES), r.c.kind != "local", past_timeout())
+    failed: set[int] = set()
     async with engine.begin() as conn:
         late = (await conn.execute(select(r.c.id).where(*late_held).order_by(r.c.id).limit(batch))).scalars().all()
     for run_id in late:
-        try:
-            await _end_late(engine, run_id, late_held, ended)
-        except Exception:
-            log.exception("a run past its timeout was not ended", extra={"run_id": run_id})
+        async with _row_transaction(engine, run_id, "a run past its timeout was not ended", failed) as conn:
+            await _end_late(conn, run_id, late_held, ended)
+    return failed
 
 
-async def _end_late(engine: AsyncEngine, run_id: int, late_held: tuple, ended: Counter) -> None:
+async def _end_late(conn: AsyncConnection, run_id: int, late_held: tuple, ended: Counter) -> None:
     r = tables.runs
-    async with engine.begin() as conn:
-        lock = (
-            select(r.c.state, r.c.timeout_s, r.c.cancel_requested_at.is_not(None).label("cancel"))
-            .where(r.c.id == run_id, *late_held)
-            .with_for_update(skip_locked=True)
-        )
-        row = (await conn.execute(lock)).one_or_none()
-        if row is None:
-            return
-        state, timeout_s, cancel = row.state, row.timeout_s, row.cancel
-        reason = f"it ran past its timeout of {timeout_s // 60} minutes"
-        new = "cancelled" if cancel else "failed"
-        await move_run(
-            conn,
-            run_id,
-            state,
-            new,
-            "reaper",
-            reason=reason,
-            error=None if cancel else reason,
-            columns={"cancel_reason": "timeout"} if cancel else None,
-        )
-        ended[new] += 1
+    lock = (
+        select(r.c.state, r.c.timeout_s, r.c.cancel_requested_at.is_not(None).label("cancel"))
+        .where(r.c.id == run_id, *late_held)
+        .with_for_update(skip_locked=True)
+    )
+    row = (await conn.execute(lock)).one_or_none()
+    if row is None:
+        return
+    state, timeout_s, cancel = row.state, row.timeout_s, row.cancel
+    reason = f"it ran past its timeout of {timeout_s // 60} minutes"
+    new = "cancelled" if cancel else "failed"
+    await move_run(
+        conn,
+        run_id,
+        state,
+        new,
+        "reaper",
+        reason=reason,
+        error=None if cancel else reason,
+        columns={"cancel_reason": "timeout"} if cancel else None,
+    )
+    ended[new] += 1
 
 
 async def park_waiting(engine: AsyncEngine, batch: int, wait: timedelta, ended: Counter) -> None:
@@ -201,8 +220,9 @@ async def park_waiting(engine: AsyncEngine, batch: int, wait: timedelta, ended: 
     async with engine.begin() as conn:
         query = select(r.c.id).where(*waited_long).order_by(r.c.waiting_since).limit(batch)
         waited = (await conn.execute(query)).scalars().all()
+    failed: set[int] = set()
     for run_id in waited:
-        async with engine.begin() as conn:
+        async with _row_transaction(engine, run_id, "a waiting run was not parked", failed) as conn:
             lock = (
                 select(r.c.cancel_requested_at.is_not(None).label("cancel"), r.c.kind, only_waits.label("waits"))
                 .add_columns(_slot_wanted().label("wanted"))
@@ -246,8 +266,9 @@ async def expire_parked(engine: AsyncEngine, batch: int, parked_for: timedelta, 
     async with engine.begin() as conn:
         query = select(r.c.id).where(*parked_long).order_by(r.c.parked_at).limit(batch)
         parked = (await conn.execute(query)).scalars().all()
+    failed: set[int] = set()
     for run_id in parked:
-        async with engine.begin() as conn:
+        async with _row_transaction(engine, run_id, "a parked run was not expired", failed) as conn:
             lock = select(r.c.id).where(r.c.id == run_id, *parked_long).with_for_update(skip_locked=True)
             if (await conn.execute(lock)).one_or_none() is None:
                 continue
@@ -317,14 +338,22 @@ async def renew_after_gap(engine: AsyncEngine) -> int:
     return renewed.rowcount
 
 
-async def end_lease_expired(engine: AsyncEngine, batch: int, ended: Counter) -> Sequence[int]:
+async def end_lease_expired(
+    engine: AsyncEngine, batch: int, ended: Counter, *, not_these: frozenset[int] | set[int] = frozenset()
+) -> Sequence[int]:
     r, w = tables.runs, tables.workers
-    lapsed = (r.c.state.in_(runs.HELD_STATES), r.c.kind != "local", r.c.lease_expires_at < func.now())
+    lapsed = (
+        r.c.state.in_(runs.HELD_STATES),
+        r.c.kind != "local",
+        r.c.lease_expires_at < func.now(),
+        r.c.id.not_in(not_these),
+    )
     async with engine.begin() as conn:
         query = select(r.c.id).where(*lapsed).order_by(r.c.lease_expires_at).limit(batch)
         expired = (await conn.execute(query)).scalars().all()
+    failed: set[int] = set()
     for run_id in expired:
-        async with engine.begin() as conn:
+        async with _row_transaction(engine, run_id, "a run whose lease ran out was not ended", failed) as conn:
             lock = (
                 select(
                     r.c.state,
@@ -367,9 +396,9 @@ async def recover_runs(
 ) -> dict:
     r, w = tables.runs, tables.workers
     ended: Counter[str] = Counter()
-    await end_timed_out(engine, batch, ended)
+    timeout_failed = await end_timed_out(engine, batch, ended)
     await renew_after_gap(engine)
-    expired = await end_lease_expired(engine, batch, ended)
+    expired = await end_lease_expired(engine, batch, ended, not_these=timeout_failed)
     from evo_agents.hub.server import workflow_waits
     from evo_agents.hub.server.runs.service import run_waits
 

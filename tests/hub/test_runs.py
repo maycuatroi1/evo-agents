@@ -1,7 +1,11 @@
+import asyncio
+import concurrent.futures
 import logging
 import threading
 import time
+from collections import Counter
 from datetime import UTC, datetime, timedelta
+from functools import partial
 from types import SimpleNamespace
 
 import pytest
@@ -13,6 +17,7 @@ if not pg.DSN:
 
 from fastapi.testclient import TestClient
 from sqlalchemy import delete, extract, func, insert, literal, select, table, update
+from sqlalchemy.exc import OperationalError
 
 from evo_agents.harness import plan_digest
 from evo_agents.hub import jobs, runtime_metrics, spend_store
@@ -1760,3 +1765,134 @@ def test_a_step_that_uses_merge_check_is_refused_at_dispatch_and_rerun_pointing_
     assert "dispatch the plan" in message and message.endswith("nothing was dispatched")
     assert count_runs(hub_db) == [(0,)]
     assert dispatched(client, hub["owner"], [5])[0]["step_key"] == "5"
+
+
+def three_held_runs(client, hub) -> list[int]:
+    worker = add_worker(client, hub["owner"], "mac-mini", slots=3)
+    ids = [run["id"] for run in dispatched(client, hub["owner"], [2, 4, 5], approval="auto")]
+    for run_id in ids:
+        assert claim(client, worker)["id"] == run_id
+        moved(client, worker, run_id, "running")
+    return ids
+
+
+def fail_once(monkeypatch, run_ids: set[int], error: BaseException | None = None) -> list[int]:
+    real = run_reaper.move_run
+    failures: list[int] = []
+
+    async def flaky(conn, run_id, *args, **kwargs):
+        if run_id in run_ids and run_id not in failures:
+            failures.append(run_id)
+            raise error or RuntimeError("injected")
+        return await real(conn, run_id, *args, **kwargs)
+
+    monkeypatch.setattr(run_reaper, "move_run", flaky)
+    return failures
+
+
+def reaper_moves(db, run_id: int) -> list[tuple]:
+    return [move for move in moves(db, run_id) if move[3] == "reaper"]
+
+
+@pytest.mark.parametrize("mask", range(8))
+def test_a_run_whose_lease_transition_fails_does_not_stop_the_other_runs_of_the_pass(
+    client, hub, hub_db, monkeypatch, caplog, mask
+):
+    ids = three_held_runs(client, hub)
+    for run_id in ids:
+        expire(hub_db, run_id)
+    bad = {run_id for bit, run_id in enumerate(ids) if mask >> bit & 1}
+    failures = fail_once(monkeypatch, bad)
+    first = recover(client)
+    assert sorted(failures) == sorted(bad)
+    assert first["lost"] == 3 - len(bad)
+    for run_id in ids:
+        assert state_of(hub_db, run_id) == ("running" if run_id in bad else "lost")
+        assert len(reaper_moves(hub_db, run_id)) == (0 if run_id in bad else 1)
+    assert caplog.text.count("a run whose lease ran out was not ended") == len(bad)
+    assert recover(client)["lost"] == len(bad)
+    for run_id in ids:
+        assert state_of(hub_db, run_id) == "lost"
+        assert len(reaper_moves(hub_db, run_id)) == 1
+    assert count_runs(hub_db, tables.runs.c.parent_run_id.in_(ids)) == [(3,)]
+
+
+def test_a_failing_lease_row_does_not_stop_the_later_steps_and_nothing_commits_when_all_fail(
+    client, hub, hub_db, monkeypatch, caplog
+):
+    from evo_agents.hub.server.runs.service import run_waits
+
+    ids = three_held_runs(client, hub)
+    for run_id in ids:
+        expire(hub_db, run_id)
+    fail_once(monkeypatch, set(ids))
+    woken: list[int] = []
+    real_wake = run_waits.wake_waits
+
+    async def wake(engine, batch):
+        woken.append(batch)
+        return await real_wake(engine, batch)
+
+    monkeypatch.setattr(run_waits, "wake_waits", wake)
+    assert recover(client) == {"lost": 0, "failed": 0, "cancelled": 0, "parked": 0}
+    assert len(woken) == 1
+    assert [state_of(hub_db, run_id) for run_id in ids] == ["running"] * 3
+    assert all(reaper_moves(hub_db, run_id) == [] for run_id in ids)
+    assert count_runs(hub_db, tables.runs.c.parent_run_id.in_(ids)) == [(0,)]
+    assert caplog.text.count("a run whose lease ran out was not ended") == 3
+    logged = {record.run_id for record in caplog.records if hasattr(record, "run_id")}
+    assert logged == set(ids)
+
+
+def test_a_run_past_its_timeout_whose_transition_fails_is_not_lost_in_that_pass_and_fails_on_the_next(
+    client, hub, hub_db, monkeypatch, caplog
+):
+    worker = add_worker(client, hub["owner"], "mac-mini")
+    run_id = dispatched(client, hub["owner"], [2], timeout_min=5, approval="auto")[0]["id"]
+    claim(client, worker)
+    moved(client, worker, run_id, "running")
+    set_run(hub_db, run_id, counted_at=func.now() - timedelta(seconds=301))
+    expire(hub_db, run_id)
+    fail_once(monkeypatch, {run_id})
+    assert recover(client) == {"lost": 0, "failed": 0, "cancelled": 0, "parked": 0}
+    assert state_of(hub_db, run_id) == "running"
+    assert "a run past its timeout was not ended" in caplog.text
+    assert recover(client) == {"lost": 0, "failed": 1, "cancelled": 0, "parked": 0}
+    assert of_run(hub_db, run_id, "state", "error")[0][0] == "failed"
+    assert [move[1:3] for move in reaper_moves(hub_db, run_id)] == [("running", "failed")]
+    assert count_runs(hub_db, tables.runs.c.parent_run_id == run_id) == [(0,)]
+
+
+def test_a_failing_park_or_expiry_row_leaves_the_other_rows_of_its_step_moving(
+    client, hub, hub_db, monkeypatch, caplog
+):
+    worker = add_worker(client, hub["owner"], "mac-mini", slots=3)
+    ids = [run["id"] for run in dispatched(client, hub["owner"], [2, 4, 5], approval="auto")]
+    for run_id in ids:
+        claim(client, worker)
+        moved(client, worker, run_id, "running")
+        set_run(hub_db, run_id, state="parked", parked_at=func.now() - timedelta(days=runs.PARKED_DAYS + 1))
+    fail_once(monkeypatch, {ids[0]})
+    assert recover(client)["cancelled"] == 2
+    assert [state_of(hub_db, run_id) for run_id in ids] == ["parked", "cancelled", "cancelled"]
+    assert "a parked run was not expired" in caplog.text
+    assert recover(client)["cancelled"] == 1
+
+
+@pytest.mark.parametrize(
+    "error",
+    [
+        asyncio.CancelledError(),
+        OperationalError("select 1", {}, Exception("server closed the connection"), connection_invalidated=True),
+    ],
+    ids=["cancelled", "connection_lost"],
+)
+def test_a_cancellation_or_a_lost_connection_still_ends_the_pass(client, hub, hub_db, monkeypatch, error):
+    ids = three_held_runs(client, hub)
+    for run_id in ids:
+        expire(hub_db, run_id)
+    fail_once(monkeypatch, {ids[0]}, error)
+    ended = (type(error), concurrent.futures.CancelledError)
+    with pytest.raises(ended):
+        client.portal.call(partial(run_reaper.end_lease_expired, client.app.state.engine, 10, Counter()))
+    assert [state_of(hub_db, run_id) for run_id in ids] == ["running"] * 3
