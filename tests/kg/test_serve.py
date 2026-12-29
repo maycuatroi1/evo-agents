@@ -673,7 +673,7 @@ def test_text_lines_carry_no_uri_and_print_a_shared_label_once(tmp_path, kg_env)
     assert any(f", {other})" in line for line in node_lines) and not any(f", {common})" in line for line in node_lines)
 
 
-def test_a_chat_message_line_names_its_chat_and_thread_and_never_its_text(tmp_path, kg_env):
+def test_a_chat_message_line_names_its_chat_and_thread_but_a_search_line_leaves_the_thread_out(tmp_path, kg_env):
     session = hub_session(built(tmp_path, kg_env), "agent")
     said = {
         "id": "plugin.chats:message:41",
@@ -689,21 +689,21 @@ def test_a_chat_message_line_names_its_chat_and_thread_and_never_its_text(tmp_pa
     )
     shared = "internal,U audience chat:5"
     assert NodeText(session).line(said, shared=shared, status="parsed") == (
-        "[plugin.chats:message:41] '#7 alice 2026-10-19T08:00:00Z' thread=40"
+        "[plugin.chats:message:41] '#7 alice 2026-10-19T08:00:00Z'"
     )
     root = {**said, "id": "plugin.chats:message:40", "name": "#40 bob 2026-10-19T07:00:00Z"}
     assert NodeText(session).line(root, shared=shared, status="parsed") == (
         "[plugin.chats:message:40] 'bob 2026-10-19T07:00:00Z'"
     )
     assert NodeText(session).line(chat_dated(said), shared=shared, status="parsed") == (
-        "[plugin.chats:message:41] '#7 alice 2026-10-19' thread=40"
+        "[plugin.chats:message:41] '#7 alice 2026-10-19'"
     )
     assert chat_dated({**said, "name": "#7 alice 2026-10-19T08:00:00.125Z"})["name"] == "#7 alice 2026-10-19"
     assert said["name"] == "#7 alice 2026-10-19T08:00:00Z"
     other_kind = {**said, "kind": "Document"}
     assert chat_dated(other_kind) is other_kind
     elsewhere = {**said, "label": (1, 0, "U", frozenset({"chat:6"}))}
-    assert NodeText(session).line(elsewhere, shared=shared, status="parsed").endswith(" chat=5 thread=40")
+    assert NodeText(session).line(elsewhere, shared=shared, status="parsed").endswith(" chat=5")
     other = {**said, "id": "docs:doc:minutes", "kind": "Document", "name": "minutes", "label": (1, 0, "U")}
     assert NodeText(session).line(other) == "[docs:doc:minutes] Document (parsed, internal,U)"
 
@@ -733,19 +733,18 @@ def result_lines(text: list[str]) -> dict[str, str]:
     file = ""
     before = None
     for line in text:
-        mark = line.startswith("  -> ")
         body = line.strip().removeprefix("-> ")
         if not body.startswith("["):
-            before = None
             continue
         ref = body[1:].split("]", 1)[0]
         if ref.startswith(("::", "#")):
-            ref, body = file + ref, f"[{file}{body[1:]}"
-        elif ref.startswith(":"):
-            assert before is not None and before[0] == mark, line
-            ref, body = before[1] + ref, f"[{before[1]}{body[1:]}"
+            out[file + ref] = f"[{file}{body[1:]}"
+            continue
+        if ref.startswith(":"):
+            assert before is not None, line
+            ref, body = before + ref, f"[{before}{body[1:]}"
         file = re.split(r"::|#", ref, maxsplit=1)[0]
-        before = None if line.startswith("  [") else (mark, file.rpartition(":")[0])
+        before = file.rpartition(":")[0] or None
         out[ref] = body
     return out
 
@@ -756,7 +755,7 @@ def test_search_lines_say_once_what_every_result_shares_and_when_none_holds_the_
     text = result["content"][0]["text"].splitlines()
     assert text[0] == "label internal,U"
     assert text[1] == "[plan:demo/step:2] 'Server' pending"
-    assert "[app:app/server.py::Server]" in text
+    assert "[app:app/server.py::Server]" in result_lines(text[1:]).values()
     ranked = [readable(r["id"]) for r in result["structuredContent"]["results"]]
     assert ranked.index("app:app/server.py::Server") >= FULL_LINES
     server = next(n for n in result["structuredContent"]["results"] if n["id"].endswith("server.py::Server"))
@@ -1205,8 +1204,8 @@ def test_ids_in_a_row_that_differ_in_their_last_part_print_their_stem_once():
 
 def test_an_id_after_one_of_the_same_stem_is_written_from_the_last_colon_of_its_file_part():
     lines = [
-        "[plugin.chats:message:94] '@a 2026-10-20T17:21:17Z' (internal,U audience chat:13) thread=90",
-        "[plugin.chats:message:4263] '@b 2026-11-12T07:51:32Z' thread=4247",
+        "[plugin.chats:message:94] '@a 2026-10-20T17:21:17Z' (internal,U audience chat:13)",
+        "[plugin.chats:message:4263] '@b 2026-11-12T07:51:32Z'",
         "[plugin.chats:message:{5,6}]",
         "[plugin.chats:message:7] '@c'",
         "[plan:p/step:1] done",
@@ -1216,6 +1215,7 @@ def test_an_id_after_one_of_the_same_stem_is_written_from_the_last_colon_of_its_
         "[app:src/a.py] L3",
         "[app:src/b.py::run] L4-9",
         "  [#notes] L2",
+        "  [app:src/b.py]",
         "[app:docs/{c.md,d.md}]",
         "[app:docs/e.md#intro] L1",
         "  -> [app:src/f.py]",
@@ -1226,26 +1226,28 @@ def test_an_id_after_one_of_the_same_stem_is_written_from_the_last_colon_of_its_
         "[app:x]",
     ]
     assert stemmed(lines) == [
-        "[plugin.chats:message:94] '@a 2026-10-20T17:21:17Z' (internal,U audience chat:13) thread=90",
-        "[:4263] '@b 2026-11-12T07:51:32Z' thread=4247",
+        "[plugin.chats:message:94] '@a 2026-10-20T17:21:17Z' (internal,U audience chat:13)",
+        "[:4263] '@b 2026-11-12T07:51:32Z'",
         "[:{5,6}]",
         "[:7] '@c'",
         "[plan:p/step:1] done",
         "  -> [plugin.chats:message:8]",
         "  -> [:9]",
-        "[plugin.chats:message:10]",
+        "[:10]",
         "[app:src/a.py] L3",
         "[:src/b.py::run] L4-9",
         "  [#notes] L2",
-        "[app:docs/{c.md,d.md}]",
+        "  [:src/b.py]",
+        "[:docs/{c.md,d.md}]",
         "[:docs/e.md#intro] L1",
-        "  -> [app:src/f.py]",
+        "  -> [:src/f.py]",
         "    > a passage",
-        "[app:src/a.py::g]",
+        "[:src/a.py::g]",
         "[repo:app] Repo",
         "[app]",
         "[app:x]",
     ]
+    assert unstemmed(stemmed(lines)) == lines
 
 
 def test_the_stems_and_braces_of_kg_search_ids_undo_to_one_whole_id_a_line():

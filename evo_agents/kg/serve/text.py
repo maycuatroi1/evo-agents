@@ -58,7 +58,7 @@ class NodeText:
             if props.get(key) not in (None, "")
             and not (key == "path" and str(props[key]) in ref)
             and not (brief and key == "number" and ref.endswith(f"step:{props[key]}"))
-            and not (brief and key in KIND_PROPS.get(n["kind"], ()) and said(key, props[key], ref, label))
+            and not (brief and key in KIND_PROPS.get(n["kind"], ()) and said(key, props[key], label))
         ]
         where = lines(props)
         if passage:
@@ -110,10 +110,11 @@ class NodeText:
         return f"{arrow} ({e['status']})"
 
 
-def said(key: str, value, ref: str, label: str) -> bool:
+def said(key: str, value, label: str) -> bool:
     if key == "chat":
         return re.search(rf"\bchat:{re.escape(str(value))}\b", label) is not None
-    return key == "thread" and ref.rpartition(":")[2] == str(value)
+    # chat_thread reads a message's thread from the message's own id, so a search line leaves the thread out.
+    return key == "thread"
 
 
 def same_words(a: str, b: str) -> bool:

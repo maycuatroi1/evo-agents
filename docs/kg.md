@@ -200,7 +200,8 @@ The text is what an agent's model reads, so it is kept short and readable:
   `symbol:evo-agents:evo_agents/kg/snapshot/core.py::SnapshotView.search`)
   stay in the structured result, and every tool takes both forms. Other ids (`plan:x/step:2`, `repo:x`) are as stored.
 - A line names the node's kind, its name when the id does not end with it, its status, the line of a symbol, the
-  status and number of a plan step, the chat and thread of a chat message, never its text. The URI is left to
+  status and number of a plan step, the chat and thread of a chat message (a `kg_search` line leaves the thread out,
+  since `chat_thread` reads it from the message's id), never its text. The URI is left to
   `kg_node`, whose props and evidence carry it. For a file of a
   git source on a forge, `kg_node` gives the link at the commit the source read (`.../blob/<sha>/path`), so a span's
   lines match the file it opens; the corpus keeps the link by branch, which does not change an item's hash on every
@@ -607,11 +608,13 @@ the build's in-RAM snapshot (`SnapshotView.search`: `evo_agents/kg/snapshot/text
   row whose only difference is their last part, after the last `:` or `/`, print that stem once
   (`[plugin.chats:message:{12,7,300}]`, `  -> [app:docs/{a.md,b.md}]`, in rank order; `braced`): a symbol, a section,
   a file with grouped lines under it, and a last part holding `,`, `{` or `}` keep their own line. A line whose id
-  has the same stem as the id of the line above, with the same mark, writes its id from that stem's `:` on: the
-  stem is the id up to its last `:` before any `::` or `#` (`[:4263] '@ea-lead ...'` after
-  `[plugin.chats:message:94] ...`, `[:web/src/b.ts::run]` after `[evo-agents:web/src/a.ts]`; `stemmed`). On build
+  has the same stem as the last whole id above it, whatever the mark of either line, writes its id from that stem's
+  `:` on; a passage and an id written from `::` or `#` are skipped over, and a file under its own symbol is stemmed
+  too. The stem is the id up to its last `:` before any `::` or `#` (`[:4263] '@ea-lead ...'` after
+  `[plugin.chats:message:94] ...`, `[:web/src/b.ts::run]` after `  -> [evo-agents:web/src/a.ts]`; `stemmed`). On build
   72570 of the hub's evo-agents questions, at the agents' limit of 5, the two cut the mean answer by about 9% with
-  the same results. A hub ranker that reorders a text without grouped lines undoes the two (`unbraced`, `unstemmed`), moves each
+  the same results; on the 99 evo-agents holdout questions of build 74461, at limit 10, stemming across marks and
+  grouped lines and leaving the thread out cut it by another 4.3% (157.1 to 150.4 tokens) with the same results. A hub ranker that reorders a text without grouped lines undoes the two (`unbraced`, `unstemmed`), moves each
   result's lines, and writes the text again with them.
 - `repo` keeps the results to one repo: a source of the project or the git repo it reads (`django` or
   `northwind-django`), any case. The ranking reads 12 candidates per result asked instead of 4, since most are of

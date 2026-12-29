@@ -128,7 +128,7 @@ def test_kg_search_finds_a_message_by_its_words_with_or_without_accents_and_neve
         assert [n["id"] for n in result["structuredContent"]["results"]] == [found], typed
         line = next(line for line in result["content"][0]["text"].splitlines() if found in line)
         assert f"[{found}] 'alice 20" in line
-        assert f"thread={said.m3['id']}" in line and f"chat={said.two}" not in line
+        assert "thread=" not in line and f"chat={said.two}" not in line
         assert f"audience chat:{said.two}" in result["content"][0]["text"]
         assert all(word not in result["content"][0]["text"] for word in UNTYPED)
     for tool, arguments in (("kg_node", {"id": found}), ("kg_context", {"ids": [found], "depth": 1})):
