@@ -195,6 +195,10 @@ async def _contents(store: BlobStore, name: str, body: PublishRequest):
         raise HTTPException(422, f"bundle {body.sha256} is not a bundle of skill {name}: {exc}") from None
 
 
+class UnreadableBundle(HTTPException):
+    pass
+
+
 async def files(blobs: BlobStore | None, config, skill: Skill):
     store = configured(blobs, config)
     bundle = io.BytesIO()
@@ -208,7 +212,7 @@ async def files(blobs: BlobStore | None, config, skill: Skill):
         return read_bundle(bundle.getvalue(), skill.name)
     except BundleError as exc:
         log.error("a published bundle cannot be served", extra={"sha256": skill.sha256, "error": str(exc)})
-        raise HTTPException(503, f"the bundle of skill {skill.name} cannot be read; tell a hub admin") from None
+        raise UnreadableBundle(503, f"the bundle of skill {skill.name} cannot be read; tell a hub admin") from None
 
 
 async def publish(

@@ -65,7 +65,7 @@ def write_skill(base, name: str, extra: dict[str, bytes]):
     return pack(directory)
 
 
-def publish(client, token: str, bundle, name: str, project: str | None, audience: str | None = None) -> None:
+def publish(client, token: str, bundle, name: str, project: str | None, audience: str | None = None) -> str:
     holder = {"project": project} if project else {}
     item = {"sha256": bundle.sha256, "size": bundle.size, "kind": "skill-bundle"}
     asked = client.post("/v1/blobs/uploads", json={**holder, "items": [item]}, headers=bearer(token))
@@ -78,6 +78,7 @@ def publish(client, token: str, bundle, name: str, project: str | None, audience
     path = f"/v1/skills/projects/{project}/{name}/versions" if project else f"/v1/skills/global/{name}/versions"
     response = client.post(path, json=body, headers=bearer(token))
     assert response.status_code == 200, response.text
+    return bundle.sha256
 
 
 def register(client, admin: str, project: str, grants: dict[str, str]) -> None:
@@ -101,13 +102,14 @@ def hub(client, hub_db, tmp_path):
     }
     publish(client, admin, write_skill(tmp_path / "g1", "house-style", files), "house-style", None)
     publish(client, admin, write_skill(tmp_path / "g2", "admin-notes", {}), "admin-notes", None, "admins")
-    publish(client, writer, write_skill(tmp_path / "p1", "team-notes", {}), "team-notes", "lumen-docs")
+    notes = publish(client, writer, write_skill(tmp_path / "p1", "team-notes", {}), "team-notes", "lumen-docs")
     publish(client, writer, write_skill(tmp_path / "p2", "ops-notes", {}), "ops-notes", "lumen-ops")
     session = live.web_session(hub_db, MEMBER)[0]
     return {
         "admin": admin,
         "oauth": tokens_of(client, session)["access_token"],
         "machine": live.insert_token(hub_db, MEMBER),
+        "notes": notes,
     }
 
 
@@ -215,3 +217,20 @@ def test_a_blob_store_that_does_not_answer_fails_the_skill_calls_alone(client, h
     answered = rpc(client, hub["oauth"], call)["result"]
     assert not answered.get("isError") and "lumen-docs" in answered["content"][0]["text"]
     assert rpc(client, hub["oauth"], message(4, "tools/list"))["result"]["tools"]
+
+
+def test_a_damaged_bundle_drops_its_skill_from_the_list_alone(client, hub, monkeypatch):
+    blobs = client.app.state.blobs
+    fetch = blobs.fetch
+
+    def damaged(key, sink, limit):
+        if key.endswith(hub["notes"]):
+            sink.write(b"not a bundle")
+            return hub["notes"], len(b"not a bundle")
+        return fetch(key, sink, limit)
+
+    monkeypatch.setattr(blobs, "fetch", damaged)
+    listed = listing(client, hub["oauth"])["result"]
+    assert [skill["uri"] for skill in listed["skills"]] == [HOUSE + "SKILL.md"]
+    read = rpc(client, hub["oauth"], message(2, "resources/read", {"uri": NOTES + "SKILL.md"}))
+    assert read["error"]["code"] == -32603

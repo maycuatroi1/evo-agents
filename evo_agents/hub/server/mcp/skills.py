@@ -99,12 +99,16 @@ class SkillsExtension:
             found = await self._visible(user)
             limit = asyncio.Semaphore(PARALLEL_FETCHES)
 
-            async def entry(skill: Skill) -> dict:
+            async def entry(skill: Skill) -> dict | None:
                 async with limit:
-                    return await self._entry(skill)
+                    try:
+                        return await self._entry(skill)
+                    except skill_service.UnreadableBundle:
+                        return None
 
             entries = await asyncio.gather(*(entry(skill) for skill in found))
-            return {"resultType": "complete", "skills": list(entries), "ttlMs": TTL_MS, "cacheScope": CACHE_SCOPE}
+            listed = [entry for entry in entries if entry is not None]
+            return {"resultType": "complete", "skills": listed, "ttlMs": TTL_MS, "cacheScope": CACHE_SCOPE}
 
         return await self._answered(ctx, "skills/list", answer)
 

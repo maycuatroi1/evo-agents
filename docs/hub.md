@@ -639,7 +639,8 @@ global ones its audience lets them see and those of every project they hold a gr
 `skill://global/<name>/<path>` or `skill://project/<project>/<name>/<path>` (the path percent-encoded), as text when
 they are UTF-8 and base64 otherwise. Results carry `ttlMs` 300000 and `cacheScope` `private`, and a new version
 changes the digests on the next list. A URI the member may not read answers -32602 just as one that does not exist,
-and a blob store or database that does not answer gives -32603 to those calls alone. A machine token or the token of
+and a blob store or database that does not answer gives -32603 to those calls alone. A skill whose bundle cannot be
+read is logged and left out of `skills/list`, and reading it gives -32603. A machine token or the token of
 a run sees neither the declaration nor the methods: `skills/list` and `skills/get` answer -32601.
 
 ### Invite links
