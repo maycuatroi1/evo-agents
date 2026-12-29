@@ -109294,6 +109294,102 @@
           }
         }
       },
+      "/v1/chats/{chat_id}/threads/{root_id}/waits": {
+        "get": {
+          "tags": [
+            "chats"
+          ],
+          "summary": "Thread Waits",
+          "description": "The waits the agents of the thread's runs have open or settled lately: what each waits for, its link on GitHub, its time and its state.",
+          "operationId": "thread_waits_v1_chats__chat_id__threads__root_id__waits_get",
+          "parameters": [
+            {
+              "name": "chat_id",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "integer",
+                "maximum": 9223372036854775807,
+                "minimum": 1,
+                "title": "Chat Id"
+              }
+            },
+            {
+              "name": "root_id",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "integer",
+                "maximum": 9223372036854775807,
+                "minimum": 1,
+                "title": "Root Id"
+              }
+            }
+          ],
+          "responses": {
+            "200": {
+              "description": "Successful Response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ThreadWaits"
+                  }
+                }
+              }
+            },
+            "401": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Unauthorized"
+            },
+            "403": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Forbidden"
+            },
+            "404": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Not Found"
+            },
+            "409": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              },
+              "description": "Conflict"
+            },
+            "422": {
+              "description": "Validation Error",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/HTTPValidationError"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
       "/v1/chats/{chat_id}/runs/{run_id}/retry": {
         "post": {
           "tags": [
@@ -220208,6 +220304,185 @@
             "last_error_message"
           ],
           "title": "TelegramWebhook"
+        },
+        "ThreadWait": {
+          "properties": {
+            "decision_id": {
+              "type": "integer",
+              "title": "Decision Id"
+            },
+            "run_id": {
+              "type": "integer",
+              "title": "Run Id"
+            },
+            "project": {
+              "type": "string",
+              "title": "Project"
+            },
+            "reason": {
+              "type": "string",
+              "title": "Reason",
+              "description": "what the agent said it waits for (--reason)"
+            },
+            "kind": {
+              "type": "string",
+              "enum": [
+                "workflow_run",
+                "pull_request",
+                "plan_step",
+                "task",
+                "network",
+                "time",
+                "event"
+              ],
+              "title": "Kind",
+              "description": "what it waits on: a GitHub workflow run or pull request, a plan step, a task, a network, or a time"
+            },
+            "state": {
+              "type": "string",
+              "enum": [
+                "waiting",
+                "done",
+                "failed",
+                "expired",
+                "stopped"
+              ],
+              "title": "State",
+              "description": "waiting: still open; done: what it waited for came; failed: it came and failed (a failed job, failed checks, a conflict); expired: its time came first; stopped: a person stopped it"
+            },
+            "repo": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Repo",
+              "description": "owner/name of the workflow run or pull request"
+            },
+            "number": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Number",
+              "description": "the pull request's number"
+            },
+            "run_number": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Run Number",
+              "description": "the workflow run's id on GitHub"
+            },
+            "url": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Url",
+              "description": "the run or pull request on GitHub"
+            },
+            "started_at": {
+              "type": "string",
+              "format": "date-time",
+              "title": "Started At",
+              "description": "when the agent began to wait"
+            },
+            "until": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Until",
+              "description": "the latest it wakes (--until)"
+            },
+            "ended_at": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Ended At",
+              "description": "when it settled; null while waiting"
+            },
+            "jobs_done": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Jobs Done",
+              "description": "jobs of the workflow run that completed; null when not read"
+            },
+            "jobs_total": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Jobs Total",
+              "description": "jobs GitHub lists for the workflow run; null when not read"
+            }
+          },
+          "type": "object",
+          "required": [
+            "decision_id",
+            "run_id",
+            "project",
+            "reason",
+            "kind",
+            "state",
+            "started_at"
+          ],
+          "title": "ThreadWait"
+        },
+        "ThreadWaits": {
+          "properties": {
+            "waits": {
+              "items": {
+                "$ref": "#/components/schemas/ThreadWait"
+              },
+              "type": "array",
+              "title": "Waits",
+              "description": "open waits first, then the latest settled, newest first"
+            }
+          },
+          "type": "object",
+          "required": [
+            "waits"
+          ],
+          "title": "ThreadWaits"
         },
         "TierChoice": {
           "properties": {

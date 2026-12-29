@@ -89,6 +89,7 @@ class Item:
     plan_id: str | None = None
     usage: Mapping | None = None
     own_usd: float | None = None
+    session: str | None = None
 
 
 def run_cost(usage) -> float | None:
@@ -408,15 +409,24 @@ def _output(item: Item) -> tuple[Counter, Counter]:
     return chars, per_tool
 
 
-def harness(sessions: list[Item], repos: Iterable[str], spool: Mapping | None) -> dict:
+def _output_only(sessions: list[Item], runs: list[Item]) -> list[tuple[Item, str]]:
+    held = {item.name for item in sessions} | {item.evidence for item in sessions}
+    found = [(item, "sessions") for item in sessions if not isinstance(item.body.get("sources"), Mapping)]
+    return found + [(item, "runs") for item in runs if item.session not in held and item.evidence not in held]
+
+
+def harness(sessions: list[Item], repos: Iterable[str], spool: Mapping | None, runs: list[Item] = ()) -> dict:
     known = [item for item in sessions if isinstance(item.body.get("sources"), Mapping)]
     chars, came, outputs, bodies, heavy = Counter(), Counter(), defaultdict(Counter), defaultdict(Counter), []
+    output_chars, output_from = Counter(), Counter()
     for item in known:
         found = Counter({name: count(item.body["sources"].get(name)) or 0 for name in (*LOADED_SOURCES, SKILLS_AGAIN)})
         output, per_tool = _output(item)
         found.update(output)
         chars.update(found)
         came.update(name for name, n in found.items() if n)
+        output_chars.update(output)
+        output_from["sessions"] += 1 if any(output.values()) else 0
         for name, n in per_tool.items():
             outputs[name]["chars"] += n
             outputs[name]["sessions"] += 1 if n else 0
@@ -426,6 +436,15 @@ def harness(sessions: list[Item], repos: Iterable[str], spool: Mapping | None) -
                 bodies[str(entry.get("skill"))].update(chars=n, sessions=1)
         fixed = sum(found[name] for name in CONTEXT_SOURCES)
         heavy.append((item, fixed, found))
+    for item, unit in _output_only(sessions, list(runs)):
+        output, per_tool = _output(item)
+        if not any(output.values()):
+            continue
+        output_chars.update(output)
+        output_from[unit] += 1
+        for name, n in per_tool.items():
+            if n:
+                outputs[name].update({"chars": n, unit: 1})
     total, fixed = sum(chars[name] for name in SOURCES), sum(chars[name] for name in CONTEXT_SOURCES)
     heavy.sort(key=lambda entry: (-entry[1], entry[0].name))
     tool_output = sorted(outputs.items(), key=lambda kv: (-kv[1]["chars"], kv[0]))[:TOP_OUTPUT]
@@ -456,6 +475,12 @@ def harness(sessions: list[Item], repos: Iterable[str], spool: Mapping | None) -
             for name, n in skill_bodies
         ],
         "always_loaded": _loaded(known, set(repos)),
+        "output": {
+            "sessions": output_from["sessions"],
+            "runs": output_from["runs"],
+            **{name: {"chars": output_chars[name], "tokens": tokens(output_chars[name])} for name in OUTPUT_SOURCES},
+            "tokens": sum(tokens(output_chars[name]) for name in OUTPUT_SOURCES),
+        },
         "tool_output": [
             {
                 "tool": name,
@@ -463,6 +488,7 @@ def harness(sessions: list[Item], repos: Iterable[str], spool: Mapping | None) -
                 "chars": n["chars"],
                 "tokens": tokens(n["chars"]),
                 "sessions": n["sessions"],
+                "runs": n["runs"],
             }
             for name, n in tool_output
             if n["chars"]
@@ -538,6 +564,10 @@ METRICS = {
         "tokens of the tool output the sessions read, MCP tools included",
         lambda figures: _source_tokens(figures, OUTPUT_SOURCES),
     ),
+    "all_tool_output_tokens": (
+        "tokens of the tool output the sessions, the sessions known by their digest and the runs read, MCP tools included",
+        lambda figures: _num(_at(figures, "harness", "output", "tokens")),
+    ),
     "skill_list_again_tokens": (
         "tokens of whole skill lists that came again into a context that already held one",
         lambda figures: _num(_at(figures, "harness", "skill_list", "again_tokens")),
@@ -553,6 +583,7 @@ LENS_METRICS = {
         "always_loaded_tokens",
         "fixed_context_tokens",
         "tool_output_tokens",
+        "all_tool_output_tokens",
         "skill_list_again_tokens",
         "skill_body_tokens",
     ),

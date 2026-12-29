@@ -431,9 +431,9 @@ def test_the_harness_counts_each_source_in_tokens_and_the_always_loaded_files_by
         {"path": "~/github/app/AGENTS.md", "type": "Project", "chars": 4400, "sessions": 2, "tokens": 1100}
     ]
     assert found["tool_output"] == [
-        {"tool": "Bash", "mcp": False, "chars": 9600, "tokens": 2400, "sessions": 2},
-        {"tool": MCP_TOOL, "mcp": True, "chars": 4000, "tokens": 1000, "sessions": 1},
-    ]
+        {"tool": "Bash", "mcp": False, "chars": 109_599, "tokens": 27_400, "sessions": 3, "runs": 0},
+        {"tool": MCP_TOOL, "mcp": True, "chars": 4000, "tokens": 1000, "sessions": 1, "runs": 0},
+    ], "a digest without sources still says the output of its tools"
     assert [(entry["session"], entry["fixed_tokens"], entry["evidence"]) for entry in found["heaviest"]] == [
         ("s-1", 3600, "session:s-1"),
         ("s-2", 3200, "session:s-2"),
@@ -446,6 +446,53 @@ def test_the_harness_counts_each_source_in_tokens_and_the_always_loaded_files_by
         None,
         None,
     )
+
+
+def test_the_harness_counts_the_tool_output_of_runs_apart_from_the_shares_of_sources():
+    sources = {"always_loaded": 4000, "mcp_instructions": 0, "skills": 8000, "hooks": 0}
+    tools = [{"gen_ai.tool.name": MCP_TOOL, "output_chars": 4000}, {"gen_ai.tool.name": "Bash", "output_chars": 8000}]
+    sessions = [harness_session("s-1", sources, [], tools)]
+    worker_digest = facets.digest_facet(
+        {
+            "tools": [{"gen_ai.tool.name": "Bash", "calls": 3}, {"gen_ai.tool.name": MCP_TOOL, "calls": 1}],
+            "tool_result_chars": [
+                {"gen_ai.tool.name": "Bash", "chars": 3000},
+                {"gen_ai.tool.name": MCP_TOOL, "chars": 1000},
+            ],
+        }
+    )
+    runs = [
+        Item("run:7:1", "run:7", {"tools": worker_digest["tools"]}, kind="step", session="w-7"),
+        Item("run:8:1", "run:8", {"tools": tools}, kind="step", session="s-1"),
+        Item("run:9:1", "run:9", {"tools": [{"gen_ai.tool.name": "Bash", "output_chars": 0}]}, kind="step"),
+    ]
+    alone = runtime_metrics.harness(sessions, [], None)
+    found = runtime_metrics.harness(sessions, [], None, runs)
+    assert found["sources"] == alone["sources"], "a run reports no other source, so the shares stay those of sessions"
+    assert {key: value for key, value in found.items() if key not in ("output", "tool_output")} == {
+        key: value for key, value in alone.items() if key not in ("output", "tool_output")
+    }
+    assert found["tool_output"] == [
+        {"tool": "Bash", "mcp": False, "chars": 11_000, "tokens": 2750, "sessions": 1, "runs": 1},
+        {"tool": MCP_TOOL, "mcp": True, "chars": 5000, "tokens": 1250, "sessions": 1, "runs": 1},
+    ], "the run of a session counted already and a run that read no output are out"
+    assert found["output"] == {
+        "sessions": 1,
+        "runs": 1,
+        "mcp_output": {"chars": 5000, "tokens": 1250},
+        "tool_output": {"chars": 11_000, "tokens": 2750},
+        "tokens": 4000,
+    }
+    assert alone["output"] == {
+        "sessions": 1,
+        "runs": 0,
+        "mcp_output": {"chars": 4000, "tokens": 1000},
+        "tool_output": {"chars": 8000, "tokens": 2000},
+        "tokens": 3000,
+    }
+    assert ledger.read_metric({"harness": found}, "tool_output_tokens") == 3000.0, "the old metric keeps its meaning"
+    assert ledger.read_metric({"harness": found}, "all_tool_output_tokens") == 4000.0
+    assert ledger.read_metric({"harness": {"sources": alone["sources"]}}, "all_tool_output_tokens") == 0.0
 
 
 def night(activity: int, *, cost: float, write: int, p95: int, loaded: int, fixed: int, hook_ms: int = 0) -> dict:
@@ -486,6 +533,7 @@ def test_the_lenses_runtime_and_harness_have_their_figures_and_metrics_in_the_le
         "always_loaded_tokens",
         "fixed_context_tokens",
         "tool_output_tokens",
+        "all_tool_output_tokens",
         "skill_list_again_tokens",
         "skill_body_tokens",
     )
@@ -500,6 +548,7 @@ def test_the_lenses_runtime_and_harness_have_their_figures_and_metrics_in_the_le
         "always_loaded_tokens": 1300.0,
         "fixed_context_tokens": 6800.0,
         "tool_output_tokens": 500.0,
+        "all_tool_output_tokens": 0.0,
         "skill_list_again_tokens": 0.0,
         "skill_body_tokens": 0.0,
     }
@@ -544,6 +593,7 @@ def test_a_level_compares_as_it_is_a_count_per_session_or_run_and_a_cost_from_ha
         "always_loaded_tokens": "same",
         "fixed_context_tokens": "better",
         "tool_output_tokens": "better",
+        "all_tool_output_tokens": "same",
         "skill_list_again_tokens": "same",
         "skill_body_tokens": "same",
     }

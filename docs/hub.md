@@ -3518,11 +3518,17 @@ of context (the always-loaded files, the instructions of MCP servers, the skill 
 of the others) the characters, the tokens they come to (4 characters a token, an estimate: no tokenizer runs), its
 share and the sessions it came in; the tokens of the fixed sources in all and per session; the always-loaded files,
 each once at its largest size, grouped by repo (the last directory of its path that names a repo of the project, else
-its directory); the tools whose output weighed most; the five sessions whose fixed sources weighed most; and the spool
-the sessions' digests say (`spool_results`, `spool_original_chars`, `spool_reads`), not measured again. The lens
+its directory); `output`, the output of MCP tools and of the others in characters and tokens, and how many sessions and
+runs it came from, over those sessions, the sessions known by their digest alone and the runs of the span (a run once,
+left out when a session of the same id counts it already); the tools whose output weighed most over the same sessions
+and runs, each with the sessions and the runs it came in; the five sessions whose fixed sources weighed most; and the
+spool the sessions' digests say (`spool_results`, `spool_original_chars`, `spool_reads`), not measured again. The lens
 `runtime` reads the first and `harness` the second; their metrics in the ledger are the sessions' cost, the tokens
 written to the cache, the 95th percentile of the sessions' peak context, the compactions and the time of hooks
-(`runtime`), and the tokens of the always-loaded files, of the fixed sources and of the output of tools (`harness`).
+(`runtime`), and the tokens of the always-loaded files, of the fixed sources, of the output of tools over the sessions
+whose transcripts the hub read (`tool_output_tokens`) and of the output of tools in `output`
+(`all_tool_output_tokens`) (`harness`). A digest or a run says no other source of context, so the shares of sources
+stay those of the sessions whose transcripts the hub read rather than counting its other sources as 0.
 The 95th percentile of the peak context and the tokens of the always-loaded files are levels and compare as they are;
 the others compare per session or run, the cost from half a dollar. A revert names the heaviest sessions and runs of
 the worse figures.
