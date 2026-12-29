@@ -195,6 +195,22 @@ async def _contents(store: BlobStore, name: str, body: PublishRequest):
         raise HTTPException(422, f"bundle {body.sha256} is not a bundle of skill {name}: {exc}") from None
 
 
+async def files(blobs: BlobStore | None, config, skill: Skill):
+    store = configured(blobs, config)
+    bundle = io.BytesIO()
+    try:
+        fetched = await asyncio.to_thread(store.fetch, blob_key(skill.sha256), bundle, MAX_BUNDLE)
+    except BlobStoreUnavailable:
+        raise HTTPException(503, "the blob store did not answer; try again shortly") from None
+    try:
+        if fetched != (skill.sha256, skill.size):
+            raise BundleError("missing or altered in the blob store")
+        return read_bundle(bundle.getvalue(), skill.name)
+    except BundleError as exc:
+        log.error("a published bundle cannot be served", extra={"sha256": skill.sha256, "error": str(exc)})
+        raise HTTPException(503, f"the bundle of skill {skill.name} cannot be read; tell a hub admin") from None
+
+
 async def publish(
     engine: AsyncEngine, blobs: BlobStore | None, config, user: Principal, project: str | None, name: str, body
 ) -> Published:

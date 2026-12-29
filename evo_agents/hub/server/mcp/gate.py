@@ -53,6 +53,7 @@ class McpSession:
     project: str | None
     sink: str
     local_run: int | None = None
+    oauth: bool = False
 
 
 CURRENT: ContextVar[McpSession | None] = ContextVar("evo_mcp_session", default=None)
@@ -167,7 +168,8 @@ class McpGate:
             return error_response(request, 413, f"an MCP message is at most {MAX_BODY // (1024 * 1024)} MiB")
         local = request.headers.get(LOCAL_RUN_HEADER)
         local_run = int(local) if local is not None and _RUN.fullmatch(local) and scope is None else None
-        setattr(request.state, SESSION, McpSession(project, sink, local_run))
+        oauth = request.state.principal.kind == OAUTH and scope is None
+        setattr(request.state, SESSION, McpSession(project, sink, local_run, oauth))
         return None
 
     @staticmethod
