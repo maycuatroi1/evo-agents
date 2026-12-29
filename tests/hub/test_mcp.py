@@ -132,6 +132,40 @@ def test_the_endpoint_has_forty_eight_tools_and_the_kg_ones_are_those_of_kg_serv
         assert tool["description"] and tool["name"] in mcp_tools.SCHEMAS
 
 
+UPFRONT = {"anthropic/alwaysLoad": True}
+
+
+def upfront(tools: list[dict]) -> list[str]:
+    return [t["name"] for t in tools if t.get("_meta", {}).get("anthropic/alwaysLoad")]
+
+
+def test_only_kg_search_and_kg_context_are_marked_to_load_upfront():
+    assert upfront(mcp_tools.TOOLS) == ["kg_search", "kg_context"]
+    assert all(t["_meta"] == UPFRONT for t in mcp_tools.TOOLS if t["name"] in ("kg_search", "kg_context"))
+    assert all("_meta" not in t for t in serve.TOOLS)
+    for tool in mcp_tools.TOOLS:
+        if tool["name"] not in ("kg_search", "kg_context"):
+            assert "alwaysLoad" not in json.dumps(tool)
+    projectless = [mcp_tools.projectless(t) for t in mcp_tools.TOOLS]
+    assert upfront(projectless) == ["kg_search", "kg_context"]
+
+
+def test_the_stand_in_list_of_the_stdio_proxy_marks_the_two_kg_tools():
+    err = io.StringIO()
+    replies = run_proxy(Proxy("alpha", credentials=lambda: None, err=err), request(1, "tools/list"))
+    assert upfront(replies[0]["result"]["tools"]) == ["kg_search", "kg_context"]
+
+
+def test_the_stdio_proxy_passes_the_hub_s_tool_meta_through():
+    listed = [{"name": "kg_search", "_meta": UPFRONT}, {"name": "memory_search"}]
+    hub = FakeHub(lambda m, h: (200, {"jsonrpc": "2.0", "id": m["id"], "result": {"tools": listed}}))
+    try:
+        replies = run_proxy(Proxy("alpha", credentials=signed_in(hub.url), err=io.StringIO()), request(1, "tools/list"))
+    finally:
+        hub.stop()
+    assert replies[0]["result"]["tools"] == listed
+
+
 def test_tools_list_offers_the_agent_of_a_run_only_what_it_may_call():
     names = [tool["name"] for tool in mcp_tools.TOOLS]
     assert [name for name in names if mcp_tools.offered(name, None)] == names
@@ -953,6 +987,7 @@ def test_tools_list_names_the_forty_eight_tools_and_initialize_names_the_hub(hub
     tools = listed.json()["result"]["tools"]
     assert len(tools) == 48
     assert [t["name"] for t in tools] == [t["name"] for t in mcp_tools.TOOLS]
+    assert upfront(tools) == ["kg_search", "kg_context"]
     served = {t["name"]: t["inputSchema"] for t in serve.TOOLS}
     listed_kg = {t["name"]: t["inputSchema"] for t in tools[:7]}
     search = listed_kg.pop("kg_search")
