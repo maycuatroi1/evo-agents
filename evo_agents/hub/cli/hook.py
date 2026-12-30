@@ -12,6 +12,7 @@ from abc import abstractmethod
 from typing import ClassVar, TextIO
 
 from evo_agents.clikit import Command, Context, Group, Result
+from evo_agents.clikit.command import CliParser
 from evo_agents.hub import hooks
 
 
@@ -218,3 +219,10 @@ HOOK = Group(
     ],
     dest="hook_name",
 )
+
+
+def run_hook(argv: list[str]) -> int:
+    parser = CliParser(prog="evo-agents hub hook", description=HOOK.help)
+    HOOK.fill(parser)
+    args = parser.parse_args(argv)
+    return int(args.func(args) or 0)
