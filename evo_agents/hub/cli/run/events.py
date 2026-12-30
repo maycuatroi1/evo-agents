@@ -140,6 +140,11 @@ def open_stream(hub, path: str, last_event_id: int | None = None) -> Iterator[It
         yield response
 
 
+def is_ping(line: bytes | str) -> bool:
+    text = line.decode("utf-8", "replace") if isinstance(line, bytes) else line
+    return text in (": ping\n", ": ping\r\n")
+
+
 def follow(
     hub,
     project: str,
@@ -157,12 +162,13 @@ def follow(
     path, first_path = runs.stream_path(run_id), runs.stream_path(run_id, after)
     last, opened, tries = after, False, 0
     while True:
-        received = False
+        progressed = False
 
         def counted(lines: Iterable[bytes]) -> Iterator[bytes]:
-            nonlocal received
+            nonlocal progressed
             for line in lines:
-                received = True
+                if is_ping(line):
+                    progressed = True
                 yield line
 
         try:
@@ -179,6 +185,7 @@ def follow(
                         continue
                     if isinstance(message.get("seq"), int):
                         last = message["seq"]
+                        progressed = True
                     if not kinds or message.get("kind") in kinds:
                         on_event(message)
             reason = "the hub closed the stream before the run ended"
@@ -188,7 +195,7 @@ def follow(
             reason = str(exc)
         except (OSError, http.client.HTTPException) as exc:
             reason = f"the stream from {origin(hub.url)} broke off ({exc or type(exc).__name__})"
-        if received:
+        if progressed:
             tries = 0
         if tries >= RECONNECTS:
             resume = " ".join(

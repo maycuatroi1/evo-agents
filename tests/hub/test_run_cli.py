@@ -368,6 +368,170 @@ def test_follow_retries_a_proxy_that_answers_503():
     assert run_follow(streams)[0] == {"state": "done", "last_seq": 9}
 
 
+def frame_of(seq: int, newline: bytes = b"\n", kind: str = "agent_message_chunk") -> bytes:
+    body = json.dumps(chunk(seq, kind)).encode()
+    return b"id: " + str(seq).encode() + newline + b"data: " + body + newline + newline
+
+
+def lines_of_bytes(data: bytes) -> list[bytes]:
+    return data.splitlines(keepends=True)
+
+
+def stalled_follow(answers, **options):
+    streams = FakeStreams(*answers)
+    with pytest.raises(HubError) as raised:
+        run_follow(streams, after=7, **options)
+    return streams, raised.value
+
+
+@pytest.mark.parametrize("newline", [b"\n", b"\r\n"])
+def test_follow_stops_after_five_reconnects_when_every_stream_breaks_inside_an_event(newline):
+    frame = frame_of(8, newline)
+    for cut in range(1, len(frame) - (newline == b"\r\n")):
+        streams, error = stalled_follow([lines_of_bytes(frame[:cut])] * 12)
+        assert len(streams.opened) == events.RECONNECTS + 1, cut
+        assert "stopped 6 times in a row without bringing anything" in str(error), cut
+        assert "`evo-agents hub run logs 12 --project demo --after 7` reads what came since" in str(error), cut
+
+
+def test_follow_counts_nothing_for_the_pieces_of_a_stream_that_carry_no_event():
+    pieces = [
+        [],
+        [b"\n"],
+        [b"\n", b"\r\n"],
+        [b"id: 8\n"],
+        [b"event: lonely\n", b"\n"],
+        [b"event: tick\n", b'data: {"seq": 9}\n', b"\n"],
+        [b": other comment\n", b"\n"],
+        [b": pin"],
+        [b": ping"],
+        [b'data: {"seq": 8}\n'],
+        [b"id: 8\n", b'data: {"seq": 8'],
+    ]
+    for piece in pieces:
+        streams, error = stalled_follow([piece] * 12)
+        assert len(streams.opened) == events.RECONNECTS + 1, piece
+        assert "--after 7`" in str(error)
+
+
+def test_follow_stops_when_the_stream_breaks_between_two_lines_every_time():
+    frame_lines = lines_of_bytes(frame_of(8))
+    for cut in range(1, len(frame_lines)):
+        streams, _ = stalled_follow([frame_lines[:cut]] * 12)
+        assert len(streams.opened) == events.RECONNECTS + 1, cut
+
+
+def broken(lines: list[bytes], error: BaseException):
+    yield from lines
+    raise error
+
+
+@pytest.mark.parametrize("error", [ConnectionResetError("reset"), TimeoutError("timed out"), OSError("gone")])
+def test_follow_counts_a_read_error_inside_an_event_as_a_stall(error):
+    first = lines_of_bytes(frame_of(8))[:2]
+    answers = [broken(first, error) for _ in range(12)]
+    streams, raised = stalled_follow(answers)
+    assert len(streams.opened) == events.RECONNECTS + 1
+    assert "broke off" in str(raised) or "stopped 6 times" in str(raised)
+
+
+def test_follow_resets_on_a_hub_ping_alone_even_with_no_log_events():
+    ping = [b": ping\n", b"\n"]
+    streams = FakeStreams(*[ping] * 9, sse(end={"state": "done", "last_seq": 0}))
+    ended, seqs, sleeps, _ = run_follow(streams)
+    assert ended["state"] == "done" and seqs == []
+    assert sleeps == [1] * 9
+    crlf = FakeStreams(*[[b": ping\r\n", b"\r\n"]] * 7, sse(end={"state": "done", "last_seq": 0}))
+    assert run_follow(crlf)[2] == [1] * 7
+
+
+def test_follow_resets_on_a_ping_followed_by_half_an_event():
+    half = [b": ping\n", b"\n", b"id: 1\n"]
+    streams = FakeStreams(*[half] * 8, sse(end={"state": "done", "last_seq": 0}))
+    assert run_follow(streams)[2] == [1] * 8
+
+
+def test_follow_resets_on_a_message_the_kind_filter_hides_and_still_advances():
+    kinds = frozenset({"agent_message_chunk"})
+    answers = [[frame_of(seq, kind="system")] for seq in range(1, 9)]
+    streams = FakeStreams(*[lines_of_bytes(a[0]) for a in answers], sse(end={"state": "done", "last_seq": 8}))
+    ended, seqs, sleeps, _ = run_follow(streams, kinds=kinds)
+    assert ended["last_seq"] == 8 and seqs == []
+    assert sleeps == [1] * 8
+    assert [sent for _, sent in streams.opened] == [None, *range(1, 9)]
+
+
+def test_follow_gives_up_with_the_filtered_resume_point_after_a_hidden_message():
+    kinds = frozenset({"agent_message_chunk"})
+    partial = lines_of_bytes(frame_of(9)[:30])
+    streams = FakeStreams(lines_of_bytes(frame_of(8, kind="system")), *[partial] * 12)
+    with pytest.raises(HubError) as raised:
+        run_follow(streams, kinds=kinds)
+    assert "--after 8 --kind agent_message_chunk`" in str(raised.value)
+    assert len(streams.opened) == events.RECONNECTS + 1
+
+
+def test_follow_retries_a_503_then_recovers_and_a_503_never_resets_the_budget():
+    busy = HubError("the hub answered HTTP 503", 503)
+    streams = FakeStreams(busy, busy, sse(chunk(1)), busy, sse(end={"state": "done", "last_seq": 1}))
+    ended, seqs, sleeps, _ = run_follow(streams)
+    assert ended["state"] == "done" and seqs == [1]
+    assert sleeps == [1, 2, 1, 2]
+    with pytest.raises(HubError, match="stopped 6 times in a row"):
+        run_follow(FakeStreams(*[busy] * 12))
+
+
+@pytest.mark.parametrize("status", [401, 403, 404])
+def test_follow_stops_at_once_on_a_refusal_after_a_stalled_stream(status):
+    refusal = HubError("refused", status, "forbidden")
+    streams = FakeStreams([b"id: 1\n"], refusal, AssertionError("retried"))
+    with pytest.raises(HubError, match="refused"):
+        run_follow(streams)
+    assert len(streams.opened) == 2
+
+
+def test_follow_raises_on_an_event_that_is_not_json_without_retrying():
+    streams = FakeStreams([b"data: nope\n", b"\n"], AssertionError("retried"))
+    with pytest.raises(HubError, match="not JSON"):
+        run_follow(streams)
+    assert len(streams.opened) == 1
+
+
+def test_follow_returns_the_end_event_without_a_seq():
+    streams = FakeStreams([b"event: end\n", b'data: {"state": "done"}\n', b"\n"], AssertionError("opened again"))
+    assert run_follow(streams)[0] == {"state": "done"}
+
+
+class ResumingHub:
+    def __init__(self, total: int, breaks: int, mode: str):
+        self.total, self.breaks, self.mode = total, breaks, mode
+        self.opened = 0
+
+    @contextmanager
+    def __call__(self, hub, path: str, last_event_id: int | None = None):
+        after = last_event_id if last_event_id is not None else int(path.rsplit("after=", 1)[1])
+        self.opened += 1
+        rest = [frame_of(seq) for seq in range(after + 1, self.total + 1)]
+        breaking = self.opened <= self.breaks
+        if not breaking:
+            yield iter([line for frame in rest for line in lines_of_bytes(frame)] + sse(end={"state": "done"})[-3:])
+            return
+        if self.mode == "partial-only":
+            lines = lines_of_bytes(rest[0][:20])
+        else:
+            lines = lines_of_bytes(rest[0]) + lines_of_bytes(rest[1][:20])
+        yield iter(lines)
+
+
+@pytest.mark.parametrize("mode", ["partial-only", "one-event-then-partial"])
+@pytest.mark.parametrize("breaks", [1, 2, 3, 4, 5])
+def test_follow_reads_every_event_once_after_one_to_five_breaks(breaks, mode):
+    hub = ResumingHub(total=10, breaks=breaks, mode=mode)
+    ended, seqs, _, _ = run_follow(hub, after=0)
+    assert ended == {"state": "done"}
+    assert seqs == list(range(1, 11))
+
+
 def test_json_does_not_go_with_follow(monkeypatch, capsys, tmp_path):
     home = write_credentials(tmp_path / "home", HUB_URL, "owner", "evh_unused")
     result = cli(monkeypatch, capsys, home, "hub", "run", "logs", "12", "--follow", "--json", "--project", "demo")
