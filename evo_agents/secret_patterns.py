@@ -29,7 +29,7 @@ _WORD = r"(?!(?:is|l[àa])\b)[^\s:=,;\"'`\[\]<>(){}]*[^\s:=,;.!?\"'`\[\]<>(){}]"
 SENTENCE_PASSWORD = re.compile(
     r"(?P<head>\b(?:m[ậa]t\s+kh[ẩa]u|password|passwd|pwd|pass(?=\s+c[ủu]a\b))(?:\s+(?:m[ớo]i|new))?"
     r"(?:\s+(?:for|of|c[ủu]a|cho)\b(?:\s+" + _WORD + r"){1,4}"
-    r"|\s+(?:wi-?fi|wlan|router|account|user|login|t[àa]i\s+kho[ảa]n)\b)?"
+    r"|\s+(?:wi-?fi|wlan|router|account|user|login|t[àa]i\s+kho[ảa]n)\b(?:\s+" + _WORD + r"){0,2})?"
     r"\s*(?::|=|\bl[àa]\b|\bis\b)\s*)"
     r"(?P<value>[^\s\"'`,;]{6,})",
     re.IGNORECASE,
