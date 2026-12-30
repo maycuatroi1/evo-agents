@@ -213,6 +213,8 @@ def test_redact_masks_a_password_written_in_a_sentence(text):
     "text",
     [
         "mật khẩu là gì",
+        "mật khẩu wifi nhà là gì?",
+        "mật khẩu wifi là",
         "the password is required",
         "password is incorrect",
         "mat khau is changeme123",
@@ -236,6 +238,9 @@ def test_redact_keeps_a_sentence_about_passwords_that_gives_none(text):
         "mat khau wifi = Zq8xT27vPq",
         "pass của tài khoản northwind là Zq8xT27vPq",
         "pass cua tai khoan northwind la Zq8xT27vPq",
+        "mật khẩu wifi nhà là Zq8xT27vPq",
+        "mật khẩu wifi nhà: Zq8xT27vPq",
+        "mat khau wifi nha la Zq8xT27vPq",
     ],
 )
 def test_redact_masks_a_password_with_words_between_the_label_and_the_verb(text):
