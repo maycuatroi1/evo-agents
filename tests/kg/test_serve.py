@@ -1335,3 +1335,67 @@ def test_a_marker_line_is_told_from_a_result_line_even_when_the_name_has_spaces(
     assert explore.ends_marked("2 results\n  [a]\n  [b]\n" + marked)
     assert not explore.ends_marked("2 results\n  [a]\n  explored: rank 4, p=0.01, [x]\n  [b]")
     assert not explore.ends_marked("2 results\n  [a]\n  [b]")
+
+
+KG_NAMES = ["kg_search", "kg_context", "kg_node", "kg_impact", "kg_path", "kg_status", "kg_more"]
+READ_HINTS = {"readOnlyHint": True, "destructiveHint": False, "idempotentHint": True, "openWorldHint": False}
+
+
+def check_titled(listed):
+    assert [t["name"] for t in listed] == KG_NAMES
+    for t in listed:
+        assert t["title"]
+        assert t.get("annotations") == (None if t["name"] == "kg_more" else READ_HINTS), t["name"]
+
+
+def test_kg_serve_lists_titles_and_hints_when_bound(tmp_path, kg_env):
+    session = hub_session(built(tmp_path, kg_env), "agent")
+    check_titled(handle(session, {"jsonrpc": "2.0", "id": 2, "method": "tools/list"})["result"]["tools"])
+
+
+def test_kg_serve_lists_titles_and_hints_without_a_project(tmp_path, kg_env):
+    session = hub_session(built(tmp_path, kg_env), "agent")
+    session.projectless = True
+    check_titled(handle(session, {"jsonrpc": "2.0", "id": 2, "method": "tools/list"})["result"]["tools"])
+
+
+def test_hub_and_cli_share_one_declaration_of_kg_tool_metadata():
+    from evo_agents.hub.mcp.tools import TOOLS as HUB_TOOLS
+
+    hub = {t["name"]: t for t in HUB_TOOLS if t["name"] in KG_NAMES}
+    for t in serve.TOOLS:
+        assert hub[t["name"]]["title"] == t["title"]
+        if "annotations" in t:
+            assert hub[t["name"]]["annotations"] == t["annotations"]
+    assert hub["kg_more"]["annotations"] == READ_HINTS
+
+
+def test_mcp_sdk_client_reads_titles_and_hints_from_the_cli(tmp_path):
+    import asyncio
+    import os
+    import sys
+
+    from mcp import ClientSession, StdioServerParameters
+    from mcp.client.stdio import stdio_client
+
+    env = {**os.environ, "HOME": str(tmp_path), "EVO_HUB_HOME": str(tmp_path / "hub")}
+    for key in ("CLAUDE_PROJECT_DIR", "EVO_KG_PROJECT"):
+        env.pop(key, None)
+    params = StdioServerParameters(
+        command=sys.executable, args=["-m", "evo_agents", "kg", "serve"], env=env, cwd=tmp_path
+    )
+
+    async def listed():
+        async with stdio_client(params) as (read, write), ClientSession(read, write) as client:
+            await client.initialize()
+            return (await client.list_tools()).tools
+
+    tools = asyncio.run(listed())
+    assert [t.name for t in tools] == KG_NAMES
+    assert all(t.title for t in tools)
+    for t in tools:
+        if t.name == "kg_more":
+            assert t.annotations is None
+        else:
+            assert t.annotations.read_only_hint is True and t.annotations.destructive_hint is False
+            assert t.annotations.idempotent_hint is True and t.annotations.open_world_hint is False
