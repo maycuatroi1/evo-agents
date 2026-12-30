@@ -2,14 +2,11 @@
 
 from __future__ import annotations
 
+from evo_agents.kg.tool_hints import READ_ONLY_HINTS
+from evo_agents.kg.tool_hints import TITLES as KG_TITLES
+
 READ_ONLY = {
-    "kg_search": "Search the knowledge graph",
-    "kg_context": "Read a knowledge graph neighbourhood",
-    "kg_node": "Read a knowledge graph node",
-    "kg_status": "Read the knowledge graph status",
-    "kg_more": "Page through a knowledge graph answer",
-    "kg_path": "Trace a path in the knowledge graph",
-    "kg_impact": "List what a change impacts",
+    **KG_TITLES,
     "memory_search": "Search memories",
     "memory_get": "Read a memory",
     "plan_list": "List plans",
@@ -66,7 +63,7 @@ WRITE_DEFAULT = {
 
 def hints(name: str) -> tuple[str, dict[str, bool]]:
     if name in READ_ONLY:
-        found = {"readOnlyHint": True, "destructiveHint": False, "idempotentHint": True, "openWorldHint": False}
+        found = dict(READ_ONLY_HINTS)
         return READ_ONLY[name], found
     if name in WRITERS:
         title, destructive, idempotent, open_world = WRITERS[name]

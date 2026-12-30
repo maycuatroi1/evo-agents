@@ -87,6 +87,8 @@ Every tool of evo-hub also lists a `title` and the four MCP annotations (`readOn
 the graph and read tools are read only; `memory_write`, `plan_step`, `plan_complete`, `rule_propose`, `ask_member`,
 `kg_propose` and `kg_optimize` write. A tool nobody classified lists as a destructive write, never as read only.
 Tools of plugins keep their own listing.
+The seven `kg_*` tools take their titles and read-only hints from `evo_agents/kg/tool_hints.py`, which `evo-agents kg serve`
+lists too, so a session with evo-kg installed sees the same titles and hints; `kg_more` lists a title only there.
 Outside a run, `kg serve` and `hub mcp` are served for every session of the machine by one shared process, which each
 session reaches through a small shim ([the shared MCP server](shared-mcp.md)).
 

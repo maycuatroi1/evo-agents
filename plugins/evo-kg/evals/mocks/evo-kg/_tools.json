@@ -44,6 +44,13 @@
         "required": [
           "query"
         ]
+      },
+      "title": "Search the knowledge graph",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
       }
     },
     {
@@ -88,6 +95,13 @@
             "description": "also show nodes and edges a decision deprecated"
           }
         }
+      },
+      "title": "Read a knowledge graph neighbourhood",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
       }
     },
     {
@@ -116,6 +130,13 @@
         "required": [
           "id"
         ]
+      },
+      "title": "Read a knowledge graph node",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
       }
     },
     {
@@ -171,6 +192,13 @@
             "description": "also show nodes and edges a decision deprecated"
           }
         }
+      },
+      "title": "List what a change impacts",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
       }
     },
     {
@@ -208,6 +236,13 @@
         "required": [
           "from"
         ]
+      },
+      "title": "Trace a path in the knowledge graph",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
       }
     },
     {
@@ -216,6 +251,13 @@
       "inputSchema": {
         "type": "object",
         "properties": {}
+      },
+      "title": "Read the knowledge graph status",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
       }
     },
     {
@@ -231,7 +273,8 @@
         "required": [
           "handle"
         ]
-      }
+      },
+      "title": "Page through a knowledge graph answer"
     }
   ]
 }

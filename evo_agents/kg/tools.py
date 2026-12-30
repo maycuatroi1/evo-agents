@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from evo_agents.kg.tool_hints import with_hints
+
 IMPACT_LIMIT = 20
 IMPACT_MAX_LIMIT = 500
 PROJECT_NAME_PATTERN = r"^[a-z0-9][a-z0-9-]{0,99}$"
@@ -181,6 +183,7 @@ TOOLS = [
         "inputSchema": {"type": "object", "properties": {"handle": {"type": "string"}}, "required": ["handle"]},
     },
 ]
+TOOLS = [with_hints(tool) for tool in TOOLS]
 
 SIGNATURES = {
     tool["name"]: (
