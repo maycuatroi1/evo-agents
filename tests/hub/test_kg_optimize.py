@@ -82,14 +82,29 @@ def test_the_older_graph_note_names_the_measured_build_and_the_newest_one_withou
     note = optimize_service._older_graph_note(74082, newest)
     assert (
         note
-        == "measured the graph of build #74082: build #74199, the newest requested after the review run, was queued"
+        == "measured the graph of build #74082: build #74199, the newest with queued_at at or after the checkpoint, was queued"
     )
     assert "failed" in optimize_service._older_graph_note(7, SimpleNamespace(id=9, status="failed"))
     assert (
         optimize_service._older_graph_note(7, None)
-        == "measured the graph of build #7: no build was requested after the review run"
+        == "measured the graph of build #7: no build with queued_at at or after the checkpoint was found"
     )
     assert optimize_service._older_graph_note(None, None).startswith("measured the latest graph:")
+
+
+def test_no_note_claims_a_request_a_creation_or_a_reuse_the_query_did_not_prove():
+    notes = [
+        optimize_service._older_graph_note(7, None),
+        optimize_service._older_graph_note(7, None, 2),
+        *(
+            optimize_service._older_graph_note(7, SimpleNamespace(id=9, status=status), 2)
+            for status in ("queued", "running", "failed")
+        ),
+    ]
+    for note in notes:
+        assert "no build was requested" not in note and "no build request" not in note
+        assert "created" not in note and "reused" not in note and "after the review" not in note
+    assert notes[1].endswith("the build queue returned build #2 at the checkpoint")
 
 
 def test_the_report_holds_the_figures_the_decisions_and_the_handover():
@@ -279,7 +294,7 @@ def test_an_asked_for_run_measures_reviews_applies_measures_again_and_reports(re
     assert row["state"] == "done" and row["ended_at"] is not None and row["body"]["regressions"] == []
     queued = row["body"]["after_build_queued"]
     assert row["body"]["notes"] == [
-        f"measured the graph of build #{before}: build #{queued}, the newest requested after the review run, was queued"
+        f"measured the graph of build #{before}: build #{queued}, the newest with queued_at at or after the checkpoint, was queued"
     ]
     n = tables.notifications
     ((user, notice, title, text),) = sql(
@@ -353,7 +368,7 @@ def test_an_older_graph_measured_with_successful_builds_between_waits_six_hours_
     row = optimize_row(db, run_id)
     assert row["after_build_id"] == middle and len(measure.calls) == 2
     assert row["body"]["notes"] == [
-        f"measured the graph of build #{middle}: build #{newest}, the newest requested after the review run, was running"
+        f"measured the graph of build #{middle}: build #{newest}, the newest with queued_at at or after the checkpoint, was running"
     ]
     assert row["body"]["after"]["holdout"]["hit@5"] == 61.0
 
@@ -367,7 +382,7 @@ def test_a_failed_newest_build_or_none_at_all_is_measured_at_once_and_named(revi
     row = optimize_row(db, run_id)
     assert row["after_build_id"] == before and len(measure.calls) == 2
     assert row["body"]["notes"] == [
-        f"measured the graph of build #{before}: build #{queued}, the newest requested after the review run, was failed"
+        f"measured the graph of build #{before}: build #{queued}, the newest with queued_at at or after the checkpoint, was failed"
     ]
 
 
@@ -381,7 +396,22 @@ def test_no_build_requested_after_the_review_is_measured_at_once_and_named(revie
     row = optimize_row(db, run_id)
     assert row["after_build_id"] == before and len(measure.calls) == 2
     assert row["body"]["notes"] == [
-        f"measured the graph of build #{before}: no build was requested after the review run"
+        f"measured the graph of build #{before}: no build with queued_at at or after the checkpoint was found;"
+        f" the build queue returned build #{queued} at the checkpoint"
+    ]
+
+
+@needs_pg
+def test_a_build_queued_exactly_at_the_checkpoint_is_the_newest_one_named(review, monkeypatch):
+    db = review.db
+    run_id, measure, before, queued, queued_at = _after_the_review(review, monkeypatch)
+    b = tables.kg_builds
+    sql(db, update(b).where(b.c.id == queued).values(queued_at=queued_at))
+    _status(db, queued, "failed")
+    assert advanced(review, measure, now=queued_at + timedelta(minutes=1)) == {"done": 1}
+    assert optimize_row(db, run_id)["body"]["notes"] == [
+        f"measured the graph of build #{before}: build #{queued}, the newest with queued_at at or after the checkpoint,"
+        " was failed"
     ]
 
 
