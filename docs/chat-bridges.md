@@ -60,6 +60,12 @@ to a message of an agent that mentions no one is work for that agent (`via` repl
 member answers the bot in the group without tagging it. A file goes first through
 `bridge_attach`, which stores it as the member's attachment.
 
+A linked member of the group who is not in the bridged group chat is refused, unless the plugin calls
+`bridge_join(conn, member, bridge_id)` first (API 1.15), which adds them. So who is in the group decides who reads the
+chat, among the people of the hub who clear its label already: joining gives no grant and no share of the label. A
+member who left the chat or was taken out of it stays out until someone in the chat adds them again, and no one joins a
+direct chat. The chat shows that they joined, and it is audited as `chat.add` with the bridge and the plugin.
+
 A sender who linked no account comes in as a guest: the plugin calls `bridge_guest(conn, plugin, bridge_id, body,
 name=, external_id=, reply_to=)` (API 1.8) with the name the group shows for them. The message's author is of kind
 `guest` with that name (folded to one line, at most 200 characters), `via` the bridge's kind, in the thread of

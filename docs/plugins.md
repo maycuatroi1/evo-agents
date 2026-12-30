@@ -807,7 +807,7 @@ weights of search read them.
 ## The core plugin API
 
 A core plugin from outside evo-agents reaches the hub through one module, `evo_agents.hub.server.core_plugin_api`,
-version 1.14, and imports nothing else of `evo_agents`: `from evo_agents.hub.server import core_plugin_api as hub`. Its
+version 1.15, and imports nothing else of `evo_agents`: `from evo_agents.hub.server import core_plugin_api as hub`. Its
 `__all__` is the whole API, and `tests/plugins/golden/core-plugin-api.json` holds its surface. The sample plugin
 `tests/fixtures/core_plugins/northwind_chat` is a two-way channel built on it alone, which
 `tests/plugins/test_core_plugin_api.py` drives through a fake chat service; `tests/fixtures/core_plugins/northwind_ledger`
@@ -855,6 +855,7 @@ new minor, and the plugin keeps running. A newer minor than the hub serves, and 
 | 1.12 | the pull request of branch `feat/evo-pet-direct-bridge`: `bridge_code` and `bridge_link` take a direct chat when its own person makes the code, and `BRIDGE_CHAT_KINDS` names the kinds of chat a bridge takes | the release after the one that carries 1.11 | none yet: a plugin of 1.0 to 1.11 loads on 1.12 |
 | 1.13 | the pull request of branch `feat/task-worker-labels`: `hand_task(worker_labels=)` asks for nodes of the agent type's pool that carry those worker labels | the release after the one that carries 1.12 | none yet: a plugin of 1.0 to 1.12 loads on 1.13 |
 | 1.14 | the pull request "Core plugin API 1.14: a bridged message says whom it names": `BridgeMessage.mentions` (`BridgeMention(name, kind, handed)`) names the people and agents a bridged message mentions, and marks the message by which an agent hands another agent work | the release after the one that carries 1.13 | none yet: a plugin of 1.0 to 1.13 loads on 1.14 |
+| 1.15 | the pull request "Core plugin API 1.15: a linked member of a bridged group joins its chat": `bridge_join(conn, member, bridge_id)` adds the linked member who writes in a bridged group to its group chat, with no grant and no share of its label | the release after the one that carries 1.14 | none yet: a plugin of 1.0 to 1.14 loads on 1.15 |
 
 **A plugin of the market (1.3).** Each function takes the connection of the caller's transaction and the plugin's
 handle (`plugin(__name__)`), and works only in a project that enables the plugin: another project, or one that does not
@@ -1023,6 +1024,7 @@ and handle; a bridge of another plugin reads as none (404 where it is refused).
 | `bridge_sent(conn, plugin, bridge_id, message_id, external_id)` | records the group's id of a message that went out, so replies there thread under it |
 | `bridge_send(conn, member, bridge_id, body, *, external_id, reply_to=None, attachment_ids=())` | a group's message into the chat as the linked `member`, through the hub's chat path (its checks, mentions and runs), `via` the bridge's kind; once per `external_id`; `reply_to` a group's id the bridge carried. 403 when the member may not write to the chat or a project does not grant `chats:write` |
 | `bridge_guest(conn, plugin, bridge_id, body, *, name, external_id, reply_to=None)` (1.8) | a group's message from a sender who linked no account, into the chat as a guest: author kind `guest` with `name` (folded to one line, at most 200 characters; ValueError when blank), `via` the bridge's kind, the chat's default label, in the thread of `reply_to` as for `bridge_send`; no mention, no work for any agent and no notice; once per `external_id`, recorded `in`, out to the chat's other bridges and never back to its group (`docs/chat-bridges.md`). 404 while `chats` is off; 403 when a project does not grant `chats:write` |
+| `bridge_join(conn, member, bridge_id)` (1.15) | the linked `member` who writes in the group joins the bridge's group chat, for a plugin that calls it before `bridge_send`: True when they joined now, False when they are in it. No grant and no share of the chat's label comes with it. 409 for a member who does not clear the label, who left the chat or was taken out of it (someone in the chat adds them again), for a direct chat of someone else, and for a full chat; 404 while `chats` is off; 403 when a project does not grant `chats:write`. Audited `chat.add` as the member, with the bridge and the plugin |
 | `bridge_attach(request, member, bridge_id, name, data, media_type=None)` | a file of a group's message stored as the member's attachment, for `bridge_send`; 503 without a blob store |
 | `BRIDGE_CHAT_KINDS` | the kinds of chat a bridge takes, `group`, `work` and `direct` (1.12); a chat of another kind gets 409 |
 | `BRIDGE_EVENT` | `chat.bridge`, the event the bridge's plugin gets (`what`: `message`, `progress` or `reaction`, a reaction with `by_kind` and `by`, who put it or took it off), never for a message that came in by that bridge |

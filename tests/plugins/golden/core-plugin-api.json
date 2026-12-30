@@ -1,7 +1,7 @@
 {
   "api_version": [
     1,
-    14
+    15
   ],
   "names": {
     "ANSWER_EVENT": {
@@ -3481,6 +3481,30 @@
         }
       ],
       "returns": "SentMessage"
+    },
+    "bridge_join": {
+      "kind": "async function",
+      "params": [
+        {
+          "name": "conn",
+          "kind": "positional_or_keyword",
+          "annotation": "AsyncConnection",
+          "default": null
+        },
+        {
+          "name": "member",
+          "kind": "positional_or_keyword",
+          "annotation": "Member",
+          "default": null
+        },
+        {
+          "name": "bridge_id",
+          "kind": "positional_or_keyword",
+          "annotation": "int",
+          "default": null
+        }
+      ],
+      "returns": "bool"
     },
     "bridge_link": {
       "kind": "async function",

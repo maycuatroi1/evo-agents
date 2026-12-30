@@ -1,5 +1,5 @@
-"""Bridges of group and direct chats to groups of the plugin's channel (API 1.5, guests 1.8, direct chats 1.12;
-``docs/chat-bridges.md``)."""
+"""Bridges of group and direct chats to groups of the plugin's channel (API 1.5, guests 1.8, direct chats 1.12,
+joins 1.15; ``docs/chat-bridges.md``)."""
 
 from __future__ import annotations
 
@@ -23,6 +23,7 @@ from evo_agents.hub.server.chats.repository import bridges as bridge_store
 from evo_agents.hub.server.chats.repository.views import message_rows, profiles_by_id
 from evo_agents.hub.server.chats.service import bridges as chat_bridges
 from evo_agents.hub.server.chats.service.access import agent_projects, channel_cleared, chat_access
+from evo_agents.hub.server.chats.service.members import join_person
 from evo_agents.hub.server.chats.service.messages import deliver_message
 from evo_agents.hub.server.chats.service.posting import insert_message
 from evo_agents.hub.server.chats.service.runs import hub_access
@@ -290,6 +291,21 @@ async def bridge_sent(
 async def _member_bridge(conn: AsyncConnection, member: Member, bridge_id: int):
     own_member(member)
     return await _own_bridge(conn, member.plugin, bridge_id)
+
+
+async def bridge_join(conn: AsyncConnection, member: Member, bridge_id: int) -> bool:
+    """The linked member who writes in the bridge's group joins its chat (1.15), so ``bridge_send`` takes their
+    messages: whether they joined now, False when they are in it. It gives no one a grant or a share of the chat's
+    label: 409 for a member who does not clear it, who left the chat or was taken out of it, for a direct chat they are
+    not the person of, and for a full chat; 404 while chats are off; 403 unless the project of every agent of the chat
+    grants the plugin ``chats:write``. Audited as chat.add, as the member, with the bridge and the plugin."""
+    row = await _member_bridge(conn, member, bridge_id)
+    user = principal_of(member)
+    with refusing():
+        await feature_on(conn, user, "chats")
+        chat = await hub_access(conn, row.chat_id)
+        await chat_grants(conn, member.plugin, chat, WRITES)
+        return await join_person(conn, user, chat, f"bridge:{row.id} plugin:{member.plugin}")
 
 
 async def bridge_send(

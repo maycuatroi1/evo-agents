@@ -1,4 +1,4 @@
-"""The API of the hub for core plugins, version 1.14: the one module a core plugin imports (``docs/plugins.md``,
+"""The API of the hub for core plugins, version 1.15: the one module a core plugin imports (``docs/plugins.md``,
 The core plugin API); ``__all__`` is the whole of it and ``tests/plugins/golden/core-plugin-api.json`` its surface."""
 
 from __future__ import annotations
@@ -132,6 +132,7 @@ from evo_agents.hub.server.core_plugin_api.service.bridges import (
     bridge_file,
     bridge_find,
     bridge_guest,
+    bridge_join,
     bridge_link,
     bridge_message,
     bridge_move,
@@ -259,7 +260,7 @@ from evo_agents.hub.server.notifications.models import (
 from evo_agents.hub.server.notifications.service.channels import Channel
 from evo_agents.hub.tables.areas.push import CHANNEL_TIERS as NOTICE_TIERS
 
-API_VERSION: tuple[int, int] = (1, 14)
+API_VERSION: tuple[int, int] = (1, 15)
 
 WebSession = Annotated[Session, Depends(web_session)]
 Caller = Annotated[Session, Depends(caller)]
@@ -414,6 +415,7 @@ __all__ = [
     "bridge_file",
     "bridge_find",
     "bridge_guest",
+    "bridge_join",
     "bridge_link",
     "bridge_message",
     "bridge_move",
