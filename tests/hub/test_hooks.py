@@ -895,3 +895,40 @@ def test_session_start_carries_rules(hub_db, tmp_path):
         assert (codex.returncode, codex.stderr) == (0, "")
         assert context_of(codex.stdout)["context"].partition("\n\n")[2] == told["context"].partition("\n\n")[2]
     assert tokens["alice"] not in started.stdout + away.stdout + codex.stdout
+
+
+HEAVY_MODULES = (
+    "evo_agents.worker",
+    "evo_agents.plugins",
+    "evo_agents.shared_mcp.cli",
+    "evo_agents.kg.cli",
+    "evo_agents.harness",
+    "evo_agents.hub.cli.agent",
+    "evo_agents.hub.cli.system",
+    "evo_agents.hub.cli.extensions",
+)
+
+
+@pytest.mark.parametrize("name", ["pre-tool-use", "post-tool-use", "local-tool"])
+def test_hub_hooks_load_none_of_the_heavy_modules(name, tmp_path):
+    code = (
+        "import json, sys\nfrom evo_agents.cli import main\n"
+        f"main(['hub', 'hook', {name!r}])\n"
+        f"held = {HEAVY_MODULES!r}\n"
+        "print(json.dumps([m for m in sys.modules if m.startswith(held)]), file=sys.stderr)\n"
+    )
+    env = {**os.environ, "HOME": str(tmp_path), "USERPROFILE": str(tmp_path)}
+    run = subprocess.run([sys.executable, "-c", code], input="{}", capture_output=True, text=True, env=env, check=True)
+    assert json.loads(run.stderr.splitlines()[-1]) == []
+
+
+def test_hub_hooks_skip_the_parsers_of_every_other_command(monkeypatch):
+    def no_parser():
+        raise AssertionError("a hook built the whole command tree")
+
+    monkeypatch.setattr("evo_agents.cli.build_parser", no_parser)
+    monkeypatch.setattr("sys.stdin", io.StringIO("{}"))
+    assert main(["hub", "hook", "pre-tool-use"]) == 0
+    with pytest.raises(SystemExit) as excinfo:
+        main(["hub", "hook", "nonsense"])
+    assert excinfo.value.code == 2

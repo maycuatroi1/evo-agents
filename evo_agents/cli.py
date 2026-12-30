@@ -283,6 +283,15 @@ def main(argv: list[str] | None = None) -> int:
 
         def run() -> int:
             return run_hook(argv[2:])
+    elif argv[:2] == ["hub", "hook"]:
+        # Claude Code runs this on every tool call, so it builds no command tree.
+        from evo_agents.hub.cli.hook import run_hook as run_hub_hook
+        from evo_agents.kg import claude_code
+
+        claude_code.use_lease_env(_run_lease_env)
+
+        def run() -> int:
+            return run_hub_hook(argv[2:])
     else:
         parser = build_parser()
         if argv[:1] == ["hub"]:
