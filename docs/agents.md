@@ -82,6 +82,11 @@ many tools stay deferred, except `kg_search` and `kg_context`: its `tools/list` 
 `_meta` `{"anthropic/alwaysLoad": true}` (Claude Code 2.1.285 or later; older clients ignore it), over the stdio
 proxy and the hub's HTTP endpoint alike, so an agent can search the graph before it greps without a ToolSearch turn.
 No other tool of evo-hub carries it, and the server itself is not marked.
+Every tool of evo-hub also lists a `title` and the four MCP annotations (`readOnlyHint`, `destructiveHint`,
+`idempotentHint`, `openWorldHint`), classified in `evo_agents/hub/mcp/annotations.py` from what its handler does. Only
+the graph and read tools are read only; `memory_write`, `plan_step`, `plan_complete`, `rule_propose`, `ask_member`,
+`kg_propose` and `kg_optimize` write. A tool nobody classified lists as a destructive write, never as read only.
+Tools of plugins keep their own listing.
 Outside a run, `kg serve` and `hub mcp` are served for every session of the machine by one shared process, which each
 session reaches through a small shim ([the shared MCP server](shared-mcp.md)).
 
