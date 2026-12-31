@@ -392,6 +392,109 @@ def test_with_no_change_it_looks_last_at_the_deadline_and_exits_no_change():
     assert result.lines[-1] == "No change in 1 min, at 09:01 UTC. Now: run #7 running; 0 open decision(s)."
 
 
+DONE_OR_FAILED = frozenset({"done", "failed"})
+
+
+def test_a_run_that_parked_outside_the_filter_is_named_at_the_timeout():
+    hub = FakeHub({"runs": {7: "running"}}, {"runs": {7: "parked"}})
+    result = run_watch(hub, runs=(7,), wanted=DONE_OR_FAILED, decisions=False, minutes=2)
+    assert result.code == EXIT_NO_CHANGE
+    assert result.lines[-1] == (
+        "No change seen in 2 min, at 09:02 UTC, run #7 changed state outside --state "
+        "(first read running, later seen parked). Now: run #7 parked."
+    )
+
+
+def test_a_change_outside_the_filter_that_reverted_is_still_named():
+    hub = FakeHub({"runs": {7: "running"}}, {"runs": {7: "parked"}}, {"runs": {7: "running"}})
+    result = run_watch(hub, runs=(7,), wanted=DONE_OR_FAILED, decisions=False, minutes=2)
+    assert result.code == EXIT_NO_CHANGE
+    assert "run #7 changed state outside --state (first read running, later seen parked)" in result.lines[-1]
+    assert result.lines[-1].endswith("Now: run #7 running.")
+
+
+def test_only_the_run_that_changed_is_named_and_each_state_once():
+    quiet = {7: "running", 8: "running"}
+    hub = FakeHub(
+        {"runs": quiet},
+        {"runs": {7: "running", 8: "parked"}},
+        {"runs": {7: "running", 8: "waiting"}},
+        {"runs": {7: "running", 8: "parked"}},
+    )
+    result = run_watch(hub, runs=(7, 8), wanted=DONE_OR_FAILED, decisions=False, minutes=3)
+    assert "run #8 changed state outside --state (first read running, later seen parked, waiting)" in result.lines[-1]
+    assert "run #7 changed" not in result.lines[-1]
+
+
+def test_a_change_outside_the_filter_is_not_reported_when_nothing_changed():
+    hub = FakeHub({"runs": {7: "running"}})
+    result = run_watch(hub, runs=(7,), wanted=DONE_OR_FAILED, decisions=False, minutes=2)
+    assert result.lines[-1] == "No change in 2 min, at 09:02 UTC. Now: run #7 running."
+
+
+def test_a_failed_last_look_after_a_change_outside_the_filter_stays_unconfirmed():
+    hub = FakeHub({"runs": {7: "running"}}, {"runs": {7: "parked"}}, Unreachable("down"))
+    result = run_watch(hub, runs=(7,), wanted=DONE_OR_FAILED, decisions=False, minutes=2)
+    assert result.lines[-1].startswith("Could not confirm the current state")
+    assert "outside" not in result.lines[-1]
+
+
+def test_an_error_then_recovery_keeps_the_change_seen_before_it():
+    hub = FakeHub({"runs": {7: "running"}}, {"runs": {7: "parked"}}, Unreachable("down"), {"runs": {7: "running"}})
+    result = run_watch(hub, runs=(7,), wanted=DONE_OR_FAILED, decisions=False, minutes=3)
+    assert "run #7 changed state outside --state" in result.lines[-1]
+
+
+def test_a_full_page_on_a_middle_read_is_not_lost():
+    short, full = waits(150), waits(250)
+    result = run_watch(FakeHub(short, full, short), minutes=3)
+    assert result.code == EXIT_NO_CHANGE
+    assert "decisions past it may be missing" in result.lines[-1]
+
+
+@pytest.mark.parametrize("total,warned", [(199, False), (200, True), (201, True)])
+def test_a_middle_page_of_199_200_201_waits_warns_from_200(total, warned):
+    short = waits(150)
+    result = run_watch(FakeHub(short, waits(total), short), minutes=3)
+    assert ("decisions past it may be missing" in result.lines[-1]) is warned
+
+
+def test_a_full_page_and_a_change_outside_the_filter_are_both_said():
+    full = {"runs": {7: "running"}, "decisions": waits(250)["decisions"]}
+    parked = {"runs": {7: "parked"}, "decisions": waits(150)["decisions"]}
+    result = run_watch(FakeHub(full, parked), runs=(7,), wanted=DONE_OR_FAILED, minutes=2)
+    line = result.lines[-1]
+    assert "run #7 changed state outside --state" in line
+    assert "a read was a full page of 200" in line
+    assert result.code == EXIT_NO_CHANGE
+
+
+def test_a_real_decision_wakes_the_watch_even_after_a_change_outside_the_filter():
+    hub = FakeHub(
+        {"runs": {7: "running"}, "decisions": []},
+        {"runs": {7: "parked"}, "decisions": []},
+        {"runs": {7: "parked"}, "decisions": [decision(4)]},
+    )
+    result = run_watch(hub, runs=(7,), wanted=DONE_OR_FAILED)
+    assert result.code == 0
+    assert "  decision #4 opened (run #7): Merge it now?" in result.lines
+
+
+def test_a_plan_target_with_a_run_outside_the_filter_names_the_run():
+    plans = {"demo": {"1": "pending"}}
+    hub = FakeHub({"runs": {7: "running"}, "plans": plans}, {"runs": {7: "parked"}, "plans": plans})
+    result = run_watch(hub, runs=(7,), plans={"demo": ()}, wanted=DONE_OR_FAILED, decisions=False, minutes=2)
+    assert result.code == EXIT_NO_CHANGE
+    assert "run #7 changed state outside --state" in result.lines[-1]
+    assert "plan demo 0/1 closed" in result.lines[-1]
+
+
+def test_the_number_of_reads_is_unchanged_by_the_report():
+    hub = FakeHub({"runs": {7: "running"}}, {"runs": {7: "parked"}})
+    run_watch(hub, runs=(7,), wanted=DONE_OR_FAILED, decisions=False, minutes=2)
+    assert len(hub.calls) == 3
+
+
 def test_runs_that_have_all_ended_leave_nothing_to_wait_for():
     result = run_watch(FakeHub({"runs": {7: "done", 8: "cancelled"}}), runs=(7, 8))
     assert result.code == 0 and result.slept == []

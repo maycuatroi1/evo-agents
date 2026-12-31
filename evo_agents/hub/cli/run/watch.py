@@ -207,9 +207,17 @@ def watch(
         return 0
     out(f"Watching until {_hhmm(until)} UTC, a look every {every} s: {said}.")
     now = first
+    full_page = first.page_floor is not None
+    outside: dict[int, list[str]] = {}
     while (left := deadline - clock.monotonic()) > 0:
         clock.sleep(min(every, left))
-        now = take() or now
+        read = take()
+        if read is not None:
+            now = read
+            full_page = full_page or read.page_floor is not None
+            for run, state in read.runs.items():
+                if state != first.runs[run] and state not in outside.get(run, ()):
+                    outside.setdefault(run, []).append(state)
         found = changes(first, now, plans, wanted)
         if found:
             after = round((clock.monotonic() - started) / 60)
@@ -225,12 +233,18 @@ def watch(
             f"{summary(now, plans, decisions)}."
         )
         return EXIT_NO_CHANGE
-    if first.page_floor is not None or now.page_floor is not None:
-        out(
-            f"No change seen in {minutes} min, at {_hhmm(clock.wall())} UTC, in the decisions observed: a read "
-            f"was a full page of {DECISIONS_PAGE}, so decisions past it may be missing. "
-            f"Now: {summary(now, plans, decisions)}."
-        )
+    if outside or full_page:
+        said_at = f"No change seen in {minutes} min, at {_hhmm(clock.wall())} UTC"
+        notes = [
+            f"run #{run} changed state outside --state (first read {first.runs[run]}, later seen {', '.join(states)})"
+            for run, states in outside.items()
+        ]
+        if full_page:
+            notes.append(
+                f"in the decisions observed: a read was a full page of {DECISIONS_PAGE}, "
+                "so decisions past it may be missing"
+            )
+        out(f"{said_at}, {'; '.join(notes)}. Now: {summary(now, plans, decisions)}.")
         return EXIT_NO_CHANGE
     out(f"No change in {minutes} min, at {_hhmm(clock.wall())} UTC. Now: {summary(now, plans, decisions)}.")
     return EXIT_NO_CHANGE
