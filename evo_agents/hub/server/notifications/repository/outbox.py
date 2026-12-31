@@ -201,9 +201,9 @@ async def delivered(
     )
 
 
-def _next_at(wait: timedelta, windowed: bool):
+def _next_at(wait: timedelta, windowed: bool, since_reply: bool = False):
     deliveries = tables.notification_deliveries
-    later = func.now() + wait
+    later = (func.clock_timestamp() if since_reply else func.now()) + wait
     return func.least(later, deliveries.c.created_at + DECISION_WINDOW) if windowed else later
 
 
@@ -211,7 +211,7 @@ async def later(conn: AsyncConnection, delivery_id: int, wait: timedelta, error:
     deliveries = tables.notification_deliveries
     await conn.execute(
         update(deliveries)
-        .values(next_at=_next_at(wait, windowed), last_error=error)
+        .values(next_at=_next_at(wait, windowed, since_reply=True), last_error=error)
         .where(deliveries.c.id == delivery_id)
     )
 
