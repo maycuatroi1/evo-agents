@@ -619,8 +619,8 @@ def test_the_eval_asks_the_holdout_set_through_the_agent_sink_and_pushes_its_sig
     assert world.client.portal.call(again, {"methods": {"kg_search": {"hit@5": 0.0, "tokens_per_file": None}}}) == []
 
 
-def stale_eval(world, tmp_path, monkeypatch, files_of) -> dict:
-    from evo_agents.kg.eval.core import HOLDOUT, split_of
+def eval_world(world, tmp_path, monkeypatch):
+    from evo_agents.kg.eval.core import HOLDOUT, TUNE, split_of
     from tests.kg import built
     from tests.kg.projects import make_project
 
@@ -629,12 +629,7 @@ def stale_eval(world, tmp_path, monkeypatch, files_of) -> dict:
     built.sync_build(demo)
     live = sorted(graph_health.source_files(demo)["app"]["files"])[0]
     graph_of(world)
-    ids = [f"s{n}" for n in range(200) if split_of(f"s{n}") == HOLDOUT]
-    answers = files_of(live)
-    questions = [
-        {"id": ids[n], "question": Path(live).stem, "type": "where", "files": files} for n, files in enumerate(answers)
-    ]
-    assert put_set(world, questions=questions).status_code == 200
+    ids = [f"s{n}" for n in range(200)]
     view = built.view_of(demo)
     snap = built.snapshot_of(demo)
 
@@ -643,6 +638,18 @@ def stale_eval(world, tmp_path, monkeypatch, files_of) -> dict:
         return view, graph
 
     monkeypatch.setattr(health_service, "snapshot_of", read)
+    holdout = [i for i in ids if split_of(i) == HOLDOUT]
+    tune = [i for i in ids if split_of(i) == TUNE]
+    return live, holdout, tune
+
+
+def stale_eval(world, tmp_path, monkeypatch, files_of) -> dict:
+    live, ids, _ = eval_world(world, tmp_path, monkeypatch)
+    answers = files_of(live)
+    questions = [
+        {"id": ids[n], "question": Path(live).stem, "type": "where", "files": files} for n, files in enumerate(answers)
+    ]
+    assert put_set(world, questions=questions).status_code == 200
     assert measured(world, tmp_path=tmp_path) == {"measured": 1}
     ((_, _, body, _),) = health_rows(world.db)
     return body["eval"]
@@ -674,6 +681,120 @@ def test_a_holdout_question_with_one_live_and_one_gone_file_is_scored_on_the_liv
     assert found["questions"] == 1
     row = found["methods"]["kg_search"]
     assert row["n"] == 1 and row["hit@5"] == 1.0, "the live file ranks within 5 and the gone one costs no recall"
+
+
+class Sets:
+    def __init__(self, world, tmp_path, monkeypatch):
+        self.world, self.tmp_path = world, tmp_path
+        self.live, self.holdout, self.tune = eval_world(world, tmp_path, monkeypatch)
+        self.scored = []
+        score = health_service.kg_health_eval.score
+
+        def counted(*args, **kwargs):
+            self.scored.append(len(args[0]))
+            return score(*args, **kwargs)
+
+        monkeypatch.setattr(health_service.kg_health_eval, "score", counted)
+
+    def question(self, qid: str, *files: str) -> dict:
+        return {
+            "id": qid,
+            "question": Path(self.live).stem,
+            "type": "where",
+            "files": list(files or [f"app:{self.live}"]),
+        }
+
+    def measure(self, questions, name: str = "evo-agents", put: bool = True) -> dict:
+        if put:
+            assert put_set(self.world, questions=questions, name=name).status_code == 200
+        when = MEASURED + timedelta(hours=7 * len(health_rows(self.world.db)))
+        assert measured(self.world, when, tmp_path=self.tmp_path) == {"measured": 1}
+        return health_rows(self.world.db)[-1][2]["eval"]
+
+    def signals(self) -> list:
+        h, s, k = tables.kg_health, tables.signals, tables.signal_keys
+        rows = sql(
+            self.world.db,
+            select(s.c.external_id, k.c.name, s.c.value)
+            .select_from(s.join(k, k.c.id == s.c.key_id))
+            .order_by(s.c.external_id),
+        )
+        ids = [i for (i,) in sql(self.world.db, select(h.c.id).order_by(h.c.id))]
+        return sorted((ids.index(int(e.rsplit(":", 1)[1])), n, v) for e, n, v in rows)
+
+
+def report_of(found: dict) -> tuple:
+    about = found["set"]
+    return about["version"], about["holdout_asked"], about["holdout"], found["questions"], found["dropped"]
+
+
+@pytest.fixture
+def sets(world, tmp_path, monkeypatch):  # noqa: F811
+    return Sets(world, tmp_path, monkeypatch)
+
+
+def test_a_new_set_version_is_scored_again_when_only_some_holdout_answers_were_lost(sets):
+    h0, h1 = sets.holdout[:2]
+    first = sets.measure([sets.question(h0), sets.question(h1, "app:gone/a.py")])
+    assert report_of(first) == (1, 2, 1, 1, 0.0) and first["skipped_by"] == {"stale_answers": 1}
+    second = sets.measure([sets.question(h0), sets.question(h1, "app:gone/b.py")])
+    assert report_of(second) == (2, 2, 1, 1, 0.0)
+    assert second["set"]["digest"] != first["set"]["digest"] and sets.scored == [1, 1]
+    assert [(m, n) for m, n, _ in sets.signals()] == [
+        (0, "kg.retrieval.hit_at_5"),
+        (0, "kg.retrieval.tokens_per_file"),
+        (1, "kg.retrieval.hit_at_5"),
+        (1, "kg.retrieval.tokens_per_file"),
+    ]
+
+
+def test_a_renamed_set_with_the_same_content_is_scored_again_under_its_name(sets):
+    questions = [sets.question(sets.holdout[0])]
+    first = sets.measure(questions)
+    second = sets.measure(questions, name="renamed")
+    assert (first["set"]["name"], second["set"]["name"]) == ("evo-agents", "renamed")
+    assert report_of(second) == (2, 1, 1, 1, 0.0) and second["set"]["digest"] == first["set"]["digest"]
+    assert sets.scored == [1, 1]
+
+
+def test_a_set_that_returns_to_an_older_content_reports_its_new_version(sets):
+    a = [sets.question(sets.holdout[0])]
+    b = [*a, sets.question(sets.holdout[1], "app:gone/a.py")]
+    assert report_of(sets.measure(a)) == (1, 1, 1, 1, 0.0)
+    assert report_of(sets.measure(b)) == (2, 2, 1, 1, 0.0)
+    assert report_of(sets.measure(a)) == (3, 1, 1, 1, 0.0)
+    assert sets.scored == [1, 1, 1]
+
+
+def test_the_same_set_version_is_not_scored_again(sets):
+    questions = [sets.question(sets.holdout[0]), sets.question(sets.holdout[1], "app:gone/a.py")]
+    first = sets.measure(questions)
+    again = sets.measure(questions, put=False)
+    assert again == first and sets.scored == [1]
+    assert sets.measure(questions)["set"]["version"] == 1 and sets.scored == [1], "the same put makes no version"
+    assert len(sets.signals()) == 6
+
+
+def test_a_holdout_added_with_no_scorable_question_pushes_no_signal_and_a_tune_only_set_is_reported_again(sets):
+    from evo_agents.hub.server.kg.models.health import EVAL_SIGNALS
+
+    tune = [sets.question(q) for q in sets.tune[:2]]
+    first = sets.measure(tune)
+    assert first["set"]["version"] == 1 and first["set"]["holdout_asked"] == 0 and first["questions"] == 0
+    gone = [sets.question(q, "app:gone/a.py") for q in sets.holdout[:2]]
+    second = sets.measure([*tune, *gone])
+    assert report_of(second) == (2, 2, 0, 0, 0.0) and second["set"]["holdout_missing"]["asked"] == 2
+    third = sets.measure(tune)
+    assert report_of(third) == (3, 0, 0, 0, 0.0) and "holdout_missing" not in third["set"]
+    assert sets.scored == [0, 0, 0], "no question is left to score"
+    assert sets.signals() == [] and len(EVAL_SIGNALS) == 2
+
+
+def test_a_scored_holdout_with_no_hit_keeps_its_zero_signal(sets):
+    miss = {**sets.question(sets.holdout[0]), "question": "zzqx qqvv wwjj"}
+    found = sets.measure([miss])
+    assert found["holdout"]["kg_search"]["hit@5"] == 0.0
+    assert [(n, v) for _, n, v in sets.signals() if n == "kg.retrieval.hit_at_5"] == [("kg.retrieval.hit_at_5", 0.0)]
 
 
 def test_the_review_queue_is_counted_on_the_file_of_the_hubs_tables(world, tmp_path):  # noqa: F811
