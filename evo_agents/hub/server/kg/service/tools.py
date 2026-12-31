@@ -33,7 +33,7 @@ from evo_agents.hub.server.systems.service import traces as system_traces
 from evo_agents.kg.call_timing import phase
 from evo_agents.kg.graph.scope import DEFAULT_GRAPH
 from evo_agents.kg.pacing import pacing
-from evo_agents.kg.serve.search import DEFAULTED_LIMIT
+from evo_agents.kg.serve.search import CHAT_KINDS, DEFAULTED_LIMIT
 from evo_agents.kg.serve.view import ToolError
 from evo_agents.kg.tools import SIGNATURES
 from evo_agents.schema.policy import Label
@@ -71,6 +71,16 @@ def takes_graph(tool: str) -> bool:
 def _names_graph(arguments) -> bool:
     graph = arguments.get("graph") if isinstance(arguments, dict) else None
     return isinstance(graph, str) and bool(graph.strip())
+
+
+def _asks_chats(tool: str, arguments) -> bool:
+    kinds = arguments.get("kinds") if isinstance(arguments, dict) else None
+    return (
+        tool == "kg_search"
+        and isinstance(kinds, list)
+        and bool(kinds)
+        and all(isinstance(k, str) and k in CHAT_KINDS for k in kinds)
+    )
 
 
 async def snapshot_view(state, project_id: int, graphs: list[BuiltGraph], ceiling: Label | None):
@@ -144,6 +154,7 @@ async def tool_result(
                     and run_id is not None
                     and isinstance(arguments, dict)
                     and not _names_graph(arguments)
+                    and not _asks_chats(tool, arguments)
                     and takes_graph(tool)
                 ):
                     default = await system_traces.default_graph(await reads.conn(), run_id, access.project_id)

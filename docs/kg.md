@@ -364,7 +364,9 @@ adds `kg_named_graphs`.
   reader's clearance hides.
 - A call without `graph`, or with `graph: "default"`, answers exactly as before, except in a run of a node of an agent
   system whose `uses_kg` edges name graphs: a call without `graph` then reads those graphs, and its error result ends
-  with a note naming them and `graph: "default"`. A source that none of them holds (a `sql` source next to the code it
+  with a note naming them and `graph: "default"`. A `kg_search` whose `kinds` are only `ChatMessage` and `ChatThread`
+  keeps reading every source, as chat run prompts tell agents to: labels, audience and the sink still decide which
+  messages it shows. A source that none of them holds (a `sql` source next to the code it
   describes, say) is out of that node's reads until a writer adds it to one (`evo-agents hub kg graph update`).
 - A name the project has no graph of is an error result that names `evo-agents hub kg graph list`.
 
