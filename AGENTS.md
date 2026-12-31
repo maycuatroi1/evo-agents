@@ -45,6 +45,8 @@ guards the PyPI wheel.
   minutes). `--base` names the commit the change started from (`origin/main`, or a tag); `--fix` writes the golden CLI
   contract again first.
 - Run the tests of what you changed, by node id. Delete a test that only restated what you changed on purpose.
+- `drift_check.py` does not select the tests of a hand-edited MCP eval mock `_tools.json`: the node to run is in
+  [CONTRIBUTING.md](CONTRIBUTING.md#checks).
 
 ## Comments and docstrings
 
