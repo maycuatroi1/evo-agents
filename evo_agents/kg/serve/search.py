@@ -7,6 +7,7 @@ from __future__ import annotations
 import re
 from collections import Counter
 
+from evo_agents.kg.buildfile.provenance import PROVENANCE_BATCH
 from evo_agents.kg.call_timing import phase
 from evo_agents.kg.glossary import english_terms
 from evo_agents.kg.rank import core as learned
@@ -403,7 +404,7 @@ class KgSearch(Tool):
         if named is not None:
             ids = [named["id"], *(i for i in ids if i != named["id"])]
         found = store.nodes(ids)
-        hits = [found[i] for i in ids if i in found and self.visibility.seen(found[i]) and in_repo(found[i], repo)]
+        hits = self._visible(found, [i for i in ids if i in found and in_repo(found[i], repo)])
         if not self.visibility.sees_all and len(hits) < limit:
             more = self._seen_beyond(
                 store,
@@ -491,7 +492,7 @@ class KgSearch(Tool):
         else:
             ids = store.plain_search(query, limit * 4, kinds)
         found = store.nodes(ids)
-        results = [found[i] for i in ids if i in found and self.visibility.seen(found[i])][:limit]
+        results = self._visible(found, ids)[:limit]
         if not self.visibility.sees_all and len(results) < limit and not self.session.plain_files:
             results += self._seen_beyond(
                 store, ids, limit - len(results), lambda want: store.plain_search(query, want, kinds)
@@ -522,11 +523,21 @@ class KgSearch(Tool):
             extra = [i for i in ranked if i not in known]
             known.update(extra)
             found = store.nodes(extra)
-            out += [found[i] for i in extra if i in found and self.visibility.seen(found[i])]
+            out += self._visible(found, extra)
             if not extra or want >= SEARCH_REACH:
                 break
             want = min(want * 4, SEARCH_REACH)
         return out[:wanted]
+
+    def _visible(self, found: dict[str, dict], ids: list[str]) -> list[dict]:
+        listed = [i for i in ids if i in found]
+        seen: list[dict] = []
+        for at in range(0, len(listed), PROVENANCE_BATCH):
+            batch = listed[at : at + PROVENANCE_BATCH]
+            # a graph scope reads each node's provenance from the api: one trip per batch, not per node
+            self.visibility.warm(batch)
+            seen += [found[i] for i in batch if self.visibility.seen(found[i])]
+        return seen
 
     def _with_code(
         self, store: SnapshotView, query: str, results: list[dict], limit: int, repo: str | None
