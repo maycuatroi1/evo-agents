@@ -242,3 +242,52 @@ def test_replace_tries_again_while_windows_refuses_it_and_raises_at_once_elsewhe
     with pytest.raises(PermissionError):
         project_module._write_json(tmp_path / "projects.json", {"a": 2})
     assert len(refused) == 1
+
+
+def rename_in_manifest(project, new_name):
+    path = project.harness.root / "knowledge.yaml"
+    path.write_text(path.read_text().replace(f"project: {project.name}", f"project: {new_name}"))
+
+
+def stale_beta(tmp_path, home):
+    alpha = harness(tmp_path, home, "alpha")
+    beta = harness(tmp_path, home, "beta")
+    bound = tmp_path / "bound"
+    bound.mkdir()
+    bind(bound, "beta", home)
+    rename_in_manifest(beta, "alpha")
+    return alpha, beta, bound
+
+
+def test_stale_index_name_never_returns_another_project_by_name(tmp_path, kg_env, monkeypatch):
+    stale_beta(tmp_path, kg_env)
+    index_before = (kg_env / "projects.json").read_text()
+    with pytest.raises(ProjectError) as err:
+        resolve_project("beta", home=kg_env)
+    assert "unknown project 'beta'" in str(err.value)
+    monkeypatch.setenv("EVO_KG_PROJECT", "beta")
+    with pytest.raises(ProjectError):
+        resolve_project(home=kg_env)
+    assert (kg_env / "projects.json").read_text() == index_before
+
+
+def test_stale_index_name_never_returns_another_project_for_a_binding(tmp_path, kg_env):
+    _, _, bound = stale_beta(tmp_path, kg_env)
+    with pytest.raises(ProjectError) as err:
+        resolve_project(directory=bound, home=kg_env)
+    assert "is bound to project 'beta'" in str(err.value)
+
+
+def test_stale_index_name_falls_through_to_the_registry(tmp_path, kg_env, monkeypatch):
+    alpha, beta, _ = stale_beta(tmp_path, kg_env)
+    gamma = harness(tmp_path, kg_env, "gamma")
+    rename_in_manifest(gamma, "beta")
+    monkeypatch.setattr("evo_agents.harness.REGISTRY_PATHS", ())
+    monkeypatch.setattr(project_module, "registered_harnesses", lambda: [{"root": str(gamma.harness.root)}])
+    assert resolve_project("beta", home=kg_env).harness.root == gamma.harness.root
+    assert resolve_project("alpha", home=kg_env).harness.root == alpha.harness.root
+
+
+def test_matching_index_entry_still_resolves_by_name(tmp_path, kg_env):
+    beta = harness(tmp_path, kg_env, "beta")
+    assert resolve_project("beta", home=kg_env).harness.root == beta.harness.root
