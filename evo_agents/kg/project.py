@@ -196,7 +196,9 @@ def _load_binding(directory: str, entry: dict, home: Path) -> Project:
 def _by_name(name: str, home: Path) -> Project:
     entry = read_index(home).get(name)
     if entry and Path(entry["harness_root"]).is_dir():
-        return load_project_at(Path(entry["harness_root"]), home)
+        project = load_project_at(Path(entry["harness_root"]), home)
+        if project.name == name:
+            return project
     for cluster in registered_harnesses():
         root = Path(cluster["root"])
         if not (root / "harness.yaml").is_file():
