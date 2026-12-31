@@ -72,6 +72,11 @@ ASK_COMMAND = "evo-agents worker agent ask"
 READ_COMMAND = "evo-agents worker agent read"
 COMMANDS = ("post", "react", "create", "mention", "read")
 COMMAND_KINDS = ("step", "plan", "author", "chat")
+SKILL_RULE = (
+    "- A `/NAME` the person wrote in the message (as `/curator` or `/evo-hub:hub-inbox`) names a skill: load it with "
+    "your skill tool before anything else and follow it for the rest of the message, its text after the name being "
+    "the skill's arguments. A `/NAME` that names no skill you have is plain text: say so in one line and go on."
+)
 
 ANSWER_BRIDGE = "evo-answer/1"
 INTERACTIVE_RULE = (
@@ -511,6 +516,7 @@ def _rules(
         f"new chat with you, {login} and the people and agents named. `{MENTION_COMMAND} HANDLE TEXT` hands work to another agent of this chat: its run goes on for "
         f"{login}, at hop {hop + 1}, never to yourself (@{handle}). An @ in your reply or in "
         f"`post` hands work to nobody. `{POST_COMMAND} TEXT --attach FILE` puts a file you made under the message.",
+        SKILL_RULE,
         reading_rule(login),
         delegation_rule(login, hop),
         WAIT_RULE,

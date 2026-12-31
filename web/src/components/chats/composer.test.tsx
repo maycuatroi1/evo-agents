@@ -107,6 +107,28 @@ describe("ChatComposer", () => {
     expect(box).toHaveValue("Nhờ @reviewer và @demo @m");
   });
 
+  it("suggests the skills of the chat's projects and the global ones after a / and puts the name in with Enter", async () => {
+    const skill = (name: string, project: string | null, description = "") => ({ scope: project ? "project" : "global", project, name, description });
+    api.answer = (request) =>
+      request.url.includes("/v1/skills")
+        ? Response.json([skill("curator", null, "Review a harness"), skill("deploy", "demo", "Ship the app"), skill("secret", "other"), skill("hub-inbox", null)])
+        : new Response(null, { status: 404 });
+    const { user, box } = setup();
+    await user.click(box);
+    await user.keyboard("http://x/");
+    expect(screen.queryByTestId("skill-menu")).toBeNull();
+    await user.clear(box);
+    await user.keyboard("/");
+    await waitFor(() => expect(screen.getByTestId("skill-menu")).toBeInTheDocument());
+    expect(screen.getAllByTestId("skill-option").map((option) => option.getAttribute("data-name"))).toEqual(["deploy", "curator", "hub-inbox"]);
+    await user.keyboard("inb{Enter}");
+    expect(box).toHaveValue("/hub-inbox ");
+    expect(screen.queryByTestId("skill-menu")).toBeNull();
+    await user.keyboard("và /c{Escape}");
+    expect(screen.queryByTestId("skill-menu")).toBeNull();
+    expect(box).toHaveValue("/hub-inbox và /c");
+  });
+
   it("is one line tall at first and grows with the text up to 12 rem", async () => {
     const tall = vi.spyOn(HTMLTextAreaElement.prototype, "scrollHeight", "get");
     try {

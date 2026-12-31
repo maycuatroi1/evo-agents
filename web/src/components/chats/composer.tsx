@@ -1,6 +1,6 @@
 "use client";
 
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { ArrowUp, Bot, Reply, TriangleAlert, X } from "lucide-react";
 import { useFormatter, useTranslations } from "next-intl";
 import { type FormEvent, type KeyboardEvent, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
@@ -13,6 +13,7 @@ import { Kbd } from "@/components/ui/kbd";
 import { FilesNotReady, useAttachments } from "@/hooks/use-attachments";
 import { TOUCH_QUERY, useMediaQuery } from "@/hooks/use-media-query";
 import { browserApi } from "@/lib/api/browser";
+import { call } from "@/lib/api/client";
 import { chatUploadBase } from "@/lib/attachments";
 import { sendChatMessage } from "@/lib/chat-queries";
 import {
@@ -20,12 +21,17 @@ import {
   type GroupMessage,
   handedAgents,
   insertMention,
+  insertSkill,
   MAX_MESSAGE_BYTES,
   MAX_RUNS_PER_MESSAGE,
   mentionAt,
   type MentionQuery,
   mentionTargets,
   type MentionTarget,
+  skillAt,
+  type SkillTarget,
+  skillTargets,
+  suggestSkills,
   suggestTargets,
   utf8Bytes,
 } from "@/lib/chats";
@@ -34,6 +40,7 @@ import { cn } from "@/lib/utils";
 
 import { useChatFailure } from "./hooks";
 import { MentionMenu, optionId } from "./mention-menu";
+import { SkillMenu } from "./skill-menu";
 
 const MAX_TEXT_HEIGHT = 192;
 
@@ -71,6 +78,7 @@ export function ChatComposer({ chat, me, replyTo, onSent, label, placeholder, te
   const caretAfter = useRef<number | null>(null);
   const [text, setText] = useState("");
   const [at, setAt] = useState<MentionQuery | null>(null);
+  const [slash, setSlash] = useState<MentionQuery | null>(null);
   const [active, setActive] = useState(0);
   const [closedAt, setClosedAt] = useState<number | null>(null);
   const [problem, setProblem] = useState<"blank" | "long" | "files" | null>(null);
@@ -84,6 +92,7 @@ export function ChatComposer({ chat, me, replyTo, onSent, label, placeholder, te
     onSuccess: (message) => {
       setText("");
       setAt(null);
+      setSlash(null);
       files.clear();
       onSent(message);
     },
@@ -116,25 +125,42 @@ export function ChatComposer({ chat, me, replyTo, onSent, label, placeholder, te
     caretAfter.current = null;
   });
 
+  const skills = useQuery({
+    queryKey: ["skills", "list", "chat"],
+    queryFn: ({ signal }) => call(browserApi().GET("/v1/skills", { signal })),
+    enabled: slash !== null,
+    staleTime: 5 * 60_000,
+  });
   const targets = mentionTargets(chat, me);
   const options = at && at.start !== closedAt ? suggestTargets(targets, at.query) : [];
-  const open = options.length > 0;
-  const current = Math.min(active, Math.max(options.length - 1, 0));
+  const skillOptions = slash && slash.start !== closedAt ? suggestSkills(skillTargets(skills.data ?? [], chat), slash.query) : [];
+  const count = options.length || skillOptions.length;
+  const open = count > 0;
+  const current = Math.min(active, Math.max(count - 1, 0));
   const menuId = `${ids}-mentions`;
 
   const follow = (value: string, caret: number) => {
     const next = mentionAt(value, caret);
-    if (next?.start !== at?.start || next?.query !== at?.query) setActive(0);
+    const nextSlash = next ? null : skillAt(value, caret);
+    if (next?.start !== at?.start || next?.query !== at?.query || nextSlash?.start !== slash?.start || nextSlash?.query !== slash?.query) setActive(0);
     setAt(next);
+    setSlash(nextSlash);
   };
 
-  const pick = (target: MentionTarget) => {
-    if (!at) return;
-    const next = insertMention(text, at, target.name);
+  const place = (next: { text: string; caret: number }) => {
     caretAfter.current = next.caret;
     setText(next.text);
     setAt(null);
+    setSlash(null);
     area.current?.focus();
+  };
+
+  const pick = (target: MentionTarget) => {
+    if (at) place(insertMention(text, at, target.name));
+  };
+
+  const pickSkill = (skill: SkillTarget) => {
+    if (slash) place(insertSkill(text, slash, skill.name));
   };
 
   const submit = (event?: FormEvent) => {
@@ -167,14 +193,15 @@ export function ChatComposer({ chat, me, replyTo, onSent, label, placeholder, te
     if (event.key === "ArrowDown" || event.key === "ArrowUp") {
       event.preventDefault();
       const step = event.key === "ArrowDown" ? 1 : -1;
-      setActive((current + step + options.length) % options.length);
+      setActive((current + step + count) % count);
     } else if ((event.key === "Enter" || event.key === "Tab") && !event.shiftKey && !event.nativeEvent.isComposing) {
       event.preventDefault();
-      pick(options[current]);
+      if (options.length) pick(options[current]);
+      else pickSkill(skillOptions[current]);
     } else if (event.key === "Escape") {
       event.preventDefault();
       event.stopPropagation();
-      setClosedAt(at?.start ?? null);
+      setClosedAt(at?.start ?? slash?.start ?? null);
     }
   };
 
@@ -195,7 +222,8 @@ export function ChatComposer({ chat, me, replyTo, onSent, label, placeholder, te
           problem && "border-danger-solid",
         )}
       >
-        {open ? <MentionMenu id={menuId} options={options} active={current} onPick={pick} onHover={setActive} /> : null}
+        {options.length ? <MentionMenu id={menuId} options={options} active={current} onPick={pick} onHover={setActive} /> : null}
+        {skillOptions.length ? <SkillMenu id={menuId} options={skillOptions} active={current} onPick={pickSkill} onHover={setActive} /> : null}
         {replying ? (
           <div className="flex items-center gap-2 border-b py-1.5 pr-1.5 pl-3" data-testid={`${testId}-replying`}>
             <Reply className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
@@ -237,7 +265,10 @@ export function ChatComposer({ chat, me, replyTo, onSent, label, placeholder, te
               follow(event.target.value, event.target.selectionStart);
             }}
             onSelect={(event) => follow(event.currentTarget.value, event.currentTarget.selectionStart)}
-            onBlur={() => setAt(null)}
+            onBlur={() => {
+              setAt(null);
+              setSlash(null);
+            }}
             onPaste={(event) => {
               const pasted = pastedFiles(event);
               if (!pasted.length) return;
@@ -290,7 +321,7 @@ export function ChatComposer({ chat, me, replyTo, onSent, label, placeholder, te
           </span>
         )}
         <span aria-live="polite" className="sr-only">
-          {open ? t("mention.count", { count: options.length }) : ""}
+          {open ? t("mention.count", { count }) : ""}
         </span>
       </div>
       {problem ? (
