@@ -475,7 +475,7 @@ machines, `needs_you` lists the workers whose daemon cannot update itself (`self
 `GET /v1/machines` answers `machines`, those needing a person first, each with its `key`, `hostname`, `os`, `arch`,
 `owners`, `worker_counts` (online, draining, offline, total), `slots` (held, total), the newest `cpu`, `memory` and
 `disk` its daemons sent (each null when none sent it), `last_heartbeat_at`, `versions`, `states` and `needs_you`; and
-`needs_you` with `machines` (`key`, `states`) and `workers` (`id`, `name`, `machine`, `reason`).
+`needs_you` with `machines` (`key`, `states`: the states of that machine's verdict that need a person, so an `offline` machine silent for under 15 minutes is not listed) and `workers` (`id`, `name`, `machine`, `reason`).
 `GET /v1/machines/{key}?range=1h|24h|7d` (24h by default) adds `samples` in buckets of 1, 5 or 30 minutes (averages,
 peaks, the lowest free disk, the minutes and heartbeats each holds and its distinct workers), `workers` as `GET
 /v1/workers` shows them, `logins` (how many workers said each state of each runtime's login) and `daemons` (the

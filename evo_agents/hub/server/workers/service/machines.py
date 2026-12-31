@@ -126,7 +126,7 @@ async def listed(engine: AsyncEngine, user: Principal) -> Machines:
         for w in groups[machine.key]
         if (reason := machines.stuck(worker_facts(w)))
     ]
-    needs = [MachineNeed(key=m.key, states=[s for s in m.states if s in machines.NEEDS_YOU]) for m in found]
+    needs = [MachineNeed(key=m.key, states=list(verdicts[m.key].needs_you)) for m in found]
     return Machines(machines=found, needs_you=MachineNeedsYou(machines=[n for n in needs if n.states], workers=stuck))
 
 
