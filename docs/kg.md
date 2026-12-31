@@ -328,6 +328,12 @@ history never enters a local graph. A local session finds chat messages through 
 Projects and who sees what), and the core plugin chats labels each message with `chat:<id>` plus
 `grant:<project>:<level>` for each other project its label names (`docs/plugins.md`, Chat history).
 
+## Projects inside a run
+
+In a worker run (`EVO_RUN_ID` and `EVO_RUN_PROJECT` set) the hub binds the session to the run's project. A `--project`
+of `evo-agents kg query` or `kg serve` that names another project fails before any call, with both names in the error;
+the same project, no `--project` and a session outside a run are unchanged.
+
 ## Named graphs
 
 A hub project can hold several named knowledge graphs. A named graph is a name and a set of the project's sources

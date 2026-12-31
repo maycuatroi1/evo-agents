@@ -92,6 +92,24 @@ class RemoteSession:
             return error_result(f"{exc} (hub {self.hub.url})")
 
 
+def run_project_mismatch(project: str | None) -> str | None:
+    from evo_agents.kg.project import ProjectError
+
+    run_project = os.environ.get("EVO_RUN_PROJECT", "").strip()
+    if not project or not run_project:
+        return None
+    try:
+        asked = hub_name(project)
+    except ProjectError as exc:
+        return f"project {project!r}: {exc}"
+    if asked == run_project:
+        return None
+    return (
+        f"this run belongs to project {run_project!r} and the hub answers it for that project only: "
+        f"--project {asked!r} differs. Drop --project, or ask from a session outside the run"
+    )
+
+
 def open_session(
     backend: str,
     project: str | None,
@@ -106,6 +124,9 @@ def open_session(
 
     run = run_credentials()
     if run is not None:
+        refusal = run_project_mismatch(project)
+        if refusal is not None:
+            return Session(None, sink, error=refusal)
         return RemoteSession(Hub(run.url, run.token), project, sink, run=run.run, timeout=timeout)
     unbound: str | None = None
     try:
