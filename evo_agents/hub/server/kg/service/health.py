@@ -163,6 +163,19 @@ def snapshot_of(loaded: Held | None, graphs, ceiling):
     return loaded.view(ceiling.audience if ceiling is not None else frozenset()), graph
 
 
+def same_set(previous: dict, question_set, set_digest) -> bool:
+    before = previous.get("set")
+    if question_set is None:
+        return not before
+    if not isinstance(before, dict):
+        return False
+    return (before.get("name"), before.get("version"), before.get("digest")) == (
+        question_set.name,
+        question_set.version,
+        set_digest,
+    )
+
+
 def evaluate(
     project: str,
     access: ProjectAccess,
@@ -195,6 +208,7 @@ def evaluate(
             and previous.get("digest") == digest
             and previous.get("sink") == sink
             and previous.get("audience") == heard
+            and same_set(previous, question_set, set_digest)
             and previous.get("methods") is not None
             and (previous.get("holdout") is not None or not holdout)
         ):
