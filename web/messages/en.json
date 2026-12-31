@@ -5386,6 +5386,10 @@
           "person": "People"
         }
       },
+      "skill": {
+        "label": "Skills to load",
+        "global": "global"
+      },
       "replying": "Replying to {name}",
       "cancelReply": "Cancel the reply"
     },

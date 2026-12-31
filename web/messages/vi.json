@@ -5386,6 +5386,10 @@
           "person": "Người"
         }
       },
+      "skill": {
+        "label": "Skill để nạp",
+        "global": "dùng chung"
+      },
       "replying": "Đang trả lời {name}",
       "cancelReply": "Huỷ trả lời"
     },

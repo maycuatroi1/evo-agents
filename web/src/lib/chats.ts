@@ -81,6 +81,49 @@ export function insertMention(text: string, at: MentionQuery, name: string): { t
   return { text: text.slice(0, at.start) + inserted + after, caret: at.start + inserted.length + (glue ? 0 : 1) };
 }
 
+const SKILL_TYPING = /(?<![^\s])\/([A-Za-z0-9:_-]{0,100})$/u;
+
+export function skillAt(text: string, caret: number): MentionQuery | null {
+  const found = SKILL_TYPING.exec(text.slice(0, caret));
+  if (!found) return null;
+  return { start: caret - found[0].length, end: caret, query: found[1].toLowerCase() };
+}
+
+export function insertSkill(text: string, at: MentionQuery, name: string): { text: string; caret: number } {
+  const after = text.slice(at.end);
+  const glue = after.startsWith(" ") ? "" : " ";
+  const inserted = `/${name}${glue}`;
+  return { text: text.slice(0, at.start) + inserted + after, caret: at.start + inserted.length + (glue ? 0 : 1) };
+}
+
+export type SkillTarget = { name: string; description: string; project: string | null };
+
+export function skillTargets(skills: readonly SkillTarget[], chat: Pick<Chat, "agents">): SkillTarget[] {
+  const projects = new Set(chat.agents.filter((agent) => !agent.deleted).map((agent) => agent.project));
+  const seen = new Set<string>();
+  return skills
+    .filter((skill) => skill.project === null || projects.has(skill.project))
+    .sort((a, b) => Number(a.project === null) - Number(b.project === null) || a.name.localeCompare(b.name))
+    .filter((skill) => !seen.has(skill.name) && Boolean(seen.add(skill.name)));
+}
+
+export function suggestSkills(skills: readonly SkillTarget[], query: string, limit = 8): SkillTarget[] {
+  const wanted = query.toLowerCase();
+  const score = (skill: SkillTarget) => {
+    const name = skill.name.toLowerCase();
+    if (name.startsWith(wanted)) return 0;
+    if (name.split(/[:_-]/).some((word) => word.startsWith(wanted))) return 1;
+    if (name.includes(wanted) || skill.description.toLowerCase().includes(wanted)) return 2;
+    return null;
+  };
+  return skills
+    .map((skill, index) => ({ skill, index, rank: score(skill) }))
+    .filter((item): item is { skill: SkillTarget; index: number; rank: number } => item.rank !== null)
+    .sort((a, b) => a.rank - b.rank || a.index - b.index)
+    .slice(0, limit)
+    .map((item) => item.skill);
+}
+
 export type MentionTarget =
   | { kind: "agent"; name: string; label: string; agent: ChatAgent }
   | { kind: "project"; name: string; label: string; agent: ChatAgent }
