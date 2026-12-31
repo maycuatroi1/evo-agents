@@ -15,6 +15,7 @@ from sqlalchemy import func, insert, select
 from evo_agents.hub import chat_runs, chats
 from evo_agents.hub.contract import check_command, commands
 from evo_agents.hub.server.chats.models.read import DATA_LINE, NOT_THERE
+from evo_agents.hub.server.kg.service import tools as server_tools
 from evo_agents.hub.tables import core as tables
 from evo_agents.kg.serve import core as serve
 from tests.hub import live
@@ -298,3 +299,26 @@ def test_the_agent_of_another_run_reads_as_its_owner_within_its_runs_project(hub
     assert command(hub, studio, run_id, m0).status_code == 404
     assert shown(mcp(hub, "alice", "chat_message", id=m0)) == [m0]
     assert command(hub, worker(hub, "alice", "other"), run_id, said.m1["id"]).status_code == 404
+
+
+def test_a_system_agent_finds_by_kinds_the_messages_its_run_reads_outside_the_graphs_it_uses(hub, monkeypatch):
+    said = converse(hub)
+    run_jobs(hub.db, hub.s3, hub.worker_dir)
+    studio = worker(hub, "alice", "studio")
+    run_id = held_run(hub, studio, "alice", "author")
+
+    async def docs_only(conn, run, project_id):
+        return "kg-m", frozenset({"docs"})
+
+    monkeypatch.setattr(server_tools.system_traces, "default_graph", docs_only)
+
+    def found(query: str, **arguments) -> list[str]:
+        result = read(agent(hub, studio, run_id, "kg_search", query=query, **arguments))
+        return [n["id"] for n in result["results"]]
+
+    chats_only = found("kiwi rollout search service", kinds=["ChatMessage"])
+    assert message(said.m1) in chats_only and message(said.m0) not in chats_only
+    assert message(said.m0) not in found("kiwi tart lunch", kinds=["ChatMessage", "ChatThread"])
+    every = {message(m) for m in (said.m0, said.m1, said.m2, said.m3)}
+    assert not every.intersection(found("kiwi rollout search service"))
+    assert not every.intersection(found("kiwi rollout search service", kinds=["ChatMessage", "Section"]))
