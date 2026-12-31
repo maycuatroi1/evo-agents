@@ -1,5 +1,8 @@
+import asyncio
+from datetime import timedelta
 from types import SimpleNamespace
 
+import psycopg
 import pytest
 
 from tests.hub import live, pg
@@ -9,9 +12,13 @@ if not pg.DSN:
 
 from fastapi.testclient import TestClient
 from sqlalchemy import Integer, extract, func, insert, literal, select, update
+from sqlalchemy.ext.asyncio import create_async_engine
+from sqlalchemy.pool import NullPool
 
 from evo_agents.hub import jobs
 from evo_agents.hub.server.app import create_app
+from evo_agents.hub.server.notifications.models import ChannelGone, RetryAfter
+from evo_agents.hub.server.notifications.repository import outbox
 from evo_agents.hub.server.notifications.service import channels as notice_channels
 from evo_agents.hub.server.notifications.service import deliveries as notice_deliveries
 from evo_agents.hub.server.notifications.service.notifier import NOTIFIER
@@ -287,6 +294,77 @@ def test_the_job_delivers_on_the_web_at_once_and_tries_a_failing_channel_again(c
         PROJECT,
     )
     assert (outgoing.title, outgoing.run_id, outgoing.details["repo"]) == (sent["title"], run["id"], "agent-skills")
+
+
+def _in_one_transaction(hub_db, fn):
+    async def go():
+        engine = create_async_engine(
+            "postgresql+psycopg://",
+            async_creator=lambda: psycopg.AsyncConnection.connect(hub_db.dsn),
+            poolclass=NullPool,
+        )
+        try:
+            async with engine.begin() as conn:
+                return await fn(conn)
+        finally:
+            await engine.dispose()
+
+    return asyncio.run(go())
+
+
+def test_a_wait_the_channel_asked_counts_from_the_reply_and_an_ordinary_retry_from_the_transaction(
+    client, hub, hub_db, fake
+):
+    add_channel(hub_db, OWNER, "fake")
+    worker, run = started(client, hub)
+    alert(client, worker, run["id"])
+    due_now(hub_db)
+    (delivery,) = sql(hub_db, select(DELIVERIES.c.id).where(DELIVERIES.c.channel_id.is_not(None)))[0]
+    wait = timedelta(seconds=30)
+    stamp = select(func.clock_timestamp())
+    next_at = select(DELIVERIES.c.next_at).where(DELIVERIES.c.id == delivery)
+
+    async def asked(conn):
+        before = (await conn.execute(stamp)).scalar_one()
+        await outbox.later(conn, delivery, wait, "slow down")
+        stored = (await conn.execute(next_at)).scalar_one()
+        return before, stored, (await conn.execute(stamp)).scalar_one()
+
+    before, stored, after = _in_one_transaction(hub_db, asked)
+    assert before + wait <= stored <= after + wait
+
+    async def ordinary(conn):
+        started_at = (await conn.execute(select(func.now()))).scalar_one()
+        await outbox.retry(conn, delivery, wait, "503")
+        return started_at, (await conn.execute(next_at)).scalar_one()
+
+    started_at, stored = _in_one_transaction(hub_db, ordinary)
+    assert stored == started_at + wait
+
+
+def test_a_channel_that_asks_for_a_wait_is_retried_with_its_attempts_kept_and_a_gone_one_fails(
+    client, hub, hub_db, fake, monkeypatch
+):
+    add_channel(hub_db, OWNER, "fake")
+    worker, run = started(client, hub)
+    alert(client, worker, run["id"])
+
+    async def asks(self, notification, config):
+        raise RetryAfter(1.0, "the fake service answered 429")
+
+    monkeypatch.setattr(FakeChannel, "send", asks)
+    assert deliver(client) == {"delivered": 1, "retried": 1, "failed": 0}
+    assert deliveries(hub_db)[1] == ("fake", "pending", 0, "RetryAfter: the fake service answered 429")
+    ((wait,),) = due_in(hub_db, DELIVERIES.c.state == "pending")
+    assert 0 < wait <= 1
+
+    async def gone(self, notification, config):
+        raise ChannelGone("the fake service answered 410")
+
+    monkeypatch.setattr(FakeChannel, "send", gone)
+    due_now(hub_db)
+    assert deliver(client) == {"delivered": 0, "retried": 0, "failed": 1}
+    assert deliveries(hub_db)[1][1] == "failed"
 
 
 def test_the_fifth_failure_fails_a_delivery_and_a_channel_without_a_class_fails_at_once(client, hub, hub_db, fake):
