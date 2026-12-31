@@ -2,7 +2,6 @@ import asyncio
 from datetime import timedelta
 from types import SimpleNamespace
 
-import psycopg
 import pytest
 
 from tests.hub import live, pg
@@ -10,6 +9,10 @@ from tests.hub import live, pg
 if not pg.DSN:
     pytest.skip(pg.SKIP_REASON, allow_module_level=True)
 
+pytest.importorskip("psycopg")
+pytest.importorskip("sqlalchemy")
+
+import psycopg
 from fastapi.testclient import TestClient
 from sqlalchemy import Integer, extract, func, insert, literal, select, update
 from sqlalchemy.ext.asyncio import create_async_engine
