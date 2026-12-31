@@ -43,6 +43,12 @@ when every distribution of `deploy/hub/core-plugins.txt` is installed at its pin
 in this Python; otherwise it leaves the golden as it was and prints the `uv pip install --python ... --require-hashes
 -r deploy/hub/core-plugins.txt` command to run in this venv.
 
+`scripts/drift_check.py` selects tests by the Python modules they import, so it does not run the tests that read the
+hand-edited MCP eval mock tool lists, which are JSON. When you change `plugins/evo-hub/evals/mocks/evo-hub/_tools.json`,
+run `python -m pytest -q tests/hub/test_hooks.py::test_eval_mocks_carry_the_real_tool_list_and_name_real_tools`. When you
+change `plugins/evo-kg/evals/mocks/evo-kg/_tools.json`, run `python -m pytest -q tests/kg/test_serve.py::test_eval_mocks_carry_the_real_tool_list`.
+When both change, run both in one call: `python -m pytest -q tests/hub/test_hooks.py::test_eval_mocks_carry_the_real_tool_list_and_name_real_tools tests/kg/test_serve.py::test_eval_mocks_carry_the_real_tool_list`.
+
 Comments and docstrings follow [AGENTS.md](AGENTS.md#comments-and-docstrings). `python -m tests.comments check`
 holds each file to `tests/comments_baseline.json`, `python -m tests.comments report --json [PATH...]` counts comment
 lines, disallowed docstrings and long module docstrings, and `python -m tests.comments tighten` lowers the baseline
