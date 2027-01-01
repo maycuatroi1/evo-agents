@@ -10,7 +10,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from evo_agents.hub import hub_events, machines
-from evo_agents.hub.server.ops.models.threads import WAITS_ACCOUNT, WAITS_SLOT
+from evo_agents.hub.server.ops.models.threads import WAITS_ACCOUNT, WAITS_NODE_OFFLINE, WAITS_SLOT
 from evo_agents.hub.tables import core as tables
 
 ENDED_STATES = ("failed", "lost")
@@ -220,6 +220,7 @@ __all__ = [
     "ENDED_STATES",
     "STUCK_REASONS",
     "WAITS_ACCOUNT",
+    "WAITS_NODE_OFFLINE",
     "WAITS_SLOT",
     "curator_paused",
     "decision_opened",

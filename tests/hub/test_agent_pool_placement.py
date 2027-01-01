@@ -388,6 +388,53 @@ def test_a_chat_run_pinned_to_a_quiet_worker_writes_no_run_queued_long(chat_clie
     assert told() == [ids[0], ids[1], ids[2]]
 
 
+def test_a_chat_run_pinned_to_a_node_with_no_fresh_heartbeat_is_told_as_a_node_outage(chat_client, chat_hub, hub_db):
+    from datetime import timedelta
+    from types import SimpleNamespace
+
+    from evo_agents.hub import hub_events
+    from evo_agents.hub.runs import core as runs
+    from evo_agents.hub.server.ops.models.threads import queued_line
+    from tests.hub.test_ops_batches import batches, run_pass, system
+
+    client, hub = chat_client, chat_hub
+    online = chat_worker(client, hub["owner"], "dev-01", pool=None)["id"]
+    gone = chat_worker(client, hub["owner"], "dev-02", pool=None)["id"]
+    system(hub_db, {"enabled": True, "plan_stall_minutes": 30})
+    run_pass(client)
+    r, w, e = tables.runs, tables.workers, tables.hub_events
+    stale = func.now() - timedelta(seconds=runs.OFFLINE_AFTER_SECONDS + 60)
+    sql(hub_db, update(w).values(last_heartbeat_at=stale).where(w.c.id == gone))
+    ids = []
+    for pinned in (gone, online, None):
+        sent(client, hub["owner"], created(client, hub["owner"])["id"], "@reviewer please look")
+        run_id = max(row[0] for row in chat_runs_of(hub_db))
+        queued_at = func.now() - timedelta(minutes=60)
+        sql(hub_db, update(r).values(pinned_worker_id=pinned, queued_at=queued_at).where(r.c.id == run_id))
+        ids.append(run_id)
+
+    assert run_pass(client)["queued_long"] == 3
+    rows = sql(hub_db, select(e.c.payload).where(e.c.kind == hub_events.RUN_QUEUED_LONG))
+    assert {p["run_id"]: p["waits"] for (p,) in rows} == {ids[0]: "node_offline", ids[1]: "slot", ids[2]: "slot"}
+    run_pass(client)
+    keys = sorted(key for (key, *_) in batches(hub_db) if key.startswith(hub_events.RUN_QUEUED_LONG))
+    assert f"run.queued_long|node_offline|worker:{gone}" in keys and f"run.queued_long|queued|worker:{online}" in keys
+
+    row = SimpleNamespace(
+        kind=hub_events.RUN_QUEUED_LONG,
+        cause="node_offline",
+        run_id=ids[0],
+        run_state="queued",
+        handle="reviewer",
+        worker_id=gone,
+        worker="dev-02",
+        priority="medium",
+    )
+    line = queued_line(row, "0")
+    assert f"pinned node #{gone} (dev-02) has sent no heartbeat for over 5 minutes, not for a slot" in line, line
+    assert "worker ops priority" not in line, line
+
+
 def test_a_chat_run_that_waits_on_its_account_pool_is_told_as_an_account_wait_not_a_slot(chat_client, chat_hub, hub_db):
     from datetime import timedelta
     from types import SimpleNamespace

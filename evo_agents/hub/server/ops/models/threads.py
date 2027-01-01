@@ -18,7 +18,7 @@ ITEMS_SHOWN = 30
 STEPS_SHOWN = 10
 DIAGNOSIS_CHARS = 300
 KEY = "ops:batch:{id}"
-WAITS_SLOT, WAITS_ACCOUNT = "slot", "account"
+WAITS_SLOT, WAITS_ACCOUNT, WAITS_NODE_OFFLINE = "slot", "account", "node_offline"
 ACTIONS_LINE = (
     "Act with `evo-agents worker ops rerun|redeliver|answer-wait|answer-decision|curator-resume|read|finding|priority|"
     "plan-dispatch` (on the hub runtime, the tool ops_action), give work to an agent with `evo-agents worker triage "
@@ -149,6 +149,16 @@ def queued_line(row, ahead: str) -> str:
         return (
             f"- {row.kind}, cause {row.cause}: {what}. Next: `evo-agents hub account-pool list`, then resume or add "
             "an account; a priority does not move it"
+        )
+    if row.cause == WAITS_NODE_OFFLINE:
+        what = (
+            f"run #{row.run_id} (chat{agent}) {row.run_state or 'gone'} because its pinned {node} has sent no "
+            f"heartbeat for over {runs.OFFLINE_AFTER_SECONDS // 60} minutes, not for a slot: no worker claims it, "
+            f"priority {row.priority or runs.DEFAULT_PRIORITY}"
+        )
+        return (
+            f"- {row.kind}, cause {row.cause}: {what}. Next: `evo-agents hub inbox --show r{row.run_id}`, then "
+            "bring the node's worker back on its host; a priority does not move it"
         )
     what = (
         f"run #{row.run_id} (chat{agent}) {row.run_state or 'gone'} for a slot of {node}, {ahead} runs ahead of it, "
