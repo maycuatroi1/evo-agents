@@ -58,6 +58,7 @@ AUTH_FAILURE = re.compile(
     r"|HTTP Basic: Access denied|returned error: 40[13]\b",
     re.IGNORECASE,
 )
+CERTIFICATE = re.compile(r"certificate", re.IGNORECASE)
 NO_IDENTITY = re.compile(
     r"Please tell me who you are|unable to auto-detect email address|empty ident name|Author identity unknown",
     re.IGNORECASE,
@@ -78,6 +79,10 @@ class GitRemoteUnavailable(GitError):
         super().__init__(remote_failures.marked(message, host, kind))
         self.host = host
         self.kind = kind
+
+
+def transient(error: Exception) -> bool:
+    return isinstance(error, GitRemoteUnavailable) and not CERTIFICATE.search(str(error))
 
 
 class GitIdentityError(GitError):

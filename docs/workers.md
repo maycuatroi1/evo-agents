@@ -4212,6 +4212,11 @@ of the remote, not as many failed runs.
 - The worker gives such a failure the cause `remote_unavailable`, and its error names the host and the kind:
   `tls`, `dns`, `route`, `timeout`, `refused` or `other`. An older daemon reports it as `checkout` or `credentials`;
   the hub reads the same line and changes the cause.
+- A run's `git fetch` of a repo that fails this way tries again twice, after 5 and 20 seconds
+  (`origin.FETCH_RETRY_DELAYS_SECONDS`), before it fails the run: a TLS handshake or connection that breaks once
+  among the fetches of a run's repos, 8 at a time, does not cost the run its attempt. A certificate problem, a refused
+  credential or any other git error fails the run at once; a failure after the retries says `failed after 3 attempts`
+  and names the checkout of the repo.
 - The hub opens an outage of the host (`remote_outages`). A TLS error opens it at once, since no retry fixes a
   certificate. Any other kind opens it once runs on two different machines fail to reach the host within 10 minutes.
 - While the outage is open, no worker claims a queued run with a repo on that host. The queue says why, for example
