@@ -1,6 +1,6 @@
 """The guards of the private names on a machine: git hooks, the ``gh`` shim and pushes (``docs/guard.md``).
-
-Standard library only, besides ``evo_agents.private_names``: a git hook starts a Python for each commit and push."""
+Standard library only, besides ``evo_agents.private_names``, since a git hook starts a Python for each commit and push;
+the shim imports the run's socket client only to ask for the run's GitHub token."""
 
 from __future__ import annotations
 
@@ -10,6 +10,7 @@ import re
 import shutil
 import subprocess
 import sys
+from collections.abc import Mapping
 from pathlib import Path
 
 from evo_agents.infra.git import Git, GitError, GitFailed, GitTimeout
@@ -17,6 +18,10 @@ from evo_agents.private_names import Hit, Policy, language_hits, language_refusa
 
 ENV = "EVO_GUARD_POLICY"
 SHIM_ENV = "EVO_GUARD_SHIM"
+RUN_ENV = "EVO_RUN_ID"
+TOKEN_ENVS = ("GH_TOKEN", "GITHUB_TOKEN")
+GITHUB_HOST = "github.com"
+SHOW_TOKEN_FLAGS = {"-t", "--show-token"}
 MAX_COMMITS = 500
 MAX_TEXT_BYTES = 20_000_000
 MARK = "\x00evo-guard\x00"  # what git writes for MARK_FORMAT: a NUL never starts a line of a diff
@@ -308,6 +313,62 @@ def real_gh() -> str | None:
     return shutil.which("gh", path=os.pathsep.join(dirs))
 
 
+def gh_repo(args: list[str], cwd: str | os.PathLike, environ: Mapping[str, str]) -> str | None:
+    i = 0
+    while i < len(args):
+        flag, value, i = _value(args, i)
+        if flag in REPO_FLAGS and value:
+            return value
+    if [a for a in args if not a.startswith("-")][:1] == ["api"]:
+        endpoint = _api_endpoint(args)
+        if endpoint and "/" in endpoint:
+            return endpoint
+    return environ.get("GH_REPO") or _repo(cwd).value("remote", "get-url", "origin")
+
+
+def host_path(repo: str) -> tuple[str, str] | None:
+    text = repo.strip()
+    if m := re.match(r"^[A-Za-z][A-Za-z0-9+.-]*://(?:[^@/]*@)?([^/:]+)(?::\d+)?/(.+)$", text):
+        host, path = m.group(1), m.group(2)
+    elif m := re.match(r"^(?:[^@/]+@)?([^/:]+):(?!\d+/)(.+)$", text):
+        host, path = m.group(1), m.group(2)
+    else:
+        parts = text.strip("/").split("/")
+        if len(parts) == 2 and all(parts):
+            host, path = GITHUB_HOST, "/".join(parts)
+        elif len(parts) == 3 and all(parts):
+            host, path = parts[0], "/".join(parts[1:])
+        else:
+            return None
+    path = path.strip("/").removesuffix(".git")
+    return host.lower(), path
+
+
+def takes_run_token(args: list[str]) -> bool:
+    words = [a for a in args if not a.startswith("-")]
+    if words[:1] != ["auth"]:
+        return True
+    return words[1:2] == ["status"] and not SHOW_TOKEN_FLAGS & {a.split("=", 1)[0] for a in args}
+
+
+def run_token(args: list[str], cwd: str | os.PathLike, environ: Mapping[str, str] = os.environ) -> str | None:
+    run = environ.get(RUN_ENV, "")
+    if any(environ.get(name) for name in TOKEN_ENVS) or not run.isdigit() or not takes_run_token(args):
+        return None
+    repo = gh_repo(args, cwd, environ)
+    found = host_path(repo) if repo else None
+    host, path = found if found else ((environ.get("GH_HOST") or GITHUB_HOST).lower(), "")
+    if host != GITHUB_HOST:
+        return None
+    try:
+        from evo_agents.worker.credentials import commands
+    except ImportError:
+        return None
+    answer = commands.git_ask(int(run), {"protocol": "https", "host": host, "path": path})
+    password = answer.get("password") if answer else None
+    return password if commands.line_safe(password) else None
+
+
 def gh(args: list[str]) -> int:
     stdin: list[str | None] = [None]
     policy = load()
@@ -321,9 +382,13 @@ def gh(args: list[str]) -> int:
     if found is None:
         print("gh: command not found", file=sys.stderr)
         return 127
+    token = run_token(args, os.getcwd())
+    env = None if token is None else {**os.environ, "GH_TOKEN": token}
     if stdin[0] is None:
-        os.execv(found, [found, *args])
-    return subprocess.run([found, *args], input=stdin[0], text=True, check=False).returncode
+        if env is None:
+            os.execv(found, [found, *args])
+        os.execve(found, [found, *args], env)
+    return subprocess.run([found, *args], input=stdin[0], text=True, check=False, env=env).returncode
 
 
 def main(argv: list[str] | None = None) -> int:

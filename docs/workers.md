@@ -3127,7 +3127,9 @@ and OAuth error code, never a token; if the owner's Claude Code refreshed the fi
 that. A login in the macOS keychain is copied as it is, unrefreshed: the worker writes no keychain item.
 
 The agent's `GH_CONFIG_DIR` is `.evo-run/gh-config` of the run's directory, an empty dir, so `gh` sees none of the
-owner's logins and speaks with the run's leased `GH_TOKEN` alone. Claude Code gets the MCP servers the worker names
+owner's logins and speaks with the run's credential alone: a `GH_TOKEN` or `GITHUB_TOKEN` in its environment, else the
+token the `gh` shim ([docs/guard.md](guard.md#the-guards)) asks the run's socket for at each call, the git lease that
+covers the repo (the GitHub App token, which lasts an hour and which the socket refreshes). Claude Code gets the MCP servers the worker names
 and no other (`--strict-mcp-config`, headless and in the terminal UI): the hub's `evo-hub`, when the profile allows it,
 and those of the agent packs; never one of the owner's or of a `.mcp.json` in the worktree or above it.
 

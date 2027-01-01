@@ -39,7 +39,7 @@ def run(tmp_path: Path, runtime: str, env: dict[str, str]) -> SimpleNamespace:
                 root=tmp_path / "worker", run_tmp=lambda run_id: tmp_path / "worker" / "runs" / str(run_id) / "tmp"
             ),
         ),
-        credentials=SimpleNamespace(agent_vars={}, withheld=frozenset(), gateway=None),
+        credentials=SimpleNamespace(agent_vars={}, withheld=frozenset(), gateway=None, leases=[]),
         venvs={},
         worktree=None,
     )

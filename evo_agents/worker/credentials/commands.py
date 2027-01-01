@@ -36,24 +36,28 @@ def read_attributes(stream) -> dict[str, str]:
     return found
 
 
-def _line_safe(value) -> bool:
+def line_safe(value) -> bool:
     return isinstance(value, str) and bool(value) and not any(char in value for char in "\n\r\0")
+
+
+def git_ask(run_id: int, attributes: Mapping[str, str], home: WorkerHome | None = None) -> dict | None:
+    request = {"op": "git", **{key: attributes.get(key, "") for key in ("protocol", "host", "path")}}
+    ticket = os.environ.get(credentials.TICKET_VARIABLE)
+    if ticket:
+        request["ticket"] = ticket
+    return credentials.ask(home or WorkerHome(), run_id, request)
 
 
 def git_credential(run_id: int, action: str, stdin, stdout, stderr, home: WorkerHome | None = None) -> int:
     attributes = read_attributes(stdin)
     if action != "get":
         return 0
-    request = {"op": "git", **{key: attributes.get(key, "") for key in ("protocol", "host", "path")}}
-    ticket = os.environ.get(credentials.TICKET_VARIABLE)
-    if ticket:
-        request["ticket"] = ticket
-    answer = credentials.ask(home or WorkerHome(), run_id, request)
+    answer = git_ask(run_id, attributes, home)
     if answer is None:
         stderr.write(f"evo-agents: run {run_id} holds no credentials on this worker\n")
         return 0
     username, password = answer.get("username"), answer.get("password")
-    if _line_safe(username) and _line_safe(password):
+    if line_safe(username) and line_safe(password):
         stdout.write(f"username={username}\npassword={password}\n")
     return 0
 

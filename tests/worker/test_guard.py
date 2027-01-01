@@ -96,10 +96,11 @@ def test_the_daemons_own_push_is_refused_for_a_name_and_goes_elsewhere(setup):
     guard.check_push(work, "HEAD", "main", "origin", {guard_check.ENV: str(policy)})
 
 
-def test_the_agent_gets_the_gh_shim_first_on_path_only_while_the_policy_guards_something(tmp_path):
+def test_the_agent_gets_the_gh_shim_first_on_path_while_the_policy_guards_something_or_the_run_holds_git(tmp_path):
     policy = tmp_path / "policy.json"
     env = {guard_check.ENV: str(policy), "PATH": "/usr/bin"}
     assert guard.agent_env(env, tmp_path) == {}
+    assert guard.agent_env(env, tmp_path, leased=True)[guard_check.SHIM_ENV] == str(guard.bin_dir(tmp_path))
     policy.write_text(json.dumps(policy_data()))
     given = guard.agent_env(env, tmp_path)
     shim = guard.bin_dir(tmp_path)

@@ -345,3 +345,60 @@ def test_the_gh_shim_refuses_a_bare_agent_handle_for_a_guarded_repo(repo, tmp_pa
         guard_check.gh_check(found, ["pr", "create", "--body", "Made by @ea-dev."], repo, [None])
     guard_check.gh_check(found, ["pr", "create", "--body", "Made by `@ea-dev`, for @someone."], repo, [None])
     guard_check.gh_check(found, ["pr", "create", "-R", "acme/internal", "--body", "Made by @ea-dev."], repo, [None])
+
+
+@pytest.mark.parametrize(
+    ("repo", "found"),
+    [
+        ("acme/public", ("github.com", "acme/public")),
+        ("GitHub.com/Acme/Public", ("github.com", "Acme/Public")),
+        ("git@github.com:Acme/Public.git", ("github.com", "Acme/Public")),
+        ("https://x-access-token@github.com/acme/public.git", ("github.com", "acme/public")),
+        ("ssh://git@github.com/acme/public", ("github.com", "acme/public")),
+        ("https://git.lumenops.example/group/repo", ("git.lumenops.example", "group/repo")),
+        ("public", None),
+    ],
+)
+def test_host_path_reads_every_way_gh_and_git_name_a_repo_keeping_its_case(repo, found):
+    assert guard_check.host_path(repo) == found
+
+
+def test_gh_repo_takes_the_flag_then_the_api_endpoint_then_gh_repo_then_the_origin(repo):
+    env = {"GH_REPO": "lumen/env"}
+    assert guard_check.gh_repo(["pr", "list", "-R", "lumen/flag"], repo, env) == "lumen/flag"
+    assert guard_check.gh_repo(["pr", "list", "--repo=lumen/flag"], repo, env) == "lumen/flag"
+    assert guard_check.gh_repo(["api", "repos/lumen/api/pulls"], repo, env) == "lumen/api"
+    assert guard_check.gh_repo(["api", "user"], repo, env) == "lumen/env"
+    assert guard_check.gh_repo(["pr", "list"], repo, {}) == "git@github.com:Acme/Public.git"
+    assert guard_check.gh_repo(["pr", "list"], repo.parent, {}) is None
+
+
+def test_run_token_asks_the_runs_socket_for_a_github_repo_only_when_gh_would_not_print_it(repo, monkeypatch):
+    from evo_agents.worker.credentials import commands
+
+    asked: list[tuple[int, dict]] = []
+
+    def git_ask(run_id, attributes, home=None):
+        asked.append((run_id, dict(attributes)))
+        return {"username": "x-access-token", "password": "ghs_sample"}
+
+    monkeypatch.setattr(commands, "git_ask", git_ask)
+    env = {guard_check.RUN_ENV: "7"}
+    assert guard_check.run_token(["pr", "list"], repo, env) == "ghs_sample"
+    assert asked == [(7, {"protocol": "https", "host": "github.com", "path": "Acme/Public"})]
+    assert guard_check.run_token(["api", "user"], repo.parent, env) == "ghs_sample"
+    assert asked[-1][1]["path"] == ""
+    asked.clear()
+    assert guard_check.run_token(["auth", "status"], repo, env) == "ghs_sample"
+    for args in (["auth", "token"], ["auth", "status", "-t"], ["auth", "status", "--show-token"], ["auth", "login"]):
+        assert guard_check.run_token(args, repo, env) is None
+    assert guard_check.run_token(["pr", "list"], repo, {**env, "GH_TOKEN": "given"}) is None
+    assert guard_check.run_token(["pr", "list"], repo, {**env, "GITHUB_TOKEN": "given"}) is None
+    assert guard_check.run_token(["pr", "list"], repo, {}) is None
+    assert guard_check.run_token(["pr", "list", "-R", "git.lumenops.example/a/b"], repo, env) is None
+    assert guard_check.run_token(["api", "user"], repo.parent, {**env, "GH_HOST": "git.lumenops.example"}) is None
+    assert len(asked) == 1
+    monkeypatch.setattr(commands, "git_ask", lambda run_id, attributes, home=None: {})
+    assert guard_check.run_token(["pr", "list"], repo, env) is None
+    monkeypatch.setattr(commands, "git_ask", lambda run_id, attributes, home=None: None)
+    assert guard_check.run_token(["pr", "list"], repo, env) is None
