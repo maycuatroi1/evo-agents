@@ -26,6 +26,7 @@ if TYPE_CHECKING:
 
 LOG_LIMIT_BYTES = 64 * 1024 * 1024
 DIFF_LIMIT = gitops.DIFF_BYTES
+PREPARATION_END_WAIT_S = 120.0
 
 
 class Reports:
@@ -113,10 +114,21 @@ class Reports:
         run = self.run
         await run.agent.save_browser()
         await run.outputs.settle()
-        if not await run.sender.drained():
-            log.warning("ending the run with events unsent", extra={"run_id": run.id, "why": run.sender.gave_up})
         adapter = run.agent.adapter
         fields = end_fields({**run.agent.model_fields(), **fields}, adapter.session_id if adapter is not None else None)
+        if run.agent_started:
+            await self._deliver_end(state, fields)
+            return
+        try:
+            await asyncio.wait_for(self._deliver_end(state, fields), PREPARATION_END_WAIT_S)
+        except TimeoutError:
+            log.warning("the end of a run that failed in preparation did not reach the hub", extra={"run_id": run.id})
+            self._keep_end(state, fields)
+
+    async def _deliver_end(self, state: str, fields: dict) -> None:
+        run = self.run
+        if not await run.sender.drained():
+            log.warning("ending the run with events unsent", extra={"run_id": run.id, "why": run.sender.gave_up})
         if run.sender.kept:
             self._keep_end(state, fields)
             return

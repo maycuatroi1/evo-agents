@@ -439,6 +439,7 @@ def test_ending_a_run_whose_events_are_kept_saves_the_end_instead_of_sending_it_
             outputs=outputs,
             ended=False,
             end_pending=False,
+            agent_started=True,
         )
         daemon.home.save_run = saved.append
         await Reports(run).end("done")
@@ -475,6 +476,7 @@ def stopping_run(daemon, spool, sender, tmp_path):
         spool=spool,
         ended=False,
         end_pending=False,
+        agent_started=True,
         send_deferred=False,
         stop_reason="timeout",
         stop_event=asyncio.Event(),
