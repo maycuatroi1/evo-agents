@@ -126,7 +126,7 @@ def test_heartbeat_counts_minutes_bars_and_gaps():
 if not pg.DSN:
     pytest.skip(pg.SKIP_REASON, allow_module_level=True)
 
-from sqlalchemy import func, insert, select  # noqa: E402
+from sqlalchemy import func, insert, select, update  # noqa: E402
 
 from evo_agents.hub import jobs  # noqa: E402
 from evo_agents.hub.tables import core as tables  # noqa: E402
@@ -331,3 +331,27 @@ def test_needs_you_lists_machines_and_stuck_workers(client, hub, hub_db):  # noq
         {"id": stuck["id"], "name": "stuck", "machine": SECOND, "reason": "self_update_unsupported"}
     ]
     assert {m["key"]: m["states"] for m in found["machines"]}[SECOND] == []
+
+
+def silent(db, worker: dict, ago: timedelta) -> None:
+    w = tables.workers
+    sql(db, update(w).where(w.c.id == worker["id"]).values(last_heartbeat_at=func.now() - ago))
+
+
+@pytest.mark.parametrize(("minutes", "listed_as_needing"), [(6, False), (16, True)])
+def test_offline_machine_is_listed_as_needing_you_from_its_verdict(
+    client,
+    hub,
+    hub_db,
+    minutes,
+    listed_as_needing,  # noqa: F811
+):
+    gone = add_worker(client, hub["owner"], "gone")
+    beat(client, gone, machine=FIRST)
+    silent(hub_db, gone, timedelta(minutes=minutes))
+
+    found = listed(client, hub["owner"])
+    (machine,) = found["machines"]
+    assert machine["states"] == ["offline"] and machine["needs_you"] is listed_as_needing
+    expected = [{"key": FIRST, "states": ["offline"]}] if listed_as_needing else []
+    assert found["needs_you"]["machines"] == expected
