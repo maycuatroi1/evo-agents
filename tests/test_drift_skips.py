@@ -176,6 +176,78 @@ def test_changed_files_without_data_say_so(tmp_path):
     assert drift_skips.summarize_changed(str(tmp_path / "ok"), CHANGED)["cases_db"] == 0
 
 
+def write_lines(path, entries):
+    path.write_text(
+        "".join(json.dumps({"kind": k, "id": i, "class": c}) + "\n" for k, i, c in entries), encoding="utf-8"
+    )
+
+
+def both(tmp_path, entries, changed):
+    write_lines(tmp_path / "r", entries)
+    return drift_skips.summarize(str(tmp_path / "r")), drift_skips.summarize_changed(str(tmp_path / "r"), changed)
+
+
+def counts_of(modules=0, modules_db=0, cases_db=0, unclear=0):
+    return {"modules": modules, "modules_db": modules_db, "cases_db": cases_db, "unclear": unclear}
+
+
+MODULE = "tests/hub/test_hooks.py"
+CASE = "tests/hub/test_hooks.py::test_a[x::y]"
+
+
+@pytest.mark.parametrize("reasons", [["db", "db", "other", "other"], ["other", "other", "db", "db"]])
+@pytest.mark.parametrize("kind,nodeid", [("module", MODULE), ("case", CASE)])
+def test_differing_reasons_count_once_as_unclear_in_any_order(tmp_path, reasons, kind, nodeid):
+    total, scoped = both(tmp_path, [(kind, nodeid, r) for r in reasons], {MODULE})
+    assert total == counts_of(unclear=1)
+    assert scoped == {"files": 1, **counts_of(unclear=1)}
+
+
+@pytest.mark.parametrize(
+    "reasons", [["db", "other", "db", "db"], ["other", "db", "other"], ["db", "other", "unclear", "db"]]
+)
+def test_repeats_after_a_conflict_do_not_erase_it(tmp_path, reasons):
+    total, scoped = both(tmp_path, [("case", CASE, r) for r in reasons], {MODULE})
+    assert total == counts_of(unclear=1)
+    assert scoped["unclear"] == 1 and scoped["cases_db"] == 0
+
+
+@pytest.mark.parametrize("reason,expected", [("db", {"modules": 1, "modules_db": 1}), ("other", {"modules": 1})])
+def test_identical_reasons_count_once(tmp_path, reason, expected):
+    total, scoped = both(tmp_path, [("module", MODULE, reason)] * 3, {MODULE})
+    assert total == counts_of(**expected)
+    assert scoped == {"files": 1, **counts_of(**expected)}
+
+
+def test_same_id_of_both_kinds_and_other_dirs_stay_apart(tmp_path):
+    entries = [
+        ("module", MODULE, "db"),
+        ("case", MODULE, "other"),
+        ("case", CASE, "db"),
+        ("case", CASE, "other"),
+        ("case", "tests/other/test_hooks.py::test_a", "db"),
+        ("case", "tests/other/test_hooks.py::test_a", "other"),
+        ("case", "tests/hub/test_outside.py::test_a", "db"),
+    ]
+    total, scoped = both(tmp_path, entries, {MODULE})
+    assert total == counts_of(modules=1, modules_db=1, cases_db=1, unclear=2)
+    assert scoped == {"files": 1, **counts_of(modules=1, modules_db=1, unclear=1)}
+
+
+def test_empty_report_counts_nothing(tmp_path):
+    total, scoped = both(tmp_path, [], {MODULE})
+    assert total == counts_of()
+    assert scoped == {"files": 1, **counts_of()}
+
+
+def test_conflict_with_a_broken_line_keeps_missing_data_handling(tmp_path):
+    write_lines(tmp_path / "r", [("case", CASE, "db"), ("case", CASE, "other")])
+    with open(tmp_path / "r", "a", encoding="utf-8") as out:
+        out.write("not json\n")
+    assert drift_skips.summarize(str(tmp_path / "r")) == counts_of(unclear=1)
+    assert drift_skips.summarize_changed(str(tmp_path / "r"), {MODULE}) is None
+
+
 def test_description_of_changed_files_never_adds_units():
     line = drift_skips.describe_changed({"files": 1, "modules": 2, "modules_db": 1, "cases_db": 4, "unclear": 0})
     assert line == (
