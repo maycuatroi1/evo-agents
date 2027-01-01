@@ -238,7 +238,8 @@ class Agent:
         env.update(authorship.author_env(run.spec, authorship.hub_url(run)))
         env.update(self.trailer_config(env))
         if run.worktree is not None and not run.spec.get("environment"):
-            env.update(guard.agent_env(env, run.daemon.home.root))
+            leased = any(lease.is_git for lease in run.credentials.leases)
+            env.update(guard.agent_env(env, run.daemon.home.root, leased))
             env.update(stacks.agent_env(env, run.daemon.home.root, Path(run.worktree)))
         if not run.spec.get("environment"):
             env.update(oom.agent_env(env, run.daemon.home.root))

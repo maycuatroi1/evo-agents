@@ -69,8 +69,8 @@ def on(env: dict[str, str]) -> bool:
     return load(env.get(ENV)) is not None
 
 
-def agent_env(env: dict[str, str], root: Path) -> dict[str, str]:
-    if not on(env):
+def agent_env(env: dict[str, str], root: Path, leased: bool = False) -> dict[str, str]:
+    if not (on(env) or leased):
         return {}
     directory = shim(root)
     return {SHIM_ENV: str(directory), "PATH": os.pathsep.join([str(directory), env.get("PATH", "")]).rstrip(os.pathsep)}

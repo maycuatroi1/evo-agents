@@ -95,7 +95,13 @@ removes the file for an empty digest. Its environment names the file in `EVO_GUA
   text, `gh api repos/OWNER/REPO/...` calls with fields or `--input` (`repos/{owner}/{repo}/...` reads as the
   checkout's repo, as gh fills it) and `gh api graphql` mutations (the query and its variables; the repo of their
   `owner` and `name` fields, else the checkout's), to a guarded repo, are refused when the text (flags, `--body-file`,
-  standard input) holds a name; anything else runs the real `gh` unchanged.
+  standard input) holds a name; anything else runs the real `gh` unchanged. The worker puts the shim there too for a
+  run that holds a git lease, guard policy or not. In a run (`EVO_RUN_ID`) whose environment has no `GH_TOKEN` or
+  `GITHUB_TOKEN`, the shim asks the run's socket, as git's credential helper does, for the lease of the repo on
+  github.com that `gh` works on (`-R`, the repo of `gh api repos/OWNER/REPO/...`, `GH_REPO`, else the checkout's
+  `origin`; a lease alone on the host without one) and sets it as `GH_TOKEN` in the real `gh`'s environment alone,
+  never in its arguments or the shell's. `gh auth` gets it only for `status` without `--show-token`, so no `gh`
+  command prints it. A run of the Curator gets none without its ticket, as with git.
 
 A run in a container of an environment gets neither the hooks nor the shim: its git and PATH are the image's.
 

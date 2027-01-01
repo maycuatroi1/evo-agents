@@ -438,8 +438,9 @@ def _repo_rule(branch: str, lazy: bool, harness: str | None, ships: bool = False
         "- Of the project's repos below, only those marked open are in this run. Open a repo with "
         f"`{OPEN_COMMAND} REPO` before you read or change its code: the worker makes its worktree on the branch "
         f"{branch} under the current directory and prints its path, the same path for a repo open already, fetched "
-        f"as it opens it. Before your own `git fetch`, `git pull` or `gh` on a repo you opened, run `{OPENED_CREDENTIAL}` "
-        f"in that shell, which gives it the run's credential for the repo.{roles} Open only the repos the message "
+        f"as it opens it. Before your own `git fetch` or `git pull` on a repo you opened, run `{OPENED_CREDENTIAL}` "
+        f"in that shell, which gives it the run's credential for the repo; `gh` asks for that credential itself."
+        f"{roles} Open only the repos the message "
         f"needs. You may change code in the open repos: {keep}"
     )
 

@@ -80,7 +80,7 @@ def agent(
             ),
         ),
         credentials=SimpleNamespace(
-            agent_vars={name: "leased-token" for name in leased}, withheld=frozenset(leased), gateway=gateway
+            agent_vars={name: "leased-token" for name in leased}, withheld=frozenset(leased), gateway=gateway, leases=[]
         ),
         curator=None,
         venvs={},

@@ -869,7 +869,7 @@ def test_the_agent_gets_the_runs_token_of_the_hub_from_its_lease_never_from_the_
                 env=daemons,
                 home=SimpleNamespace(root=tmp_path / "worker", run_tmp=lambda run_id: tmp_path / "tmp" / str(run_id)),
             ),
-            credentials=SimpleNamespace(agent_vars=agent_vars, withheld=frozenset(agent_vars), gateway=None),
+            credentials=SimpleNamespace(agent_vars=agent_vars, withheld=frozenset(agent_vars), gateway=None, leases=[]),
             venvs={},
             worktree=None,
         )
@@ -1283,3 +1283,60 @@ def test_multiline_event_redaction_adds_the_patterns_of_the_digest_to_the_lease_
     body = {"text": f"mật khẩu là Zq8xT27vPq and {token}", "n": 3}
     assert credentials.redact(body) == {"text": "mật khẩu là *** and glpat-***", "n": 3}
     assert credentials.scrub(body) == body, "scrub still takes lease values alone"
+
+
+@needs_worker
+def test_the_gh_shim_gives_the_real_gh_the_runs_app_token_of_the_repo_in_its_environment_only(machine):
+    from evo_agents import guard_check
+
+    acme, lumen = sample("ghs_"), sample("ghs_")
+    answer = {"leases": [app_lease(1, "acme", acme, 60), app_lease(2, "lumen", lumen, 60)]}
+    real = machine.tmp / "real-bin"
+    real.mkdir()
+    (real / "gh").write_text('#!/bin/sh\nprintf "%s|%s" "$GH_TOKEN" "$*"\n', encoding="utf-8")
+    (real / "gh").chmod(0o755)
+    shim = machine.tmp / "shim"
+    shim.mkdir()
+    (shim / "gh").write_text(f'#!/bin/sh\nexec {sys.executable} -m evo_agents.guard_check gh "$@"\n', encoding="utf-8")
+    (shim / "gh").chmod(0o755)
+    work = machine.tmp / "work"
+    work.mkdir()
+    git("init", "-q", cwd=work, env=machine.env)
+    git("remote", "add", "origin", "git@github.com:acme/public.git", cwd=work, env=machine.env)
+    base = {**machine.env, "PATH": f"{shim}{os.pathsep}{real}{os.pathsep}{machine.env['PATH']}"}
+    base[guard_check.SHIM_ENV] = str(shim)
+
+    async def gh(run_id: int | None, *args: str, **extra: str) -> str:
+        env = {**base, **extra, **({guard_check.RUN_ENV: str(run_id)} if run_id is not None else {})}
+        done = await run(["gh", *args], env, cwd=work)
+        assert done.returncode == 0, done.stderr
+        return done.stdout
+
+    async def go():
+        plain = machine.leases()
+        await plain.take(StubHub(answer), {})
+        curator = RunCredentials(RUN + 1, machine.worker, machine.env, machine.note, guarded=True)
+        await curator.take(StubHub(answer), {})
+        try:
+            return [
+                await gh(RUN, "pr", "list"),
+                await gh(RUN, "pr", "list", "-R", "lumen/site"),
+                await gh(RUN, "pr", "list", GH_REPO="lumen/site"),
+                await gh(RUN, "api", "repos/lumen/site/pulls"),
+                await gh(RUN, "pr", "list", GH_TOKEN="given"),
+                await gh(RUN, "auth", "token"),
+                await gh(RUN, "auth", "status", "--show-token"),
+                await gh(None, "pr", "list"),
+                await gh(RUN + 1, "pr", "list"),
+            ]
+        finally:
+            await plain.release()
+            await curator.release()
+
+    said = asyncio.run(go())
+    assert said[0] == f"{acme}|pr list"
+    assert said[1:4] == [f"{lumen}|pr list -R lumen/site", f"{lumen}|pr list", f"{lumen}|api repos/lumen/site/pulls"]
+    assert said[4] == "given|pr list", "a token the agent set stays"
+    assert said[5:7] == ["|auth token", "|auth status --show-token"], "gh never gets a token it would print"
+    assert said[7] == "|pr list", "a process outside a run asks no socket"
+    assert said[8] == "|pr list", "a run of the Curator gets no token without its ticket"
