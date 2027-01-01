@@ -174,3 +174,23 @@ def validate(value, schema: dict) -> list[Issue]:
 
 def errors(issues: list[Issue]) -> list[Issue]:
     return [i for i in issues if i.severity == "error"]
+
+
+SHOWN_KEYS = 20
+
+
+def _key_list(keys: list[str]) -> str:
+    more = f", and {len(keys) - SHOWN_KEYS} more" if len(keys) > SHOWN_KEYS else ""
+    return ", ".join(keys[:SHOWN_KEYS]) + more
+
+
+def bad_arguments(name: str, schema: dict, problems: list[Issue], shown: int) -> str:
+    text = "; ".join(f"{i.path or 'arguments'}: {i.message}" for i in problems[:shown])
+    accepted = [k for k in schema.get("properties") or {} if isinstance(k, str)]
+    required = [k for k in schema.get("required") or [] if isinstance(k, str)]
+    hints = []
+    if accepted:
+        hints.append(f"accepted keys: {_key_list(accepted)}")
+    if required:
+        hints.append(f"required keys: {_key_list(required)}")
+    return f"bad arguments for {name}: {text}" + "".join(f". {h}" for h in hints)

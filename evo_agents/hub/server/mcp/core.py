@@ -104,7 +104,7 @@ from evo_agents.hub.server.skill_bundles.service import skills as skill_service
 from evo_agents.kg import call_timing
 from evo_agents.kg.serve.core import Session, error_result, for_model, wants_data
 from evo_agents.kg.serve.tool import Answered
-from evo_agents.schema import errors, validate
+from evo_agents.schema import bad_arguments, errors, validate
 
 log = logging.getLogger(__name__)
 
@@ -309,8 +309,7 @@ class HubMcp(MCPServer):
                 return error_result(f"unknown tool {name!r}")
             problems = errors(validate(arguments, SCHEMAS[name]))
             if problems:
-                shown = "; ".join(f"{i.path or 'arguments'}: {i.message}" for i in problems[:SHOWN_PROBLEMS])
-                return error_result(f"bad arguments for {name}: {shown}")
+                return error_result(bad_arguments(name, SCHEMAS[name], problems, SHOWN_PROBLEMS))
             if tool is None:
                 return await chat_read.answer(self.hub.state, caller.user, caller.sink, caller.owner, name, arguments)
             text, data = await tool(caller, arguments)

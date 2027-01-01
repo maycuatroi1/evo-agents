@@ -24,7 +24,7 @@ from evo_agents.hub.server.plugins.service.delegation import mint
 from evo_agents.hub.server.project_registry.service.access import project_access
 from evo_agents.hub.server.runs.service.profiles import run_profile
 from evo_agents.hub.server.security import Principal
-from evo_agents.schema import errors, validate
+from evo_agents.schema import bad_arguments, errors, validate
 
 log = logging.getLogger(__name__)
 
@@ -140,8 +140,7 @@ async def answer(
         problems = []
         log.info("plugin tool schema not checked", extra={"contribution": f"{plugin}:{tool}", "error": str(exc)})
     if problems:
-        shown = "; ".join(f"{i.path or 'arguments'}: {i.message}" for i in problems[:SHOWN_PROBLEMS])
-        return _error(f"bad arguments for {name}: {shown}")
+        return _error(bad_arguments(name, schema, problems, SHOWN_PROBLEMS))
     caller = {"login": user.login, "project": project, "role": role}
     lease = await _delegation(state, user, project, row, sink)
     if lease is not None:

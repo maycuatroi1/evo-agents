@@ -350,7 +350,8 @@ that enabled the plugin while the plugin is installed and turned on, and the hub
   of the plugins it names as `mcp:<id>`, and a judge run's agent gets none. The description and the input schema are
   the installed version's manifest's, which its publisher signed: a backend cannot change what an agent reads about a
   tool, only a new version that a hub admin upgrades to can. Arguments are checked against the schema before the
-  plugin sees them.
+  plugin sees them. A refusal reads `bad arguments for <tool>: <problems>`, then `accepted keys:` and
+  `required keys:` of the schema (each at most 20, when the schema names any), the same as for the hub's own tools.
 - **Jobs.** A job runs when its `cron` (five fields, UTC; `0 * * * *` when it names none) takes the minute, while a
   project enables its plugin, through the hub's job queue: `hub.plugin_jobs` queues one `hub.plugin_job` for it, with
   the queueing lock `plugin-job:<id>:<name>`, so a job still waiting is not queued twice. A pass that runs late, or the

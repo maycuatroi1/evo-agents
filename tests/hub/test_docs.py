@@ -628,3 +628,10 @@ def test_docs_read_hint_stays_on_the_old_version_when_a_new_one_is_saved_between
     saved(client, hub["alice"], body="N" * 90)
     joined, count = follow_the_hint(client, hub["eve"], first)
     assert joined == "o" * 45 and count == 3
+
+
+def test_docs_read_with_a_guessed_key_names_the_keys_it_accepts(client, hub):
+    answer = rpc(client, hub["eve"], call(9, "docs__read", {"file_path": "guide"}))
+    text = answer["content"][0]["text"]
+    assert answer["isError"] and text.startswith("error: bad arguments for docs__read: "), text
+    assert "accepted keys: " in text and "document" in text.split("accepted keys: ")[1], text
