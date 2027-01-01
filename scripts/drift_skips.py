@@ -51,20 +51,24 @@ def pytest_runtest_logreport(report) -> None:
     record("case", report)
 
 
-def summarize(path: str) -> dict[str, int]:
+def merge_reasons(lines: list[str], strict: bool) -> dict[tuple[str, str], str] | None:
     seen: dict[tuple[str, str], str] = {}
-    try:
-        lines = open(path, encoding="utf-8").read().splitlines()
-    except OSError:
-        lines = []
     for text in lines:
         try:
             entry = json.loads(text)
-            seen[(entry["kind"], entry["id"])] = entry["class"]
+            key, verdict = (entry["kind"], entry["id"]), entry["class"]
         except (ValueError, KeyError):
+            if strict:
+                return None
             continue
-    counts = {"modules": 0, "modules_db": 0, "cases_db": 0, "unclear": 0}
-    for (kind, _), verdict in seen.items():
+        seen[key] = verdict if seen.get(key, verdict) == verdict else UNCLEAR
+    return seen
+
+
+def tally(seen: dict[tuple[str, str], str], counts: dict[str, int], changed: set[str] | None = None) -> dict[str, int]:
+    for (kind, nodeid), verdict in seen.items():
+        if changed is not None and (not isinstance(nodeid, str) or nodeid.split("::", 1)[0] not in changed):
+            continue
         if verdict == UNCLEAR:
             counts["unclear"] += 1
         elif kind == "module":
@@ -73,6 +77,15 @@ def summarize(path: str) -> dict[str, int]:
         elif verdict == DB:
             counts["cases_db"] += 1
     return counts
+
+
+def summarize(path: str) -> dict[str, int]:
+    try:
+        lines = open(path, encoding="utf-8").read().splitlines()
+    except OSError:
+        lines = []
+    seen = merge_reasons(lines, strict=False)
+    return tally(seen, {"modules": 0, "modules_db": 0, "cases_db": 0, "unclear": 0})
 
 
 def describe(counts: dict[str, int]) -> str:
@@ -89,25 +102,11 @@ def summarize_changed(path: str, changed: set[str] | None) -> dict[str, int] | N
         lines = open(path, encoding="utf-8").read().splitlines()
     except OSError:
         return None
-    seen: dict[tuple[str, str], str] = {}
-    for text in lines:
-        try:
-            entry = json.loads(text)
-            seen[(entry["kind"], entry["id"])] = entry["class"]
-        except (ValueError, KeyError):
-            return None
+    seen = merge_reasons(lines, strict=True)
+    if seen is None:
+        return None
     counts = {"files": len(changed), "modules": 0, "modules_db": 0, "cases_db": 0, "unclear": 0}
-    for (kind, nodeid), verdict in seen.items():
-        if not isinstance(nodeid, str) or nodeid.split("::", 1)[0] not in changed:
-            continue
-        if verdict == UNCLEAR:
-            counts["unclear"] += 1
-        elif kind == "module":
-            counts["modules"] += 1
-            counts["modules_db"] += verdict == DB
-        elif verdict == DB:
-            counts["cases_db"] += 1
-    return counts
+    return tally(seen, counts, changed)
 
 
 def describe_changed(counts: dict[str, int] | None) -> str:
