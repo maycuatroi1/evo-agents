@@ -151,7 +151,9 @@ async def _open(
     return await rows.open_trace(conn, values)
 
 
-async def join(conn: AsyncConnection, run_id: int, *, previous_id: int | None = None) -> int | None:
+async def join(
+    conn: AsyncConnection, run_id: int, *, previous_id: int | None = None, opened_by: int | None = None
+) -> int | None:
     if await _span_of(conn, run_id) is not None:
         return None
     row = await rows.run_row(conn, run_id)
@@ -176,12 +178,12 @@ async def join(conn: AsyncConnection, run_id: int, *, previous_id: int | None = 
         held = await _trace_system(conn, trace_id)
     elif (
         message is not None
-        and message.author_user_id is not None
+        and (author := message.author_user_id or (opened_by if message.run_id is None else None)) is not None
         and message.copied_from_id is None
         and (entry := await _entry_system(conn, row.profile_id))
     ):
         held = entry
-        trace_id = await _open(conn, held, row.chat_id, row.chat_message_id, message.author_user_id)
+        trace_id = await _open(conn, held, row.chat_id, row.chat_message_id, author)
         parent, from_node, off, reason = None, system_context.entry_node(held.spec), False, None
     elif message is not None and (asker := await _span_of(conn, message.run_id)) is not None:
         trace_id, parent, from_node = asker.trace_id, asker.id, asker.node
