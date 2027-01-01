@@ -64,12 +64,12 @@ async def utc_today(conn: AsyncConnection) -> date:
 
 
 def ended_runs(
-    project_id: int, plans, since: datetime, until: datetime, plan_id: str | None, runtime: str | None
+    project_id: int, readable, since: datetime, until: datetime, plan_id: str | None, runtime: str | None
 ) -> list:
     r = tables.runs
     ended = [
         r.c.project_id == project_id,
-        r.c.plan_id.in_(plans),
+        readable,
         r.c.state.in_(runs.TERMINAL_STATES),
         r.c.finished_at >= since,
         r.c.finished_at < until,

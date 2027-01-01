@@ -56356,7 +56356,7 @@
             "runs"
           ],
           "summary": "Project Tool Stats",
-          "description": "The tool figures of the runs of the plans the caller may read that ended in the last ``days`` days, per tool and\nruntime.",
+          "description": "The tool figures of the runs the caller may read that ended in the last ``days`` days, per tool and runtime: runs\nof a plan and runs of none (chats, asks, schedules) alike.",
           "operationId": "project_tool_stats_v1_projects__project__tool_stats_get",
           "parameters": [
             {

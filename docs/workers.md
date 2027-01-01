@@ -2372,8 +2372,9 @@ its calls and the calls that failed (`run_tool_stats.skills`, schema 0087; none 
 `gen_ai.tool.name`, `calls`, `errors` and `duration_ms`, the most called first (none before the run ends), and
 `skills`, each with `skill`, `calls` and `errors`, to whoever may read the run. `GET /v1/projects/{p}/tool-stats` adds
 them up per tool and runtime, with the `runs` that called each, and per skill with the `runs` that loaded it, over the
-runs of the plans the caller may read that ended on the last `days` UTC days, today included (1 to 90, 7 by default),
-filtered by `plan_id` and `runtime`; `runs` there counts every run that ended in those days. The MCP tool
+runs the caller may read, as for one run, that ended on the last `days` UTC days, today included (1 to 90, 7 by default),
+runs of a plan and runs of none (chats, asks, schedules) alike, filtered by `plan_id` and `runtime`; `runs` there counts
+every such run that ended in those days. The MCP tool
 `run_tool_stats` answers both, with `run_id` for one run.
 
 ### Messages
