@@ -276,3 +276,62 @@ def test_skip_report_stays_scoped_to_the_changed_tests(scripts, monkeypatch):
     )
     assert drift_check.main(["--base", "main"]) == 0
     assert scoped == [set()]
+
+
+def run_with(repo, monkeypatch, capsys, code: int, problems: list[str]) -> tuple[int, list[str], str]:
+    commit(repo, "a")
+    monkeypatch.setattr(drift_check, "import_problems", lambda: problems)
+    real = subprocess.Popen
+
+    class Pytest:
+        def wait(self):
+            return code
+
+    monkeypatch.setattr(
+        drift_check.subprocess,
+        "Popen",
+        lambda command, **kwargs: Pytest() if "pytest" in command else real(command, **kwargs),
+    )
+    result = drift_check.main(["--base", "main"])
+    captured = capsys.readouterr()
+    return result, captured.out.splitlines(), captured.err
+
+
+@pytest.mark.parametrize(
+    ("code", "problems", "expected", "verdict", "pytest_part"),
+    [
+        (0, [], 0, "drift passed", "pytest passed"),
+        (0, ["x: no module", "y: no module"], 1, "drift FAILED", "pytest passed"),
+        (1, [], 1, "drift FAILED", "pytest exit 1"),
+        (2, ["x: no module"], 1, "drift FAILED", "pytest exit 2"),
+        (-9, ["x: no module"], 1, "drift FAILED", "pytest exit -9"),
+        (-11, [], 1, "drift FAILED", "pytest exit -11"),
+    ],
+)
+def test_last_stdout_line_states_the_whole_result_the_exit_code_carries(
+    repo, monkeypatch, capsys, code, problems, expected, verdict, pytest_part
+):
+    result, out, err = run_with(repo, monkeypatch, capsys, code, problems)
+    assert result == expected
+    last = out[-1]
+    assert last.startswith("drift_check: ran ")
+    assert verdict in last
+    assert f"({pytest_part}, {len(problems)} import problems)" in last
+    assert ("drift passed" in last) == (result == 0)
+    for problem in problems:
+        assert problem in err
+    assert (f"{len(problems)} imports do not resolve" in err) == bool(problems)
+    assert out[-3].startswith("drift_check: skipped ")
+    assert out[-2].startswith("drift_check: skips in the ")
+
+
+def test_over_budget_warning_stays_on_stderr_and_the_result_stays_last(repo, monkeypatch, capsys):
+    clock = iter([0.0, drift_check.BUDGET_SECONDS + 5.0])
+    monkeypatch.setattr(drift_check.time, "monotonic", lambda: next(clock))
+    result, out, err = run_with(repo, monkeypatch, capsys, 0, [])
+    assert result == 0
+    assert f"WARNING over {drift_check.BUDGET_SECONDS} s" in err
+    assert (
+        out[-1]
+        == f"drift_check: ran {drift_check.BUDGET_SECONDS + 5} s: drift passed (pytest passed, 0 import problems)"
+    )

@@ -330,12 +330,16 @@ def main(argv: list[str] | None = None) -> int:
     elapsed = time.monotonic() - started
     print(drift_skips.describe(counts))
     print(drift_skips.describe_changed(own_counts))
-    print(f"drift_check: ran {elapsed:.0f} s ({'pytest passed' if code == 0 else f'pytest exit {code}'})")
     if elapsed > BUDGET_SECONDS:
         print(f"drift_check: WARNING over {BUDGET_SECONDS} s; cut what it selects", file=sys.stderr)
     if problems:
         print(f"drift_check: {len(problems)} imports do not resolve", file=sys.stderr)
-    return 1 if code or problems else 0
+    sys.stderr.flush()
+    result = 1 if code or problems else 0
+    pytest_part = "pytest passed" if code == 0 else f"pytest exit {code}"
+    verdict = "drift passed" if result == 0 else "drift FAILED"
+    print(f"drift_check: ran {elapsed:.0f} s: {verdict} ({pytest_part}, {len(problems)} import problems)", flush=True)
+    return result
 
 
 if __name__ == "__main__":
