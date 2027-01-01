@@ -37,7 +37,7 @@ python -m pytest -q
 Before you merge into main, run `python scripts/drift_check.py --fix` as well. The release tag is the only CI, and
 this command runs what turns a tag red: the global tests (CLI contract, raw SQL, structure, comments, schema metadata,
 test hygiene), the tests of the modules you changed, and of the tests that import a changed `scripts/drift_check.py` or `scripts/drift_skips.py` (against `--base`, `origin/main` by default) and an import of every
-module, in one `pytest -n auto` command that prints its time. It also prints how many modules were skipped at collection and how many cases were skipped for a missing
+module, in one `pytest -n auto` command that prints its time. Its last stdout line states the whole result, `drift passed` or `drift FAILED` with the pytest code and the count of imports that do not resolve, as its exit code does; the unresolved imports themselves go to stderr. It also prints how many modules were skipped at collection and how many cases were skipped for a missing
 Postgres (counts only; the exit code does not change). `--fix` writes the golden CLI contract again first, and only
 when every distribution of `deploy/hub/core-plugins.txt` is installed at its pinned version and its core plugins load
 in this Python; otherwise it leaves the golden as it was and prints the `uv pip install --python ... --require-hashes
