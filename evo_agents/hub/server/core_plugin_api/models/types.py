@@ -196,9 +196,19 @@ class BridgeFile:
 
 
 @dataclass(frozen=True)
+class BridgeMention:
+    """A member of the hub's chats that a message names after an @ (API 1.14). ``handed``: the message is an agent's
+    that hands this agent work, taken or refused, so it speaks to that agent and not to the people of the group."""
+
+    name: str
+    kind: Literal["person", "agent"]
+    handed: bool = False
+
+
+@dataclass(frozen=True)
 class BridgeMessage:
     """A message of a bridged chat as its group may read it (API 1.5): the text redacted, with the files its author
-    attached to it (``files``), never a run's outputs."""
+    attached to it (``files``), never a run's outputs, and whom it names (``mentions``, API 1.14)."""
 
     id: int
     chat_id: int
@@ -213,6 +223,7 @@ class BridgeMessage:
     link: str
     created_at: datetime
     files: tuple[BridgeFile, ...] = ()
+    mentions: tuple[BridgeMention, ...] = ()
 
 
 class _KgSourceItems(TypedDict):

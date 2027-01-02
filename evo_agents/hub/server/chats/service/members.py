@@ -22,6 +22,8 @@ from evo_agents.hub.server.chats.service.views import chat_view
 from evo_agents.hub.server.profile_store import Profile, by_handle
 from evo_agents.hub.server.security import Principal, holds
 
+TAKEN_OUT = "{login} left chat {chat} or was taken out of it: someone in the chat adds them again"
+
 
 async def addable_agent(conn: AsyncConnection, user: Principal, handle: str) -> Profile:
     profile = await by_handle(conn, handle)
@@ -142,7 +144,14 @@ async def put_agent(
 
 
 async def put_person(
-    conn: AsyncConnection, user: Principal, chat: ChatAccess, user_id: int, login: str, *, share: bool = False
+    conn: AsyncConnection,
+    user: Principal,
+    chat: ChatAccess,
+    user_id: int,
+    login: str,
+    *,
+    share: bool = False,
+    via: str = "",
 ) -> bool:
     refuse_direct(chat, f"adding {login}")
     people, agents = await store.members_now(conn, chat.chat_id)
@@ -161,8 +170,17 @@ async def put_person(
     await member_event(conn, chat.chat_id, "member_added", person_author(login), user.login)
     if user_id != user.user_id:
         await notice_added(conn, chat, user_id)
-    await _record(conn, user, audit.CHAT_ADD, f"chat:{chat.chat_id} person:{login}")
+    await _record(conn, user, audit.CHAT_ADD, f"chat:{chat.chat_id} person:{login}{via and ' ' + via}")
     return True
+
+
+async def join_person(conn: AsyncConnection, user: Principal, chat: ChatAccess, via: str) -> bool:
+    people, _ = await store.members_now(conn, chat.chat_id)
+    if user.user_id in people:
+        return False
+    if await store.was_taken_out(conn, chat.chat_id, user.user_id):
+        raise HTTPException(409, TAKEN_OUT.format(login=user.login, chat=chat.chat_id))
+    return await put_person(conn, user, chat, user.user_id, user.login, via=via)
 
 
 async def add_person(engine: AsyncEngine, user: Principal, chat_id: int, login: str) -> tuple[Chat, str, bool]:
