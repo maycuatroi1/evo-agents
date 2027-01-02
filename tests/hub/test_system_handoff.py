@@ -89,6 +89,46 @@ if pg.DSN:
         mention, spec_run = started(client, hub, studio, chat)
         return studio, fixer, chat, mention, spec_run["id"]
 
+    def test_a_cron_fire_of_the_entry_agent_opens_a_trace_its_woken_session_forwards_from(client, hub, hub_db):
+        from datetime import UTC, datetime
+
+        from sqlalchemy import update
+
+        from tests.hub.test_cron_jobs import fired
+        from tests.hub.test_runs import PROJECT
+
+        put_system(client, hub["owner"])
+        studio = chat_worker(client, hub["owner"], "studio", slots=3)
+        fixer = chat_worker(client, hub["owner"], "fixer-node", slots=3, pool="fixer")
+        job = {"cron": "0 9 * * *", "timezone": "UTC", "kind": "agent", "agent": "reviewer", "prompt": "Review the day"}
+        made = client.put(f"/v1/projects/{PROJECT}/cron-jobs/daily", json=job, headers=hub["owner"])
+        assert made.status_code == 200, made.text
+        j = tables.cron_jobs
+        sql(hub_db, update(j).values(created_at=datetime(2026, 11, 10, 8, tzinfo=UTC)).returning(j.c.id))
+        assert fired(client, datetime(2026, 11, 10, 9, 0, 5, tzinfo=UTC)) == [{"started": 1}]
+        spec = claim(client, studio)
+        parent = spec["id"]
+        moved(client, studio, parent, "running", session_id="sess-1")
+        t = tables.system_traces
+        ((trace_id, opened_by),) = sql(hub_db, select(t.c.id, t.c.opened_by))
+        assert opened_by is not None
+        assert [s["run_id"] for s in spans_of(hub_db, trace_id) if s["name"] == "invoke_agent"] == [parent]
+
+        child = asked(client, studio, parent, "fixer", "fix the retry loop")["run_id"]
+        moved(client, studio, parent, "waiting")
+        recover(client)
+        assert claim(client, fixer)["id"] == child
+        moved(client, fixer, child, "running", session_id="sess-fix")
+        reply(client, fixer, child, "Fixed in `wait.py`.")
+        ended(client, fixer, child)
+        r = tables.runs
+        (resumed,) = sql(hub_db, select(r.c.id).where(r.c.resume_of_run_id == parent))[0]
+        assert claim(client, studio)["id"] == resumed
+        moved(client, studio, resumed, "running", session_id="sess-1")
+        done = forwarded(client, studio, resumed, child)
+        assert done["refusal"] is None and done["message_id"] is not None
+        assert {s["trace_id"] for s in spans_of(hub_db) if s["run_id"] in (parent, child, resumed)} == {trace_id}
+
     def test_a_brief_heads_the_prompt_of_the_run_asked_and_its_span_says_which_fields_came(client, hub, hub_db):
         studio, fixer, _, _, parent = system_desk(client, hub)
         brief = {"goal": "a green wait test", "output": "the commit and the test run", "done_when": "it passes"}

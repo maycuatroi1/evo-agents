@@ -1305,7 +1305,9 @@ chat, takes the run's title, and its first span comes from that service. A dispa
 of the same plugin in the project joins the trace of that run instead, from that run's agent. An agent no service feeds runs
 its tasks without a trace.
 
-A person's message that wakes a system's entry agent opens a trace, in any chat, a Home direct chat included
+A person's message that wakes a system's entry agent opens a trace, in any chat, a Home direct chat included, and so
+does a fire of a cron job of kind `agent` whose agent is an entry agent: the hub writes the fire's message, and the
+trace names the job's owner as who opened it
 (`evo_agents/hub/server/systems/service/traces.py`, tables `system_traces`, `system_spans` and `agent_ask_briefs` of migration
 0218, `evo_agents/hub/tables/areas/traces.py`). Every run the entry agent's run hands work to, by an ask or a mention, and
 every run those hand on, joins it: the hub follows `runs.spawned_by_run_id` and the run of the message that woke each
@@ -1898,7 +1900,8 @@ the fire's reason, and its outcome is `refused`:
 - `agent`: the hub writes a new thread in the job's chat, or in the owner's direct chat with the agent. The message
   names the job and its owner, holds the prompt and mentions the agent. The mention goes through every check of the
   owner's own mention: their role, the agent's `mentioned_by`, the seat, the agent's pool and its membership of the
-  chat. The hub also says a refusal in the thread.
+  chat. The hub also says a refusal in the thread. When the agent is the entry agent of an agent system, its run opens
+  a trace of that system, as a person's message would (Traces).
 - `plan`: a plan run with the checks of `hub run plan`: a writer on a live seat, a plan they can see that is not a
   Curator plan, a pending step, and a repo for every step not done. A plan with no pending step also pauses the job.
 - `command`: a command run of the command line in its repo, with the job's time limit (at least the 5 minutes of any

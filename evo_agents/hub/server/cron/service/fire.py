@@ -31,6 +31,7 @@ from evo_agents.hub.server.runs.models import PlanRunDispatch
 from evo_agents.hub.server.runs.service.dispatch import NO_PENDING, queue_plan_run
 from evo_agents.hub.server.runs.service.views import plan_activity
 from evo_agents.hub.server.security import MACHINE, Principal, holds
+from evo_agents.hub.server.systems.service import traces as system_traces
 
 log = logging.getLogger(__name__)
 
@@ -200,6 +201,7 @@ async def _agent(conn: AsyncConnection, job: cron_store.Job) -> Outcome:
     run_id = next((mention.get("run_id") for mention in kept if mention.get("run_id")), None)
     if run_id is None:
         return Outcome("refused", "\n".join(refusals) or f"@{profile.handle} took no work")
+    await system_traces.join(conn, run_id, opened_by=owner.user_id)
     await store.mark_run(conn, run_id, job.id)
     return Outcome("started", run_id=run_id)
 
