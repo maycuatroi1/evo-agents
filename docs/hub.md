@@ -1135,7 +1135,9 @@ ops off it sends the writer of its revision the action notice `plan_idle` instea
 dispatches nothing for it. A plan of the Curator never stalls here. `run.queued_long` says a chat run
 still waits `plan_stall_minutes` after it was queued, once a run, and what it waits for (`waits`): `account` when its
 agent's account pool has no account it may take now (all paused or cooling down, or the one picked by hand is), which
-is the cause of its item and keys a batch of its own, else `slot`, with the cause `queued`; none for a run pinned to a worker of
+is the cause of its item and keys a batch of its own, `node_offline` when the worker it is pinned to has sent no
+heartbeat for `OFFLINE_AFTER_SECONDS` (300 s) or never did (the node is down, not full; checked before `account`, and
+its item sends the Orchestrator to bring the node back, not to a priority), else `slot`, with the cause `queued`; none for a run pinned to a worker of
 `ops.quiet_workers` (a node kept at one slot on purpose; a run with no pin is told as any other, and
 `plan_stall_minutes` still sets `plan.stalled`). Set it with `evo-agents hub system export SLUG --project P`, an
 `ops.quiet_workers: [42]` line, and `hub system put`. `mention.refused` says a mention or an
@@ -1150,7 +1152,8 @@ cause, a short diagnosis, and the `evo-agents hub inbox` command that shows it. 
 its revision, its ready steps, its last trace and the `evo-agents hub plan handoff PLAN --step KEY` command that tells
 what the steps before them did; a `run.queued_long` item names the run, the node whose slot it waits for, how many
 queued runs that node takes before it, and its priority; one of cause `account` names the account wait and sends the
-Orchestrator to `evo-agents hub account-pool list` instead of a priority. No transcript goes in. The batch is
+Orchestrator to `evo-agents hub account-pool list` instead of a priority, and one of cause `node_offline` names the
+pinned node and its silence instead of a slot. No transcript goes in. The batch is
 then `running` until the runs of its thread end, and `done` after. A cause key that closed 3 batches in 7 days is
 `recurring`, and the summary asks the Orchestrator to fix the system (a finding for the Curator, or a task) instead of
 running the work again. A batch of `decision.opened` counts per category instead: it is recurring when one of the

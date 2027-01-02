@@ -116,13 +116,21 @@ async def _stalled(conn: AsyncConnection, project_id: int, candidates) -> int:
 
 async def _queued_long(conn: AsyncConnection, project_id: int, cutoff, quiet_workers: tuple[int, ...] = ()) -> int:
     r, e = tables.runs, tables.hub_events
+    offline_cutoff = func.now() - timedelta(seconds=runs.OFFLINE_AFTER_SECONDS)
     told = exists().where(
         e.c.project_id == project_id,
         e.c.kind == hub_events.RUN_QUEUED_LONG,
         e.c.payload["run_id"].as_integer() == r.c.id,
     )
+    w = tables.workers
     account_wait = (~pool_runs.claim_gate()).label("account_wait")
-    query = select(r.c.id, r.c.pinned_worker_id, r.c.priority, account_wait).where(
+    node_offline = (
+        exists()
+        .where(w.c.id == r.c.pinned_worker_id)
+        .where(or_(w.c.last_heartbeat_at.is_(None), w.c.last_heartbeat_at < offline_cutoff))
+        .label("node_offline")
+    )
+    query = select(r.c.id, r.c.pinned_worker_id, r.c.priority, account_wait, node_offline).where(
         r.c.project_id == project_id, r.c.kind == "chat", r.c.state == "queued", r.c.queued_at < cutoff, ~told
     )
     if quiet_workers:
@@ -130,13 +138,16 @@ async def _queued_long(conn: AsyncConnection, project_id: int, cutoff, quiet_wor
     query = query.order_by(r.c.id).limit(MAX_QUEUED)
     rows = (await conn.execute(query)).all()
     for row in rows:
+        waits = ops_events.WAITS_ACCOUNT if row.account_wait else ops_events.WAITS_SLOT
+        if row.node_offline:
+            waits = ops_events.WAITS_NODE_OFFLINE
         await ops_events.run_queued_long(
             conn,
             project_id=project_id,
             run_id=row.id,
             worker_id=row.pinned_worker_id,
             priority=row.priority,
-            waits=ops_events.WAITS_ACCOUNT if row.account_wait else ops_events.WAITS_SLOT,
+            waits=waits,
         )
     return len(rows)
 
