@@ -53,6 +53,6 @@ async def project_tool_stats(
     ] = None,
     sink: Annotated[str | None, Header(alias=plan_models.SINK_HEADER)] = None,
 ) -> ProjectToolStats:
-    """The tool figures of the runs of the plans the caller may read that ended in the last ``days`` days, per tool and
-    runtime."""
+    """The tool figures of the runs the caller may read that ended in the last ``days`` days, per tool and runtime: runs
+    of a plan and runs of none (chats, asks, schedules) alike."""
     return await service.project_tool_stats(request.app.state.engine, user, project, days, plan_id, runtime, sink)

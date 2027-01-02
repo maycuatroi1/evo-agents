@@ -574,7 +574,8 @@ HUB_TOOLS = [
         "description": (
             "What the tool calls of runs on workers came to, per tool (gen_ai.tool.name): calls, failed calls and the "
             "time they took, and the skills the Skill tool loaded, kept after the run logs are pruned. With run_id, "
-            "that run of the project; without it, the runs that ended in the last days, per tool and runtime."
+            "that run of the project; without it, the runs of the project you may read that ended in the last days, of a "
+            "plan or of none (chats, asks, schedules), per tool and runtime."
         ),
         "inputSchema": {
             "type": "object",

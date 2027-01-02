@@ -1,5 +1,6 @@
 """The tool figures of runs (``evo_agents.hub.server.runs.routes.tool_stats``): how the tool calls of a run add up, writing them
-when it ends (``record``), and reading them for one run or summed over a project's runs that ended lately."""
+when it ends (``record``), and reading them for one run or summed over the runs of a project that ended lately and
+that the caller may read, as ``readable_run`` decides it for one."""
 
 from __future__ import annotations
 
@@ -10,6 +11,7 @@ from datetime import UTC, datetime, time, timedelta
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
 from evo_agents.hub.server.base.unit_of_work import UnitOfWork
+from evo_agents.hub.server.history.service.readers import run_reader
 from evo_agents.hub.server.project_registry.service.access import project_access
 from evo_agents.hub.server.runs.models.tool_stats import (
     ENDED,
@@ -24,7 +26,7 @@ from evo_agents.hub.server.runs.models.tool_stats import (
     ToolStat,
 )
 from evo_agents.hub.server.runs.repository import tool_stats as repository
-from evo_agents.hub.server.runs.service.views import readable_run, visible_plans
+from evo_agents.hub.server.runs.service.views import readable_run
 from evo_agents.hub.sessions.digest import MAX_NAME, SKILL_TOOL
 
 
@@ -132,12 +134,12 @@ async def project_tool_stats(
 ) -> ProjectToolStats:
     async with UnitOfWork(engine) as conn:
         access = await project_access(conn, user, project)
-        plans = await visible_plans(conn, access, sink)
+        readable = (await run_reader(conn, user, access, sink)).clause()
         today = await repository.utc_today(conn)
         first = today - timedelta(days=days - 1)
         since = datetime.combine(first, time.min, tzinfo=UTC)
         until = datetime.combine(today + timedelta(days=1), time.min, tzinfo=UTC)
-        ended = repository.ended_runs(access.project_id, plans, since, until, plan_id, runtime)
+        ended = repository.ended_runs(access.project_id, readable, since, until, plan_id, runtime)
         counted = await repository.count_runs(conn, ended)
         rows = await repository.per_tool(conn, ended)
         skills = skill_runs(await repository.skill_loads(conn, ended))

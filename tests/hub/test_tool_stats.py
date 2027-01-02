@@ -9,14 +9,16 @@ if not pg.DSN:
     pytest.skip(pg.SKIP_REASON, allow_module_level=True)
 
 from fastapi.testclient import TestClient
-from sqlalchemy import delete, func, select
+from sqlalchemy import delete, func, insert, select
 
 from evo_agents.hub import jobs
 from evo_agents.hub.server.app import create_app
 from evo_agents.hub.tables import core as tables
 from evo_agents.hub.worker import queue
 from tests.hub.live import bearer, sql
+from tests.hub.test_plans import registration
 from tests.hub.test_runs import (
+    PLAN,
     PROJECT,
     add_worker,
     claim,
@@ -93,8 +95,10 @@ def per_run(hub, run_id: int, who: str = "reader") -> dict:
     return response.json()
 
 
-def of_project(hub, who: str = "reader", **params) -> dict:
-    response = hub.client.get(f"/v1/projects/{PROJECT}/tool-stats", params=params, headers=hub.headers[who])
+def of_project(hub, who: str = "reader", headers=None, **params) -> dict:
+    response = hub.client.get(
+        f"/v1/projects/{PROJECT}/tool-stats", params=params, headers={**hub.headers[who], **(headers or {})}
+    )
     assert response.status_code == 200, response.text
     return response.json()
 
@@ -175,6 +179,64 @@ def test_reading_tool_stats_follows_the_label_of_the_run_s_plan(hub):
     assert of_run(hub, run_id, "stranger").status_code == 404
     assert of_run(hub, run_id, "admin").status_code == 403
     assert of_run(hub, run_id + 100).status_code == 404
+
+
+def ended_run(hub, **values) -> int:
+    run_id = started_run(hub)
+    send(hub, run_id, tool_events(datetime.now(UTC) - timedelta(hours=1)))
+    moved(hub.client, hub.worker, run_id, "failed", error="the tests fail")
+    if values:
+        set_run(hub.db, run_id, **values)
+    return run_id
+
+
+UNPLANNED = {
+    "kind": "author",
+    "request": "Write a plan.",
+    "plan_id": None,
+    "plan_revision": None,
+    "step_key": None,
+    "repo": None,
+    "branch": None,
+    "repos": [{"repo": "evo-agents", "branch": None}],
+}
+
+
+def test_project_tool_stats_count_the_runs_of_no_plan_the_caller_may_read(hub):
+    ended_run(hub)
+    ended_run(hub, **UNPLANNED)
+    other = hub.client.put("/v1/projects/northwind", json=registration(), headers=hub.headers["admin"])
+    assert other.status_code == 200, other.text
+    northwind = sql(hub.db, select(tables.projects.c.id).where(tables.projects.c.name == "northwind"))[0][0]
+    ended_run(hub, **UNPLANNED, project_id=northwind)
+    ended_run(hub, **UNPLANNED, finished_at=func.now() - timedelta(days=8))
+    running = started_run(hub)
+    set_run(hub.db, running, **UNPLANNED)
+    sql(
+        hub.db, insert(tables.run_tool_stats).values(run_id=running, tool_name="Bash", calls=5, errors=5, duration_ms=1)
+    )
+
+    summed = of_project(hub)
+    assert summed["runs"] == 2
+    assert summed["tools"][0] == {
+        **BASH,
+        "calls": 4,
+        "errors": 2,
+        "duration_ms": 4000,
+        "runtime": "claude-code",
+        "runs": 2,
+    }
+    assert of_project(hub, plan_id=PLAN)["runs"] == 1
+    assert of_project(hub, plan_id=PLAN)["tools"][0]["runs"] == 1
+    assert of_project(hub, runtime="codex") == {**summed, "runs": 0, "tools": []}
+    assert of_project(hub, days=9)["runs"] == 3
+
+    assert of_project(hub, "public") == {**summed, "runs": 0, "tools": []}
+    hidden = of_project(hub, headers={"X-Evo-Sink": "undeclared@sink"})
+    assert hidden == {**summed, "runs": 0, "tools": []}
+
+    days = call(hub, "reader", {"days": 3})
+    assert "2 runs of project evo-agents ended" in days["content"][0]["text"]
 
 
 def call(hub, who: str, arguments: dict) -> dict:
