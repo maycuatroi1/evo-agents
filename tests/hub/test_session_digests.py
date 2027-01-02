@@ -119,6 +119,15 @@ def test_a_writer_pushes_a_session_digest_and_a_later_turn_replaces_it(hub):
     assert digest["usage"]["cache_read_input_tokens"] == 4000 * 6
 
 
+def test_a_digest_that_holds_nul_is_kept_with_a_stand_in(hub):
+    body = a_digest(hub.tmp_path, [*session_lines(), said("grep found con\0figure here", 40), answered("msg_9", 41)])
+    pushed = put(hub, "owner", body | {"cwd": "/work/a\0pp"})
+    assert pushed.status_code == 200, pushed.text
+    digest = shown(hub, "reader").json()["digest"]
+    assert digest["user_turns"][-1] == "grep found con\ufffdfigure here"
+    assert pushed.json()["cwd"] == digest["cwd"] == "/work/a\ufffdpp"
+
+
 def test_reading_a_digest_needs_a_grant_and_a_label_the_grant_and_the_sink_clear(hub):
     assert put(hub, "owner", a_digest(hub.tmp_path)).status_code == 200
     for who in ("owner", "other", "reader"):

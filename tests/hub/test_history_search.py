@@ -144,6 +144,30 @@ def test_each_part_of_a_transcript_is_indexed_once_and_a_new_part_alone_is_read(
     assert sorted((parts, lines) for _, parts, lines in progress) == [(1, 14), (2, 14)]
 
 
+def test_a_transcript_that_holds_nul_is_indexed_with_a_stand_in(lab):
+    upload(lab, FIRST, [*session_lines(), said("grep found con\0figure here", 20)])
+    assert indexed(lab.client)["transcripts"] == 1
+    assert "grep found con\ufffdfigure here" in [row.text for row in rows_of(lab.db)]
+
+
+def test_an_error_that_quotes_nul_still_leaves_the_other_transcripts_indexed(lab, monkeypatch):
+    upload(lab, FIRST)
+    upload(lab, SECOND)
+    insert, calls = history_index._insert, []
+
+    async def refused(conn, rows):
+        calls.append(rows)
+        if len(calls) == 1:
+            raise ValueError("refused: con\0figure")
+        await insert(conn, rows)
+
+    monkeypatch.setattr(history_index, "_insert", refused)
+    outcomes = indexed(lab.client)
+    assert (outcomes["failed"], outcomes["transcripts"]) == (1, 1)
+    (error,) = [error for (error,) in sql(lab.db, select(tables.history_indexed.c.error)) if error]
+    assert error == "ValueError: refused: con\ufffdfigure"
+
+
 def test_a_run_that_ended_is_indexed_from_its_events_and_again_when_more_came(lab):
     run_id = ended_local_run(lab.client, lab.headers["owner"], "0199a3c1-0000-7000-8000-00000000c001")
     assert indexed(lab.client) == {}, "a run that ended a moment ago waits until its last events have come"

@@ -16,6 +16,7 @@ from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
 from evo_agents.hub.blobs.core import BlobStore
+from evo_agents.hub.runs import core as runs
 from evo_agents.hub.sessions import excerpts
 from evo_agents.hub.sessions import transcripts as local
 from evo_agents.hub.sessions.facets import core as facets
@@ -53,7 +54,8 @@ class Rows:
         for item in items:
             if item is None or not item.text:
                 continue
-            self.values.append({**base, "line": number, "at": at, "role": item.role[:ROLE_CHARS], "text": item.text})
+            role, text = runs.text_without_nul(item.role[:ROLE_CHARS]), runs.text_without_nul(item.text)
+            self.values.append({**base, "line": number, "at": at, "role": role, "text": text})
 
 
 def _due(h, now: datetime):
@@ -252,7 +254,8 @@ async def _failed(engine: AsyncEngine, item: Todo, error: str, now: datetime) ->
     async with engine.begin() as conn:
         attempts = (await conn.execute(select(h.c.attempts).where(key))).scalar_one_or_none() or 0
         retry_at = now + min(RETRY_FIRST * 2**attempts, RETRY_MAX)
-        values = {"attempts": attempts + 1, "error": facets.cut(error, ERROR_CHARS), "retry_at": retry_at}
+        kept = runs.text_without_nul(facets.cut(error, ERROR_CHARS))
+        values = {"attempts": attempts + 1, "error": kept, "retry_at": retry_at}
         await _progress(conn, item, **values)
     return retry_at
 

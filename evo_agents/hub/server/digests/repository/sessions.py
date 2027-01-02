@@ -9,6 +9,7 @@ from sqlalchemy import delete, func, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncConnection
 
+from evo_agents.hub.runs import core as runs
 from evo_agents.hub.server.digests.models.sessions import SCAN_ROWS, DigestSummary, SessionDigest
 from evo_agents.hub.tables import core as tables
 
@@ -31,14 +32,15 @@ def _summary_columns():
 
 def _upsert(project_id: int, user_id: int, session_id: str, label: dict, body: SessionDigest):
     d = tables.session_digests
+    kept: dict = runs.without_nul(body.model_dump(mode="json", by_alias=True))  # pyright: ignore[reportAssignmentType]
     values = {
         "label": label,
-        "cwd": body.cwd,
+        "cwd": kept["cwd"],
         "messages": body.messages,
-        "model": body.model,
+        "model": kept["model"],
         "started_at": body.started_at,
         "ended_at": body.ended_at,
-        "body": body.model_dump(mode="json", by_alias=True),
+        "body": kept,
     }
     stmt = pg_insert(d).values(project_id=project_id, session_id=session_id, user_id=user_id, **values)
     return stmt.on_conflict_do_update(
