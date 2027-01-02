@@ -701,6 +701,11 @@ single failure keeps it going:
   own timeout, so the total wait is bounded. A report the hub does not take yet is sent after the run's events once
   the hub answers, by this daemon or by the next one at its start. A run the hub already let go of ends with no
   report.
+- A run that fails before its agent starts (a repo fetch or a worktree that fails while the worker prepares it) reports
+  `failed` at once, with the failing step in the error. With no agent running, nothing else keeps the run moving, so
+  the worker waits at most 2 minutes for the hub to take that report (`PREPARATION_END_WAIT_S`). It then keeps the
+  report in `spool/<run>.end` as above, lets go of the run, and sends the report once the hub answers. The run no
+  longer appears in the worker's heartbeats, so its lease runs out instead of lasting until the reaper's timeout.
 
 `/v1/health` reports `reaper_last_pass_at`: the time the newest `hub.recover_runs` job that succeeded ended. Its
 `status` is not `ok` (HTTP 503, with `reaper` in `failed`) when that pass is more than 5 minutes old, or when the

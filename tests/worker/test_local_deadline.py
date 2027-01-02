@@ -9,9 +9,10 @@ pytest.importorskip("aiohttp", reason="the daemon needs the worker extra, evo-ak
 
 from aiohttp import web
 
+from evo_agents.worker import gitops
 from evo_agents.worker.run import CommandRun
 from evo_agents.worker.runner import context as context_module
-from evo_agents.worker.runner import deadline
+from evo_agents.worker.runner import deadline, reports
 from evo_agents.worker.spool import Spool, SpoolBudget, leftover_runs
 from tests.worker.fake_hub import FakeHub
 from tests.worker.test_plan_runs import (
@@ -231,3 +232,51 @@ def test_the_next_daemon_sends_the_end_a_previous_one_kept_after_its_events(mach
     run_id = 0
     machine.home.spool_dir.mkdir(parents=True, exist_ok=True)
     asyncio.run(run())
+
+
+TLS_LINE = "fatal: unable to access 'https://git.northwind.test/lumen/api.git/': gnutls_handshake() failed"
+
+
+def fail_the_fetch(monkeypatch) -> None:
+    async def unreachable(checkout, env=None):
+        raise gitops._failure("fetch --prune --quiet origin", 128, "", TLS_LINE)
+
+    monkeypatch.setattr(gitops, "fetch", unreachable)
+
+
+def test_a_run_whose_repo_fetch_fails_is_reported_failed_with_the_fetch_named_and_holds_no_lease(
+    machine,  # noqa: F811
+    monkeypatch,
+):
+    fail_the_fetch(monkeypatch)
+
+    async def body(hub: DownHub, daemon) -> None:
+        run_id = hub.queue_command_run("echo never", "alpha")
+        assert await hub.wait_state(run_id, "done", "failed", timeout=WAIT) == "failed", hub.texts(run_id)
+        assert "git fetch in" in hub.runs[run_id]["error"]
+        assert hub.runs[run_id]["failure_cause"] == "remote_unavailable"
+        assert hub.moves(run_id) == ["leased", "failed"]
+        await wait_for(lambda: run_id not in daemon.runs, "the run let go of by the daemon")
+
+    go(machine, body)
+
+
+def test_a_preparation_failure_whose_report_the_hub_does_not_take_is_kept_and_the_run_let_go_of(
+    machine,  # noqa: F811
+    monkeypatch,
+):
+    fail_the_fetch(monkeypatch)
+    monkeypatch.setattr(reports, "PREPARATION_END_WAIT_S", 1.0)
+
+    async def body(hub: DownHub, daemon) -> None:
+        hub.reports_down = True
+        run_id = hub.queue_command_run("echo never", "alpha")
+        await wait_for(lambda: end_file(machine, run_id).exists(), "the run's end kept in the spool")
+        await wait_for(lambda: run_id not in daemon.runs, "the run let go of by the daemon")
+        assert hub.runs[run_id]["state"] == "leased"
+        hub.reports_down = False
+        assert await hub.wait_state(run_id, "failed", timeout=WAIT) == "failed"
+        assert hub.runs[run_id]["failure_cause"] == "remote_unavailable"
+        assert hub.moves(run_id)[-1] == "failed"
+
+    go(machine, body)
